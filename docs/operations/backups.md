@@ -207,6 +207,17 @@ list belongs on the machine you restore from, never on the server:
 | Amazon S3 | IAM policy allowing `s3:PutObject` on `arn:aws:s3:::<bucket>/<prefix>*` | `s3:ListBucket` (with an `s3:prefix` condition), `s3:ListBucketVersions`, `s3:GetObject`, `s3:GetObjectVersion` |
 | Cloudflare R2 | no write-only token exists: *Object Read & Write* on that bucket, which can also read and overwrite | *Object Read only* |
 
+**On B2, make the upload key with the command-line tool.** The web console's
+*Write Only* access also grants `deleteFiles` and the bucket-settings rights
+(lifecycle, encryption, replication, notifications), which an upload key must
+not have; its *Read Only* access is right for the read key. With the master key
+on your own computer (`b2 account authorize`):
+
+```bash
+b2 key create --bucket <bucket> --name-prefix mysenam/ <name> writeFiles
+b2 key list --long          # the upload key shows writeFiles and nothing else
+```
+
 The app never asks the upload key for anything but PUT: it does not check
 what it uploaded with a HEAD or GET, list the bucket, or delete anything.
 B2 maps the S3 PutObject call to `writeFiles`, and the bucket's default
@@ -228,7 +239,13 @@ fake set that checks out on its own. What keeps earlier copies is
   existing bucket, and never turned off) with a default retention of
   **14 days, governance mode**, and a lifecycle rule
   `daysFromUploadingToHiding: 14, daysFromHidingToDeleting: 1,
-  daysFromStartingToCancelingUnfinishedLargeFiles: 2`.
+  daysFromStartingToCancelingUnfinishedLargeFiles: 2`. B2's web console
+  sets a default retention period but no mode, and what it sets is
+  **compliance**; governance is set with the B2 command-line tool and the
+  master key (`b2 bucket update --default-retention-mode governance
+  --default-retention-period 14d <bucket>`). Compliance for 14 days is an
+  acceptable choice too (below): it only takes away the owner's own early
+  removal.
 - **S3:** turn on versioning and Object Lock with a default retention of
   14 days (governance), and a lifecycle rule expiring current versions
   after 14 days, noncurrent versions 1 day after they become noncurrent, and
@@ -276,8 +293,8 @@ manifest is unsigned or signed by another key. It prints whether the set was
 checked. Make the pair on a trusted machine:
 
 ```bash
-openssl genpkey -algorithm ed25519 -out offsite-signing.pem
-openssl pkey -in offsite-signing.pem -pubout -out offsite-signing-public.pem
+openssl genpkey -algorithm ed25519 -out backup-sign-private.pem
+openssl pkey -in backup-sign-private.pem -pubout -out backup-sign-public.pem
 ```
 
 The private key goes on the server, as a file readable only by the app,
@@ -353,11 +370,11 @@ one. The manifest (hashes and counts, no personal data) stays readable,
 marked as encrypted. Create the pair on a machine you trust, not the server:
 
 ```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out offsite-private.pem
-openssl pkey -in offsite-private.pem -pubout -out offsite-public.pem
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out backup-encrypt-private.pem
+openssl pkey -in backup-encrypt-private.pem -pubout -out backup-encrypt-public.pem
 ```
 
-Copy `offsite-public.pem` to the server; keep `offsite-private.pem` with the
+Copy `backup-encrypt-public.pem` to the server; keep `backup-encrypt-private.pem` with the
 restore key and in a second safe place (a password manager). **Without the
 private key no encrypted copy can be read.** A changed or truncated file
 fails GCM's check and is refused rather than restored. File names and sizes
@@ -796,15 +813,15 @@ The commands are the documented ones (*Encryption* and *Signed manifests* above)
 the server, and only when the owner says so.
 
 ```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out offsite-private.pem
-openssl pkey -in offsite-private.pem -pubout -out offsite-public.pem
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out backup-encrypt-private.pem
+openssl pkey -in backup-encrypt-private.pem -pubout -out backup-encrypt-public.pem
 
-openssl genpkey -algorithm ed25519 -out offsite-signing.pem
-openssl pkey -in offsite-signing.pem -pubout -out offsite-signing-public.pem
+openssl genpkey -algorithm ed25519 -out backup-sign-private.pem
+openssl pkey -in backup-sign-private.pem -pubout -out backup-sign-public.pem
 ```
 
-- **Goes to the server:** `offsite-public.pem` (encrypts) and `offsite-signing.pem` (signs), as files readable only by the app.
-  **Goes to the restore machine:** `offsite-private.pem` (decrypts) and `offsite-signing-public.pem` (checks).
+- **Goes to the server:** `backup-encrypt-public.pem` (encrypts) and `backup-sign-private.pem` (signs), as files readable only by the app.
+  **Goes to the restore machine:** `backup-encrypt-private.pem` (decrypts) and `backup-sign-public.pem` (checks).
 - **The private encryption key is the one that cannot be lost: without it no encrypted copy can be read.** Keep it in two places,
   neither of them the server, Git, a chat, an application log or the production environment: an organisation password-manager
   entry readable by the people who restore, and an offline copy (an encrypted USB key or a printout) in a different place. It is

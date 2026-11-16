@@ -35,7 +35,7 @@ safeguards are in place. Until then nothing is offered to a real customer.
 | Staff authentication | Ready for restricted pilot | Two-factor is required for the owner, venue owners and managers on a production marketplace; each must enrol before first privileged use; recovery codes and the documented reset exist. The pilot operator must enrol first |
 | Customer registration and password reset | See the assessment below | Reviewed end to end this round |
 | Email delivery | **Inbox delivery verified; production access pending** | Delivered through SES to the approved recipient's inbox with DMARC, DKIM and SPF passing (10 November 2026, update below). Production access and `MAIL_DELIVERY_VERIFIED` on the install remain. Booking confirmations, resets, refund notices and the new no-show and expiry notices all depend on it |
-| Backups and restore | **Blocked pending verification** | Backup, signing and restore code is tested against stand-ins. A real Backblaze B2 bucket, a written transfer approval (privacy document), the off-site verify and a restore drill on an isolated machine must pass **before** any real customer data is held |
+| Backups and restore | **Real bucket verified; production copy pending** | The off-site verify and an isolated restore drill passed against a real B2 test bucket with synthetic data (13 November 2026, update below). The first copy from the production server, a restore drill from it and the written transfer steps (privacy document) must pass **before** any real customer data is held |
 | Scheduler and operational monitoring | Ready only with manual safeguards | Alerts, the heartbeat (now also a line on the owner's dashboard), payment-mismatch alerts, a counter-refund line and daily digest, a disk-space guard, a separate lease for long jobs and a visible dead-letter list exist. An uptime monitor outside the server and an owner who reads the alerts are not code: both must be set up |
 | Privacy and legal documents | **Blocked pending verification** | Terms, privacy notice, the backup-abroad transfer and the retention periods are drafts for a Malaysian lawyer to review. No legal question is treated as settled in code |
 | Tax compliance | Ready only with manual safeguards | Tax treatments are provisional starting points the venue's adviser reviews. **E-invoicing (MyInvois) is disabled for the pilot**, and in any case not at a venue that sells credit or vouchers until the adviser answers the [memo](einvoice-stored-credit-memo.md) |
@@ -52,7 +52,7 @@ enabled in the pilot. Provisioning credentials and approvals is the owner's.
 | ----------- | ---------- | ------------------- | -------------- | --------------------------- | ---------------------------------- | ------------------------------ |
 | Billplz | Pass (settlement, signature, duplicates, late, short, over) | Not available | Nothing | No | Sandbox account and test keys; collection id; callback URL on a public address | **No, until the sandbox check passes** |
 | Amazon SES | Pass (outbox, retry, exhaustion) | Not available | Inbox delivery with DMARC, DKIM, SPF passing (10 November 2026) | Partly | Verified domain (DKIM, SPF, DMARC), production access, `SES_*` and `MAIL_FROM` | **Required** before any customer message; pending |
-| Backblaze B2 | Pass (upload, signed manifests, restore drill on stand-ins) | Not available | Nothing | No | Bucket, separate write and read keys, lifecycle, `OFFSITE_*` approvals | **Required** before real data; pending |
+| Backblaze B2 | Pass (upload, signed manifests, restore drill on stand-ins) | Not available | `verify-offsite --go` on a test bucket, synthetic data (13 November 2026) | Partly | Bucket, separate write and read keys, lifecycle, `OFFSITE_*` approvals | **Required** before real data; pending |
 | Stripe | Pass | Not available | Nothing | No | Test keys; the `pause_collection` and refund checks | No: not needed for a staffed pilot; auto-renewal disabled |
 | WhatsApp Cloud API | Pass | Not available | Nothing | No | Meta business verification; the changed waitlist offer template must be **resubmitted** | No: email only for the pilot |
 | MyInvois (LHDN) | Pass (stand-in) | Not available | Nothing | No | The venue's sandbox credentials; the adviser's answer on stored value | No: disabled |
@@ -89,11 +89,11 @@ risk; everything else stays off. A sandbox result does not prove all production 
 | Billplz sandbox validation before online payments | **Pending** |
 | A designated person settles manual refunds | **To be named** |
 | SES delivery verified for essential notifications | **Inbox delivery confirmed** (10 November 2026: sign-up, reset and cancellation messages, DMARC, DKIM and SPF passing); production access and `MAIL_DELIVERY_VERIFIED` on the install pending |
-| B2 backup and restore exercised | **Pending** |
+| B2 backup and restore exercised | **Test bucket passed**; production copy and its restore drill pending |
 | Scheduler failures visible and actionable | Built; an external monitor is to be set up |
 | Existing booking terms preserved and explainable | Built and tested |
 | Customer registration and password reset reviewed | See below |
-| Legal documents and obligations addressed | **Pending a lawyer** |
+| Legal documents and obligations addressed | **Not reviewed: the owner accepted starting the restricted pilot without a lawyer (12 November 2026)** |
 | Youth, unmanned access, gateway auto-renewal disabled | Yes, by this policy |
 | Venue stored-value exposure restricted | By operating condition 4 |
 
@@ -162,4 +162,33 @@ sent through SES on 8 November; the cancellation notice's headers show DMARC, DK
 SES delivery to an inbox is therefore verified for this sender. Still open for email: the SES account's production access
 (a sandbox delivers only to verified addresses; the key cannot read it), and `MAIL_DELIVERY_VERIFIED` set on the install
 and the service restarted. The other external checks are unchanged.
+
+## Update, 16 November 2026
+
+**Backblaze B2.** On 13 November `npm run verify-offsite -- --go` ran against the owner's test bucket
+`mysenam-test-backups` (US East, `s3.us-east-005.backblazeb2.com`, Object Lock in compliance mode for 14 days) with a
+synthetic, empty database and throwaway key pairs, deleted afterwards. Passed: the encrypted, signed upload (1.6 s); the
+upload key refused a read, a listing, a version delete and a retention change; Object Lock on the upload; a rewrite kept as
+a new version with the first restored; the fetch with the read key (0.3 s); every part's hash; the isolated restore drill
+(1.2 s, 10 tables); uploads in parts. Failed, as expected: the test bucket's own upload key could hide a file (it was made
+with the web console's *Write Only*, which includes `deleteFiles`); locked versions were untouched. The production buckets
+`mysenam-prod-backups` and `mysenam-prod-erasure` exist; their upload keys were made with the command-line tool and show
+`writeFiles` only, restricted to the bucket and `mysenam/`, and the read keys read and list only (checked from
+`b2 key list --long`, 16 November). The owner keeps the web console's compliance mode for 14 days rather than governance
+(a deliberate choice, [backups](backups.md#keys-and-object-lock)), and made the encryption and signing key pairs on their own
+computer; the private decryption key stays off the server. Still open: the production buckets' retention and lifecycle
+settings confirmed, the first copy from the production server (which also proves a `writeFiles`-only key can upload there),
+and a restore drill from it on the owner's computer.
+
+**Email.** Production access for SES was requested; AWS asked for details of the use case and the owner answered. Until it
+is granted the account stays in the sandbox and `MAIL_DELIVERY_VERIFIED` stays unset. A holding page is live at
+`https://mysenam.com` for that review.
+
+**Server.** A DigitalOcean Droplet (Singapore) was set up with the kit for `book.mysenam.com`; the app is not yet deployed
+and nothing is public. Setting it up found two kit problems, fixed since (the settings file lacked the SES, signing-key and
+erasure-ledger lines, and a kit copied from a Windows clone failed on its line endings).
+
+**Legal review.** The owner decided on 12 November not to engage a lawyer yet: the restricted pilot starts with the terms
+and privacy pages as unreviewed drafts, an accepted risk, revisited once the pilot shows it can pay
+([known limitations](../roadmap/known-limitations.md)).
 

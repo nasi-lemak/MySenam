@@ -1,0 +1,4 @@
+# Every text file keeps Linux line endings, on a Windows checkout too. The deploy kit's
+# scripts (deploy/digitalocean) run on Linux, and with Windows line endings bash stops at
+# "set: pipefail: invalid option name". Git still detects binary files itself.
+* text=auto eol=lf

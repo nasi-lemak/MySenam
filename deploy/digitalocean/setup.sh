@@ -7,13 +7,14 @@
 #
 #   scp -r deploy/digitalocean root@<droplet>:mysenam-kit
 #   ssh root@<droplet> bash mysenam-kit/setup.sh --domain book.example.my \
-#       --email you@example.my --repo git@github.com:<owner>/<repo>.git --branch main
+#       --email you@example.my --repo git@github.com:<owner>/<repo>.git --branch <your branch>
 #
 # Safe to run again: it never replaces a password, key or setting it already
 # made. What it writes:
 #
 #   /etc/mysenam/env         the app's settings and secrets (root:mysenam 0640)
 #   /etc/mysenam/deploy.conf where deploy.sh fetches the code from
+#   /etc/mysenam/keys        the backup key files you copy in (root:mysenam 0750)
 #   /srv/mysenam             releases/, current -> the live one
 #   /var/lib/mysenam         the data folder: backups
 #
@@ -164,6 +165,8 @@ step "The mysenam user and its folders"
 id mysenam >/dev/null 2>&1 || useradd --system --home-dir /srv/mysenam --create-home --shell /bin/bash mysenam
 install -d -o mysenam -g mysenam -m 750 /srv/mysenam /srv/mysenam/releases /var/lib/mysenam /var/lib/mysenam/backups
 install -d -o root -g mysenam -m 750 /etc/mysenam
+# Where the backup key files go (OFFSITE_ENCRYPTION_PUBLIC_KEY_FILE, OFFSITE_SIGNING_KEY_FILE).
+install -d -o root -g mysenam -m 750 /etc/mysenam/keys
 
 if [[ "$SCANNER" == "on-demand" ]]; then
   step "The on-demand scanner: clamd as the app starts it, and freshclam on a timer"
@@ -221,49 +224,80 @@ if [[ ! -f /etc/mysenam/env ]]; then
   umask 027
   cat > /etc/mysenam/env <<EOF
 # MySenam's settings. Change one, then: systemctl restart mysenam
+# A line starting with # is off. Fill in a value and remove the # to switch it on;
+# leave a setting off rather than empty (an empty key reads as half-configured).
 NODE_ENV=production
 MYSENAM_URL=https://$DOMAIN
 DATABASE_URL=postgres://mysenam:$DB_PASSWORD@127.0.0.1:5432/mysenam
 MYSENAM_DATA_DIR=/var/lib/mysenam
 # Unlocks the payment keys and other secrets saved in the database. Keep a
-# copy somewhere safe: a backup restored without it cannot open them.
+# copy somewhere safe, off this server: a backup restored without it cannot
+# open them.
 MYSENAM_SECRET=$(openssl rand -hex 32)
 
+# ---------------------------------------------------------------- who runs it
 # The first operator account. Set both before the first start.
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
-
-# SITE_NAME=Arena Sports Booking
+# What the site calls itself, the country it serves, and marketplace mode
+# (several venues on one site; off for one venue's own site).
+# SITE_NAME=MySenam
+# MYSENAM_COUNTRY=MY
 # MYSENAM_MARKETPLACE=on
 
-# Off-site backups: Backblaze B2 is preferred, Amazon S3 is supported, both
-# through the one S3-compatible setting below (docs/operations/backups.md).
+# --------------------------------------------------------------------- email
+# Amazon SES over HTTPS (docs/operations/email-ses-checklist.md). The three
+# SES_ lines with MAIL_FROM switch it on. Use a key that may only send.
+# SES_REGION=ap-southeast-1
+# SES_ACCESS_KEY_ID=
+# SES_SECRET_ACCESS_KEY=
+# MAIL_FROM=Your Site <noreply@example.my>
+# Set only after a person has confirmed the test message in a real inbox AND
+# the SES account has production access: the value verify-integrations prints.
+# MAIL_DELIVERY_VERIFIED=
+# Or any SMTP account instead of SES (not both):
+# SMTP_URL=smtp://user:password@smtp.example.my:587
+
+# ------------------------------------------------- off-site backups (B2 or S3)
 # Without these every backup sits on the same disk as the database it is a
-# backup of. A bucket abroad (B2 always is) also needs the transfer approved
-# and encryption on (docs/architecture/privacy.md#backups-held-abroad).
-# OFFSITE_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+# backup of (docs/operations/backups.md). One bucket for the backups, its
+# endpoint naming its region, and an upload key that has writeFiles only
+# (B2) or s3:PutObject only (S3), restricted to the bucket and prefix.
+# OFFSITE_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com
 # OFFSITE_S3_BUCKET=
 # OFFSITE_S3_ACCESS_KEY_ID=
 # OFFSITE_S3_SECRET_ACCESS_KEY=
+# The country the bucket keeps data in. A bucket abroad (B2 always is) also
+# needs the transfer approved, the same code, and encryption on
+# (docs/architecture/privacy.md#backups-held-abroad).
 # OFFSITE_DATA_LOCATION=US
 # OFFSITE_TRANSFER_APPROVED=
-# OFFSITE_ENCRYPTION_PUBLIC_KEY_FILE=/etc/mysenam/offsite-public.pem
+# The two key files made on your own computer (docs/operations/backups.md#the-key-pairs),
+# copied into /etc/mysenam/keys: the PUBLIC encryption key and the PRIVATE
+# signing key. The private decryption key never comes to this server.
+# OFFSITE_ENCRYPTION_PUBLIC_KEY_FILE=/etc/mysenam/keys/backup-encrypt-public.pem
+# OFFSITE_SIGNING_KEY_FILE=/etc/mysenam/keys/backup-sign-private.pem
+# The erasure ledger goes off-site too: by default into the same bucket with
+# the same key. A bucket and upload-only key of its own, where wanted:
+# OFFSITE_LEDGER_S3_BUCKET=
+# OFFSITE_LEDGER_S3_ACCESS_KEY_ID=
+# OFFSITE_LEDGER_S3_SECRET_ACCESS_KEY=
+# The read keys stay on the computer you restore from, never here.
 
-# The malware scanner supporting documents are checked with before anybody
-# can open them (ClamAV; setup's --scanner). Without it, documents wait in
-# quarantine, unopened, until one is set up. With MYSENAM_CLAMD_ONDEMAND the
-# app starts clamd itself while documents wait, and stops it when idle.
+# ------------------------------------------------------------ malware scanner
+# The scanner supporting documents are checked with before anybody can open
+# them (ClamAV; setup's --scanner). Without it, documents wait in quarantine,
+# unopened, until one is set up. With MYSENAM_CLAMD_ONDEMAND the app starts
+# clamd itself while documents wait, and stops it when idle.
 $( case "$SCANNER" in
      always-on) echo "MYSENAM_CLAMD=127.0.0.1:3310" ;;
      on-demand) printf 'MYSENAM_CLAMD=127.0.0.1:3310\nMYSENAM_CLAMD_ONDEMAND=/etc/mysenam/clamd-ondemand.conf\n' ;;
      *) echo "# MYSENAM_CLAMD=127.0.0.1:3310" ;;
    esac )
 
-# Messages to customers.
+# ------------------------------------------------------------------ WhatsApp
 # WHATSAPP_TOKEN=
 # WHATSAPP_PHONE_NUMBER_ID=
-# SMTP_URL=smtp://user:password@smtp.example.com:587
-# MAIL_FROM=Arena <bookings@example.my>
 EOF
   chown root:mysenam /etc/mysenam/env
   chmod 640 /etc/mysenam/env
@@ -309,7 +343,9 @@ $(cat /srv/mysenam/.ssh/id_ed25519.pub)
 
 2. Point $DOMAIN at this server: an A record for $(curl -fsS4 https://ifconfig.co 2>/dev/null || echo "this Droplet's address").
 
-3. Set ADMIN_EMAIL and ADMIN_PASSWORD in /etc/mysenam/env, then deploy:
+3. Fill in /etc/mysenam/env: ADMIN_EMAIL and ADMIN_PASSWORD at least, and
+   email, off-site backups and their key files (in /etc/mysenam/keys) as
+   each section there says. Copy MYSENAM_SECRET somewhere safe. Then deploy:
 
    mysenam-deploy
 EOF

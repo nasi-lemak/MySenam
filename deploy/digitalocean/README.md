@@ -59,8 +59,18 @@ below.
 scp -r deploy/digitalocean root@<droplet-ip>:mysenam-kit
 ssh root@<droplet-ip> bash mysenam-kit/setup.sh \
     --domain book.example.my --email you@example.my \
-    --repo git@github.com:<owner>/<repo>.git --branch main
+    --repo git@github.com:<owner>/<repo>.git --branch <your branch>
 ```
+
+`--branch` is the branch the server deploys from (`main` if you leave it out); use the
+repository's own, for example the branch that release verification ran on.
+
+**From a Windows PC.** The repository's `.gitattributes` keeps every file with Linux line
+endings, so a clone made after it was added copies a kit that runs. If `setup.sh` stops
+at once with `set: pipefail: invalid option name` (a clone made before, or with
+`core.autocrlf` forced), the kit was copied with Windows line endings: on the Droplet
+run `sed -i 's/\r$//' ~/mysenam-kit/*` and run the setup again. Nothing was changed by
+the failed run.
 
 It installs Postgres 16, Node 22 and Caddy, and turns on the firewall (SSH, HTTP
 and HTTPS only) and automatic security updates. It adds 2 GB of swap as a
@@ -76,10 +86,28 @@ by printing a deploy key.
 Add deploy key*. Paste the key it printed, and leave *Allow write access*
 unticked.
 
-**5. Set the first operator account.** In `/etc/mysenam/env`, fill in
-`ADMIN_EMAIL` and `ADMIN_PASSWORD`. While you are there, write down
-`MYSENAM_SECRET` somewhere safe, outside the server: venues' saved payment keys
-cannot be opened without it.
+**5. Fill in the settings.** `/etc/mysenam/env` is written with every setting the
+launch needs, each section saying what it is for; a line starting with `#` is off.
+At least fill in `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Then, as each is ready:
+
+- **email**: the `SES_*` lines and `MAIL_FROM` ([SES checklist](../../docs/operations/email-ses-checklist.md));
+  leave `MAIL_DELIVERY_VERIFIED` off until a person has confirmed a test message in a
+  real inbox and the SES account has production access;
+- **off-site backups**: the bucket, its upload-only key and the data location (below),
+  and the two key files made on your own computer
+  ([the key pairs](../../docs/operations/backups.md#the-key-pairs)) copied into
+  `/etc/mysenam/keys`, which setup created:
+
+  ```bash
+  scp backup-encrypt-public.pem backup-sign-private.pem root@<droplet-ip>:/etc/mysenam/keys/
+  ssh root@<droplet-ip> "chown root:mysenam /etc/mysenam/keys/* && chmod 640 /etc/mysenam/keys/*"
+  ```
+
+  The private decryption key (`backup-encrypt-private.pem`) and the read keys never
+  come to the server.
+
+While you are there, write down `MYSENAM_SECRET` somewhere safe, outside the server:
+venues' saved payment keys cannot be opened without it.
 
 **6. Deploy.**
 
@@ -123,7 +151,8 @@ nothing is copied until the transfer is approved (`OFFSITE_TRANSFER_APPROVED`)
 and copies are encrypted ([backups](../../docs/operations/backups.md#off-site-copies),
 [privacy](../../docs/architecture/privacy.md#backups-held-abroad)). Restart, and
 press *Back up now* under *Venues & staff → Backups* to see the first copy
-arrive. Add a lifecycle rule on the bucket to delete copies after 30 days.
+arrive. The bucket's Object Lock (14 days) and lifecycle rule (hide after 14 days,
+delete a day later) are in [keys and Object Lock](../../docs/operations/backups.md#keys-and-object-lock).
 
 **Restoring**:
 
