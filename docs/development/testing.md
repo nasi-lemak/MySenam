@@ -964,6 +964,37 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 16 November 2026, commit `584ad45` (deploy kit and records, release verification on a fresh AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on a freshly provisioned AI development VM (4 CPUs, 16.9 GB, **Node 22.23.4**, Docker with
+`postgres:16-alpine`, **PostgreSQL 16.16** on a throwaway container on a loopback port), of commit `584ad45f93bda0989a612571a3e64048f4668433`, tree clean,
+source digest `02f8b884b382438d7ebaaafaa4f2715bd23aca725af0f181704f6876fddfa6d0` (the same before and after the run). Started 17:00 UTC (01:00 Malaysian
+time on the 17th), 5006 seconds; the disk was 34.3% used. Report: `artifacts/verify/584ad45f93bd-1794848430585.json` (not committed). It verifies the
+deploy kit's new settings file and `.gitattributes`, the B2, SES and legal-review records, and two test fixes. **This is not CI** (no GitHub Actions job
+was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 184 of 184 passed |
+| Suite on PGlite | 7091 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7106 |
+| Suite on PostgreSQL 16 | 7107 passed, 0 failed, **0 skipped**, of 7107; the server committed 2483 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
+**A failed run came first.** The same profile on `dc31819` (the kit and records alone) **failed** on PGlite (`artifacts/verify/dc3181900d93-1794846330965/`,
+stopped once it could no longer pass): `tests/offsite.test.ts` had relied on photos left in the gitignored `./data` folder by earlier runs on the old
+machine, so on a fresh checkout its B2 stand-in made no photos archive; `tests/components/guide-tab.test.tsx` waited 1 s for an answer that came at
+1.08 s under the suite's load; and 7 malware-scanner tests skipped because the new machine had no ClamAV. The first two were fixed in the tests (the B2
+stand-in now makes its own photo in a data folder of its own; the wait is 5 s, the assertion unchanged). For the third, ClamAV was installed and,
+because ClamAV's own download server refuses this network (it answers 403), the official signatures were copied from the official `clamav/clamav:stable`
+image (main 63, checked with `sigtool`: *Verification OK*). Nothing else changed. This run passed at the first attempt on `584ad45`; commits after it
+that change only this file leave the verification standing (`node scripts/verify.mjs check`).
+
 #### 10 November 2026, commit `43c20d2` (SES inbox confirmation recorded, release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.22.0, Docker with `postgres:16-alpine`, PostgreSQL 16.15 on a throwaway container
