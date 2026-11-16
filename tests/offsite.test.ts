@@ -386,8 +386,16 @@ describe("a Backblaze B2 bucket (stand-in): upload-only key, separate read key, 
   const deny = (res: http.ServerResponse, status: number, code: string, message: string) =>
     res.writeHead(status, { "content-type": "application/xml" }).end(`<Error><Code>${code}</Code><Message>${message}</Message></Error>`);
 
+  let dataDirBefore: string | undefined;
+
   beforeAll(async () => {
     work = fs.mkdtempSync(path.join(os.tmpdir(), "b2-"));
+    // A data folder of its own with one photo, so every set here has a photos archive whatever this machine's ./data holds
+    // (a fresh checkout has none, and these tests rewrite and restore the photos archive too).
+    dataDirBefore = process.env.MYSENAM_DATA_DIR;
+    process.env.MYSENAM_DATA_DIR = path.join(work, "data");
+    fs.mkdirSync(path.join(work, "data", "photos"), { recursive: true });
+    fs.writeFileSync(path.join(work, "data", "photos", "court.jpg"), crypto.randomBytes(2_000));
     const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 3072 });
     publicKeyFile = path.join(work, "offsite-public.pem");
     privateKeyFile = path.join(work, "offsite-private.pem");
@@ -508,6 +516,8 @@ describe("a Backblaze B2 bucket (stand-in): upload-only key, separate read key, 
 
   afterAll(() => {
     server.close();
+    if (dataDirBefore === undefined) delete process.env.MYSENAM_DATA_DIR;
+    else process.env.MYSENAM_DATA_DIR = dataDirBefore;
     fs.rmSync(work, { recursive: true, force: true });
   });
 

@@ -121,7 +121,8 @@ describe("the guide tab", () => {
     await act(async () => within(row).getByRole("button", { name: "I have reviewed this" }).click());
     expect(call).toBeGreaterThan(1);
     // The stored moment is 10:00 UTC; staff read it on the venue's clock, as every other moment on the dashboard (found by the acceptance run, Guide A: it was shown as stored, hours behind).
-    expect(await screen.findByText("Reviewed on 2026-10-31 6:00 PM by Musa")).toBeTruthy();
+    // Waits past findByText's 1 s default: under the full suite's load the answer has arrived after 1.08 s (release run of 16 November).
+    expect(await screen.findByText("Reviewed on 2026-10-31 6:00 PM by Musa", undefined, { timeout: 5_000 })).toBeTruthy();
   });
 
   it("says the guide could not be read, with a way to try again", async () => {
