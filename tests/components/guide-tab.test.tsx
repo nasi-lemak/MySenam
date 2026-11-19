@@ -123,8 +123,32 @@ describe("the guide tab", () => {
     // The stored moment is 10:00 UTC; staff read it on the venue's clock, as every other moment on the dashboard (found by the acceptance run, Guide A: it was shown as stored, hours behind).
     // Waits past findByText's 1 s default: under the full suite's load the answer has arrived after 1.08 s (release run of 16 November).
     expect(await screen.findByText("Reviewed on 2026-10-31 6:00 PM by Musa", undefined, { timeout: 5_000 })).toBeTruthy();
-    // The test's own budget is longer than the wait above, so a slow answer under the full suite's load fails on the wait, not the clock.
-  }, 15_000);
+  });
+
+  it("keeps a review's answer when the plan read before it lands after it", async () => {
+    // The journey's first read is slow (as under load); the manager says a step was reviewed meanwhile.
+    let releaseJourney: () => void = () => undefined;
+    const journeyHeld = new Promise<void>((r) => (releaseJourney = r));
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const view = setupAnswer();
+      if (init?.method === "POST") {
+        const reviewed = buildSetupPlan({ profile: view.profile, answers: view.answers, acknowledged: { "cancellation-terms": { at: "2026-10-31 10:00:00", byAdminId: 1, byName: "Musa" } }, role: "manager" });
+        return json({ ...view, plan: reviewed });
+      }
+      if (url.includes("/guide/setup/journey")) await journeyHeld;
+      return json(view);
+    });
+    render(<GuideTab venues={venues} role="manager" onGo={() => undefined} />);
+    const row = await step("cancellation-terms");
+    await act(async () => within(row).getByRole("button", { name: "I have reviewed this" }).click());
+    expect(await screen.findByText("Reviewed on 2026-10-31 6:00 PM by Musa")).toBeTruthy();
+    // The older read lands now: it must not put the step back to "To review".
+    await act(async () => {
+      releaseJourney();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.getByText("Reviewed on 2026-10-31 6:00 PM by Musa")).toBeTruthy();
+  });
 
   it("says the guide could not be read, with a way to try again", async () => {
     fetchMock.mockImplementation(async () => json({ error: "Which venue?" }, false));

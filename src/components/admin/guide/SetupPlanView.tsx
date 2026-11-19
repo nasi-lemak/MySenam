@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import type { SetupView } from "@/lib/guide/http";
 import type { PlanItem } from "@/lib/guide/plan";
@@ -65,8 +65,13 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
 
   const view: JourneyView = journey ?? { ...data, extras: fallbackExtras(data) };
 
+  // Each read and each saved answer takes the next number; a read that comes back after something newer was shown is thrown
+  // away, so a slow first read cannot put a step just marked reviewed back to "to review".
+  const latest = useRef(0);
   const reload = useCallback(async () => {
+    const mine = ++latest.current;
     const loaded = await loadJourney(venueId, focus, t);
+    if (mine !== latest.current) return;
     if (loaded.ok) {
       setJourney(loaded.view);
       setProblem(null);
@@ -100,11 +105,17 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
     onGo(tab);
   };
 
-  const onView = (next: SetupView) => setJourney((prev) => ({ ...(prev ?? { ...data, extras: fallbackExtras(data) }), ...next, plan: focus ? (prev?.plan ?? next.plan) : next.plan, extras: prev?.extras ?? fallbackExtras(next) }));
+  // A saved answer is newer than any read still on its way.
+  const onView = (next: SetupView) => {
+    latest.current++;
+    setJourney((prev) => ({ ...(prev ?? { ...data, extras: fallbackExtras(data) }), ...next, plan: focus ? (prev?.plan ?? next.plan) : next.plan, extras: prev?.extras ?? fallbackExtras(next) }));
+  };
 
   async function reviewed(step: string) {
+    const mine = ++latest.current;
     const saved = await writeGuide(venueId, { action: "acknowledge", step }, t);
     if (!saved.ok) return setProblem(saved.error);
+    if (mine !== latest.current) return;
     setProblem(null);
     // The answer is the unfocused setup view; a targeted journey reads its own plan again.
     if (focus) void reload();
