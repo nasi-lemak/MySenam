@@ -964,6 +964,35 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 19 November 2026, commit `6a62b34` (no starter venues in production, home page, old-cancellations rule; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
+16.16 on a throwaway container on a loopback port), of commit `6a62b34ca83cc89a4fef27714cbf7be8b9b04b40`, tree clean, source digest
+`a00881b1b930cd20d0c59b2e3309e6e9aa9d0da28c7e0f0274c122caca40570b` (the same before and after the run). Started 04:13 UTC (12:13 Malaysian time), 5535 seconds; the disk
+was 38.7% used. Report: `artifacts/verify/6a62b34ca83c-1795061091108.json` (not committed). It verifies: no made-up starter venues
+on a production install (`MYSENAM_STARTER_VENUES`), the home page keeping its place and its activity order when an area is chosen, and the review list of
+old cancellations comparing a credit note with migration 0346 at the second. **This is not CI** (no GitHub Actions job was started) **and not
+production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 184 of 184 passed |
+| Suite on PGlite | 7095 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7110 |
+| Suite on PostgreSQL 16 | 7111 passed, 0 failed, **0 skipped**, of 7111; the server committed 2473 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
+**A failed run came first.** The same profile on `9798878` (the starter-venue and home-page change alone) **failed** on PGlite
+(`artifacts/verify/9798878*/`, stopped once it could no longer pass): `tests/historical-counter-refunds.test.ts` listed a cancellation written in the
+same second as migration 0346 as a pre-0346 one. Reproduced under load (about one run in two) and measured: credit notes keep their time to the second,
+the migration to the microsecond. Fixed in the code and the SQL review script, with a test that pins the case and fails on the old rule. This run then
+passed at the first attempt; commits after `6a62b34` that change only this file leave the verification standing (`node scripts/verify.mjs check`).
+
 #### 16 November 2026, commit `584ad45` (deploy kit and records, release verification on a fresh AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on a freshly provisioned AI development VM (4 CPUs, 16.9 GB, **Node 22.23.4**, Docker with
