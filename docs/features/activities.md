@@ -644,9 +644,11 @@ a change to the catalogue entry, not to the code that shows it.
   a pool); amenity filters are offered for every activity.
 - The home page's quick search shows eight activities as buttons and every
   other one in a list beside them. The eight are the most booked over the
-  last 30 days at the venues in view (a storefront's, and the chosen area's
-  on the home page), then those most venues offer, then the catalogue's
-  order (`activitiesByPopularity`).
+  last 30 days at the venues in view (a storefront's, or every venue on the
+  marketplace), then those most venues offer, then the catalogue's order
+  (`activitiesByPopularity`). Choosing an area on the home page does not
+  reorder them: the buttons stay where they were rather than shuffling
+  under the customer's finger.
 - Venue pages, Google feeds and the public API list every activity a
   resource offers.
 

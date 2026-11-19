@@ -10,7 +10,9 @@ offer are buttons, the rest a list), a day (today, tomorrow, or
 another), a time of day (morning, afternoon, evening) and, if wanted, *Near
 me*, then *Show free courts*. That opens the search with all of it filled in
 — `/search?sport=badminton&date=…&from=17&to=23&near=…` — so a search can be
-shared or bookmarked too. The venue list stays below for browsing.
+shared or bookmarked too. The venue list stays below for browsing: choosing
+an area or a *Must have* filter there changes the list and keeps the page
+where it was, rather than jumping back to the top.
 
 The menu is four items — *Find a court*, *Classes*, *Play* (open games,
 tournaments and leagues together, at `/play`) and *My Booking* — and a

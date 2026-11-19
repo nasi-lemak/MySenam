@@ -11,8 +11,10 @@ npm run dev
 
 Open http://localhost:3000. With no `DATABASE_URL` the database is PGlite in
 `data/pglite`; it is created and migrated on first request and, in Malaysia
-(the default `MYSENAM_COUNTRY`), seeded with four starter venues (Petaling
-Jaya, Subang Jaya, Bangsar, Putrajaya). PGlite is
+(the default `MYSENAM_COUNTRY`), seeded with four made-up starter venues
+(Petaling Jaya, Subang Jaya, Bangsar, Putrajaya). A production install
+(`NODE_ENV=production`) starts with none unless it holds synthetic data
+(`MYSENAM_SYNTHETIC_DATA=on`) or `MYSENAM_STARTER_VENUES=on` asks for them. PGlite is
 for development: running Postgres inside the app's own process costs it the
 best part of a gigabyte of memory, against about 250 MB with a server.
 

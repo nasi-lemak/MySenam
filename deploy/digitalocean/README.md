@@ -115,6 +115,12 @@ venues' saved payment keys cannot be opened without it.
 ssh root@<droplet-ip> mysenam-deploy
 ```
 
+A production install starts with no venue: the four made-up starter venues of development
+and demos are not created here (`MYSENAM_STARTER_VENUES`). **An install first started with an
+earlier version has them** (Arena MySenam, SmashPoint, Bangsar Racquet Club and the lakeside
+kayak hire): suspend each under *Venues & staff* with the reason "demo data". Do not delete
+them: an install with no venue at all would make them again on an older version.
+
 Open `https://book.example.my`. The first visit can take a few seconds while
 Caddy gets the certificate. Sign in at `/admin`.
 

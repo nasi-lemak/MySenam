@@ -19,7 +19,7 @@ table in `src/lib/region.ts`:
 | Counter QR scheme | DuitNow QR | PayNow QR |
 | SMS prefix | `RM0` | none |
 | Terms cite | the laws of Malaysia, the Consumer Protection Act 1999, the Personal Data Protection Act 2010 | the laws of Singapore, the Consumer Protection (Fair Trading) Act 2003, the Personal Data Protection Act 2012 |
-| Starter venues on a fresh install | four, in the Klang Valley | none |
+| Starter venues on a fresh install (development, demos and staging; never production) | four, made up, in the Klang Valley | none |
 | Suggested plan tiers (*Plans by size*) | RM19.90 / 39.90 / 69.90 / 99.90, RM2 a resource past 50 | S$29 / 59 / 99 / 149, S$3 a resource past 50 — a starting point to set, not researched |
 
 - **Money** is shown with `money()` and, in phrases, `{cur}`; nothing writes

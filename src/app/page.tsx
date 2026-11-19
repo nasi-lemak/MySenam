@@ -55,8 +55,9 @@ export default async function HomePage({
   // platform's own — no venue's promotion leads the front page.
   const notices = storefront ? await showingFor(storefront.venueIds) : [await siteNotice()].filter((n) => n !== null);
   const t = await serverT();
-  // Most booked around here first, for the few buttons; the rest stay one pick away.
-  const sportsOffered = await activitiesByPopularity({ venueIds, area });
+  // Most booked first, for the few buttons; the rest stay one pick away. The venues in view (a storefront's), not the chosen
+  // area's: the buttons keep their order while someone picks an area, rather than shuffling under their finger.
+  const sportsOffered = await activitiesByPopularity({ venueIds });
   const link = (to: { area?: string; page?: number; has?: FilterChip[] }) => {
     const params = new URLSearchParams();
     if (to.area) params.set("area", to.area);
@@ -116,6 +117,8 @@ export default async function HomePage({
                   <Link
                     key={a.label}
                     href={link({ area: a.area })}
+                    // The list changes below; the page stays where the finger is.
+                    scroll={false}
                     className={`rounded-full border px-3 py-1 ${
                       a.area === area
                         ? "border-teal-600 bg-teal-600 text-white"
@@ -159,6 +162,7 @@ export default async function HomePage({
               <Link
                 key={f}
                 href={link({ area, has: on ? has.filter((x) => x !== f) : [...has, f] })}
+                scroll={false}
                 aria-pressed={on}
                 className={`rounded-full border px-3 py-1 ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-500"}`}
               >
@@ -167,7 +171,7 @@ export default async function HomePage({
             );
           })}
           {has.length > 0 && (
-            <Link href={link({ area, has: [] })} className="text-teal-700 underline">
+            <Link href={link({ area, has: [] })} scroll={false} className="text-teal-700 underline">
               {t("fac.clear")}
             </Link>
           )}
