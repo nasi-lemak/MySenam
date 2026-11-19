@@ -106,7 +106,10 @@ interface CandidateRow {
 }
 
 const COUNTER_PAID = "b.payment_status = 'paid' AND (b.paid_via IS NULL OR b.paid_via IN ('cash', 'qr', 'transfer', 'card')) AND b.account_id IS NULL AND NOT b.test AND b.demo = 0";
-const BEFORE_0346 = `(cn.issued_at::timestamp AT TIME ZONE 'UTC') < COALESCE((SELECT applied_at FROM schema_migrations WHERE version = '0346_customer_cancel_counter_owed'), 'infinity'::timestamptz)`;
+// A credit note's time is kept to the second (issued_at, datetime('now')), the migration's to the microsecond: compared at the
+// note's precision, so a note written in the second 0346 was applied counts as after it (it was written by code that writes the
+// owed row), never as before it (found by a release run, where a test's note fell in that second).
+const BEFORE_0346 = `(cn.issued_at::timestamp AT TIME ZONE 'UTC') < date_trunc('second', COALESCE((SELECT applied_at FROM schema_migrations WHERE version = '0346_customer_cancel_counter_owed'), 'infinity'::timestamptz))`;
 
 /**
  * The candidates, by the rules of `scripts/reconcile-counter-cancellations.sql` (kept the same; `tests/historical-counter-refunds.test.ts` checks

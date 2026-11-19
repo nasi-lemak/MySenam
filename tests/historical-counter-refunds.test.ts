@@ -237,6 +237,25 @@ describe("the list of cancellations to review", () => {
     expect(await historicalCandidates([])).toEqual([]);
   });
 
+  it("compares at a credit note's own precision, the second: a note written in the second 0346 was applied is after it, one a second earlier before it", async () => {
+    // Kept to the second (datetime('now')), against a migration time kept to the microsecond: a note written in that second
+    // was listed as a pre-0346 cancellation (found by a release run, when a test's note fell in the second its database was made).
+    const version = "0346_customer_cancel_counter_owed";
+    const was = (await db().prepare("SELECT applied_at::text AS at FROM schema_migrations WHERE version = ?").get(version)) as { at: string };
+    try {
+      await db().prepare("UPDATE schema_migrations SET applied_at = '2026-01-20 04:00:00.500+00' WHERE version = ?").run(version);
+      const sameSecond = await legacyCancel(flat);
+      await db().prepare("UPDATE receipts SET issued_at = '2026-01-20 04:00:00' WHERE id = ?").run(sameSecond.note.id);
+      const secondBefore = await legacyCancel(flat);
+      await db().prepare("UPDATE receipts SET issued_at = '2026-01-20 03:59:59' WHERE id = ?").run(secondBefore.note.id);
+      const ids = (await historicalCandidates(null)).map((c) => c.creditNoteId);
+      expect(ids).not.toContain(sameSecond.note.id);
+      expect(ids).toContain(secondBefore.note.id);
+    } finally {
+      await db().prepare("UPDATE schema_migrations SET applied_at = ?::timestamptz WHERE version = ?").run(was.at, version);
+    }
+  });
+
   it("lists the same credit notes as the read-only script", async () => {
     await legacyCancel(flat, "card");
     const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "reconcile-counter-cancellations.sql"), "utf8");

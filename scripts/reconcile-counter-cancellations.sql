@@ -47,7 +47,7 @@ WITH cand AS (
      AND b.account_id IS NULL
      AND NOT b.test AND b.demo = 0
      AND cn.total > 0
-     AND (cn.issued_at::timestamp AT TIME ZONE 'UTC') < COALESCE((SELECT applied_at FROM schema_migrations WHERE version = '0346_customer_cancel_counter_owed'), 'infinity'::timestamptz)
+     AND (cn.issued_at::timestamp AT TIME ZONE 'UTC') < date_trunc('second', COALESCE((SELECT applied_at FROM schema_migrations WHERE version = '0346_customer_cancel_counter_owed'), 'infinity'::timestamptz))
      AND NOT EXISTS (SELECT 1 FROM counter_refunds_owed o WHERE o.booking_id = b.id AND o.move_refund_id IS NULL AND o.withdrawal_id IS NULL)
      AND NOT EXISTS (SELECT 1 FROM counter_payouts p WHERE p.booking_id = b.id AND (p.credit_note_id IS NULL OR p.credit_note_id = cn.id))
      AND NOT EXISTS (SELECT 1 FROM wallet_entries w WHERE w.booking_id = b.id AND w.admin_id IS NOT NULL AND w.amount > 0
@@ -63,7 +63,7 @@ WITH cand AS (
      AND b.account_id IS NULL
      AND NOT b.test AND b.demo = 0
      AND cn.total > 0
-     AND (cn.issued_at::timestamp AT TIME ZONE 'UTC') < COALESCE((SELECT applied_at FROM schema_migrations WHERE version = '0346_customer_cancel_counter_owed'), 'infinity'::timestamptz)
+     AND (cn.issued_at::timestamp AT TIME ZONE 'UTC') < date_trunc('second', COALESCE((SELECT applied_at FROM schema_migrations WHERE version = '0346_customer_cancel_counter_owed'), 'infinity'::timestamptz))
      AND NOT EXISTS (SELECT 1 FROM counter_refunds_owed o WHERE o.withdrawal_id = pw.id)
      AND NOT EXISTS (SELECT 1 FROM counter_payouts p WHERE p.credit_note_id = cn.id)
      AND NOT EXISTS (SELECT 1 FROM wallet_entries w WHERE w.withdrawal_id = pw.id AND w.admin_id IS NOT NULL AND w.amount > 0)
