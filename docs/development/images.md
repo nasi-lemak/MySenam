@@ -22,7 +22,7 @@ A glyph is the inside of an SVG drawn on a 24-unit grid:
   1.75, round caps and joins, `fill="none"`. These are set once on the root
   (`GLYPH_ROOT` in `src/lib/icons/glyphs.ts`); a glyph does not repeat them.
 - A filled shape only as `fill="currentColor"`; a small dot (the holes in a
-  pickleball) may add `stroke="none"`. No other colour, no gradient, filter,
+  pickleball) may add `stroke="none"`. No other colour inside the drawing (its colours are a list beside it: [colour](#colour)), no gradient, filter,
   opacity, transform, `<style>`, script, text, link, `href`, image or raster.
 - Only `path`, `circle`, `ellipse`, `rect`, `line` and `polyline`, each closed
   with `/>`, carrying only their geometry and those two paints. `parseGlyph`
@@ -38,6 +38,25 @@ A glyph is the inside of an SVG drawn on a 24-unit grid:
 Because the colour is `currentColor`, a glyph takes the colour of the text
 around it: slate in a list, white on a selected chip, the tile's ink in a
 tile.
+
+## Colour
+
+A sport is known by its object's colours too, so each activity's picture is
+also shown in them ([ADR 0084](../architecture/decisions/0084-sport-pictures-in-their-own-colours.md)):
+a tennis ball in optic yellow, a basketball in orange, a pitch in green. The
+drawing above does not change; its colours are a list beside it,
+`GLYPH_PAINTS` in `src/lib/icons/glyphs.ts`, one entry per element in the order
+the markup draws them: `F("orange")` fills a shape's inside, `S("white")`
+colours a line, `null` leaves an element as drawn. The colours are the twelve
+`--color-glyph-*` variables in `src/app/globals.css`, for illustration only.
+
+The stylesheet shows them everywhere except on a chosen or dark control (white
+text, or pressed) and on the staff dashboard (`glyph-plain`), where the picture
+is drawn plain, so no screen has to choose. A coloured picture's tile is white;
+one without colours keeps its category's tint. A designer replacing a drawing
+updates its list to match; `tests/glyphs.test.ts` checks every activity has
+one, that each matches its drawing element by element, and that every colour
+is defined.
 
 ## Tiles
 
@@ -59,7 +78,8 @@ corner a quarter of its side). Its tone is a design token in
 
 Tailwind makes them `bg-tile-<tone>` and `text-tile-<tone>-ink`. Every ink is
 over 6:1 on its ground (`tests/brand-tokens.test.ts` computes it). A business type's tone is
-`BUSINESS_TONES`; an activity's is its category. Colour is never the only
+`BUSINESS_TONES`; an activity's is its category, though an activity's picture in its own
+colours sits on white instead ([colour](#colour)). Colour is never the only
 signal: the name is always shown beside the tile.
 
 ## Brand colours

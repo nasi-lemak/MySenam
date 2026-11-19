@@ -104,6 +104,41 @@
   --color-tile-neutral-ink: #334155;
 }
 
+:root {
+  /*
+   * The sport pictures' own colours (ADR 0084, docs/development/images.md#colour):
+   * the object's real colour inside a glyph's shapes (a tennis ball's optic
+   * yellow, a basketball's orange), named in src/lib/icons/glyphs.ts
+   * `GLYPH_PAINTS`. Illustration only: never a control's or a status's colour.
+   * Plain variables, not theme tokens: no class uses them, and Tailwind drops
+   * theme variables no class uses.
+   */
+  --color-glyph-white: #ffffff;
+  --color-glyph-optic: #d7f23c;
+  --color-glyph-orange: #f0812a;
+  --color-glyph-cork: #c8915a;
+  --color-glyph-grass: #3fa34d;
+  --color-glyph-blue: #2e7bd6;
+  --color-glyph-red: #e0483e;
+  --color-glyph-yellow: #f6cf3a;
+  --color-glyph-water: #2a9be0;
+  --color-glyph-steel: #b6c0cc;
+  --color-glyph-violet: #8b5cf6;
+  --color-glyph-dark: #334155;
+}
+
+/*
+ * A sport picture in its own colours, except where it sits on a chosen or dark
+ * control (white text, pressed) or on the staff dashboard (`glyph-plain`): there
+ * it is drawn plain, in the text's colour, as it always was (ADR 0084).
+ */
+svg[data-glyph]:not(:is([aria-pressed="true"], .text-white, .glyph-plain) *) [data-paint-fill] {
+  fill: var(--paint-fill);
+}
+svg[data-glyph]:not(:is([aria-pressed="true"], .text-white, .glyph-plain) *) [data-paint-stroke] {
+  stroke: var(--paint-stroke);
+}
+
 /* A taken time: hatched, so it differs from a free one in pattern as well as colour. */
 @utility bg-hatch {
   background-image: repeating-linear-gradient(135deg, var(--color-slate-100) 0 6px, var(--color-slate-200) 6px 7px);

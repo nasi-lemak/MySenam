@@ -10,6 +10,8 @@ import {
   BUSINESS_TONES,
   GENERIC_GLYPHS,
   GLYPH_ATTRIBUTES,
+  GLYPH_PAINT_NAMES,
+  GLYPH_PAINTS,
   GLYPH_TONES,
   GLYPHS,
   glyphShapes,
@@ -20,6 +22,9 @@ import {
   type GlyphShape,
 } from "../src/lib/icons/glyphs";
 import { readIcon } from "../src/lib/activities";
+import { render } from "@testing-library/react";
+import { createElement, Fragment } from "react";
+import { Glyph, GlyphTile } from "../src/components/Glyph";
 
 /**
  * MySenam's pictures keep one standard (docs/development/images.md): every
@@ -261,6 +266,48 @@ describe("the tiles' tones", () => {
     expect(ground).toBeDefined();
     expect(ink).toBeDefined();
     expect(contrast(ground!, ink!)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("the pictures' own colours (ADR 0084)", () => {
+  const css = fs.readFileSync(path.join(import.meta.dirname, "../src/app/globals.css"), "utf8");
+
+  it("colour every activity's picture, each with colours the stylesheet has", () => {
+    const activities = NAMES.filter((n) => n.startsWith("activity/"));
+    expect(activities.filter((n) => !GLYPH_PAINTS[n])).toEqual([]);
+    for (const paint of GLYPH_PAINT_NAMES) expect(css).toMatch(new RegExp(`--color-glyph-${paint}:\\s*#[0-9a-f]{6};`));
+  });
+
+  it("match their drawing element by element: no colour for an element it does not have, a fill only for a shape", () => {
+    for (const [name, paints] of Object.entries(GLYPH_PAINTS) as [GlyphName, (typeof GLYPH_PAINTS)[GlyphName]][]) {
+      const shapes = glyphShapes(name)!;
+      expect(paints!.length, name).toBeLessThanOrEqual(shapes.length);
+      paints!.forEach((paint, i) => {
+        if (paint?.fill) expect(["path", "circle", "ellipse", "rect"], `${name} #${i}`).toContain(shapes[i].tag);
+        for (const p of [paint?.fill, paint?.stroke]) if (p) expect(GLYPH_PAINT_NAMES).toContain(p);
+      });
+    }
+  });
+
+  it("draw each coloured element with its colour as a property the stylesheet applies, leaving the drawing as it was", () => {
+    const { container } = render(createElement(Glyph, { name: "activity/tennis" }));
+    const [ball, seams] = [...container.querySelectorAll("svg > *")] as SVGElement[];
+    expect(ball.getAttribute("data-paint-fill")).toBe("optic");
+    expect(ball.style.getPropertyValue("--paint-fill")).toBe("var(--color-glyph-optic)");
+    // As drawn: no fill attribute, so plain where colour is not applied.
+    expect(ball.getAttribute("fill")).toBeNull();
+    expect(seams.getAttribute("data-paint-stroke")).toBe("white");
+    // Plain on a chosen control and on the staff dashboard.
+    expect(css).toMatch(/svg\[data-glyph\]:not\(:is\(\[aria-pressed="true"\], \.text-white, \.glyph-plain\) \*\) \[data-paint-fill\]/);
+  });
+
+  it("set a coloured picture on white, and the rest on their category's tint", () => {
+    const { container } = render(
+      createElement(Fragment, null, createElement(GlyphTile, { name: "activity/basketball", tone: "team" }), createElement(GlyphTile, { name: "business/multi-sport", tone: "team" }))
+    );
+    const [coloured, tinted] = [...container.children] as HTMLElement[];
+    expect(coloured.className).toMatch(/\bbg-white\b/);
+    expect(tinted.className).toMatch(/\bbg-tile-team\b/);
   });
 });
 

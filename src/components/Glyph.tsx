@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { activity } from "@/lib/activity-registry";
-import { GLYPH_ROOT, glyphShapes, isGlyphName, type GlyphTone } from "@/lib/icons/glyphs";
+import { GLYPH_PAINTS, GLYPH_ROOT, glyphShapes, isGlyphName, isPainted, type GlyphPaint, type GlyphTone } from "@/lib/icons/glyphs";
 
 /**
  * MySenam's pictures (docs/development/images.md): a glyph drawn in the text's
@@ -28,10 +28,31 @@ function a11y(label: string | undefined) {
   return label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
 }
 
+/**
+ * An element's own colours (ADR 0084), as custom properties the stylesheet
+ * applies only where colour belongs (src/app/globals.css): on a chosen control
+ * and on the staff dashboard the element keeps its drawn paint.
+ */
+function painted(paint: GlyphPaint | undefined): Record<string, unknown> {
+  if (!paint) return {};
+  const style: Record<string, string> = {};
+  const marks: Record<string, string> = {};
+  if (paint.fill) {
+    style["--paint-fill"] = `var(--color-glyph-${paint.fill})`;
+    marks["data-paint-fill"] = paint.fill;
+  }
+  if (paint.stroke) {
+    style["--paint-stroke"] = `var(--color-glyph-${paint.stroke})`;
+    marks["data-paint-stroke"] = paint.stroke;
+  }
+  return { ...marks, style };
+}
+
 /** One glyph by name, `size` pixels (or any CSS length: `1.15em` follows the text). Nothing for a name that is not a glyph. */
 export function Glyph({ name, size = "1.15em", label, className = "" }: { name: string; size?: Size; label?: string; className?: string }) {
   const shapes = glyphShapes(name);
   if (!shapes) return null;
+  const paints = isGlyphName(name) ? GLYPH_PAINTS[name] : undefined;
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -45,7 +66,7 @@ export function Glyph({ name, size = "1.15em", label, className = "" }: { name: 
     >
       {shapes.map(({ tag: Tag, attrs }, i) => (
         // Element attributes are geometry, fill and stroke only: React takes them under the same names.
-        <Tag key={i} {...attrs} />
+        <Tag key={i} {...attrs} {...painted(paints?.[i])} />
       ))}
     </svg>
   );
@@ -71,8 +92,10 @@ const toneOf = (tone: string | undefined): GlyphTone => (tone && tone in TONE_CL
  */
 export function GlyphTile({ name, tone, size = 40, label, className = "" }: { name: string; tone?: string; size?: number; label?: string; className?: string }) {
   const style: CSSProperties = { width: size, height: size, borderRadius: Math.round(size / 4) };
+  // A picture with colours of its own sits on white, where they read true; the rest on their category's tint.
+  const ground = isPainted(name) ? "bg-white text-slate-900 ring-1 ring-inset ring-slate-200" : TONE_CLASS[toneOf(tone)];
   return (
-    <span className={`inline-flex shrink-0 items-center justify-center ${TONE_CLASS[toneOf(tone)]} ${className}`} style={style} {...a11y(label)}>
+    <span className={`inline-flex shrink-0 items-center justify-center ${ground} ${className}`} style={style} {...a11y(label)}>
       {isGlyphName(name) ? (
         <Glyph name={name} size={Math.round(size * 0.6)} />
       ) : (

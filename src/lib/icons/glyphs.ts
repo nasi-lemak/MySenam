@@ -187,6 +187,75 @@ export function isActivityGlyph(v: unknown): v is GlyphName {
   return isGlyphName(v) && (v.startsWith("generic/") || v.startsWith("activity/") || v.startsWith("category/"));
 }
 
+// ------------------------------------------------------------ colours
+
+/** The sport pictures' own colours: `--color-glyph-<name>` in src/app/globals.css (ADR 0084). */
+export const GLYPH_PAINT_NAMES = ["white", "optic", "orange", "cork", "grass", "blue", "red", "yellow", "water", "steel", "violet", "dark"] as const;
+export type GlyphPaintName = (typeof GLYPH_PAINT_NAMES)[number];
+
+/** What colours one element of a glyph: the inside of its shape, its line, or both. */
+export type GlyphPaint = { fill?: GlyphPaintName; stroke?: GlyphPaintName } | null;
+
+/**
+ * Each picture's colours, element by element (in the order its markup draws
+ * them; `null` leaves one as drawn): the object's real colours, so a tennis
+ * ball reads as one at a glance. The drawing itself does not change: the same
+ * glyph is drawn plain on a chosen control and on the staff dashboard
+ * (src/app/globals.css). A glyph not named here is drawn plain everywhere.
+ * tests/glyphs.test.ts checks every entry matches its glyph.
+ */
+const F = (fill: GlyphPaintName): GlyphPaint => ({ fill });
+const S = (stroke: GlyphPaintName): GlyphPaint => ({ stroke });
+export const GLYPH_PAINTS: Partial<Record<GlyphName, GlyphPaint[]>> = {
+  "activity/badminton": [F("cork"), F("white"), null],
+  "activity/tennis": [F("optic"), S("white")],
+  "activity/pickleball": [F("blue"), F("dark"), F("yellow")],
+  "activity/padel": [F("red"), F("dark")],
+  "activity/squash": [S("red"), null, null, null],
+  "activity/table_tennis": [F("red"), F("cork"), F("white")],
+  "activity/futsal": [F("yellow")],
+  "activity/football": [F("grass"), S("white"), S("white")],
+  "activity/basketball": [F("orange")],
+  "activity/volleyball": [F("yellow")],
+  "activity/netball": [null, S("red"), null, F("yellow")],
+  "activity/floorball": [S("blue"), F("yellow")],
+  "activity/sepak_takraw": [F("yellow")],
+  "activity/cricket": [F("cork"), null, F("red")],
+  "activity/swimming": [F("blue"), null, S("water")],
+  "activity/water_polo": [F("yellow"), null, S("water")],
+  "activity/kayak": [F("red"), F("dark"), null, F("blue")],
+  "activity/canoe": [F("cork"), null, F("cork"), null, S("water")],
+  "activity/paddleboard": [S("water"), null, null, null, F("blue")],
+  "activity/gym": [F("red"), F("red")],
+  "activity/cycling": [null, null, S("red")],
+  "activity/yoga": [null, null, S("violet")],
+  "activity/pilates": [null, null, F("violet")],
+  "activity/dance": [F("violet"), S("violet")],
+  "activity/martial_arts": [F("red")],
+  "activity/boxing": [F("red"), F("red"), F("white")],
+  "activity/climbing": [F("violet")],
+  "activity/bouldering": [F("steel"), F("red"), F("yellow"), F("blue"), F("grass")],
+  "activity/archery": [F("blue"), F("red"), F("yellow")],
+  "activity/golf_simulator": [F("grass"), null, F("white")],
+  "activity/bowling": [F("white"), F("blue")],
+  "activity/fencing": [null, F("steel")],
+  "generic/ball": [F("blue")],
+  "generic/racket": [F("blue")],
+  "generic/wave": [S("water"), S("water"), S("water")],
+  "generic/weights": [null, F("steel")],
+  "generic/mat": [F("violet"), null, F("violet")],
+  "generic/target": [F("red"), F("white"), F("red")],
+  "generic/wheel": [null, F("steel")],
+  "generic/mountain": [F("steel")],
+  "generic/whistle": [F("steel"), F("steel")],
+  "generic/court": [F("blue"), S("white")],
+};
+
+/** Whether a glyph has colours of its own (and so is shown on white, not on its category's tint). */
+export function isPainted(name: string): boolean {
+  return isGlyphName(name) && GLYPH_PAINTS[name] !== undefined;
+}
+
 // ------------------------------------------------------------ tones
 
 /** Tile tones: one per category, one shared by business types that fit none. Tokens in src/app/globals.css. */
