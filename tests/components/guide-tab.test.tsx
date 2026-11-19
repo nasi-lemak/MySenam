@@ -123,7 +123,8 @@ describe("the guide tab", () => {
     // The stored moment is 10:00 UTC; staff read it on the venue's clock, as every other moment on the dashboard (found by the acceptance run, Guide A: it was shown as stored, hours behind).
     // Waits past findByText's 1 s default: under the full suite's load the answer has arrived after 1.08 s (release run of 16 November).
     expect(await screen.findByText("Reviewed on 2026-10-31 6:00 PM by Musa", undefined, { timeout: 5_000 })).toBeTruthy();
-  });
+    // The test's own budget is longer than the wait above, so a slow answer under the full suite's load fails on the wait, not the clock.
+  }, 15_000);
 
   it("says the guide could not be read, with a way to try again", async () => {
     fetchMock.mockImplementation(async () => json({ error: "Which venue?" }, false));

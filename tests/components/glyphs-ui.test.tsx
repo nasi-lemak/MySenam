@@ -71,7 +71,7 @@ describe("a glyph", () => {
       <>
         <GlyphTile name="category/aquatic" tone="aquatic" />
         <GlyphTile name="🏑" tone="team" />
-        <GlyphTile name="generic/ball" tone="not-a-tone" />
+        <GlyphTile name="generic/goal" tone="not-a-tone" />
       </>
     );
     const [pool, emoji, unknown] = Array.from(container.children) as HTMLElement[];
@@ -104,7 +104,9 @@ describe("a glyph", () => {
     const at = (x: string) => container.querySelector(`[data-x="${x}"]`)!;
     expect(at("a").querySelector("svg")?.getAttribute("data-glyph")).toBe("activity/badminton");
     expect(at("b").textContent).toBe("🏑");
-    expect(at("c").firstElementChild?.className).toContain("bg-tile-aquatic");
+    // An activity's picture is in its own colours, so its tile is white rather than its category's tint (ADR 0084).
+    expect(at("c").firstElementChild?.className).toContain("bg-white");
+    expect(at("c").querySelector("[data-paint-fill]")).not.toBeNull();
     // Not heard of yet: the stand-in's court, never the key as text.
     expect(at("d").querySelector("svg")?.getAttribute("data-glyph")).toBe("generic/court");
   });
