@@ -964,6 +964,43 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 20 November 2026, commit `525d158` (live-site fixes, private-game codes, brand refresh, classes page, date strip, coloured pictures; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
+16.16 on a throwaway container on a loopback port), of commit `525d1587d65e471f1563c2a99de4bfcf5dbaf460`, tree clean, source digest
+`3e01e77822507eb48a0329e175edddff1b8dba7adff7f87340bcf5622bd01577` (the same before and after the run). Started 17:58 UTC (01:58 Malaysian time), 6154 seconds;
+the disk was 51% used. Report: `artifacts/verify/525d1587d65e-1795111134783.json` (not committed). It verifies everything since `6a62b34`: two-factor
+authentication wording; the venue sign-up map placing its pin from the address and the address from the phone's location; the date rows and search box on
+*Find a game* and search; *Show how it fits* opening at the answer; private games joined with a short code (ADR 0080); the brand refresh (ADR 0081); the
+shared empty state; the classes page's choices and *Classes* in the navigation (ADR 0082); one date strip with each day's count (ADR 0083); sport pictures in
+their own colours (ADR 0084); and the venue guide's review no longer undone by a slow first read. **This is not CI** (no GitHub Actions job was started)
+**and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 189 of 189 passed |
+| Suite on PGlite | 7157 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7172 |
+| Suite on PostgreSQL 16 | 7173 passed, 0 failed, **0 skipped**, of 7173; the server committed 2505 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
+**Three failed runs came first**, each root-caused and fixed before the next:
+
+- `622b34b` failed on PGlite: `tests/components/glyphs-ui.test.tsx` still expected an activity's tile in its category's tint (coloured pictures sit on white,
+  ADR 0084; the test was updated), and `tests/components/guide-tab.test.tsx` did not see a review's answer within its wait.
+- `034a5f3` passed both suites and failed one acceptance scenario, *Tournament 5*: its click on the dashboard's *Tournaments* tab landed on the setup
+  checklist, which had just loaded above the tab bar and moved it (the trace shows the click's point and no tournaments request after it). The helpers that
+  open a tab just after signing in now use `openDashboardTab`; the layout shift is in [known limitations](../roadmap/known-limitations.md#browser-scenarios-and-notices)
+  and proposed in the roadmap.
+- `c9074111` failed on PGlite on the guide tab's test again. Root cause, reproduced deterministically: the setup view's first read of its plan, landing after
+  a step was marked reviewed, put the step back to *To review* on screen. Fixed in `SetupPlanView` with a test that holds the first read and failed before
+  the fix. (A 15-second budget given to the test in `034a5f3` on a wrong reading of the cause was taken back.)
+
 #### 19 November 2026, commit `6a62b34` (no starter venues in production, home page, old-cancellations rule; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
