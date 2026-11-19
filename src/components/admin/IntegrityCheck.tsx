@@ -56,13 +56,13 @@ export function IntegrityCheck({ venues, own = false }: { venues: ManagedVenue[]
       <button
         onClick={() => void check()}
         disabled={busy}
-        className="mt-2 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+        className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
       >
         {busy ? t("ow5.int.checking") : t("ow5.int.check")}
       </button>
       {error && <p className="mt-2 text-red-600">{error}</p>}
       {problems && problems.length === 0 && (
-        <p className="mt-2 font-medium text-teal-700">
+        <p className="mt-2 font-medium text-brand-700">
           {t("ow5.int.allClear", { time: checkedAt ? clock.time(checkedAt) : "" })}
         </p>
       )}

@@ -138,8 +138,8 @@ export default function OfficialPage() {
   );
 }
 
-const small = "rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-500";
-const field = "w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const small = "rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-brand-500";
+const field = "w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
 /**
  * A climbing event's rounds for an official (docs/features/tournaments.md#officials-and-counted-results): the counts of each round still open, entered

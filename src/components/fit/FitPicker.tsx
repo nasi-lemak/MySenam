@@ -20,7 +20,7 @@ import { ActivityGlyph, GlyphTile } from "@/components/Glyph";
  * action's fragment on a `GET` form, so this needs no script either.
  */
 
-const BOX = "inline-flex min-h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:border-teal-600";
+const BOX = "inline-flex min-h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:border-brand-600";
 
 export default function FitPicker({ selection, t, showCards }: { selection: Selection; t: T; showCards: boolean }) {
   const types = new Set<string>(selection.types);
@@ -34,7 +34,7 @@ export default function FitPicker({ selection, t, showCards }: { selection: Sele
             {BUSINESS_TYPES.map((b) => (
               <li key={b.id}>
                 <label className={BOX}>
-                  <input type="checkbox" name="types" value={b.id} defaultChecked={types.has(b.id)} className="h-4 w-4 shrink-0 accent-teal-700" />
+                  <input type="checkbox" name="types" value={b.id} defaultChecked={types.has(b.id)} className="h-4 w-4 shrink-0 accent-brand-700" />
                   <GlyphTile name={`business/${b.id}`} tone={BUSINESS_TONES[b.id]} size={32} />
                   <span>{t(b.titleKey)}</span>
                 </label>
@@ -56,7 +56,7 @@ export default function FitPicker({ selection, t, showCards }: { selection: Sele
                     {rows.map((a) => (
                       <li key={a.key}>
                         <label className={BOX}>
-                          <input type="checkbox" name="activities" value={a.key} defaultChecked={activities.has(a.key)} className="h-4 w-4 shrink-0 accent-teal-700" />
+                          <input type="checkbox" name="activities" value={a.key} defaultChecked={activities.has(a.key)} className="h-4 w-4 shrink-0 accent-brand-700" />
                           <ActivityGlyph sport={a.key} className="text-slate-600" />
                           <span>{activityName(t, a.key)}</span>
                         </label>
@@ -69,10 +69,10 @@ export default function FitPicker({ selection, t, showCards }: { selection: Sele
           </div>
         </details>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800">
+          <button type="submit" className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800">
             {t("fit.picker.submit")}
           </button>
-          <Link href="/for-venues" className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-teal-800 underline">
+          <Link href="/for-venues" className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
             {t("fit.picker.clear")}
           </Link>
         </div>
@@ -85,7 +85,7 @@ export default function FitPicker({ selection, t, showCards }: { selection: Sele
           <ul className="m-0 mt-3 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {BUSINESS_TYPES.map((b) => (
               <li key={b.id}>
-                <Link href={`/for-venues/${b.id}`} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-teal-800 hover:border-teal-600">
+                <Link href={`/for-venues/${b.id}`} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-brand-800 hover:border-brand-600">
                   <GlyphTile name={`business/${b.id}`} tone={BUSINESS_TONES[b.id]} size={32} />
                   {t(b.titleKey)}
                 </Link>

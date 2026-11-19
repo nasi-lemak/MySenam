@@ -5,6 +5,7 @@ process.env.MYSENAM_DB = ":memory:";
 import QRCode from "qrcode";
 import { NextRequest } from "next/server";
 import { GET as qr } from "../src/app/api/checkin/qr/route";
+import { BRAND } from "../src/lib/brand-colours";
 
 /**
  * The check-in QR image (`/api/checkin/qr?token=`): the booking's own
@@ -28,7 +29,7 @@ describe("the check-in QR image", () => {
       type: "svg",
       margin: 1,
       errorCorrectionLevel: "M",
-      color: { dark: "#0f766e", light: "#ffffff" },
+      color: { dark: BRAND.ink, light: BRAND.white },
     });
     expect(svg).toBe(expected);
   });
@@ -39,7 +40,7 @@ describe("the check-in QR image", () => {
       type: "svg",
       margin: 1,
       errorCorrectionLevel: "M",
-      color: { dark: "#0f766e", light: "#ffffff" },
+      color: { dark: BRAND.ink, light: BRAND.white },
     });
     expect(svg).toBe(onStorefront);
     expect(svg).not.toBe(await (await ask(`?token=${TOKEN}`)).text());

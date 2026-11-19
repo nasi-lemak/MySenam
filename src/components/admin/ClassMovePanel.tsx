@@ -68,7 +68,7 @@ export function ClassMovePanel({
 
   const at = (w: { date: string; startMin: number; endMin: number; courtName: string }) =>
     `${shortDate(w.date, t.locale, true)} ${formatMinute(w.startMin, t.locale)}–${formatMinute(w.endMin, t.locale)}, ${w.courtName}`;
-  const input = "mt-0.5 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "mt-0.5 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const label = "block text-xs font-medium text-slate-600";
   const scopes: MoveScope[] = session.seriesCode ? ["one", "following", "term"] : ["one"];
   const changed = () => setSeen(null);
@@ -116,7 +116,7 @@ export function ClassMovePanel({
         {error && <p className="text-sm font-medium text-red-700">{error}</p>}
 
         {seen && (
-          <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-sm" data-testid="move-preview">
+          <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-3 text-sm" data-testid="move-preview">
             <ul className="space-y-2">
               {seen.sessions.map((s) => (
                 <li key={s.classId} className="rounded-lg bg-white p-2 shadow-sm">
@@ -127,11 +127,11 @@ export function ClassMovePanel({
                   {s.conflict && <p className="mt-1 text-xs font-semibold text-red-700">{t("clsa.move.cannot", { why: t.err(s.conflict) })}</p>}
                   {s.people.length > 0 && (
                     <details className="mt-1 text-xs">
-                      <summary className="cursor-pointer text-teal-700">{t("clsa.move.people")}</summary>
+                      <summary className="cursor-pointer text-brand-700">{t("clsa.move.people")}</summary>
                       <ul className="mt-1 space-y-0.5">
                         {s.people.map((p) => (
                           <li key={p.bookingId}>
-                            {p.participantName ? `${p.participantName} (${p.name})` : p.name} <span className="text-slate-400">{p.code}</span>
+                            {p.participantName ? `${p.participantName} (${p.name})` : p.name} <span className="text-slate-500">{p.code}</span>
                             {p.pass && <span className="ml-1 rounded-full bg-violet-50 px-1.5 text-violet-700">{t("clsa.move.pass")}</span>}
                             {p.membership && <span className="ml-1 rounded-full bg-sky-50 px-1.5 text-sky-700">{t("clsa.move.membership")}</span>}
                           </li>
@@ -152,7 +152,7 @@ export function ClassMovePanel({
             <p className="text-xs text-slate-600">{t("clsa.move.window", { n: seen.windowDays })}</p>
             {seen.notices.length > 0 && (
               <details className="text-xs">
-                <summary className="cursor-pointer font-medium text-teal-700">
+                <summary className="cursor-pointer font-medium text-brand-700">
                   {t("clsa.move.notices")} ({seen.notices.length})
                 </summary>
                 <ul className="mt-1 space-y-2">
@@ -185,11 +185,11 @@ export function ClassMovePanel({
 
         <div className="flex gap-2 pt-1">
           {seen && !seen.blocked ? (
-            <button type="button" disabled={busy} onClick={() => void send(false)} className="flex-1 rounded-lg bg-teal-600 py-2 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void send(false)} className="flex-1 rounded-lg bg-brand-600 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
               {seen.approval?.required ? t("cls3.approval.send") : t("clsa.move.confirm")}
             </button>
           ) : (
-            <button type="button" disabled={busy} onClick={() => void send(true)} className="flex-1 rounded-lg bg-teal-600 py-2 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void send(true)} className="flex-1 rounded-lg bg-brand-600 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
               {t("clsa.move.check")}
             </button>
           )}

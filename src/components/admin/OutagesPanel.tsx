@@ -26,7 +26,7 @@ interface Affected {
   name: string;
 }
 
-const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 const today = () => new Date(Date.now() + offsetMs()).toISOString().slice(0, 10);
 
 /**
@@ -159,13 +159,13 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
                 {lateOpen.includes(o.id) && (
                   <span className="mt-1 block text-xs text-amber-900">
                     {t("out.lateOpen")}{" "}
-                    <button disabled={busy} onClick={() => void closeLate(o)} className="font-semibold text-teal-700 underline disabled:opacity-50">
+                    <button disabled={busy} onClick={() => void closeLate(o)} className="font-semibold text-brand-700 underline disabled:opacity-50">
                       {t("out.lateClose")}
                     </button>
                   </span>
                 )}
               </span>
-              <button onClick={() => end(o)} className="text-sm font-medium text-teal-700 underline">
+              <button onClick={() => end(o)} className="text-sm font-medium text-brand-700 underline">
                 {o.startsOn > today() ? t("out.callOff") : t("out.backInService")}
               </button>
             </li>
@@ -214,7 +214,7 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
         <button
           disabled={busy}
           onClick={() => submit(false)}
-          className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {t("out.takeOut")}
         </button>

@@ -28,7 +28,7 @@ export function FacilitiesEditor({
   const dirty = chosen.length !== venue.amenities.length || chosen.some((a) => !venue.amenities.includes(a));
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("fac.close") : t("fac.toggle", { n: venue.amenities.length })}
       </button>
       {!open && venue.amenities.length === 0 && (
@@ -53,7 +53,7 @@ export function FacilitiesEditor({
           <button
             disabled={!dirty}
             onClick={() => onSave(`/api/admin/venues/${venue.id}`, "PATCH", { amenities: chosen }, t("fac.saved", { name: venue.name }))}
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-30"
+            className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
           >
             {t("fac.save")}
           </button>

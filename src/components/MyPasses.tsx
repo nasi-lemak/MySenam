@@ -50,7 +50,7 @@ export default function MyPasses() {
               className={`rounded-xl border p-4 shadow-sm ${
                 pass.unusableReason
                   ? "border-slate-200 bg-slate-50"
-                  : "border-teal-200 bg-white"
+                  : "border-brand-200 bg-white"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -75,14 +75,14 @@ export default function MyPasses() {
               <div className="mt-3">
                 <div className="flex items-baseline justify-between text-sm">
                   <span>
-                    <span className="text-2xl font-bold text-teal-700">{amount(pass.remaining)}</span>
+                    <span className="text-2xl font-bold text-brand-700">{amount(pass.remaining)}</span>
                     <span className="text-slate-500">{t(pass.kind === "time" ? "passes.ofLeftTime" : "passes.ofLeft", { n: amount(pass.entries) })}</span>
                   </span>
-                  <span className="text-xs text-slate-400">{t(pass.kind === "time" ? "passes.usedTime" : "passes.used", { n: amount(used) })}</span>
+                  <span className="text-xs text-slate-500">{t(pass.kind === "time" ? "passes.usedTime" : "passes.used", { n: amount(used) })}</span>
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
                   <div
-                    className="h-full rounded-full bg-teal-500"
+                    className="h-full rounded-full bg-brand-500"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

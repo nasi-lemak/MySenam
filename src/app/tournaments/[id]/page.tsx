@@ -124,7 +124,7 @@ export default function TournamentPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/tournaments" className="text-sm text-teal-700 underline">
+        <Link href="/tournaments" className="text-sm text-brand-700 underline">
           ← {t("tour.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">
@@ -146,10 +146,10 @@ export default function TournamentPage() {
         {eligibilityLine(t, x) && <p className="mt-1 text-sm text-slate-600">{eligibilityLine(t, x)}</p>}
         {x.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{x.description}</p>}
         {x.rated && <p className="mt-2 text-sm text-slate-600">{t("rt.ratedNote")}</p>}
-        {champion && <p className="mt-3 text-lg font-bold text-teal-700">🏆 {t("tour.champion", { name: champion })}</p>}
+        {champion && <p className="mt-3 text-lg font-bold text-brand-700">🏆 {t("tour.champion", { name: champion })}</p>}
         {x.status === "drawn" && x.format !== "performance" && (
           <p className="mt-2">
-            <Link href={`/tournaments/${x.id}/live`} className="text-sm font-medium text-teal-700 underline">
+            <Link href={`/tournaments/${x.id}/live`} className="text-sm font-medium text-brand-700 underline">
               {t("dy1.live.link")}
             </Link>
           </p>
@@ -208,7 +208,7 @@ export default function TournamentPage() {
                     // Who is out is shown where their results put them, never as going through.
                     <tr
                       key={s.entryId}
-                      className={s.out ? "text-slate-400" : g.table.filter((r) => !r.out).indexOf(s) < x.advance ? "font-medium" : "text-slate-600"}
+                      className={s.out ? "text-slate-500" : g.table.filter((r) => !r.out).indexOf(s) < x.advance ? "font-medium" : "text-slate-600"}
                     >
                       <td className="py-0.5">
                         {names.get(s.entryId)}
@@ -340,7 +340,7 @@ function MyResult({
     return (
       <div className="w-full text-xs">
         <span className="text-slate-700">{t("result.theyReported", { result: resultSentence(t, report, names) })}</span>{" "}
-        <button onClick={() => void act({ action: "confirm", matchId: m.id })} className={`${button} bg-teal-600 text-white`}>
+        <button onClick={() => void act({ action: "confirm", matchId: m.id })} className={`${button} bg-brand-600 text-white`}>
           {t("result.confirm")}
         </button>{" "}
         {disputing ? (
@@ -397,7 +397,7 @@ function Performances({ t, x, names }: { t: T; x: TournamentDetail; names: Map<n
             </thead>
             <tbody>
               {p.ranking.map((r) => (
-                <tr key={r.entryId} className={r.rank === null ? "text-slate-400" : ""}>
+                <tr key={r.entryId} className={r.rank === null ? "text-slate-500" : ""}>
                   <td>{r.rank ?? "—"}</td>
                   <td>{names.get(r.entryId)}</td>
                   <td className="text-right">{r.shown ?? status(r.status)}</td>
@@ -432,7 +432,7 @@ function Performances({ t, x, names }: { t: T; x: TournamentDetail; names: Map<n
                     <tr key={l.entryId}>
                       <td>{l.lane}</td>
                       <td>{names.get(l.entryId)}</td>
-                      <td className="text-right">{l.shown ?? status(l.status)}{l.rank !== null && <span className="ml-1 text-xs text-slate-400">({l.rank})</span>}</td>
+                      <td className="text-right">{l.shown ?? status(l.status)}{l.rank !== null && <span className="ml-1 text-xs text-slate-500">({l.rank})</span>}</td>
                     </tr>
                   ))}
               </tbody>
@@ -524,7 +524,7 @@ function CountedPerformances({
               {head(t("tour.rank"))}
               <tbody>
                 {p.ranking.map((r) => (
-                  <tr key={r.entryId} className={r.rank === null ? "text-slate-400" : ""}>
+                  <tr key={r.entryId} className={r.rank === null ? "text-slate-500" : ""}>
                     <td>{r.rank ?? "—"}</td>
                     <td className="pr-2">{names.get(r.entryId)}</td>
                     {counts(r.tally, r.status)}
@@ -559,7 +559,7 @@ function CountedPerformances({
                         <td>{l.lane}</td>
                         <td className="pr-2">
                           {names.get(l.entryId)}
-                          {l.rank !== null && <span className="ml-1 text-xs text-slate-400">({l.rank})</span>}
+                          {l.rank !== null && <span className="ml-1 text-xs text-slate-500">({l.rank})</span>}
                         </td>
                         {counts(l.tally, l.status)}
                       </tr>
@@ -575,7 +575,7 @@ function CountedPerformances({
 }
 
 function Side({ id, m, names, t }: { id: number | null; m: Match; names: Map<number, string>; t: T }) {
-  if (id === null) return <span className="text-slate-400">{t("tour.tbd")}</span>;
+  if (id === null) return <span className="text-slate-500">{t("tour.tbd")}</span>;
   return <span className={m.winner === id ? "font-semibold" : ""}>{names.get(id)}</span>;
 }
 
@@ -641,7 +641,7 @@ function Bracket({ t, kind, matches, names, grandFinalDecided, feedIn = false }:
                     <div
                       key={i}
                       className={`flex justify-between gap-2 px-2 py-1 ${i === 0 ? "border-b border-slate-100" : ""} ${
-                        side !== null && m.winner === side ? "bg-teal-50 font-semibold" : ""
+                        side !== null && m.winner === side ? "bg-brand-50 font-semibold" : ""
                       }`}
                     >
                       <span className="truncate">{side === null ? (m.status === "bye" ? t("tour.bye") : t("tour.tbd")) : names.get(side)}</span>
@@ -719,10 +719,10 @@ function HeldEntry({
   forName?: string;
   act: (body: object) => Promise<void>;
 }) {
-  const button = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+  const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">
-      <span className="font-medium text-teal-900">{label}</span>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
+      <span className="font-medium text-brand-900">{label}</span>
       <span className="flex flex-wrap items-center gap-3">
         {/* The fee as it was when this entry was made: a later change is for new entries. */}
         {e.status === "entered" && (e.fee ?? x.entryFee) > 0 &&
@@ -778,7 +778,7 @@ function EnterBox({
   setTeam: (v: TeamForm) => void;
   act: (body: object) => Promise<void>;
 }) {
-  const button = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+  const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   const held = (
     <>
       {mine && <HeldEntry t={t} x={x} e={mine} label={`${mine.status === "waitlisted" ? t("tour.youWait") : t("tour.youreIn")}: ${mine.name}`} act={act} />}
@@ -848,7 +848,7 @@ function EnterBox({
           <select
             value={chosen}
             onChange={(e) => setWho({ ...who, id: e.target.value })}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           >
             {choices.map((c) => (
               <option key={c.id} value={c.id}>
@@ -865,7 +865,7 @@ function EnterBox({
             required
             value={who.gender}
             onChange={(e) => setWho({ ...who, id: chosen, gender: e.target.value as Who["gender"] })}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           >
             <option value="">—</option>
             <option value="woman">{t("who.partnerWoman")}</option>
@@ -882,7 +882,7 @@ function EnterBox({
             minLength={2}
             value={partner}
             onChange={(e) => setPartner(e.target.value)}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
       )}
@@ -893,7 +893,7 @@ function EnterBox({
             required
             value={partnerGender}
             onChange={(e) => setPartnerGender(e.target.value as "woman" | "man" | "")}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           >
             <option value="">—</option>
             <option value="woman">{t("who.partnerWoman")}</option>
@@ -910,7 +910,7 @@ function EnterBox({
               minLength={2}
               value={team.name}
               onChange={(e) => setTeam({ ...team, name: e.target.value })}
-              className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
             />
           </label>
           <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -921,7 +921,7 @@ function EnterBox({
               rows={4}
               value={team.roster}
               onChange={(e) => setTeam({ ...team, roster: e.target.value })}
-              className="mt-1 w-64 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              className="mt-1 w-64 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
             />
           </label>
         </>
@@ -934,7 +934,7 @@ function EnterBox({
             value={team.mark}
             onChange={(e) => setTeam({ ...team, mark: e.target.value })}
             placeholder={x.rules.performance?.measure === "time" ? "1:02.35" : "7.42"}
-            className="mt-1 w-32 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-32 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
       )}
@@ -946,7 +946,7 @@ function EnterBox({
             required
             value={team.birth}
             onChange={(e) => setTeam({ ...team, birth: e.target.value })}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
       )}
@@ -958,7 +958,7 @@ function EnterBox({
             required
             value={team.partnerBirth}
             onChange={(e) => setTeam({ ...team, partnerBirth: e.target.value })}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
       )}
@@ -978,7 +978,7 @@ function EnterBox({
                 minLength={2}
                 value={team.guardian}
                 onChange={(e) => setTeam({ ...team, guardian: e.target.value })}
-                className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+                className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               />
             </label>
           )}

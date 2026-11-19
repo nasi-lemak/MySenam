@@ -86,7 +86,7 @@ export function SetupChecklist({
       actions: (
         <>
           <Go onClick={() => onGo("venues")}>{t("sh.tab.venueDetails")}</Go>
-          <button onClick={() => act("detailsChecked")} className="text-sm text-slate-500 underline hover:text-teal-700">
+          <button onClick={() => act("detailsChecked")} className="text-sm text-slate-500 underline hover:text-brand-700">
             {t("set.hoursRight")}
           </button>
         </>
@@ -101,7 +101,7 @@ export function SetupChecklist({
           href={`/venue/${venueId}`}
           target="_blank"
           rel="noopener"
-          className="inline-flex min-h-9 items-center rounded-md bg-teal-600 px-3 text-sm font-medium text-white hover:bg-teal-700"
+          className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
         >
           {t("set.openPage")}
         </a>
@@ -125,10 +125,10 @@ export function SetupChecklist({
   const left = steps.filter((s) => !s.done && !s.optional).length;
 
   return (
-    <section className="rounded-xl border border-teal-200 bg-teal-50/60 p-5">
+    <section className="rounded-xl border border-brand-200 bg-brand-50/60 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold text-teal-900">{venueName ? t("set.titleNamed", { venue: venueName }) : t("set.title")}</h2>
-        <span className="text-sm text-teal-800">
+        <h2 className="text-lg font-semibold text-brand-900">{venueName ? t("set.titleNamed", { venue: venueName }) : t("set.title")}</h2>
+        <span className="text-sm text-brand-800">
           {t.plural("set.stepsLeft", left)}
           {!open && (
             <button onClick={() => setOpen(true)} className="ml-3 font-medium underline">
@@ -145,7 +145,7 @@ export function SetupChecklist({
             <span
               aria-hidden
               className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                step.done ? "bg-teal-600 text-white" : "bg-white text-teal-700 ring-1 ring-teal-300"
+                step.done ? "bg-brand-600 text-white" : "bg-white text-brand-700 ring-1 ring-brand-300"
               }`}
             >
               {step.done ? "✓" : i + 1}
@@ -165,12 +165,12 @@ export function SetupChecklist({
           </li>
         ))}
       </ol>
-      <button onClick={() => onGo("guide")} className="mt-3 block text-sm font-medium text-teal-700 underline hover:text-teal-800">
+      <button onClick={() => onGo("guide")} className="mt-3 block text-sm font-medium text-brand-700 underline hover:text-brand-800">
         {t("gd.checklistLink")}
       </button>
       <button
         onClick={() => act("dismiss")}
-        className="mt-4 text-xs text-slate-500 underline hover:text-teal-700"
+        className="mt-4 text-xs text-slate-500 underline hover:text-brand-700"
       >
         {t("set.hide")}
       </button>
@@ -184,7 +184,7 @@ function Go({ onClick, children }: { onClick: () => void; children: React.ReactN
   return (
     <button
       onClick={onClick}
-      className="inline-flex min-h-9 items-center rounded-md bg-teal-600 px-3 text-sm font-medium text-white hover:bg-teal-700"
+      className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
     >
       {children}
     </button>

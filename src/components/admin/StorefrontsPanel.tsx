@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Storefront } from "@/lib/storefront";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { BRAND } from "@/lib/brand-colours";
 
 const EMPTY = { hostname: "", name: "", tagline: "", accentColor: "", logoUrl: "", venueIds: [] as number[] };
 
@@ -79,7 +80,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const input =
-    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const nameOf = (id: number) => venues.find((v) => v.id === id)?.name ?? `#${id}`;
 
   return (
@@ -89,7 +90,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
         {!editing && (
           <button
             onClick={() => setEditing({ ...EMPTY })}
-            className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
           >
             {t("sf.add")}
           </button>
@@ -138,7 +139,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
               <div className="mt-1 flex gap-2">
                 <input
                   type="color"
-                  value={editing.accentColor || "#0d9488"}
+                  value={editing.accentColor || BRAND.primary}
                   onChange={(e) => setEditing({ ...editing, accentColor: e.target.value })}
                   aria-label={t("sf.pickColour")}
                   className="h-9 w-12 rounded border border-slate-300"
@@ -177,7 +178,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
                           : editing.venueIds.filter((id) => id !== v.id),
                       })
                     }
-                    className="accent-teal-600"
+                    className="accent-brand-600"
                   />
                   {v.name}
                 </label>
@@ -188,7 +189,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {t("c.save")}
             </button>
@@ -213,7 +214,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
                 <span
                   aria-hidden
                   className="h-6 w-6 shrink-0 rounded-full border border-slate-200"
-                  style={{ backgroundColor: s.accentColor ?? "#0d9488" }}
+                  style={{ backgroundColor: s.accentColor ?? BRAND.primary }}
                 />
                 <div>
                   <a
@@ -242,7 +243,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
                       venueIds: s.venueIds,
                     })
                   }
-                  className="text-teal-700 hover:underline"
+                  className="text-brand-700 hover:underline"
                 >
                   {t("c.change")}
                 </button>

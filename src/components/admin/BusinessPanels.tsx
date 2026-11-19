@@ -9,7 +9,7 @@ import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 
-const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
 const pinText = (t: StaffT): PinPickerText => ({
   label: t("biz.pin.label"),
@@ -128,7 +128,7 @@ export function BranchRequestPanel({
             {copyFrom && <p className="mt-1 text-xs text-slate-500">{t("r9c.copy.hint")}</p>}
           </div>
         )}
-        <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("biz.addThisBranch")}</button>
+        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("biz.addThisBranch")}</button>
       </form>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       {notice && <p className="mt-2 text-sm text-emerald-700">{notice}</p>}
@@ -263,7 +263,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
                 <button
                   type="button"
                   onClick={() => void suspend(b)}
-                  className={`text-xs font-medium underline ${b.suspended ? "text-teal-700" : "text-red-700"}`}
+                  className={`text-xs font-medium underline ${b.suspended ? "text-brand-700" : "text-red-700"}`}
                 >
                   {b.suspended ? t("biz.lift") : t("biz.suspend")}
                 </button>
@@ -299,7 +299,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
             {loose.map((v) => (
               <label key={v.id} className="inline-flex items-center gap-1.5">
                 <input type="checkbox" checked={picked.includes(v.id)} onChange={() => setPicked(toggle(picked, v.id))} />
-                {v.name} <span className="text-slate-400">({v.area})</span>
+                {v.name} <span className="text-slate-500">({v.area})</span>
               </label>
             ))}
           </div>
@@ -317,7 +317,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
             </div>
           </fieldset>
         )}
-        <button className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-700">
+        <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">
           {target ? t("biz.addTo", { name: target.name }) : t("biz.create")}
         </button>
         {error && <p className="text-red-600">{error}</p>}

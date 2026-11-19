@@ -76,18 +76,18 @@ export function YouthFirstUse({ onOpen }: { onOpen: (groupId: number) => void })
                       <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="h-5 w-5" />
                       {t("pmy.first.understood")}
                     </label>
-                    <button onClick={() => void optIn(g.groupId, true)} disabled={!understood} className="min-h-10 rounded-md bg-teal-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                    <button onClick={() => void optIn(g.groupId, true)} disabled={!understood} className="min-h-10 rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
                       {t("pmy.first.optIn")}
                     </button>
                   </>
                 )}
                 {g.optedIn && (
-                  <button onClick={() => void optIn(g.groupId, false)} className="min-h-9 rounded-md px-1 text-slate-600 underline hover:text-teal-700">
+                  <button onClick={() => void optIn(g.groupId, false)} className="min-h-9 rounded-md px-1 text-slate-600 underline hover:text-brand-700">
                     {t("pmy.first.optOut")}
                   </button>
                 )}
                 {g.active && (
-                  <button onClick={() => onOpen(g.groupId)} className="min-h-10 rounded-md border border-teal-600 px-4 py-2 font-semibold text-teal-700">
+                  <button onClick={() => onOpen(g.groupId)} className="min-h-10 rounded-md border border-brand-600 px-4 py-2 font-semibold text-brand-700">
                     {t("pmy.first.open")}
                   </button>
                 )}

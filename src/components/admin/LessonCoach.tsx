@@ -98,13 +98,13 @@ export function LessonCoach({
         ? t("co6.bk.keepOver", { amount: amount(k.absorbed) })
         : t("co6.bk.noDifference");
   return (
-    <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3 text-sm">
+    <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm">
       <label className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-slate-700">{t("fin6.bk.coach")}</span>
         <select
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
         >
           <option value={coachId}>{t("fin6.bk.coachAsBooked", { name: coachName })}</option>
           {others.map((c) => (

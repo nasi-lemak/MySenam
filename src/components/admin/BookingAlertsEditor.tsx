@@ -133,7 +133,7 @@ export function BookingAlertsEditor({ venueId }: { venueId: number }) {
         )}
         <p className="text-xs text-slate-500">{t("p8c.alr.note")}</p>
       </fieldset>
-      <button disabled={busy} onClick={save} className="mt-3 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+      <button disabled={busy} onClick={save} className="mt-3 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
         {t("c.save")}
       </button>
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}

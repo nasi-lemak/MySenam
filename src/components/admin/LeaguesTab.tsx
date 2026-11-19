@@ -22,7 +22,7 @@ import { TeamLeaguesPanel } from "./TeamLeaguesPanel";
 import { LaddersPanel } from "./LaddersPanel";
 import { RatingsPanel } from "./RatingsPanel";
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const LEVELS = ["", "beginner", "intermediate", "advanced", "competitive"];
 
 /** A phrase with one value in bold, wherever the language puts it. */
@@ -158,7 +158,7 @@ export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
                             : ""}
                       </span>
                     </span>
-                    <button onClick={() => void show(l.id)} className="text-sm font-medium text-teal-700 underline">
+                    <button onClick={() => void show(l.id)} className="text-sm font-medium text-brand-700 underline">
                       {t("tn.open")}
                     </button>
                   </li>
@@ -300,7 +300,7 @@ function Create({ venue, post, templates }: { venue: ManagedVenue; post: (url: s
         {t("lg.about")}
         <textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} rows={2} className={input} />
       </label>
-      <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("lg.setUpButton")}</button>
+      <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("lg.setUpButton")}</button>
     </form>
   );
 }
@@ -330,7 +330,7 @@ function Manage({
 
   return (
     <div className="space-y-4">
-      <button onClick={close} className="text-sm text-teal-700 underline">
+      <button onClick={close} className="text-sm text-brand-700 underline">
         {t("lg.back")}
       </button>
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -345,7 +345,7 @@ function Manage({
               {l.status === "closed" && ` · ${t("lg.stopped")}`}
             </p>
           </div>
-          <a href={`/leagues/${l.id}`} target="_blank" rel="noreferrer" className="text-sm text-teal-700 underline">
+          <a href={`/leagues/${l.id}`} target="_blank" rel="noreferrer" className="text-sm text-brand-700 underline">
             {t("lg.publicPage")}
           </a>
         </div>
@@ -363,7 +363,7 @@ function Manage({
                   onClick={() => {
                     if (window.confirm(t("lg.startConfirm"))) void post(base, { action: "start" });
                   }}
-                  className="rounded-md bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700"
+                  className="rounded-md bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700"
                 >
                   {t("lg.startNow")}
                 </button>
@@ -437,7 +437,7 @@ function Manage({
               <button
                 key={s.id}
                 onClick={() => show(s.number)}
-                className={`rounded-full px-3 py-1 text-sm ${l.viewing?.id === s.id ? "bg-teal-600 text-white" : "bg-white ring-1 ring-slate-200"}`}
+                className={`rounded-full px-3 py-1 text-sm ${l.viewing?.id === s.id ? "bg-brand-600 text-white" : "bg-white ring-1 ring-slate-200"}`}
               >
                 {t("lg.season", { n: s.number })}
               </button>
@@ -459,7 +459,7 @@ function Manage({
                     const place = l.places.find((p) => p.playerId === s.entryId)!;
                     return (
                       <li key={s.entryId} className="flex flex-wrap items-center gap-x-3 py-0.5">
-                        <span className={`flex-1 ${place.withdrawn ? "text-slate-400 line-through" : ""}`}>
+                        <span className={`flex-1 ${place.withdrawn ? "text-slate-500 line-through" : ""}`}>
                           {i + 1}. {names.get(s.entryId)} <span className="text-slate-500">({s.won}–{s.lost})</span>
                           {place.move && place.move !== "stay" && <span className="ml-1 text-xs">{place.move === "up" ? t("lg.up") : t("lg.down")}</span>}
                         </span>
@@ -489,7 +489,7 @@ function Manage({
                             <span className={m.winner === m.b ? "font-semibold" : ""}>{names.get(m.b)}</span>
                           </span>
                           <span className="text-slate-600">{m.score}</span>
-                          <span className="text-xs text-slate-400">{m.status === "confirmed" ? "" : matchStatus(t, m.status)}</span>
+                          <span className="text-xs text-slate-500">{m.status === "confirmed" ? "" : matchStatus(t, m.status)}</span>
                         </div>
                         {editable && <Decide m={m} names={names} post={(body) => post(`${base}/matches/${m.id}`, body)} compact />}
                       </li>
@@ -573,7 +573,7 @@ function Decide({
   const [score, setScore] = useState(m.score ?? "");
   if (!editing)
     return (
-      <button onClick={() => setEditing(true)} className="text-xs text-teal-700 underline">
+      <button onClick={() => setEditing(true)} className="text-xs text-brand-700 underline">
         {t("c.change")}
       </button>
     );
@@ -586,7 +586,7 @@ function Decide({
       </select>
       <input aria-label={t("q8b.l.score")} value={score} onChange={(e) => setScore(e.target.value)} placeholder="21-15, 21-18" className={`w-32 ${small}`} />
       {/* Each decision is on the result as shown here (its version): one a player changed since is refused, to look at again. */}
-      <button onClick={() => void post({ winner, score, version: m.version })} className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white">
+      <button onClick={() => void post({ winner, score, version: m.version })} className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white">
         {t("c.save")}
       </button>
       <button onClick={() => void post({ winner, walkover: true, version: m.version })} className={small}>

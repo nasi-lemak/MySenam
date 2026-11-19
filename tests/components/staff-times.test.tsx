@@ -144,11 +144,34 @@ describe("the calendar of the day", () => {
     ["zh", "上午9", "下午6"],
   ] as const)
     it(`heads its columns with the hours in ${locale}`, async () => {
-      show(locale, <ScheduleTab venues={[{ ...TOKYO, courts: [] }]} />);
-      await act(async () => {});
-      const headings = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
-      expect(headings.slice(1)).toEqual([morning, evening]);
+      // Noon in Tokyo: neither column is the hour it is now, so neither carries the Now mark.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-19T03:00:00Z"));
+      try {
+        show(locale, <ScheduleTab venues={[{ ...TOKYO, courts: [] }]} />);
+        await act(async () => {});
+        const headings = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
+        expect(headings.slice(1)).toEqual([morning, evening]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
+
+  it("marks the hour it is now at the venue, on today's calendar only (ADR 0081)", async () => {
+    // 09:20 UTC is 18:20 in Tokyo, and still the same day in Kuala Lumpur, the install's zone.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-19T09:20:00Z"));
+    try {
+      show("en", <ScheduleTab venues={[{ ...TOKYO, courts: [] }]} />);
+      await act(async () => {});
+      const now = screen.getByTestId("schedule-now");
+      expect(now.textContent).toBe("Now · 6PM");
+      expect(now.getAttribute("aria-current")).toBe("time");
+      expect(document.querySelectorAll("thead th[aria-current]").length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("lessons: a coach's hours and link", () => {

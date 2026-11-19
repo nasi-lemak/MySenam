@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
         <p className="mt-1 text-sm text-slate-600">{t("reset.intro")}</p>
       </div>
       {sentTo ? (
-        <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+        <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
           {t("reset.sent", { email: sentTo })}
         </p>
       ) : (
@@ -59,20 +59,20 @@ export default function ForgotPasswordPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
             />
           </label>
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("auth.working") : t("reset.send")}
           </button>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </form>
       )}
-      <a href={kind === "admin" ? "/admin" : "/login"} className="block text-center text-sm text-teal-700 underline">
+      <a href={kind === "admin" ? "/admin" : "/login"} className="block text-center text-sm text-brand-700 underline">
         {t("reset.back")}
       </a>
     </div>

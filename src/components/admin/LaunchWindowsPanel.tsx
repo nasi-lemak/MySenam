@@ -83,9 +83,9 @@ interface Form {
 }
 
 const DAYS: StaffPhrase[] = ["coach.day.0", "coach.day.1", "coach.day.2", "coach.day.3", "coach.day.4", "coach.day.5", "coach.day.6"];
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
-const button = "rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50";
-const link = "text-sm font-medium text-teal-700 underline";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
+const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
+const link = "text-sm font-medium text-brand-700 underline";
 const today = () => new Date(Date.now() + offsetMs()).toISOString().slice(0, 10);
 
 /** "07:10" as minutes; an end of "00:00" is midnight. */
@@ -376,7 +376,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                     <option key={s.station} value={s.station} />
                   ))}
                 </datalist>
-                <span className="block text-xs text-slate-400">{t("wtrs.f.stationHint")}</span>
+                <span className="block text-xs text-slate-500">{t("wtrs.f.stationHint")}</span>
               </label>
               <div className="flex flex-wrap items-end gap-3">
                 <label className="text-xs text-slate-500">
@@ -414,12 +414,12 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
             <label className="text-xs text-slate-500">
               {t("wtrs.f.minWindow")}
               <input type="number" min={0} max={1440} value={form.minWindow} onChange={(e) => set({ minWindow: e.target.value })} className={`block w-28 ${input}`} />
-              <span className="block max-w-56 text-xs text-slate-400">{t("wtrs.f.minWindowHint")}</span>
+              <span className="block max-w-56 text-xs text-slate-500">{t("wtrs.f.minWindowHint")}</span>
             </label>
             <label className="text-xs text-slate-500">
               {t("wtrs.f.back")}
               <input type="number" min={0} max={240} value={form.back} onChange={(e) => set({ back: e.target.value })} className={`block w-28 ${input}`} />
-              <span className="block max-w-64 text-xs text-slate-400">{t("wtrs.f.backHint")}</span>
+              <span className="block max-w-64 text-xs text-slate-500">{t("wtrs.f.backHint")}</span>
             </label>
             <label className="text-xs text-slate-500">
               {t("safe1.strength.label")}
@@ -427,7 +427,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                 <option value="advisory">{t("safe1.strength.advisory")}</option>
                 <option value="hard">{t("safe1.strength.hard")}</option>
               </select>
-              <span className="block max-w-64 text-xs text-slate-400">{t(form.strength === "hard" ? "safe1.strength.hardHint" : "safe1.strength.advisoryHint")}</span>
+              <span className="block max-w-64 text-xs text-slate-500">{t(form.strength === "hard" ? "safe1.strength.hardHint" : "safe1.strength.advisoryHint")}</span>
             </label>
           </div>
           <div className="flex gap-2">
@@ -468,7 +468,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                     {s.phone && (
                       <>
                         {" "}
-                        <a href={`tel:${s.phone}`} className="text-teal-700 underline">
+                        <a href={`tel:${s.phone}`} className="text-brand-700 underline">
                           {s.phone}
                         </a>
                       </>
@@ -797,7 +797,7 @@ function TideTable({
               <li key={e.id} className="flex items-center justify-between gap-2">
                 <span>
                   {t("wtrs.tt.entry", { date: e.date, time: e.time, kind: t(`wtrs.kind.${e.kind}` as StaffPhrase), height: e.heightCm / 100 })}{" "}
-                  <span className="text-xs text-slate-400">({t(e.source === "typed" ? "wtrs.tt.srcTyped" : "wtrs.tt.srcCsv")})</span>
+                  <span className="text-xs text-slate-500">({t(e.source === "typed" ? "wtrs.tt.srcTyped" : "wtrs.tt.srcCsv")})</span>
                 </span>
                 <button type="button" className={link} aria-label={t("wtrs.tt.removeEntry", { date: e.date, time: e.time })} onClick={() => void removeEntry(e)}>
                   {t("c.remove")}

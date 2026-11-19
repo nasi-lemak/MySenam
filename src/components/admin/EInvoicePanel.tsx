@@ -169,7 +169,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
     }
   };
 
-  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const field = (key: keyof Form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
     form && (
       <label className="text-sm">
@@ -191,7 +191,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
           <select aria-label={t("q8b.l.venue")}
             value={venueId}
             onChange={(e) => setVenueId(Number(e.target.value))}
-            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           >
             {venues.map((v) => (
               <option key={v.id} value={v.id}>
@@ -229,7 +229,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                 </span>
               )}
             </p>
-            <button type="button" className="text-sm font-medium text-teal-700 hover:underline" onClick={() => setOpen(!open)}>
+            <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => setOpen(!open)}>
               {open ? t("einv.hideSettings") : t("einv.settings")}
             </button>
           </div>
@@ -322,7 +322,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={busy} className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                <button type="submit" disabled={busy} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                   {t("c.save")}
                 </button>
                 <button
@@ -392,7 +392,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                     </span>
                   )}
                   {e.link && (
-                    <a href={e.link} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
+                    <a href={e.link} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
                       {t("einv.viewAtLhdn")}
                     </a>
                   )}
@@ -404,7 +404,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                         setIds({ submissionUid: "", documentUuid: "" });
                         setRecording(recording === e.id ? null : e.id);
                       }}
-                      className="text-teal-700 hover:underline"
+                      className="text-brand-700 hover:underline"
                     >
                       {t("ei10.has")}
                     </button>
@@ -417,13 +417,13 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                         if (window.confirm(t("ei10.notAtLhdnConfirm", { code: e.codeNumber })))
                           void act({ action: "retry", id: e.id, notAtLhdn: true }, t("ei10.sentAgain"));
                       }}
-                      className="text-teal-700 hover:underline"
+                      className="text-brand-700 hover:underline"
                     >
                       {t("ei10.hasNot")}
                     </button>
                   )}
                   {e.actions.includes("send") && !e.outcomeUnknown && (
-                    <button type="button" disabled={busy} onClick={() => void act({ action: "retry", id: e.id }, t("ei7.sent"))} className="text-teal-700 hover:underline">
+                    <button type="button" disabled={busy} onClick={() => void act({ action: "retry", id: e.id }, t("ei7.sent"))} className="text-brand-700 hover:underline">
                       {t("ei7.send")}
                     </button>
                   )}
@@ -434,13 +434,13 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                       onClick={() => {
                         if (window.confirm(t("ei7.replaceConfirm", { code: e.codeNumber }))) void act({ action: "retry", id: e.id }, t("ei7.replaced"));
                       }}
-                      className="text-teal-700 hover:underline"
+                      className="text-brand-700 hover:underline"
                     >
                       {t("ei7.replace")}
                     </button>
                   )}
                   {e.actions.includes("recheck") && (
-                    <button type="button" disabled={busy} onClick={() => void act({ action: "recheck", id: e.id }, t("ei7.rechecked"))} className="text-teal-700 hover:underline">
+                    <button type="button" disabled={busy} onClick={() => void act({ action: "recheck", id: e.id }, t("ei7.rechecked"))} className="text-brand-700 hover:underline">
                       {t("ei7.recheck")}
                     </button>
                   )}
@@ -481,7 +481,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                     </label>
                   </div>
                   <div className="flex gap-2">
-                    <button type="submit" disabled={busy || (!ids.submissionUid.trim() && !ids.documentUuid.trim())} className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+                    <button type="submit" disabled={busy || (!ids.submissionUid.trim() && !ids.documentUuid.trim())} className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
                       {t("ei10.record")}
                     </button>
                     <button type="button" onClick={() => setRecording(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium">
@@ -515,7 +515,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
               <p className="text-xs text-slate-600">{nextStep(e)}</p>
               {e.history.length > 0 && (
                 <div>
-                  <button type="button" className="text-xs font-medium text-teal-700 hover:underline" onClick={() => setHistoryOf(historyOf === e.id ? null : e.id)}>
+                  <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setHistoryOf(historyOf === e.id ? null : e.id)}>
                     {historyOf === e.id ? t("ei10.hideHistory") : t("ei10.history")}
                   </button>
                   {historyOf === e.id && (
@@ -533,7 +533,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
               )}
               {e.sentLines && (
                 <div>
-                  <button type="button" className="text-xs font-medium text-teal-700 hover:underline" onClick={() => setShown(shown === e.id ? null : e.id)}>
+                  <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setShown(shown === e.id ? null : e.id)}>
                     {shown === e.id ? t("ei7.hideSent") : t("ei7.showSent")}
                   </button>
                   {shown === e.id && (

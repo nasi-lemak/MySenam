@@ -8,8 +8,8 @@ import type { StaffText } from "@/lib/staff-text";
 import { ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 
-const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
 type Preview = { changes: string[]; changePhrases?: StaffText[]; consequential: boolean; token: string };
 

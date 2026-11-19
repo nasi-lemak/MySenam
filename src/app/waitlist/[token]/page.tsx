@@ -110,7 +110,7 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
               {shortDate(result.booking.date, t.locale, true)} · {minuteClock(result.booking.startMin ?? Math.round(result.booking.startHour * 60), t.locale)} –{" "}
               {minuteClock(result.booking.endMin ?? Math.round(result.booking.endHour * 60), t.locale)}
             </p>
-            <div className="mt-4 rounded-xl bg-teal-50 py-3 text-2xl font-bold tracking-widest text-teal-700">{result.booking.code}</div>
+            <div className="mt-4 rounded-xl bg-brand-50 py-3 text-2xl font-bold tracking-widest text-brand-700">{result.booking.code}</div>
             {/* Booked for whom the place was waited for: a child, never the adult in their place (ADR 0023). */}
             {result.booking.participantName && (
               <p className="mt-2 text-sm font-medium text-slate-700">{t("guard.forLine", { name: result.booking.participantName })}</p>
@@ -138,7 +138,7 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
             {result.link && (
               <Link
                 href={`/my-booking?code=${encodeURIComponent(result.booking.code)}&t=${encodeURIComponent(result.link)}`}
-                className="mt-4 inline-block text-sm font-medium text-teal-700 underline"
+                className="mt-4 inline-block text-sm font-medium text-brand-700 underline"
               >
                 {t("pay.toMyBooking")}
               </Link>
@@ -202,7 +202,7 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
             <button
               onClick={claim}
               disabled={busy || (waiverVenue !== null && !agreeWaiver)}
-              className="mt-5 w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="mt-5 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {busy ? t("claim.working") : t("claim.button")}
             </button>
@@ -210,7 +210,7 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
           </>
         )}
         {/* Back to the venue the offer is at; the classes list where it is not known. */}
-        <Link href={venueId ? `/venue/${venueId}` : "/classes"} className="mt-5 block text-sm font-medium text-teal-700 underline">
+        <Link href={venueId ? `/venue/${venueId}` : "/classes"} className="mt-5 block text-sm font-medium text-brand-700 underline">
           {venueId ? t("q8a.claim.toVenue") : t("claim.back")}
         </Link>
       </div>

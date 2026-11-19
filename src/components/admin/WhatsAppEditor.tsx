@@ -77,7 +77,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
 
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open
           ? t("wa.close")
           : s
@@ -102,7 +102,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
                 {MODES.map((m) => (
                   <label
                     key={m}
-                    className={`cursor-pointer rounded-lg border p-2.5 text-xs ${s.mode === m ? "border-teal-600 bg-teal-50" : "border-slate-200"}`}
+                    className={`cursor-pointer rounded-lg border p-2.5 text-xs ${s.mode === m ? "border-brand-600 bg-brand-50" : "border-slate-200"}`}
                   >
                     <span className="flex items-center gap-1.5 font-semibold text-slate-800">
                       <input
@@ -153,7 +153,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
                 <button
                   disabled={busy}
                   onClick={() => act({ action: "buy" })}
-                  className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {t("wa.buy", { n: s.pack.messages, price: money(s.pack.price) })}
                 </button>
@@ -189,13 +189,13 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
                             : t("wa.pack.due")}
                       </span>
                       {p.status === "due" && s.canPayOnline && (
-                        <button disabled={busy} onClick={() => act({ action: "pay", packId: p.id })} className="font-semibold text-teal-700 underline">
+                        <button disabled={busy} onClick={() => act({ action: "pay", packId: p.id })} className="font-semibold text-brand-700 underline">
                           {t("wa.payOnline")}
                         </button>
                       )}
                       {p.status === "due" && isOwner && (
                         <>
-                          <button disabled={busy} onClick={() => act({ action: "markPaid", packId: p.id })} className="text-teal-700 underline">
+                          <button disabled={busy} onClick={() => act({ action: "markPaid", packId: p.id })} className="text-brand-700 underline">
                             {t("wa.markPaid")}
                           </button>
                           <button disabled={busy} onClick={() => act({ action: "void", packId: p.id })} className="text-slate-500 underline">
@@ -223,7 +223,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
                     aria-label={t("wa.messagesToGive")}
                     className="w-20 rounded-md border border-slate-300 px-2 py-1"
                   />
-                  <button disabled={busy} className="text-teal-700 underline">
+                  <button disabled={busy} className="text-brand-700 underline">
                     {t("wa.give")}
                   </button>
                 </form>

@@ -10,9 +10,9 @@ import type { ManagedVenue } from "./shared";
 import { useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
-const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
-const primary = "rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
+const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const primary = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700";
 
 /** What the policy log's stored words and kinds are called on screen. */
 const POLICY_VALUE = {
@@ -179,7 +179,7 @@ function RatingsBody({ venue }: { venue: ManagedVenue }) {
           <p className="text-xs text-slate-500">{t("rts.pol.rankAfterNote", { n: policy.rankAfter })}</p>
           <p className="text-xs text-slate-500">{t("rts.pol.estimate")}</p>
           <p>
-            <a className="text-teal-700 underline" href={`/api/admin/ratings?venueId=${venue.id}&export=ledger`} download>
+            <a className="text-brand-700 underline" href={`/api/admin/ratings?venueId=${venue.id}&export=ledger`} download>
               {t("rts.pol.export")}
             </a>{" "}
             <span className="text-xs text-slate-500">{t("rts.pol.exportNote")}</span>

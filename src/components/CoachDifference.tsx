@@ -77,7 +77,7 @@ export function CoachDifference({
                   type="button"
                   onClick={() => void pay(d.changeId)}
                   disabled={busy !== null}
-                  className="mt-2 w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="mt-2 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {busy === d.changeId ? t("pay.opening") : t(d.state === "paying" ? "cp7.payContinue" : "cp7.pay", { amount: money(d.amount) })}
                 </button>

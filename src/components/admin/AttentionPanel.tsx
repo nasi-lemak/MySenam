@@ -246,7 +246,7 @@ export function AttentionPanel() {
               <p key={key} className="flex flex-wrap items-center gap-2">
                 <span>{t("fx10.att.stranded", { name: d.name, n: d.n, date: d.date, why: t(d.why === "closure" ? "fx10.att.why.closure" : "fx10.att.why.outage") })}</span>
                 <input type="date" aria-label={t("fx10.att.moveTo")} value={moveTo[key] ?? ""} onChange={(e) => setMoveTo((had) => ({ ...had, [key]: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1 text-xs" />
-                <button type="button" onClick={() => void postpone(d)} className="font-semibold text-teal-700 underline">
+                <button type="button" onClick={() => void postpone(d)} className="font-semibold text-brand-700 underline">
                   {t("fx10.att.move")}
                 </button>
               </p>
@@ -323,7 +323,7 @@ export function AttentionPanel() {
                     when: `${f.date} ${formatMinute(f.start, t.locale)}–${formatMinute(f.end, t.locale)}`,
                     court: f.courtName,
                   })}{" "}
-                  <a href={`tel:${f.phone}`} className="text-teal-700 underline">
+                  <a href={`tel:${f.phone}`} className="text-brand-700 underline">
                     {f.phone}
                   </a>
                 </div>
@@ -345,7 +345,7 @@ export function AttentionPanel() {
                   <button type="button" onClick={() => void cancelFlagged(f)} className="rounded-md border border-red-300 px-2 py-0.5 font-semibold text-red-700 hover:bg-red-50">
                     {t("fx9.att.cancel")}
                   </button>
-                  <button type="button" onClick={() => void leaveFlagged(f)} className="rounded-md border border-teal-600 px-2 py-0.5 font-semibold text-teal-700 hover:bg-teal-50">
+                  <button type="button" onClick={() => void leaveFlagged(f)} className="rounded-md border border-brand-600 px-2 py-0.5 font-semibold text-brand-700 hover:bg-brand-50">
                     {t("fx9.att.leave")}
                   </button>
                 </div>
@@ -402,12 +402,12 @@ export function AttentionPanel() {
               <li key={task.id} className="flex flex-wrap items-center gap-2">
                 <span>
                   {t("gw5.att.taskLine", { guardian: task.guardianName, name: task.displayName, change: t(`gw5.att.change.${task.change}`) })}{" "}
-                  <a href={`tel:${task.phone}`} className="text-teal-700 underline">
+                  <a href={`tel:${task.phone}`} className="text-brand-700 underline">
                     {task.phone}
                   </a>{" "}
                   ({task.why === "not_delivered" ? t("fin6.att.why.not_delivered") : t(`gw5.att.why.${task.why}`)})
                 </span>
-                <button type="button" onClick={() => void guardianTold(task.id)} className="font-semibold text-teal-700 underline">
+                <button type="button" onClick={() => void guardianTold(task.id)} className="font-semibold text-brand-700 underline">
                   {t("gw5.att.told")}
                 </button>
               </li>
@@ -516,7 +516,7 @@ export function AttentionPanel() {
             </div>
             <div className="mt-1">
               {n.name} ·{" "}
-              <a href={`tel:${n.phone}`} className="text-teal-700 underline">
+              <a href={`tel:${n.phone}`} className="text-brand-700 underline">
                 {n.phone}
               </a>
               {n.email && <span className="text-slate-500"> · {n.email}</span>}
@@ -536,7 +536,7 @@ export function AttentionPanel() {
                   if (!res.ok) setError(t.err(out, t("att.saveFailed")));
                   else setData((was) => ({ ...was, ...out }));
                 }}
-                className="mt-2 rounded-md border border-teal-600 px-2.5 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                className="mt-2 rounded-md border border-brand-600 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50"
               >
                 {t("att.told")}
               </button>

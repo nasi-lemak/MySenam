@@ -101,7 +101,7 @@ export function VenuesTab({
   }
 
   const inputClass =
-    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="space-y-5">
@@ -238,7 +238,7 @@ export function VenuesTab({
               />
               <button
                 type="submit"
-                className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
               >
                 {t("vn.addVenueButton")}
               </button>
@@ -316,7 +316,7 @@ function ClosuresRow({
       <p className="text-sm font-semibold">{venue.name}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {closures.length === 0 && (
-          <span className="text-xs text-slate-400">{t("vn.noClosures")}</span>
+          <span className="text-xs text-slate-500">{t("vn.noClosures")}</span>
         )}
         {closures.map((c) => (
           <span
@@ -350,7 +350,7 @@ function ClosuresRow({
             min={todayLocal()}
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="mt-1 rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -359,7 +359,7 @@ function ClosuresRow({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={t("vn.reasonExample")}
-            className="mt-1 w-56 rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-56 rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
         <button
@@ -438,7 +438,7 @@ function VenueRow({
   const neverStaffed = !alwaysStaffed && fields.staffedFrom === fields.staffedTo;
 
   const inputClass =
-    "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -482,7 +482,7 @@ function VenueRow({
           type="checkbox"
           checked={fields.phoneWhatsapp}
           onChange={(e) => setFields({ ...fields, phoneWhatsapp: e.target.checked })}
-          className="accent-teal-600"
+          className="accent-brand-600"
         />
         {t("q8b.vn.phoneWhatsapp")}
       </label>
@@ -670,11 +670,11 @@ function VenueRow({
         )}
       </div>
 
-      <span className="text-xs text-slate-400">{t("vn.courts", { n: venue.courts.length })}</span>
+      <span className="text-xs text-slate-500">{t("vn.courts", { n: venue.courts.length })}</span>
       <button
         disabled={!dirty}
         onClick={() => onSave(`/api/admin/venues/${venue.id}`, "PATCH", fields, t("vn.saved", { name: fields.name }))}
-        className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-30"
+        className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
       >
         {t("c.save")}
       </button>
@@ -761,19 +761,19 @@ function VenueStanding({
         <span className="text-xs text-slate-500">
           {pin ? t("vn.pinnedAt", { lat: pin.lat.toFixed(5), lng: pin.lng.toFixed(5) }) : t("vn.notOnMap")}
         </span>
-        <button onClick={() => setMoving(!moving)} className="text-xs font-medium text-teal-700 underline">
+        <button onClick={() => setMoving(!moving)} className="text-xs font-medium text-brand-700 underline">
           {moving ? t("vn.closeMap") : pin ? t("vn.movePin") : t("vn.pinIt")}
         </button>
         {isOwner && venue.publishedAt !== null && (
           venue.suspendedBy === "owner" ? (
             <button
               onClick={() => onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "lift" }, t("vn.isBack", { name: venue.name }))}
-              className="text-xs font-medium text-teal-700 underline"
+              className="text-xs font-medium text-brand-700 underline"
             >
               {t("vn.lift")}
             </button>
           ) : venue.suspendedAt !== null ? (
-            <button onClick={giveTime} className="text-xs font-medium text-teal-700 underline">
+            <button onClick={giveTime} className="text-xs font-medium text-brand-700 underline">
               {t("fx11.vn.giveTime")}
             </button>
           ) : (
@@ -789,7 +789,7 @@ function VenueStanding({
           <button
             disabled={!pin}
             onClick={() => pin && onSave(`/api/admin/venues/${venue.id}`, "PATCH", pin, t("vn.pinMoved", { name: venue.name }))}
-            className="mt-2 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-30"
+            className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
           >
             {t("vn.savePin")}
           </button>
@@ -932,7 +932,7 @@ function BackupsPanel() {
           <button
             onClick={takeOne}
             disabled={busy}
-            className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("vn.taking") : t("vn.backUpNow")}
           </button>
@@ -1135,7 +1135,7 @@ function RetentionPanel() {
           <button
             onClick={runNow}
             disabled={busy}
-            className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("vn.running") : t("vn.runNow")}
           </button>
@@ -1252,7 +1252,7 @@ function EInvoiceRetentionCard({ retention, onSaved }: { retention: EInvoiceRete
           type="button"
           disabled={busy || Number(years) === retention.years}
           onClick={() => void send({ action: "einvoice-years", years: Number(years), ...(below ? { review } : {}) })}
-          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {t("ei8.ret.save")}
         </button>
@@ -1271,7 +1271,7 @@ function EInvoiceRetentionCard({ retention, onSaved }: { retention: EInvoiceRete
           type="button"
           disabled={busy}
           onClick={() => void send({ action: "einvoice-review", jurisdiction: "MY", ...review })}
-          className="mt-2 text-xs font-medium text-teal-700 hover:underline disabled:opacity-50"
+          className="mt-2 text-xs font-medium text-brand-700 hover:underline disabled:opacity-50"
         >
           {t("ei8.ret.recordReview")}
         </button>

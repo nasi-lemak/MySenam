@@ -162,7 +162,7 @@ export default function AdminPage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-center font-mono tracking-widest focus:border-teal-500 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-center font-mono tracking-widest focus:border-brand-500 focus:outline-none"
               />
               <span className="mt-1 block text-xs font-normal text-slate-500">{t("sh.lostPhone")}</span>
             </label>
@@ -177,7 +177,7 @@ export default function AdminPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@venue.com"
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
             />
           </label>
           <label className="block text-sm font-medium text-slate-700">
@@ -187,7 +187,7 @@ export default function AdminPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
             />
           </label>
           </>
@@ -195,12 +195,12 @@ export default function AdminPage() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("sh.checking") : t("sh.signIn")}
           </button>
           {error && <p className="text-sm text-red-600">{error}</p>}
-          <a href="/forgot-password?kind=admin" className="block text-center text-sm text-teal-700 underline">
+          <a href="/forgot-password?kind=admin" className="block text-center text-sm text-brand-700 underline">
             {t("sh.forgot")}
           </a>
         </form>
@@ -255,13 +255,13 @@ export default function AdminPage() {
           <p className="mt-0.5 text-sm text-slate-500">
             {admin.name} ·{" "}
             {isOwner ? (
-              <span className="font-medium text-teal-700">{t("sh.platformOwner")}</span>
+              <span className="font-medium text-brand-700">{t("sh.platformOwner")}</span>
             ) : isManager && venues.length > 1 ? (
-              <span className="font-medium text-teal-700">
+              <span className="font-medium text-brand-700">
                 {admin.businessName} · {t.plural("sh.branches", venues.length)}
               </span>
             ) : (
-              <span className="font-medium text-teal-700">
+              <span className="font-medium text-brand-700">
                 {venues[0]?.name ?? t("sh.yourVenue")}
                 {desk && <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{t("sh.frontDesk")}</span>}
               </span>
@@ -271,7 +271,7 @@ export default function AdminPage() {
         <div className="flex flex-col items-end">
           <button
             onClick={signOut}
-            className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-teal-700"
+            className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-brand-700"
           >
             {t("sh.signOut")}
           </button>
@@ -360,8 +360,8 @@ export default function AdminPage() {
             aria-current={tab === id ? "page" : undefined}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               tab === id
-                ? "bg-teal-600 text-white shadow"
-                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+                ? "bg-brand-600 text-white shadow"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
             }`}
           >
             {label}
@@ -373,7 +373,7 @@ export default function AdminPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {withElements(t("sh.noVenues"), {
             tab: (
-              <button onClick={() => setTab("venues")} className="font-medium text-teal-700 underline">
+              <button onClick={() => setTab("venues")} className="font-medium text-brand-700 underline">
                 {t("sh.tab.venuesStaff")}
               </button>
             ),

@@ -41,7 +41,7 @@ export function SetupReadiness({ view, onGo, onStep }: { view: SetupView; onGo: 
             </h5>
             <p className="text-xs text-slate-500">{t(help)}</p>
             {items.length === 0 ? (
-              <p className="mt-1 text-xs text-slate-400">{t("gd.ready.none")}</p>
+              <p className="mt-1 text-xs text-slate-500">{t("gd.ready.none")}</p>
             ) : (
               <ul className="mt-1 space-y-2">
                 {items.map((item) => (
@@ -50,12 +50,12 @@ export function SetupReadiness({ view, onGo, onStep }: { view: SetupView; onGo: 
                     {item.why && <p className="text-xs text-slate-600">{renderSay(t, item.why)}</p>}
                     <p className="mt-1 flex flex-wrap items-center gap-3 text-xs">
                       {item.stepId && key !== "configurationComplete" && (
-                        <button type="button" onClick={() => onStep(item.stepId!)} className="min-h-8 rounded-md border border-slate-300 px-2 hover:border-teal-400">
+                        <button type="button" onClick={() => onStep(item.stepId!)} className="min-h-8 rounded-md border border-slate-300 px-2 hover:border-brand-400">
                           {t("gs.ready.toStep")}
                         </button>
                       )}
                       {item.configure && (!item.staffAction || may(item.staffAction)) && (
-                        <button type="button" onClick={() => onGo(item.configure!.tab)} className="min-h-8 rounded-md px-2 underline hover:text-teal-700">
+                        <button type="button" onClick={() => onGo(item.configure!.tab)} className="min-h-8 rounded-md px-2 underline hover:text-brand-700">
                           {t("gd.openScreen", { screen: t(TAB_PHRASES[item.configure.tab]) })}
                         </button>
                       )}

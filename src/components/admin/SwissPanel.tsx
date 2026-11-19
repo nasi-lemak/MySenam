@@ -28,7 +28,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
   if (!s) return null;
   const latest = s.rounds[s.rounds.length - 1];
   const open = latest ? tn.matches.filter((m) => m.stage === "group" && m.round === latest.round && m.status === "scheduled" && m.a !== null && m.b !== null) : [];
-  const button = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-teal-500";
+  const button = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-brand-500";
   const name = (id: number | null) => (id === null ? "" : (names.get(id) ?? "?"));
   async function run(body: object) {
     setError(null);
@@ -96,7 +96,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
           </thead>
           <tbody>
             {s.standings.map((l) => (
-              <tr key={l.entryId} className={l.out ? "text-slate-400" : ""}>
+              <tr key={l.entryId} className={l.out ? "text-slate-500" : ""}>
                 <td className="py-0.5">{l.rank > 0 ? l.rank : "–"}</td>
                 <td>
                   {name(l.entryId)}
@@ -135,7 +135,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
                       <>
                         <span className="text-xs text-slate-500">{m.date ? `${m.date} ${m.minute !== null ? formatMinute(m.minute, t.locale) : ""} ${m.courtName ?? ""}` : t("sw.noCourt")}</span>
                         <span className={m.winner === m.a ? "font-semibold" : ""}>{name(m.a)}</span>
-                        <span className="text-slate-400">{t("tn.versus")}</span>
+                        <span className="text-slate-500">{t("tn.versus")}</span>
                         <span className={m.winner === m.b ? "font-semibold" : ""}>{name(m.b)}</span>
                         {note && (
                           <span className="text-xs text-slate-500">
@@ -194,8 +194,8 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
         </details>
       )}
       {preview && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs" aria-live="polite">
-          <p className="font-medium text-teal-900">{t("sw3.preview.title", { n: preview.round })}</p>
+        <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-xs" aria-live="polite">
+          <p className="font-medium text-brand-900">{t("sw3.preview.title", { n: preview.round })}</p>
           <ul className="mt-1 space-y-0.5">
             {preview.pairs.map((p) => (
               <li key={`${p.a}-${p.b}`}>

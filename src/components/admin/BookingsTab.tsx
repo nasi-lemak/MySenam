@@ -35,6 +35,7 @@ import { HistoricalRefunds } from "./HistoricalRefunds";
 import { SeriesMovePanel } from "./SeriesMovePanel";
 import { EntryDesk } from "./EntryDesk";
 import { RegisterButton } from "./AttendancePanels";
+import { StatusPill } from "@/components/StatusPill";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -934,9 +935,9 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             setQuery(e.target.value);
             if (e.target.value === "") setHits(null);
           }}
-          className="min-h-10 w-80 max-w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="min-h-10 w-80 max-w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
-        <button type="submit" className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-teal-500">
+        <button type="submit" className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
           {t("bk.findButton")}
         </button>
       </form>
@@ -955,7 +956,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                       setFound(h.code);
                       setHits(null);
                     }}
-                    className="flex w-full flex-wrap gap-x-3 px-4 py-2 text-left hover:bg-teal-50"
+                    className="flex w-full flex-wrap gap-x-3 px-4 py-2 text-left hover:bg-brand-50"
                   >
                     <span className="font-mono font-semibold">{h.code}</span>
                     <span>
@@ -966,9 +967,9 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                     </span>
                     <span>{h.name}</span>
                     <span className="text-slate-500">{h.phone}</span>
-                    <span className={h.status === "cancelled" ? "text-red-600" : h.paymentStatus === "paid" ? "text-emerald-700" : "text-amber-700"}>
+                    <StatusPill tone={h.status === "cancelled" ? "neutral" : h.paymentStatus === "paid" ? "success" : "warning"}>
                       {h.status === "cancelled" ? t("bk.hitCancelled") : h.paymentStatus === "paid" ? t("c.paid") : t("c.unpaid")}
-                    </span>
+                    </StatusPill>
                   </button>
                 </li>
               ))}
@@ -985,7 +986,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             aria-label={t("bk.dayToShow")}
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
         <NewBooking venues={venues} date={date} />
@@ -998,7 +999,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             </div>
             <div className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-sm shadow-sm">
               <span className="text-slate-500">{t("bk.expected")}</span>{" "}
-              <span className="font-bold text-teal-700">{money(revenue)}</span>
+              <span className="font-bold text-brand-700">{money(revenue)}</span>
             </div>
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-sm shadow-sm">
               <span className="text-emerald-700">{t("bk.collected")}</span>{" "}
@@ -1057,7 +1058,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             </select>
           )}
           {filtered && <span className="text-slate-500">{t("p8a.day.shown", { shown: shown.length, total: bookings.length })}</span>}
-          <button type="button" onClick={() => window.print()} className="ml-auto min-h-9 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-teal-500">
+          <button type="button" onClick={() => window.print()} className="ml-auto min-h-9 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
             {t("p8a.day.print")}
           </button>
         </div>
@@ -1070,7 +1071,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       )}
 
       {moving && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3">
+        <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bk.moveWhich", { code: moving.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bk.moveHelp")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1078,7 +1079,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               <button
                 key={c.id}
                 onClick={() => moveTo(moving.code, c.id)}
-                className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
+                className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
               >
                 {c.name}
               </button>
@@ -1094,13 +1095,13 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       )}
 
       {laneFor && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3">
+        <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bowl.laneWhich", { code: laneFor.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bowl.laneHelp")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               onClick={() => checkInOnLane(laneFor.code, laneFor.own.id)}
-              className="rounded-lg border border-teal-500 bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+              className="rounded-lg border border-brand-500 bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
               {t("bowl.keepLane", { lane: laneFor.own.name })}
             </button>
@@ -1108,7 +1109,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               <button
                 key={c.id}
                 onClick={() => checkInOnLane(laneFor.code, c.id)}
-                className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
+                className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
               >
                 {c.name}
               </button>
@@ -1148,7 +1149,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       )}
 
       {correcting && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3 text-sm" data-testid="correct-details">
+        <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm" data-testid="correct-details">
           <p className="font-semibold">{t("p8a.fix.title", { code: correcting.b.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("p8a.fix.help")}</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -1165,7 +1166,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                   type={type}
                   value={correcting[key]}
                   onChange={(e) => setCorrecting({ ...correcting, [key]: e.target.value })}
-                  className="mt-1 block w-56 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+                  className="mt-1 block w-56 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
                 />
               </label>
             ))}
@@ -1187,7 +1188,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             </div>
           )}
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => void submitCorrection()} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">
+            <button type="button" onClick={() => void submitCorrection()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">
               {t("p8a.fix.save")}
             </button>
             <button type="button" onClick={() => setCorrecting(null)} className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700">
@@ -1299,7 +1300,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
           <p className="mt-0.5 text-xs text-slate-600">{t("bk.handOverHelp")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="text-xs font-medium text-slate-600">{t("bk.depositHeld")}</label>
-            <select aria-label={t("fx4.bk.depositHeldVia")} value={heldVia} onChange={(e) => setHeldVia(e.target.value as typeof heldVia)} className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none">
+            <select aria-label={t("fx4.bk.depositHeldVia")} value={heldVia} onChange={(e) => setHeldVia(e.target.value as typeof heldVia)} className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none">
               <option value="">{t("fx4.bk.chooseMethod")}</option>
               <option value="cash">{t("c.via.cash")}</option>
               <option value="qr">QR</option>
@@ -1313,7 +1314,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               max={MAX_DEPOSIT}
               value={deposit}
               onChange={(e) => setDeposit(e.target.value)}
-              className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+              className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
             />
             <button
               onClick={submitKit}
@@ -1342,7 +1343,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               ) : (
                 <>
                   <span>{t("m68.hire.legacy")}</span>
-                  <select aria-label={t("fx4.bk.depositHeldVia")} value={heldVia} onChange={(e) => setHeldVia(e.target.value as typeof heldVia)} className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none">
+                  <select aria-label={t("fx4.bk.depositHeldVia")} value={heldVia} onChange={(e) => setHeldVia(e.target.value as typeof heldVia)} className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none">
                     <option value="">{t("fx4.bk.chooseMethod")}</option>
                     <option value="cash">{t("c.via.cash")}</option>
                     <option value="qr">QR</option>
@@ -1362,7 +1363,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               <select aria-label={t("bk.condition")}
                 value={condition}
                 onChange={(e) => setCondition(e.target.value as HireCondition)}
-                className="mt-1 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+                className="mt-1 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
               >
                 {HIRE_CONDITIONS.map((value) => (
                   <option key={value} value={value}>
@@ -1381,7 +1382,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                       aria-label={t("c.reason")}
                       value={d.reason}
                       onChange={(e) => setDeductions(deductions.map((x, j) => (j === i ? { ...x, reason: e.target.value as DeductionReason } : x)))}
-                      className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+                      className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
                     >
                       {treatments.map((tr) => (
                         <option key={tr.reason} value={tr.reason} disabled={tr.reason !== d.reason && deductions.some((x) => x.reason === tr.reason)}>
@@ -1397,7 +1398,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                       max={kit.deposit}
                       value={d.amount}
                       onChange={(e) => setDeductions(deductions.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
-                      className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+                      className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
                     />
                     {how && (
                       <span className="text-xs text-slate-500">
@@ -1424,7 +1425,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                     const free = treatments.find((tr) => !deductions.some((d) => d.reason === tr.reason));
                     if (free) setDeductions([...deductions, { reason: free.reason, amount: "" }]);
                   }}
-                  className="text-xs font-semibold text-teal-700 underline"
+                  className="text-xs font-semibold text-brand-700 underline"
                 >
                   {deductions.length === 0 ? t("bk.keepSomeBack") : t("bk.anotherReason")}
                 </button>
@@ -1438,7 +1439,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                   <select aria-label={t("q8b.l.method")}
                     value={heldVia}
                     onChange={(e) => setHeldVia(e.target.value as typeof heldVia)}
-                    className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+                    className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
                   >
                     <option value="">{t("fx4.bk.chooseMethod")}</option>
                     <option value="cash">{t("c.via.cash")}</option>
@@ -1459,7 +1460,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                 maxLength={MAX_HIRE_NOTE}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t("bk.whatHappenedPlaceholder")} aria-label={t("bk.whatHappenedPlaceholder")}
-                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
               />
             </div>
             <button
@@ -1505,11 +1506,11 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             {shown.map((b) => (
               <li
                 key={b.id}
-                className={`rounded-xl border bg-white p-4 shadow-sm ${b.code === found ? "border-teal-500 ring-2 ring-teal-200" : "border-slate-200"}`}
+                className={`rounded-xl border bg-white p-4 shadow-sm ${b.code === found ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-200"}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <span className="font-mono font-semibold text-teal-700">{b.code}</span>
+                    <span className="font-mono font-semibold text-brand-700">{b.code}</span>
                     <SeriesChip b={b} act={act} />
                     <div className="mt-0.5 text-sm font-medium">
                       <ActivityGlyph sport={b.sport} /> {b.courtName}
@@ -1523,7 +1524,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                   <div className="text-right">
                     <div className="font-semibold">{money(b.totalPrice)}</div>
                     {b.status !== "confirmed" && (
-                      <span className="text-xs font-semibold text-slate-400">{b.releasedUnpaid ? t("bk.releasedUnpaid") : statusLabels(t)[b.status]}</span>
+                      <span className="text-xs font-semibold text-slate-500">{b.releasedUnpaid ? t("bk.releasedUnpaid") : statusLabels(t)[b.status]}</span>
                     )}
                   </div>
                 </div>
@@ -1571,8 +1572,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               </thead>
               <tbody>
                 {shown.map((b) => (
-                  <tr key={b.id} className={`border-b border-slate-100 last:border-0 ${b.code === found ? "bg-teal-50" : ""}`}>
-                    <td className="px-3 py-2 font-mono font-medium text-teal-700">
+                  <tr key={b.id} className={`border-b border-slate-100 last:border-0 ${b.code === found ? "bg-brand-50" : ""}`}>
+                    <td className="px-3 py-2 font-mono font-medium text-brand-700">
                       {b.code}
                       <SeriesChip b={b} act={act} />
                     </td>
@@ -1705,7 +1706,7 @@ function StaffNote({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   if (!b.staffNote)
     return (
-      <button type="button" onClick={() => act.writeNote(b)} className="ml-1 text-xs text-slate-400 hover:text-teal-700" title={t("bk.writeNote")}>
+      <button type="button" onClick={() => act.writeNote(b)} className="ml-1 text-xs text-slate-500 hover:text-brand-700" title={t("bk.writeNote")}>
         📝
       </button>
     );
@@ -1719,7 +1720,7 @@ function StaffNote({ b, act }: { b: AdminBookingRow; act: Act }) {
       >
         📝 {b.staffNote}
       </button>
-      <button type="button" onClick={() => act.showNoteHistory(b)} className="text-xs text-slate-400 hover:text-teal-700" title={t("sec.note.historyButton")}>
+      <button type="button" onClick={() => act.showNoteHistory(b)} className="text-xs text-slate-500 hover:text-brand-700" title={t("sec.note.historyButton")}>
         🕘
       </button>
     </>
@@ -1864,7 +1865,7 @@ function ConcessionCheck({ b, act }: { b: AdminBookingRow; act: Act }) {
               {label}
             </button>
           ))}
-          <button onClick={() => setStep(null)} aria-label={t("c.cancel")} className="px-1 text-slate-400">
+          <button onClick={() => setStep(null)} aria-label={t("c.cancel")} className="px-1 text-slate-500">
             ✕
           </button>
         </span>
@@ -1877,7 +1878,7 @@ function ConcessionCheck({ b, act }: { b: AdminBookingRow; act: Act }) {
             <button onClick={() => act.checkConcession(b, "refused")} className={`${CHIP} bg-amber-600 text-white`}>
               {t("bk.chargeFull", { off })}
             </button>
-            <button onClick={() => setStep(null)} aria-label={t("c.cancel")} className="px-1 text-slate-400">
+            <button onClick={() => setStep(null)} aria-label={t("c.cancel")} className="px-1 text-slate-500">
               ✕
             </button>
           </span>
@@ -1981,7 +1982,7 @@ function NoShowBadge({ b }: { b: AdminBookingRow }) {
 function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  if (b.status !== "confirmed") return <span className="text-xs text-slate-400">—</span>;
+  if (b.status !== "confirmed") return <span className="text-xs text-slate-500">—</span>;
   // Held for payment online: it goes by itself if not paid in time.
   if (b.paymentStatus === "unpaid" && b.holdUntil)
     return (
@@ -2078,12 +2079,12 @@ function AccountChip({ b, act }: { b: AdminBookingRow; act: Act }) {
           const res = await fetch(`/api/admin/accounts?venueId=${b.venueId}`, { cache: "no-store" });
           setChoices(res.ok ? (await readJson(res)).accounts : []);
         }}
-        className="mt-1 block text-xs text-slate-500 underline hover:text-teal-700"
+        className="mt-1 block text-xs text-slate-500 underline hover:text-brand-700"
       >
         {t("bk.onAccount")}
       </button>
     );
-  if (choices.length === 0) return <span className="mt-1 block text-xs text-slate-400">{t("bk.noAccounts")}</span>;
+  if (choices.length === 0) return <span className="mt-1 block text-xs text-slate-500">{t("bk.noAccounts")}</span>;
   return (
     <select
       aria-label={t("bk.chargeToAccount")}
@@ -2180,7 +2181,7 @@ function CounterPassPay({ code, act }: { code: string; act: Act }) {
             {t("stk.bk.pay")}
           </button>
         )}
-        <button type="button" onClick={() => setOpen(false)} aria-label={t("c.cancel")} className="px-1 text-xs text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={() => setOpen(false)} aria-label={t("c.cancel")} className="px-1 text-xs text-slate-500 hover:text-slate-600">
           ✕
         </button>
       </span>
@@ -2226,7 +2227,7 @@ function MethodPicker({
           {short[m]}
         </button>
       ))}
-      <button onClick={onCancel} aria-label={t("c.cancel")} className="px-1 text-xs text-slate-400 hover:text-slate-600">
+      <button onClick={onCancel} aria-label={t("c.cancel")} className="px-1 text-xs text-slate-500 hover:text-slate-600">
         ✕
       </button>
     </span>
@@ -2236,7 +2237,7 @@ function MethodPicker({
 function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  if (b.status !== "confirmed") return <span className="text-xs text-slate-400">—</span>;
+  if (b.status !== "confirmed") return <span className="text-xs text-slate-500">—</span>;
   // The customer's own check-in (QR code or door code) proves nobody is here: seen, and one tap to confirm it as attendance (ADR 0058).
   if (b.checkedInAt && b.checkInSource && !b.checkInConfirmed && !b.checkedOutAt)
     return (
@@ -2281,7 +2282,7 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         // A lane given on arrival: staff choose the lane as it is checked in (the one held, or another free).
         onClick={() => (b.laneOnArrival ? act.openLane(b) : act.toggleCheckIn(b.code, false))}
         title={b.laneOnArrival ? t("bowl.checkInTitle") : t("bk.checkInTitle")}
-        className={`${CHIP} bg-teal-50 text-teal-700 hover:bg-teal-100`}
+        className={`${CHIP} bg-brand-50 text-brand-700 hover:bg-brand-100`}
       >
         {t("bk.checkIn")}
       </button>
@@ -2338,7 +2339,7 @@ function PeopleChips({ b, act }: { b: AdminBookingRow; act: Act }) {
                     onClick={() => act.withdrawPerson(b, p.placeId, name)}
                     title={t("ent.bk.takeOffTitle", { name })}
                     aria-label={t("ent.bk.takeOffTitle", { name })}
-                    className="ml-0.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full text-xs text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    className="ml-0.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full text-xs text-slate-500 hover:bg-red-50 hover:text-red-600"
                   >
                     ✕
                   </button>
@@ -2409,7 +2410,7 @@ function PlaceConcessionCheck({ b, act, id, concession, name, amount }: { b: Adm
               {label}
             </button>
           ))}
-          <button type="button" onClick={() => setAsking(false)} aria-label={t("c.cancel")} className="px-1 text-slate-400">
+          <button type="button" onClick={() => setAsking(false)} aria-label={t("c.cancel")} className="px-1 text-slate-500">
             ✕
           </button>
         </span>
@@ -2470,7 +2471,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
       <button
         onClick={() => act.openMove(b.code)}
         title={t("bk.moveTitle")}
-        className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+        className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
       >
         {t("bk.move")}
       </button>
@@ -2478,7 +2479,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.openChange(b)}
           title={t("bk.changeTimeTitle")}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
         >
           {t("bk.changeTime")}
         </button>
@@ -2488,14 +2489,14 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.addGame(b.code)}
           title={t("bowl.addTitle")}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
         >
           {t("bowl.add")}
         </button>
       ) : null}
       <button
         onClick={() => act.openCorrect(b)}
-        className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+        className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
       >
         {t("p8a.fix.action")}
       </button>
@@ -2516,7 +2517,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
       {b.seriesCode && b.classId === null && (
         <button
           onClick={() => act.openSeriesMove(b.seriesCode!)}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
         >
           {t("r9e.sm.action")}
         </button>
@@ -2525,7 +2526,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.blockNumber(b)}
           title={t("bk.blockTitle")}
-          className="inline-flex min-h-7 items-center rounded-md px-2 text-xs text-slate-400 hover:text-red-600"
+          className="inline-flex min-h-7 items-center rounded-md px-2 text-xs text-slate-500 hover:text-red-600"
         >
           {t("bk.blockNumber")}
         </button>
@@ -2543,7 +2544,7 @@ function RowMenu({ b, act }: { b: AdminBookingRow; act: Act }) {
   if (b.status !== "confirmed") return null;
   return (
     <details className="relative inline-block text-left">
-      <summary className="inline-flex min-h-7 cursor-pointer list-none items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-teal-500">
+      <summary className="inline-flex min-h-7 cursor-pointer list-none items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500">
         {t("p8a.day.actions")} ▾
       </summary>
       <div
@@ -2560,7 +2561,7 @@ function RowMenu({ b, act }: { b: AdminBookingRow; act: Act }) {
 function NewBooking({ venues, date }: { venues: DayVenue[]; date: string }) {
   const t = useStaffT();
   if (venues.length === 0) return null;
-  const link = "inline-flex min-h-10 items-center rounded-md bg-teal-600 px-3 text-sm font-semibold text-white hover:bg-teal-700";
+  const link = "inline-flex min-h-10 items-center rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700";
   if (venues.length === 1)
     return (
       <a href={`/venue/${venues[0].id}?date=${date}`} target="_blank" rel="noopener noreferrer" title={t("p8a.day.newBookingTitle")} className={link}>
@@ -2574,7 +2575,7 @@ function NewBooking({ venues, date }: { venues: DayVenue[]; date: string }) {
       </summary>
       <div className="absolute z-20 mt-1 flex w-64 flex-col rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
         {venues.map((v) => (
-          <a key={v.id} href={`/venue/${v.id}?date=${date}`} target="_blank" rel="noopener noreferrer" className="rounded px-3 py-2 text-sm hover:bg-teal-50">
+          <a key={v.id} href={`/venue/${v.id}?date=${date}`} target="_blank" rel="noopener noreferrer" className="rounded px-3 py-2 text-sm hover:bg-brand-50">
             {t("p8a.day.newBookingAt", { venue: v.name })}
           </a>
         ))}

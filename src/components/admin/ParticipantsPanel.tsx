@@ -256,7 +256,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
   const flagText = (f: Flag) => (f === "in-person-agreement" ? t("gw5.pp.flag.inPerson") : t(`gv.pp.flag.${f}`));
   // A guardian recorded by name and number, standing, not taken over by an account: staff act for them through a code.
   const recorded = (g: Guardian) => !g.account && !g.claimed;
-  const link_ = "font-medium text-teal-700 underline";
+  const link_ = "font-medium text-brand-700 underline";
 
   return (
     <section>
@@ -282,17 +282,17 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
           type="button"
           disabled={!ready}
           onClick={() => void load("phone")}
-          className="rounded-md bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:bg-slate-300"
+          className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:bg-slate-300"
         >
           {t("pbk.pp.look")}
         </button>
         {manager && (
-          <button type="button" onClick={() => void load("review")} className="text-sm font-medium text-teal-700 underline">
+          <button type="button" onClick={() => void load("review")} className="text-sm font-medium text-brand-700 underline">
             {t("gv.pp.reviewList")}
           </button>
         )}
         {owner && (
-          <button type="button" onClick={() => void load("everywhere")} className="text-sm font-medium text-teal-700 underline">
+          <button type="button" onClick={() => void load("everywhere")} className="text-sm font-medium text-brand-700 underline">
             {t("gw5.pp.ownerReview")}
           </button>
         )}
@@ -409,7 +409,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                     className={`w-full ${input}`}
                   />
                   <div className="flex gap-3">
-                    <button type="button" disabled={reporting.target === null} onClick={() => void report()} className="rounded-md bg-teal-600 px-3 py-1 font-semibold text-white disabled:bg-slate-300">
+                    <button type="button" disabled={reporting.target === null} onClick={() => void report()} className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white disabled:bg-slate-300">
                       {t("gw5.pp.reportSave")}
                     </button>
                     <button type="button" onClick={() => setReporting(null)} className="text-slate-600 underline">
@@ -430,7 +430,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                     onChange={(e) => setCodeInput(e.target.value)}
                     className={`w-32 ${input}`}
                   />
-                  <button type="button" onClick={() => void enterCode()} className="rounded-md bg-teal-600 px-3 py-1 font-semibold text-white hover:bg-teal-700">
+                  <button type="button" onClick={() => void enterCode()} className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
                     {t("gw5.pp.codeEnter")}
                   </button>
                   <button type="button" onClick={() => setAwaiting(null)} className="text-slate-600 underline">
@@ -530,7 +530,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                               <button
                                 type="button"
                                 onClick={() => void recordException(p, r)}
-                                className="rounded-md bg-teal-600 px-3 py-1 font-semibold text-white hover:bg-teal-700"
+                                className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700"
                               >
                                 {t("gv.pp.exc.save")}
                               </button>
@@ -546,7 +546,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                 </div>
               )}
               {manager && !p.linked && !everywhere && (
-                <button type="button" onClick={() => link(p)} className="mt-1 text-xs font-medium text-teal-700 underline">
+                <button type="button" onClick={() => link(p)} className="mt-1 text-xs font-medium text-brand-700 underline">
                   {t("pbk.pp.link")}
                 </button>
               )}
@@ -573,7 +573,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                     setMade(null);
                     setInvitee({ proposedName: "", email: "" });
                   }}
-                  className="mt-1 block text-xs font-medium text-teal-700 underline"
+                  className="mt-1 block text-xs font-medium text-brand-700 underline"
                 >
                   {t("gv.pp.invite")}
                 </button>
@@ -597,7 +597,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                     />
                   </div>
                   <div className="flex gap-3">
-                    <button type="button" onClick={() => void invite(p)} className="rounded-md bg-teal-600 px-3 py-1 font-semibold text-white hover:bg-teal-700">
+                    <button type="button" onClick={() => void invite(p)} className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
                       {t("gv.pp.makeCode")}
                     </button>
                     <button type="button" onClick={() => setInvitingFor(null)} className="text-slate-600 underline">

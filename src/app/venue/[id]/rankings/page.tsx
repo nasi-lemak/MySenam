@@ -53,12 +53,12 @@ export default function RankingsPage() {
 
   if (missing) return <p className="text-sm text-slate-600">{t("rt.board.missing")}</p>;
   if (!choices) return null;
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   const rankAfter = rules?.rankAfter ?? rules?.provisionalGames ?? 0;
   return (
     <div className="max-w-3xl space-y-4">
       <div>
-        <Link href={`/venue/${venueId}`} className="text-sm text-teal-700 underline">
+        <Link href={`/venue/${venueId}`} className="text-sm text-brand-700 underline">
           ← {board?.venueName ?? t("rt.board.venue")}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{t("rt.board.title", { venue: board?.venueName ?? "" })}</h1>

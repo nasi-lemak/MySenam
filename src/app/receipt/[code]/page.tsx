@@ -113,7 +113,7 @@ export default async function ReceiptPage({
       {receipt.cancelled && <p className="font-medium text-amber-700">{t("receipt.cancelled")}</p>}
       {receipt.creditNote && (
         <p>
-          <a href={receipt.creditNote.path} className="font-medium text-teal-700 underline">
+          <a href={receipt.creditNote.path} className="font-medium text-brand-700 underline">
             {t("receipt.seeCreditNote", { no: receipt.creditNote.number })}
           </a>
         </p>
@@ -133,7 +133,7 @@ export default async function ReceiptPage({
             {einvoice.einvoice.link && (
               <>
                 {" "}
-                <a href={einvoice.einvoice.link} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+                <a href={einvoice.einvoice.link} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">
                   {t("einv.view")}
                 </a>
               </>

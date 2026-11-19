@@ -175,13 +175,13 @@ export default function AccountPage() {
                 {phone?.verified ? (
                   <span className="text-emerald-700">✓ {t("phone.checked")}</span>
                 ) : phone?.checks ? (
-                  <Link href="/account/phone" className="font-medium text-teal-700 underline">
+                  <Link href="/account/phone" className="font-medium text-brand-700 underline">
                     {t("phone.checkIt")}
                   </Link>
                 ) : null}
               </>
             ) : (
-              <Link href="/account/phone" className="font-medium text-teal-700 underline">
+              <Link href="/account/phone" className="font-medium text-brand-700 underline">
                 {t("phone.add")}
               </Link>
             )}
@@ -189,7 +189,7 @@ export default function AccountPage() {
               <>
                 {" · "}
                 {t("about.label")}: {t(`about.${gender as "woman" | "man" | "unsaid"}`)}{" "}
-                <Link href="/account/about" className="text-teal-700 underline">
+                <Link href="/account/about" className="text-brand-700 underline">
                   {t("about.change")}
                 </Link>
               </>
@@ -198,7 +198,7 @@ export default function AccountPage() {
         </div>
         <button
           onClick={logout}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:border-teal-600 hover:text-teal-700"
+          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:border-brand-600 hover:text-brand-700"
         >
           {t("acct.signOut")}
         </button>
@@ -207,7 +207,7 @@ export default function AccountPage() {
       <ChangePassword endpoint="/api/my/password" />
 
       <MyVenues />
-      <Link href="/account/approvals" className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-teal-700 shadow-sm hover:bg-slate-50">
+      <Link href="/account/approvals" className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-brand-700 shadow-sm hover:bg-slate-50">
         {t("apr.accountLink")} →
       </Link>
       <ManagedPeople />
@@ -301,7 +301,7 @@ export default function AccountPage() {
         {upcoming.length === 0 ? (
           <div className="mt-3 rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
             {t("acct.noneUpcoming")}{" "}
-            <Link href="/" className="font-medium text-teal-700 underline">
+            <Link href="/" className="font-medium text-brand-700 underline">
               {t("acct.bookOne")}
             </Link>
           </div>
@@ -353,7 +353,7 @@ export default function AccountPage() {
               <tbody>
                 {past.map((b) => (
                   <tr key={b.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-3 py-2 font-mono text-teal-700">{b.code}</td>
+                    <td className="px-3 py-2 font-mono text-brand-700">{b.code}</td>
                     <td className="px-3 py-2">
                       <ActivityGlyph sport={b.sport} /> {b.courtName}
                     </td>
@@ -378,7 +378,7 @@ export default function AccountPage() {
                     <td className="px-3 py-2 text-right">
                       <span className="inline-flex items-center gap-3">
                         {b.reviewUrl && (
-                          <a href={b.reviewUrl} className="whitespace-nowrap text-sm font-semibold text-teal-700 underline">
+                          <a href={b.reviewUrl} className="whitespace-nowrap text-sm font-semibold text-brand-700 underline">
                             ★ {t("review.rate")}
                           </a>
                         )}
@@ -429,7 +429,7 @@ function VenueNews({ t }: { t: T }) {
                 {!c.withdrawnAt && (
                   <button
                     type="button"
-                    className="font-medium text-teal-700 underline"
+                    className="font-medium text-brand-700 underline"
                     onClick={async () => {
                       const res = await fetch("/api/my/marketing", {
                         method: "POST",
@@ -486,7 +486,7 @@ function YourData({ t }: { t: T }) {
       <div className="mt-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <p className="text-sm text-slate-600">
           {t("data.intro1")}{" "}
-          <a href="/privacy" className="font-medium text-teal-700 underline">
+          <a href="/privacy" className="font-medium text-brand-700 underline">
             {t("data.privacyLink")}
           </a>
           .
@@ -495,7 +495,7 @@ function YourData({ t }: { t: T }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <a
             href="/api/my/data"
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-600 hover:text-teal-700"
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700"
           >
             {t("data.download")}
           </a>
@@ -587,7 +587,7 @@ function BookingCard({
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
-        <div className="font-mono text-lg font-bold text-teal-700">{b.code}</div>
+        <div className="font-mono text-lg font-bold text-brand-700">{b.code}</div>
         <div className="flex items-center gap-1.5">
           {b.seriesCode && (
             <span
@@ -649,7 +649,7 @@ function BookingCard({
           href={whatsappShareUrl(shareInfo)}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+          className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
         >
           💬 {t("acct.share")}
         </a>
@@ -657,14 +657,14 @@ function BookingCard({
           href={googleCalendarUrl(shareInfo)}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+          className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
         >
           📅 {t("acct.calendar")}
         </a>
         <button
           type="button"
           onClick={() => downloadIcs(shareInfo)}
-          className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+          className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
         >
           ⬇️ .ics
         </button>
@@ -714,7 +714,7 @@ function BookingCard({
           <button
             type="button"
             onClick={() => setChanging(true)}
-            className="mt-3 w-full rounded-lg border border-teal-300 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+            className="mt-3 w-full rounded-lg border border-brand-300 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
           >
             {t("resched.button")}
           </button>

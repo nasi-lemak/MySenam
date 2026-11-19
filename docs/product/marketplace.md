@@ -251,9 +251,11 @@ the box and have it request certificates for them.
 What changes on a storefront is what the public pages show. The home page,
 search, classes and the venue list are only its venues; another venue's page,
 and its availability, are *not found*; a one-venue storefront opens straight on
-that venue's booking page. The colour replaces the teal the interface is drawn
-in, so every button and link takes it — and a colour too light for white
-writing on its buttons is refused. The footer says *Bookings by MySenam*.
+that venue's booking page. The colour replaces the brand blue the interface is drawn
+in, so every button and link takes it, and so do *Book* and *Pay* (which are
+lime on the marketplace), with white writing; the field behind the home page's
+search becomes its palest tint. A colour too light for white writing on its
+buttons is refused ([ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)). The footer says *Bookings by MySenam*.
 Confirmation and waitlist messages, and the page a customer returns to after
 paying online, link to the venue's storefront rather than the marketplace.
 

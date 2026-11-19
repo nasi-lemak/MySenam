@@ -142,12 +142,12 @@ export function RegisterPanel({
           {register.lines.map((l) => (
             <li key={l.key} className="rounded-lg border border-slate-200 bg-white p-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`font-medium ${l.cancelled ? "text-slate-400 line-through" : ""}`}>
+                <span className={`font-medium ${l.cancelled ? "text-slate-500 line-through" : ""}`}>
                   {l.name}
                   {l.walkIn && <span className="ml-2 rounded-full bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700">{say("walkInTag")}</span>}
                   {l.cancelled && <span className="ml-2 text-xs font-normal text-slate-500">{say("cancelled")}</span>}
                 </span>
-                {l.phone && <span className="text-xs text-slate-400">{l.phone}</span>}
+                {l.phone && <span className="text-xs text-slate-500">{l.phone}</span>}
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={l.name}>
                 {REGISTER_MARKS.map((m) => (
@@ -159,7 +159,7 @@ export function RegisterPanel({
                     disabled={busy || !mayWrite || needReason}
                     onClick={() => void act({ action: "mark", key: l.key, mark: m, note: noteOf(l) })}
                     className={`min-h-[36px] min-w-[72px] rounded-md border px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${
-                      l.mark === m ? TONE[m] : "border-slate-300 bg-white text-slate-700 hover:border-teal-500"
+                      l.mark === m ? TONE[m] : "border-slate-300 bg-white text-slate-700 hover:border-brand-500"
                     }`}
                   >
                     {say(m)}
@@ -185,7 +185,7 @@ export function RegisterPanel({
                   className="mt-2 block w-full rounded-md border border-slate-200 px-2 py-1 text-xs disabled:bg-slate-50"
                 />
               )}
-              {l.markedBy && <p className="mt-1 text-[11px] text-slate-400">{say("markedBy", { by: l.markedBy })}</p>}
+              {l.markedBy && <p className="mt-1 text-[11px] text-slate-500">{say("markedBy", { by: l.markedBy })}</p>}
             </li>
           ))}
         </ul>
@@ -210,7 +210,7 @@ export function RegisterPanel({
               className="w-56 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
           </label>
-          <button type="submit" disabled={busy || needReason || !walkIn.trim()} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+          <button type="submit" disabled={busy || needReason || !walkIn.trim()} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             {say("add")}
           </button>
         </form>
@@ -234,7 +234,7 @@ export function RegisterPanel({
               }
             })()
           }
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-500"
+          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-brand-500"
         >
           {register.locked ? lock.unlockText : lock.lockText}
         </button>
@@ -250,7 +250,7 @@ export function RegisterPanel({
         </div>
       )}
       {onClose && (
-        <button type="button" onClick={onClose} className="w-full rounded-lg bg-teal-600 py-2 font-semibold text-white hover:bg-teal-700">
+        <button type="button" onClick={onClose} className="w-full rounded-lg bg-brand-600 py-2 font-semibold text-white hover:bg-brand-700">
           {say("close")}
         </button>
       )}

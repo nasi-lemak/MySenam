@@ -21,7 +21,7 @@ export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
   const [link, setLink] = useState<{ url: string; code?: string; expiresAt: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<{ id: number; name: string }[] | null>(null);
-  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500";
+  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
   if (g.status !== "open") return null;
 
   async function showGroups() {

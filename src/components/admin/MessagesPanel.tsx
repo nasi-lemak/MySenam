@@ -6,12 +6,13 @@ import type { OutboxMessage, OutboxSummary } from "@/lib/outbox";
 import type { ManagedVenue } from "./shared";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { StatusPill, type StatusTone } from "@/components/StatusPill";
 
-const STATUS_STYLES: Record<string, string> = {
-  sent: "bg-emerald-50 text-emerald-700",
-  queued: "bg-slate-100 text-slate-600",
-  failed: "bg-amber-50 text-amber-800",
-  abandoned: "bg-red-50 text-red-700",
+const STATUS_TONES: Record<string, StatusTone> = {
+  sent: "success",
+  queued: "neutral",
+  failed: "warning",
+  abandoned: "danger",
 };
 
 const KIND_LABELS: Record<string, StaffPhrase> = {
@@ -130,7 +131,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
           <select aria-label={t("q8b.l.venue")}
             value={venueId}
             onChange={(e) => setVenueId(Number(e.target.value))}
-            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           >
             {venues.map((v) => (
               <option key={v.id} value={v.id}>
@@ -188,7 +189,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
               id="resend-window"
               value={window24}
               onChange={(e) => setWindow24(Number(e.target.value))}
-              className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+              className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
             >
               <option value={24}>{t("srv.fx6.resend.d1")}</option>
               <option value={72}>{t("srv.fx6.resend.d3")}</option>
@@ -197,7 +198,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
             <button
               onClick={resendAll}
               disabled={resending}
-              className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {t("srv.fx6.resend.go")}
             </button>
@@ -235,7 +236,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
                   <td className="px-3 py-2">
                     <button
                       onClick={() => setOpen(open === m.id ? null : m.id)}
-                      className="font-medium text-teal-700 hover:underline"
+                      className="font-medium text-brand-700 hover:underline"
                     >
                       {KIND_LABELS[m.kind] ? t(KIND_LABELS[m.kind]) : (t.known(`srv.msgKind.${m.kind}`) ?? m.kind)}
                     </button>
@@ -257,11 +258,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{m.recipient}</td>
                   <td className="px-3 py-2 text-xs uppercase text-slate-500">{m.locale}</td>
                   <td className="px-3 py-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        STATUS_STYLES[m.status] ?? "bg-slate-100 text-slate-600"
-                      }`}
-                    >
+                    <StatusPill tone={STATUS_TONES[m.status] ?? "neutral"}>
                       {m.status === "sent" && m.channel === "whatsapp"
                         ? m.readAt
                           ? t("msg.state.read")
@@ -274,7 +271,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
                           ? t(STATE_LABELS[m.status])
                           : m.status}
                       {m.attempts > 0 && m.status !== "sent" && ` · ${t("msg.tries", { n: m.attempts })}`}
-                    </span>
+                    </StatusPill>
                     {m.deliveryError && <div className="mt-1 text-xs text-red-600">{m.deliveryError}</div>}
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -284,11 +281,11 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
                           <input aria-label={t("q8b.l.recipient")}
                             value={fixing.recipient}
                             onChange={(e) => setFixing({ id: m.id, recipient: e.target.value })}
-                            className="w-32 rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-teal-500 focus:outline-none"
+                            className="w-32 rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-brand-500 focus:outline-none"
                           />
                           <button
                             onClick={() => resend(m.id, fixing.recipient)}
-                            className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                            className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700"
                           >
                             {t("msg.sendThere")}
                           </button>
@@ -303,13 +300,13 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => resend(m.id)}
-                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700"
+                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500 hover:text-brand-700"
                           >
                             {t("msg.tryAgain")}
                           </button>
                           <button
                             onClick={() => setFixing({ id: m.id, recipient: m.recipient })}
-                            className="text-xs text-slate-500 underline hover:text-teal-700"
+                            className="text-xs text-slate-500 underline hover:text-brand-700"
                           >
                             {t("msg.wrongNumber")}
                           </button>

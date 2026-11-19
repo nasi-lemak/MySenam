@@ -129,9 +129,11 @@ column.
   default, the venue's unreviewed choice, or reviewed by the venue's adviser
   ([venue operations](venue-operations.md#money-kept-from-a-deposit)).
 
-Two colours carry the whole tab and mean one thing each: teal is money in hand,
-amber is money still owed. The pair is checked for colour-vision separation and
-contrast rather than chosen by eye, both are direct-labelled and legended, and
+Two colours carry the whole tab and mean one thing each: the brand's blue is
+money in hand, amber is money still owed. The pair is checked for colour-vision
+separation and contrast rather than chosen by eye (in simulated protanopia,
+deuteranopia and tritanopia the two stay at least ΔE 90 apart, against 58 for
+the teal they replaced; [ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)), both are direct-labelled and legended, and
 every figure is also available as a number, so nothing is readable by colour
 alone.
 

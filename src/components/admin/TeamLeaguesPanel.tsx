@@ -14,10 +14,10 @@ import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import type { StaffT } from "@/lib/staff-i18n";
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
-const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
-const primary = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
 
 type Template = { key: string; label: string; sports: string[]; rubbers: string[]; matchMinutes: number };
 type Court = { id: number; name: string; sports: string[] };
@@ -117,7 +117,7 @@ function TeamLeaguesBody({ venue }: { venue: ManagedVenue }) {
                   <span>
                     <span className="font-medium">{l.name}</span> · {t("tl.teamsCount", { n: l.teams })} · <span className="text-slate-500">{t(`tl.status.${l.status}`)}</span>
                   </span>
-                  <button onClick={() => void show(l.id)} className="text-sm font-medium text-teal-700 underline">
+                  <button onClick={() => void show(l.id)} className="text-sm font-medium text-brand-700 underline">
                     {t("tn.open")}
                   </button>
                 </li>
@@ -316,7 +316,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
   const dates = [...new Set(l.fixtures.map((f) => f.date))];
   return (
     <div className="space-y-4">
-      <button onClick={close} className="text-sm text-teal-700 underline">
+      <button onClick={close} className="text-sm text-brand-700 underline">
         {t("lg.back")}
       </button>
       <div>
@@ -331,7 +331,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
         <h4 className="text-sm font-semibold">{t("tl.teams", { n: l.entered.filter((e) => !e.withdrawn).length, max: l.maxTeams })}</h4>
         <ul className="mt-1 divide-y divide-slate-100 text-sm">
           {l.entered.map((e) => (
-            <li key={e.id} className={`flex flex-wrap items-center justify-between gap-2 py-1.5 ${e.withdrawn ? "text-slate-400" : ""}`}>
+            <li key={e.id} className={`flex flex-wrap items-center justify-between gap-2 py-1.5 ${e.withdrawn ? "text-slate-500" : ""}`}>
               <span>
                 {e.name}
                 {e.withdrawn && ` (${t("tl.withdrawn")})`}

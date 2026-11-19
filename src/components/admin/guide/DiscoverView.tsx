@@ -64,7 +64,7 @@ export function DiscoverView({
             const cap = capability(d.id);
             if (!cap) return null;
             return (
-              <li key={d.id} data-suggestion={d.id} className="space-y-2 rounded-xl border border-teal-200 bg-white px-4 py-3 text-sm">
+              <li key={d.id} data-suggestion={d.id} className="space-y-2 rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm">
                 <p className="font-semibold">{t.customer(cap.titleKey)}</p>
                 <p className="text-slate-700">{t(d.reason.key, d.reason.vars)}</p>
                 <Needs capability={cap} />
@@ -157,13 +157,13 @@ function Actions({
             e.preventDefault();
             onSetUp(focus);
           }}
-          className="inline-flex min-h-8 items-center rounded-md bg-teal-600 px-3 text-xs font-medium text-white hover:bg-teal-700"
+          className="inline-flex min-h-8 items-center rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700"
         >
           {t("gh.disc.setUp")}
         </a>
       ) : (
         screen && (
-          <button type="button" onClick={() => onGo(screen.tab)} className="min-h-8 rounded-md bg-teal-600 px-3 text-xs font-medium text-white hover:bg-teal-700">
+          <button type="button" onClick={() => onGo(screen.tab)} className="min-h-8 rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700">
             {t("gd.openScreen", { screen: t(SCREEN_PHRASE[screen.tab]) })}
           </button>
         )
@@ -180,7 +180,7 @@ function Actions({
               setBusy(false);
             }
           }}
-          className="min-h-8 rounded-md border border-slate-300 px-3 text-xs font-medium hover:border-teal-400 disabled:opacity-50"
+          className="min-h-8 rounded-md border border-slate-300 px-3 text-xs font-medium hover:border-brand-400 disabled:opacity-50"
         >
           {busy ? t("gh.disc.working") : t("gh.disc.notForUs")}
         </button>
@@ -206,7 +206,7 @@ function How({ capability: cap, topic, venueId, onGo }: { capability: Capability
           setOpen(!open);
           if (!open && topic) load();
         }}
-        className="min-h-8 rounded-md px-2 text-xs font-medium text-teal-700 underline"
+        className="min-h-8 rounded-md px-2 text-xs font-medium text-brand-700 underline"
       >
         {t("gh.disc.how")}
       </button>
@@ -237,7 +237,7 @@ function Row({ item, venueId, role, onGo, onSetUp }: { item: CatalogueItem; venu
           {limit && <p className="text-xs text-slate-600">{t("gh.disc.limit", { text: limit })}</p>}
         </>
       )}
-      {item.state === "available" && item.suggested && <p className="text-xs font-medium text-teal-700">{t("gh.catalog.suggested")}</p>}
+      {item.state === "available" && item.suggested && <p className="text-xs font-medium text-brand-700">{t("gh.catalog.suggested")}</p>}
       {item.state !== "unsupported" && !item.suggested && <Actions capability={cap} focus={item.focus} venueId={venueId} role={role} onGo={onGo} onSetUp={onSetUp} />}
       <How capability={cap} topic={item.topic} venueId={venueId} onGo={onGo} />
     </li>

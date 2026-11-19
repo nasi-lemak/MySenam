@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { useStaffT } from "./StaffLanguage";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
 /** Under 18 on the day, by a declared date of birth (the server checks it again). */
 function minorOn(birth: string, day: string | null): boolean {
@@ -64,7 +64,7 @@ export function CounterEntry({
   );
   if (!open)
     return (
-      <button onClick={() => setOpen(true)} className="text-sm text-teal-700 underline">
+      <button onClick={() => setOpen(true)} className="text-sm text-brand-700 underline">
         {t(kind === "tournament" ? "lg5.counter.tournament" : "lg5.counter.league")}
       </button>
     );
@@ -168,7 +168,7 @@ export function CounterEntry({
             </label>
           </>
         )}
-        <button className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+        <button className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           {t(kind === "tournament" ? "lg5.enter" : "lg5.add")}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-500 underline">

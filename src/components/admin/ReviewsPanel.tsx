@@ -51,7 +51,7 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
   }
 
   const row = (r: StaffReview, venueName?: string) => (
-    <li key={r.id} className={`p-3 ${r.hiddenAt ? "bg-slate-50 text-slate-400" : ""}`}>
+    <li key={r.id} className={`p-3 ${r.hiddenAt ? "bg-slate-50 text-slate-500" : ""}`}>
       <p>
         <span className="text-amber-500">{stars(r.rating)}</span> <span className="font-medium">{r.author}</span>{" "}
         <span className="text-slate-500">
@@ -71,12 +71,12 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
             value={drafts[r.id] ?? r.reply ?? ""}
             onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
             placeholder={t("rev.replyPh")} aria-label={t("rev.replyPh")}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
           <div className="flex flex-wrap gap-3 text-sm">
             <button
               type="button"
-              className="font-medium text-teal-700 hover:underline"
+              className="font-medium text-brand-700 hover:underline"
               onClick={() => void act({ action: "reply", id: r.id, text: drafts[r.id] ?? r.reply ?? "" })}
             >
               {r.reply ? t("rev.update") : t("rev.post")}
@@ -99,7 +99,7 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
       {isOwner && (
         <div className="mt-2 text-sm">
           {r.hiddenAt ? (
-            <button type="button" className="font-medium text-teal-700 hover:underline" onClick={() => void act({ action: "show", id: r.id }, r.venueId)}>
+            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void act({ action: "show", id: r.id }, r.venueId)}>
               {t("rev.showAgain")}
             </button>
           ) : (
@@ -128,7 +128,7 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
             value={venueId}
             onChange={(e) => setVenueId(Number(e.target.value))}
             aria-label={t("c.venue")}
-            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           >
             {venues.map((v) => (
               <option key={v.id} value={v.id}>

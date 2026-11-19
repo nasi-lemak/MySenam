@@ -36,7 +36,7 @@ export default async function CoachGuidePage({ params }: { params: Promise<{ tok
     <LanguageProvider locale={t.locale} site={site}>
       <div className="mx-auto max-w-2xl space-y-4">
         <p className="text-sm print:hidden">
-          <Link href={`/coach/${token}`} className="font-semibold text-teal-700 underline">
+          <Link href={`/coach/${token}`} className="font-semibold text-brand-700 underline">
             {staff("gp.ui.coachBack")}
           </Link>
         </p>

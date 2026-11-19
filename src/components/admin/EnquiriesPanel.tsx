@@ -91,18 +91,18 @@ export function EnquiriesPanel() {
               </div>
               <p className="mt-1 whitespace-pre-line text-slate-700">{e.message}</p>
               <div className="mt-1 flex flex-wrap items-center gap-3 text-xs">
-                <a href={`tel:${e.phone}`} className="text-teal-700 underline">
+                <a href={`tel:${e.phone}`} className="text-brand-700 underline">
                   📞 {e.phone}
                 </a>
-                <a href={`https://wa.me/${internationalNumber(e.phone)}`} target="_blank" rel="noreferrer" className="text-teal-700 underline">
+                <a href={`https://wa.me/${internationalNumber(e.phone)}`} target="_blank" rel="noreferrer" className="text-brand-700 underline">
                   WhatsApp
                 </a>
                 {e.email && (
-                  <a href={`mailto:${e.email}?subject=${encodeURIComponent(replySubject(e, t("enq.mailSubject")))}`} className="text-teal-700 underline">
+                  <a href={`mailto:${e.email}?subject=${encodeURIComponent(replySubject(e, t("enq.mailSubject")))}`} className="text-brand-700 underline">
                     ✉ {e.email}
                   </a>
                 )}
-                <span className="text-slate-400">|</span>
+                <span className="text-slate-500">|</span>
                 {(["replied", "booked", "declined"] as const)
                   .filter((s) => s !== e.status)
                   .map((s) => (

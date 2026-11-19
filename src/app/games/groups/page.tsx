@@ -41,11 +41,11 @@ export default function GroupsPage() {
     window.location.href = `/games/groups/${data.group.id}`;
   }
 
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <Link href="/games" className="text-sm text-teal-700 underline">
+        <Link href="/games" className="text-sm text-brand-700 underline">
           ← {t("games.title")}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{t("groups.title")}</h1>
@@ -107,7 +107,7 @@ export default function GroupsPage() {
             <input type="checkbox" checked={form.privacy} onChange={(e) => setForm({ ...form, privacy: e.target.checked })} />
             {t("groups.private")}
           </label>
-          <button className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-700">{t("groups.create")}</button>
+          <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("groups.create")}</button>
         </form>
       )}
     </div>

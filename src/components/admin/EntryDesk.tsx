@@ -126,11 +126,11 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
     await load();
   }
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
-  const button = "min-h-6 rounded-md border border-teal-300 px-2 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
+  const button = "min-h-6 rounded-md border border-brand-300 px-2 py-1 text-xs font-medium text-brand-800 hover:bg-brand-50 disabled:opacity-50";
 
   return (
-    <section className="rounded-xl border border-teal-200 bg-teal-50/40 p-4" aria-labelledby="entry-desk-title">
+    <section className="rounded-xl border border-brand-200 bg-brand-50/40 p-4" aria-labelledby="entry-desk-title">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="entry-desk-title" className="text-lg font-bold">
           {t("nbk.desk.title")}
@@ -175,7 +175,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
           {t("nbk.desk.name")}
           <input value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${input}`} />
         </label>
-        <button type="submit" className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           {t("nbk.desk.find")}
         </button>
       </form>
@@ -237,7 +237,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
           })}
         </div>
       )}
-      {notice && <p className="mt-2 text-sm font-medium text-teal-800" role="status">{notice}</p>}
+      {notice && <p className="mt-2 text-sm font-medium text-brand-800" role="status">{notice}</p>}
       {error && <p className="mt-2 text-sm font-medium text-red-700" role="alert">{error}</p>}
 
       <h3 className="mt-4 text-sm font-semibold">{t("nbk.desk.inNow")}</h3>

@@ -14,7 +14,7 @@ import type { AdminCourtSlots, ScheduleEntry } from "@/lib/store";
 import type { StaffT } from "@/lib/staff-i18n";
 import { todayLocal } from "./shared";
 import { supervisorsText } from "./RosterPanel";
-import { useStaffT } from "./StaffLanguage";
+import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { WaitlistJoin, WaitlistQueue } from "./WaitlistJoin";
 import { isDay, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
 
@@ -47,6 +47,14 @@ export function ScheduleTab({
   // The venue and day are in the address, as the tab is (components/admin/place.tsx).
   const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 1, (id) => venues.some((v) => v.id === id));
   const [date, setDate] = useAddressed("date", todayLocal, isDay);
+  // The hour it is now at the venue, marked on today's schedule (ADR 0081: one of lime's two places here).
+  const zone = useStaffClock().zone(venueId);
+  const [nowAt, setNowAt] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNowAt(Date.now()), 60_000);
+    return () => clearInterval(tick);
+  }, []);
+  const now = venueNow(nowAt, zone);
   const [reason, setReason] = useState("");
   // Blank takes the whole resource out; a number takes that many places.
   const [placesOut, setPlacesOut] = useState("");
@@ -137,7 +145,7 @@ export function ScheduleTab({
           value={venueId}
           onChange={(e) => setVenueId(Number(e.target.value))}
           aria-label={t("q8b.l.venue")}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         >
           {venues.map((v) => (
             <option key={v.id} value={v.id}>
@@ -150,14 +158,14 @@ export function ScheduleTab({
           value={date}
           onChange={(e) => setDate(e.target.value)}
           aria-label={t("q8b.l.date")}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
         <input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder={t("sch.reasonPlaceholder")}
           aria-label={t("sch.reasonPlaceholder")}
-          className="w-52 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="w-52 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
         <input
           type="number"
@@ -167,14 +175,14 @@ export function ScheduleTab({
           placeholder={t("sch.placesOut")}
           title={t("sch.placesOutTitle")}
           aria-label={t("sch.placesOut")}
-          className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
         <UpdatedNote at={updatedAt} venueId={venueId} />
       </div>
       <p className="text-sm text-slate-500">
         {rich(t("sch.help"), {
-          free: <span className="font-medium text-emerald-700">{t("sch.helpFree")}</span>,
-          blocked: <span className="font-medium text-amber-700">{t("sch.helpBlocked")}</span>,
+          free: <strong className="font-semibold">{t("sch.helpFree")}</strong>,
+          blocked: <strong className="font-semibold">{t("sch.helpBlocked")}</strong>,
           placesOut: <strong>{t("sch.helpPlacesOut")}</strong>,
         })}
       </p>
@@ -240,7 +248,7 @@ export function ScheduleTab({
       )}
 
       {choose && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3 text-sm" data-testid="free-cell-choice">
+        <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm" data-testid="free-cell-choice">
           <p>{t("p8a.sch.choose", { court: choose.name, time: formatMinute(choose.minute, t.locale) })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <a
@@ -248,7 +256,7 @@ export function ScheduleTab({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setChoose(null)}
-              className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
               {t("p8a.sch.bookThis")}
             </a>
@@ -287,11 +295,19 @@ export function ScheduleTab({
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left">
                 <th className="sticky left-0 z-10 bg-slate-50 px-3 py-2 font-semibold">{t("sch.court")}</th>
-                {courts[0]?.slots.map((s) => (
-                  <th key={s.hour} className="px-1 py-2 text-center font-medium text-slate-500">
-                    {hourHeading(s.hour * 60, t.locale)}
-                  </th>
-                ))}
+                {courts[0]?.slots.map((s) =>
+                  date === now.day && s.hour === now.hour ? (
+                    <th key={s.hour} aria-current="time" className="px-1 py-2 text-center" data-testid="schedule-now">
+                      <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold text-on-accent ring-1 ring-slate-900">
+                        {t("sch.now")} · {hourHeading(s.hour * 60, t.locale)}
+                      </span>
+                    </th>
+                  ) : (
+                    <th key={s.hour} className="px-1 py-2 text-center font-medium text-slate-500">
+                      {hourHeading(s.hour * 60, t.locale)}
+                    </th>
+                  )
+                )}
               </tr>
             </thead>
             <tbody>
@@ -300,7 +316,7 @@ export function ScheduleTab({
                   <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2 font-medium">
                     <ActivityGlyph sport={court.sport} /> {court.name}
                     {isShared(court) && (
-                      <span className="ml-1 text-xs font-normal text-slate-400">
+                      <span className="ml-1 text-xs font-normal text-slate-500">
                         {t.plural("sch.places", court.capacity)}
                       </span>
                     )}
@@ -339,15 +355,16 @@ export function ScheduleTab({
                                   : t("p8a.sch.freeTitle")
                         }
                         className={`h-9 w-12 rounded-md text-[10px] font-semibold transition ${
+                          // Booked in the brand's pale blue, a block hatched, free plain: amber and red are left for what needs doing.
                           slot.status === "booked"
-                            ? "bg-slate-200 text-slate-600 hover:bg-amber-100"
+                            ? "bg-brand-100 text-brand-800 hover:bg-amber-100"
                             : slot.status === "blocked"
-                              ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
+                              ? "bg-hatch text-slate-700 hover:bg-amber-100 hover:bg-none"
                               : slot.blockedPlaces
                                 ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
                                 : slot.status === "past"
                                 ? "bg-slate-50 text-slate-300 hover:bg-slate-100"
-                                : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                : "bg-white text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-brand-50 hover:ring-brand-400"
                         }`}
                       >
                         {isShared(court) && slot.status !== "blocked"
@@ -387,7 +404,7 @@ export function ScheduleTab({
                   <div className="text-xs font-semibold text-slate-700">{court.name}</div>
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {entries.map((e, i) => (
-                      <li key={i} className={e.kind === "buffer" ? "text-slate-400" : "text-slate-700"}>
+                      <li key={i} className={e.kind === "buffer" ? "text-slate-500" : "text-slate-700"}>
                         {formatMinute(e.start, t.locale)}–{formatMinute(e.end, t.locale)} · {t("sch.minutes", { n: e.end - e.start })} · {(e.phrase ? t.say(e.phrase) : e.label) || kinds[e.kind]}
                         {e.places ? ` · ${t.plural("sch.places", e.places)}` : ""}
                         {e.supervisors ? ` · ${supervisorsText(t, e.supervisors)}` : ""}
@@ -401,4 +418,14 @@ export function ScheduleTab({
       )}
     </div>
   );
+}
+
+/** The day and hour it is now in the venue's time zone. */
+export function venueNow(at: number, zone: string): { day: string; hour: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(at))
+      .map((p) => [p.type, p.value])
+  );
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }

@@ -163,7 +163,7 @@ export default function AuthorizePage() {
               type="button"
               disabled={busy || venue === null}
               onClick={() => void decide("allow")}
-              className="min-h-10 rounded-lg bg-teal-600 px-5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="min-h-10 rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {t("oa.allow")}
             </button>

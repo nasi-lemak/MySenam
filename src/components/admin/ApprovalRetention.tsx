@@ -14,7 +14,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
  * (ApprovalsPanel.tsx); and its holds, keeping an application past its time.
  */
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
 
 /** The form's part for these, as text the inputs hold. */
@@ -45,7 +45,7 @@ export function DocumentPurposeField({ value, onChange }: { value: RetentionForm
     <label className={label}>
       {t("apr.doc.purpose")}
       <input value={value.documentPurpose} maxLength={300} onChange={(e) => onChange({ ...value, documentPurpose: e.target.value })} className={`mt-1 ${input}`} />
-      <span className="mt-0.5 font-normal text-slate-400">{t("apr.doc.purposeHint")}</span>
+      <span className="mt-0.5 font-normal text-slate-500">{t("apr.doc.purposeHint")}</span>
     </label>
   );
 }
@@ -75,7 +75,7 @@ export function RetentionFields({ value, onChange }: { value: RetentionForm; onC
         {field("documentDays", "apr.ret.documentDays")}
         {field("recordDays", "apr.ret.recordDays")}
       </div>
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-500">
         {t("apr.ret.hint", { review: install?.reviewDays ?? 30, docs: install?.documentDays ?? 90, record: install?.recordDays ?? 365 })}{" "}
         {install && install.coverage[install.home].reviews.length > 0 && `${t("apr.retx2.hintRecorded", { jurisdiction: t(`apr.retx2.${install.home}`) })} `}
         {install?.provisional && t("apr.retx2.hintProvisional", { jurisdiction: t(`apr.retx2.${install.home}`) })}
@@ -145,7 +145,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
         <ul className="divide-y divide-slate-100 text-sm">
           {holds.map((h) => (
             <li key={h.id} className="flex flex-wrap items-start justify-between gap-2 py-1.5">
-              <span className={h.active ? "" : "text-slate-400"}>
+              <span className={h.active ? "" : "text-slate-500"}>
                 {t("apr.ret.line", { id: h.requestId, name: h.applicant, activity: sportLabel(t.customer, h.sport), date: h.reviewBy })}
                 {" · "}
                 {t(`apr.ret.basis.${h.basis}`)}: {h.reason}
@@ -192,7 +192,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
           {t("apr.ret.reviewBy")}
           <input type="date" required value={form.reviewBy} onChange={(e) => setForm({ ...form, reviewBy: e.target.value })} className={`mt-1 ${input}`} />
         </label>
-        <button type="submit" className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="submit" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           {t("apr.ret.place")}
         </button>
         {done && <span className="text-sm text-emerald-700">{t("apr.ret.placed")}</span>}

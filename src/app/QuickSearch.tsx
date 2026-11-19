@@ -68,7 +68,7 @@ export function QuickSearch({ sports }: { sports: Sport[] }) {
 
   const chip = (on: boolean) =>
     `rounded-full px-3 py-1.5 text-sm font-medium transition ${
-      on ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+      on ? "bg-field font-semibold text-on-field ring-2 ring-inset ring-brand-500" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
     }`;
   return (
     <div className="mt-6 space-y-3 rounded-xl bg-white p-4 text-slate-900 shadow-lg">
@@ -126,7 +126,7 @@ export function QuickSearch({ sports }: { sports: Sport[] }) {
         </button>
       </div>
       {noLocation && <p className="text-xs text-slate-500">{t("near.locationFailed")}</p>}
-      <button type="button" onClick={go} className="w-full rounded-lg bg-teal-600 py-3 font-semibold text-white hover:bg-teal-700">
+      <button type="button" onClick={go} className="w-full rounded-xl bg-primary py-3 font-semibold text-white hover:bg-primary-hover">
         🔍 {t("quick.go")}
       </button>
     </div>

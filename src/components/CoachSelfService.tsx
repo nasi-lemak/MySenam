@@ -114,7 +114,7 @@ export default function CoachSelfService({ token, hours: initial, timeOff: initi
           >
             + {t("coachpage.addHours")}
           </button>
-          <button type="button" onClick={() => void saveHours()} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white">
+          <button type="button" onClick={() => void saveHours()} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
             {t("coachpage.save")}
           </button>
         </div>
@@ -149,7 +149,7 @@ export default function CoachSelfService({ token, hours: initial, timeOff: initi
             {t("coachpage.offReason")}
             <input value={form.reason} maxLength={120} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`mt-1 block w-44 ${select}`} />
           </label>
-          <button type="submit" className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white">
+          <button type="submit" className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
             {t("coachpage.offAdd")}
           </button>
         </form>

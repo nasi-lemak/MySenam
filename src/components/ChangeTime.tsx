@@ -167,7 +167,7 @@ export function ChangeTime({
     const pendingCount = p.pending.invited + p.pending.requested + p.pending.waitlisted + p.pending.offered;
     const needsReason = p.outcome === "venue";
     return (
-      <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3" data-testid="move-preview">
+      <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3" data-testid="move-preview">
         <p className="text-sm font-semibold">{t("move.previewTitle")}</p>
         <p className="mt-1 text-sm">{t("move.fromTo", { from: span(p.from), to: span(p.to) })}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-700">
@@ -232,7 +232,7 @@ export function ChangeTime({
           <button
             disabled={busy || (needsReason && reason.trim().length < 3)}
             onClick={() => void commit(checking.option, needsReason ? reason.trim() : undefined, p.money?.canKeep ? { difference } : undefined)}
-            className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {t("move.confirm")}
           </button>
@@ -245,7 +245,7 @@ export function ChangeTime({
   }
   if (quoted) {
     return (
-      <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3" data-testid="move-quote">
+      <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3" data-testid="move-quote">
         <p className="text-sm font-semibold">{t("mv67.title")}</p>
         <p className="mt-1 text-sm">{t("resched.confirm", { code: booking.code, when: when(quoted.option) })}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-700">
@@ -258,7 +258,7 @@ export function ChangeTime({
           <button
             disabled={busy}
             onClick={() => void commit(quoted.option)}
-            className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {t("mv67.confirm")}
           </button>
@@ -270,7 +270,7 @@ export function ChangeTime({
     );
   }
   return (
-    <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3">
+    <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3">
       <p className="text-sm font-semibold">{t("resched.title")}</p>
       <p className="mt-0.5 text-xs text-slate-600">{t("resched.intro")}</p>
       {paidLimit && <p className="mt-1 text-xs text-slate-600">{t("resched.paidNote")}</p>}
@@ -293,7 +293,7 @@ export function ChangeTime({
             key={`${o.startMin}-${o.courtId}`}
             disabled={busy}
             onClick={() => choose(o)}
-            className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-left text-xs font-semibold text-teal-700 hover:bg-teal-100 disabled:opacity-50"
+            className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-left text-xs font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-50"
           >
             {formatMinute(o.startMin, t.locale)}–{formatMinute(o.startMin + length, t.locale)}
             <span className="block font-normal text-slate-500">

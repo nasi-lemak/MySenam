@@ -106,7 +106,7 @@ export function TakingPicker({ t, people, chosen, onChange }: { t: T; people: Pe
               type="button"
               aria-pressed={on}
               onClick={() => toggle(o.key)}
-              className={`max-w-full truncate rounded-full border px-3 py-1 ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-500"}`}
+              className={`max-w-full truncate rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
             >
               {o.label}
             </button>
@@ -207,14 +207,14 @@ export function WhoTakesPart({
       {/* Each row at least 24px high: a tap target on a phone (WCAG 2.2, 2.5.8), not just the 16px of its text. */}
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
         <label className="flex min-h-6 items-center gap-1.5">
-          <input type="checkbox" className="accent-teal-600" checked={meToo} onChange={(e) => onChange(ids, e.target.checked)} />
+          <input type="checkbox" className="accent-brand-600" checked={meToo} onChange={(e) => onChange(ids, e.target.checked)} />
           {t("guard.me")}
         </label>
         {people.map((p) => (
           <label key={p.id} className="flex min-h-6 items-center gap-1.5">
             <input
               type="checkbox"
-              className="accent-teal-600"
+              className="accent-brand-600"
               checked={ids.includes(p.id)}
               onChange={(e) => onChange(e.target.checked ? [...ids, p.id] : ids.filter((id) => id !== p.id), meToo)}
             />

@@ -22,7 +22,7 @@ import WorkflowTabs from "./WorkflowTabs";
 
 const SYMBOL: Record<Availability, string> = { now: "●", configuration: "◐", integration: "⇄", approval: "✓", unsupported: "✕" };
 const CHIP: Record<Availability, string> = {
-  now: "border-teal-300 bg-teal-50 text-teal-900",
+  now: "border-brand-300 bg-brand-50 text-brand-900",
   configuration: "border-sky-300 bg-sky-50 text-sky-900",
   integration: "border-amber-300 bg-amber-50 text-amber-900",
   approval: "border-amber-300 bg-amber-50 text-amber-900",
@@ -75,10 +75,10 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
   return (
     <div className="space-y-10">
       {/* Where "Show how it fits" lands: what was chosen, and the way back to the picker. */}
-      <div id="fit-result" tabIndex={-1} className="scroll-mt-20 space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 focus:outline-none">
+      <div id="fit-result" tabIndex={-1} className="scroll-mt-20 space-y-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 focus:outline-none">
         <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-slate-900">
           <span>{t("fit.sel.summary", { list: chosen })}</span>
-          <a href="#fit-picker" className="inline-flex min-h-9 items-center text-sm font-medium text-teal-800 underline">
+          <a href="#fit-picker" className="inline-flex min-h-9 items-center text-sm font-medium text-brand-800 underline">
             {t("fit.sel.change")}
           </a>
         </p>
@@ -86,7 +86,7 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm">
             {sections.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-slate-700 hover:border-teal-600 hover:text-teal-800">
+                <a href={`#${s.id}`} className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-slate-700 hover:border-brand-600 hover:text-brand-800">
                   {s.title}
                 </a>
               </li>
@@ -243,16 +243,16 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
         </div>
       </section>
 
-      <section id="start" aria-labelledby="start-h" className="scroll-mt-20 rounded-2xl border border-teal-200 bg-teal-50 p-5">
+      <section id="start" aria-labelledby="start-h" className="scroll-mt-20 rounded-2xl border border-brand-200 bg-brand-50 p-5">
         <h2 id="start-h" className={H2}>
           {t("fit.sec.cta")}
         </h2>
         <p className="mt-1 text-slate-700">{t("fit.cta.body")}</p>
         <p className="mt-3 flex flex-wrap items-center gap-3">
-          <Link href={applyAddress(view.selection)} className="inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800">
+          <Link href={applyAddress(view.selection)} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800">
             {t(view.empty ? "fit.cta.buttonPlain" : "fit.cta.button")}
           </Link>
-          <Link href="/pricing" className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-teal-800 underline">
+          <Link href="/pricing" className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
             {t("fit.cta.pricing")}
           </Link>
         </p>

@@ -50,7 +50,7 @@ export default async function PricingPage() {
             return (
               <li key={tier.name} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 className="font-semibold text-slate-700">{tier.name}</h2>
-                <p className="mt-2 text-3xl font-bold text-teal-700">{money(tier.monthlyFee.toFixed(2))}</p>
+                <p className="mt-2 text-3xl font-bold text-brand-700">{money(tier.monthlyFee.toFixed(2))}</p>
                 <p className="text-sm text-slate-500">{t("pricing.month")}</p>
                 <p className="mt-2 text-sm text-slate-600">{span(from, tier.upTo)}</p>
                 {last && plan.extraEach > 0 && (
@@ -99,7 +99,7 @@ export default async function PricingPage() {
 
       <Link
         href="/list-your-venue"
-        className="inline-block rounded-lg bg-teal-600 px-5 py-2.5 font-semibold text-white hover:bg-teal-700"
+        className="inline-block rounded-lg bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700"
       >
         {t("pricing.cta")}
       </Link>

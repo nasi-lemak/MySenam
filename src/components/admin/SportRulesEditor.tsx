@@ -143,12 +143,12 @@ export function SportRulesEditor({ venueId, sports }: { venueId: number; sports:
                     <span className="inline-flex flex-wrap items-center gap-1">
                       {t("spr.weekdays")} {hourSel("weekdayFrom")}–{hourSel("weekdayUntil")}, {t("spr.weekends")} {hourSel("weekendFrom")}–
                       {hourSel("weekendUntil")}
-                      <button onClick={() => save({ ...r, peak: null })} className="text-teal-700 underline">
+                      <button onClick={() => save({ ...r, peak: null })} className="text-brand-700 underline">
                         {venues}
                       </button>
                     </span>
                   ) : (
-                    <button onClick={() => save({ ...r, peak })} className="text-teal-700 underline">
+                    <button onClick={() => save({ ...r, peak })} className="text-brand-700 underline">
                       {t("spr.setOwn")}
                     </button>
                   )}

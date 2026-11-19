@@ -105,7 +105,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const intro = t("pos.intro").split("{section}");
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <section className="border-t border-slate-200 pt-6">
@@ -133,7 +133,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
             key={a.id}
             type="button"
             onClick={() => add({ addonId: a.id, name: a.kind === "rental" ? t("pos.hire", { name: a.name }) : a.name, price: a.price })}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:border-teal-500"
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:border-brand-500"
           >
             {a.kind === "rental" ? t("pos.hire", { name: a.name }) : a.name} · {money(a.price)}
           </button>
@@ -184,7 +184,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
               ))}
             </select>
             <input className={input} placeholder={t("pos.customerOptional")} value={customer} onChange={(e) => setCustomer(e.target.value)} aria-label={t("pos.customerName")} />
-            <button type="button" disabled={busy} onClick={() => void sell()} className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void sell()} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {t("pos.take", { amount: money(total) })}
             </button>
           </div>
@@ -218,7 +218,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
       {day && day.sales.length > 0 && (
         <ul className="mt-2 max-w-xl divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm">
           {day.sales.map((s) => (
-            <li key={s.id} className={`flex flex-wrap items-start justify-between gap-2 p-2 ${s.voidedAt ? "text-slate-400" : ""}`}>
+            <li key={s.id} className={`flex flex-wrap items-start justify-between gap-2 p-2 ${s.voidedAt ? "text-slate-500" : ""}`}>
               <div className="min-w-0">
                 <p className={s.voidedAt ? "line-through" : ""}>{s.lines.map((l) => (l.quantity > 1 ? `${l.name} × ${l.quantity}` : l.name)).join(", ")}</p>
                 <p className="text-xs text-slate-500">
@@ -231,7 +231,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
               <span className="flex items-center gap-3">
                 <span className="tabular-nums">{money(s.total)}</span>
                 {s.receipt && (
-                  <a href={s.receipt.path} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
+                  <a href={s.receipt.path} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
                     {t("pos.receipt")}
                   </a>
                 )}

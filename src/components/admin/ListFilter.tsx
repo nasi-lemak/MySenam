@@ -40,7 +40,7 @@ export function ListFilter({
 }) {
   const t = useStaffT();
   const [typed, setTyped] = useState(query.q);
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <form
@@ -59,7 +59,7 @@ export function ListFilter({
           aria-label={t("p8b.list.searchLabel")}
           className={`w-56 ${input}`}
         />
-        <button type="submit" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-teal-500">
+        <button type="submit" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500">
           {t("p8b.list.find")}
         </button>
       </form>

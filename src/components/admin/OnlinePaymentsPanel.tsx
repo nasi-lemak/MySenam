@@ -133,7 +133,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   }
 
   const input =
-    "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const gateway = settings?.choices.find((c) => c.id === form.provider) ?? settings?.choices[0];
   // Keys already stored count only for the gateway they were stored for.
   const sameGateway = settings?.configured && settings.provider === form.provider;
@@ -154,7 +154,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
           <select aria-label={t("q8b.l.venue")}
             value={venueId}
             onChange={(e) => setVenueId(Number(e.target.value))}
-            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           >
             {venues.map((v) => (
               <option key={v.id} value={v.id}>
@@ -230,7 +230,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
               type="checkbox"
               checked={form.enabled}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-              className="accent-teal-600"
+              className="accent-brand-600"
             />
             {t("opay.canPayOnline")}
           </label>
@@ -249,7 +249,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                 type="checkbox"
                 checked={form.sandbox}
                 onChange={(e) => setForm({ ...form, sandbox: e.target.checked })}
-                className="accent-teal-600"
+                className="accent-brand-600"
               />
               {t("opay.sandbox")}
             </label>
@@ -266,7 +266,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {t("c.save")}
           </button>

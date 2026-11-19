@@ -83,14 +83,14 @@ export function ReviewForm({
           maxLength={MAX_REVIEW_BODY}
           rows={4}
           placeholder={t("review.placeholder")}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
       </label>
       <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
         {t("review.rules")}
       </p>
       {error && <p className="text-rose-700">{error}</p>}
-      <button type="submit" disabled={busy || rating === 0} className="rounded-md bg-teal-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+      <button type="submit" disabled={busy || rating === 0} className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
         {initial ? t("review.update") : t("review.send")}
       </button>
     </form>

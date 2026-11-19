@@ -130,11 +130,15 @@ describe("setting one up", () => {
 });
 
 describe("its colour", () => {
-  it("replaces the teal the whole interface is drawn in", () => {
+  it("replaces the brand colour the whole interface is drawn in", () => {
     const css = accentCss("#1d4ed8");
-    expect(css).toContain("--color-teal-600:#1d4ed8;");
-    expect(css).toMatch(/--color-teal-50:color-mix\(in oklab, #1d4ed8 8%, white\);/);
-    expect(css).toMatch(/--color-teal-900:color-mix\(in oklab, #1d4ed8 56%, black\);/);
+    expect(css).toContain("--color-brand-600:#1d4ed8;");
+    expect(css).toMatch(/--color-brand-50:color-mix\(in oklab, #1d4ed8 8%, white\);/);
+    expect(css).toMatch(/--color-brand-900:color-mix\(in oklab, #1d4ed8 56%, black\);/);
+    // Book and Pay take the venue's colour, with white on it; the search's field its palest tint, so ink on it stays readable.
+    expect(css).toContain("--color-accent:#1d4ed8;--color-accent-hover:color-mix(in oklab, #1d4ed8 82%, black);--color-on-accent:#ffffff;");
+    expect(css).toContain("--color-field:color-mix(in oklab, #1d4ed8 16%, white);");
+    expect(css).not.toContain("teal");
   });
 
   it("writes nothing for anything that is not a colour", () => {

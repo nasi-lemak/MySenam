@@ -169,7 +169,7 @@ export default function CoachBooking({
         {payOnline && unpaid.length > 0 && (
           <PayOnline codes={unpaid.map((b) => b.code)} phone={booked.phone} amount={unpaidTotal} held={!!holdUntil} depositPercent={depositPercent} />
         )}
-        <Link href="/my-booking" className="inline-block font-medium text-teal-800 underline">
+        <Link href="/my-booking" className="inline-block font-medium text-brand-800 underline">
           {t("nav.myBooking")}
         </Link>
       </div>
@@ -177,7 +177,7 @@ export default function CoachBooking({
 
   const input = "mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm";
   const pill = (on: boolean) =>
-    `rounded-lg border px-3 py-1.5 text-sm font-medium ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-700 hover:border-teal-500"}`;
+    `rounded-lg border px-3 py-1.5 text-sm font-medium ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 text-slate-700 hover:border-brand-500"}`;
   return (
     <form onSubmit={book} className="mt-4 space-y-4">
       {coach.sports.length > 1 && (
@@ -202,7 +202,7 @@ export default function CoachBooking({
       <div>
         <p className="text-sm font-medium text-slate-700">{t("coach.pickTime")}</p>
         {starts === null ? (
-          <p className="mt-1 text-sm text-slate-400">…</p>
+          <p className="mt-1 text-sm text-slate-500">…</p>
         ) : starts.length === 0 ? (
           <p className="mt-1 text-sm text-slate-500">{assigns ? t("co6.noneFree") : t("coach.none", { name: coach.name })}</p>
         ) : (
@@ -269,14 +269,14 @@ export default function CoachBooking({
           />
           {balance !== null && balance > 0 && (
             <label className="flex items-center gap-2 text-xs text-slate-600">
-              <input type="checkbox" checked={payFromWallet} onChange={(e) => setPayFromWallet(e.target.checked)} className="accent-teal-600" />
+              <input type="checkbox" checked={payFromWallet} onChange={(e) => setPayFromWallet(e.target.checked)} className="accent-brand-600" />
               {t("form.payFromCredit", { amount: balance })}
             </label>
           )}
           <BookingTermsNotice venueId={venueId} sport={sport} />
           <p className="text-xs text-slate-500">{t("coach.terms")}</p>
           {error && <p className="text-sm font-medium text-red-700">{error}</p>}
-          <button disabled={busy} className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+          <button disabled={busy} className="w-full rounded-lg bg-accent py-2.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
             {assigns
               ? t("co6.confirm", { length: t("coach.minutes", { n: length }), time: formatMinute(start!, t.locale) })
               : t("coach.confirm", { length: t("coach.minutes", { n: length }), name: coach.name, time: formatMinute(start!, t.locale) })}

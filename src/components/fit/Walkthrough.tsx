@@ -62,7 +62,7 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
           const panel = `${base}-panel-${i}`;
           const head = (
             <>
-              <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">
+              <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-bold text-white">
                 {s.number}
               </span>
               <span className="min-w-0">
@@ -154,7 +154,7 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
             type="button"
             onClick={() => go(active + 1)}
             disabled={active === steps.length - 1}
-            className="inline-flex min-h-9 items-center rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            className="inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
           >
             {text.next}
           </button>

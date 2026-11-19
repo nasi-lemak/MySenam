@@ -227,7 +227,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                             t("c.saved")
                           )
                         }
-                        className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         {t("c.save")}
                       </button>{" "}
@@ -241,11 +241,11 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                     <td className="px-3 py-2 font-medium">{p.venueName}</td>
                     <td className="px-3 py-2">
                       {money(p.effectiveFee)}
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500">
                         {p.feeFrom === "tier" ? ` ${p.tierName} · ${p.resources}` : p.feeFrom === "own" ? ` ${t("bill.agreed")}` : ` ${t("bill.default")}`}
                       </span>
                     </td>
-                    <td className="px-3 py-2">{p.billingStartsOn ?? <span className="text-slate-400">{t("bill.notBilled")}</span>}</td>
+                    <td className="px-3 py-2">{p.billingStartsOn ?? <span className="text-slate-500">{t("bill.notBilled")}</span>}</td>
                     <td className="px-3 py-2 text-right">
                       <button
                         onClick={() =>
@@ -255,7 +255,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                             start: p.billingStartsOn ?? "",
                           })
                         }
-                        className="text-xs font-semibold text-teal-700 hover:underline"
+                        className="text-xs font-semibold text-brand-700 hover:underline"
                       >
                         {t("c.change")}
                       </button>
@@ -327,14 +327,14 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <a href={`/admin/invoices/${i.id}`} target="_blank" rel="noopener" className="text-xs font-semibold text-teal-700 hover:underline">
+                    <a href={`/admin/invoices/${i.id}`} target="_blank" rel="noopener" className="text-xs font-semibold text-brand-700 hover:underline">
                       {i.tax ? t("bill.taxInvoice") : t("bill.invoice")}
                     </a>{" "}
                     {i.status === "due" && state.canPayOnline && (
                       <button
                         disabled={busy}
                         onClick={() => act({ action: "pay", invoiceId: i.id })}
-                        className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                        className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                       >
                         {t("bill.payOnline")}
                       </button>
@@ -349,7 +349,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                             const reason = window.prompt(t("fx7.bill.paidReason", { venue: i.venueName, period: i.period }));
                             if (reason && reason.trim()) act({ action: "markPaid", invoiceId: i.id, reason: reason.trim() }, t("bill.markedPaid"));
                           }}
-                          className="text-xs font-semibold text-teal-700 hover:underline"
+                          className="text-xs font-semibold text-brand-700 hover:underline"
                         >
                           {t("bill.markPaid")}
                         </button>{" "}
@@ -362,7 +362,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                             const reason = window.prompt(t("fx11.bill.timeReason"));
                             if (reason && reason.trim()) act({ action: "giveTime", invoiceId: i.id, until: until.trim() || null, reason: reason.trim() }, t("fx11.bill.timeGiven"));
                           }}
-                          className="text-xs font-semibold text-teal-700 hover:underline"
+                          className="text-xs font-semibold text-brand-700 hover:underline"
                         >
                           {t("fx11.bill.giveTime")}
                         </button>{" "}

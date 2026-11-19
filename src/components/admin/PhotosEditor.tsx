@@ -62,7 +62,7 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
   const count = photos?.length ?? 0;
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("ph.close") : photos === null ? t("ph.toggle") : t("ph.count", { count, max: MAX_PHOTOS })}
       </button>
       {open && (
@@ -77,7 +77,7 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.src[0].url} alt={p.caption ?? ""} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   {i === 0 && (
-                    <span className="absolute left-1 top-1 rounded bg-teal-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{t("ph.cover")}</span>
+                    <span className="absolute left-1 top-1 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{t("ph.cover")}</span>
                   )}
                 </div>
                 <input
@@ -92,7 +92,7 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
                 />
                 <div className="flex flex-wrap gap-x-2 text-[11px]">
                   {i > 0 && (
-                    <button onClick={() => void change(p, "PATCH", { cover: true })} className="text-teal-700 underline">
+                    <button onClick={() => void change(p, "PATCH", { cover: true })} className="text-brand-700 underline">
                       {t("ph.makeCover")}
                     </button>
                   )}
@@ -119,7 +119,7 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
             ))}
           </div>
           {count < MAX_PHOTOS && (
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-teal-500">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500">
               {busy ?? (count === 0 ? t("ph.addCover") : t("ph.addPhotos"))}
               <input
                 type="file"

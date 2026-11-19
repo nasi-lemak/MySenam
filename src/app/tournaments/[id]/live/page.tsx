@@ -58,7 +58,7 @@ export default function LiveTournamentPage() {
     <div>
       <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{labelOf(t, f)}</div>
       <div className="text-base font-medium">
-        {side(f.a)} <span className="font-normal text-slate-400">v</span> {side(f.b)}
+        {side(f.a)} <span className="font-normal text-slate-500">v</span> {side(f.b)}
       </div>
     </div>
   );
@@ -67,7 +67,7 @@ export default function LiveTournamentPage() {
   return (
     <div className="space-y-5">
       <div>
-        <Link href={`/tournaments/${board.id}`} className="text-sm text-teal-700 underline">
+        <Link href={`/tournaments/${board.id}`} className="text-sm text-brand-700 underline">
           ← {t("dy1.live.back")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">
@@ -91,7 +91,7 @@ export default function LiveTournamentPage() {
             <section key={c.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={c.name}>
               <h2 className="text-lg font-bold">{c.name}</h2>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-teal-700">{t("dy1.live.now")}</div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-brand-700">{t("dy1.live.now")}</div>
                 {c.now ? (
                   <>
                     {fixture(c.now)}
@@ -129,7 +129,7 @@ export default function LiveTournamentPage() {
               <li key={r.id} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{labelOf(t, r)}</div>
                 <div>
-                  {side(r.a)} <span className="text-slate-400">v</span> {side(r.b)}
+                  {side(r.a)} <span className="text-slate-500">v</span> {side(r.b)}
                 </div>
                 <div className="text-slate-600">
                   {r.winner ? t("dy1.live.won", { name: r.winner }) : ""}

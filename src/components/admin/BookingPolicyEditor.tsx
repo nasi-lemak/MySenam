@@ -240,7 +240,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
           ? `product:${level.courtId}:${level.sport}`
           : `court:${level.courtId}`
         : level.level;
-  const input = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm placeholder:text-slate-400";
+  const input = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm placeholder:text-slate-500";
   const field = (key: (typeof SETTING_KEYS)[number], label: string, note?: string) => (
     <label className="block text-xs font-medium text-slate-600">
       {label}
@@ -251,7 +251,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
         inputMode={NUMBER_KEYS.includes(key as (typeof NUMBER_KEYS)[number]) ? "numeric" : undefined}
         className={input}
       />
-      {note && <span className="mt-0.5 block font-normal text-slate-400">{note}</span>}
+      {note && <span className="mt-0.5 block font-normal text-slate-500">{note}</span>}
     </label>
   );
 
@@ -331,7 +331,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
                 <option value="unit">{t("pol.turnoverUnit")}</option>
                 <option value="facility">{t("pol.turnoverFacility")}</option>
               </select>
-              <span className="mt-0.5 block font-normal text-slate-400">{t("pol.turnoverNote")}</span>
+              <span className="mt-0.5 block font-normal text-slate-500">{t("pol.turnoverNote")}</span>
             </label>
             <label className="block text-xs font-medium text-slate-600">
               {t("pol.rateMode")}
@@ -353,7 +353,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
                 <option value="yes">{t("pol.signOffNeeded")}</option>
                 <option value="no">{t("pol.notNeeded")}</option>
               </select>
-              <span className="mt-0.5 block font-normal text-slate-400">{t("pol.signOffNote")}</span>
+              <span className="mt-0.5 block font-normal text-slate-500">{t("pol.signOffNote")}</span>
             </label>
             <label className="block text-xs font-medium text-slate-600">
               {t("pol.certification")}
@@ -362,7 +362,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
                 <option value="yes">{t("pol.certificationNeeded")}</option>
                 <option value="no">{t("pol.notNeeded")}</option>
               </select>
-              <span className="mt-0.5 block font-normal text-slate-400">{t("pol.certificationNote")}</span>
+              <span className="mt-0.5 block font-normal text-slate-500">{t("pol.certificationNote")}</span>
             </label>
             <label className="block text-xs font-medium text-slate-600">
               {t("ent.pol.separatePlaces")}
@@ -371,7 +371,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
                 <option value="yes">{t("ent.pol.separate")}</option>
                 <option value="no">{t("ent.pol.together")}</option>
               </select>
-              <span className="mt-0.5 block font-normal text-slate-400">{t("ent.pol.separateNote")}</span>
+              <span className="mt-0.5 block font-normal text-slate-500">{t("ent.pol.separateNote")}</span>
             </label>
           </div>
           {/* Sold by the game, with the lane given on arrival (lib/booking-rules.ts `soldByGame`, lib/lanes.ts). */}
@@ -391,7 +391,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
                   <option value="yes">{t("bowl.pol.onArrival")}</option>
                   <option value="no">{t("bowl.pol.chosen")}</option>
                 </select>
-                <span className="mt-0.5 block font-normal text-slate-400">{t("bowl.pol.laneOnArrivalNote")}</span>
+                <span className="mt-0.5 block font-normal text-slate-500">{t("bowl.pol.laneOnArrivalNote")}</span>
               </label>
             </div>
           </fieldset>
@@ -400,7 +400,7 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
             <fieldset className="mt-3 rounded-lg border border-slate-200 p-3">
               <legend className="px-1 text-xs font-semibold text-slate-700">{t("nbk.pol.title")}</legend>
               <p className="text-xs text-slate-500">{t("nbk.pol.intro")}</p>
-              {suitedForEntry.length > 0 && <p className="mt-1 text-xs text-teal-700">{t("nbk.pol.suited", { list: suitedForEntry.join(", ") })}</p>}
+              {suitedForEntry.length > 0 && <p className="mt-1 text-xs text-brand-700">{t("nbk.pol.suited", { list: suitedForEntry.join(", ") })}</p>}
               <div className="mt-2 grid gap-3 sm:grid-cols-3">
                 <label className="block text-xs font-medium text-slate-600">
                   {t("nbk.pol.mode")}
@@ -435,14 +435,14 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
               rows={3}
               className={input}
             />
-            <span className="mt-0.5 block font-normal text-slate-400">{t("pol.fixedPricesNote")}</span>
+            <span className="mt-0.5 block font-normal text-slate-500">{t("pol.fixedPricesNote")}</span>
           </label>
         </details>
 
         {error && <p className="text-xs font-medium text-red-700">{error}</p>}
         {notice && <p className="text-xs text-emerald-700">{notice}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <button disabled={busy} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+          <button disabled={busy} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             {t("pol.saveRules")}
           </button>
           <button

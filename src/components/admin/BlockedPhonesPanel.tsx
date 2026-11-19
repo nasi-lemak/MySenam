@@ -120,7 +120,7 @@ function VenueBlocks({ venue }: { venue: ManagedVenue }) {
                     setUnblocking(b.phone);
                     setWhy("");
                   }}
-                  className="text-xs text-slate-500 underline hover:text-teal-700"
+                  className="text-xs text-slate-500 underline hover:text-brand-700"
                 >
                   {t("blk.unblock")}
                 </button>

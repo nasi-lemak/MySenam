@@ -36,19 +36,19 @@ export default async function CoachSchedulePage({ params }: { params: Promise<{ 
       <h1 className="text-xl font-bold">{t("coachpage.title", { name: found.coach.name, venue: found.venueName })}</h1>
       <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">{t("coachpage.private")}</p>
       {/* The feed in the language this page is read in (lib/coach-schedule.ts `coachFeedLocale`). */}
-      <a href={linkIn(`/api/coach-calendar/${token}.ics`, t.locale)} className="inline-block text-sm font-semibold text-teal-700 underline">
+      <a href={linkIn(`/api/coach-calendar/${token}.ics`, t.locale)} className="inline-block text-sm font-semibold text-brand-700 underline">
         📅 {t("coachpage.subscribe")}
       </a>
       {/* Applications are reviewed signed in to the coach's own account, never at this link (ADR 0020). */}
       <p className="text-sm text-slate-600">
         {t("apr.coachSignIn")}{" "}
-        <Link href="/account/approvals" className="font-semibold text-teal-700 underline">
+        <Link href="/account/approvals" className="font-semibold text-brand-700 underline">
           {t("apr.coachSignInLink")}
         </Link>
       </p>
       {/* What this page does, and what the coach can and cannot see (lib/guide/playbook). */}
       <p className="text-sm">
-        <Link href={`/coach/${token}/guide`} className="font-semibold text-teal-700 underline">
+        <Link href={`/coach/${token}/guide`} className="font-semibold text-brand-700 underline">
           {staffTranslator(staffLocale(t.locale), site)("gp.ui.coachLink")}
         </Link>
       </p>
@@ -72,7 +72,7 @@ export default async function CoachSchedulePage({ params }: { params: Promise<{ 
                       · {l.court} · {l.student}
                       {!l.paid && <span className="text-amber-700"> · {t("coachpage.unpaid")}</span>}
                     </span>
-                    <a href={`tel:${l.phone}`} className="text-teal-700 underline">
+                    <a href={`tel:${l.phone}`} className="text-brand-700 underline">
                       {l.phone}
                     </a>
                     {/* The roll call of this lesson (lib/attendance.ts): theirs only, from its day. */}

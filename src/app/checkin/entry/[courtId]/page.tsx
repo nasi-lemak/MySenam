@@ -63,7 +63,7 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
     }
   }
 
-  const button = "w-full rounded-lg border border-teal-300 px-3 py-2 text-left text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50";
+  const button = "w-full rounded-lg border border-brand-300 px-3 py-2 text-left text-sm font-medium text-brand-800 hover:bg-brand-50 disabled:opacity-50";
   const mine = info?.mine;
   const nothing = mine && !mine.membership && mine.passes.length === 0;
 
@@ -79,7 +79,7 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
             </p>
             {done ? (
               <div className="mt-4" role="status">
-                <p className="text-lg font-semibold text-teal-800">{t("nbk.ci.done", { name: done.name })}</p>
+                <p className="text-lg font-semibold text-brand-800">{t("nbk.ci.done", { name: done.name })}</p>
                 <p className="mt-1 text-sm text-slate-600">
                   {t("nbk.ci.until", {
                     time: new Date(done.stayUntil).toLocaleTimeString(intlTag(t.locale), { hour: "2-digit", minute: "2-digit", timeZone: region().timeZone }),
@@ -91,12 +91,12 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
             ) : !info.signedIn ? (
               <p className="mt-4 text-sm text-slate-700">
                 {t("nbk.ci.signIn")}{" "}
-                <Link href={`/login?next=${encodeURIComponent(`/checkin/entry/${courtId}`)}`} className="font-semibold text-teal-800 underline">
+                <Link href={`/login?next=${encodeURIComponent(`/checkin/entry/${courtId}`)}`} className="font-semibold text-brand-800 underline">
                   {t("nbk.ci.signInLink")}
                 </Link>
               </p>
             ) : mine?.alreadyIn ? (
-              <p className="mt-4 text-sm font-medium text-teal-800">{t("nbk.ci.already")}</p>
+              <p className="mt-4 text-sm font-medium text-brand-800">{t("nbk.ci.already")}</p>
             ) : nothing ? (
               <p className="mt-4 text-sm text-slate-700">{t("nbk.ci.none")}</p>
             ) : (
@@ -129,7 +129,7 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
             {error}
           </p>
         )}
-        <Link href={info ? `/venue/${info.venue.id}` : "/"} className="mt-5 inline-block text-sm font-medium text-teal-700 underline">
+        <Link href={info ? `/venue/${info.venue.id}` : "/"} className="mt-5 inline-block text-sm font-medium text-brand-700 underline">
           {t("checkin.back")}
         </Link>
       </div>

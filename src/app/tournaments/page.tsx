@@ -25,7 +25,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   const list = await publicTournaments({ sport, venueIds: storefront?.venueIds });
   const offered = [...new Set((await publicTournaments({ venueIds: storefront?.venueIds })).map((x) => x.sport))];
   const chip = (on: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"}`;
+    `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`;
 
   return (
     <div className="space-y-6">
@@ -53,13 +53,13 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
             <Link
               key={x.id}
               href={`/tournaments/${x.id}`}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-500 hover:shadow-md"
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="text-lg font-semibold">
                   <ActivityGlyph sport={x.sport} /> {x.name}
                 </div>
-                <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
+                <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
                   {t(`tour.status.${x.status}`)}
                 </span>
               </div>
@@ -81,7 +81,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
                 <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">
                   {t("tour.entries", { entered: x.entered, max: x.maxEntries })}
                 </span>
-                <span className="font-semibold text-teal-700">
+                <span className="font-semibold text-brand-700">
                   {x.entryFee > 0 ? t("tour.fee", { amount: x.entryFee.toFixed(2) }) : t("tour.free")}
                 </span>
               </div>

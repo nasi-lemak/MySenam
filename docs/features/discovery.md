@@ -318,6 +318,6 @@ nothing else (`src/lib/seo.ts`):
 
 **Installing as an app**: `/manifest.webmanifest` lets a phone, or the front
 desk's tablet, add the site to its home screen and open it full screen in the
-site's teal. The icon is drawn at `/app-icon/192` and `/app-icon/512` from the
-first letter of `SITE_NAME`, so an install under its own name gets its own
+brand's sky blue. The icon is drawn at `/app-icon/192` and `/app-icon/512` from the
+first letter of `SITE_NAME`, in ink on sky blue, so an install under its own name gets its own
 initial with no image files to make.

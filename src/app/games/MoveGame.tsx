@@ -9,7 +9,7 @@ import { ChangeTime } from "@/components/ChangeTime";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
 const span = (x: { date: string; startMin: number; endMin: number }, locale: string) => `${x.date} ${formatMinute(x.startMin, locale)}–${formatMinute(x.endMin, locale)}`;
-const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500";
+const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
 /** A moment as this browser's clock reads it. */
 export const localTime = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -83,7 +83,7 @@ export function PlayerMove({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
       <div className="mt-1 flex flex-wrap gap-2">
         <button
           onClick={() => void act(`/api/games/${g.id}`, { action: "keepPlace" })}
-          className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+          className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
         >
           {m.kind === "proposal" ? t("move.keep") : t("move.stillComing")}
         </button>

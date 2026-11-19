@@ -57,12 +57,12 @@ export default function PayOnline({
   }
 
   return (
-    <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/60 p-3">
+    <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50/60 p-3">
       <button
         type="button"
         onClick={() => void pay()}
         disabled={busy}
-        className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+        className="w-full rounded-lg bg-accent py-2.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
       >
         {busy ? t("pay.opening") : t("pay.button", { amount })}
       </button>
@@ -72,7 +72,7 @@ export default function PayOnline({
             type="button"
             onClick={() => void pay(true)}
             disabled={busy}
-            className="mt-2 w-full rounded-lg border border-teal-600 bg-white py-2 font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+            className="mt-2 w-full rounded-lg border border-brand-600 bg-white py-2 font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
           >
             {t("pay.deposit", { pct: depositPercent!, amount: deposit.toFixed(2) })}
           </button>

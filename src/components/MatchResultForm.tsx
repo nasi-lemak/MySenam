@@ -26,7 +26,7 @@ export function MatchResultForm({
   const [score, setScore] = useState("");
   const [walkover, setWalkover] = useState(false);
   const [busy, setBusy] = useState(false);
-  const field = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+  const field = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <form
       onSubmit={async (e) => {
@@ -62,7 +62,7 @@ export function MatchResultForm({
           {t("result.walkover")}
         </label>
       )}
-      <button disabled={busy} className="rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+      <button disabled={busy} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
         {t("result.save")}
       </button>
     </form>

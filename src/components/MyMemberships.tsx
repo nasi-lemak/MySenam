@@ -35,7 +35,7 @@ export default function MyMemberships() {
         {running.map((m) => {
           const ahead = (m.suspensions ?? []).filter((s) => (s.endsOn === null || s.endsOn >= today) && (s.endsOn === null || s.endsOn >= s.from));
           return (
-            <li key={m.id} className={`rounded-xl border p-4 text-sm shadow-sm ${ahead.length > 0 ? "border-amber-300 bg-amber-50" : "border-teal-200 bg-white"}`}>
+            <li key={m.id} className={`rounded-xl border p-4 text-sm shadow-sm ${ahead.length > 0 ? "border-amber-300 bg-amber-50" : "border-brand-200 bg-white"}`}>
               <div className="font-semibold">{m.venueName}</div>
               <div className="text-xs text-slate-500">{t("ms7.acct.line", { code: m.code, from: m.startsOn, until: m.expiresOn })}</div>
               {m.holderParticipantName && <div className="text-xs text-slate-600">{t("ms7.acct.for", { name: m.holderParticipantName })}</div>}

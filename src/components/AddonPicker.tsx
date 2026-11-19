@@ -86,7 +86,7 @@ export default function AddonPicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="font-medium text-teal-700 underline"
+        className="font-medium text-brand-700 underline"
       >
         {count > 0 ? t("addons.chosen", { n: count, amount: total }) : t.plural("addons.offer", list.length)}
       </button>

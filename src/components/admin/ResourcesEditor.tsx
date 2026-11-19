@@ -39,7 +39,7 @@ export function withMarks(text: string, marks: Record<string, ReactNode>): React
 /** An activity's name in the staff's language, from the names it was given. */
 const nameOf = (t: StaffT, a: Activity) => a.names[t.locale] ?? a.names.en;
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
 async function json<T>(res: Response, t: StaffT): Promise<T> {
   const data = await readJson(res);
@@ -231,7 +231,7 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
           {t("res.mostInBooking")}
           <input type="number" min={1} max={mostPerBookingAllowed(Number(form.capacity) || 1)} placeholder={t("res.any")} value={form.maxPlayers} onChange={(e) => edit({ maxPlayers: e.target.value })} className={`mt-1 w-20 ${input}`} />
         </label>
-        <button type="submit" className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           {t("c.add")}
         </button>
       </form>
@@ -260,7 +260,7 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
           }}
         />
       )}
-      <button type="button" onClick={() => setOwnOpen(!ownOpen)} className="text-xs font-semibold text-teal-700 hover:underline">
+      <button type="button" onClick={() => setOwnOpen(!ownOpen)} className="text-xs font-semibold text-brand-700 hover:underline">
         {ownOpen ? t("c.close") : t("res.ownToggle")}
       </button>
       {ownOpen && (
@@ -356,7 +356,7 @@ function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key:
         </label>
       </div>
       <GlyphPicker value={form.icon} category={form.category} onChange={(icon) => setForm({ ...form, icon })} />
-      <button type="submit" className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+      <button type="submit" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
         {t("res.addActivity")}
       </button>
     </form>
@@ -388,7 +388,7 @@ function OwnPicture({ venueId, activity, onSaved }: { venueId: number; activity:
   }
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="block min-h-6 text-xs font-semibold text-teal-700 hover:underline">
+      <button type="button" onClick={() => setOpen(true)} className="block min-h-6 text-xs font-semibold text-brand-700 hover:underline">
         {t("gly.change", { name: nameOf(t, activity) })}
       </button>
     );
@@ -397,7 +397,7 @@ function OwnPicture({ venueId, activity, onSaved }: { venueId: number; activity:
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       <GlyphPicker value={icon} category={activity.category} legacy={isGlyphName(activity.icon) ? undefined : activity.icon} onChange={setIcon} />
       <div className="flex gap-2">
-        <button type="button" onClick={() => void save()} className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="button" onClick={() => void save()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           {t("c.save")}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm">
@@ -408,7 +408,7 @@ function OwnPicture({ venueId, activity, onSaved }: { venueId: number; activity:
   );
 }
 
-const PICK = "flex w-20 cursor-pointer flex-col items-center gap-1 rounded-lg border border-slate-200 bg-white p-1.5 text-center text-[11px] leading-tight text-slate-700 has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-500";
+const PICK = "flex w-20 cursor-pointer flex-col items-center gap-1 rounded-lg border border-slate-200 bg-white p-1.5 text-center text-[11px] leading-tight text-slate-700 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500";
 
 /**
  * Choosing an activity's picture (docs/development/images.md): the category's
@@ -437,7 +437,7 @@ export function GlyphPicker({ value, category, legacy, onChange }: { value: stri
         {GENERIC_GLYPHS.map((g) => option(g, t(`gly.${g.replace("/", ".")}` as never), <GlyphTile name={g} tone={category} size={32} />))}
       </div>
       <details>
-        <summary className="min-h-6 cursor-pointer text-xs font-semibold text-teal-700">{t("gly.activities")}</summary>
+        <summary className="min-h-6 cursor-pointer text-xs font-semibold text-brand-700">{t("gly.activities")}</summary>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {BUILTIN_ACTIVITIES.map((a) =>
             option(a.icon, sportLabel(t.customer, a.key), <GlyphTile name={a.icon} tone={category} size={32} />)
@@ -570,7 +570,7 @@ export function CourtActivitiesEditor({ venueId, courts, onSaved }: { venueId: n
         >
           {t("c.add")}
         </button>
-        <button type="button" onClick={save} className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="button" onClick={save} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           {t("c.save")}
         </button>
       </div>
@@ -720,7 +720,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
           <input type="checkbox" checked={form.wholeBusiness} onChange={(e) => setForm({ ...form, wholeBusiness: e.target.checked })} />
           {t("res.everyBranch")}
         </label>
-        <button type="submit" className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="submit" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           {t("res.record")}
         </button>
         <ParticipantPicker venueId={venueId} phone={form.phone} guardianName={form.name} value={who} onChange={setWho} />

@@ -56,10 +56,10 @@ export default function ResetPasswordPage() {
       {invite && !done && <p className="text-sm text-slate-600">{t("r9a.page.intro")}</p>}
       {done ? (
         <div className="space-y-4">
-          <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
             {invite ? t("r9a.page.done") : t("reset.done")}
           </p>
-          <a href={home} className="block w-full rounded-lg bg-teal-600 py-2.5 text-center font-semibold text-white hover:bg-teal-700">
+          <a href={home} className="block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700">
             {t("reset.continue")}
           </a>
         </div>
@@ -77,13 +77,13 @@ export default function ResetPasswordPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t("auth.passwordHint")}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
             />
           </label>
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("auth.working") : invite ? t("r9a.page.save") : t("reset.save")}
           </button>

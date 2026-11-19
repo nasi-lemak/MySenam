@@ -41,7 +41,7 @@ export default function MembershipEligibility({ lines, date, onFollow }: { lines
   return (
     <div
       role={short.length > 0 ? "alert" : "status"}
-      className={`mt-2 rounded-lg border px-3 py-2 text-xs ${short.length > 0 ? "border-amber-300 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-900"}`}
+      className={`mt-2 rounded-lg border px-3 py-2 text-xs ${short.length > 0 ? "border-amber-300 bg-amber-50 text-amber-900" : "border-brand-200 bg-brand-50 text-brand-900"}`}
     >
       <div className="font-semibold">{t("mv6.title", { date })}</div>
       <ul className="mt-0.5 space-y-0.5">

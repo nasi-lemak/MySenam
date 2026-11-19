@@ -108,7 +108,7 @@ export function SetupStepCard({
         </p>
       )}
       <details className="mt-2">
-        <summary className="min-h-8 cursor-pointer text-sm font-medium text-teal-700">{t("gs.card.more")}</summary>
+        <summary className="min-h-8 cursor-pointer text-sm font-medium text-brand-700">{t("gs.card.more")}</summary>
         <p className="mt-1 text-slate-700">{t(`gs.more.${item.id}` as StaffPhrase)}</p>
       </details>
       {item.state.note && <p className="mt-2 text-slate-700">{renderSay(t, item.state.note)}</p>}
@@ -117,7 +117,7 @@ export function SetupStepCard({
         <p className="mt-2 text-slate-700">
           {t("gd.blockedBy", { steps: item.state.blockedBy.map((id) => (titles[id] ? t(titles[id]) : id)).join(", ") })}{" "}
           {item.state.blockedBy.map((id) => (
-            <button key={id} type="button" onClick={() => onStep(id)} className="mr-2 min-h-8 underline hover:text-teal-700">
+            <button key={id} type="button" onClick={() => onStep(id)} className="mr-2 min-h-8 underline hover:text-brand-700">
               {t("gs.card.goTo", { step: titles[id] ? t(titles[id]) : id })}
             </button>
           ))}
@@ -135,7 +135,7 @@ export function SetupStepCard({
                 aria-expanded={open}
                 aria-controls={`step-action-${item.id}`}
                 onClick={() => setOpen(!open)}
-                className="min-h-10 rounded-md bg-teal-600 px-4 text-sm font-semibold text-white hover:bg-teal-700"
+                className="min-h-10 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
               >
                 {open ? t("gs.card.hide") : t("gs.card.doHere")}
               </button>
@@ -144,13 +144,13 @@ export function SetupStepCard({
               <button
                 type="button"
                 onClick={() => onGo(item.configure!.tab, item.id)}
-                className={`min-h-10 rounded-md px-4 text-sm font-medium ${Action ? "border border-slate-300 hover:border-teal-400" : "bg-teal-600 text-white hover:bg-teal-700"}`}
+                className={`min-h-10 rounded-md px-4 text-sm font-medium ${Action ? "border border-slate-300 hover:border-brand-400" : "bg-brand-600 text-white hover:bg-brand-700"}`}
               >
                 {t("gd.openScreen", { screen: t(TAB_PHRASES[item.configure.tab]) })}
               </button>
             )}
             {item.kind === "review" && item.state.status !== "done" && (
-              <button type="button" onClick={() => onReviewed(item.id)} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm font-medium hover:border-teal-400">
+              <button type="button" onClick={() => onReviewed(item.id)} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm font-medium hover:border-brand-400">
                 {t("gd.markReviewed")}
               </button>
             )}

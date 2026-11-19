@@ -39,7 +39,7 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
     }
   }
 
-  const input = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none";
+  const input = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
   const label = "flex flex-col text-xs font-medium text-slate-500";
   return (
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
@@ -48,7 +48,7 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
       {sent ? (
         <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{t("hire.sent", { venue: venueName, phone: sent })}</p>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="mt-2 text-sm font-medium text-teal-700 hover:underline">
+        <button type="button" onClick={() => setOpen(true)} className="mt-2 text-sm font-medium text-brand-700 hover:underline">
           {t("hire.open")}
         </button>
       ) : (
@@ -91,7 +91,7 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
           <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="hidden" />
           {error && <p className="text-sm text-red-700 sm:col-span-2">{error}</p>}
           <div className="sm:col-span-2">
-            <button disabled={sending} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+            <button disabled={sending} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
               {sending ? t("hire.sending") : t("hire.send")}
             </button>
           </div>

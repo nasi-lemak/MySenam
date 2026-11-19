@@ -81,7 +81,7 @@ export default function CheckInPage({ params }: { params: Promise<{ token: strin
             <p className="mt-2 text-sm text-red-600">{error}</p>
             <button
               onClick={submit}
-              className="mt-5 w-full rounded-lg border border-slate-300 py-2 text-sm font-semibold text-slate-700 hover:border-teal-500 hover:text-teal-700"
+              className="mt-5 w-full rounded-lg border border-slate-300 py-2 text-sm font-semibold text-slate-700 hover:border-brand-500 hover:text-brand-700"
             >
               {t("checkin.tryAgain")}
             </button>
@@ -92,7 +92,7 @@ export default function CheckInPage({ params }: { params: Promise<{ token: strin
         )}
         <Link
           href="/"
-          className="mt-5 inline-block text-sm font-medium text-teal-700 underline"
+          className="mt-5 inline-block text-sm font-medium text-brand-700 underline"
         >
           {t("checkin.back")}
         </Link>

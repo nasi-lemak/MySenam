@@ -71,7 +71,7 @@ function Pool({ t, pool, who, rules }: { t: T; pool: MyPool; who: Who; rules: Ru
           </span>
         )}
       </div>
-      <button type="button" onClick={toggle} aria-expanded={open} className="rounded-md border border-slate-300 px-2 py-0.5 text-xs hover:border-teal-500">
+      <button type="button" onClick={toggle} aria-expanded={open} className="rounded-md border border-slate-300 px-2 py-0.5 text-xs hover:border-brand-500">
         {open ? t("rt.hide") : t("rt.show")}
       </button>
       {open && (lines === null ? null : lines.length === 0 ? <p className="text-slate-500">{t("rt.hist.none")}</p> : <ul className="divide-y divide-slate-100">{lines.map((l) => <HistoryItem key={l.resultId} t={t} line={l} />)}</ul>)}
@@ -93,7 +93,7 @@ export default function RatingsPage() {
   }, []);
   if (signedOut)
     return (
-      <Link href="/login?next=/ratings" className="text-teal-700 underline">
+      <Link href="/login?next=/ratings" className="text-brand-700 underline">
         {t("rt.signIn")}
       </Link>
     );
@@ -107,7 +107,7 @@ export default function RatingsPage() {
         <p className="mt-1 text-sm text-slate-600">{t("rt.intro", { start: rules.start, n: rules.provisionalGames })}</p>
         <p className="mt-1 text-sm text-slate-600">{t("rk1.note", { n: rules.provisionalGames })} {t("rk1.venueSets", { n: rules.provisionalGames })}</p>
         <p className="mt-1 text-sm">
-          <Link href="/games/preferences" className="text-teal-700 underline">
+          <Link href="/games/preferences" className="text-brand-700 underline">
             {t("rt.preferences")}
           </Link>
         </p>

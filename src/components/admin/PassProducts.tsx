@@ -93,7 +93,7 @@ export function PassProducts({
     onChanged();
   }
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
       <h3 className="font-semibold">{t("p8b.prod.title")}</h3>
@@ -118,11 +118,11 @@ export function PassProducts({
                   )}
                   {p.coachName ? ` · ${t("cr.lessonsWith", { name: p.coachName })}` : ""}
                 </span>
-                {p.soldOnline && <span className="ml-1 rounded bg-teal-100 px-1.5 py-0.5 text-xs font-medium text-teal-800">{t("pso.prod.online")}</span>}
+                {p.soldOnline && <span className="ml-1 rounded bg-brand-100 px-1.5 py-0.5 text-xs font-medium text-brand-800">{t("pso.prod.online")}</span>}
                 {p.dayPass && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">{t("nbk.pp.dayBadge")}</span>}
               </span>
               <span className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void online(p, !p.soldOnline)} className="rounded-md border border-teal-300 px-2 py-1 text-xs font-medium text-teal-700 hover:bg-white">
+                <button type="button" onClick={() => void online(p, !p.soldOnline)} className="rounded-md border border-brand-300 px-2 py-1 text-xs font-medium text-brand-700 hover:bg-white">
                   {p.soldOnline ? t("pso.prod.stopOnline") : t("pso.prod.sellOnline")}
                 </button>
                 <button type="button" onClick={() => void retire(p)} className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white">

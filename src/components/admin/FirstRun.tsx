@@ -142,14 +142,14 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
   if (state?.empty !== true) return null;
 
   return (
-    <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-4">
-      <h2 className="text-base font-bold text-teal-900">{t("fr.empty")}</h2>
-      <p className="mt-1 max-w-2xl text-sm text-teal-900/80">
+    <div className="rounded-xl border border-brand-200 bg-brand-50/70 px-4 py-4">
+      <h2 className="text-base font-bold text-brand-900">{t("fr.empty")}</h2>
+      <p className="mt-1 max-w-2xl text-sm text-brand-900/80">
         {t("fr.emptyBody")}
       </p>
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <div className="rounded-lg border border-teal-200 bg-white p-3.5">
+        <div className="rounded-lg border border-brand-200 bg-white p-3.5">
           <p className="text-sm font-semibold">{t("fr.justLooking")}</p>
           <p className="mt-1 text-sm text-slate-600">
             {t("fr.demoBody")}
@@ -157,7 +157,7 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
           <button
             onClick={() => loadDemo()}
             disabled={busy}
-            className="mt-3 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="mt-3 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("fr.writing") : t("fr.loadDemo")}
           </button>

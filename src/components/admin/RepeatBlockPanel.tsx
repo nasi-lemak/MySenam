@@ -158,7 +158,7 @@ export function RepeatBlockPanel({
         <button
           onClick={save}
           disabled={chosen.length === 0 || days.length === 0 || reason.trim().length < 2}
-          className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {t("rep.blockThem")}
         </button>

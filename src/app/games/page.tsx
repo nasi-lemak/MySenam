@@ -146,7 +146,7 @@ export default function GamesPage() {
 
   const chip = (on: boolean) =>
     `shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium transition ${
-      on ? "bg-teal-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+      on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
     }`;
   const dayLabel = (d: string) => shortDate(d, t.locale, true);
 
@@ -156,19 +156,19 @@ export default function GamesPage() {
         <h1 className="text-2xl font-bold">{t("games.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("games.intro")}</p>
         <p className="mt-1 flex gap-4 text-sm">
-          <Link href="/games/groups" className="text-teal-700 underline">
+          <Link href="/games/groups" className="text-brand-700 underline">
             {t("groups.title")}
           </Link>
-          <Link href="/teams" className="text-teal-700 underline">
+          <Link href="/teams" className="text-brand-700 underline">
             {t("tm.ui.title")}
           </Link>
           {signedIn && (
-            <Link href="/messages" className="text-teal-700 underline">
+            <Link href="/messages" className="text-brand-700 underline">
               {t("pmsg.link")}
             </Link>
           )}
           {signedIn && (
-            <Link href="/games/preferences" className="text-teal-700 underline">
+            <Link href="/games/preferences" className="text-brand-700 underline">
               {t("games.preferences")}
             </Link>
           )}
@@ -186,9 +186,9 @@ export default function GamesPage() {
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={20}
-            className="w-32 rounded-md border border-slate-300 px-2 py-1.5 font-mono uppercase focus:border-teal-500 focus:outline-none"
+            className="w-32 rounded-md border border-slate-300 px-2 py-1.5 font-mono uppercase focus:border-brand-500 focus:outline-none"
           />
-          <button type="submit" disabled={!code.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:border-teal-500 disabled:opacity-50">
+          <button type="submit" disabled={!code.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:border-brand-500 disabled:opacity-50">
             {t("games.codeGo")}
           </button>
           {codeError && (
@@ -203,8 +203,8 @@ export default function GamesPage() {
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
 
       {shared && (
-        <section className="rounded-xl border border-teal-300 bg-white p-4 shadow-sm" data-testid="shared-game">
-          <h2 className="text-sm font-semibold text-teal-900">{t("games.shared")}</h2>
+        <section className="rounded-xl border border-brand-300 bg-white p-4 shadow-sm" data-testid="shared-game">
+          <h2 className="text-sm font-semibold text-brand-900">{t("games.shared")}</h2>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
               <ActivityGlyph sport={shared.game.sport} /> {dayLabel(shared.game.date)}, {formatHour(shared.game.startHour, t.locale)}–{formatHour(shared.game.endHour, t.locale)} ·{" "}
@@ -320,7 +320,7 @@ export default function GamesPage() {
                     {g.distanceKm !== undefined && ` · ${t("near.away", { km: g.distanceKm })}`}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                    <span className="rounded-full bg-teal-50 px-2 py-0.5 font-medium text-teal-700">
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">
                       {g.level ? levelLabel(t, g.level) : t("games.allLevels")}
                     </span>
                     {g.who !== "anyone" && (
@@ -370,7 +370,7 @@ function JoinButton({
   act: (url: string, body: object, done?: string) => Promise<void>;
   link?: string;
 }) {
-  const button = "rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700";
+  const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700";
   if (!signedIn)
     return (
       <Link href={`/login?next=${encodeURIComponent(link ? `/games?game=${g.id}&link=${link}` : "/games")}`} className={button}>
@@ -433,10 +433,10 @@ function MyGames({
   const when = (g: OpenGame) => `${g.date} ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
   // Local time, whatever the phone's own clock is set to.
   const started = (g: OpenGame) => slotStartsAt(g.date, g.startHour, g.timeZone) <= new Date();
-  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500";
+  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
   return (
-    <section className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
-      <h2 className="font-semibold text-teal-900">{t("games.mineTitle")}</h2>
+    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
       {mine.noShows > 0 && (
         <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
       )}
@@ -573,7 +573,7 @@ function MyGames({
               ) : g.payOnline ? (
                 <button
                   onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })}
-                  className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                  className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
                 >
                   {t("games.pay", { amount: g.share.toFixed(2) })}
                 </button>
@@ -583,7 +583,7 @@ function MyGames({
             {!started(g) && (g.mine?.status === "invited" || g.mine?.status === "offered") && (
               <button
                 onClick={() => void act(`/api/games/${g.id}`, { action: "join" })}
-                className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
               >
                 {g.mine.status === "offered" ? t("games.takePlace") : t("games.acceptInvite")}
               </button>
@@ -643,13 +643,13 @@ function MyMarks({ t, marks, act, max }: { t: T; marks: MyMark[]; act: (url: str
                       setAnswering(null);
                       setText("");
                     }}
-                    className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                    className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
                   >
                     {t("ppl.marks.send")}
                   </button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setAnswering(m.playerId)} className="mt-1 rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500">
+                <button type="button" onClick={() => setAnswering(m.playerId)} className="mt-1 rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500">
                   {t("ppl.marks.answer")}
                 </button>
               ))}
@@ -701,7 +701,7 @@ function OpenOne({
   const chosen = upcoming.find((b) => b.code === code) ?? upcoming[0];
   // Split the court evenly among everybody playing, to the 50 sen.
   const suggested = chosen ? Math.ceil((chosen.totalPrice / (spots + 1)) * 2) / 2 : 0;
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <section className="rounded-xl border border-dashed border-slate-300 bg-white p-4">
@@ -821,7 +821,7 @@ function OpenOne({
             onChange={(e) => setNote(e.target.value)}
             className={`min-w-0 flex-1 ${input}`}
           />
-          <button className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-700">{t("games.openIt")}</button>
+          <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("games.openIt")}</button>
         </form>
       )}
     </section>

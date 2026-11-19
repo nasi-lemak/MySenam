@@ -94,7 +94,7 @@ export function PlayerReportsPanel() {
             onClick={() => setShow(id)}
             aria-pressed={show === id}
             className={`rounded-full px-3 py-1 text-xs font-medium ${
-              show === id ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+              show === id ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
             }`}
           >
             {label}
@@ -133,7 +133,7 @@ export function PlayerReportsPanel() {
               </p>
               {r.note && <p className="mt-1 whitespace-pre-wrap rounded bg-slate-50 px-2 py-1 text-slate-700">{r.note}</p>}
               {r.status === "open" && (
-                <button onClick={() => void review(r.id)} className="mt-1 text-xs font-semibold text-teal-700 underline">
+                <button onClick={() => void review(r.id)} className="mt-1 text-xs font-semibold text-brand-700 underline">
                   {t("ow5.rep.markReviewed")}
                 </button>
               )}
@@ -145,7 +145,7 @@ export function PlayerReportsPanel() {
         <button
           onClick={() => void load(show, reports[reports.length - 1]?.id)}
           disabled={busy}
-          className="mt-2 text-xs font-semibold text-teal-700 underline disabled:opacity-50"
+          className="mt-2 text-xs font-semibold text-brand-700 underline disabled:opacity-50"
         >
           {t("ow5.rep.older")}
         </button>

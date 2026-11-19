@@ -93,11 +93,11 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
               href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal!)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-teal-700 underline"
+              className="text-brand-700 underline"
             >
               {t("cal.addGoogle")}
             </a>
-            <a href={webcal} className="text-teal-700 underline">
+            <a href={webcal} className="text-brand-700 underline">
               {t("cal.openApple")}
             </a>
             {replaceOrOff}
@@ -114,7 +114,7 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
         <button
           disabled={busy}
           onClick={() => set(true)}
-          className="mt-2 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+          className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
         >
           {t("cal.turnOn")}
         </button>

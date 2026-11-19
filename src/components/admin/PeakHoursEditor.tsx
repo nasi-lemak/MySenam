@@ -186,7 +186,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
                   setRules({ ...rules, weekendDays: on ? rules.weekendDays.filter((x) => x !== d) : [...rules.weekendDays, d] })
                 }
                 className={`rounded-md border px-2 py-1 text-xs font-medium ${
-                  on ? "border-teal-600 bg-teal-50 text-teal-800" : "border-slate-300 text-slate-600"
+                  on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-300 text-slate-600"
                 }`}
               >
                 {t(`pk.day.${d}`)}
@@ -197,7 +197,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
         <button
           disabled={busy}
           onClick={saveRules}
-          className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
         >
           {t("pk.savePeak")}
         </button>
@@ -234,7 +234,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
           <input type="checkbox" checked={lm.offPeakOnly} disabled={!lm.on} onChange={(e) => setLm({ ...lm, offPeakOnly: e.target.checked })} />
           {t("pk.offPeakOnly")}
         </label>
-        <button disabled={busy} onClick={saveLastMinute} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+        <button disabled={busy} onClick={saveLastMinute} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
           {t("c.save")}
         </button>
       </div>

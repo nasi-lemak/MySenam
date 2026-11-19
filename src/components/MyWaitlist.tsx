@@ -64,7 +64,7 @@ export default function MyWaitlist({ phone }: { phone: string }) {
             {entry.status === "offered" && entry.offerToken ? (
               <Link
                 href={`/waitlist/${entry.offerToken}`}
-                className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
               >
                 {t("wait.claim")}
               </Link>

@@ -58,7 +58,7 @@ export default function ApprovalsPage() {
       <div className="mx-auto max-w-xl space-y-3">
         <h1 className="text-2xl font-bold">{t("apr.title")}</h1>
         <p className="text-sm text-slate-600">{t("apr.signInFirst")}</p>
-        <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/account/approvals" : window.location.pathname + window.location.search)}`} className="text-teal-700 underline">
+        <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/account/approvals" : window.location.pathname + window.location.search)}`} className="text-brand-700 underline">
           {t("nav.signIn")}
         </Link>
       </div>
@@ -108,7 +108,7 @@ export default function ApprovalsPage() {
         ))}
       </ul>
       <CoachApprovals />
-      <Link href="/account" className="text-sm text-teal-700 underline">
+      <Link href="/account" className="text-sm text-brand-700 underline">
         {t("apr.backToAccount")}
       </Link>
     </div>
@@ -181,7 +181,7 @@ function RequestCard({
           {r.documents.length < 3 && (
             <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 3))} className="block text-xs" />
           )}
-          <button type="button" disabled={busy} onClick={() => send({ action: "answer", answer }, t("apr.answerSent"), true)} className="rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => send({ action: "answer", answer }, t("apr.answerSent"), true)} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">
             {t("apr.sendAnswer")}
           </button>
         </div>
@@ -194,7 +194,7 @@ function RequestCard({
           {r.bookingCode && (
             <>
               {" · "}
-              <Link href={`/my-booking?code=${r.bookingCode}`} className="text-teal-700 underline">
+              <Link href={`/my-booking?code=${r.bookingCode}`} className="text-brand-700 underline">
                 {r.bookingCode}
               </Link>
             </>
@@ -212,7 +212,7 @@ function RequestCard({
           {t("apr.slotGoneHelp")}{" "}
           <Link
             href={`/venue/${r.venueId}?date=${r.slot.date}&sport=${r.sport}&court=${r.slot.courtId}&start=${r.slot.start}&minutes=${r.slot.end - r.slot.start}`}
-            className="text-teal-700 underline"
+            className="text-brand-700 underline"
           >
             {t("apr.slotGoneLink")}
           </Link>
@@ -220,14 +220,14 @@ function RequestCard({
       )}
       {mayAskSlot && (
         <details className="text-xs">
-          <summary className="cursor-pointer font-medium text-teal-700">{r.status === "in_person_due" ? t("apr.bookSession") : t("apr.askSlot")}</summary>
+          <summary className="cursor-pointer font-medium text-brand-700">{r.status === "in_person_due" ? t("apr.bookSession") : t("apr.askSlot")}</summary>
           <div className="mt-2 space-y-2">
             <SlotFields courts={courts} value={slot} onChange={setSlot} />
             <button
               type="button"
               disabled={busy || !slotBody(slot)}
               onClick={() => send({ action: "slot", slot: slotBody(slot) }, r.status === "in_person_due" ? t("apr.sessionBooked") : t("apr.slotHeld"))}
-              className="rounded-md bg-teal-600 px-3 py-1 font-semibold text-white disabled:opacity-50"
+              className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white disabled:opacity-50"
             >
               {t("apr.askSlotSend")}
             </button>
@@ -257,7 +257,7 @@ function RequestCard({
         {renewable && (
           <Link
             href={`/account/approvals?venueId=${r.venueId}&sport=${encodeURIComponent(r.sport)}${r.forPerson?.id ? `&for=${r.forPerson.id}` : ""}`}
-            className="font-medium text-teal-700 underline"
+            className="font-medium text-brand-700 underline"
           >
             {r.status === "approved" ? t("apr.renew") : t("apr.applyAgain")}
           </Link>

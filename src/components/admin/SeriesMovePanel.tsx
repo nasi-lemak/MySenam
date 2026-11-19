@@ -133,10 +133,10 @@ export function SeriesMovePanel({
   const at = (w: { date: string; startMin: number; courtName: string | null }) =>
     `${shortDate(w.date, t.locale, true)} ${formatMinute(w.startMin, t.locale)}${w.courtName ? `, ${w.courtName}` : ""}`;
   const game = (weeks ?? []).some((w) => chosen.includes(w.code) && w.outcome === "venue");
-  const field = "mt-1 block rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+  const field = "mt-1 block rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <div className="rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3 text-sm" data-testid="series-move">
+    <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm" data-testid="series-move">
       <p className="font-semibold">{t("r9e.sm.title", { series: seriesCode })}</p>
       <p className="mt-0.5 text-xs text-slate-600">{t("r9e.sm.help")}</p>
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
@@ -171,7 +171,7 @@ export function SeriesMovePanel({
             type="button"
             disabled={busy || minutes() === null}
             onClick={() => void check()}
-            className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 disabled:opacity-50"
+            className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-50"
           >
             {t("r9e.sm.check")}
           </button>
@@ -215,7 +215,7 @@ export function SeriesMovePanel({
       )}
       <div className="mt-3 flex gap-2">
         {weeks && chosen.length > 0 && (
-          <button type="button" disabled={busy} onClick={() => void move()} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => void move()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             {t.plural("r9e.sm.submit", chosen.length)}
           </button>
         )}

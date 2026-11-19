@@ -152,7 +152,7 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
           {error}
         </div>
       )}
-      {note && <div className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-teal-900">{note}</div>}
+      {note && <div className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-brand-900">{note}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2">
         {board.courts.map((c) => (
@@ -190,7 +190,7 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
               (() => {
                 const f = board.waiting.find((w) => w.id === c.proposal);
                 return f ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded bg-teal-50 px-2 py-1 text-xs text-teal-900">
+                  <div className="flex flex-wrap items-center gap-2 rounded bg-brand-50 px-2 py-1 text-xs text-brand-900">
                     <span>{t("dy1.proposal", { court: c.name, match: f.label, sides: sides(f) })}</span>
                     {may && (
                       <button type="button" className={button} onClick={() => void act({ action: "call", matchId: f.id, courtId: c.id })}>
@@ -265,7 +265,7 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
       <DaySettings board={board} may={may} save={(body) => act({ action: "settings", ...body })} />
 
       <div className="text-xs text-slate-500">
-        <a href={`/tournaments/${tn.id}/live`} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+        <a href={`/tournaments/${tn.id}/live`} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">
           {t("dy1.livePage")}
         </a>{" "}
         {t("dy1.liveHint")}
@@ -320,7 +320,7 @@ function DaySettings({ board, may, save }: { board: DayBoard; may: boolean; save
             <option value="short">{t("dy1.liveNames.short")}</option>
           </select>
         </label>
-        <button className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">{t("dy1.saveSettings")}</button>
+        <button className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">{t("dy1.saveSettings")}</button>
         {saved && <span className="text-xs text-emerald-700">{t("dy1.saved")}</span>}
       </form>
     </details>

@@ -6,13 +6,14 @@ import { catalogue } from "@/lib/activities";
 import ErrorReporter from "@/components/ErrorReporter";
 import { currentLocale, currentSiteName, serverT } from "@/lib/locale";
 import { accentCss, currentStorefront } from "@/lib/storefront";
+import { BRAND } from "@/lib/brand-colours";
 import { baseUrl } from "@/lib/outbox";
 import { DEFAULT_SITE_NAME, siteName } from "@/lib/site";
 import { isMarketplace } from "@/lib/mode";
 import { region } from "@/lib/region";
 import "./globals.css";
 
-export const viewport: Viewport = { themeColor: "#0d9488" };
+export const viewport: Viewport = { themeColor: BRAND.field };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await serverT();
@@ -44,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ErrorReporter />
           <header className="sticky top-0 print:hidden z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
             <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-x-2 px-4 py-3">
-              <Link href="/" className="flex items-center gap-2 text-xl font-bold text-teal-700">
+              <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand-500">
                 {storefront?.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- any https host, sized here
                   <img src={storefront.logoUrl} alt="" className="h-8 w-auto max-w-[8rem] object-contain" />
@@ -68,20 +69,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <p className="mt-1.5">
               <Link
                 href="/privacy"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-teal-700 hover:underline"
+                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.privacy")}
               </Link>
               <Link
                 href="/terms"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-teal-700 hover:underline"
+                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.terms")}
               </Link>
               {isMarketplace() && !storefront && (
                 <Link
                   href="/list-your-venue"
-                  className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-teal-700 hover:underline"
+                  className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
                   {t("footer.listVenue")}
                 </Link>
@@ -89,22 +90,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {isMarketplace() && !storefront && (
                 <Link
                   href="/pricing"
-                  className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-teal-700 hover:underline"
+                  className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
                   {t("pricing.title")}
                 </Link>
               )}
               <Link
                 href="/admin"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-teal-700 hover:underline"
+                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.staff")}
               </Link>
             </p>
             {storefront && (
-              <p className="mt-1.5 text-xs text-slate-400">
+              <p className="mt-1.5 text-xs text-slate-500">
                 Bookings by{" "}
-                <a href={baseUrl()} className="hover:text-teal-700 hover:underline">
+                <a href={baseUrl()} className="hover:text-brand-700 hover:underline">
                   {siteName()}
                 </a>
               </p>

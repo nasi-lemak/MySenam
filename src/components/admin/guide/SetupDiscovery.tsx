@@ -72,7 +72,7 @@ export function SetupDiscovery({
           {t("gs.disc.heading")}
         </h4>
         <p className="text-sm text-slate-600">{t("gs.disc.nothing")}</p>
-        <button type="button" onClick={onDone} className="min-h-10 rounded-md bg-teal-600 px-4 text-sm font-medium text-white hover:bg-teal-700">
+        <button type="button" onClick={onDone} className="min-h-10 rounded-md bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
           {t("gs.disc.toPlan")}
         </button>
       </section>
@@ -154,16 +154,16 @@ export function SetupDiscovery({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || index === 0} onClick={() => void go("back")} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm font-medium hover:border-teal-400 disabled:opacity-40">
+        <button type="button" disabled={busy || index === 0} onClick={() => void go("back")} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm font-medium hover:border-brand-400 disabled:opacity-40">
           {t("gs.disc.back")}
         </button>
-        <button type="button" disabled={busy} onClick={() => void go("next")} className="min-h-10 rounded-md bg-teal-600 px-5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => void go("next")} className="min-h-10 rounded-md bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {last ? t("gs.disc.finish") : t("gs.disc.next")}
         </button>
-        <button type="button" disabled={busy} onClick={() => void go("skip")} className="min-h-10 rounded-md px-3 text-sm text-slate-600 underline hover:text-teal-700">
+        <button type="button" disabled={busy} onClick={() => void go("skip")} className="min-h-10 rounded-md px-3 text-sm text-slate-600 underline hover:text-brand-700">
           {t("gs.disc.skip")}
         </button>
-        <button type="button" onClick={onDone} className="ml-auto min-h-10 px-2 text-sm text-slate-500 underline hover:text-teal-700">
+        <button type="button" onClick={onDone} className="ml-auto min-h-10 px-2 text-sm text-slate-500 underline hover:text-brand-700">
           {t("gs.disc.toPlan")}
         </button>
       </div>
@@ -171,7 +171,7 @@ export function SetupDiscovery({
   );
 }
 
-const choiceClass = "flex min-h-10 cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50";
+const choiceClass = "flex min-h-10 cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50";
 
 function QuestionInput({ q, draft, setDraft, answers }: { q: Question; draft: Draft; setDraft: (d: Draft) => void; answers: GuideAnswers }) {
   const t = useStaffT();
@@ -186,7 +186,7 @@ function QuestionInput({ q, draft, setDraft, answers }: { q: Question; draft: Dr
               type="checkbox"
               checked={chosen.includes(b.id)}
               onChange={(e) => setDraft(e.target.checked ? [...chosen, b.id] : chosen.filter((x) => x !== b.id))}
-              className="h-5 w-5 shrink-0 accent-teal-600"
+              className="h-5 w-5 shrink-0 accent-brand-600"
             />
             <GlyphTile name={`business/${b.id}`} tone={BUSINESS_TONES[b.id]} size={36} />
             <span>{t.customer(b.titleKey as never)}</span>
@@ -207,7 +207,7 @@ function QuestionInput({ q, draft, setDraft, answers }: { q: Question; draft: Dr
               type="checkbox"
               checked={chosen.includes(o.value)}
               onChange={(e) => setDraft(e.target.checked ? [...chosen, o.value] : chosen.filter((x) => x !== o.value))}
-              className="mt-0.5 h-5 w-5 accent-teal-600"
+              className="mt-0.5 h-5 w-5 accent-brand-600"
             />
             <span>{t(o.label)}</span>
           </label>
@@ -222,7 +222,7 @@ function QuestionInput({ q, draft, setDraft, answers }: { q: Question; draft: Dr
         <legend className="sr-only">{t(q.title)}</legend>
         {q.options!.map((o) => (
           <label key={o.value} className={choiceClass}>
-            <input type="radio" name={`q-${q.id}`} checked={draft === o.value} onChange={() => setDraft(o.value)} className="mt-0.5 h-5 w-5 accent-teal-600" />
+            <input type="radio" name={`q-${q.id}`} checked={draft === o.value} onChange={() => setDraft(o.value)} className="mt-0.5 h-5 w-5 accent-brand-600" />
             <span>{t(o.label)}</span>
           </label>
         ))}
@@ -234,7 +234,7 @@ function QuestionInput({ q, draft, setDraft, answers }: { q: Question; draft: Dr
       <legend className="sr-only">{t(q.title)}</legend>
       {[true, false].map((v) => (
         <label key={String(v)} className={choiceClass}>
-          <input type="radio" name={`q-${q.id}`} checked={draft === v} onChange={() => setDraft(v)} className="mt-0.5 h-5 w-5 accent-teal-600" />
+          <input type="radio" name={`q-${q.id}`} checked={draft === v} onChange={() => setDraft(v)} className="mt-0.5 h-5 w-5 accent-brand-600" />
           <span>{v ? t("gs.disc.yes") : t("gs.disc.no")}</span>
         </label>
       ))}
@@ -256,7 +256,7 @@ function ActivityPicker({ chosen, setChosen, types }: { chosen: string[]; setCho
               type="checkbox"
               checked={chosen.includes(a.key)}
               onChange={(e) => setChosen(e.target.checked ? [...chosen, a.key] : chosen.filter((x) => x !== a.key))}
-              className="mt-0.5 h-5 w-5 accent-teal-600"
+              className="mt-0.5 h-5 w-5 accent-brand-600"
             />
             <ActivityTile sport={a.key} size={32} />
             <span>
@@ -283,7 +283,7 @@ function ActivityPicker({ chosen, setChosen, types }: { chosen: string[]; setCho
         </div>
       )}
       <details open={first.length === 0}>
-        <summary className="min-h-8 cursor-pointer text-sm font-medium text-teal-700">{first.length > 0 ? t("gs.disc.moreActivities") : t("gs.disc.allActivities")}</summary>
+        <summary className="min-h-8 cursor-pointer text-sm font-medium text-brand-700">{first.length > 0 ? t("gs.disc.moreActivities") : t("gs.disc.allActivities")}</summary>
         <ul className="mt-2 space-y-2">{rows(rest)}</ul>
       </details>
     </div>

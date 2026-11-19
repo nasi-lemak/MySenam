@@ -88,7 +88,7 @@ export function GuestInvites() {
   }
 
   if (venues.length === 0) return null;
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <section>
       <h2 className="text-lg font-bold">{t("guests.title")}</h2>
@@ -191,7 +191,7 @@ export function GuestInvites() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                   >
                     {t("guests.add")}
                   </button>
@@ -205,7 +205,7 @@ export function GuestInvites() {
                       setError(null);
                       setErrorAt(null);
                     }}
-                    className="mt-3 rounded-lg border border-teal-300 px-3 py-1.5 font-semibold text-teal-700 hover:bg-teal-50"
+                    className="mt-3 rounded-lg border border-brand-300 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-50"
                   >
                     {t("guests.invite")}
                   </button>

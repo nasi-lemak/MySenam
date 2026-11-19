@@ -69,7 +69,7 @@ export default function GuardianMessaging() {
   if (!children || children.every((c) => c.groups.length === 0)) return null;
   const when = (at: string) => new Intl.DateTimeFormat(t.locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(`${at.replace(" ", "T")}Z`));
   const names = (list: { name: string; declaredRole: string }[]) => list.map((a) => `${a.name} (${t(`pmy.group.declared.${a.declaredRole}` as "pmy.group.declared.other")})`).join(", ");
-  const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-teal-500";
+  const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";
 
   return (
     <section aria-labelledby="pmy-guardian" className="mt-8 space-y-4" data-testid="guardian-messaging">
@@ -91,7 +91,7 @@ export default function GuardianMessaging() {
         </p>
       )}
       {notice && (
-        <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-900">
+        <p role="status" className="rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-900">
           {notice}
         </p>
       )}
@@ -105,7 +105,7 @@ export default function GuardianMessaging() {
               <select
                 value={c.noticeMode}
                 onChange={(e) => void act({ action: "notices", participantId: c.participantId, mode: e.target.value })}
-                className="mt-1 block w-full max-w-sm rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+                className="mt-1 block w-full max-w-sm rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               >
                 <option value="immediate">{t("pmy.notice.immediate")}</option>
                 <option value="digest">{t("pmy.notice.digest", { n: hours })}</option>

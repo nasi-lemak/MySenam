@@ -191,7 +191,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                     disabled={busy || !REVIEW_CHECKS.every((c) => ticked[a.id]?.includes(c.id))}
                     title={t("app.tickFirst")}
                     onClick={() => decide(a, "approve")}
-                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                   >
                     {t("app.approve")}
                   </button>
@@ -273,10 +273,10 @@ function Evidence({ a }: { a: VenueApplication }) {
         )}
         {a.pin && (
           <p className="flex gap-3 text-xs font-semibold">
-            <a href={googleMapsLink(a.pin)} target="_blank" rel="noreferrer" className="text-teal-700 underline">
+            <a href={googleMapsLink(a.pin)} target="_blank" rel="noreferrer" className="text-brand-700 underline">
               {t("app.openMaps")}
             </a>
-            <a href={streetViewLink(a.pin)} target="_blank" rel="noreferrer" className="text-teal-700 underline">
+            <a href={streetViewLink(a.pin)} target="_blank" rel="noreferrer" className="text-brand-700 underline">
               {t("app.streetView")}
             </a>
           </p>
@@ -286,7 +286,7 @@ function Evidence({ a }: { a: VenueApplication }) {
         <div>
           <PinMap pin={a.pin} found={a.found} height={200} />
           <p className="mt-1 text-xs text-slate-500">
-            {t("app.tealPin")}
+            {t("app.bluePin")}
             {a.found && ` ${t("app.greyRing")}`}
           </p>
         </div>

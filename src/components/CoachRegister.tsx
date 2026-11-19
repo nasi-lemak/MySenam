@@ -22,7 +22,7 @@ export default function CoachRegister({ token, lessonId }: { token: string; less
   );
   return (
     <div className="mt-2 w-full">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-md border border-teal-300 px-2.5 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-50">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-md border border-brand-300 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50">
         {t("clsb.c.rollCall")}
       </button>
       {open && (

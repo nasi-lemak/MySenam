@@ -121,7 +121,7 @@ export function WithdrawPeople({
           type="button"
           onClick={() => void open()}
           disabled={busy}
-          className="w-full rounded-lg border border-slate-300 py-2 text-sm font-semibold text-slate-700 hover:border-teal-500 hover:text-teal-700 disabled:opacity-50"
+          className="w-full rounded-lg border border-slate-300 py-2 text-sm font-semibold text-slate-700 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
         >
           {busy ? t("ent.who.loading") : t("ent.who.open")}
         </button>

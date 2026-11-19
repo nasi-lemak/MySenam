@@ -62,7 +62,7 @@ export function PolicyOverridesEditor({ venueId }: { venueId: number }) {
 
   return (
     <div className="mt-3">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("r9.set.hide") : t("r9.set.show")}
       </button>
       {open && on && (
@@ -76,12 +76,12 @@ export function PolicyOverridesEditor({ venueId }: { venueId: number }) {
                 disabled={busy}
                 checked={on.includes(p)}
                 onChange={(e) => void save(e.target.checked ? [...on, p] : on.filter((x) => x !== p))}
-                className="mt-0.5 accent-teal-600"
+                className="mt-0.5 accent-brand-600"
               />
               <span>{t(LABELS[p])}</span>
             </label>
           ))}
-          <p className="text-xs text-slate-400">{t("r9.set.desk")}</p>
+          <p className="text-xs text-slate-500">{t("r9.set.desk")}</p>
           {error && <p className="text-sm font-medium text-red-700">{error}</p>}
           {notice && <p className="text-sm font-medium text-emerald-700">{notice}</p>}
         </div>

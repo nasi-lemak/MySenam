@@ -58,11 +58,11 @@ export function TournamentDetailsEditor({
     }
   }
 
-  const input = "mt-0.5 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "mt-0.5 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const label = "block text-xs font-medium text-slate-600";
   const hint = "mt-1 block font-normal text-slate-500";
   return (
-    <form onSubmit={save} className="space-y-3 rounded-xl border border-teal-200 bg-white p-4 text-sm shadow-sm">
+    <form onSubmit={save} className="space-y-3 rounded-xl border border-brand-200 bg-white p-4 text-sm shadow-sm">
       <h3 className="font-semibold">{t("p8c.tn.editTitle", { name: tn.name })}</h3>
       <label className={label}>
         {t("p8c.tn.name")}
@@ -91,7 +91,7 @@ export function TournamentDetailsEditor({
       <p className={hint}>{t("p8c.tn.feeHint")}</p>
       {error && <p className="font-medium text-red-700">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {t("p8c.tn.save")}
         </button>
         <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2">

@@ -39,7 +39,7 @@ const CALLOUT_LABEL: Record<CalloutKind, StaffPhrase> = {
 const CALLOUT_STYLE: Record<CalloutKind, string> = {
   note: "border-slate-400 bg-slate-50",
   warning: "border-amber-500 bg-amber-50",
-  policy: "border-teal-600 bg-teal-50",
+  policy: "border-brand-600 bg-brand-50",
   scheduled: "border-indigo-500 bg-indigo-50",
 };
 
@@ -174,11 +174,11 @@ export function PlaybookDocument({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="mt-0.5 min-h-9 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-500 focus:outline-none"
+              className="mt-0.5 min-h-9 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
             />
           </label>
           {searching && (
-            <button type="button" onClick={() => setQuery("")} className="min-h-9 rounded-md border border-slate-300 px-3 text-sm hover:border-teal-400">
+            <button type="button" onClick={() => setQuery("")} className="min-h-9 rounded-md border border-slate-300 px-3 text-sm hover:border-brand-400">
               {t("gp.ui.clear")}
             </button>
           )}
@@ -186,7 +186,7 @@ export function PlaybookDocument({
         <button
           type="button"
           onClick={() => setOpen(Object.fromEntries(playbook.sections.map((s) => [s.id, !allOpen])))}
-          className="min-h-9 rounded-md border border-slate-300 px-3 text-sm hover:border-teal-400"
+          className="min-h-9 rounded-md border border-slate-300 px-3 text-sm hover:border-brand-400"
         >
           {allOpen ? t("gp.ui.collapseAll") : t("gp.ui.expandAll")}
         </button>
@@ -223,7 +223,7 @@ export function PlaybookDocument({
                   e.preventDefault();
                   jump(entry.id, `gp-${entry.id}`);
                 }}
-                className="inline-block min-h-6 py-0.5 text-teal-700 underline"
+                className="inline-block min-h-6 py-0.5 text-brand-700 underline"
               >
                 {say(speaker, entry.title)}
               </a>
@@ -237,7 +237,7 @@ export function PlaybookDocument({
                           e.preventDefault();
                           jump(entry.id, item.id);
                         }}
-                        className="inline-block min-h-6 py-0.5 text-teal-700 underline"
+                        className="inline-block min-h-6 py-0.5 text-brand-700 underline"
                       >
                         {say(speaker, item.title)}
                       </a>
@@ -294,7 +294,7 @@ function LinkButton({ link, speaker, onGo }: { link: GuideLink; speaker: Speaker
       type="button"
       onClick={() => onGo(link)}
       data-link-tab={link.tab}
-      className="playbook-link min-h-8 rounded-md bg-teal-600 px-3 text-xs font-medium text-white hover:bg-teal-700 print:hidden"
+      className="playbook-link min-h-8 rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700 print:hidden"
     >
       {sayLink(speaker, link)}
     </button>

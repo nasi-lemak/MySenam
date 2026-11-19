@@ -61,8 +61,8 @@ export default function TeamInvitationPage() {
   }
 
   const back = token ? `/team-invitation?token=${encodeURIComponent(token)}` : "/team-invitation";
-  const link = "block w-full rounded-lg bg-teal-600 py-2.5 text-center font-semibold text-white hover:bg-teal-700";
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const link = "block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">{t("tm.inv.title")}</h1>
@@ -70,7 +70,7 @@ export default function TeamInvitationPage() {
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t("tm.inv.noToken")}</p>
       ) : done ? (
         <div className="space-y-4">
-          <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
             {t("tm.inv.joined", { team: done.name })}
           </p>
           <a href={`/teams/${done.teamId}`} className={link}>
@@ -111,7 +111,7 @@ export default function TeamInvitationPage() {
                 </label>
               </div>
               <p className="text-xs text-slate-500">{t("tm.ui.dobNote")}</p>
-              <button onClick={accept} disabled={busy} className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+              <button onClick={accept} disabled={busy} className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                 {t("tm.inv.accept")}
               </button>
             </>

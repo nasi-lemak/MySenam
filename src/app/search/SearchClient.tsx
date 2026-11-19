@@ -28,7 +28,7 @@ import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@
 // trading hours narrow this further when the search runs.
 const chipClass = (on: boolean) =>
   `rounded-full px-4 py-1.5 text-sm font-medium transition ${
-    on ? "bg-teal-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+    on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
   }`;
 
 const HOURS = Array.from({ length: CLOSE_HOUR - OPEN_HOUR }, (_, i) => OPEN_HOUR + i);
@@ -198,7 +198,7 @@ export default function SearchClient({
     }${nearQuery}`;
 
   const selectClass =
-    "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+    "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="space-y-6">
@@ -219,8 +219,8 @@ export default function SearchClient({
               onClick={() => setDate(d)}
               className={`shrink-0 rounded-lg border px-3 py-1.5 text-sm transition ${
                 d === date
-                  ? "border-teal-600 bg-teal-600 text-white shadow"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-teal-400"
+                  ? "border-brand-600 bg-brand-600 text-white shadow"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-brand-400"
               }`}
             >
               {d === today ? t("search.today") : dateLabel(t, d)}
@@ -234,7 +234,7 @@ export default function SearchClient({
               max={lastDay}
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
-              className={`rounded-lg border px-2 py-1 text-sm ${dates.includes(date) ? "border-slate-200" : "border-teal-600 ring-1 ring-teal-600"}`}
+              className={`rounded-lg border px-2 py-1 text-sm ${dates.includes(date) ? "border-slate-200" : "border-brand-600 ring-1 ring-brand-600"}`}
             />
           </label>
         </div>
@@ -324,7 +324,7 @@ export default function SearchClient({
           type="button"
           aria-expanded={moreOpen}
           onClick={() => setMoreOpen(!moreOpen)}
-          className="text-sm font-medium text-teal-700 underline sm:hidden"
+          className="text-sm font-medium text-brand-700 underline sm:hidden"
         >
           {moreOpen
             ? t("search.fewerFilters")
@@ -346,7 +346,7 @@ export default function SearchClient({
                 type="button"
                 aria-pressed={on}
                 onClick={() => setHas(on ? has.filter((x) => x !== f) : [...has, f])}
-                className={`rounded-full border px-3 py-1 ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-500"}`}
+                className={`rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
               >
                 {FILTER_ICONS[f]} {t(`fac.${f}`)}
               </button>
@@ -367,7 +367,7 @@ export default function SearchClient({
           {t("search.working")}
         </div>
       ) : needsArea ? (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 p-6 text-center text-teal-800">
+        <div className="rounded-xl border border-brand-200 bg-brand-50 p-6 text-center text-brand-800">
           {near ? t("near.tooMany") : t("search.needsArea")}
         </div>
       ) : results && results.length > 0 && sort !== "soonest" ? (
@@ -396,11 +396,11 @@ export default function SearchClient({
                   return (
                     <li
                       key={g.key}
-                      className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-400"
+                      className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400"
                     >
-                      <div className="w-32 shrink-0 font-semibold text-teal-700">
+                      <div className="w-32 shrink-0 font-semibold text-brand-700">
                         {formatMinute(g.startMin, t.locale)}
-                        <div className="text-xs font-normal text-slate-400">
+                        <div className="text-xs font-normal text-slate-500">
                           {t("search.to", { time: formatMinute(g.endMin, t.locale) })}
                         </div>
                       </div>
@@ -434,7 +434,7 @@ export default function SearchClient({
                           {cheapest.laneOnArrival ? t("bowl.anyLane") : cheapest.court.heading ? `${cheapest.court.heading} · ${cheapest.court.name}` : cheapest.court.name}
                           {cheapest.needs && <NeedsLabel t={t} needs={cheapest.needs} lines={cheapest.eligibility} people={people} />}
                           {others > 0 && (
-                            <span className="text-slate-400">
+                            <span className="text-slate-500">
                               {" "}
                               {t.plural("search.moreCourts", others)}
                             </span>
@@ -446,17 +446,17 @@ export default function SearchClient({
                       <div className="text-right">
                         <div className="font-bold">{money(cheapest.totalPrice)}</div>
                         {cheapest.games ? (
-                          <div className="text-xs text-slate-400">{t(cheapest.court.perPlayer ? "bowl.perPlayerGame" : "bowl.perGame")}</div>
+                          <div className="text-xs text-slate-500">{t(cheapest.court.perPlayer ? "bowl.perPlayerGame" : "bowl.perGame")}</div>
                         ) : (
-                          cheapest.court.perPlayer && <div className="text-xs text-slate-400">{t("search.perPlayer")}</div>
+                          cheapest.court.perPlayer && <div className="text-xs text-slate-500">{t("search.perPlayer")}</div>
                         )}
                         {others > 0 && cheapest.pricesVary && (
-                          <div className="text-xs text-slate-400">{t("search.fromPrice")}</div>
+                          <div className="text-xs text-slate-500">{t("search.fromPrice")}</div>
                         )}
                       </div>
                       <Link
                         href={bookHref(cheapest)}
-                        className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                        className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                       >
                         {t("search.book")}
                       </Link>
@@ -488,7 +488,7 @@ function SortBar({ t, sort, onSort, near }: { t: T; sort: SearchSort; onSort: (s
           type="button"
           aria-pressed={sort === o}
           onClick={() => onSort(o)}
-          className={`rounded-full border px-3 py-1 ${sort === o ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-500"}`}
+          className={`rounded-full border px-3 py-1 ${sort === o ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
         >
           {t(`search.sort.${o}`)}
         </button>
@@ -543,19 +543,19 @@ function KindGroups({
                   {k.free ? (
                     <Link
                       href={href(result, k.courtId, g.heading)}
-                      className="inline-block rounded-lg border border-teal-200 bg-teal-50 px-2 py-0.5 text-teal-800 hover:border-teal-500"
+                      className="inline-block rounded-lg border border-brand-200 bg-brand-50 px-2 py-0.5 text-brand-800 hover:border-brand-500"
                     >
                       {words}
                     </Link>
                   ) : (
-                    <span className="inline-block rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-400">{words}</span>
+                    <span className="inline-block rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-500">{words}</span>
                   )}
                   {k.needs && <NeedsLabel t={t} needs={k.needs} lines={k.eligibility} people={people} />}
                 </li>
               );
             })}
           </ul>
-          <Link href={href(result, null, g.heading)} className="text-xs font-medium text-teal-700 underline">
+          <Link href={href(result, null, g.heading)} className="text-xs font-medium text-brand-700 underline">
             {t("grp.seeAll", { heading: g.heading })}
           </Link>
         </div>
@@ -628,7 +628,7 @@ function VenueResults({
                   <KindGroups t={t} result={first} href={kindHref} withTime people={people} />
                 </div>
                 <div className="text-right text-sm">
-                  <span className="text-slate-400">{t("search.fromPrice")}</span> <span className="font-bold">{money(from)}</span>
+                  <span className="text-slate-500">{t("search.fromPrice")}</span> <span className="font-bold">{money(from)}</span>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -636,10 +636,10 @@ function VenueResults({
                   <Link
                     key={r.startMin}
                     href={bookHref(r)}
-                    className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-sm font-medium text-teal-800 hover:border-teal-500"
+                    className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-sm font-medium text-brand-800 hover:border-brand-500"
                   >
                     {formatMinute(r.startMin, t.locale)}{" "}
-                    <span className="font-normal text-teal-700">
+                    <span className="font-normal text-brand-700">
                       · {money(r.totalPrice)}
                       {r.court.perPlayer && ` ${t("search.perPlayer")}`}
                     </span>
@@ -702,7 +702,7 @@ function ActivityChooser({
           }}
           placeholder={t("search.findHint")}
           // Under its label at every width: beside it, the two ran into each other.
-          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-500 focus:outline-none sm:max-w-sm"
+          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none sm:max-w-sm"
         />
       </label>
       {query.trim() !== "" &&
@@ -720,14 +720,14 @@ function ActivityChooser({
       {(query.trim() ? asClasses : classes).length > 0 && (
         <p className="text-sm text-slate-600">
           {t("search.asClasses", { what: (query.trim() ? asClasses : classes).map((k) => sportLabel(t, k)).join(", ") })}{" "}
-          <Link href="/classes" className="font-medium text-teal-700 underline">
+          <Link href="/classes" className="font-medium text-brand-700 underline">
             {t("search.seeClasses")}
           </Link>
         </p>
       )}
       {groups.map(({ cat, keys }) => (
         <div key={cat} className="flex flex-wrap items-center gap-2" role="group" aria-label={t(`activity.cat.${cat}`)}>
-          {groups.length > 1 && <span className="w-full text-xs font-medium uppercase tracking-wide text-slate-400">{t(`activity.cat.${cat}`)}</span>}
+          {groups.length > 1 && <span className="w-full text-xs font-medium uppercase tracking-wide text-slate-500">{t(`activity.cat.${cat}`)}</span>}
           {keys.map((k) => (
             <button key={k} type="button" aria-pressed={k === sport} onClick={() => pick(k)} className={chipClass(k === sport)}>
               <ActivityGlyph sport={k} /> {sportLabel(t, k)}

@@ -21,7 +21,7 @@ import { DocumentPurposeField, EMPTY_RETENTION, RetentionFields, retentionBody, 
  * activity only a manager or front desk delegated for it; ADR 0020).
  */
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
 interface CoachChoice {
   id: number;
@@ -197,7 +197,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
                   setForm(formOf(r));
                   setKept(retentionFormOf(r));
                 }}
-                className="text-xs font-medium text-teal-700 hover:underline"
+                className="text-xs font-medium text-brand-700 hover:underline"
               >
                 {t("c.edit")}
               </button>
@@ -278,7 +278,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
         <label className={label}>
           {t("apr.set.documentLabel")}
           <input value={form.documentLabel} onChange={(e) => setForm({ ...form, documentLabel: e.target.value })} className={`mt-1 ${input}`} />
-          <span className="mt-0.5 font-normal text-slate-400">{t("apr.set.noIdentity")}</span>
+          <span className="mt-0.5 font-normal text-slate-500">{t("apr.set.noIdentity")}</span>
         </label>
         {form.documentLabel.trim() !== "" && <DocumentPurposeField value={kept} onChange={setKept} />}
         <label className={label}>
@@ -288,12 +288,12 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
         <label className={label}>
           {t("apr.set.inPerson")}
           <input value={form.inPerson} onChange={(e) => setForm({ ...form, inPerson: e.target.value })} className={`mt-1 ${input}`} />
-          <span className="mt-0.5 font-normal text-slate-400">{t("apr.set.inPersonHint")}</span>
+          <span className="mt-0.5 font-normal text-slate-500">{t("apr.set.inPersonHint")}</span>
         </label>
         <label className={label}>
           {t("apr.set.questions")}
           <textarea rows={3} value={form.questions} onChange={(e) => setForm({ ...form, questions: e.target.value })} className={`mt-1 ${input}`} />
-          <span className="mt-0.5 font-normal text-slate-400">{t("apr.set.questionsHint")}</span>
+          <span className="mt-0.5 font-normal text-slate-500">{t("apr.set.questionsHint")}</span>
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.waiver} onChange={(e) => setForm({ ...form, waiver: e.target.checked })} />
@@ -303,7 +303,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
           <input type="checkbox" checked={form.guardianCheck} onChange={(e) => setForm({ ...form, guardianCheck: e.target.checked })} className="mt-1" />
           <span>
             {t("apr.child.guardianCheck")}
-            <span className="block text-xs text-slate-400">{t("apr.child.guardianCheckHint")}</span>
+            <span className="block text-xs text-slate-500">{t("apr.child.guardianCheckHint")}</span>
           </span>
         </label>
         {coaches.length > 0 && (
@@ -323,7 +323,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
                   {c.account ? (
                     <span className="text-xs text-slate-500">
                       {t("apr.set.account", { email: c.account })}{" "}
-                      <button type="button" onClick={() => void linkAccount(c.id, null)} className="text-teal-700 hover:underline">
+                      <button type="button" onClick={() => void linkAccount(c.id, null)} className="text-brand-700 hover:underline">
                         {t("apr.set.unlink")}
                       </button>
                     </span>
@@ -337,7 +337,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
                         onChange={(e) => setEmails({ ...emails, [c.id]: e.target.value })}
                         className={`w-48 ${input}`}
                       />
-                      <button type="button" disabled={!(emails[c.id] ?? "").trim()} onClick={() => void linkAccount(c.id, emails[c.id] ?? null)} className="text-teal-700 hover:underline disabled:opacity-50">
+                      <button type="button" disabled={!(emails[c.id] ?? "").trim()} onClick={() => void linkAccount(c.id, emails[c.id] ?? null)} className="text-brand-700 hover:underline disabled:opacity-50">
                         {t("apr.set.link")}
                       </button>
                     </span>
@@ -345,7 +345,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
                 </li>
               ))}
             </ul>
-            <p className="mt-0.5 text-xs text-slate-400">{t("apr.set.coachesHint")}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{t("apr.set.coachesHint")}</p>
           </fieldset>
         )}
         <RetentionFields value={kept} onChange={setKept} />
@@ -354,7 +354,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
           {t("apr.set.takingApplications")}
         </label>
         <div className="flex items-center gap-3">
-          <button type="submit" className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+          <button type="submit" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
             {t("c.save")}
           </button>
           {saved && <span className="text-sm text-emerald-700">{t("apr.set.saved")}</span>}
@@ -493,7 +493,7 @@ export function SupervisedAttendance({ venueId }: { venueId: number }) {
           {t("apr.sup.note")}
           <input value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1 ${input}`} />
         </label>
-        <button type="button" disabled={!code.trim() || !note.trim()} onClick={() => void send(true)} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+        <button type="button" disabled={!code.trim() || !note.trim()} onClick={() => void send(true)} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
           {t("apr.sup.on")}
         </button>
         <button type="button" disabled={!code.trim()} onClick={() => void send(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs disabled:opacity-50">

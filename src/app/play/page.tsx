@@ -43,12 +43,12 @@ export default async function PlayPage() {
           <Link
             key={c.href}
             href={c.href}
-            className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-500 hover:shadow-md"
+            className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md"
           >
             <GlyphTile name={c.glyph} tone="racket" size={44} />
             <div className="mt-2 text-lg font-semibold">{c.title}</div>
             <p className="mt-1 flex-1 text-sm text-slate-600">{c.body}</p>
-            <div className="mt-3 text-sm font-semibold text-teal-700">{c.count} →</div>
+            <div className="mt-3 text-sm font-semibold text-brand-700">{c.count} →</div>
           </Link>
         ))}
       </div>

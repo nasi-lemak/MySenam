@@ -14,7 +14,7 @@ import type { ScreenLine } from "@/lib/guide/public/present";
 const MARK: Record<ScreenLine["tone"], string> = { plain: "", ok: "✓", wait: "…", stop: "✕" };
 const TONE: Record<ScreenLine["tone"], string> = {
   plain: "border-slate-200 bg-white text-slate-700",
-  ok: "border-teal-200 bg-teal-50 text-teal-900",
+  ok: "border-brand-200 bg-brand-50 text-brand-900",
   wait: "border-amber-200 bg-amber-50 text-amber-900",
   stop: "border-slate-300 bg-slate-100 text-slate-700",
 };
@@ -32,7 +32,7 @@ export default function IllustrativeScreen({ title, lines, note, label }: { titl
             return (
               <li key={i}>
                 {/* A picture of a button, not a control: it does nothing and is not in the tab order. */}
-                <span className="inline-flex min-h-9 items-center rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white" role="img" aria-label={line.text}>
+                <span className="inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white" role="img" aria-label={line.text}>
                   <span aria-hidden>{line.text}</span>
                 </span>
               </li>

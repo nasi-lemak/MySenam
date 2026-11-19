@@ -49,7 +49,7 @@ export default function PlayerInvitationPage() {
   }
 
   const back = token ? `/player-invitation?token=${encodeURIComponent(token)}` : "/player-invitation";
-  const link = "block w-full rounded-lg bg-teal-600 py-2.5 text-center font-semibold text-white hover:bg-teal-700";
+  const link = "block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700";
   return (
     <div className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">{t("gi7.title")}</h1>
@@ -57,7 +57,7 @@ export default function PlayerInvitationPage() {
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t("gi7.noToken")}</p>
       ) : done ? (
         <div className="space-y-4">
-          <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
             {done.kind === "group"
               ? t("gi7.groupJoined", { g: done.name })
               : done.status === "requested"
@@ -76,7 +76,7 @@ export default function PlayerInvitationPage() {
           <button
             onClick={accept}
             disabled={busy}
-            className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("gi7.accepting") : t("gi7.accept")}
           </button>
@@ -94,7 +94,7 @@ export default function PlayerInvitationPage() {
           </a>
           <a
             href={`/login?mode=register&next=${encodeURIComponent(back)}`}
-            className="block w-full rounded-lg border border-teal-300 py-2.5 text-center font-semibold text-teal-700 hover:bg-teal-50"
+            className="block w-full rounded-lg border border-brand-300 py-2.5 text-center font-semibold text-brand-700 hover:bg-brand-50"
           >
             {t("gi6.register")}
           </a>

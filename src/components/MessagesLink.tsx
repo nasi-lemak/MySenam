@@ -11,7 +11,7 @@ import { useT } from "./Language";
 export function MessagesLink({ kind, id, what }: { kind: string; id: number; what: "game" | "team" | "group" | "match" }) {
   const t = useT();
   return (
-    <Link href={`/messages?open=${kind}:${id}`} className="inline-flex min-h-8 items-center rounded-md border border-slate-200 px-2 py-0.5 text-xs font-semibold text-teal-700 hover:border-teal-400">
+    <Link href={`/messages?open=${kind}:${id}`} className="inline-flex min-h-8 items-center rounded-md border border-slate-200 px-2 py-0.5 text-xs font-semibold text-brand-700 hover:border-brand-400">
       {t("pmsg.open", { what: t(`pmsg.what.${what}`) })}
     </Link>
   );

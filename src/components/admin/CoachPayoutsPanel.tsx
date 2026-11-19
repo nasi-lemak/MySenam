@@ -27,7 +27,7 @@ export function CoachPayoutsPanel({ venueId, from, to }: { venueId: number; from
     <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">{t("cpay.title")}</h3>
-        <a href={`/api/admin/coach-payouts?venueId=${venueId}&from=${from}&to=${to}&format=csv`} className="font-medium text-teal-700 underline">
+        <a href={`/api/admin/coach-payouts?venueId=${venueId}&from=${from}&to=${to}&format=csv`} className="font-medium text-brand-700 underline">
           {t("cpay.csv")}
         </a>
       </div>
@@ -56,7 +56,7 @@ export function CoachPayoutsPanel({ venueId, from, to }: { venueId: number; from
                 {/* That coach's own lessons only: the file to hand to them, naming no other coach's students. */}
                 <a
                   href={`/api/admin/coach-payouts?venueId=${venueId}&from=${from}&to=${to}&format=csv&coachId=${p.coachId}`}
-                  className="text-xs font-normal text-teal-700 underline"
+                  className="text-xs font-normal text-brand-700 underline"
                 >
                   {t("gv.cpay.csvOne")}
                 </a>

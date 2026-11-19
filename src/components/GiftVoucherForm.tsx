@@ -35,7 +35,7 @@ export default function GiftVoucherForm({ venueId, venueName, min, max }: { venu
     }
   }
 
-  const input = "mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const label = "block text-sm font-medium text-slate-700";
   return (
     <form onSubmit={pay} className="mt-4 space-y-3">
@@ -67,7 +67,7 @@ export default function GiftVoucherForm({ venueId, venueName, min, max }: { venu
       {error && <p className="text-sm font-medium text-red-700">{error}</p>}
       <button
         disabled={busy || !(amount >= min && amount <= max)}
-        className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+        className="w-full rounded-lg bg-accent py-2.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
       >
         {t("gift.pay", { amount: amount >= min ? money(amount) : "" })}
       </button>

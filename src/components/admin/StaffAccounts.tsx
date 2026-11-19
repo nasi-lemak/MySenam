@@ -80,14 +80,14 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
     }
   }
 
-  const inputClass = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const inputClass = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const placeOf = (a: { venueId: number | null; businessId: number | null; businessName?: string | null }) =>
     a.businessId !== null ? (
       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{t("vn.managerOf", { business: a.businessName ?? admin.businessName ?? "" })}</span>
     ) : a.venueId === null ? (
       <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700">{t("vn.platformOwner")}</span>
     ) : (
-      <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700">
+      <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
         {venues.find((v) => v.id === a.venueId)?.name ?? t("vn.venueN", { id: a.venueId })}
       </span>
     );
@@ -162,7 +162,7 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                                 () => setEditing(null)
                               )
                             }
-                            className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                            className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700"
                           >
                             {t("c.save")}
                           </button>
@@ -332,7 +332,7 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
             className={inputClass}
           />
         )}
-        <button type="submit" className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+        <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           {t("vn.addStaff")}
         </button>
       </form>

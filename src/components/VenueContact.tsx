@@ -27,7 +27,7 @@ export default function VenueContact({
     <p className={className} data-testid="venue-contact">
       <span aria-hidden="true">📞 </span>
       {t("q8b.contact.call", { venue })}{" "}
-      <a href={`tel:${dial}`} className="font-semibold text-teal-700 underline">
+      <a href={`tel:${dial}`} className="font-semibold text-brand-700 underline">
         {contact.phone}
       </a>
       {contact.whatsapp && (
@@ -37,7 +37,7 @@ export default function VenueContact({
             href={`https://wa.me/${contact.whatsapp}${code ? `?text=${encodeURIComponent(t("q8b.contact.prefill", { code }))}` : ""}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-teal-700 underline"
+            className="font-semibold text-brand-700 underline"
           >
             {t("q8b.contact.whatsapp")}
           </a>

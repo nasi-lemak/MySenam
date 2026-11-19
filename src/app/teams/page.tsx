@@ -46,7 +46,7 @@ export default function TeamsPage() {
     window.location.href = `/teams/${data.team.id}`;
   }
 
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="max-w-3xl space-y-6">
       <div>
@@ -60,7 +60,7 @@ export default function TeamsPage() {
       )}
       {!signedIn ? (
         <p className="text-sm text-slate-600">
-          <Link href="/login?next=/teams" className="text-teal-700 underline">
+          <Link href="/login?next=/teams" className="text-brand-700 underline">
             {t("tm.ui.signIn")}
           </Link>
         </p>
@@ -109,12 +109,12 @@ export default function TeamsPage() {
             <input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} />
             {t("tm.ui.publish")}
           </label>
-          <button className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-700">{t("tm.ui.create")}</button>
+          <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("tm.ui.create")}</button>
           <p className="w-full text-xs text-slate-500">{t("tm.ui.publishNote")}</p>
         </form>
       )}
       <p className="text-sm text-slate-600">
-        <Link href="/team-leagues" className="text-teal-700 underline">
+        <Link href="/team-leagues" className="text-brand-700 underline">
           {t("tml.title")}
         </Link>
       </p>

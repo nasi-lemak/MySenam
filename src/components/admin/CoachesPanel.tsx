@@ -132,7 +132,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
   }
 
   const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";
-  const toggle = (on: boolean) => `rounded-md border px-2 py-1 text-xs font-medium ${on ? "border-teal-600 bg-teal-50 text-teal-800" : "border-slate-300 text-slate-600"}`;
+  const toggle = (on: boolean) => `rounded-md border px-2 py-1 text-xs font-medium ${on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-300 text-slate-600"}`;
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
       <h3 className="font-semibold">{t("coach.title")}</h3>
@@ -179,7 +179,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                     onChange={(e) => setEmails({ ...emails, [c.id]: e.target.value })}
                     className={`w-52 ${input}`}
                   />
-                  <button type="button" className="font-medium text-teal-700 underline" onClick={() => void contact(c.id, { action: "email", email: emails[c.id] ?? contacts[c.id]?.email ?? "" })}>
+                  <button type="button" className="font-medium text-brand-700 underline" onClick={() => void contact(c.id, { action: "email", email: emails[c.id] ?? contacts[c.id]?.email ?? "" })}>
                     {t("coach.saveEmail")}
                   </button>
                   {/* The language their emails, page and calendar are in; they can choose it at their link too. */}
@@ -197,7 +197,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                       <span className="text-slate-500">{t("coach.linkUntil", { date: clock.day(contacts[c.id]!.linkUntil!, venue.id) })}</span>
                       <button
                         type="button"
-                        className="font-medium text-teal-700 underline"
+                        className="font-medium text-brand-700 underline"
                         onClick={() => {
                           if (confirm(t("coach.newLinkConfirm", { name: c.name }))) void contact(c.id, { action: "link", on: true });
                         }}
@@ -215,7 +215,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="font-medium text-teal-700 underline" onClick={() => void contact(c.id, { action: "link", on: true })}>
+                    <button type="button" className="font-medium text-brand-700 underline" onClick={() => void contact(c.id, { action: "link", on: true })}>
                       {t("coach.makeLink")}
                     </button>
                   )}
@@ -225,17 +225,17 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                 <span className="mt-1 block rounded-md bg-amber-50 p-2 text-xs text-amber-900">
                   {t("coach.shownOnce")}
                   <input readOnly aria-label={t("coach.copyLink")} value={fresh[c.id].pageUrl} className={`mt-1 block w-full ${input}`} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="mr-3 font-medium text-teal-700 underline" onClick={() => void navigator.clipboard?.writeText(fresh[c.id].pageUrl)}>
+                  <button type="button" className="mr-3 font-medium text-brand-700 underline" onClick={() => void navigator.clipboard?.writeText(fresh[c.id].pageUrl)}>
                     {t("coach.copyLink")}
                   </button>
-                  <button type="button" className="font-medium text-teal-700 underline" onClick={() => void navigator.clipboard?.writeText(fresh[c.id].calendarUrl)}>
+                  <button type="button" className="font-medium text-brand-700 underline" onClick={() => void navigator.clipboard?.writeText(fresh[c.id].calendarUrl)}>
                     {t("coach.copyCalendar")}
                   </button>
                 </span>
               )}
             </span>
             <span className="flex gap-3 text-xs font-medium">
-              <button onClick={() => edit(c)} className="text-teal-700 underline">
+              <button onClick={() => edit(c)} className="text-brand-700 underline">
                 {c.active ? t("c.change") : t("coach.bringBack")}
               </button>
               {c.active && (
@@ -274,7 +274,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
             <ClockField label={t("c.until")} value={draft.until} after={draft.from} onChange={(m) => setDraft({ ...draft, until: m })} className={input} />
           </div>
           <div className="flex gap-2">
-            <button onClick={save} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white">
+            <button onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
               {t("coach.save")}
             </button>
             <button onClick={() => setDraft(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">
@@ -284,7 +284,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
           {error && <p className="text-xs font-medium text-red-700">{error}</p>}
         </div>
       ) : (
-        <button onClick={() => setDraft(blank(sports))} className="mt-2 rounded-md border border-teal-300 px-3 py-1.5 text-xs font-semibold text-teal-700">
+        <button onClick={() => setDraft(blank(sports))} className="mt-2 rounded-md border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700">
           {t("coach.add")}
         </button>
       )}

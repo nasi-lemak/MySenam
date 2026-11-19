@@ -58,9 +58,32 @@ corner a quarter of its side). Its tone is a design token in
 | `neutral` | `--color-tile-neutral` | `--color-tile-neutral-ink` | Schools and companies, mixed venues, anything unknown |
 
 Tailwind makes them `bg-tile-<tone>` and `text-tile-<tone>-ink`. Every ink is
-at least 4.5:1 on its ground (the tests compute it). A business type's tone is
+over 6:1 on its ground (`tests/brand-tokens.test.ts` computes it). A business type's tone is
 `BUSINESS_TONES`; an activity's is its category. Colour is never the only
 signal: the name is always shown beside the tile.
+
+## Brand colours
+
+The rest of the interface draws from the same file, `src/app/globals.css`
+([ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)).
+Use these names, never a hex value or another palette's brand colour; the few
+places CSS cannot reach (manifest, app icon, QR code, map pin) import
+`BRAND` from `src/lib/brand-colours.ts`.
+
+| Use | Classes | Rule |
+| --- | ------- | ---- |
+| Buttons, links, selected chips | `bg-primary` / `bg-brand-600`, `hover:bg-primary-hover`, `text-brand-700` | White text on them |
+| *Book*, *Pay*, *Confirm*, the time picked | `bg-accent text-on-accent hover:bg-accent-hover` | At most one per screen; never text, never a status |
+| The sky field (home page search) | `bg-field text-on-field`, `sm:bg-court-lines` | Ink on it, never white; court lines never behind text |
+| Text | `text-fg` (`slate-900`), `text-fg-muted` (`slate-600`), `text-fg-subtle` (`slate-500`) | Nothing fainter than `slate-500` for text |
+| Status | `StatusPill` (`src/components/StatusPill.tsx`) with `success`, `warning`, `danger`, `info`, `neutral` | An icon and a word, never colour alone |
+| A taken time, a block | `bg-hatch` | Pattern as well as colour |
+| Focus | `ring-focus` / `brand-500` | 3:1 against white |
+
+The type is Plus Jakarta Sans, served from `src/app/fonts/` with its licence.
+`tests/brand-tokens.test.ts` checks every pair above meets its contrast and
+that no source file brings back the old teal, `text-slate-400` or a colour
+of its own.
 
 ## Accessibility
 

@@ -24,7 +24,7 @@ export default async function LaddersPage({ searchParams }: { searchParams: Prom
   const list = await publicLadders({ sport, venueIds: storefront?.venueIds });
   const offered = [...new Set((await publicLadders({ venueIds: storefront?.venueIds })).map((x) => x.sport))];
   const chip = (on: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"}`;
+    `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`;
 
   return (
     <div className="space-y-6">
@@ -49,7 +49,7 @@ export default async function LaddersPage({ searchParams }: { searchParams: Prom
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {list.map((x) => (
-            <Link key={x.id} href={`/ladders/${x.id}`} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-500 hover:shadow-md">
+            <Link key={x.id} href={`/ladders/${x.id}`} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md">
               <div className="text-lg font-semibold">
                 <ActivityGlyph sport={x.sport} /> {x.name}
               </div>

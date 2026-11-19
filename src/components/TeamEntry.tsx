@@ -41,7 +41,7 @@ export function TeamEntry({ t, sport, roster, act }: { t: T; sport: string; rost
   }, [teamId]);
 
   if (teams.length === 0) return null;
-  const input = "mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <form
       className="mb-3 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
@@ -76,8 +76,8 @@ export function TeamEntry({ t, sport, roster, act }: { t: T; sport: string; rost
       </fieldset>
       <p className="text-xs text-slate-500">{t("tm.ui.pickNote")}</p>
       <div className="flex items-center gap-3">
-        <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("tour.enter")}</button>
-        <Link href={`/teams/${teamId}`} className="text-sm text-teal-700 underline">
+        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("tour.enter")}</button>
+        <Link href={`/teams/${teamId}`} className="text-sm text-brand-700 underline">
           {t("tm.ui.openTeam")}
         </Link>
       </div>

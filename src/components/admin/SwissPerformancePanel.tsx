@@ -24,7 +24,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
   const [reason, setReason] = useState<Record<number, string>>({});
   const [preview, setPreview] = useState<RegroupPreview | null>(null);
   if (!s) return null;
-  const button = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-teal-500 disabled:opacity-40";
+  const button = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-brand-500 disabled:opacity-40";
   const name = (id: number | null) => (id === null ? "" : (names.get(id) ?? "?"));
   const latest = s.rounds[s.rounds.length - 1];
   const blockedWhy = s.blocked?.startsWith("NO_TIME") ? t("sw3.pf.noTime") : null;
@@ -87,7 +87,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
               </button>
             </div>
             {preview && preview.round === r.round && (
-              <div className="mt-2 rounded border border-teal-200 bg-teal-50 p-2 text-xs" aria-live="polite">
+              <div className="mt-2 rounded border border-brand-200 bg-brand-50 p-2 text-xs" aria-live="polite">
                 <ul className="list-disc pl-4">
                   {preview.moves.map((m) => (
                     <li key={m.entryId}>{t("sw3.pf.review.move", { name: name(m.entryId), from: m.from, to: m.to })}</li>
@@ -134,7 +134,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
           </thead>
           <tbody>
             {s.standings.map((l) => (
-              <tr key={l.entryId} className={`align-top ${l.out ? "text-slate-400" : ""}`}>
+              <tr key={l.entryId} className={`align-top ${l.out ? "text-slate-500" : ""}`}>
                 <td className="py-0.5">{l.rank ?? "–"}</td>
                 <td>
                   {name(l.entryId)}

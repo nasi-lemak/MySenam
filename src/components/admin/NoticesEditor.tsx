@@ -25,12 +25,12 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
   useEffect(() => {
     if (open && notices === null) void load();
   }, [open, notices, load]);
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
       {venueId !== "site" && (
-        <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+        <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
           {open ? t("ntc.close") : notices?.length ? t("ntc.count", { n: notices.length }) : t("ntc.toggle")}
         </button>
       )}
@@ -95,7 +95,7 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
               {t("c.until")}
               <input type="date" value={f.endsOn} min={f.startsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} className={input} />
             </label>
-            <button className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">{t("ntc.putUp")}</button>
+            <button className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">{t("ntc.putUp")}</button>
           </form>
         </div>
         </ManagerOnly>

@@ -23,7 +23,7 @@ const toggle = <T,>(list: T[], item: T): T[] => (list.includes(item) ? list.filt
  * and to record that review.
  */
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
 
 type Periods = Pick<RetentionPolicy, "documentDays" | "reviewDays" | "recordDays" | "quarantineDays">;
@@ -220,7 +220,7 @@ export default function DocumentPolicy() {
                       type="button"
                       disabled={busy || (reasons[d.id] ?? "").trim().length < 5}
                       onClick={() => retry(d.id)}
-                      className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 disabled:opacity-50"
+                      className="rounded-lg border border-brand-600 px-3 py-1.5 text-xs font-semibold text-brand-700 disabled:opacity-50"
                     >
                       {t("apr.scan2.retry")}
                     </button>
@@ -296,7 +296,7 @@ export default function DocumentPolicy() {
               type="button"
               disabled={busy}
               onClick={() => send({ action: "set", ...Object.fromEntries(FIELDS.map((f) => [f.key, Number(form[f.key])])) }, t("apr.retx.saved"))}
-              className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {t("apr.retx.save")}
             </button>
@@ -357,7 +357,7 @@ export default function DocumentPolicy() {
                 type="button"
                 disabled={busy}
                 onClick={() => send({ action: "review", ...review }, t("apr.retx.recorded"))}
-                className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 disabled:opacity-50"
+                className="rounded-lg border border-brand-600 px-3 py-1.5 text-xs font-semibold text-brand-700 disabled:opacity-50"
               >
                 {t("apr.retx.record")}
               </button>

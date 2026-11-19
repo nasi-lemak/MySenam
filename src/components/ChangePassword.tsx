@@ -52,7 +52,7 @@ export function ChangePassword({ endpoint }: { endpoint: string }) {
     }
   }
 
-  const inputClass = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none";
+  const inputClass = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none";
 
   if (!open)
     return (
@@ -62,11 +62,11 @@ export function ChangePassword({ endpoint }: { endpoint: string }) {
             setOpen(true);
             setDone(false);
           }}
-          className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-teal-700"
+          className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-brand-700"
         >
           {t("reset.change")}
         </button>
-        {done && <p role="status" className="px-2 text-sm text-teal-700">{t("reset.changed")}</p>}
+        {done && <p role="status" className="px-2 text-sm text-brand-700">{t("reset.changed")}</p>}
       </div>
     );
 
@@ -96,7 +96,7 @@ export function ChangePassword({ endpoint }: { endpoint: string }) {
         />
       </label>
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={busy || has === null} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+        <button type="submit" disabled={busy || has === null} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {busy ? t("auth.working") : has === false ? t("reset.set") : t("reset.change")}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="text-sm text-slate-500 underline">

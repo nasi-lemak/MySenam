@@ -339,7 +339,7 @@ export function ApprovalReview({
                   {r.questions.map((q) => (
                     <div key={q.id} className="mb-1">
                       <dt className="text-slate-500">{q.text}</dt>
-                      <dd>{r.answers[q.id] ?? <span className="italic text-slate-400">{say("apr.r.noAnswer")}</span>}</dd>
+                      <dd>{r.answers[q.id] ?? <span className="italic text-slate-500">{say("apr.r.noAnswer")}</span>}</dd>
                     </div>
                   ))}
                 </dl>
@@ -357,7 +357,7 @@ export function ApprovalReview({
                         name: r.forPerson.name,
                       })}
                       {r.forPerson.birthYear ? ` · ${say("apr.child.bornYear", { year: r.forPerson.birthYear })}` : ""}{" "}
-                      <span className="font-normal text-slate-400">({say("apr.child.declaredNote")})</span>
+                      <span className="font-normal text-slate-500">({say("apr.child.declaredNote")})</span>
                     </li>
                     {r.authorityDeclaredAt && <li>{say("apr.child.authorityDeclared", { date: when(r.authorityDeclaredAt, locale) })}</li>}
                     {r.authorityReviewedAt ? (
@@ -369,7 +369,7 @@ export function ApprovalReview({
                 ) : (
                   <li>
                     {r.declaredAdult ? say("apr.r.adult") : say("apr.r.minor", { name: r.guardianName ?? "", date: r.guardianDeclaredAt ? when(r.guardianDeclaredAt, locale) : "" })}{" "}
-                    <span className="text-slate-400">({say("apr.r.declaredNote")})</span>
+                    <span className="text-slate-500">({say("apr.r.declaredNote")})</span>
                   </li>
                 )}
                 {r.certReference && <li>📜 {say("apr.r.cert", { reference: r.certReference, date: r.certExpiresOn ?? "" })}</li>}
@@ -402,7 +402,7 @@ export function ApprovalReview({
               {live && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {mayApprove && (
-                    <button type="button" disabled={busy === r.id} onClick={() => act(r, "approve")} className="rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">
+                    <button type="button" disabled={busy === r.id} onClick={() => act(r, "approve")} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">
                       {say(approveKey)}
                     </button>
                   )}

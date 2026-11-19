@@ -19,6 +19,7 @@ are added here as PROPOSED until the owner decides.
 
 | Idea | Status | Why, and what it needs |
 | ---- | ------ | ---------------------- |
+| A bottom tab bar on phones (Find, Play, Bookings, Me) | DEFERRED | Proposed with the brand refresh; the owner chose to leave it for later, as it changes the layout, not only the colours ([ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)). |
 | A reaper for the verification runner's throwaway Postgres containers; an abort-on-disk setting for the runner | PROPOSED | A killed `verify.mjs` leaves its container running ([known limitations](known-limitations.md)). |
 | A screen for the scheduler heartbeat and email health, a payment-mismatch alert and a counter-refund line in *Needs attention* | PROPOSED | Today they are data or lists the named operator must open ([daily operations](../operations/pilot-daily-operations.md)). |
 | Read SES bounce and complaint events into the outbox and flag the address; a recorded owner action (who and when) for delivery verification; an operator tool to send a locked-out person a new link by hand | PROPOSED | [ADR 0073](../architecture/decisions/0073-security-mail-is-its-own-class-and-a-production-marketplace-needs-email-that-can-deliver.md). |

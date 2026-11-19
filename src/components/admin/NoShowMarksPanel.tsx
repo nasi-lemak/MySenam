@@ -62,7 +62,7 @@ export function NoShowMarksPanel() {
             type="button"
             aria-pressed={tab === w}
             onClick={() => setTab(w)}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${tab === w ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${tab === w ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
           >
             {w === "review" ? t("ppls.ns.tabReview") : t("ppls.ns.tabRecent")}
           </button>
@@ -94,7 +94,7 @@ export function NoShowMarksPanel() {
                 </button>
               )}
               {m.may.uphold && (
-                <button type="button" onClick={() => void decide(m, "uphold")} className={`${button} border-teal-600 text-teal-700 hover:bg-teal-50`}>
+                <button type="button" onClick={() => void decide(m, "uphold")} className={`${button} border-brand-600 text-brand-700 hover:bg-brand-50`}>
                   {t("ppls.ns.uphold")}
                 </button>
               )}

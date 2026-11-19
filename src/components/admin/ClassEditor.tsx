@@ -81,7 +81,7 @@ export function ClassEditor({
     }
   }
 
-  const input = "mt-0.5 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "mt-0.5 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const label = "block text-xs font-medium text-slate-600";
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
@@ -131,7 +131,7 @@ export function ClassEditor({
         )}
         {error && <p className="text-sm font-medium text-red-700">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <button type="submit" disabled={busy} className="flex-1 rounded-lg bg-teal-600 py-2 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="flex-1 rounded-lg bg-brand-600 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             {t("p8c.cls.save")}
           </button>
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">

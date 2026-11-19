@@ -60,14 +60,14 @@ export function NearPicker({
     }
   }
 
-  const control = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const control = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={here}
-          className="rounded-full bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700"
+          className="rounded-full bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
         >
           📍 {t("near.me")}
         </button>
@@ -79,7 +79,7 @@ export function NearPicker({
             aria-label={t("near.placeholder")}
             className={`min-w-0 flex-1 ${control}`}
           />
-          <button type="submit" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-teal-500">
+          <button type="submit" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
             {t("near.go")}
           </button>
         </form>
@@ -87,7 +87,7 @@ export function NearPicker({
       {status && <p className="text-xs text-slate-500">{t(`near.${status}`)}</p>}
       {value && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium text-teal-800">
+          <span className="font-medium text-brand-800">
             {t("near.within", { km: value.km, where: value.where ?? t("near.you") })}
           </span>
           {RADII.map((r) => (
@@ -96,7 +96,7 @@ export function NearPicker({
               type="button"
               onClick={() => onChange({ ...value, km: r })}
               className={`rounded-full border px-2 py-0.5 text-xs ${
-                r === value.km ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white hover:border-teal-500"
+                r === value.km ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white hover:border-brand-500"
               }`}
             >
               {r} km

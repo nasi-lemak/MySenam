@@ -89,7 +89,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
   const current = s?.settings.access ?? "public";
   return (
     <div className="mt-3">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("acs.hide") : s ? t("acs.showCurrent", { mode: MODES.find((m) => m.value === current)?.label ?? "" }) : t("acs.show")}
       </button>
       {open && s && (
@@ -130,7 +130,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
             <button
               disabled={busy}
               onClick={() => post({ action: "settings", access: mode, listed, note }, t("c.saved"))}
-              className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
             >
               {t("c.save")}
             </button>
@@ -168,7 +168,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                   onClick={() =>
                     post({ action: "guests", perResident: Number(guests.perResident), days: Number(guests.days) }, t("c.saved"))
                   }
-                  className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                  className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 >
                   {t("c.save")}
                 </button>
@@ -226,7 +226,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                                   const reason = window.prompt(t("rv7.reasonPrompt", { name: e.name ?? e.phone }));
                                   if (reason && reason.trim() !== "") void post({ action: "withdrawInvitation", id: e.id, reason }, t("rv7.withdrawnOk"));
                                 }}
-                                className="text-teal-700 hover:underline"
+                                className="text-brand-700 hover:underline"
                               >
                                 {t("rv7.withdraw")}
                               </button>
@@ -241,7 +241,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                                 <button
                                   disabled={busy}
                                   onClick={() => window.confirm(t("acc5.unlinkConfirm", { name: e.name ?? e.phone })) && post({ action: "unlink", id: e.id }, t("acc5.unlinkedOk"))}
-                                  className="text-teal-700 hover:underline"
+                                  className="text-brand-700 hover:underline"
                                 >
                                   {t("acc5.unlink")}
                                 </button>
@@ -257,7 +257,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                                     const account = window.prompt(t("acc5.linkPrompt", { name: e.name ?? e.phone }));
                                     if (account && account.trim() !== "") void post({ action: "link", id: e.id, account }, t("acc5.linkedOk"));
                                   }}
-                                  className="text-teal-700 hover:underline"
+                                  className="text-brand-700 hover:underline"
                                 >
                                   {t("acc5.link")}
                                 </button>
@@ -302,13 +302,13 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                   onClick={async () => {
                     if (await post({ action: "add", ...person }, t("acs.added"))) setPerson({ phone: "", name: "", label: "", kind: person.kind, expiresOn: "", account: "" });
                   }}
-                  className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                  className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 >
                   {t("c.add")}
                 </button>
               </div>
               <details className="text-sm">
-                <summary className="cursor-pointer text-xs font-medium text-teal-700">{t("acs.paste")}</summary>
+                <summary className="cursor-pointer text-xs font-medium text-brand-700">{t("acs.paste")}</summary>
                 <p className="mt-1 text-xs text-slate-500">
                   {t("acs.pasteLine")} <span className="font-mono">{t("acs.pasteFormat")}</span> {t("acs.pasteRest")}
                 </p>
@@ -319,7 +319,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                   onClick={async () => {
                     if (await post({ action: "import", text: paste, kind: person.kind === "guest" ? "resident" : person.kind }, t("acs.importedOk"))) setPaste("");
                   }}
-                  className="mt-1 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                  className="mt-1 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 >
                   {person.kind === "member" ? t("acs.addMembers") : t("acs.addResidents")}
                 </button>

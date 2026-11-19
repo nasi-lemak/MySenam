@@ -38,10 +38,10 @@ export default function WaiverTick({
   if (!asks) return null;
   return (
     <label className="mt-2 flex items-start gap-2 text-xs text-slate-700">
-      <input type="checkbox" required checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 accent-teal-600" />
+      <input type="checkbox" required checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 accent-brand-600" />
       <span>
         {t("form.waiverAgree", { venue: venueName })}{" "}
-        <a href={`/venue/${venueId}/waiver`} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+        <a href={`/venue/${venueId}/waiver`} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">
           {t("form.waiverRead")}
         </a>
       </span>

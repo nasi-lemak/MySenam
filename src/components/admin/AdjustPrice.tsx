@@ -78,11 +78,11 @@ export function AdjustPrice({ b, onDone }: { b: Row; onDone: () => void }) {
     }
   }
 
-  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <span className="mt-1 block text-xs">
       {!open && (
-        <button type="button" onClick={() => void show()} className="text-slate-500 underline hover:text-teal-700">
+        <button type="button" onClick={() => void show()} className="text-slate-500 underline hover:text-brand-700">
           {t("p8b.adj.open")}
         </button>
       )}
@@ -98,7 +98,7 @@ export function AdjustPrice({ b, onDone }: { b: Row; onDone: () => void }) {
             </ul>
           )}
           <label className="flex items-center gap-1 self-center text-slate-600">
-            <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} className="accent-teal-600" />
+            <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} className="accent-brand-600" />
             {t("p8b.adj.free")}
           </label>
           {!free && (
@@ -111,7 +111,7 @@ export function AdjustPrice({ b, onDone }: { b: Row; onDone: () => void }) {
             {t("p8b.adj.reason")}
             <input required minLength={5} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("p8b.adj.reasonExample")} className={`mt-1 w-64 ${input}`} />
           </label>
-          <button type="submit" disabled={busy} className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
             {t("p8b.adj.save")}
           </button>
           <button type="button" onClick={() => setOpen(false)} className="px-1 text-slate-500 underline">

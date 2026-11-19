@@ -205,7 +205,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const inputClass =
-    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   // A field's name above it.
   const fieldClass = "flex flex-col gap-1 text-xs font-medium text-slate-500";
   // The sentence around the link-like name, so each language can put it where it reads naturally.
@@ -300,7 +300,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                     {session.instructor}
                     {session.coachId ? <span className="ml-1" aria-hidden="true">🎓</span> : null}
                     {session.status === "scheduled" && coachMatches[session.id] && may("classChange") && (
-                      <button onClick={() => void linkCoach(session, coachMatches[session.id])} className="ml-2 text-xs font-medium text-teal-700 underline">
+                      <button onClick={() => void linkCoach(session, coachMatches[session.id])} className="ml-2 text-xs font-medium text-brand-700 underline">
                         {t("clsa.coach.link", { name: coachMatches[session.id].name })}
                       </button>
                     )}
@@ -314,7 +314,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                   <td className="px-3 py-2">
                     <button
                       onClick={() => openRoster(session)}
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-brand-700 underline"
                     >
                       {session.enrolled}/{session.capacity}
                     </button>
@@ -352,7 +352,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                           setNotice(null);
                           setEditing(session);
                         }}
-                        className="mr-1.5 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-500"
+                        className="mr-1.5 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500"
                       >
                         {t("p8c.cls.edit")}
                       </button>
@@ -363,7 +363,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                           setNotice(null);
                           setMoving(session);
                         }}
-                        className="mr-1.5 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-500"
+                        className="mr-1.5 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500"
                       >
                         {t("clsa.move.button")}
                       </button>
@@ -525,7 +525,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           )}
           <button
             type="submit"
-            className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             {t("cls.schedule")}
           </button>
@@ -565,10 +565,10 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               <ul className="mt-4 space-y-1.5 text-sm">
                 {roster.roster.map((b) => (
                   <li key={b.id} className="flex items-center justify-between gap-3">
-                    <span className={b.status === "cancelled" ? "text-slate-400 line-through" : ""}>
+                    <span className={b.status === "cancelled" ? "text-slate-500 line-through" : ""}>
                       {/* The person taking the place, where it is somebody the customer booked for. */}
                       {b.participantName ? t("apr.child.bookedFor", { name: b.participantName, adult: b.name }) : b.name}
-                      <span className="ml-2 text-xs text-slate-400">{b.phone}</span>
+                      <span className="ml-2 text-xs text-slate-500">{b.phone}</span>
                     </span>
                     {b.status === "confirmed" && b.checkedInAt && b.checkInSource && !b.checkInConfirmed ? (
                       // The customer's own check-in is no proof of presence: one tap confirms it as attendance (ADR 0058).
@@ -614,7 +614,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
             </ManagerOnly>
             <button
               onClick={() => setRoster(null)}
-              className="mt-5 w-full rounded-lg bg-teal-600 py-2 font-semibold text-white hover:bg-teal-700"
+              className="mt-5 w-full rounded-lg bg-brand-600 py-2 font-semibold text-white hover:bg-brand-700"
             >
               {t("c.close")}
             </button>

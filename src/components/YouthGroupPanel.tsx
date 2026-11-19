@@ -55,8 +55,8 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
       </p>
     );
   if (!state?.organiser) return null;
-  const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-teal-500";
-  const input = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";
+  const input = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const roleName = (r: string) => t(`pmy.group.declared.${r}` as "pmy.group.declared.other");
 
   return (
@@ -69,7 +69,7 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
           </p>
         )}
         {notice && (
-          <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-teal-900">
+          <p role="status" className="rounded-md bg-brand-50 px-3 py-2 text-brand-900">
             {notice}
           </p>
         )}
@@ -163,7 +163,7 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
               {state.venueRequested && (
                 <p className="flex flex-wrap items-center gap-2">
                   {t("pmy.group.venueRequested", { name: state.venueRequested.name })}
-                  <button onClick={() => void act({ action: "venue", venueId: null })} className="min-h-8 rounded border border-slate-200 px-2 text-xs hover:border-teal-500">
+                  <button onClick={() => void act({ action: "venue", venueId: null })} className="min-h-8 rounded border border-slate-200 px-2 text-xs hover:border-brand-500">
                     {t("pmy.group.venueWithdraw")}
                   </button>
                 </p>

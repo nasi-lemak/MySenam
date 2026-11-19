@@ -57,7 +57,7 @@ export default function LiveOccupancy({ venueId }: { venueId: number }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold">{t("live.title")}</h2>
         {asOf && (
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-slate-500">
             {t("live.updated", {
               time: new Date(asOf).toLocaleTimeString(intlTag(t.locale), {
                 hour: "2-digit",
@@ -91,7 +91,7 @@ export default function LiveOccupancy({ venueId }: { venueId: number }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-slate-400">{t("live.source")}</p>
+      <p className="mt-3 text-xs text-slate-500">{t("live.source")}</p>
     </section>
   );
 }

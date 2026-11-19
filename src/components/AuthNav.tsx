@@ -28,7 +28,7 @@ export default function AuthNav() {
     return (
       <Link
         href="/login"
-        className="inline-flex min-h-9 items-center rounded-full bg-teal-600 px-3 text-white transition hover:bg-teal-700"
+        className="inline-flex min-h-9 items-center rounded-full bg-brand-600 px-3 text-white transition hover:bg-brand-700"
       >
         {t("nav.signIn")}
       </Link>
@@ -38,7 +38,7 @@ export default function AuthNav() {
   return (
     <Link
       href="/account"
-      className="inline-flex min-h-9 items-center rounded-full bg-teal-50 px-3 font-semibold text-teal-700 transition hover:bg-teal-100"
+      className="inline-flex min-h-9 items-center rounded-full bg-brand-50 px-3 font-semibold text-brand-700 transition hover:bg-brand-100"
     >
       👤 {user.name.split(" ")[0]}
     </Link>

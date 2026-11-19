@@ -50,7 +50,7 @@ export default async function PaymentReturnPage({
   // What was just bought, on paper: for anything but court time, which has its own on My Booking.
   const receipt = payment && payment.status === "paid" ? await receiptOfPayment(payment.id) : null;
   const receiptLink = receipt && (
-    <a href={receiptPath(receipt.ref)} className="mt-3 inline-block text-sm font-medium text-teal-700 underline">
+    <a href={receiptPath(receipt.ref)} className="mt-3 inline-block text-sm font-medium text-brand-700 underline">
       {t("mine.receipt")}
     </a>
   );
@@ -76,7 +76,7 @@ export default async function PaymentReturnPage({
           )}
           <Link
             href={settled.bookingCodes.length > 0 ? await myBookingLink(settled.bookingCodes) : "/my-booking"}
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("pay.toMyBooking")}
           </Link>
@@ -102,7 +102,7 @@ export default async function PaymentReturnPage({
           </p>
           <Link
             href="/admin"
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             Back to admin
           </Link>
@@ -121,7 +121,7 @@ export default async function PaymentReturnPage({
           {receiptLink}
           <Link
             href="/tournaments"
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("pay.entryBack")}
           </Link>
@@ -140,7 +140,7 @@ export default async function PaymentReturnPage({
           {receiptLink}
           <Link
             href="/leagues"
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("pay.leagueBack")}
           </Link>
@@ -159,7 +159,7 @@ export default async function PaymentReturnPage({
           {receiptLink}
           <Link
             href="/games"
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("pay.shareBack")}
           </Link>
@@ -198,7 +198,7 @@ export default async function PaymentReturnPage({
           {receiptLink}
           <Link
             href={payment.venueId ? `/venue/${payment.venueId}` : "/account"}
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("member.back")}
           </Link>
@@ -226,7 +226,7 @@ export default async function PaymentReturnPage({
           {receiptLink}
           <Link
             href={payment.venueId ? `/venue/${payment.venueId}` : "/account"}
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("pso.back")}
           </Link>
@@ -247,7 +247,7 @@ export default async function PaymentReturnPage({
           {voucher && (
             <a
               href={voucherPath(voucher.code)}
-              className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+              className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
             >
               {t("gift.open")}
             </a>
@@ -281,13 +281,13 @@ export default async function PaymentReturnPage({
                   : t("pay.unknownBody")}
           </p>
           {paidHere && view?.receipt && (
-            <a href={receiptPath(view.receipt)} className="mt-3 inline-block text-sm font-medium text-teal-700 underline">
+            <a href={receiptPath(view.receipt)} className="mt-3 inline-block text-sm font-medium text-brand-700 underline">
               {t("mine.receipt")}
             </a>
           )}
           <Link
             href={await myBookingLink(payment.bookingCodes)}
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("pay.toMyBooking")}
           </Link>
@@ -313,7 +313,7 @@ export default async function PaymentReturnPage({
           {receiptLink}
           <Link
             href="/account"
-            className="mt-5 inline-block w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
             {t("wallet.topUpBack")}
           </Link>
@@ -371,7 +371,7 @@ export default async function PaymentReturnPage({
               : t("pay.unknownBody")}
         </p>
         {outcome !== "paid" && booked.length > 0 && (
-          <div className="mt-4 rounded-xl bg-teal-50 py-3 font-mono text-xl font-bold tracking-widest text-teal-700" data-testid="return-codes">
+          <div className="mt-4 rounded-xl bg-brand-50 py-3 font-mono text-xl font-bold tracking-widest text-brand-700" data-testid="return-codes">
             {booked.map((b) => b.code).join(", ")}
           </div>
         )}
@@ -392,7 +392,7 @@ export default async function PaymentReturnPage({
         <Link
           href={payment ? await myBookingLink(payment.bookingCodes) : "/my-booking"}
           className={`mt-5 inline-block w-full rounded-lg py-2.5 font-semibold ${
-            outcome === "notPaid" && toPay.length > 0 ? "border border-teal-600 text-teal-700 hover:bg-teal-50" : "bg-teal-600 text-white hover:bg-teal-700"
+            outcome === "notPaid" && toPay.length > 0 ? "border border-brand-600 text-brand-700 hover:bg-brand-50" : "bg-brand-600 text-white hover:bg-brand-700"
           }`}
         >
           {t("pay.toMyBooking")}

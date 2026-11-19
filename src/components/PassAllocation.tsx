@@ -82,7 +82,7 @@ export default function PassAllocation({
         aria-label={words.title}
         value={mode}
         onChange={(e) => onChange(e.target.value === "" ? [] : [e.target.value])}
-        className="rounded-md border border-slate-300 px-2 py-1 focus:border-teal-500 focus:outline-none"
+        className="rounded-md border border-slate-300 px-2 py-1 focus:border-brand-500 focus:outline-none"
       >
         <option value="">{words.none}</option>
         {whole.length > 0 && (
@@ -120,7 +120,7 @@ export default function PassAllocation({
                     const picked = next.filter((c) => c !== "");
                     onChange(picked.length > 0 ? picked : [EACH]);
                   }}
-                  className="rounded-md border border-slate-300 px-2 py-1 focus:border-teal-500 focus:outline-none"
+                  className="rounded-md border border-slate-300 px-2 py-1 focus:border-brand-500 focus:outline-none"
                 >
                   <option value="">{words.none}</option>
                   {own.map((p) => (

@@ -23,8 +23,8 @@ interface Overview {
   advisory?: AdvisorySession[];
 }
 
-const field = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
-const button = "rounded-md border border-teal-600 px-2.5 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50";
+const field = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
+const button = "rounded-md border border-brand-600 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50";
 /** Monday first, as a week is read. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
@@ -163,11 +163,11 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
           <ul className="mt-1 space-y-1 text-sm">
             {data.roles.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-2">
-                <span className={r.active ? "font-medium" : "font-medium text-slate-400"}>{roleName(t, r)}</span>
+                <span className={r.active ? "font-medium" : "font-medium text-slate-500"}>{roleName(t, r)}</span>
                 <span className="text-xs text-slate-500">
                   {r.qualification ? t("rs1.needsQualLevel", { qualification: r.qualification, level: t(`rs1.level.${r.qualificationLevel ?? "venue_required"}` as StaffPhrase) }) : t("rs1.roleQualNone")}
                 </span>
-                {!r.active && <span className="text-xs text-slate-400">{t("rs1.roleOffTag")}</span>}
+                {!r.active && <span className="text-xs text-slate-500">{t("rs1.roleOffTag")}</span>}
                 <RoleEdit venueId={venue.id} role={r} busy={busy} onSave={(patch) => change({ action: "role_save", id: r.id, ...patch })} t={t} />
                 {r.active && (
                   <button type="button" disabled={busy} className={button} onClick={() => void change({ action: "role_save", id: r.id, active: false })}>
@@ -306,7 +306,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
                   <tr key={`${p.kind}:${p.id}`} className="border-t border-slate-100 align-top">
                     <th scope="row" className="py-1 pr-2 text-left font-medium">
                       {p.name}
-                      {p.kind === "coach" && <span className="ml-1 font-normal text-slate-400">{t("rs1.coachTag")}</span>}
+                      {p.kind === "coach" && <span className="ml-1 font-normal text-slate-500">{t("rs1.coachTag")}</span>}
                     </th>
                     {WEEK.map((d) => (
                       <td key={d} className="px-1 py-1">

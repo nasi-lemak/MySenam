@@ -77,7 +77,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
     if (d) setNotice(d.requeued > 0 ? t("whd.queued", { n: d.requeued }) : t("whd.nothingQueued"));
   }
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   /** Whose a key or address is, and why it stopped where the system stopped it (ADR 0064). */
   const whose = (x: { ownership: string; ownerName: string | null; madeBy: string | null; ownerLost: boolean }, stopped: string | null) =>
     stopped === "owner_removed"
@@ -128,7 +128,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
           <p className="font-semibold">{t("int.copyNow", { label: shown.label })}</p>
           <p className="mt-1 break-all font-mono text-xs">{shown.value}</p>
           <div className="mt-1 flex gap-3">
-            <button type="button" className="font-medium text-teal-700 underline" onClick={() => void navigator.clipboard?.writeText(shown.value)}>
+            <button type="button" className="font-medium text-brand-700 underline" onClick={() => void navigator.clipboard?.writeText(shown.value)}>
               {t("c.copy")}
             </button>
             <button type="button" className="font-medium text-slate-600 underline" onClick={() => setShown(null)}>
@@ -142,7 +142,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
       <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
         {keys.length === 0 && <li className="p-2 text-slate-500">{t("int.noneYet")}</li>}
         {keys.map((k) => (
-          <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 p-2 ${k.revokedAt ? "text-slate-400" : ""}`}>
+          <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 p-2 ${k.revokedAt ? "text-slate-500" : ""}`}>
             <span>
               <span className="font-medium">{k.name}</span> · <code>{k.prefix}…</code> · {k.scope === "write" ? t("int.scopeWrite") : k.scope === "availability" ? t("int.scopeAvailability") : t("int.scopeRead")}
               <span className="block text-xs text-slate-500">
@@ -158,13 +158,13 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
               <span className="flex gap-3">
                 {!k.ownerLost &&
                   (k.ownership === "venue" ? (
-                    <button type="button" className="font-medium text-teal-700 underline" onClick={() => void act({ action: "handOver", kind: "key", id: k.id, to: me })}>
+                    <button type="button" className="font-medium text-brand-700 underline" onClick={() => void act({ action: "handOver", kind: "key", id: k.id, to: me })}>
                       {t("sec.hand.toMe")}
                     </button>
                   ) : (
                     <button
                       type="button"
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-brand-700 underline"
                       onClick={() => {
                         if (window.confirm(t("sec.hand.confirmVenue", { name: k.name, owner: k.ownerName ?? "" }))) void act({ action: "handOver", kind: "key", id: k.id, to: "venue" });
                       }}
@@ -174,7 +174,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   ))}
                 <button
                   type="button"
-                  className="font-medium text-teal-700 underline"
+                  className="font-medium text-brand-700 underline"
                   onClick={async () => {
                     if (!window.confirm(t("sec.rotateKeyConfirm", { name: k.name }))) return;
                     const d = await act({ action: "rotate", kind: "key", id: k.id });
@@ -206,7 +206,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </select>
         <button
           type="button"
-          className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white"
+          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
           onClick={async () => {
             const d = await act({ action: "key", name: keyForm.name, scope: keyForm.scope, ownership: keyForm.venueOwned ? "venue" : "person" });
             if (d) {
@@ -247,25 +247,25 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
               </span>
               <span className="flex gap-3">
                 {e.active ? (
-                  <button type="button" className="font-medium text-teal-700 underline" onClick={() => void act({ action: "ping", id: e.id })}>
+                  <button type="button" className="font-medium text-brand-700 underline" onClick={() => void act({ action: "ping", id: e.id })}>
                     {t("int.sendTest")}
                   </button>
                 ) : (
                   !e.ownerLost && (
-                    <button type="button" className="font-medium text-teal-700 underline" onClick={() => void act({ action: "resume", id: e.id })}>
+                    <button type="button" className="font-medium text-brand-700 underline" onClick={() => void act({ action: "resume", id: e.id })}>
                       {t("int.turnBackOn")}
                     </button>
                   )
                 )}
                 {!e.ownerLost &&
                   (e.ownership === "venue" ? (
-                    <button type="button" className="font-medium text-teal-700 underline" onClick={() => void act({ action: "handOver", kind: "webhook", id: e.id, to: me })}>
+                    <button type="button" className="font-medium text-brand-700 underline" onClick={() => void act({ action: "handOver", kind: "webhook", id: e.id, to: me })}>
                       {t("sec.hand.toMe")}
                     </button>
                   ) : (
                     <button
                       type="button"
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-brand-700 underline"
                       onClick={() => {
                         if (window.confirm(t("sec.hand.confirmVenue", { name: e.url, owner: e.ownerName ?? "" }))) void act({ action: "handOver", kind: "webhook", id: e.id, to: "venue" });
                       }}
@@ -275,7 +275,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   ))}
                 <button
                   type="button"
-                  className="font-medium text-teal-700 underline"
+                  className="font-medium text-brand-700 underline"
                   onClick={async () => {
                     if (!window.confirm(t("sec.rotateHookConfirm", { name: e.url }))) return;
                     const d = await act({ action: "rotate", kind: "webhook", id: e.id });
@@ -298,7 +298,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   {e.active ? (
                     <button
                       type="button"
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-brand-700 underline"
                       onClick={() => {
                         if (window.confirm(t("whd.confirmAll", { n: Math.min(e.failedCount, retry.most), url: e.url }))) void sendAgain({ id: e.id });
                       }}
@@ -320,7 +320,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                         {d.redeliveries > 0 && d.redeliveredAt ? ` · ${t("whd.resent", { n: d.redeliveries, date: clock.when(d.redeliveredAt, venueId) })}` : ""}
                       </span>
                       {e.active && (
-                        <button type="button" className="font-medium text-teal-700 underline" onClick={() => void sendAgain({ deliveryId: d.id })}>
+                        <button type="button" className="font-medium text-brand-700 underline" onClick={() => void sendAgain({ deliveryId: d.id })}>
                           {t("whd.sendAgain")}
                         </button>
                       )}
@@ -351,7 +351,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         <input className={`${input} min-w-[18rem]`} placeholder="https://example.com/mysenam-hook" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={t("int.webhookAddress")} />
         <button
           type="button"
-          className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white"
+          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
           onClick={async () => {
             const d = await act({ action: "webhook", url, ownership: hookVenueOwned ? "venue" : "person" });
             if (d) {
@@ -378,7 +378,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         <p className="mt-1 text-xs text-slate-500">
           {t("int.feeds")}{" "}
           {(["merchants", "services", "availability"] as const).map((f) => (
-            <a key={f} href={`/api/admin/google-feeds?feed=${f}`} className="mr-2 font-medium text-teal-700 underline">
+            <a key={f} href={`/api/admin/google-feeds?feed=${f}`} className="mr-2 font-medium text-brand-700 underline">
               {f}.json
             </a>
           ))}

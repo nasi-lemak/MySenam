@@ -67,7 +67,7 @@ export default function LeaguePage() {
   const names = new Map(x.people.map((p) => [p.id, p.name]));
   const played = x.seasons.filter((s) => s.status !== "forming");
   const viewingCurrent = x.viewing?.status === "running";
-  const button = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+  const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   // The places this account answers for: its own, and those it holds for people it acts for.
   const held = [...(mine ? [mine] : []), ...managed];
   const ours = new Set(viewingCurrent ? held.filter((p) => p.place).map((p) => p.playerId) : []);
@@ -76,7 +76,7 @@ export default function LeaguePage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/leagues" className="text-sm text-teal-700 underline">
+        <Link href="/leagues" className="text-sm text-brand-700 underline">
           ← {t("leag.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">
@@ -133,7 +133,7 @@ export default function LeaguePage() {
               key={s.id}
               onClick={() => setSeason(s.number)}
               className={`rounded-full px-3 py-1 text-sm font-medium ${
-                x.viewing?.id === s.id ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+                x.viewing?.id === s.id ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
               }`}
             >
               {t("leag.season", { n: s.number })}
@@ -154,7 +154,7 @@ export default function LeaguePage() {
             {x.boxes.map((box) => {
               const isMine = viewingCurrent && held.some((p) => p.place?.boxNo === box.boxNo);
               return (
-                <div key={box.boxNo} className={`rounded-xl border bg-white p-4 shadow-sm ${isMine ? "border-teal-400" : "border-slate-200"}`}>
+                <div key={box.boxNo} className={`rounded-xl border bg-white p-4 shadow-sm ${isMine ? "border-brand-400" : "border-slate-200"}`}>
                   <h3 className="font-semibold">{t("leag.box", { n: box.boxNo })}</h3>
                   <table className="mt-2 w-full text-sm">
                     <thead className="text-xs text-slate-500">
@@ -170,7 +170,7 @@ export default function LeaguePage() {
                       {box.table.map((s) => {
                         const place = x.places.find((p) => p.playerId === s.entryId);
                         return (
-                          <tr key={s.entryId} className={place?.withdrawn ? "text-slate-400 line-through" : ""}>
+                          <tr key={s.entryId} className={place?.withdrawn ? "text-slate-500 line-through" : ""}>
                             <td className="py-0.5">
                               {names.get(s.entryId)}
                               {place?.move === "up" && <span className="ml-1 text-xs text-emerald-700">▲ {t("leag.up")}</span>}
@@ -220,7 +220,7 @@ export default function LeaguePage() {
               .map((p) => (
                 <li key={p.id}>
                   {p.name}
-                  {p.level && <span className="text-slate-400"> · {t(`games.level.${p.level}`)}</span>}
+                  {p.level && <span className="text-slate-500"> · {t(`games.level.${p.level}`)}</span>}
                 </li>
               ))}
           </ul>
@@ -239,14 +239,14 @@ function ourSide(m: LeagueMatch, ours: Set<number>): number | null {
 
 /** A place the account holds, its own or one for somebody it acts for: its box, its fee, leaving, and box-mates' numbers. */
 function PlaceCard({ t, x, p, own, post }: { t: T; x: LeagueDetail; p: MyLeague; own: boolean; post: (body: object) => Promise<boolean> }) {
-  const button = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+  const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   const which = own ? {} : { playerId: p.playerId };
   return (
-    <section className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">
+    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-medium text-teal-900">
+        <span className="font-medium text-brand-900">
           {own ? (p.place ? t("leag.yourBox", { n: p.place.boxNo }) : t("leag.youreIn")) : p.place ? t("lg5.inBox", { name: p.name, n: p.place.boxNo }) : t("lg5.inLeague", { name: p.name })}
-          {!p.place && <span className="block font-normal text-teal-800">{t("leag.waitNext")}</span>}
+          {!p.place && <span className="block font-normal text-brand-800">{t("leag.waitNext")}</span>}
         </span>
         <span className="flex flex-wrap items-center gap-3">
           {p.place &&
@@ -272,15 +272,15 @@ function PlaceCard({ t, x, p, own, post }: { t: T; x: LeagueDetail; p: MyLeague;
       </div>
       {p.contacts.length > 0 && (
         <div>
-          <div className="font-medium text-teal-900">{t("leag.boxMates")}</div>
+          <div className="font-medium text-brand-900">{t("leag.boxMates")}</div>
           <ul className="mt-1 space-y-1">
             {p.contacts.map((c) => (
               <li key={c.playerId} className="flex flex-wrap gap-x-3">
                 <span className="min-w-[8rem]">{c.name}</span>
-                <a href={`tel:${c.phone}`} className="text-teal-700 underline">
+                <a href={`tel:${c.phone}`} className="text-brand-700 underline">
                   {c.phone}
                 </a>
-                <a href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer" className="text-teal-700 underline">
+                <a href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer" className="text-brand-700 underline">
                   WhatsApp
                 </a>
               </li>
@@ -319,7 +319,7 @@ function JoinForm({
   const forOther = chosen !== "";
   // Joining somebody they act for: their partner is asked about by their name, not "your".
   const theirName = forOther ? (choices.find((c) => c.id === chosen)?.name ?? "") : null;
-  const field = "mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const field = "mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const genders = (value: string, set: (v: string) => void) => (
     <select required value={value} onChange={(e) => set(e.target.value)} className={field}>
       <option value="">—</option>
@@ -369,7 +369,7 @@ function JoinForm({
             {genders(partnerGender, setPartnerGender)}
           </label>
         )}
-        <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("leag.join")}</button>
+        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("leag.join")}</button>
       </div>
       <p className="text-xs text-slate-500">{t(forOther ? "lg5.shareNoteFor" : "leag.shareNote")}</p>
     </form>
@@ -408,8 +408,8 @@ function MatchRow({
   const them = mineMatch ? (m.a === me ? m.b : m.a) : null;
   const side = (id: number) => <span className={m.winner === id && m.status !== "reported" ? "font-semibold" : ""}>{names.get(id)}</span>;
   const shownScore = m.status === "walkover" ? t("leag.status.walkover") : m.score;
-  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
-  const small = "rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-700";
+  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
+  const small = "rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700";
 
   return (
     <li className="py-1.5">
@@ -418,7 +418,7 @@ function MatchRow({
           {side(m.a)} v {side(m.b)}
         </span>
         {shownScore && <span className="text-slate-600">{shownScore}</span>}
-        {m.status !== "confirmed" && m.status !== "walkover" && <span className="text-xs text-slate-400">{t(`leag.status.${m.status}`)}</span>}
+        {m.status !== "confirmed" && m.status !== "walkover" && <span className="text-xs text-slate-500">{t(`leag.status.${m.status}`)}</span>}
       </div>
       {mineMatch && mode === "idle" && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
@@ -437,7 +437,7 @@ function MatchRow({
                   setScore(m.score ? (m.a === me ? m.score : flip(m.score)) : "");
                   setMode("report");
                 }}
-                className="text-teal-700 underline"
+                className="text-brand-700 underline"
               >
                 {t("leag.report")}
               </button>

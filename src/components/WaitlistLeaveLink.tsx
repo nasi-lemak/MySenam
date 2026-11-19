@@ -8,7 +8,7 @@ import type { T } from "@/lib/i18n";
 export default function WaitlistLeaveLink({ t, token }: { t: T; token: string }) {
   return (
     <p className="mt-2 text-xs text-slate-600">
-      <a href={`/waitlist/leave/${encodeURIComponent(token)}`} className="font-medium text-teal-700 underline">
+      <a href={`/waitlist/leave/${encodeURIComponent(token)}`} className="font-medium text-brand-700 underline">
         {t("q8b.wl.leaveLink")}
       </a>
     </p>

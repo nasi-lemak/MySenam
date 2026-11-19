@@ -68,14 +68,14 @@ export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const own = data?.scope === "own";
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   const printUrl = `/admin/cash-up?venueId=${venueId}${date ? `&date=${date}` : ""}${staffId ? `&staffId=${staffId}` : ""}`;
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{t("p8b.cash.title")}</h3>
-        <a href={printUrl} target="_blank" rel="noreferrer" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-teal-700 hover:border-teal-500">
+        <a href={printUrl} target="_blank" rel="noreferrer" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-brand-700 hover:border-brand-500">
           {t("p8b.cash.print")}
         </a>
       </div>
@@ -147,7 +147,7 @@ export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
                   {t("fx4.cash.countNote")}
                   <input value={countNote} maxLength={300} onChange={(ev) => setCountNote(ev.target.value)} className={input} />
                 </label>
-                <button type="button" onClick={() => void saveCount()} className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+                <button type="button" onClick={() => void saveCount()} className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
                   {t("fx4.cash.countSave")}
                 </button>
               </div>

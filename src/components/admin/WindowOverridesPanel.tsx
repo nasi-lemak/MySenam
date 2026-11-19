@@ -8,7 +8,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
 /**
  * A manager's overrides of advisory launch and tide windows (lib/window-overrides.ts; ADR 0046): the venue's settings for them (whether
@@ -77,7 +77,7 @@ export function WindowOverridesPanel({ venueId }: { venueId: number }) {
 
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="flex items-center gap-2 text-xs text-slate-600">
-          <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="accent-teal-600" />
+          <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="accent-brand-600" />
           {t("safe1.ov.enabled")}
         </label>
         <label className="text-xs text-slate-500">
@@ -104,11 +104,11 @@ export function WindowOverridesPanel({ venueId }: { venueId: number }) {
             className={`block w-24 ${input}`}
           />
         </label>
-        <button type="button" disabled={busy} onClick={() => void save()} className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => void save()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {busy ? t("c.saving") : t("c.save")}
         </button>
       </div>
-      <p className="mt-1 text-xs text-slate-400">{t("safe1.ov.settingsHint")}</p>
+      <p className="mt-1 text-xs text-slate-500">{t("safe1.ov.settingsHint")}</p>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-sm font-medium text-emerald-700">{notice}</p>}
 

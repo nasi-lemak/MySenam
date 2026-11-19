@@ -35,7 +35,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
   const ahead = await aheadFor(id, viewer.userId);
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <Link href={`/venue/${id}`} className="text-sm font-medium text-teal-700 hover:underline">
+      <Link href={`/venue/${id}`} className="text-sm font-medium text-brand-700 hover:underline">
         ← {venue.name}
       </Link>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

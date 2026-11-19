@@ -14,7 +14,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
  * is to be reviewed. Every wording says what the software does today as an interim measure and that the legal questions are pending review.
  */
 
-const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
+const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
 const field = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm";
 const ESCALATIONS: EscalationKind[] = ["suspected_abuse", "imminent_danger", "possible_reportable_incident", "other"];
 

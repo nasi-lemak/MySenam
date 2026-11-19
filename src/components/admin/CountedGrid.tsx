@@ -140,7 +140,7 @@ export function CountedGridCore({
       {rules.kind === "boulders" && (
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("units")}>
           {(["all", ...units] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`${button} ${view === v ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}>
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`${button} ${view === v ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}>
               {v === "all" ? t("all") : v}
             </button>
           ))}
@@ -223,7 +223,7 @@ export function CountedGridCore({
                                     return { ...x, a: at, t: at, z: x.z ?? at };
                                   })
                                 }
-                                className={`${button} disabled:opacity-60 ${c.t !== null ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}
+                                className={`${button} disabled:opacity-60 ${c.t !== null ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}
                               >
                                 T{c.t !== null && <span className="ml-0.5 text-xs font-normal">{c.t}</span>}
                               </button>
@@ -283,7 +283,7 @@ export function CountedGridCore({
           </tbody>
         </table>
       </div>
-      <button type="button" disabled={busy} onClick={() => void save()} className="mt-2 min-h-9 rounded-md bg-teal-600 px-4 py-1 text-xs font-semibold text-white disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void save()} className="mt-2 min-h-9 rounded-md bg-brand-600 px-4 py-1 text-xs font-semibold text-white disabled:opacity-60">
         {saveLabel ?? t("save")}
       </button>
     </div>

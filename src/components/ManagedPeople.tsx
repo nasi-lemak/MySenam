@@ -205,7 +205,7 @@ export default function ManagedPeople() {
                   type="button"
                   disabled={busy}
                   onClick={() => void answer(r.id, r.displayName, true)}
-                  className="rounded-lg bg-teal-600 px-3 py-1 text-sm font-semibold text-white disabled:opacity-50"
+                  className="rounded-lg bg-brand-600 px-3 py-1 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {t("gv.agree")}
                 </button>
@@ -255,7 +255,7 @@ export default function ManagedPeople() {
             <span className="flex flex-wrap gap-3 text-xs">
               <button
                 type="button"
-                className="font-medium text-teal-700 underline"
+                className="font-medium text-brand-700 underline"
                 onClick={() => {
                   setEditing(p.id);
                   setForm({ displayName: p.displayName, birthYear: p.birthYear ? String(p.birthYear) : "", relationship: p.relationship, authority: false });
@@ -271,16 +271,16 @@ export default function ManagedPeople() {
               >
                 {t("guard.archive")}
               </button>
-              <button type="button" disabled={busy} className="text-teal-700 underline" onClick={() => void invite(p, "guardian")}>
+              <button type="button" disabled={busy} className="text-brand-700 underline" onClick={() => void invite(p, "guardian")}>
                 {t("ptc.invite.guardian")}
               </button>
               {!p.linked && (
-                <button type="button" disabled={busy} className="text-teal-700 underline" onClick={() => void invite(p, "link")}>
+                <button type="button" disabled={busy} className="text-brand-700 underline" onClick={() => void invite(p, "link")}>
                   {t("ptc.invite.link")}
                 </button>
               )}
               {(p.recordedGuardians ?? 0) > 0 && (
-                <button type="button" disabled={busy} className="text-teal-700 underline" onClick={() => void invite(p, "claim")}>
+                <button type="button" disabled={busy} className="text-brand-700 underline" onClick={() => void invite(p, "claim")}>
                   {t("gw5.claim.give")}
                 </button>
               )}
@@ -329,7 +329,7 @@ export default function ManagedPeople() {
           {t("guard.declaredNote")} {t("guard.notDiscoverable")}
         </p>
         <div className="flex gap-2">
-          <button type="submit" disabled={busy} className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
             {editing === null ? t("guard.add") : t("guard.save")}
           </button>
           {editing !== null && (
@@ -370,7 +370,7 @@ export default function ManagedPeople() {
           <input type="checkbox" checked={codeForm.authority} onChange={(e) => setCodeForm({ ...codeForm, authority: e.target.checked })} className="mt-1" />
           {t("ptc.accept.authority")}
         </label>
-        <button type="submit" disabled={busy} className="rounded-lg border border-teal-600 px-3 py-1.5 text-sm font-semibold text-teal-700 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="rounded-lg border border-brand-600 px-3 py-1.5 text-sm font-semibold text-brand-700 disabled:opacity-50">
           {t("ptc.accept.submit")}
         </button>
       </form>
@@ -381,7 +381,7 @@ export default function ManagedPeople() {
             {archived.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2 text-slate-500">
                 {p.displayName}
-                <button type="button" disabled={busy} className="text-xs text-teal-700 underline" onClick={() => void send("PATCH", { id: p.id, archived: false })}>
+                <button type="button" disabled={busy} className="text-xs text-brand-700 underline" onClick={() => void send("PATCH", { id: p.id, archived: false })}>
                   {t("guard.restore")}
                 </button>
               </li>

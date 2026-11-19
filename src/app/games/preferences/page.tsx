@@ -36,7 +36,7 @@ export default function PreferencesPage() {
 
   if (signedOut)
     return (
-      <Link href="/login?next=/games/preferences" className="text-teal-700 underline">
+      <Link href="/login?next=/games/preferences" className="text-brand-700 underline">
         {t("games.signInToJoin")}
       </Link>
     );
@@ -48,8 +48,8 @@ export default function PreferencesPage() {
   const dayName = (d: number) => new Intl.DateTimeFormat(t.locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1 + d)));
   const near: NearChoice | null = profile.near ? { ...profile.near, km: profile.maxKm, where: null } : null;
   const chip = (on: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"}`;
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+    `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`;
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   async function save() {
     setError(null);
@@ -69,7 +69,7 @@ export default function PreferencesPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <Link href="/games" className="text-sm text-teal-700 underline">
+        <Link href="/games" className="text-sm text-brand-700 underline">
           ← {t("games.title")}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{t("games.preferences")}</h1>
@@ -159,11 +159,11 @@ export default function PreferencesPage() {
           </div>
           <p className="text-xs text-slate-500">{t("prefs.ageNote")}</p>
         </fieldset>
-        <label className={`flex items-start gap-2 text-sm ${profile.adult === true ? "text-slate-700" : "text-slate-400"}`}>
+        <label className={`flex items-start gap-2 text-sm ${profile.adult === true ? "text-slate-700" : "text-slate-500"}`}>
           <input type="checkbox" name="discoverable" disabled={profile.adult !== true} checked={profile.discoverable} onChange={(e) => set({ discoverable: e.target.checked })} />
           {t("prefs.discoverable")}
         </label>
-        <label className={`flex items-start gap-2 text-sm ${profile.adult === true ? "text-slate-700" : "text-slate-400"}`}>
+        <label className={`flex items-start gap-2 text-sm ${profile.adult === true ? "text-slate-700" : "text-slate-500"}`}>
           <input type="checkbox" name="invitable" disabled={profile.adult !== true} checked={profile.invitable} onChange={(e) => set({ invitable: e.target.checked })} />
           {t("prefs.invitable")}
         </label>
@@ -180,11 +180,11 @@ export default function PreferencesPage() {
             </select>
           </label>
           <p className="text-xs text-slate-500">{t("rt.pref.basisNote")}</p>
-          <label className={`flex items-start gap-2 ${profile.adult === true ? "text-slate-700" : "text-slate-400"}`}>
+          <label className={`flex items-start gap-2 ${profile.adult === true ? "text-slate-700" : "text-slate-500"}`}>
             <input type="checkbox" name="ratingShared" disabled={profile.adult !== true} checked={profile.ratingShared} onChange={(e) => set({ ratingShared: e.target.checked })} />
             {t("rt.pref.shared")}
           </label>
-          <label className={`flex items-start gap-2 ${profile.adult === true ? "text-slate-700" : "text-slate-400"}`}>
+          <label className={`flex items-start gap-2 ${profile.adult === true ? "text-slate-700" : "text-slate-500"}`}>
             <input type="checkbox" name="rankPublicly" disabled={profile.adult !== true} checked={profile.rankPublicly} onChange={(e) => set({ rankPublicly: e.target.checked })} />
             {t("rt.pref.rank")}
           </label>
@@ -195,7 +195,7 @@ export default function PreferencesPage() {
             </label>
           )}
           <p>
-            <Link href="/ratings" className="text-teal-700 underline">
+            <Link href="/ratings" className="text-brand-700 underline">
               {t("rt.pref.link")}
             </Link>
           </p>
@@ -210,7 +210,7 @@ export default function PreferencesPage() {
             ))}
           </select>
         </label>
-        <button className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-700">{t("prefs.save")}</button>
+        <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("prefs.save")}</button>
       </form>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
@@ -222,7 +222,7 @@ export default function PreferencesPage() {
             {blocks.map((b) => (
               <li key={b.userId} className="flex items-center gap-2">
                 {b.name}
-                <button onClick={() => void unblock(b.userId)} className="rounded-md border border-slate-300 px-2 py-0.5 text-xs hover:border-teal-500">
+                <button onClick={() => void unblock(b.userId)} className="rounded-md border border-slate-300 px-2 py-0.5 text-xs hover:border-brand-500">
                   {t("prefs.unblock")}
                 </button>
               </li>

@@ -47,7 +47,7 @@ const WHY = ["declined", "other_person", "one_organisation", "currency", "sign_i
 
 const card = "rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm";
 const button = "rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50";
-const primary = "rounded-md bg-teal-700 px-3 py-1.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-50";
+const primary = "rounded-md bg-brand-700 px-3 py-1.5 font-semibold text-white hover:bg-brand-800 disabled:opacity-50";
 
 function needText(t: StaffT, need: string): string {
   const [kind, ...rest] = need.split(":");
@@ -253,7 +253,7 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
         <p className="mt-1 text-xs text-slate-500">{t("xr.intro")}</p>
       </div>
       {note && (
-        <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-teal-900">
+        <p role="status" className="rounded-md bg-brand-50 px-3 py-2 text-brand-900">
           {note}
         </p>
       )}
@@ -472,7 +472,7 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
                     })}
                   </p>
                 ) : (
-                  <p className="font-medium text-teal-800">{t("xr.rec.same", { count: recon.sent.count, total: rm(recon.sent.grossCents), tax: rm(recon.sent.taxCents) })}</p>
+                  <p className="font-medium text-brand-800">{t("xr.rec.same", { count: recon.sent.count, total: rm(recon.sent.grossCents), tax: rm(recon.sent.taxCents) })}</p>
                 )}
                 {(recon.waiting.queued > 0 || recon.waiting.held > 0 || recon.waiting.failed > 0) && (
                   <p>{t("xr.rec.waiting", { queued: recon.waiting.queued, held: recon.waiting.held, failed: recon.waiting.failed })}</p>

@@ -70,7 +70,7 @@ export function HouseRulesEditor({ venueId }: { venueId: number }) {
 
   return (
     <div className="mt-3">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("hr.hide") : t("hr.show")}
       </button>
       {open && values && (
@@ -90,11 +90,11 @@ export function HouseRulesEditor({ venueId }: { venueId: number }) {
                   onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                   className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"
                 />
-                {f.hint && <span className="mt-0.5 block text-xs text-slate-400">{f.hint}</span>}
+                {f.hint && <span className="mt-0.5 block text-xs text-slate-500">{f.hint}</span>}
               </label>
             ))}
           </div>
-          <button disabled={busy} onClick={save} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+          <button disabled={busy} onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
             {t("c.save")}
           </button>
           {error && <p className="text-sm font-medium text-red-700">{error}</p>}

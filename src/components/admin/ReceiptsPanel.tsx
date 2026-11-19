@@ -84,7 +84,7 @@ export function ReceiptsPanel({ venues }: { venues: ManagedVenue[] }) {
               {rows.map((r) => (
                 <tr key={r.number + r.kind} className="border-t border-slate-100">
                   <td className="py-1.5 pr-2 font-mono text-xs">
-                    <a href={r.path} target="_blank" rel="noreferrer" className="text-teal-700 underline">
+                    <a href={r.path} target="_blank" rel="noreferrer" className="text-brand-700 underline">
                       {r.number}
                     </a>
                   </td>

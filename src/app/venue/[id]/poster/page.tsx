@@ -31,7 +31,7 @@ export default async function PosterPage({ params }: { params: Promise<{ id: str
       <article className="rounded-2xl border-2 border-slate-900 bg-white p-8 print:border-0 print:p-0">
         <p className="text-sm font-semibold uppercase tracking-widest text-slate-500">{venue.name}</p>
         <h1 className="mt-3 text-4xl font-black leading-tight text-slate-900">Book your court online</h1>
-        <p className="mt-1 text-2xl font-bold text-teal-700">Tempah gelanggang anda dalam talian</p>
+        <p className="mt-1 text-2xl font-bold text-brand-700">Tempah gelanggang anda dalam talian</p>
         <div className="mx-auto mt-6 w-72 max-w-full [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
         <p className="mt-4 text-lg font-semibold text-slate-800">Scan with your phone camera · Imbas dengan kamera telefon</p>
         <p className="mt-2 break-all font-mono text-sm text-slate-600">{url}</p>
@@ -40,7 +40,7 @@ export default async function PosterPage({ params }: { params: Promise<{ id: str
           <li>2. Enter your name and phone · Masukkan nama dan telefon</li>
           <li>3. Show your booking code here · Tunjukkan kod tempahan di sini</li>
         </ol>
-        <p className="mt-6 text-xs text-slate-400">{siteName()}</p>
+        <p className="mt-6 text-xs text-slate-500">{siteName()}</p>
       </article>
     </div>
   );

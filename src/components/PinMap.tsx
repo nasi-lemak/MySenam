@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { region } from "@/lib/region";
+import { BRAND } from "@/lib/brand-colours";
 
 export interface MapPoint {
   lat: number;
@@ -12,9 +13,8 @@ export interface MapPoint {
 
 const STREET_ZOOM = 17;
 
-/** A teal pin drawn in place, so there are no marker images to ship. */
-const PIN_HTML =
-  '<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 0C6.3 0 0 6.2 0 13.9 0 24.3 14 40 14 40s14-15.7 14-26.1C28 6.2 21.7 0 14 0z" fill="#0d9488"/><circle cx="14" cy="14" r="5.5" fill="#fff"/></svg>';
+/** A pin in the brand's blue drawn in place, so there are no marker images to ship. */
+const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 0C6.3 0 0 6.2 0 13.9 0 24.3 14 40 14 40s14-15.7 14-26.1C28 6.2 21.7 0 14 0z" fill="${BRAND.primary}"/><circle cx="14" cy="14" r="5.5" fill="${BRAND.white}"/></svg>`;
 
 /**
  * A map with a venue's pin on it.
@@ -116,7 +116,7 @@ export default function PinMap({
     if (foundLat === undefined || foundLng === undefined) return;
     ring.current = L.circleMarker([foundLat, foundLng], {
       radius: 10,
-      color: "#475569",
+      color: BRAND.muted,
       weight: 2,
       dashArray: "4 4",
       fillOpacity: 0.1,

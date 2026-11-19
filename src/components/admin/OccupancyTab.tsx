@@ -41,11 +41,11 @@ export function OccupancyTab({
   }, [load]);
 
   function heat(pct: number): string {
-    if (pct === 0) return "bg-white text-slate-400";
-    if (pct < 25) return "bg-teal-50 text-teal-700";
-    if (pct < 50) return "bg-teal-100 text-teal-800";
-    if (pct < 75) return "bg-teal-300 text-teal-900";
-    return "bg-teal-600 text-white";
+    if (pct === 0) return "bg-white text-slate-500";
+    if (pct < 25) return "bg-brand-50 text-brand-700";
+    if (pct < 50) return "bg-brand-100 text-brand-800";
+    if (pct < 75) return "bg-brand-300 text-brand-900";
+    return "bg-brand-600 text-white";
   }
 
   return (
@@ -53,7 +53,7 @@ export function OccupancyTab({
       <select aria-label={t("q8b.l.venue")}
         value={venueId}
         onChange={(e) => setVenueId(Number(e.target.value))}
-        className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+        className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
       >
         {venues.map((v) => (
           <option key={v.id} value={v.id}>
@@ -128,7 +128,7 @@ export function OccupancyTab({
                       return (
                         <td
                           key={d.date}
-                          className="px-2 py-2 text-center text-teal-700"
+                          className="px-2 py-2 text-center text-brand-700"
                           title={t(kind === "courts" ? "occ5.floorTitle" : "occ5.sharedTitle", { sold, sellable })}
                         >
                           {Math.round((total?.percent ?? 0) * 100)}%

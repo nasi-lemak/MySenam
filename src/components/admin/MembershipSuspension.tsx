@@ -86,7 +86,7 @@ export function MembershipSuspension({ membership, onChanged }: { membership: Me
         <summary className="cursor-pointer text-slate-500">{t("ms7.cr.title")}</summary>
         <p className="mt-1 whitespace-normal text-slate-500">{t("ms7.cr.intro")}</p>
         {history === null ? (
-          <p className="text-slate-400">{t("c.loading")}</p>
+          <p className="text-slate-500">{t("c.loading")}</p>
         ) : history.length === 0 ? (
           <p className="text-slate-500">{t("ms7.cr.none")}</p>
         ) : (
@@ -133,7 +133,7 @@ export function MembershipSuspension({ membership, onChanged }: { membership: Me
               {t("ms7.cr.reactivateReason")}
               <input required minLength={3} maxLength={300} value={liftReason} onChange={(e) => setLiftReason(e.target.value)} className={`${inputClass} w-56`} />
             </label>
-            <button type="submit" className="rounded-md border border-teal-300 px-2 py-1 font-medium text-teal-800 hover:bg-teal-50">
+            <button type="submit" className="rounded-md border border-brand-300 px-2 py-1 font-medium text-brand-800 hover:bg-brand-50">
               {t("ms7.cr.reactivate")}
             </button>
           </form>

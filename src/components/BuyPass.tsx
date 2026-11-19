@@ -91,8 +91,8 @@ export default function BuyPass({
   }
 
   return (
-    <section className="rounded-xl border border-teal-200 bg-white px-4 py-3 text-sm shadow-sm">
-      <h2 className="font-semibold text-teal-900">🎫 {t("pso.title")}</h2>
+    <section className="rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm shadow-sm">
+      <h2 className="font-semibold text-brand-900">🎫 {t("pso.title")}</h2>
       <p className="mt-0.5 text-slate-600">{t("pso.intro")}</p>
       <ul className="mt-2 space-y-2">
         {products.map((p) => (
@@ -106,7 +106,7 @@ export default function BuyPass({
                 <button
                   onClick={() => choose(p)}
                   disabled={busy}
-                  className="min-h-6 rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="min-h-6 rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {t("pso.buy", { price: p.price })}
                 </button>
@@ -115,7 +115,7 @@ export default function BuyPass({
               )}
             </div>
             {chosen === p.id && (
-              <div className="mt-2 rounded-lg border border-teal-100 bg-teal-50/50 p-3">
+              <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50/50 p-3">
                 <fieldset>
                   <legend className="font-medium text-slate-700">{t("pso.whoFor")}</legend>
                   <div className="mt-1 flex flex-wrap gap-3">
@@ -134,7 +134,7 @@ export default function BuyPass({
                 <button
                   onClick={() => buy(p, forWhom)}
                   disabled={busy}
-                  className="mt-2 min-h-6 rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="mt-2 min-h-6 rounded-lg bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
                 >
                   {t("pso.buy", { price: p.price })}
                 </button>
@@ -148,12 +148,12 @@ export default function BuyPass({
       </ul>
       <p className="mt-2 text-xs text-slate-500">{t("pso.rules")}</p>
       {standing === "signIn" && (
-        <Link href={`/login?next=${encodeURIComponent(`/venue/${venueId}`)}`} className="mt-2 inline-block font-semibold text-teal-800 underline">
+        <Link href={`/login?next=${encodeURIComponent(`/venue/${venueId}`)}`} className="mt-2 inline-block font-semibold text-brand-800 underline">
           {t("pso.signIn")}
         </Link>
       )}
       {standing === "noPhone" && (
-        <Link href="/account" className="mt-2 inline-block font-semibold text-teal-800 underline">
+        <Link href="/account" className="mt-2 inline-block font-semibold text-brand-800 underline">
           {t("pso.noPhone")}
         </Link>
       )}

@@ -35,7 +35,7 @@ export default async function GiftVoucherPage({
           ? t("gift.expired")
           : null;
   return (
-    <article className="mx-auto max-w-lg space-y-5 rounded-2xl border-2 border-dashed border-teal-300 bg-white p-8 text-center shadow-sm print:shadow-none">
+    <article className="mx-auto max-w-lg space-y-5 rounded-2xl border-2 border-dashed border-brand-300 bg-white p-8 text-center shadow-sm print:shadow-none">
       <div className="flex justify-end print:hidden">
         <PrintButton label={t("gift.print")} />
       </div>
@@ -43,10 +43,10 @@ export default async function GiftVoucherPage({
         🎁
       </p>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">{t("gift.card")}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">{t("gift.card")}</p>
         <h1 className="mt-1 text-2xl font-bold">{voucher.venueName}</h1>
       </div>
-      <p className="text-5xl font-bold text-teal-700">{money(voucher.amount)}</p>
+      <p className="text-5xl font-bold text-brand-700">{money(voucher.amount)}</p>
       {voucher.recipientName && <p className="text-lg font-medium">{t("gift.for", { name: voucher.recipientName })}</p>}
       {voucher.message && <p className="whitespace-pre-line italic text-slate-600">“{voucher.message}”</p>}
       <p className="text-sm text-slate-500">{t("gift.from", { name: voucher.buyerName })}</p>

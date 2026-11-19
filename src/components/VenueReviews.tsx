@@ -50,8 +50,8 @@ export function VenueReviews({
             </p>
             {r.body && <p className="mt-1 whitespace-pre-line text-slate-700">{r.body}</p>}
             {r.reply && (
-              <div className="mt-2 border-l-2 border-teal-200 pl-3 text-slate-600">
-                <p className="text-xs font-semibold text-teal-800">{t("review.reply", { venue: venueName })}</p>
+              <div className="mt-2 border-l-2 border-brand-200 pl-3 text-slate-600">
+                <p className="text-xs font-semibold text-brand-800">{t("review.reply", { venue: venueName })}</p>
                 <p className="whitespace-pre-line">{r.reply}</p>
               </div>
             )}

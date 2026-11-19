@@ -67,7 +67,7 @@ export default function RegisterPage() {
     }
   }
 
-  const inputClass = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none";
+  const inputClass = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none";
   return (
     <div className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">{t("su7.finishTitle")}</h1>
@@ -78,10 +78,10 @@ export default function RegisterPage() {
           <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             {dead}
           </p>
-          <a href="/login" className="block w-full rounded-lg bg-teal-600 py-2.5 text-center font-semibold text-white hover:bg-teal-700">
+          <a href="/login" className="block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700">
             {t("su7.signIn")}
           </a>
-          <a href="/login?mode=register" className="block text-center text-sm text-teal-700 underline">
+          <a href="/login?mode=register" className="block text-center text-sm text-brand-700 underline">
             {t("su7.startAgain")}
           </a>
         </div>
@@ -102,7 +102,7 @@ export default function RegisterPage() {
             {t("auth.password")}
             <input type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.passwordHint")} className={inputClass} />
           </label>
-          <button type="submit" disabled={busy} className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             {busy ? t("auth.working") : t("auth.creating")}
           </button>
           {error && <p className="text-sm text-red-600">{error}</p>}

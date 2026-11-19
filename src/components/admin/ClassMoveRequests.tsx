@@ -91,7 +91,7 @@ export function ClassMoveRequestList({
               </div>
             ) : (
               <div className="mt-2 flex gap-2">
-                <button type="button" disabled={busy} onClick={() => void decide(r.id, { approve: true })} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => void decide(r.id, { approve: true })} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                   {t("cls3.req.approve")}
                 </button>
                 <button type="button" disabled={busy} onClick={() => { setDeclining(r.id); setReason(""); }} className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50">
@@ -243,7 +243,7 @@ export function ClassMoveSettings({ venueId }: { venueId: number }) {
             {t("cls3.set.requestDays")}
             <input type="number" min={1} max={60} step={1} value={rules.requestDays} onChange={(e) => setRules({ ...rules, requestDays: Number(e.target.value) })} className={num} />
           </label>
-          <button type="submit" className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+          <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
             {t("cls3.set.save")}
           </button>
         {message && <span className="text-xs font-medium text-emerald-700">{message}</span>}

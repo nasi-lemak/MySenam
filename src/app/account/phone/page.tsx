@@ -76,14 +76,14 @@ export default function PhonePage() {
   if (signedOut)
     return (
       <p className="text-slate-600">
-        <Link href={`/login?next=/account/phone`} className="text-teal-700 underline">
+        <Link href={`/login?next=/account/phone`} className="text-brand-700 underline">
           {t("nav.signIn")}
         </Link>
       </p>
     );
   if (!status) return null;
-  const input = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none";
-  const button = "w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50";
+  const input = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none";
+  const button = "w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
   const done = status.phone !== "" && (status.verified || !status.checks);
 
   return (
@@ -153,11 +153,11 @@ export default function PhonePage() {
                     const out = await post({ action: "whatsapp", phone });
                     if (out) setWa({ phone, link: out.link, text: out.text });
                   }}
-                  className="w-full rounded-lg border-2 border-teal-600 bg-teal-50 p-3 text-left hover:bg-teal-100 disabled:opacity-50"
+                  className="w-full rounded-lg border-2 border-brand-600 bg-brand-50 p-3 text-left hover:bg-brand-100 disabled:opacity-50"
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900">💬 {t("phone.viaWhatsapp")}</span>
-                    <span className="rounded-full bg-teal-600 px-2 py-0.5 text-xs font-semibold text-white">{t("phone.recommended")}</span>
+                    <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">{t("phone.recommended")}</span>
                   </span>
                   <span className="mt-1 block text-sm text-slate-600">{t("phone.viaWhatsappNote")}</span>
                 </button>
@@ -169,7 +169,7 @@ export default function PhonePage() {
                   onClick={async () => {
                     if (await post({ action: "send", phone })) setSentTo(phone);
                   }}
-                  className="w-full rounded-lg border border-slate-300 p-3 text-left hover:border-teal-500 disabled:opacity-50"
+                  className="w-full rounded-lg border border-slate-300 p-3 text-left hover:border-brand-500 disabled:opacity-50"
                 >
                   <span className="font-semibold text-slate-900">
                     {status.methods?.codeBy === "whatsapp" ? `🔢 ${t("phone.viaCodeWhatsapp")}` : `✉️ ${t("phone.viaSms")}`}
@@ -210,7 +210,7 @@ export default function PhonePage() {
             {t("phone.check")}
           </button>
           <div className="flex justify-between text-sm">
-            <button type="button" disabled={busy} onClick={() => void post({ action: "send", phone: sentTo })} className="text-teal-700 underline">
+            <button type="button" disabled={busy} onClick={() => void post({ action: "send", phone: sentTo })} className="text-brand-700 underline">
               {t("phone.again")}
             </button>
             <button

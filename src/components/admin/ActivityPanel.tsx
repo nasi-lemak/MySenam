@@ -444,7 +444,7 @@ export function ActivityPanel({ venueId, from, to }: { venueId: number; from: st
                   </td>
                   <td className="px-3 py-2 font-medium">{a.adminName}</td>
                   <td className="px-3 py-2">{Object.hasOwn(ACTION_PHRASES, a.action) ? t(ACTION_PHRASES[a.action]) : (ACTION_LABELS[a.action] ?? a.action)}</td>
-                  <td className="px-3 py-2 font-mono text-xs text-teal-700">{a.bookingCode ?? ""}</td>
+                  <td className="px-3 py-2 font-mono text-xs text-brand-700">{a.bookingCode ?? ""}</td>
                   <td className="px-3 py-2 text-slate-600">{a.detail ?? ""}</td>
                 </tr>
               ))

@@ -54,7 +54,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
               </li>
             ))}
           </ul>
-          <button onClick={() => setRecovery(null)} className="text-xs font-semibold text-teal-700 underline">
+          <button onClick={() => setRecovery(null)} className="text-xs font-semibold text-brand-700 underline">
             {t("tfa.saved")}
           </button>
         </div>
@@ -117,7 +117,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
                   onChange(d.status);
                 }
               }}
-              className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
             >
               {t("tfa.turnOn")}
             </button>
@@ -136,7 +136,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
               const d = await post({ action: "start" });
               if (d) setSetup({ secret: d.secret, qr: d.qr });
             }}
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+            className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
           >
             {t("tfa.setUp")}
           </button>

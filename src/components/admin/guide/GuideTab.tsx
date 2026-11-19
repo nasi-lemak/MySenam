@@ -74,7 +74,7 @@ export function GuideTab({
               key={v}
               onClick={() => setView(v)}
               aria-current={view === v ? "page" : undefined}
-              className={`min-h-9 rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"}`}
+              className={`min-h-9 rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
             >
               {t(VIEW_PHRASES[v])}
             </button>
@@ -85,7 +85,7 @@ export function GuideTab({
             aria-label={t("gd.venue")}
             value={venueId}
             onChange={(e) => setVenueId(Number(e.target.value))}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           >
             {venues.map((v) => (
               <option key={v.id} value={v.id}>

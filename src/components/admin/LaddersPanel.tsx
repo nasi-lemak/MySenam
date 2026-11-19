@@ -12,10 +12,10 @@ import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import type { StaffT } from "@/lib/staff-i18n";
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
-const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
-const primary = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
 
 type Send = (url: string, body: object, method?: "POST") => Promise<boolean>;
 
@@ -103,7 +103,7 @@ function LaddersBody({ venue }: { venue: ManagedVenue }) {
                     <span className="font-medium">{l.name}</span> · {t("lds.playersCount", { n: l.players })} · {t(`lds.audience.${l.audience}`)} ·{" "}
                     <span className="text-slate-500">{t(`lds.status.${l.status}`)}</span>
                   </span>
-                  <button onClick={() => void show(l.id)} className="text-sm font-medium text-teal-700 underline">
+                  <button onClick={() => void show(l.id)} className="text-sm font-medium text-brand-700 underline">
                     {t("tn.open")}
                   </button>
                 </li>
@@ -292,7 +292,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <button onClick={close} className="text-sm text-teal-700 underline">
+          <button onClick={close} className="text-sm text-brand-700 underline">
             {t("tn.back")}
           </button>
           <h3 className="mt-1 text-lg font-bold">
@@ -585,7 +585,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
           <p className="mt-1 text-xs text-slate-500">{t("lds.ledgerNote")}</p>
           <ul className="mt-2 space-y-0.5 text-xs">
             {l.events.map((e) => (
-              <li key={e.id} className={e.voided ? "text-slate-400 line-through" : ""}>
+              <li key={e.id} className={e.voided ? "text-slate-500 line-through" : ""}>
                 {e.ord}. {e.on} · {t(`lds.ev.${e.kind}`)} {names.get(e.playerId) ?? `#${e.playerId}`}
                 {e.otherId !== null && ` ${t("tn.versus")} ${names.get(e.otherId) ?? `#${e.otherId}`}`}
                 {e.kind === "result" && ` (${e.data.challengerWon ? t("lds.ev.challengerWon") : t("lds.ev.challengedWon")}${e.data.forfeit ? `, ${t("lds.ev.forfeit")}` : ""})`}
@@ -703,7 +703,7 @@ function Challenge({ t, l, c, names, editable, reason, act, reload, send }: { t:
       )}
       {l.kind === "teams" && c.status === "accepted" && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-xs text-teal-700">{t("lad2.fr.ask")}</summary>
+          <summary className="cursor-pointer text-xs text-brand-700">{t("lad2.fr.ask")}</summary>
           <div className="mt-1 flex flex-wrap items-end gap-2">
             <label className={label}>
               {t("lad2.fr.team")}
@@ -735,7 +735,7 @@ function Challenge({ t, l, c, names, editable, reason, act, reload, send }: { t:
       )}
       {editable && c.status === "accepted" && (c.hold || l.courtTime.on) && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-xs text-teal-700">{t("lad2.ct.title")}</summary>
+          <summary className="cursor-pointer text-xs text-brand-700">{t("lad2.ct.title")}</summary>
           <div className="mt-1 flex flex-wrap items-end gap-2">
             <label className={label}>
               {t("lad2.hold.day")}
@@ -783,7 +783,7 @@ function Challenge({ t, l, c, names, editable, reason, act, reload, send }: { t:
       )}
       {editable && c.status !== "declined" && c.status !== "cancelled" && c.status !== "lapsed" && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-xs text-teal-700">{t("lds.decide")}</summary>
+          <summary className="cursor-pointer text-xs text-brand-700">{t("lds.decide")}</summary>
           <div className="mt-1 flex flex-wrap items-end gap-2">
             {l.kind === "teams" && l.team && (
               <fieldset className="w-full space-y-1">

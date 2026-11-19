@@ -33,7 +33,7 @@ export function SwissPerformanceStandings({ t, x, names }: { t: T; x: Tournament
             </thead>
             <tbody>
               {s.standings.map((l) => (
-                <tr key={l.entryId} className={l.rank === null ? "text-slate-400" : ""}>
+                <tr key={l.entryId} className={l.rank === null ? "text-slate-500" : ""}>
                   <td>{l.rank ?? "—"}</td>
                   <td className="pr-2">{names.get(l.entryId)}</td>
                   <td className="text-right font-medium tabular-nums">{l.rank === null ? "—" : l.total}</td>

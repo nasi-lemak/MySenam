@@ -56,7 +56,7 @@ export function SwissStandings({ t, x, names }: { t: T; x: TournamentDetail; nam
             </thead>
             <tbody>
               {s.standings.map((l) => (
-                <tr key={l.entryId} className={l.out ? "text-slate-400" : ""}>
+                <tr key={l.entryId} className={l.out ? "text-slate-500" : ""}>
                   <td className="py-0.5">{l.rank > 0 ? l.rank : "–"}</td>
                   <td>
                     {names.get(l.entryId)}

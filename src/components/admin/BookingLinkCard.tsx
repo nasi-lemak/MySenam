@@ -42,13 +42,13 @@ export function BookingLinkCard({ venueId, venueName }: { venueId: number; venue
         <p className="text-sm font-semibold">{venueName ? t("link.titleNamed", { venue: venueName }) : t("link.title")}</p>
         <p className="truncate font-mono text-xs text-slate-600">{url}</p>
         <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-          <button onClick={copy} className="rounded-md bg-teal-600 px-2.5 py-1 text-white hover:bg-teal-700">
+          <button onClick={copy} className="rounded-md bg-brand-600 px-2.5 py-1 text-white hover:bg-brand-700">
             {copied ? t("link.copied") : t("link.copy")}
           </button>
-          <a href={share} target="_blank" rel="noopener noreferrer" className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:border-teal-500">
+          <a href={share} target="_blank" rel="noopener noreferrer" className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:border-brand-500">
             {t("link.whatsapp")}
           </a>
-          <a href={`/venue/${venueId}/poster`} target="_blank" rel="noopener" className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:border-teal-500">
+          <a href={`/venue/${venueId}/poster`} target="_blank" rel="noopener" className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:border-brand-500">
             {t("link.poster")}
           </a>
         </div>

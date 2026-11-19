@@ -229,7 +229,7 @@ export default function MyBookingPage() {
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="MS-XXXXXX"
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-brand-500 focus:outline-none"
           />
         </label>
         <label className="block text-sm font-medium text-slate-700">
@@ -239,13 +239,13 @@ export default function MyBookingPage() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder={t("auth.phonePlaceholder")}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
           />
         </label>
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {busy ? t("auth.working") : t("mine.find")}
         </button>
@@ -261,7 +261,7 @@ export default function MyBookingPage() {
       {result && b && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="font-mono text-lg font-bold text-teal-700">{b.code}</div>
+            <div className="font-mono text-lg font-bold text-brand-700">{b.code}</div>
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 b.status === "confirmed"
@@ -343,12 +343,12 @@ export default function MyBookingPage() {
           {/* Its number, for whatever here says to call the venue (audit R8 X2-10). */}
           <VenueContact t={t} venue={result.venue.name} contact={result.venue.contact} code={b.code} />
           {result.receiptUrl && (
-            <a href={result.receiptUrl} target="_blank" rel="noopener" className="mt-3 inline-block text-sm font-semibold text-teal-700 underline">
+            <a href={result.receiptUrl} target="_blank" rel="noopener" className="mt-3 inline-block text-sm font-semibold text-brand-700 underline">
               {t("mine.receipt")}
             </a>
           )}
           {result.reviewUrl && (
-            <a href={result.reviewUrl} className="mt-3 ml-4 inline-block text-sm font-semibold text-teal-700 underline">
+            <a href={result.reviewUrl} className="mt-3 ml-4 inline-block text-sm font-semibold text-brand-700 underline">
               ★ {t("review.rate")}
             </a>
           )}
@@ -392,7 +392,7 @@ export default function MyBookingPage() {
                 </p>
               )}
               {(b.depositPaid ?? 0) > 0 && b.paymentStatus === "unpaid" && (
-                <p className="mt-3 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900">
+                <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
                   {t("mine.depositPaid", {
                     amount: b.depositPaid!.toFixed(2),
                     rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
@@ -432,7 +432,7 @@ export default function MyBookingPage() {
                   )}
                   {door ? (
                     <div className="mt-3 rounded-lg bg-white px-4 py-3 text-center">
-                      <div className="font-mono text-3xl font-bold tracking-[0.3em] text-teal-700">
+                      <div className="font-mono text-3xl font-bold tracking-[0.3em] text-brand-700">
                         {door.accessCode}
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
@@ -507,7 +507,7 @@ export default function MyBookingPage() {
                         href={whatsappShareUrl(shareInfo)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
                       >
                         💬 WhatsApp
                       </a>
@@ -515,14 +515,14 @@ export default function MyBookingPage() {
                         href={googleCalendarUrl(shareInfo)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
                       >
                         📅 {t("q8b.googleCal")}
                       </a>
                       <button
                         type="button"
                         onClick={() => downloadIcs(shareInfo)}
-                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
                       >
                         ⬇️ {t("done.icsFile")}
                       </button>
@@ -530,7 +530,7 @@ export default function MyBookingPage() {
                   );
                 })()}
               </div>
-              {changed && <p role="status" className="mt-3 text-sm font-medium text-teal-700">{changed}</p>}
+              {changed && <p role="status" className="mt-3 text-sm font-medium text-brand-700">{changed}</p>}
               {b.classId === null &&
                 (changing ? (
                   <div className="mt-3">
@@ -574,7 +574,7 @@ export default function MyBookingPage() {
                       setChanged(null);
                     }}
                     disabled={busy}
-                    className="mt-3 w-full rounded-lg border border-teal-300 py-2.5 font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+                    className="mt-3 w-full rounded-lg border border-brand-300 py-2.5 font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
                   >
                     {t("resched.button")}
                   </button>

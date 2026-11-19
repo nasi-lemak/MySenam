@@ -44,7 +44,7 @@ function Part({ part, t, time, empty = false }: { part: CashUpPart; t: StaffT; t
             <tr key={m.method ?? "none"} className={`border-b border-slate-100 ${m.money ? "" : "text-slate-500"}`}>
               <td className="py-1.5 pr-3">
                 {methodText(t, m.method)}
-                <span className="ml-1 text-xs text-slate-400">({m.count})</span>
+                <span className="ml-1 text-xs text-slate-500">({m.count})</span>
                 {!m.money && <span className="block text-xs">{t("p8b.cash.notMoney")}</span>}
               </td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{money(m.taken)}</td>

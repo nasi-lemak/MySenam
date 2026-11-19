@@ -52,10 +52,10 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
         </div>
         <p className="mt-2 text-slate-600">{t("fit.type.desc", { type: name })}</p>
         <p className="mt-3 flex flex-wrap gap-x-4 text-sm">
-          <Link href={guideAddress({ types: [known.id], activities: [] })} className="inline-flex min-h-9 items-center font-medium text-teal-800 underline">
+          <Link href={guideAddress({ types: [known.id], activities: [] })} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
             {t("fit.type.combine")}
           </Link>
-          <Link href="/for-venues" className="inline-flex min-h-9 items-center font-medium text-teal-800 underline">
+          <Link href="/for-venues" className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
             {t("fit.type.all")}
           </Link>
         </p>

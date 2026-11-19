@@ -12,7 +12,7 @@ import { LanguageToggle, useT } from "@/components/Language";
  * — fine to read and awkward to hit, which is the kind of thing nobody
  * notices on a mouse.
  */
-const ITEM = "inline-flex min-h-9 items-center rounded-md px-2 transition hover:text-teal-700";
+const ITEM = "inline-flex min-h-9 items-center rounded-md px-2 transition hover:text-brand-700";
 
 /**
  * The customer's navigation.
@@ -70,7 +70,7 @@ export default function SiteNav({ listVenue = false }: { listVenue?: boolean }) 
         {listVenue && (
           <Link
             href="/list-your-venue"
-            className="ml-1 inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 transition hover:border-teal-600 hover:text-teal-700"
+            className="ml-1 inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 transition hover:border-brand-600 hover:text-brand-700"
           >
             {t("nav.listVenue")}
           </Link>

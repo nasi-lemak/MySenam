@@ -89,7 +89,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
     await load();
   }
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <section className="border-t border-slate-200 pt-6">
       <h2 className="text-lg font-bold">{t("vch.title")}</h2>
@@ -118,7 +118,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
             </option>
           ))}
         </select>
-        <button className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 sm:col-span-3 sm:justify-self-start">
+        <button className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 sm:col-span-3 sm:justify-self-start">
           {t("vch.sell")}
         </button>
       </form>
@@ -159,7 +159,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
                 </span>
               </span>
               <span className="flex gap-3 text-xs font-medium">
-                <a href={v.printUrl} target="_blank" rel="noopener noreferrer" className="text-teal-700 underline">
+                <a href={v.printUrl} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">
                   {t("c.print")}
                 </a>
                 {v.status === "active" && may("voucherVoid") && (

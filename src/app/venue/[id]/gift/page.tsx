@@ -25,7 +25,7 @@ export default async function GiftPage({ params }: { params: Promise<{ id: strin
   const online = onlineTopUpsAllowed() && (await takesPaymentOnline(id));
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <Link href={`/venue/${id}`} className="text-sm font-medium text-teal-700 hover:underline">
+      <Link href={`/venue/${id}`} className="text-sm font-medium text-brand-700 hover:underline">
         ← {venue.name}
       </Link>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

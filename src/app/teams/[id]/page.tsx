@@ -12,9 +12,9 @@ import { MessagesLink } from "@/components/MessagesLink";
 
 type Person = { id: number; displayName: string };
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
-const small = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
-const primary = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
+const small = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
 
 /**
  * One team: for its members the roster (a child named only to the captain and their guardian), what each declared for
@@ -76,7 +76,7 @@ export default function TeamPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <Link href="/teams" className="text-sm text-teal-700 underline">
+        <Link href="/teams" className="text-sm text-brand-700 underline">
           ← {t("tm.ui.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">
@@ -106,7 +106,7 @@ export default function TeamPage() {
       )}
       {!signedIn && !member && (
         <p className="text-sm text-slate-600">
-          <Link href={`/login?next=/teams/${id}`} className="text-teal-700 underline">
+          <Link href={`/login?next=/teams/${id}`} className="text-brand-700 underline">
             {t("tm.ui.signIn")}
           </Link>
         </p>
@@ -120,7 +120,7 @@ export default function TeamPage() {
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
                   {m.name ?? t("tm.ui.junior")}
-                  {m.role === "captain" && <span className="ml-2 rounded bg-teal-50 px-1.5 py-0.5 text-xs text-teal-800">{t("tm.ui.captain")}</span>}
+                  {m.role === "captain" && <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-800">{t("tm.ui.captain")}</span>}
                   {m.mine && <span className="ml-2 text-xs text-slate-500">{m.participantId ? t("tm.ui.forChild") : t("tm.ui.you")}</span>}
                 </span>
                 <span className="space-x-1">
@@ -178,7 +178,7 @@ export default function TeamPage() {
             <button className={primary}>{t("tm.ui.sendInvite")}</button>
           </form>
           {sent && (
-            <p role="status" className="text-sm text-teal-800">
+            <p role="status" className="text-sm text-brand-800">
               {t("tm.ui.invited", { days: 14 })}
             </p>
           )}
@@ -351,11 +351,11 @@ export default function TeamPage() {
             </ul>
           )}
           <p className="mt-3 text-sm text-slate-600">
-            <Link href="/team-leagues" className="text-teal-700 underline">
+            <Link href="/team-leagues" className="text-brand-700 underline">
               {t("tml.title")}
             </Link>{" "}
             ·{" "}
-            <Link href="/tournaments" className="text-teal-700 underline">
+            <Link href="/tournaments" className="text-brand-700 underline">
               {t("nav.tournaments")}
             </Link>
           </p>
@@ -407,7 +407,7 @@ function MemberDetails({
       </label>
       <button className={small}>{t("tm.ui.saveDetails")}</button>
       {saved && (
-        <span role="status" className="text-teal-800">
+        <span role="status" className="text-brand-800">
           {t("tm.ui.saved")}
         </span>
       )}

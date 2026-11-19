@@ -66,7 +66,7 @@ export default function MessagesPage() {
 
   if (signedOut)
     return (
-      <Link href="/login?next=/messages" className="text-teal-700 underline">
+      <Link href="/login?next=/messages" className="text-brand-700 underline">
         {t("games.signInToJoin")}
       </Link>
     );
@@ -121,7 +121,7 @@ export default function MessagesPage() {
               <button
                 onClick={() => void save({ enabled: true })}
                 disabled={!settings.explained && !understood}
-                className="min-h-10 rounded-md bg-teal-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+                className="min-h-10 rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
               >
                 {t("pmsg.first.turnOn")}
               </button>
@@ -178,7 +178,7 @@ export default function MessagesPage() {
                       {th.phase !== "open" && <span>{t("pmsg.list.ended")}</span>}
                       {th.muted && <span>{t("pmsg.list.muted")}</span>}
                       <span>{t.plural("pmsg.people", th.people)}</span>
-                      {th.unread > 0 && <span className="rounded-full bg-teal-600 px-2 py-0.5 font-semibold text-white">{t("pmsg.list.new", { n: th.unread })}</span>}
+                      {th.unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 font-semibold text-white">{t("pmsg.list.new", { n: th.unread })}</span>}
                     </span>
                   </button>
                 </li>
@@ -200,7 +200,7 @@ export default function MessagesPage() {
               <select
                 value={settings.noticeMode}
                 onChange={(e) => void save({ noticeMode: e.target.value })}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               >
                 <option value="immediate">{t("pmy.notice.immediate")}</option>
                 <option value="digest">{t("pmy.notice.digest", { n: settings.digestHours })}</option>
@@ -210,7 +210,7 @@ export default function MessagesPage() {
             <p className="mt-1 text-xs text-slate-500">{t("pmy.notice.help")}</p>
           </div>
         )}
-        <button onClick={() => void save({ enabled: false })} className="min-h-9 rounded-md px-1 text-slate-600 underline hover:text-teal-700">
+        <button onClick={() => void save({ enabled: false })} className="min-h-9 rounded-md px-1 text-slate-600 underline hover:text-brand-700">
           {t("pmsg.turnOff")}
         </button>
       </section>

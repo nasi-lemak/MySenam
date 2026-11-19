@@ -24,7 +24,7 @@ export type AgreeKind = "accept" | "counter" | "agree_move" | "propose_move";
 
 export function HoldAgreement({ t, look, kind, name }: { t: T; look: HoldLook; kind: AgreeKind; name: string }) {
   return (
-    <section aria-label={t("lad4.ui.title")} className="space-y-1 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
+    <section aria-label={t("lad4.ui.title")} className="space-y-1 rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm">
       <h4 className="font-semibold">{t("lad4.ui.title")}</h4>
       <p className="font-medium">{t("lad4.ui.court", { court: look.court })}</p>
       <p className="text-xs text-slate-600">{t("lad4.ui.courtNote")}</p>
@@ -44,8 +44,8 @@ export function HoldAgreement({ t, look, kind, name }: { t: T; look: HoldLook; k
   );
 }
 
-const button = "rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-40";
-const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-teal-500";
+const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
+const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
 
 /**
  * The step before the act: ask for the look (`preview_hold`), show it, and only then offer the act itself, which carries the court the player was shown (it is held,

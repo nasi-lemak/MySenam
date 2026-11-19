@@ -70,7 +70,7 @@ export default function WorkflowTabs({ items, label }: { items: TabItem[]; label
               onClick={() => setActive(i)}
               onKeyDown={(e) => onKey(e, i)}
               className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium ${
-                i === active ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-teal-600"
+                i === active ? "border-brand-700 bg-brand-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-brand-600"
               }`}
             >
               {it.title}

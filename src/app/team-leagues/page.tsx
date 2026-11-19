@@ -27,7 +27,7 @@ export default async function TeamLeaguesPage({ searchParams }: { searchParams: 
         <h1 className="text-2xl font-bold">{t("tml.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("tml.intro")}</p>
         <p className="mt-2 text-sm">
-          <Link href="/teams" className="text-teal-700 underline">
+          <Link href="/teams" className="text-brand-700 underline">
             {t("tm.ui.title")}
           </Link>
         </p>
@@ -37,7 +37,7 @@ export default async function TeamLeaguesPage({ searchParams }: { searchParams: 
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {list.map((x) => (
-            <Link key={x.id} href={`/team-leagues/${x.id}`} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-500 hover:shadow-md">
+            <Link key={x.id} href={`/team-leagues/${x.id}`} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md">
               <div className="text-lg font-semibold">
                 <ActivityGlyph sport={x.sport} /> {x.name}
               </div>
@@ -47,7 +47,7 @@ export default async function TeamLeaguesPage({ searchParams }: { searchParams: 
               <div className="mt-2 text-sm text-slate-500">
                 {t(x.legs === 2 ? "tml.legs.2" : "tml.legs.1")} · {t("tml.teamsCount", { n: x.teams })} · {t("tml.season", { from: x.startsOn, to: x.endsOn })}
               </div>
-              <div className="mt-2 text-sm font-medium text-teal-700">{t(`tml.status.${x.status}`)}</div>
+              <div className="mt-2 text-sm font-medium text-brand-700">{t(`tml.status.${x.status}`)}</div>
             </Link>
           ))}
         </div>

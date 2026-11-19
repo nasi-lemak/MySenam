@@ -130,7 +130,7 @@ export function TaxEditor({ venueId }: { venueId: number }) {
         <button
           disabled={busy}
           onClick={() => save(true)}
-          className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
         >
           {tax.registered ? t("c.save") : t("tax.registered")}
         </button>
@@ -195,7 +195,7 @@ export function TaxEditor({ venueId }: { venueId: number }) {
               <button
                 disabled={reviewer.trim().length < 3}
                 onClick={() => void approve()}
-                className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {t("tax.recordReview")}
               </button>

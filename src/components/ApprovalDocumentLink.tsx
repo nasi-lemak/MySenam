@@ -46,7 +46,7 @@ export function DocumentLink({
         href={href}
         {...(pdf ? { download: d.fileName } : { target: "_blank" })}
         rel="noreferrer noopener"
-        className="font-medium text-teal-700 underline"
+        className="font-medium text-brand-700 underline"
       >
         {d.fileName} <span className="font-normal text-slate-500">{kind}</span>
       </a>

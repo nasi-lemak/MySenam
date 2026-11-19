@@ -15,9 +15,9 @@ import { CONFIRM_DAYS } from "@/lib/ladders-constants";
 import { MessagesLink } from "@/components/MessagesLink";
 import { AgreeAfterLook } from "@/components/HoldAgreement";
 
-const button = "rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-40";
-const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-teal-500";
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
+const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const minutes = (value: string): number | undefined => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(value);
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
@@ -72,7 +72,7 @@ export default function LadderPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/ladders" className="text-sm text-teal-700 underline">
+        <Link href="/ladders" className="text-sm text-brand-700 underline">
           ← {t("ldp.back")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">
@@ -113,7 +113,7 @@ export default function LadderPage() {
           )
         ) : (
           <p className="text-sm text-slate-600">
-            <Link href={`/login?next=/ladders/${x.id}`} className="text-teal-700 underline">
+            <Link href={`/login?next=/ladders/${x.id}`} className="text-brand-700 underline">
               {t("ldp.signIn")}
             </Link>
           </p>
@@ -124,7 +124,7 @@ export default function LadderPage() {
         <h2 className="font-semibold">{current ? t("ldp.ranks") : t("ldp.finalOrder")}</h2>
         <ol className="mt-2 divide-y divide-slate-100 text-sm">
           {x.rows.map((r) => (
-            <li key={r.playerId} className={`flex flex-wrap items-baseline gap-x-3 py-1.5 ${mineIds.has(r.playerId) ? "font-semibold text-teal-800" : ""}`}>
+            <li key={r.playerId} className={`flex flex-wrap items-baseline gap-x-3 py-1.5 ${mineIds.has(r.playerId) ? "font-semibold text-brand-800" : ""}`}>
               <span className="w-8 text-slate-500">{r.rank}</span>
               <span className="flex-1">{r.name}</span>
               {r.frozenUntil && <span className="text-xs text-slate-500">{t("ldp.frozenShort", { date: r.frozenUntil })}</span>}
@@ -153,12 +153,12 @@ export default function LadderPage() {
           {x.seasons
             .filter((s) => s.endedOn !== null)
             .map((s) => (
-              <button key={s.id} onClick={() => setSeason(s.number)} className="mr-2 text-teal-700 underline">
+              <button key={s.id} onClick={() => setSeason(s.number)} className="mr-2 text-brand-700 underline">
                 {t("ldp.season", { n: s.number })}
               </button>
             ))}
           {season !== null && (
-            <button onClick={() => setSeason(null)} className="text-teal-700 underline">
+            <button onClick={() => setSeason(null)} className="text-brand-700 underline">
               {t("ldp.ranks")}
             </button>
           )}
@@ -185,7 +185,7 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
   const base = `/api/ladders/${x.id}`;
   const reason = (code: string, vars?: Record<string, string | number>) => errorText(t, code as ErrorCode, vars);
   return (
-    <section className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4" aria-label={p.name}>
+    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/40 p-4" aria-label={p.name}>
       <h2 className="font-semibold">{p.rank !== null ? t("ldp.you", { name: p.name, rank: p.rank }) : p.name}</h2>
       {p.frozenUntil ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -265,7 +265,7 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
       )}
 
       {!p.frozenUntil && (
-        <div className="flex flex-wrap items-end gap-2 border-t border-teal-100 pt-3 text-sm">
+        <div className="flex flex-wrap items-end gap-2 border-t border-brand-100 pt-3 text-sm">
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("ldp.freezeUntil")}
             <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={input} />
@@ -613,7 +613,7 @@ function TeamMatch({ t, x, p, c, url, post }: { t: T; x: LadderDetail; p: MyPlac
       ))}
       {c.status === "accepted" && (
         <details>
-          <summary className="cursor-pointer text-xs text-teal-700">{t("lad2.ui.forfeit")}</summary>
+          <summary className="cursor-pointer text-xs text-brand-700">{t("lad2.ui.forfeit")}</summary>
           <div className="mt-1 flex flex-wrap items-end gap-2 text-sm">
             <label className="flex flex-col text-xs font-medium text-slate-500">
               {t("lad2.ui.forfeitWho")}
@@ -653,7 +653,7 @@ function JoinTeamForm({ t, teams, onJoin }: { t: T; teams: { id: number; name: s
     return (
       <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
         {t("lad2.ui.noTeams")}{" "}
-        <Link href="/teams" className="text-teal-700 underline">
+        <Link href="/teams" className="text-brand-700 underline">
           {t("tm.ui.title")}
         </Link>
       </p>

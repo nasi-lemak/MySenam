@@ -106,7 +106,7 @@ export default async function VenuePage({
         <p className="text-sm text-slate-600">{t("access.privateBody")}</p>
         <Link
           href={`/login?next=${encodeURIComponent(`/venue/${venue.id}`)}`}
-          className="inline-block rounded-lg bg-teal-600 px-5 py-2.5 font-semibold text-white hover:bg-teal-700"
+          className="inline-block rounded-lg bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700"
         >
           {t("access.signIn")}
         </Link>
@@ -267,7 +267,7 @@ export default async function VenuePage({
                 href={`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`}
                 target="_blank"
                 rel="noopener"
-                className="font-medium text-teal-700 underline"
+                className="font-medium text-brand-700 underline"
               >
                 {t("venue.directions")}
               </a>
@@ -315,11 +315,11 @@ export default async function VenuePage({
             </span>
           ))}
         </p>
-        {loyalty !== null && <p className="mt-1 text-sm font-medium text-teal-700">🎁 {t("loyalty.note", { n: loyalty })}</p>}
+        {loyalty !== null && <p className="mt-1 text-sm font-medium text-brand-700">🎁 {t("loyalty.note", { n: loyalty })}</p>}
       </div>
       {access.access === "members" &&
         (member ? (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
             🎟️ {t("access.youAreMember")}
             {memberUntil && <p className="mt-0.5 text-xs">{t("mv6.until", { until: memberUntil })}</p>}
           </div>
@@ -383,7 +383,7 @@ export default async function VenuePage({
                   <Link
                     key={s}
                     href={`/venue/${venue.id}/lesson?sport=${s}`}
-                    className="rounded-lg border border-teal-300 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
                   >
                     {t("co6.bookSport", { sport: sportLabel(t, s) })}
                   </Link>
@@ -402,7 +402,7 @@ export default async function VenuePage({
                 {!venueAssigns && (
                   <Link
                     href={`/venue/${venue.id}/coach/${c.id}`}
-                    className="rounded-lg border border-teal-300 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
                   >
                     {t("coach.book")}
                   </Link>
@@ -413,12 +413,12 @@ export default async function VenuePage({
         </section>
       )}
       {gifts && (
-        <Link href={`/venue/${venue.id}/gift`} className="inline-block text-sm font-medium text-teal-700 hover:underline">
+        <Link href={`/venue/${venue.id}/gift`} className="inline-block text-sm font-medium text-brand-700 hover:underline">
           {t("gift.buyLink")}
         </Link>
       )}
       {hasRankings && (
-        <Link href={`/venue/${venue.id}/rankings`} className="inline-block text-sm font-medium text-teal-700 hover:underline">
+        <Link href={`/venue/${venue.id}/rankings`} className="inline-block text-sm font-medium text-brand-700 hover:underline">
           {t("rt.board.link")}
         </Link>
       )}

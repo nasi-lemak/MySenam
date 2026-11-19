@@ -64,7 +64,7 @@ export default function PublicNamesPanel({ person }: { person: { id: number; dis
   const nothing = data.choices.length === 0 && data.consents.length === 0;
   return (
     <details className="mt-1 rounded-lg border border-slate-100 bg-slate-50 p-2 text-xs">
-      <summary className="cursor-pointer font-medium text-teal-700">
+      <summary className="cursor-pointer font-medium text-brand-700">
         {t("pn1.open")}
         <span className="sr-only"> — {person.displayName}</span>
       </summary>
@@ -132,7 +132,7 @@ export default function PublicNamesPanel({ person }: { person: { id: number; dis
                 <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-1" />
                 {t("pn1.confirm", { child: person.displayName })}
               </label>
-              <button type="submit" disabled={busy || !pick || !sure} className="rounded-lg border border-teal-600 px-3 py-1.5 text-sm font-semibold text-teal-700 disabled:opacity-50">
+              <button type="submit" disabled={busy || !pick || !sure} className="rounded-lg border border-brand-600 px-3 py-1.5 text-sm font-semibold text-brand-700 disabled:opacity-50">
                 {t("pn1.allow")}
               </button>
             </form>

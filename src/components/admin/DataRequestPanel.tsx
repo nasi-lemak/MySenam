@@ -36,7 +36,7 @@ export function DataRequestPanel({ venues }: { venues: ManagedVenue[] }) {
         <a
           aria-disabled={!ready}
           href={ready ? `/api/admin/data-request?venueId=${venueId}&phone=${encodeURIComponent(phone)}` : undefined}
-          className={`rounded-md px-3 py-2 text-sm font-semibold text-white ${ready ? "bg-teal-600 hover:bg-teal-700" : "pointer-events-none bg-slate-300"}`}
+          className={`rounded-md px-3 py-2 text-sm font-semibold text-white ${ready ? "bg-brand-600 hover:bg-brand-700" : "pointer-events-none bg-slate-300"}`}
         >
           {t("c.download")}
         </a>

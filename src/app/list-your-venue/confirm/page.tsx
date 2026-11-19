@@ -36,12 +36,12 @@ export default async function ConfirmApplicationPage({
       <div className="mt-4 flex justify-center gap-4">
         <Link
           href="/admin"
-          className="inline-block rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          className="inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           {t("apply.signIn")}
         </Link>
         {!ok && (
-          <Link href="/list-your-venue" className="inline-block py-2 text-sm font-semibold text-teal-700 underline">
+          <Link href="/list-your-venue" className="inline-block py-2 text-sm font-semibold text-brand-700 underline">
             {t("confirm.again")}
           </Link>
         )}

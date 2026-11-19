@@ -44,7 +44,7 @@ export function UnsubscribeButton({
             type="button"
             disabled={busy}
             onClick={() => void send(true)}
-            className="rounded-md bg-teal-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+            className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
           >
             {t("mkt.confirmButton")}
           </button>
@@ -77,7 +77,7 @@ export function UnsubscribeButton({
           if (res?.ok) setDone(true);
           else setFailed(true);
         }}
-        className="rounded-md bg-teal-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+        className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
       >
         {t("mkt.unsubButton")}
       </button>

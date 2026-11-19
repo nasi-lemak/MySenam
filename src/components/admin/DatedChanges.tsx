@@ -27,7 +27,7 @@ interface Stranded {
   court: string;
 }
 
-const input = "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 const tomorrow = () => {
   const d = new Date(`${todayLocal()}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -161,7 +161,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
                 <li key={c.id} className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{t("r9b.fromDate", { date: c.from })}</span>
                   <span>{hoursText(c)}</span>
-                  <button type="button" onClick={() => setForm({ id: c.id, from: c.from, openMin: c.openMin, closeMin: c.closeMin, weekHours: c.weekHours })} className="font-medium text-teal-700 underline">
+                  <button type="button" onClick={() => setForm({ id: c.id, from: c.from, openMin: c.openMin, closeMin: c.closeMin, weekHours: c.weekHours })} className="font-medium text-brand-700 underline">
                     {t("r9b.edit")}
                   </button>
                   <button type="button" onClick={() => withdraw(c)} className="font-medium text-red-700 underline">
@@ -217,7 +217,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
       {refused && <div className="mt-2"><Refused {...refused} /></div>}
       {notice && <p className="mt-2 text-emerald-700">{notice}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || !form.from} onClick={save} className="rounded-md bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-30">
+        <button type="button" disabled={busy || !form.from} onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-30">
           {form.id ? t("r9b.saveChange") : t("r9b.save")}
         </button>
         {form.id && (
@@ -380,7 +380,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                           },
                         });
                       }}
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-brand-700 underline"
                     >
                       {t("r9b.edit")}
                     </button>
@@ -400,7 +400,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                         const c = courts.find((x) => x.id === l.courtId) ?? court;
                         setForm({ ...formFor(c, "hours"), id: h.id, from: h.from, weekHours: h.weekHours ? JSON.stringify(h.weekHours) : "" });
                       }}
-                      className="font-medium text-teal-700 underline"
+                      className="font-medium text-brand-700 underline"
                     >
                       {t("r9b.edit")}
                     </button>
@@ -465,7 +465,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
       {refused && <div className="mt-2"><Refused {...refused} /></div>}
       {notice && <p className="mt-2 text-emerald-700">{notice}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || !form.from} onClick={save} className="rounded-md bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-30">
+        <button type="button" disabled={busy || !form.from} onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-30">
           {form.id ? t("r9b.saveChange") : t("r9b.save")}
         </button>
         {form.id && (

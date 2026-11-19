@@ -92,7 +92,7 @@ export default function Wallet() {
             {perVenue ? t("wallet.introVenue") : t("wallet.intro")}
           </p>
         </div>
-        <div className="text-2xl font-bold text-teal-700">{money(balance)}</div>
+        <div className="text-2xl font-bold text-brand-700">{money(balance)}</div>
       </div>
 
       {perVenue && balances.length > 0 && (
@@ -108,7 +108,7 @@ export default function Wallet() {
 
       {topUpVenues.length > 0 &&
         (topUp ? (
-          <div className="mt-3 space-y-2 rounded-lg border border-teal-200 bg-teal-50/60 p-3 text-sm">
+          <div className="mt-3 space-y-2 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm">
             <div className="flex flex-wrap items-end gap-2">
               {topUpVenues.length > 1 && (
                 <label className="text-xs text-slate-600">
@@ -141,7 +141,7 @@ export default function Wallet() {
               <button
                 onClick={payTopUp}
                 disabled={paying || !(Number(topUp.amount) >= 10)}
-                className="rounded-lg bg-teal-600 px-4 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                className="rounded-lg bg-brand-600 px-4 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
                 {t("wallet.topUpGo", { amount: topUp.amount || 0 })}
               </button>
@@ -155,7 +155,7 @@ export default function Wallet() {
         ) : (
           <button
             onClick={() => setTopUp({ venueId: topUpVenues[0].id, amount: "50" })}
-            className="mt-3 rounded-lg border border-teal-300 px-3 py-1.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+            className="mt-3 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"
           >
             {t("wallet.topUp")}
           </button>
@@ -174,7 +174,7 @@ export default function Wallet() {
         </label>
         <button
           disabled={voucher.trim().length < 6}
-          className="rounded-lg border border-teal-300 px-3 py-1.5 font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+          className="rounded-lg border border-brand-300 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
         >
           {t("wallet.redeemGo")}
         </button>
@@ -187,7 +187,7 @@ export default function Wallet() {
         <>
           <button
             onClick={() => setOpen((v) => !v)}
-            className="mt-3 text-xs font-semibold text-teal-700 hover:underline"
+            className="mt-3 text-xs font-semibold text-brand-700 hover:underline"
           >
             {open ? t("wallet.hideHistory") : t("wallet.showHistory")}
           </button>

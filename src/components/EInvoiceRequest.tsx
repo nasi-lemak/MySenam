@@ -51,7 +51,7 @@ export function EInvoiceRequest({ refCode, token }: { refCode: string; token: st
     }
   }
 
-  const input = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const field = (key: Exclude<keyof typeof form, "idType">, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="block text-sm">
       <span className="font-medium text-slate-700">{label}</span>
@@ -64,7 +64,7 @@ export function EInvoiceRequest({ refCode, token }: { refCode: string; token: st
       <h2 className="font-semibold">{t("einv.title")}</h2>
       <p className="mt-1 text-slate-600">{t("einv.intro")}</p>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="mt-3 rounded-md border border-teal-600 px-3 py-1.5 font-medium text-teal-700">
+        <button type="button" onClick={() => setOpen(true)} className="mt-3 rounded-md border border-brand-600 px-3 py-1.5 font-medium text-brand-700">
           {t("einv.open")}
         </button>
       ) : (
@@ -114,7 +114,7 @@ export function EInvoiceRequest({ refCode, token }: { refCode: string; token: st
             {t("einv.warning")}
           </p>
           {error && <p className="text-rose-700">{error}</p>}
-          <button type="submit" disabled={busy} className="rounded-md bg-teal-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
             {busy ? t("einv.sending") : t("einv.send")}
           </button>
         </form>

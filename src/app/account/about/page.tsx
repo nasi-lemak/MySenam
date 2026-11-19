@@ -34,7 +34,7 @@ export default function AboutPage() {
 
   if (signedOut)
     return (
-      <Link href="/login?next=/account/about" className="text-teal-700 underline">
+      <Link href="/login?next=/account/about" className="text-brand-700 underline">
         {t("nav.signIn")}
       </Link>
     );
@@ -57,7 +57,7 @@ export default function AboutPage() {
         className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
       >
         {GENDERS.map((g) => (
-          <label key={g} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50">
+          <label key={g} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
             <input type="radio" name="gender" value={g} checked={gender === g} onChange={() => setGender(g)} className="mt-0.5" />
             <span>
               <span className="font-medium">{t(`about.${g}`)}</span>
@@ -65,7 +65,7 @@ export default function AboutPage() {
             </span>
           </label>
         ))}
-        <button disabled={!gender || busy} className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+        <button disabled={!gender || busy} className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {t("about.save")}
         </button>
       </form>

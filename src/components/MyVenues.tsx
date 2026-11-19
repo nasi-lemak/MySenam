@@ -27,7 +27,7 @@ export function MyVenues() {
           <li key={v.id}>
             <Link
               href={`/venue/${v.id}`}
-              className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-teal-400"
+              className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-400"
             >
               <p className="font-semibold">🔒 {v.name}</p>
               <p className="text-sm text-slate-500">📍 {v.area}</p>

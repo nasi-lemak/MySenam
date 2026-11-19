@@ -98,7 +98,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [y, m] = thisMonth.split("-").map(Number);
   const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <section className="border-t border-slate-200 pt-6">
       <h2 className="text-lg font-bold">{t("acc.title")}</h2>
@@ -139,7 +139,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                     {may("accountCredits") && (
                     <button
                       type="button"
-                      className="text-xs font-medium text-teal-700 underline"
+                      className="text-xs font-medium text-brand-700 underline"
                       onClick={async () => {
                         const note = window.prompt(t("rg7.acc.settlePrompt", { amount: money(a.credit), name: a.name }), "");
                         if (note === null) return;
@@ -168,7 +168,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                     onClick={() =>
                       send(`/api/admin/accounts/bookers?venueId=${venueId}&accountId=${a.id}&phone=${encodeURIComponent(b.phone)}`, "DELETE")
                     }
-                    className="text-slate-400 hover:text-red-600"
+                    className="text-slate-500 hover:text-red-600"
                   >
                     ×
                   </button>
@@ -197,7 +197,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                   onChange={(e) => setBooker({ ...booker, [a.id]: { name: booker[a.id]?.name ?? "", phone: e.target.value } })}
                   className="w-28 rounded-md border border-slate-300 px-2 py-1 text-xs"
                 />
-                <button className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-teal-500">{t("c.add")}</button>
+                <button className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-brand-500">{t("c.add")}</button>
               </form>
               )}
             </div>
@@ -205,7 +205,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
             <div className="mt-2 flex flex-wrap gap-3 text-xs">
               <button
                 type="button"
-                className="font-medium text-teal-700 underline"
+                className="font-medium text-brand-700 underline"
                 onClick={async () => {
                   const done = await send("/api/admin/accounts/invoices", "POST", { accountId: a.id, period: lastMonth });
                   if (done) setNotice(t("acc.invoiced", { name: a.name, month: lastMonth }));
@@ -215,7 +215,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
               </button>
               <button
                 type="button"
-                className="font-medium text-teal-700 underline"
+                className="font-medium text-brand-700 underline"
                 onClick={async () => {
                   const done = await send("/api/admin/accounts/invoices", "POST", { accountId: a.id, period: thisMonth });
                   if (done) setNotice(t("acc.invoicedSoFar", { name: a.name, month: thisMonth }));
@@ -275,7 +275,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
             {t("fx4.acc.blockDays")}
             <input type="number" min={1} max={365} placeholder="30" value={blockDays} onChange={(e) => setBlockDays(e.target.value)} className={`${input} w-28`} />
           </label>
-          <button className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("fx4.acc.blockSave")}</button>
+          <button className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("fx4.acc.blockSave")}</button>
         </form>
       </ManagerOnly>
 
@@ -310,7 +310,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
           )}
         </div>
         <div className="flex gap-2 sm:col-span-3">
-          <button className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{form.id ? t("c.save") : t("acc.openButton")}</button>
+          <button className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{form.id ? t("c.save") : t("acc.openButton")}</button>
           {form.id && (
             <button type="button" onClick={() => setForm(BLANK)} className="rounded-md border border-slate-300 px-3 py-2 text-sm">
               {t("c.neverMind")}
@@ -348,7 +348,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
             {invoices.map((i) => (
               <tr key={i.id} className="border-b border-slate-100">
                 <td className="py-2 pr-2">
-                  <a href={`/account-invoice/${i.token}`} target="_blank" rel="noreferrer" className="font-mono text-teal-700 underline">
+                  <a href={`/account-invoice/${i.token}`} target="_blank" rel="noreferrer" className="font-mono text-brand-700 underline">
                     {i.number}
                   </a>
                 </td>
@@ -396,7 +396,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                               }
                             }
                           }}
-                          className="rounded border border-slate-300 px-2 py-0.5 hover:border-teal-500"
+                          className="rounded border border-slate-300 px-2 py-0.5 hover:border-brand-500"
                         >
                           {t(`c.via.${via}`)}
                         </button>
@@ -404,7 +404,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                     </span>
                   ) : (
                     <span className="inline-flex gap-2">
-                      <button type="button" onClick={() => { setPayAmount(""); setPaying(i.id); }} className="font-medium text-teal-700 underline">
+                      <button type="button" onClick={() => { setPayAmount(""); setPaying(i.id); }} className="font-medium text-brand-700 underline">
                         {t("acc.markPaid")}
                       </button>
                       {may("invoiceWithdraw") && (

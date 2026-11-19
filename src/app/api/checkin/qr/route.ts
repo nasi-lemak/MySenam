@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import QRCode from "qrcode";
+import { BRAND } from "@/lib/brand-colours";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     type: "svg",
     margin: 1,
     errorCorrectionLevel: "M",
-    color: { dark: "#0f766e", light: "#ffffff" },
+    color: { dark: BRAND.ink, light: BRAND.white },
   });
 
   return new NextResponse(svg, {

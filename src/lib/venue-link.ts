@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { venueBaseUrl } from "./storefront";
+import { BRAND } from "./brand-colours";
 
 /**
  * A venue's own booking link — on its storefront domain if it has one — and
@@ -15,6 +16,6 @@ export async function venueQrSvg(venueId: number): Promise<string> {
     type: "svg",
     margin: 1,
     errorCorrectionLevel: "M",
-    color: { dark: "#0f172a", light: "#ffffff" },
+    color: { dark: BRAND.ink, light: BRAND.white },
   });
 }

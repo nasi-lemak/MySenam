@@ -44,9 +44,9 @@ export interface ActionProps {
   onStep: (id: string) => void;
 }
 
-const inputClass = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
-const primary = "min-h-9 rounded-md bg-teal-600 px-3 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50";
-const secondary = "min-h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-teal-400 disabled:opacity-50";
+const inputClass = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
+const primary = "min-h-9 rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
+const secondary = "min-h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400 disabled:opacity-50";
 
 /** The checklist at the top of the dashboard and the go-live banner listen for this (VenuesTab sends it too). */
 const refreshDashboard = () => window.dispatchEvent(new Event("setup:refresh"));
@@ -88,7 +88,7 @@ function PriceExample({ view, onRefresh }: { view: JourneyView; onRefresh?: () =
       )}
       <p className="mt-1 text-xs text-slate-500">{t("gs.act.example.note")}</p>
       {onRefresh && (
-        <button type="button" onClick={onRefresh} className="mt-1 min-h-8 text-xs underline hover:text-teal-700">
+        <button type="button" onClick={onRefresh} className="mt-1 min-h-8 text-xs underline hover:text-brand-700">
           {t("gs.act.example.refresh")}
         </button>
       )}
@@ -154,7 +154,7 @@ function HoursAction({ venueId, view, onChanged, onGo }: ActionProps) {
       <p className="text-xs text-slate-600">{t("gs.act.hours.today", { from: formatMinute(venue.openMin, t.locale), to: formatMinute(venue.closeMin, t.locale) })}</p>
       {own && <p className="text-xs text-slate-600">{t("gs.act.hours.own")}</p>}
       <p className="text-xs">
-        <button type="button" onClick={() => onGo("venues")} className="min-h-8 underline hover:text-teal-700">
+        <button type="button" onClick={() => onGo("venues")} className="min-h-8 underline hover:text-brand-700">
           {t("gs.act.hours.details")}
         </button>
       </p>

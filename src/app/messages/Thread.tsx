@@ -60,7 +60,7 @@ function ReviewRequest({ groupId }: { groupId: number }) {
               {error}
             </p>
           )}
-          <button type="button" onClick={() => void send()} className="min-h-10 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-teal-500">
+          <button type="button" onClick={() => void send()} className="min-h-10 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
             {t("msg4.review.send")}
           </button>
         </>
@@ -113,7 +113,7 @@ function SuspensionReview() {
               {error}
             </p>
           )}
-          <button type="button" onClick={() => void send()} className="min-h-10 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-teal-500">
+          <button type="button" onClick={() => void send()} className="min-h-10 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
             {t("fx10.susp.send")}
           </button>
         </>
@@ -223,11 +223,11 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
   }
 
   const when = (at: string) => new Intl.DateTimeFormat(t.locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(`${at.replace(" ", "T")}Z`));
-  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-3">
-      <button onClick={onBack} className="min-h-9 self-start rounded-md px-1 text-sm text-teal-700 underline">
+      <button onClick={onBack} className="min-h-9 self-start rounded-md px-1 text-sm text-brand-700 underline">
         {t("pmsg.back")}
       </button>
       {view && <h1 className="text-xl font-bold">{contextTitle(t, view.info)}</h1>}
@@ -248,13 +248,13 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
           )}
           <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
             <span>{t.plural("pmsg.people", view.people)}</span>
-            <button onClick={() => void mute(!view.muted)} className="min-h-9 rounded-md px-1 text-teal-700 underline" aria-pressed={view.muted}>
+            <button onClick={() => void mute(!view.muted)} className="min-h-9 rounded-md px-1 text-brand-700 underline" aria-pressed={view.muted}>
               {view.muted ? t("pmsg.unmute") : t("pmsg.mute")}
             </button>
           </div>
           {view.muted && <p className="text-xs text-slate-500">{t("pmsg.muteNote")}</p>}
           {notice && (
-            <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-900">
+            <p role="status" className="rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-900">
               {notice}
             </p>
           )}
@@ -262,8 +262,8 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
             {messages.length === 0 && <li className="text-sm text-slate-500">{t("pmsg.empty")}</li>}
             {messages.map((m) => (
               <li key={m.id} className={`flex flex-col gap-1 ${m.mine ? "items-end" : "items-start"}`}>
-                <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.mine ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-900"}`}>
-                  <p className={`text-xs font-semibold ${m.mine ? "text-teal-50" : "text-slate-600"}`}>{m.mine ? t("pmsg.you") : senderText(t, m.from)}</p>
+                <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.mine ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-900"}`}>
+                  <p className={`text-xs font-semibold ${m.mine ? "text-brand-50" : "text-slate-600"}`}>{m.mine ? t("pmsg.you") : senderText(t, m.from)}</p>
                   {/* Plain text, never a link: whitespace kept, nothing interpreted. */}
                   <p className={`whitespace-pre-wrap break-words ${m.body === null ? "italic opacity-80" : ""}`}>{m.body ?? (m.removed ? t("pmy.thread.removed") : t("pmsg.removed"))}</p>
                 </div>
@@ -385,7 +385,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
               </label>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-slate-500">{t("pmsg.counter", { n: [...draft].length, max: view.youth?.role === "minor" ? view.youth.youthMaxLength : LIMITS.maxLength })}</span>
-                <button type="submit" disabled={busy || !draft.trim()} className="min-h-10 rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                <button type="submit" disabled={busy || !draft.trim()} className="min-h-10 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                   {busy ? t("pmsg.sending") : t("pmsg.send")}
                 </button>
               </div>
@@ -414,7 +414,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                 <p key={m.id} className="flex flex-wrap items-center gap-2">
                   <span>{m.source === "report" ? t("pmy.sup.pausedReport", { name: m.label.n ?? "" }) : t("pmy.sup.paused", { name: m.label.n ?? "" })}</span>
                   {m.source === "supervisor" && (
-                    <button onClick={() => void supervise({ action: "unmute", muteId: m.id })} className="min-h-6 rounded border border-slate-200 px-2 hover:border-teal-500">
+                    <button onClick={() => void supervise({ action: "unmute", muteId: m.id })} className="min-h-6 rounded border border-slate-200 px-2 hover:border-brand-500">
                       {t("pmy.sup.lift")}
                     </button>
                   )}

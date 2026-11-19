@@ -14,7 +14,7 @@ import { money } from "@/lib/region";
 export function EntryPanel({ entries, t }: { entries: PublicEntry[]; t: T }) {
   if (entries.length === 0) return null;
   return (
-    <section id="entry" className="scroll-mt-20 rounded-xl border border-teal-200 bg-teal-50/50 px-4 py-3">
+    <section id="entry" className="scroll-mt-20 rounded-xl border border-brand-200 bg-brand-50/50 px-4 py-3">
       <h2 className="font-semibold">{t("nbk.title")}</h2>
       <p className="mt-0.5 text-xs text-slate-600">{t("nbk.intro")}</p>
       <ul className="mt-2 space-y-3">
@@ -37,7 +37,7 @@ export function EntryPanel({ entries, t }: { entries: PublicEntry[]; t: T }) {
               </div>
             )}
             {e.selfCheckIn ? (
-              <Link href={`/checkin/entry/${e.courtId}`} className="mt-1 inline-block text-xs font-semibold text-teal-800 underline">
+              <Link href={`/checkin/entry/${e.courtId}`} className="mt-1 inline-block text-xs font-semibold text-brand-800 underline">
                 {t("nbk.selfLink")}
               </Link>
             ) : (

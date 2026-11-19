@@ -48,7 +48,7 @@ export function PayMark({
             setChoosing(false);
             onPaid(m);
           }}
-          className="rounded border border-slate-300 px-2 py-0.5 hover:border-teal-500"
+          className="rounded border border-slate-300 px-2 py-0.5 hover:border-brand-500"
         >
           {t(`c.via.${m}`)}
         </button>
@@ -84,7 +84,7 @@ export function MethodSelect({
         required={required}
         value={value}
         onChange={(e) => onChange(e.target.value as CounterMethod | "")}
-        className={`mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none ${className ?? ""}`}
+        className={`mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none ${className ?? ""}`}
       >
         <option value="">{t("p8b.via.choose")}</option>
         {COUNTER_METHODS.map((m) => (

@@ -69,7 +69,7 @@ export default function LoginPage() {
   }
 
   const inputClass =
-    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none";
+    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="mx-auto max-w-sm space-y-6">
@@ -93,7 +93,7 @@ export default function LoginPage() {
               setSentTo(null);
             }}
             className={`flex-1 rounded-md py-1.5 transition ${
-              mode === m ? "bg-white text-teal-700 shadow" : "text-slate-500"
+              mode === m ? "bg-white text-brand-700 shadow" : "text-slate-500"
             }`}
           >
             {m === "login" ? t("auth.signIn") : t("auth.register")}
@@ -119,7 +119,7 @@ export default function LoginPage() {
             </svg>
             {t("auth.google")}
           </a>
-          <div className="flex items-center gap-3 text-xs text-slate-400">
+          <div className="flex items-center gap-3 text-xs text-slate-500">
             <span className="h-px flex-1 bg-slate-200" />
             {t("auth.or")}
             <span className="h-px flex-1 bg-slate-200" />
@@ -128,11 +128,11 @@ export default function LoginPage() {
       )}
 
       {mode === "register" && sentTo ? (
-        <div role="status" className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-5 text-sm text-teal-900">
+        <div role="status" className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-5 text-sm text-brand-900">
           <h2 className="text-base font-semibold">{t("su7.checkTitle")}</h2>
           <p>{t("su7.check", { email: sentTo, minutes: REGISTRATION_MINUTES })}</p>
-          <p className="text-teal-800">{t("su7.notArrived")}</p>
-          <button type="button" onClick={() => setSentTo(null)} className="text-teal-700 underline">
+          <p className="text-brand-800">{t("su7.notArrived")}</p>
+          <button type="button" onClick={() => setSentTo(null)} className="text-brand-700 underline">
             {t("su7.otherAddress")}
           </button>
         </div>
@@ -163,13 +163,13 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {busy ? t("auth.working") : mode === "login" ? t("auth.signIn") : t("su7.send")}
         </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
         {mode === "login" && (
-          <a href="/forgot-password" className="block text-center text-sm text-teal-700 underline">
+          <a href="/forgot-password" className="block text-center text-sm text-brand-700 underline">
             {t("reset.forgot")}
           </a>
         )}

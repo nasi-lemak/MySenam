@@ -147,7 +147,7 @@ export default async function TermsPage() {
             <strong>Fees.</strong> Nothing is charged while you set up. Once your venue is live, and
             after any free period shown to you then, listing is charged monthly: at the fee agreed with
             you, or else at the price for your venue&apos;s size on our{" "}
-            <Link href="/pricing" className="text-teal-700 underline">
+            <Link href="/pricing" className="text-brand-700 underline">
               prices page
             </Link>{" "}
             when the month is invoiced. Each month&apos;s invoice is shown in your admin panel and is due within 14 days. While

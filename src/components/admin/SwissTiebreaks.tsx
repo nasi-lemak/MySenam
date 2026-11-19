@@ -77,7 +77,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
       : tie.by === "seed"
         ? t("sw3.tb.sep.seed", { name: name(tie.above), ahead: show(tie.ahead), behind: show(tie.behind) })
         : t("sw3.tb.sep.by", { name: name(tie.above), tiebreak: sequenceName(tie.by), ahead: show(inPoints(tie.by, tie.ahead)), behind: show(inPoints(tie.by, tie.behind)) });
-  const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-teal-500 disabled:opacity-40";
+  const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-brand-500 disabled:opacity-40";
 
   return (
     <details className="rounded-lg border border-slate-200 p-3" open={!locked}>
@@ -100,7 +100,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
                   {t("sw.pts")}
                 </th>
                 {columns.map((k) => (
-                  <th key={k} scope="col" className={`px-1 font-medium ${draft.includes(k) ? "" : "text-slate-400"}`} title={sequenceName(k)}>
+                  <th key={k} scope="col" className={`px-1 font-medium ${draft.includes(k) ? "" : "text-slate-500"}`} title={sequenceName(k)}>
                     {draft.includes(k) ? `${draft.indexOf(k) + 1}. ` : ""}
                     {t(`sw3.tbs.${k}`)}
                   </th>
@@ -114,12 +114,12 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
               {rows.map((r) => {
                 const l = byId.get(r.entryId)!;
                 return (
-                  <tr key={r.entryId} className={`align-top ${l.out ? "text-slate-400" : ""}`}>
+                  <tr key={r.entryId} className={`align-top ${l.out ? "text-slate-500" : ""}`}>
                     <td className="py-0.5">{r.rank > 0 ? r.rank : "–"}</td>
                     <td>{name(r.entryId)}</td>
                     <td className="text-center font-medium">{showPoints(l.points, halves)}</td>
                     {columns.map((k) => (
-                      <td key={k} className={`px-1 text-center tabular-nums ${draft.includes(k) ? "" : "text-slate-400"}`}>
+                      <td key={k} className={`px-1 text-center tabular-nums ${draft.includes(k) ? "" : "text-slate-500"}`}>
                         {show(tiebreakValue(l, k, halves))}
                       </td>
                     ))}
@@ -171,8 +171,8 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
           )}
 
           {preview && (
-            <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs" aria-live="polite">
-              <p className="font-medium text-teal-900">{t("sw3.tb.preview")}</p>
+            <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-xs" aria-live="polite">
+              <p className="font-medium text-brand-900">{t("sw3.tb.preview")}</p>
               {preview.moved.length === 0 ? (
                 <p className="mt-1">{t("sw3.tb.nochange")}</p>
               ) : (
@@ -197,7 +197,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
             type="button"
             disabled={busy || !changed || draft.length === 0 || (locked && (reason.trim().length < 3 || !preview))}
             onClick={() => void save()}
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+            className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
           >
             {locked ? t("sw3.tb.change") : t("sw3.tb.save")}
           </button>

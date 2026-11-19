@@ -15,9 +15,9 @@ import { MessagesLink } from "@/components/MessagesLink";
 type Captained = { id: number; name: string; sport: string; members: number };
 type RosterMember = { id: number; name: string | null; junior: boolean; role: string };
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
-const small = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
-const primary = "rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
+const small = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
 
 /** What game number `i` of a team match is called: "Singles 1", "Doubles 1", "The match". */
 function gameLabel(t: T, kinds: string[], i: number): string {
@@ -80,7 +80,7 @@ export default function TeamLeaguePage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/team-leagues" className="text-sm text-teal-700 underline">
+        <Link href="/team-leagues" className="text-sm text-brand-700 underline">
           ← {t("tml.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">
@@ -118,7 +118,7 @@ export default function TeamLeaguePage() {
           )
         ) : (
           <p className="text-sm">
-            <Link href={`/login?next=/team-leagues/${id}`} className="text-teal-700 underline">
+            <Link href={`/login?next=/team-leagues/${id}`} className="text-brand-700 underline">
               {t("tml.signIn")}
             </Link>
           </p>
@@ -151,7 +151,7 @@ export default function TeamLeaguePage() {
             </thead>
             <tbody>
               {x.standings.map((s) => (
-                <tr key={s.leagueTeamId} className={`border-t border-slate-100 ${s.withdrawn ? "text-slate-400" : ""}`}>
+                <tr key={s.leagueTeamId} className={`border-t border-slate-100 ${s.withdrawn ? "text-slate-500" : ""}`}>
                   <td className="py-1 pr-2">{s.position}</td>
                   <td>
                     {s.name}
@@ -375,7 +375,7 @@ function FixtureRow({
     <li className="py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          <strong className={enteredIds.has(f.home.id) ? "" : "text-slate-400"}>{f.home.name}</strong> {t("tml.v")} <strong className={enteredIds.has(f.away.id) ? "" : "text-slate-400"}>{f.away.name}</strong>
+          <strong className={enteredIds.has(f.home.id) ? "" : "text-slate-500"}>{f.home.name}</strong> {t("tml.v")} <strong className={enteredIds.has(f.away.id) ? "" : "text-slate-500"}>{f.away.name}</strong>
           {score && <span className="ml-2 font-mono">{score}</span>}
         </span>
         <span className="text-xs text-slate-500">
@@ -384,7 +384,7 @@ function FixtureRow({
         </span>
       </div>
       {(f.rubbers.some((r) => r.played) || f.lineup || captainHere) && (
-        <button className="mt-1 text-xs text-teal-700 underline" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button className="mt-1 text-xs text-brand-700 underline" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? t("tml.hideGames") : t("tml.showGames")}
         </button>
       )}
@@ -571,7 +571,7 @@ function ForfeitAsk({ t, f, post }: { t: T; f: FixtureView; post: (b: object) =>
       )}
       {f.status === "scheduled" && !mineOpen && (
         <>
-          <button className="text-teal-700 underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button className="text-brand-700 underline" aria-expanded={open} onClick={() => setOpen(!open)}>
             {t("ofc1.fr.title")}
           </button>
           {open && (

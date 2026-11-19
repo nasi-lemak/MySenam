@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteName } from "@/lib/site";
+import { BRAND } from "@/lib/brand-colours";
 
 /**
  * So the site can be added to a phone's or the front desk's tablet's home
@@ -14,8 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Book courts, classes and games.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#0d9488",
+    background_color: BRAND.white,
+    theme_color: BRAND.field,
     icons: [
       { src: "/app-icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/app-icon/512", sizes: "512x512", type: "image/png", purpose: "any" },

@@ -71,7 +71,7 @@ export function MembershipCovers({ membership, venueId, onChanged }: { membershi
     >
       <summary className="cursor-pointer text-slate-500">{t("mb6.cr.history")}</summary>
       {changes === null ? (
-        <p className="text-slate-400">{t("c.loading")}</p>
+        <p className="text-slate-500">{t("c.loading")}</p>
       ) : (
         <ul className="mt-1 space-y-0.5 whitespace-normal text-slate-600">
           {changes.map((c, i) => (

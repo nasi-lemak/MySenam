@@ -45,12 +45,12 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
   if (missing) return <p className="text-slate-500">{t("groups.none")}</p>;
   if (!group) return null;
   const organiser = group.mine?.role === "organiser" && group.mine.status === "member";
-  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500";
-  const button = "rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700";
+  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
+  const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700";
 
   return (
     <div className="max-w-2xl space-y-5">
-      <Link href="/games/groups" className="text-sm text-teal-700 underline">
+      <Link href="/games/groups" className="text-sm text-brand-700 underline">
         ← {t("groups.title")}
       </Link>
       <div>

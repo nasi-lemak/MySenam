@@ -239,7 +239,7 @@ export function CourtsTab({
       <select aria-label={t("q8b.l.venue")}
         value={venueId}
         onChange={(e) => setVenueId(Number(e.target.value))}
-        className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+        className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
       >
         {venues.map((v) => (
           <option key={v.id} value={v.id}>
@@ -465,7 +465,7 @@ export function CourtsTab({
                 onChange={(e) => setDoor({ ...door, code: e.target.value })}
                 maxLength={MAX_ACCESS_CODE}
                 placeholder="4821"
-                className="mt-1 w-32 rounded-md border border-slate-300 px-2 py-1 font-mono text-sm tracking-widest focus:border-teal-500 focus:outline-none"
+                className="mt-1 w-32 rounded-md border border-slate-300 px-2 py-1 font-mono text-sm tracking-widest focus:border-brand-500 focus:outline-none"
               />
             </div>
             {editCourts && (
@@ -481,7 +481,7 @@ export function CourtsTab({
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                 door.unmanned
                   ? "border border-slate-300 text-slate-600 hover:bg-slate-50"
-                  : "bg-teal-600 text-white hover:bg-teal-700"
+                  : "bg-brand-600 text-white hover:bg-brand-700"
               }`}
             >
               {door.unmanned ? t("ct.staffIt") : t("ct.leaveUnmanned")}
@@ -519,7 +519,7 @@ export function CourtsTab({
           </div>
           <button
             onClick={() => (reveals === null ? loadReveals() : setReveals(null))}
-            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
           >
             {reveals === null ? t("ct.showLog") : t("c.hide")}
           </button>
@@ -543,7 +543,7 @@ export function CourtsTab({
                   {reveals.map((r, i) => (
                     <tr key={i} className="border-b border-slate-100 last:border-0">
                       <td className="whitespace-nowrap px-3 py-2">{clock.time(r.revealedAt, venueId)}</td>
-                      <td className="px-3 py-2 font-mono text-teal-700">{r.bookingCode}</td>
+                      <td className="px-3 py-2 font-mono text-brand-700">{r.bookingCode}</td>
                       <td className="px-3 py-2">{r.courtName}</td>
                       <td className="px-3 py-2">{r.name}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.phone}</td>
@@ -642,7 +642,7 @@ function CourtRow({
         <input disabled={!editable} aria-label={t("ct.col.court")}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-44 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-44 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -655,7 +655,7 @@ function CourtRow({
           min={0}
           value={offPeak}
           onChange={(e) => setOffPeak(e.target.value)}
-          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -665,7 +665,7 @@ function CourtRow({
           min={0}
           value={peak}
           onChange={(e) => setPeak(e.target.value)}
-          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -677,7 +677,7 @@ function CourtRow({
           onChange={(e) => setMemberOffPeak(e.target.value)}
           placeholder="—"
           title={t("ct.memberOffPeakTitle")}
-          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -689,7 +689,7 @@ function CourtRow({
           onChange={(e) => setMemberPeak(e.target.value)}
           placeholder="—"
           title={t("ct.memberPeakTitle")}
-          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -700,7 +700,7 @@ function CourtRow({
           value={capacity}
           onChange={(e) => setCapacity(e.target.value)}
           title={t("ct.capacityTitle")}
-          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -712,7 +712,7 @@ function CourtRow({
           value={deposit}
           onChange={(e) => setDeposit(e.target.value)}
           title={t("ct.depositTitle")}
-          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-teal-500 focus:outline-none"
+          className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
       <td className="px-3 py-2">
@@ -735,7 +735,7 @@ function CourtRow({
           onClick={() =>
             onSave(court, { name, offPeak, peak, capacity, memberOffPeak, memberPeak, deposit })
           }
-          className="rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-30"
+          className="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
         >
           {t("c.save")}
         </button>
@@ -898,24 +898,24 @@ function InductionsPanel({ venueId }: { venueId: number }) {
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           placeholder={t("c.name")} aria-label={t("c.name")}
-          className="w-40 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+          className="w-40 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
         />
         <input aria-label={t("c.phone")}
           required
           value={form.phone}
           onChange={(e) => setForm({ ...form, phone: e.target.value })}
           placeholder={region().phone.example}
-          className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+          className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
         />
         <input
           value={form.note}
           onChange={(e) => setForm({ ...form, note: e.target.value })}
           placeholder={t("ct.inductNotePh")} aria-label={t("ct.inductNotePh")}
-          className="w-56 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+          className="w-56 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
         />
         <button
           type="submit"
-          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+          className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
         >
           {t("ct.recordInduction")}
         </button>
@@ -942,7 +942,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
                   <tr
                     key={i.id}
                     className={`border-b border-slate-100 last:border-0 ${
-                      i.revokedAt ? "text-slate-400" : ""
+                      i.revokedAt ? "text-slate-500" : ""
                     }`}
                   >
                     <td className="px-3 py-2 font-medium">
@@ -1036,11 +1036,11 @@ function WhoseInduction({ induction, venueId, onDone }: { induction: Induction; 
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         placeholder={t("ptc.ind.reason")} aria-label={t("ptc.ind.reason")}
-        className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
+        className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
       />
       {error && <p className="text-xs text-red-700">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => void save()} className="rounded-lg bg-teal-600 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-700">
+        <button type="button" onClick={() => void save()} className="rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700">
           {who ? t("ptc.ind.give", { name: who.displayName }) : t("ptc.ind.keep")}
         </button>
         <button type="button" onClick={onDone} className="rounded-lg border border-slate-300 px-3 py-1 text-xs">
@@ -1114,7 +1114,7 @@ function CourtLinksEditor({ venueId, courts }: { venueId: number; courts: Court[
               <span className="text-slate-500">{t("ct.takes", { courts: partsOf(w).map(name).join(", ") })}</span>
               <button
                 onClick={() => setEditing({ wholeId: w, parts: partsOf(w) })}
-                className="text-xs font-semibold text-teal-700 underline"
+                className="text-xs font-semibold text-brand-700 underline"
               >
                 {t("c.change")}
               </button>
@@ -1163,7 +1163,7 @@ function CourtLinksEditor({ venueId, courts }: { venueId: number; courts: Court[
               ))}
           </div>
           <div className="mt-3 flex gap-2">
-            <button disabled={busy} onClick={() => void save()} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+            <button disabled={busy} onClick={() => void save()} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
               {t("c.save")}
             </button>
             <button onClick={() => setEditing(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold">

@@ -127,7 +127,7 @@ export default function LeaveWaitlistPage({ params }: { params: Promise<{ token:
             </button>
           </>
         )}
-        <Link href="/" className="mt-5 inline-block text-sm font-medium text-teal-700 underline">
+        <Link href="/" className="mt-5 inline-block text-sm font-medium text-brand-700 underline">
           {t("q8b.wl.home")}
         </Link>
       </div>

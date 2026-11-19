@@ -44,7 +44,7 @@ function changesSaid(data: Record<string, unknown>): Said[] {
   return ((data.changes as string[] | undefined) ?? []).map((text, i) => ({ text, phrase: phrases[i] }));
 }
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const LEVELS = ["", "beginner", "intermediate", "advanced", "competitive"];
 
 /** A level as staff read it; anything else as stored. Leagues use the same words (LeaguesTab.tsx). */
@@ -195,7 +195,7 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
                         : t("tn.entered", { n: x.entered, max: x.maxEntries })}{" "}
                       · <span className="text-slate-500">{statusLabel(t, x.status)}</span>
                     </span>
-                    <button onClick={() => void show(x.id)} className="text-sm font-medium text-teal-700 underline">
+                    <button onClick={() => void show(x.id)} className="text-sm font-medium text-brand-700 underline">
                       {t("tn.open")}
                     </button>
                   </li>
@@ -751,7 +751,7 @@ function Create({
         <summary className="cursor-pointer text-sm font-medium text-slate-700">{t("tn.scoring")}</summary>
         <ScoringFields rules={f.rules} onChange={(rules) => setF({ ...f, rules })} />
       </details>
-      <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("tn.setUpHold")}</button>
+      <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("tn.setUpHold")}</button>
     </form>
   );
 }
@@ -843,7 +843,7 @@ function CreateCompetition({ venue, post }: { venue: ManagedVenue; post: (url: s
             ))}
           </div>
         </fieldset>
-        <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">{t("tn.setUpHold")}</button>
+        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("tn.setUpHold")}</button>
       </form>
     </details>
   );
@@ -1087,7 +1087,7 @@ function BracketFields({
                 <div className="mt-1 flex gap-2">
                   <button
                     type="button"
-                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
                     onClick={() => {
                       onChange({ ...rules, bracket: { ...rules.bracket, ...pending } }, true);
                       setPending(null);
@@ -1502,12 +1502,12 @@ function Manage({
     if (preview.ok) setFixing({ matchId, input, preview: preview.data.preview as CorrectionPreview });
     return false;
   }
-  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500";
+  const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <button onClick={close} className="text-sm text-teal-700 underline">
+          <button onClick={close} className="text-sm text-brand-700 underline">
             {t("tn.back")}
           </button>
           <h2 className="mt-1 text-lg font-bold">
@@ -1536,7 +1536,7 @@ function Manage({
           {runs && (tn.status === "open" || tn.status === "closed") && (
             <button
               onClick={() => window.confirm(t("tn.drawConfirm")) && void post(base, { action: "draw" })}
-              className="rounded-md bg-teal-600 px-3 py-1 text-sm font-semibold text-white hover:bg-teal-700"
+              className="rounded-md bg-brand-600 px-3 py-1 text-sm font-semibold text-white hover:bg-brand-700"
             >
               {t("tn.makeDraw")}
             </button>
@@ -1620,7 +1620,7 @@ function Manage({
       {tn.performance && <PerformancePanel tn={tn} names={names} call={call} />}
 
       {said.length > 0 && (
-        <section className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm">
+        <section className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm">
           <h3 className="font-semibold">{t("tn.whatChanged")}</h3>
           <ul className="mt-1 list-disc pl-5">
             {said.map((c, i) => (
@@ -1763,7 +1763,7 @@ function Manage({
               <table className="mt-1 w-full">
                 <tbody>
                   {g.table.map((s) => (
-                    <tr key={s.entryId} className={s.out ? "text-slate-400" : ""}>
+                    <tr key={s.entryId} className={s.out ? "text-slate-500" : ""}>
                       <td>
                         {names.get(s.entryId)}
                         {s.out && <span className="ml-1 text-xs">{t(s.resultsVoid ? "tn.notThroughVoid" : "tn.notThrough", { reason: outLabel(t, s.out) })}</span>}
@@ -1949,7 +1949,7 @@ function MoveFixture({ m, venue, save }: { m: Match; venue: ManagedVenue; save: 
   const [to, setTo] = useState({ date: m.date ?? "", startMin: m.minute ?? 540, courtId: m.courtId ?? 0, minutes: String(m.minutes) });
   return (
     <details className="mt-1">
-      <summary className="cursor-pointer text-teal-700">{t("tn.move")}</summary>
+      <summary className="cursor-pointer text-brand-700">{t("tn.move")}</summary>
       <div className="mt-1 flex flex-col gap-1">
         <input type="date" aria-label={t("c.date")} value={to.date} onChange={(e) => setTo({ ...to, date: e.target.value })} className={input} />
         <ClockField label={t("tn.start")} value={to.startMin} onChange={(v) => setTo({ ...to, startMin: v })} className={input} />
@@ -2016,7 +2016,7 @@ function MatchRow({
         {organises && m.status === "scheduled" && m.date !== null && <MoveFixture m={m} venue={venue} save={save} />}
       </span>
       <span className={`min-w-[10rem] flex-1 ${m.winner === m.a && m.a !== null ? "font-semibold" : ""}`}>{side(m.a)}</span>
-      <span className="text-slate-400">{t("tn.versus")}</span>
+      <span className="text-slate-500">{t("tn.versus")}</span>
       <span className={`min-w-[10rem] flex-1 ${m.winner === m.b && m.b !== null ? "font-semibold" : ""}`}>{side(m.b)}</span>
       {known && (
         <>
@@ -2242,7 +2242,7 @@ function PerformancePanel({
                 </label>
               ))}
             </div>
-            <button onClick={() => void call(`/api/admin/tournaments/${tn.id}`, { action: "final", chosen })} className="mt-2 rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white">
+            <button onClick={() => void call(`/api/admin/tournaments/${tn.id}`, { action: "final", chosen })} className="mt-2 rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white">
               {t("tn.perf.putInFinal")}
             </button>
           </ManagerOnly>
@@ -2356,7 +2356,7 @@ function HeatEntry({
               .map(([entryId, r]) => ({ entryId: Number(entryId), status: r.status, attempts: r.status === "ok" ? r.attempts.filter((a) => a.trim()) : undefined })),
           })
         }
-        className="mt-2 rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white"
+        className="mt-2 rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white"
       >
         {t("tn.perf.save")}
       </button>

@@ -128,7 +128,7 @@ export function HoldPolicyEditor({ venueId, canPayOnline }: { venueId: number; c
           <button
             disabled={busy || !canPayOnline}
             onClick={() => save(true)}
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+            className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
           >
             {t("hold.turnOn")}
           </button>

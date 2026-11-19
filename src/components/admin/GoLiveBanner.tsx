@@ -176,7 +176,7 @@ export function GoLiveBanner({
             <button
               onClick={ask}
               disabled={busy || status.missing.length > 0 || (clearing && asks && !moneyTaken)}
-              className="rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {turnedDown ? t("live.askAgain") : t("live.ask")}
             </button>

@@ -47,7 +47,7 @@ export default function MyReceipts() {
             </span>
             <span className="flex items-center gap-3">
               <span className="tabular-nums">{r.kind === "credit_note" ? `−${money(r.total)}` : money(r.total)}</span>
-              <a href={r.path} className="font-medium text-teal-700 underline">
+              <a href={r.path} className="font-medium text-brand-700 underline">
                 {r.kind === "credit_note" ? t("receipt.creditNote") : t("mine.receipt")}
               </a>
             </span>

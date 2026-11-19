@@ -23,7 +23,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
       <h1 className="mt-2 text-xl font-bold">{t("error.title")}</h1>
       <p className="mt-2 text-sm text-slate-600">{t("error.body")}</p>
       <div className="mt-5 flex gap-2">
-        <button onClick={reset} className="flex-1 rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700">
+        <button onClick={reset} className="flex-1 rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700">
           {t("error.retry")}
         </button>
         <Link href="/" className="flex-1 rounded-lg border border-slate-300 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">

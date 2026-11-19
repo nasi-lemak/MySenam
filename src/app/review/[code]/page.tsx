@@ -36,7 +36,7 @@ export default async function ReviewPage({
       </div>
       {existing && <p className="rounded-md bg-slate-50 p-2 text-slate-700">{t("review.yours", { venue: venueName, n: existing.rating })}</p>}
       <ReviewForm code={code} token={token} venueId={venueId} initial={existing ? { rating: existing.rating, body: existing.body ?? "" } : null} />
-      <Link href={`/venue/${venueId}`} className="inline-block font-medium text-teal-700 underline">
+      <Link href={`/venue/${venueId}`} className="inline-block font-medium text-brand-700 underline">
         {t("review.see")}
       </Link>
     </div>

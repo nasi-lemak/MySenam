@@ -72,7 +72,7 @@ function around(t: StaffT, phrase: StaffPhrase, name: string): [string, string] 
 /**
  * What the owner asks at the end of a month.
  *
- * Two colours do all the work and they mean one thing each: teal is money in
+ * Two colours do all the work and they mean one thing each: blue is money in
  * hand, amber is money still owed. Both are direct-labelled and carry a legend,
  * so nothing here is readable only by colour.
  */
@@ -139,7 +139,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
         <select aria-label={t("q8b.l.venue")}
           value={venueId}
           onChange={(e) => setVenueId(Number(e.target.value))}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         >
           {venues.map((v) => (
             <option key={v.id} value={v.id}>
@@ -152,7 +152,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
           value={range.from}
           aria-label={t("c.from")}
           onChange={(e) => setRange({ ...range, from: e.target.value })}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
         <input
           type="date"
@@ -160,13 +160,13 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
           aria-label={t("c.until")}
           min={range.from}
           onChange={(e) => setRange({ ...range, to: e.target.value })}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
         {RANGES.map(([label, make]) => (
           <button
             key={label}
             onClick={() => setRange(make())}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-teal-500 hover:text-teal-700"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
           >
             {t(label)}
           </button>
@@ -191,7 +191,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
               <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 {t("rpt.collected")}
               </div>
-              <div className="mt-1 text-3xl font-bold tracking-tight text-teal-700">
+              <div className="mt-1 text-3xl font-bold tracking-tight text-brand-700">
                 {ringgit(report.revenue.collected)}
               </div>
               <div className="mt-0.5 text-xs text-slate-500">
@@ -238,7 +238,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
               </div>
               <div
                 className={`mt-1 text-3xl font-bold tracking-tight ${
-                  report.revenue.outstanding > 0 ? "text-amber-700" : "text-slate-400"
+                  report.revenue.outstanding > 0 ? "text-amber-700" : "text-slate-500"
                 }`}
               >
                 {ringgit(report.revenue.outstanding)}
@@ -297,7 +297,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
                 <h3 className="text-sm font-semibold">{t("rpt.takenByMonth")}</h3>
                 <div className="flex items-center gap-3 text-xs text-slate-600">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-teal-600" /> {t("rpt.collected")}
+                    <span className="h-2.5 w-2.5 rounded-sm bg-brand-600" /> {t("rpt.collected")}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-sm bg-amber-600" /> {t("rpt.stillOwed")}
@@ -327,7 +327,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
                         )}
                         {m.collected > 0 && (
                           <div
-                            className={`w-full bg-teal-600 ${owed > 0 ? "mt-0.5 rounded-b" : "rounded"}`}
+                            className={`w-full bg-brand-600 ${owed > 0 ? "mt-0.5 rounded-b" : "rounded"}`}
                             style={{ height: Math.max(3, height(m.collected)) }}
                           />
                         )}
@@ -361,8 +361,8 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
                     <div
                       className={`w-full rounded-t ${
                         peakHour && h.hour === peakHour.hour && h.hours > 0
-                          ? "bg-teal-700"
-                          : "bg-teal-600"
+                          ? "bg-brand-700"
+                          : "bg-brand-600"
                       } ${h.hours === 0 ? "bg-slate-100" : ""}`}
                       style={{
                         height: `${h.hours === 0 ? 2 : Math.max(4, (h.hours / hourPeak) * 100)}%`,
@@ -377,7 +377,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
               <div className="mt-1.5 flex justify-between text-xs text-slate-500">
                 <span>{formatHour(report.byHour[0]?.hour ?? 0, t.locale)}</span>
                 {peakHour && peakHour.hours > 0 && (
-                  <span className="font-medium text-teal-700">
+                  <span className="font-medium text-brand-700">
                     {t("rpt.busiest", { hour: formatHour(peakHour.hour, t.locale), n: peakHour.hours })}
                   </span>
                 )}
@@ -483,7 +483,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
                     title={t("rpt.courtTitle", { hours: c.hours, sellable: c.sellableHours })}
                   >
                     <div
-                      className="h-full rounded-full bg-teal-600"
+                      className="h-full rounded-full bg-brand-600"
                       style={{
                         width:
                           c.hours === 0
@@ -535,7 +535,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
                     <td className="px-3 py-2 tabular-nums">{s.bookings}</td>
                     <td className="px-3 py-2 tabular-nums">{s.hours}</td>
                     <td className="px-3 py-2 tabular-nums">{ringgit(s.expected)}</td>
-                    <td className="px-3 py-2 font-medium tabular-nums text-teal-700">
+                    <td className="px-3 py-2 font-medium tabular-nums text-brand-700">
                       {ringgit(s.collected)}
                     </td>
                   </tr>
@@ -559,7 +559,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
           <a
             key={kind}
             href={`/api/admin/export?venueId=${venueId}&from=${range.from}&to=${range.to}&kind=${kind}`}
-            className="rounded-md border border-slate-300 px-3 py-1 font-medium text-teal-700 hover:border-teal-500"
+            className="rounded-md border border-slate-300 px-3 py-1 font-medium text-brand-700 hover:border-brand-500"
           >
             {t(`rpt.export.${kind}`)}
           </a>

@@ -54,12 +54,12 @@ export default function GuestInvitationPage() {
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t("gi6.noToken")}</p>
       ) : done ? (
         <div className="space-y-4">
-          <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
             {t("gi6.accepted", { venue: done.venue.name, until: done.expiresOn })}
           </p>
           <a
             href={`/venue/${done.venue.id}`}
-            className="block w-full rounded-lg bg-teal-600 py-2.5 text-center font-semibold text-white hover:bg-teal-700"
+            className="block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700"
           >
             {t("gi6.openVenue", { venue: done.venue.name })}
           </a>
@@ -70,7 +70,7 @@ export default function GuestInvitationPage() {
           <button
             onClick={accept}
             disabled={busy}
-            className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("gi6.accepting") : t("gi6.accept")}
           </button>
@@ -85,13 +85,13 @@ export default function GuestInvitationPage() {
           <p className="text-sm text-slate-600">{t("gi6.signedOut")}</p>
           <a
             href={`/login?next=${encodeURIComponent(back)}`}
-            className="block w-full rounded-lg bg-teal-600 py-2.5 text-center font-semibold text-white hover:bg-teal-700"
+            className="block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700"
           >
             {t("gi6.signIn")}
           </a>
           <a
             href={`/login?mode=register&next=${encodeURIComponent(back)}`}
-            className="block w-full rounded-lg border border-teal-300 py-2.5 text-center font-semibold text-teal-700 hover:bg-teal-50"
+            className="block w-full rounded-lg border border-brand-300 py-2.5 text-center font-semibold text-brand-700 hover:bg-brand-50"
           >
             {t("gi6.register")}
           </a>

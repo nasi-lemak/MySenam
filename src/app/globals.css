@@ -1,18 +1,93 @@
 @import "tailwindcss";
 
-:root {
-  --brand: #0d9488;
-  --brand-dark: #0f766e;
+/*
+ * MySenam's colours, type and shapes: the one place they are defined
+ * (ADR 0081, docs/development/images.md#brand-colours). Pages use these
+ * names, never a hex value or another palette's brand colour; a test
+ * (tests/brand-tokens.test.ts) checks that, and checks every pair below
+ * that carries text meets its contrast.
+ *
+ * Plus Jakarta Sans (SIL Open Font License, ./fonts/OFL.txt), served from
+ * this site in its Latin and Latin Extended subsets, as the security policy
+ * allows fonts only from here. Chinese and Tamil fall back to the device's
+ * own fonts.
+ */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/*
- * Glyph tile tones (docs/development/images.md#tiles): a light ground and a
- * dark ink per category, and a neutral one, as `bg-tile-<tone>` and
- * `text-tile-<tone>-ink`. Every ink is over 7:1 on its ground.
- */
 @theme {
-  --color-tile-racket: #ccfbf1;
-  --color-tile-racket-ink: #115e59;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans SC", "Noto Sans Tamil", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+
+  /*
+   * The brand scale: sky blue. 600 is the colour of buttons and links (white
+   * text 5.9:1), 500 the wordmark and focus ring (4.1:1, large text and
+   * outlines only), 400 the sky field, which carries ink text only (8.3:1).
+   * A venue's storefront replaces this scale with its own colour, as the 600
+   * (src/lib/storefront.ts accentCss).
+   */
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-200: #bae6fd;
+  --color-brand-300: #7dd3fc;
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #0284c7;
+  --color-brand-600: #0369a1;
+  --color-brand-700: #075985;
+  --color-brand-800: #0c4a6e;
+  --color-brand-900: #082f49;
+  --color-brand-950: #051e30;
+
+  /* Volt lime: the commit moment (Book, Pay, the slot you picked), always with ink on it. Never text, never a status. */
+  --color-accent: #b9f227;
+  --color-accent-hover: #a3e635;
+  --color-on-accent: #0f172a;
+  --color-accent-soft: #f7fee7;
+  --color-accent-fg: #3f6212;
+
+  /* Semantic roles. The neutrals match Tailwind's slate, which the pages also use (900 ink, 600 secondary, 500 the faintest text allowed, 50 the page). */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-fg: #0f172a;
+  --color-fg-muted: #475569;
+  --color-fg-subtle: #64748b;
+  --color-line: #e2e8f0;
+  --color-line-strong: #64748b;
+  --color-primary: var(--color-brand-600);
+  --color-primary-hover: var(--color-brand-700);
+  --color-primary-soft: var(--color-brand-100);
+  --color-focus: var(--color-brand-500);
+  /* The sky field behind the search, with ink on it; a storefront makes it its own pale tint. */
+  --color-field: var(--color-brand-400);
+  --color-on-field: #0f172a;
+  /* Status: green, amber and red, each with its pale ground; lime is never one of them. */
+  --color-success: #047857;
+  --color-success-soft: #ecfdf5;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+
+  /*
+   * Glyph tile tones (docs/development/images.md#tiles): a light ground and a
+   * dark ink per category, and a neutral one, as `bg-tile-<tone>` and
+   * `text-tile-<tone>-ink`. Every ink is over 6:1 on its ground (AA asks 4.5).
+   */
+  --color-tile-racket: #ecfccb;
+  --color-tile-racket-ink: #365314;
   --color-tile-team: #dcfce7;
   --color-tile-team-ink: #166534;
   --color-tile-aquatic: #e0f2fe;
@@ -29,6 +104,19 @@
   --color-tile-neutral-ink: #334155;
 }
 
+/* A taken time: hatched, so it differs from a free one in pattern as well as colour. */
+@utility bg-hatch {
+  background-image: repeating-linear-gradient(135deg, var(--color-slate-100) 0 6px, var(--color-slate-200) 6px 7px);
+}
+
+/* Court lines seen from above, the brand's sports graphic: white, on the sky field only, never behind text that must be read. */
+@utility bg-court-lines {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 190'%3E%3Cg fill='none' stroke='white' stroke-opacity='.55' stroke-width='2.2'%3E%3Crect x='10' y='10' width='280' height='170' rx='2'/%3E%3Cpath d='M10 26h280M10 164h280M150 10v170M108 10v170M192 10v170M108 95H10M192 95h98'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right -40px top -10px;
+  background-size: 340px auto;
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-canvas text-fg antialiased;
 }

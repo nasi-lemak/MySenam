@@ -1,6 +1,7 @@
 import { getDb } from "./db";
 import { baseUrl } from "./outbox";
 import { getVenue } from "./store";
+import { BRAND } from "./brand-colours";
 
 /**
  * A venue's own website on the marketplace: abc.com showing ABC's venues,
@@ -136,12 +137,16 @@ export function contrastWithWhite(hex: string): number {
 }
 
 /**
- * The marketplace's teal, swapped for the storefront's colour.
+ * The marketplace's brand colour, swapped for the storefront's.
  *
- * Every teal in the interface is a Tailwind theme variable, so redefining the
- * scale recolours the whole site — buttons, links, highlights — without
- * touching a component. The given colour is the 600 that buttons use; the
- * rest are mixed from it toward white and black.
+ * Every brand colour in the interface is a theme variable (src/app/globals.css,
+ * ADR 0081), so redefining the scale recolours the whole site — buttons,
+ * links, highlights — without touching a component. The given colour is the
+ * 600 that buttons use; the rest are mixed from it toward white and black.
+ * On a storefront the commit button (Book, Pay) takes the venue's colour with
+ * white text, which a storefront's colour must carry (`contrastWithWhite`, at
+ * least 4.5:1), and the field behind the search becomes its palest tint, so
+ * the ink on it stays readable whatever the colour.
  */
 export function accentCss(hex: string): string {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return "";
@@ -158,10 +163,11 @@ export function accentCss(hex: string): string {
     700: toBlack(82),
     800: toBlack(68),
     900: toBlack(56),
+    950: toBlack(40),
   };
   return `:root{${Object.entries(scale)
-    .map(([step, value]) => `--color-teal-${step}:${value};`)
-    .join("")}--brand:${hex};--brand-dark:${scale[700]};}`;
+    .map(([step, value]) => `--color-brand-${step}:${value};`)
+    .join("")}--color-accent:${hex};--color-accent-hover:${scale[700]};--color-on-accent:${BRAND.white};--color-field:${scale[100]};}`;
 }
 
 // ------------------------------------------------------------ managing them

@@ -151,6 +151,21 @@ describe("choosing a time", () => {
     expect(screen.getByRole("button", { name: /Book · RM60/ })).toBeTruthy();
   });
 
+  it("tells the times picked by more than colour: pressed, ticked and ringed (ADR 0081)", async () => {
+    await act(async () => void board());
+    expect(cells().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "false", "false"]);
+    await tap(0);
+    await tap(2);
+    expect(cells().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true", "true", "false", "false"]);
+    const picked = cells()[0];
+    expect(picked.className).toMatch(/\bbg-accent\b/);
+    expect(picked.className).toMatch(/\bring-2\b/);
+    // The tick is a picture beside the price, not read out: aria-pressed says it.
+    const tick = picked.querySelector('[aria-hidden="true"], [aria-hidden=""]');
+    expect(tick?.textContent).toBe("✓");
+    expect(cells()[3].className).not.toMatch(/\bbg-accent\b/);
+  });
+
   it("lets the booking go on a tap inside it", async () => {
     await act(async () => void board());
     await tap(0);
@@ -196,6 +211,8 @@ describe("times that cannot be booked", () => {
     await act(async () => void board());
     const taken = cells()[0];
     expect(taken.textContent).toBe("+");
+    // Hatched, so it differs from a free hour in pattern as well as colour.
+    expect(taken.className).toMatch(/\bbg-hatch\b/);
     expect(taken.hasAttribute("disabled")).toBe(false);
     await tap(0);
     expect(screen.getByRole("button", { name: /Join waitlist/ })).toBeTruthy();

@@ -97,7 +97,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const inputClass =
-    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <div className="space-y-6">
@@ -134,7 +134,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
         />
         <button
           type="submit"
-          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           {t("cr.find")}
         </button>
@@ -161,7 +161,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
               </div>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold text-teal-700">{money(customer.balance)}</div>
+              <div className="text-2xl font-bold text-brand-700">{money(customer.balance)}</div>
               {scope === "venue" && (
                 <div className="text-xs text-slate-500">
                   {t("cr.spendableAt", { venue: venues.find((v) => v.id === creditVenueId)?.name ?? t("cr.thisVenue") })}
@@ -192,7 +192,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
               <button
                 key={preset}
                 onClick={() => setAmount(String(preset))}
-                className="rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-teal-500"
+                className="rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500"
               >
                 {money(preset)}
               </button>
@@ -200,7 +200,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
             <MethodSelect value={via} onChange={setVia} />
             <button
               onClick={topUp}
-              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
             >
               {t("cr.addCredit")}
             </button>
@@ -420,7 +420,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const inputClass =
-    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <section className="border-t border-slate-200 pt-6">
@@ -489,7 +489,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                 setOtherTerms(e.target.checked);
                 if (e.target.checked) setForm({ ...form, price: String(product.price), expiresOn: "" });
               }}
-              className="accent-teal-600"
+              className="accent-brand-600"
             />
             {t("p8b.prod.otherTerms")}
           </label>
@@ -681,7 +681,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
         <MethodSelect value={via} onChange={setVia} required={price > 0} />
         <button
           type="submit"
-          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           {t("cr.sellPass")}
         </button>
@@ -726,14 +726,14 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                 </td>
                 <td className="px-3 py-2">
                   {pass.name}
-                  <span className="ml-1 text-xs text-slate-400">
+                  <span className="ml-1 text-xs text-slate-500">
                     {pass.sport ? <ActivityGlyph sport={pass.sport} label={sportLabel(t.customer, pass.sport)} /> : t("cr.allSports")}
                     {pass.coachName && ` · ${t("cr.passLessonsWith", { name: pass.coachName })}`}
                     {pass.scope && pass.scope !== "booking" && ` · ${scopeLabel(t, pass.scope)}`}
                   </span>
                   <PriceSetNote set={(pass as Pass & { priceSet?: PriceSet | null }).priceSet ?? null} price={pass.price} />
                   {pass.boughtOnline && (
-                    <span className="block text-xs text-teal-700">
+                    <span className="block text-xs text-brand-700">
                       {t("pso.list.boughtOnline", { gateway: pass.boughtOnline.gateway, reference: pass.boughtOnline.reference })}
                     </span>
                   )}
@@ -741,11 +741,11 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                 <td className="whitespace-nowrap px-3 py-2">
                   {pass.holderName}
                   {pass.holderParticipantName && <span className="block text-xs text-slate-600">{t("ent.cr.forName", { name: pass.holderParticipantName })}</span>}
-                  <span className="block text-xs text-slate-400">{pass.holderPhone}</span>
+                  <span className="block text-xs text-slate-500">{pass.holderPhone}</span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   <span className="font-semibold">{pass.remaining}</span>
-                  <span className="text-slate-400">
+                  <span className="text-slate-500">
                     {" "}
                     {pass.kind === "time"
                       ? t("cr.ofMinutes", { total: pass.entries })
@@ -765,7 +765,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                     </button>
                   )}
                   {pass.unusableReason ? (
-                    <span className="text-xs text-slate-400">{t.say(pass.unusablePhrase, pass.unusableReason)}</span>
+                    <span className="text-xs text-slate-500">{t.say(pass.unusablePhrase, pass.unusableReason)}</span>
                   ) : (
                     may("passVoid") && (
                     <button
@@ -923,7 +923,7 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   const inputClass =
-    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <section className="border-t border-slate-200 pt-6">
@@ -1083,13 +1083,13 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             type="checkbox"
             checked={form.combinable}
             onChange={(e) => setForm({ ...form, combinable: e.target.checked })}
-            className="accent-teal-600"
+            className="accent-brand-600"
           />
           {t("stk.combinable")}
         </label>
         <button
           type="submit"
-          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           {t("cr.createCode")}
         </button>
@@ -1133,7 +1133,7 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                 </td>
                 <td className="px-3 py-2">
                   {p.description}
-                  <span className="ml-1 text-xs text-slate-400">
+                  <span className="ml-1 text-xs text-slate-500">
                     {p.sport ? <ActivityGlyph sport={p.sport} label={sportLabel(t.customer, p.sport)} /> : t("cr.allSports")}
                     {p.minHours > 1 ? ` · ${t("cr.minHoursShort", { n: p.minHours })}` : ""}
                     {p.combinable ? ` · ${t("stk.combinableChip")}` : ""}
@@ -1144,15 +1144,15 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   {p.used}
-                  <span className="text-slate-400"> / {p.maxUses ?? "∞"}</span>
-                  {p.maxPerCustomer !== null && <span className="block text-xs text-slate-400">{t("cr.perCustomerCount", { n: p.maxPerCustomer })}</span>}
+                  <span className="text-slate-500"> / {p.maxUses ?? "∞"}</span>
+                  {p.maxPerCustomer !== null && <span className="block text-xs text-slate-500">{t("cr.perCustomerCount", { n: p.maxPerCustomer })}</span>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-slate-600">
                   {p.validFrom} → {p.validTo}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {p.unusableReason ? (
-                    <span className="text-xs text-slate-400">{t.say(p.unusablePhrase, p.unusableReason)}</span>
+                    <span className="text-xs text-slate-500">{t.say(p.unusablePhrase, p.unusableReason)}</span>
                   ) : (
                     may("promoVoid") && (
                     <button
@@ -1316,7 +1316,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
 
   const intro = t("cr.membershipsIntro").split("{section}");
   const inputClass =
-    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <section className="border-t border-slate-200 pt-6">
@@ -1415,7 +1415,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
                 setOtherTerms(e.target.checked);
                 if (e.target.checked) setForm({ ...form, price: String(plan.price), expiresOn: "" });
               }}
-              className="accent-teal-600"
+              className="accent-brand-600"
             />
             {t("p8b.plan.otherTerms")}
           </label>
@@ -1509,7 +1509,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
         <button
           type="submit"
           disabled={!plan && !manager}
-          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {t("cr.sellMembership")}
         </button>
@@ -1553,7 +1553,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   {m.holderName}
-                  <span className="block text-xs text-slate-400">
+                  <span className="block text-xs text-slate-500">
                     {m.holderPhone}
                     {m.tierName && ` · ${m.tierName}`}
                   </span>
@@ -1586,7 +1586,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {m.unusableReason ? (
-                    <span className="text-xs text-slate-400">{t.say(m.unusablePhrase, m.unusableReason)}</span>
+                    <span className="text-xs text-slate-500">{t.say(m.unusablePhrase, m.unusableReason)}</span>
                   ) : (
                     <>
                       {may("membershipExtend") && (
@@ -1762,7 +1762,7 @@ function MembershipPlans({ venueId }: { venueId: number }) {
     await load();
   }
 
-  const inputClass = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const inputClass = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div className="mt-5 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
       <div className="flex items-center gap-2">

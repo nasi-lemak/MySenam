@@ -60,7 +60,7 @@ export default function ApplyForm() {
   }
 
   const input =
-    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-teal-500 focus:outline-none";
+    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none";
   const field = (key: keyof typeof EMPTY, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="block text-sm font-medium text-slate-700">
       {label}
@@ -85,7 +85,7 @@ export default function ApplyForm() {
         {!sent.confirm && (
           <Link
             href="/admin"
-            className="mt-4 inline-block rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+            className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             {t("apply.signIn")}
           </Link>
@@ -99,13 +99,13 @@ export default function ApplyForm() {
         <h1 className="text-2xl font-bold">{t("apply.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">
           {t("apply.intro")}{" "}
-          <Link href="/pricing" className="font-medium text-teal-700 underline">
+          <Link href="/pricing" className="font-medium text-brand-700 underline">
             {t("pricing.see")}
           </Link>
         </p>
       </div>
       {sendFit && (
-        <section aria-labelledby="fit-told" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">
+        <section aria-labelledby="fit-told" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
           <p id="fit-told" className="m-0 font-medium text-slate-900">
             {t("fit.told", {
               list: new Intl.ListFormat(t.locale === "zh" ? "zh-Hans" : t.locale, { style: "long", type: "conjunction" }).format([
@@ -116,7 +116,7 @@ export default function ApplyForm() {
           </p>
           <p className="m-0 mt-1 text-slate-600">{t("fit.told.note")}</p>
           <p className="m-0 mt-2 flex flex-wrap items-center gap-3">
-            <Link href={guideAddress(selectionOf(sendFit))} className="inline-flex min-h-9 items-center font-medium text-teal-800 underline">
+            <Link href={guideAddress(selectionOf(sendFit))} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
               {t("fit.told.change")}
             </Link>
             <button type="button" onClick={() => setLeaveFitOut(true)} className="inline-flex min-h-9 items-center rounded-md px-2 font-medium text-slate-700 underline">
@@ -194,7 +194,7 @@ export default function ApplyForm() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {busy ? t("apply.sending") : t("apply.submit")}
         </button>

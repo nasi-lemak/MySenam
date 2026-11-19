@@ -19,7 +19,7 @@ interface Candidate {
 }
 
 const RELATIONSHIPS = ["parent", "guardian", "other"] as const;
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
 /**
  * Who something recorded at the counter is for (lib/participants.ts; ADR
@@ -149,7 +149,7 @@ export function ParticipantPicker({
   return (
     <div className="mt-2 w-full space-y-1 text-sm">
       {candidates === null ? (
-        <button type="button" disabled={tooShort} onClick={() => void look()} className="text-xs font-medium text-teal-700 underline disabled:text-slate-400">
+        <button type="button" disabled={tooShort} onClick={() => void look()} className="text-xs font-medium text-brand-700 underline disabled:text-slate-500">
           {t("ptc.pick.look")}
         </button>
       ) : (
@@ -198,7 +198,7 @@ export function ParticipantPicker({
             <button
               type="button"
               onClick={() => setOther({ phone: "", found: null, chosen: null, email: "", made: null })}
-              className="block text-xs font-medium text-teal-700 underline"
+              className="block text-xs font-medium text-brand-700 underline"
             >
               {t("gv.g.open")}
             </button>
@@ -222,7 +222,7 @@ export function ParticipantPicker({
                       type="button"
                       disabled={other.phone.replace(/\D/g, "").length < 7}
                       onClick={() => void findOther()}
-                      className="font-medium text-teal-700 underline disabled:text-slate-400"
+                      className="font-medium text-brand-700 underline disabled:text-slate-500"
                     >
                       {t("pbk2.g.find")}
                     </button>
@@ -247,7 +247,7 @@ export function ParticipantPicker({
                         onChange={(e) => setOther({ ...other, email: e.target.value })}
                         className={`w-full max-w-sm ${input}`}
                       />
-                      <button type="button" onClick={() => void invite()} className="rounded-lg bg-teal-600 px-3 py-1 font-semibold text-white hover:bg-teal-700">
+                      <button type="button" onClick={() => void invite()} className="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
                         {t("gv.g.invite", { adult })}
                       </button>
                     </>
@@ -272,7 +272,7 @@ export function ParticipantPicker({
             </div>
           )}
           {!adding ? (
-            <button type="button" onClick={() => setAdding(true)} className="text-xs font-medium text-teal-700 underline">
+            <button type="button" onClick={() => setAdding(true)} className="text-xs font-medium text-brand-700 underline">
               {t("ptc.pick.addNew")}
             </button>
           ) : (
@@ -300,7 +300,7 @@ export function ParticipantPicker({
                 {t("ptc.pick.declared", { guardian: guardianName.trim() || t("ptc.pick.theGuardian") })}
               </label>
               <p className="text-xs text-slate-500">{t("ptc.pick.note")}</p>
-              <button type="button" onClick={() => void create()} className="rounded-lg bg-teal-600 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-700">
+              <button type="button" onClick={() => void create()} className="rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700">
                 {t("ptc.pick.add")}
               </button>
             </div>

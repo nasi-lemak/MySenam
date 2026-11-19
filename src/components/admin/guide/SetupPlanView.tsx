@@ -131,7 +131,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
           <p className="mt-0.5 text-sm text-slate-600">{t("gs.intro")}</p>
         </div>
         {stage === "plan" && (
-          <button type="button" onClick={() => setStage("questions")} className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-teal-400">
+          <button type="button" onClick={() => setStage("questions")} className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400">
             {t("gs.review")}
           </button>
         )}
@@ -159,7 +159,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
       ) : (
         <>
           {focus ? (
-            <p role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900" data-focus={focus}>
+            <p role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900" data-focus={focus}>
               <span>{t("gs.focus.banner", { what: focusName ?? focus })}</span>
               <button type="button" onClick={() => startFocus(null)} className="min-h-8 underline">
                 {t("gs.focus.all")}
@@ -171,7 +171,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("gs.entry.heading")}</p>
                 <div className="flex flex-wrap gap-2">
                   {ENTRY_POINTS.map((e) => (
-                    <button key={e.focus} type="button" onClick={() => startFocus(e.focus)} className="min-h-10 rounded-full border border-slate-300 px-3 text-sm hover:border-teal-400">
+                    <button key={e.focus} type="button" onClick={() => startFocus(e.focus)} className="min-h-10 rounded-full border border-slate-300 px-3 text-sm hover:border-brand-400">
                       {t(e.label)}
                     </button>
                   ))}
@@ -183,7 +183,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
           {toAsk > 0 && !focus && (
             <p className="text-sm text-slate-600">
               {t("gs.unanswered", { n: toAsk })}{" "}
-              <button type="button" onClick={() => setStage("questions")} className="min-h-8 underline hover:text-teal-700">
+              <button type="button" onClick={() => setStage("questions")} className="min-h-8 underline hover:text-brand-700">
                 {t("gs.answerNow")}
               </button>
             </p>
@@ -208,7 +208,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
                       type="button"
                       onClick={() => goToStep(item.id)}
                       aria-current={here === item.id ? "step" : undefined}
-                      className={`flex min-h-8 w-full items-start gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100 ${here === item.id ? "bg-teal-50 font-semibold" : ""}`}
+                      className={`flex min-h-8 w-full items-start gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100 ${here === item.id ? "bg-brand-50 font-semibold" : ""}`}
                     >
                       <span aria-hidden>{item.state.status === "done" ? "✓" : item.state.status === "blocked" ? "⏸" : item.state.status === "review-needed" ? "!" : item.state.status === "optional" ? "◇" : "○"}</span>
                       <span>

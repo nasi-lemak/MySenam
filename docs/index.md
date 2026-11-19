@@ -151,6 +151,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0079 The platform owners get one daily summary of what the venues owe back at the counter, and System health shows email as the outbox knows it](architecture/decisions/0079-the-platform-owners-daily-refund-summary-and-email-on-system-health.md)
 [0078 A customer's cancellation from before money owed back was written down is recorded once, by a manager, from evidence; what is handed back now is today's payout, and no day already counted changes](architecture/decisions/0078-cancellations-from-before-money-owed-back-was-written-down-are-recorded-once-and-change-no-counted-day.md)
 [0080 A private game's link has a short code to type, and the code is the same way in as the link](architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md)
+[0081 The brand is sky blue with volt lime, drawn from one set of tokens](architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)
 
 ## Integrations
 
@@ -173,7 +174,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | Every environment variable | [Configuration](development/configuration.md) |
 | Tests, what they prove, the verification runner, staging, real-service checks, acceptance scenarios, CI, documentation checks | [Testing](development/testing.md) |
 | Where documentation belongs, statuses in plain words, the feature-document outline, names, keeping history | [Documentation](development/documentation.md) |
-| MySenam's pictures: the glyph standard (24-unit grid, line drawings in the text's colour), tiles and their tone tokens, accessibility, where pictures are used and not, replacing a glyph, their cost | [Images](development/images.md) |
+| MySenam's pictures and brand colours: the glyph standard (24-unit grid, line drawings in the text's colour), tiles and their tone tokens, the brand's colour tokens and their rules, the typeface, accessibility, where pictures are used and not, replacing a glyph, their cost | [Images](development/images.md) |
 | Production, proxies, upgrading, staging before a release, the launch checklist | [Deployment](operations/deployment.md); kit in [`deploy/digitalocean`](../deploy/digitalocean/README.md) |
 | Backups, off-site copies, restoring (disaster recovery) | [Backups](operations/backups.md) |
 | Alerts, errors, health checks | [Monitoring](operations/monitoring.md) |

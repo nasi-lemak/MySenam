@@ -73,8 +73,8 @@ export default function ClassesPage() {
           onClick={() => setSport("")}
           className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
             sport === ""
-              ? "bg-teal-600 text-white shadow"
-              : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+              ? "bg-brand-600 text-white shadow"
+              : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
           }`}
         >
           {t("classes.all")}
@@ -85,8 +85,8 @@ export default function ClassesPage() {
             onClick={() => setSport(s)}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               s === sport
-                ? "bg-teal-600 text-white shadow"
-                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+                ? "bg-brand-600 text-white shadow"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
             }`}
           >
             <ActivityGlyph sport={s} /> {sportLabel(t, s)}
@@ -125,9 +125,9 @@ export default function ClassesPage() {
                       key={session.id}
                       className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                     >
-                      <div className="w-28 shrink-0 font-semibold text-teal-700">
+                      <div className="w-28 shrink-0 font-semibold text-brand-700">
                         {formatHour(session.startHour, t.locale)}
-                        <div className="text-xs font-normal text-slate-400">
+                        <div className="text-xs font-normal text-slate-500">
                           {t("classes.to", { time: formatHour(session.endHour, t.locale) })}
                         </div>
                       </div>
@@ -150,7 +150,7 @@ export default function ClassesPage() {
                       </div>
                       <div className="text-right text-sm">
                         <div className="font-bold">{session.price === 0 ? t("price.free") : `${money(session.price)}`}</div>
-                        <div className={left === 0 ? "text-xs text-red-600" : "text-xs text-slate-400"}>
+                        <div className={left === 0 ? "text-xs text-red-600" : "text-xs text-slate-500"}>
                           {left === 0
                             ? t("classes.full")
                             : t("classes.left", { left, capacity: session.capacity })}
@@ -160,8 +160,8 @@ export default function ClassesPage() {
                         onClick={() => setEnrolling(session)}
                         className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
                           left === 0
-                            ? "border border-teal-600 text-teal-700 hover:bg-teal-50"
-                            : "bg-teal-600 text-white hover:bg-teal-700"
+                            ? "border border-brand-600 text-brand-700 hover:bg-brand-50"
+                            : "bg-brand-600 text-white hover:bg-brand-700"
                         }`}
                       >
                         {left === 0 ? t("classes.joinWaitlist") : t("classes.enrol")}
@@ -327,7 +327,7 @@ function EnrolModal({
   }
 
   const inputClass =
-    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <Dialog labelledBy="class-dialog-title" describedBy={code ? "class-dialog-code" : undefined} onClose={queued !== null || code ? onDone : onClose}>
@@ -344,7 +344,7 @@ function EnrolModal({
             {leaveToken && <WaitlistLeaveLink t={t} token={leaveToken} />}
             <button
               onClick={onDone}
-              className="mt-5 w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+              className="mt-5 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
             >
               {t("done.close")}
             </button>
@@ -364,7 +364,7 @@ function EnrolModal({
                 {t("hold.body", { time: localTimeOf(held.until, held.timeZone, t.locale) })}
               </p>
             )}
-            <div id="class-dialog-code" className="mt-4 rounded-xl bg-teal-50 py-3 text-2xl font-bold tracking-widest text-teal-700">
+            <div id="class-dialog-code" className="mt-4 rounded-xl bg-brand-50 py-3 text-2xl font-bold tracking-widest text-brand-700">
               {code}
             </div>
             {extrasNote && <p className="mt-2 text-xs text-slate-600">{extrasNote}</p>}
@@ -379,7 +379,7 @@ function EnrolModal({
             )}
             <button
               onClick={onDone}
-              className="mt-5 w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+              className="mt-5 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
             >
               {t("done.close")}
             </button>
@@ -470,7 +470,7 @@ function EnrolModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex-1 rounded-lg bg-teal-600 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-accent py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
                 >
                   {busy
                     ? isFull

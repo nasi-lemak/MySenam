@@ -146,12 +146,30 @@ interface Concession {
   scope?: "booking" | "participant";
 }
 
-/** Cell colour by how full a shared facility is — the crowd signal. */
+/**
+ * A time's look (ADR 0081), told apart by more than colour: a free one is white
+ * with its price; the one picked is lime with a tick in its corner and an ink
+ * ring; a taken one is hatched with a dash.
+ */
+const SLOT_FREE = "bg-white text-slate-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-50 hover:ring-brand-500";
+const SLOT_PICKED = "relative bg-accent font-semibold text-on-accent ring-2 ring-slate-900";
+const SLOT_TAKEN = "cursor-not-allowed bg-hatch text-slate-500";
+
+/** The tick in the corner of the time picked. */
+function PickedTick() {
+  return (
+    <span aria-hidden className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-slate-900 text-[9px] leading-none text-accent">
+      ✓
+    </span>
+  );
+}
+
+/** Cell colour by how full a shared facility is — the crowd signal, with the places left written in it. */
 const BUSY_STYLES: Record<string, string> = {
-  quiet: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
-  filling: "bg-amber-50 text-amber-700 hover:bg-amber-100",
-  busy: "bg-orange-100 text-orange-800 hover:bg-orange-200",
-  full: "bg-slate-100 text-slate-300",
+  quiet: SLOT_FREE,
+  filling: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300 hover:bg-amber-100",
+  busy: "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-400 hover:bg-amber-200",
+  full: SLOT_TAKEN,
 };
 
 /**
@@ -497,8 +515,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             onClick={() => setSport(s)}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               s === sport
-                ? "bg-teal-600 text-white shadow"
-                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
+                ? "bg-brand-600 text-white shadow"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
             }`}
           >
             <ActivityGlyph sport={s} /> {sportLabel(t, s)}
@@ -516,8 +534,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
               onClick={() => setDate(d)}
               className={`min-w-[4.5rem] shrink-0 rounded-lg border px-2 py-2 text-center text-sm transition ${
                 d === date
-                  ? "border-teal-600 bg-teal-600 text-white shadow"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-teal-400"
+                  ? "border-brand-600 bg-brand-600 text-white shadow"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-brand-400"
               }`}
             >
               <div className="text-xs font-medium opacity-80">{day}</div>
@@ -549,7 +567,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       )}
 
       {memberRates && !loading && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm text-teal-800">
+        <div className="rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm text-brand-800">
           <strong>{t("board.memberTitle")}</strong> {t("board.memberBody")}
         </div>
       )}
@@ -576,8 +594,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             </thead>
             <tbody>
               {anyRow && (
-                <tr className="border-b border-slate-200 bg-teal-50/40">
-                  <td className="sticky left-0 z-10 whitespace-nowrap bg-teal-50 px-3 py-2 font-medium">
+                <tr className="border-b border-slate-200 bg-brand-50/40">
+                  <td className="sticky left-0 z-10 whitespace-nowrap bg-brand-50 px-3 py-2 font-medium">
                     {onArrival ? t("bowl.anyLane") : t("board.anyCourt")}
                     <span className="block text-xs font-normal text-slate-500">
                       {onArrival ? t("bowl.anyLaneHint") : t("board.anyCourtHint")}
@@ -601,14 +619,12 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                   })
                               : t("board.anyNone")
                           }
+                          aria-pressed={isSelected}
                           className={`h-9 w-11 rounded-md text-xs font-medium transition ${
-                            isSelected
-                              ? "bg-teal-600 text-white shadow"
-                              : !slot.available
-                                ? "cursor-not-allowed bg-slate-100 text-slate-300"
-                                : "bg-teal-100 text-teal-800 hover:bg-teal-200"
+                            isSelected ? SLOT_PICKED : !slot.available ? SLOT_TAKEN : SLOT_FREE
                           }`}
                         >
+                          {isSelected && <PickedTick />}
                           {/* Lanes given on arrival: how many are free then, not a price by the hour. */}
                           {slot.available || isSelected ? (onArrival ? slot.courts : slot.rate === 0 ? t("price.free") : plainAmount(slot.rate)) : "—"}
                         </button>
@@ -641,7 +657,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                 <tr className="border-b border-slate-100 last:border-0">
                   <td className={`sticky left-0 z-10 whitespace-nowrap bg-white py-2 pr-3 font-medium ${under ? "pl-6" : "pl-3"}`}>
                     {court.name}
-                    <div className="text-xs font-normal text-slate-400">
+                    <div className="text-xs font-normal text-slate-500">
                       {court.offPeakRate === 0 && court.peakRate === 0
                         ? t("price.free")
                         : t(court.perPlayer ? "board.rateRangePlayer" : "board.rateRange", { from: court.offPeakRate, to: plainAmount(court.peakRate) })}
@@ -713,20 +729,22 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                       rate: slot.rate,
                                     })
                           }
+                          aria-pressed={isSelected}
                           className={`h-9 w-11 rounded-md text-xs font-medium transition ${
                             isSelected
-                              ? "bg-teal-600 text-white shadow"
+                              ? SLOT_PICKED
                               : slot.partly
-                                ? "bg-gradient-to-r from-emerald-50 to-slate-100 text-emerald-700 hover:from-emerald-100"
+                                ? "bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 hover:bg-brand-100"
                                 : !slot.available
                                   ? queue
-                                    ? "cursor-pointer bg-slate-100 text-slate-400 hover:bg-amber-100 hover:text-amber-700"
-                                    : "cursor-not-allowed bg-slate-100 text-slate-300"
+                                    ? "cursor-pointer bg-hatch text-slate-600 hover:bg-amber-100 hover:bg-none hover:text-amber-800"
+                                    : SLOT_TAKEN
                                   : shared
                                     ? BUSY_STYLES[level]
-                                    : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                    : SLOT_FREE
                           }`}
                         >
+                          {isSelected && <PickedTick />}
                           {slot.partly
                             ? "½"
                             : !slot.available
@@ -741,7 +759,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                     ? t("price.free")
                                     : plainAmount(slot.rate)}
                           {slot.available && slot.lastMinute && (
-                            <span className={`block text-[9px] font-semibold leading-none ${isSelected ? "text-white" : "text-amber-700"}`}>
+                            <span className={`block text-[9px] font-semibold leading-none ${isSelected ? "text-on-accent" : "text-amber-700"}`}>
                               {t("lm.badge", { n: slot.lastMinute })}
                             </span>
                           )}
@@ -756,25 +774,25 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           </table>
           <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
             <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-emerald-100 align-middle" />
+              <span className="mr-1 inline-block h-3 w-3 rounded bg-white align-middle ring-1 ring-inset ring-brand-400" />
               {t("board.legendCell", { len: lengthLabel(t, grid) })}
             </span>
             <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-gradient-to-r from-emerald-100 to-slate-100 align-middle" />
+              <span className="mr-1 inline-block h-3 w-3 rounded bg-brand-50 align-middle ring-1 ring-inset ring-brand-300" />
               {t("board.legendPartly")}
             </span>
             {hasShared && (
               <span>
-                <span className="mr-1 inline-block h-3 w-3 rounded bg-amber-100 align-middle" />
+                <span className="mr-1 inline-block h-3 w-3 rounded bg-amber-100 align-middle ring-1 ring-inset ring-amber-400" />
                 {t("board.legendShared")}
               </span>
             )}
             <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-teal-600 align-middle" />
-              {t("board.legendSelected")}
+              <span className="mr-1 inline-block h-3 w-3 rounded bg-accent align-middle ring-2 ring-slate-900" />
+              {t("board.legendSelected")} ✓
             </span>
             <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-slate-100 align-middle" />
+              <span className="mr-1 inline-block h-3 w-3 rounded bg-hatch align-middle ring-1 ring-inset ring-slate-300" />
               {t("board.legendTaken")}
             </span>
             {hasUnsupervised && <span>{t("sv1.slotNoSupervisor")}</span>}
@@ -1257,12 +1275,12 @@ function BookingForm({
       // A bottom sheet on a phone, scrolling inside and no taller than 60% of the screen, so the grid stays in
       // reach above it (audit R8 X2-6); on a wider screen it sits under the grid. Above the grid's sticky court
       // names either way, which would otherwise draw over it.
-      className="fixed inset-x-0 bottom-0 z-30 max-h-[60vh] overflow-y-auto rounded-t-2xl border-t border-teal-200 bg-white p-4 pb-6 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] sm:sticky sm:inset-x-auto sm:bottom-4 sm:z-20 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:border sm:pb-4 sm:shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-30 max-h-[60vh] overflow-y-auto rounded-t-2xl border-t border-brand-200 bg-white p-4 pb-6 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] sm:sticky sm:inset-x-auto sm:bottom-4 sm:z-20 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:border sm:pb-4 sm:shadow-lg"
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[12rem] flex-1">
           <div className="flex items-start justify-between gap-2">
-            <div className="font-semibold text-teal-700">{court.heading ? `${court.heading} · ${court.name}` : court.name}</div>
+            <div className="font-semibold text-brand-700">{court.heading ? `${court.heading} · ${court.name}` : court.name}</div>
             <button
               type="button"
               onClick={onClose}
@@ -1335,7 +1353,7 @@ function BookingForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("auth.namePlaceholder")}
-            className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
           />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -1345,7 +1363,7 @@ function BookingForm({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder={t("auth.phonePlaceholder")}
-            className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
           />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -1355,7 +1373,7 @@ function BookingForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("auth.emailPlaceholder")}
-            className="mt-1 w-44 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+            className="mt-1 w-44 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
           />
         </label>
         {more.length === 0 && (
@@ -1364,7 +1382,7 @@ function BookingForm({
           <select
             value={weeks}
             onChange={(e) => setWeeks(Number(e.target.value))}
-            className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+            className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
           >
             <option value={1}>{t("form.justOnce")}</option>
             {Array.from({ length: maxWeeks - 1 }, (_, i) => i + 2).map((w) => (
@@ -1380,11 +1398,11 @@ function BookingForm({
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <span className="font-medium">{t("gc8.form.who")}</span>
           <label className="flex items-center gap-1">
-            <input type="radio" name="gc8-who" checked={!asGuest} onChange={() => setAsGuest(false)} className="accent-teal-600" />
+            <input type="radio" name="gc8-who" checked={!asGuest} onChange={() => setAsGuest(false)} className="accent-brand-600" />
             {t("gc8.form.walkIn")}
           </label>
           <label className="flex items-center gap-1">
-            <input type="radio" name="gc8-who" checked={asGuest} onChange={() => setAsGuest(true)} className="accent-teal-600" />
+            <input type="radio" name="gc8-who" checked={asGuest} onChange={() => setAsGuest(true)} className="accent-brand-600" />
             {t("gc8.form.guest")}
           </label>
           {asGuest && (
@@ -1425,7 +1443,7 @@ function BookingForm({
                   setCounterExtra(next);
                   void send(next);
                 }}
-                className="rounded-md bg-teal-600 px-2 py-1 font-semibold text-white disabled:opacity-50"
+                className="rounded-md bg-accent px-2 py-1 font-semibold text-on-accent disabled:opacity-50"
               >
                 {t("r9.form.payNowBook")}
               </button>
@@ -1541,7 +1559,7 @@ function BookingForm({
       )}
       {alsoFree.length > 0 && weeks === 1 && !hasExtras && (
         <details className="mt-2 text-xs text-slate-600" open={more.length > 0 || kindsUnderHeading}>
-          <summary className="cursor-pointer font-medium text-teal-700">
+          <summary className="cursor-pointer font-medium text-brand-700">
             {kindsUnderHeading && court.heading
               ? t("pre.alsoKindsOf", { heading: court.heading })
               : t(shared ? "form.alsoBookKinds" : "form.alsoBook")}
@@ -1553,7 +1571,7 @@ function BookingForm({
                 <label key={c.id} className="flex items-center gap-1.5">
                   <input
                     type="checkbox"
-                    className="accent-teal-600"
+                    className="accent-brand-600"
                     checked={more.includes(c.id)}
                     // The most courts booked together, this one included.
                     disabled={!more.includes(c.id) && more.length + 1 >= MAX_GROUP_COURTS}
@@ -1582,7 +1600,7 @@ function BookingForm({
       )}
       {mayOverride && (
         <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-          <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="accent-teal-600" />
+          <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="accent-brand-600" />
           {t("form.override")}
         </label>
       )}
@@ -1657,7 +1675,7 @@ function BookingForm({
             type="checkbox"
             checked={payFromWallet}
             onChange={(e) => setPayFromWallet(e.target.checked)}
-            className="accent-teal-600"
+            className="accent-brand-600"
           />
           {t("form.payFromCredit", { amount: balance })}
         </label>
@@ -1673,7 +1691,7 @@ function BookingForm({
           value={promoCode}
           onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
           placeholder="RAYA20"
-          className="w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-teal-500 focus:outline-none"
+          className="w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none"
         />
         {promoAsked !== "" &&
           (codeRefusal !== null ? (
@@ -1734,7 +1752,7 @@ function BookingForm({
             value={passCode}
             onChange={(e) => setPassCode(e.target.value.toUpperCase())}
             placeholder="PS-XXXXXX"
-            className="w-36 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-teal-500 focus:outline-none"
+            className="w-36 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none"
           />
         )}
       </div>
@@ -1745,7 +1763,7 @@ function BookingForm({
             type="checkbox"
             checked={skipConflicts}
             onChange={(e) => setSkipConflicts(e.target.checked)}
-            className="accent-teal-600"
+            className="accent-brand-600"
           />
           {t("form.skipTaken")}
         </label>
@@ -1753,7 +1771,7 @@ function BookingForm({
       {lastMinute > 0 && <p className="mt-2 text-xs font-medium text-amber-800">⏱ {t("lm.note", { n: lastMinute })}</p>}
       {email.trim() !== "" && (
         <label className="mt-2 flex items-start gap-2 text-xs text-slate-600">
-          <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-0.5 accent-teal-600" />
+          <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-0.5 accent-brand-600" />
           {t("mkt.optIn", { venue: venueName })}
         </label>
       )}
@@ -1779,7 +1797,7 @@ function BookingForm({
         <button
           type="submit"
           disabled={submitting || withExtras === null || (quote !== null && !quote.allowed && !override) || codeRefusal !== null}
-          className="w-full rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-teal-700 disabled:opacity-50 sm:w-auto"
+          className="w-full rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50 sm:w-auto"
         >
           {submitting
             ? t("form.booking")
@@ -1816,7 +1834,7 @@ function TimePicker({
   /** Sold by the game: the numbers of games that fit, offered in place of a length (the form works the length out). */
   games?: number[];
 }) {
-  const field = "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none";
+  const field = "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
   const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   // Typed: "18:07", read as a minute of the day this booking's day (past midnight stays after it).
   const typed = (text: string) => {
@@ -1874,7 +1892,7 @@ function TimePicker({
               </option>
             ))}
           </select>
-          <span className="mt-0.5 font-normal text-slate-400">{t("bowl.estimate", { len: lengthLabel(t, selection.length) })}</span>
+          <span className="mt-0.5 font-normal text-slate-500">{t("bowl.estimate", { len: lengthLabel(t, selection.length) })}</span>
         </label>
       ) : (
       <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -1902,7 +1920,7 @@ function TimePicker({
           </select>
         )}
         {freeLength && (
-          <span id="length-minutes" className="mt-0.5 font-normal text-slate-400">
+          <span id="length-minutes" className="mt-0.5 font-normal text-slate-500">
             {t("board.inMinutes")}
           </span>
         )}
@@ -1969,7 +1987,7 @@ function ConfirmationModal({
             </p>
           )}
           {!isGroup && (
-            <div id="booking-done-code" className="mt-4 rounded-xl bg-teal-50 py-4 text-3xl font-bold tracking-widest text-teal-700">
+            <div id="booking-done-code" className="mt-4 rounded-xl bg-brand-50 py-4 text-3xl font-bold tracking-widest text-brand-700">
               {seriesCode ?? booking.code}
             </div>
           )}
@@ -2052,13 +2070,13 @@ function ConfirmationModal({
           </p>
         )}
         {isGroup && (
-          <div className="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
+          <div className="mt-4 rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm">
             <div className="font-semibold text-slate-700">{t("done.groupCodes")}</div>
             <ul className="mt-1 space-y-0.5">
               {bookings.map((b) => (
                 <li key={b.id} className="flex justify-between gap-3">
                   <span>{courtName(b.courtId)}</span>
-                  <span className="font-mono font-semibold text-teal-700">
+                  <span className="font-mono font-semibold text-brand-700">
                     {b.code} <span className="font-sans text-xs font-normal text-slate-500">· {b.totalPrice === 0 ? t("price.free") : money(b.totalPrice)}</span>
                   </span>
                 </li>
@@ -2079,7 +2097,7 @@ function ConfirmationModal({
                 </li>
               ))}
               {skipped.map((s) => (
-                <li key={s.date} className="flex justify-between text-slate-400">
+                <li key={s.date} className="flex justify-between text-slate-500">
                   <span>📅 {shortDate(s.date, t.locale, true)}</span>
                   <span className="text-xs">{t("done.skipped", { reason: s.reason })}</span>
                 </li>
@@ -2100,7 +2118,7 @@ function ConfirmationModal({
             href={whatsappShareUrl(shareInfo)}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
           >
             📤 {t("done.share")}
           </a>
@@ -2108,21 +2126,21 @@ function ConfirmationModal({
             href={googleCalendarUrl(shareInfo)}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
           >
             📅 {t("q8b.googleCal")}
           </a>
           <button
             type="button"
             onClick={() => downloadIcs(shareInfo)}
-            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-teal-500 hover:text-teal-700"
+            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
           >
             ⬇️ {t("done.icsFile")}
           </button>
         </div>
         <button
           onClick={onClose}
-          className="mt-3 w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+          className="mt-3 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
         >
           {t("done.close")}
         </button>
@@ -2213,7 +2231,7 @@ function SlotWaitlistModal({
   }
 
   const inputClass =
-    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+    "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <Dialog labelledBy="slot-waitlist-title" onClose={onClose}>
@@ -2241,7 +2259,7 @@ function SlotWaitlistModal({
             {leaveToken && <LeaveLink t={t} token={leaveToken} />}
             <button
               onClick={onClose}
-              className="mt-5 w-full rounded-lg bg-teal-600 py-2.5 font-semibold text-white hover:bg-teal-700"
+              className="mt-5 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
             >
               {t("done.close")}
             </button>
@@ -2290,7 +2308,7 @@ function SlotWaitlistModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex-1 rounded-lg bg-teal-600 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {busy ? t("queue.joining") : t("queue.join")}
                 </button>

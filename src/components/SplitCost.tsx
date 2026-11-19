@@ -49,7 +49,7 @@ export function SplitCost({ code, phone, total, venueName, date }: { code: strin
             ))}
           </select>
         </label>
-        <button type="button" disabled={busy} onClick={() => void make()} className="rounded-md border border-teal-600 px-3 py-1 font-medium text-teal-700 disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => void make()} className="rounded-md border border-brand-600 px-3 py-1 font-medium text-brand-700 disabled:opacity-50">
           {t("split.make")}
         </button>
       </div>
@@ -61,10 +61,10 @@ export function SplitCost({ code, phone, total, venueName, date }: { code: strin
           <p>{t("split.link")}</p>
           <p className="break-all rounded bg-slate-50 p-2 font-mono text-xs">{link.url}</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="font-medium text-teal-700 underline" onClick={() => void navigator.clipboard?.writeText(link.url)}>
+            <button type="button" className="font-medium text-brand-700 underline" onClick={() => void navigator.clipboard?.writeText(link.url)}>
               {t("split.copy")}
             </button>
-            <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener" className="font-medium text-teal-700 underline">
+            <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener" className="font-medium text-brand-700 underline">
               {t("split.whatsapp")}
             </a>
           </div>
@@ -81,7 +81,7 @@ export function SplitPay({ token }: { token: string }) {
   const [who, setWho] = useState({ name: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <form
       className="space-y-2"
@@ -106,7 +106,7 @@ export function SplitPay({ token }: { token: string }) {
       <input aria-label={t("form.phone")} placeholder={t("form.phone")} required type="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={input} />
       <input aria-label={t("form.emailOptional")} placeholder={t("form.emailOptional")} type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
       {error && <p className="text-rose-700">{error}</p>}
-      <button type="submit" disabled={busy} className="w-full rounded-md bg-teal-600 py-2 font-semibold text-white disabled:opacity-50">
+      <button type="submit" disabled={busy} className="w-full rounded-md bg-brand-600 py-2 font-semibold text-white disabled:opacity-50">
         {busy ? t("split.paying") : t("split.pay")}
       </button>
     </form>

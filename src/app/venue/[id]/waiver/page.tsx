@@ -22,7 +22,7 @@ export default async function WaiverPage({ params }: { params: Promise<{ id: str
   const waiver = await currentWaiver(id);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <Link href={`/venue/${id}`} className="text-sm font-medium text-teal-700 hover:underline">
+      <Link href={`/venue/${id}`} className="text-sm font-medium text-brand-700 hover:underline">
         ← {venue.name}
       </Link>
       <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

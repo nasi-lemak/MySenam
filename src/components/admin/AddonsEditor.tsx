@@ -50,12 +50,12 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
     return true;
   }
 
-  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   const active = (addons ?? []).filter((a) => a.active).length;
 
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
-      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-teal-700 underline">
+      <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("add.close") : active ? t("add.toggleCount", { n: active }) : t("add.toggleOptional")}
       </button>
       {open && (
@@ -69,7 +69,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
             {(addons ?? []).map((a) => (
               <li
                 key={a.id}
-                className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-xs ${a.active ? "bg-slate-50" : "bg-slate-50 text-slate-400"}`}
+                className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-xs ${a.active ? "bg-slate-50" : "bg-slate-50 text-slate-500"}`}
               >
                 <span className="flex-1">
                   {a.kind === "rental" ? "🎒" : "🛒"} <span className="font-medium">{a.name}</span> · {money(a.price)}
@@ -84,7 +84,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
                       setEditing(a.id);
                       setF({ name: a.name, kind: a.kind, price: String(a.price), stock: a.stock === null ? "" : String(a.stock), sport: a.sport ?? "" });
                     }}
-                    className="text-teal-700 underline"
+                    className="text-brand-700 underline"
                   >
                     {t("c.edit")}
                   </button>
@@ -95,7 +95,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
                       ? send(`/api/admin/addons/${a.id}`, "DELETE")
                       : send(`/api/admin/addons/${a.id}`, "PATCH", { active: true })
                   }
-                  className={a.active ? "text-red-700 underline" : "text-teal-700 underline"}
+                  className={a.active ? "text-red-700 underline" : "text-brand-700 underline"}
                 >
                   {a.active ? t("add.retire") : t("add.bringBack")}
                 </button>
@@ -150,7 +150,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
                 </select>
               </label>
             )}
-            <button className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">
+            <button className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">
               {editing ? t("add.saveChanges") : t("c.add")}
             </button>
             {editing && (

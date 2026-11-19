@@ -107,7 +107,7 @@ export function MessageReportsPanel() {
     ["reviewed", t("pmg.statusReviewed")],
     ["all", t("pmg.showAll")],
   ];
-  const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-teal-500";
+  const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
 
   return (
     <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
@@ -122,7 +122,7 @@ export function MessageReportsPanel() {
             key={id}
             onClick={() => setShow(id)}
             aria-pressed={show === id}
-            className={`min-h-9 rounded-full px-3 py-1 text-xs font-medium ${show === id ? "bg-teal-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"}`}
+            className={`min-h-9 rounded-full px-3 py-1 text-xs font-medium ${show === id ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
           >
             {text}
           </button>
@@ -234,7 +234,7 @@ export function MessageReportsPanel() {
                 )}
                 {!r.linesHeld && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-xs font-semibold text-teal-700">{t("pmg.copy")}</summary>
+                  <summary className="cursor-pointer text-xs font-semibold text-brand-700">{t("pmg.copy")}</summary>
                   <ol className="mt-1 space-y-1">
                     {r.lines.map((l) => (
                       <li key={l.id} className={`rounded px-2 py-1 ${l.flagged ? "bg-amber-50 ring-1 ring-amber-300" : "bg-slate-50"}`}>
@@ -311,7 +311,7 @@ export function MessageReportsPanel() {
         </ul>
       )}
       {more && reports && (
-        <button onClick={() => void load(show, reports[reports.length - 1]?.id)} className="mt-2 min-h-9 text-xs font-semibold text-teal-700 underline">
+        <button onClick={() => void load(show, reports[reports.length - 1]?.id)} className="mt-2 min-h-9 text-xs font-semibold text-brand-700 underline">
           {t("pmg.older")}
         </button>
       )}

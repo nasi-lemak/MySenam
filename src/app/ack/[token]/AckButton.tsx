@@ -21,7 +21,7 @@ export default function AckButton({ token, done }: { token: string; done: boolea
         setBusy(false);
         if (res?.ok) setSeen(true);
       }}
-      className="w-full rounded-lg bg-teal-600 py-3 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+      className="w-full rounded-lg bg-brand-600 py-3 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
     >
       {t("ack.button")}
     </button>

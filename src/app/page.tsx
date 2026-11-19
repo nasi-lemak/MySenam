@@ -76,19 +76,16 @@ export default async function HomePage({
 
   return (
     <div className="space-y-10">
-      <section
-        className={`rounded-2xl bg-gradient-to-br from-teal-600 px-4 py-8 text-white shadow-lg sm:px-6 sm:py-10 ${
-          storefront ? "to-teal-800" : "to-emerald-500"
-        }`}
-      >
-        <h1 className="text-3xl font-bold sm:text-4xl">{storefront?.name ?? t("home.heroTitle")}</h1>
-        <p className="mt-3 max-w-xl text-teal-50">
+      {/* The sky field with court lines (ADR 0081): ink on it, never white; on a storefront, the venue's palest tint. */}
+      <section className="rounded-2xl bg-field sm:bg-court-lines px-4 py-8 text-on-field sm:px-6 sm:py-10">
+        <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">{storefront?.name ?? t("home.heroTitle")}</h1>
+        <p className="mt-3 max-w-xl font-medium">
           {storefront ? (storefront.tagline ?? t("home.heroTitle")) : t("home.heroBody")}
         </p>
         {notices.length > 0 && (
           <div className="mt-4 space-y-2">
             {notices.slice(0, 3).map((n) => (
-              <NoticeBar key={n.id} notice={n} more={t("notice.more")} tone="light" />
+              <NoticeBar key={n.id} notice={n} more={t("notice.more")} tone="field" />
             ))}
           </div>
         )}
@@ -100,7 +97,7 @@ export default async function HomePage({
         <h2 className="text-2xl font-bold">{t("home.venuesTitle")}</h2>
         <p className="mt-1 text-slate-600">
           {t("home.venuesIntro")}{" "}
-          <Link href="/search" className="font-medium text-teal-700 underline">
+          <Link href="/search" className="font-medium text-brand-700 underline">
             {t("home.venuesSearchLink")}
           </Link>
           .
@@ -121,8 +118,8 @@ export default async function HomePage({
                     scroll={false}
                     className={`rounded-full border px-3 py-1 ${
                       a.area === area
-                        ? "border-teal-600 bg-teal-600 text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-teal-500"
+                        ? "border-brand-600 bg-brand-600 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"
                     }`}
                   >
                     {a.label} <span className="opacity-70">{a.venues}</span>
@@ -149,7 +146,7 @@ export default async function HomePage({
                   </option>
                 ))}
               </select>
-              <button type="submit" className="rounded-md bg-teal-600 px-3 py-1.5 font-medium text-white">
+              <button type="submit" className="rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white">
                 {t("search.area")}
               </button>
             </form>
@@ -164,14 +161,14 @@ export default async function HomePage({
                 href={link({ area, has: on ? has.filter((x) => x !== f) : [...has, f] })}
                 scroll={false}
                 aria-pressed={on}
-                className={`rounded-full border px-3 py-1 ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-500"}`}
+                className={`rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
               >
                 {FILTER_ICONS[f]} {t(`fac.${f}`)}
               </Link>
             );
           })}
           {has.length > 0 && (
-            <Link href={link({ area, has: [] })} scroll={false} className="text-teal-700 underline">
+            <Link href={link({ area, has: [] })} scroll={false} className="text-brand-700 underline">
               {t("fac.clear")}
             </Link>
           )}
@@ -192,11 +189,11 @@ export default async function HomePage({
                     ? `/venue/${venue.id}?near=${near.lat},${near.lng}${where ? `&where=${encodeURIComponent(where)}` : ""}`
                     : `/venue/${venue.id}`
                 }
-                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500 hover:shadow-md"
+                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md"
               >
                 {/* The same height with a photo or without, so no card looks lesser for having none. */}
                 <div
-                  className="flex aspect-[16/9] items-center justify-center bg-teal-50 text-4xl"
+                  className="flex aspect-[16/9] items-center justify-center bg-brand-50 text-4xl"
                   style={cover ? { backgroundColor: cover.color } : undefined}
                 >
                   {cover ? (
@@ -211,7 +208,7 @@ export default async function HomePage({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <span aria-hidden className="flex gap-2 text-teal-700">
+                    <span aria-hidden className="flex gap-2 text-brand-700">
                       {sportsHere.slice(0, 3).map((s) => (
                         <ActivityGlyph key={s} sport={s} />
                       ))}
@@ -219,7 +216,7 @@ export default async function HomePage({
                   )}
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                <div className="text-lg font-semibold group-hover:text-teal-700">
+                <div className="text-lg font-semibold group-hover:text-brand-700">
                   {venue.name}
                   {venue.access === "members" && (
                     <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 align-middle text-xs font-semibold text-violet-700">
@@ -235,7 +232,7 @@ export default async function HomePage({
                   {sportsHere.map((sport) => (
                     <span
                       key={sport}
-                      className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-700"
+                      className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700"
                     >
                       <ActivityGlyph sport={sport} /> {sportLabel(t, sport)}
                     </span>
@@ -249,7 +246,7 @@ export default async function HomePage({
                     {t.plural("home.courts", venue.courts.length)}
                   </span>
                   {venue.courts.length > 0 && (
-                    <span className="font-semibold text-teal-700">
+                    <span className="font-semibold text-brand-700">
                       {minRate === 0 ? t("price.free") : t("home.fromRate", { rate: minRate })}
                     </span>
                   )}
@@ -262,7 +259,7 @@ export default async function HomePage({
         {total > pageSize && (
           <nav className="mt-6 flex items-center justify-between text-sm">
             {page > 1 ? (
-              <Link href={link({ area, page: page - 1 })} className="font-medium text-teal-700 hover:underline">
+              <Link href={link({ area, page: page - 1 })} className="font-medium text-brand-700 hover:underline">
                 {t("home.previous")}
               </Link>
             ) : (
@@ -276,7 +273,7 @@ export default async function HomePage({
               })}
             </span>
             {page * pageSize < total ? (
-              <Link href={link({ area, page: page + 1 })} className="font-medium text-teal-700 hover:underline">
+              <Link href={link({ area, page: page + 1 })} className="font-medium text-brand-700 hover:underline">
                 {t("home.next")}
               </Link>
             ) : (
@@ -289,7 +286,7 @@ export default async function HomePage({
       <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 sm:grid-cols-3">
         {(["home.step1", "home.step2", "home.step3"] as const).map((step) => (
           <div key={step}>
-            <div className="font-semibold text-teal-700">{t(`${step}Title`)}</div>
+            <div className="font-semibold text-brand-700">{t(`${step}Title`)}</div>
             <p className="mt-1 text-sm text-slate-600">{t(`${step}Body`)}</p>
           </div>
         ))}

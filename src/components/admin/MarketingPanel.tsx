@@ -62,7 +62,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
 
   // "{n} now", split where the count goes so it can sit in its own element.
   const now = t("mkt.now", { n: "\u0000" }).split("\u0000");
-  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none";
+  const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <section>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -109,7 +109,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
             onClick={() => {
               if (data && window.confirm(t.plural("mkt.sendConfirm", data.subscribed))) void post("send");
             }}
-            className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
             {t("mkt.sendTo", { n: data?.subscribed ?? 0 })}
           </button>
