@@ -15,6 +15,9 @@ import { ActivityGlyph, GlyphTile } from "@/components/Glyph";
  * works with no script at all, and what it asks for is in the address, so a
  * choice can be shared, bookmarked and reloaded. Every box is inside its own
  * label, with a target well over 24 pixels. Nothing here writes anything.
+ * The answer opens at the explanation (`#fit-result`), not back at the top of
+ * the picker, so the change is the first thing seen; the browser keeps the
+ * action's fragment on a `GET` form, so this needs no script either.
  */
 
 const BOX = "inline-flex min-h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:border-teal-600";
@@ -24,7 +27,7 @@ export default function FitPicker({ selection, t, showCards }: { selection: Sele
   const activities = new Set(selection.activities);
   return (
     <div className="space-y-6">
-      <form method="get" action="/for-venues" className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <form id="fit-picker" method="get" action="/for-venues#fit-result" className="scroll-mt-20 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="mb-2 p-0 font-semibold text-slate-900">{t("fit.picker.legend")}</legend>
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">

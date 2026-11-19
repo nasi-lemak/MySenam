@@ -74,8 +74,14 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
 
   return (
     <div className="space-y-10">
-      <div className="space-y-2">
-        <p className="m-0 text-slate-700">{t("fit.sel.summary", { list: chosen })}</p>
+      {/* Where "Show how it fits" lands: what was chosen, and the way back to the picker. */}
+      <div id="fit-result" tabIndex={-1} className="scroll-mt-20 space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 focus:outline-none">
+        <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-slate-900">
+          <span>{t("fit.sel.summary", { list: chosen })}</span>
+          <a href="#fit-picker" className="inline-flex min-h-9 items-center text-sm font-medium text-teal-800 underline">
+            {t("fit.sel.change")}
+          </a>
+        </p>
         <nav aria-label={t("fit.jump")}>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm">
             {sections.map((s) => (

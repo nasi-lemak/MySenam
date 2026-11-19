@@ -71,10 +71,11 @@ describe("the picker page", () => {
     const links = [...d.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     for (const id of BUSINESS_TYPE_IDS) expect(links).toContain(`/for-venues/${id}`);
     expect(d.querySelector("#day")).toBeNull();
-    // It is a form that asks the same page again, so it works with no script.
+    // It is a form that asks the same page again, so it works with no script, and the answer opens at the explanation.
     const form = d.querySelector("form")!;
     expect(form.getAttribute("method")).toBe("get");
-    expect(form.getAttribute("action")).toBe("/for-venues");
+    expect(form.getAttribute("action")).toBe("/for-venues#fit-result");
+    expect(d.querySelector("#fit-result")).toBeNull();
     expect(d.querySelectorAll('input[name="activities"]').length).toBeGreaterThan(20);
   });
 
@@ -87,7 +88,12 @@ describe("the picker page", () => {
     expect(acts).toEqual(["yoga"]);
     expect(d.querySelector("#day")).not.toBeNull();
     expect(d.querySelector("#combined")).not.toBeNull();
-    expect(d.body.textContent).toContain("Badminton and pickleball centre and Gym or fitness centre");
+    // Where "Show how it fits" lands: the choice, and the way back up to the picker.
+    const result = d.querySelector("#fit-result")!;
+    expect(result.textContent).toContain("You chose: Badminton and pickleball centre, Gym or fitness centre, and Yoga.");
+    const back = [...result.querySelectorAll("a")].find((a) => a.textContent === "Change your choice")!;
+    expect(back.getAttribute("href")).toBe("#fit-picker");
+    expect(d.querySelector("form#fit-picker")).not.toBeNull();
     // A form's repeated boxes mean the same as a comma list.
     const again = await index({ types: ["badminton-and-pickleball", "gym-and-fitness"] });
     expect([...again.querySelectorAll('input[name="types"]')].filter((b) => b.hasAttribute("checked")).length).toBe(2);

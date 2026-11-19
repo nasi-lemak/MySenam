@@ -840,7 +840,7 @@ rendering every page, its metadata and the sitemap
 
 | Route | What it is |
 | ----- | ---------- |
-| `/for-venues` | The picker: the thirteen kinds of business, several at once, and a refinement by activity (the catalogue's keys). A plain `GET` form, so it works with no script; the choice is in the address, `?types=a,b&activities=x` (a form's repeated boxes and a comma list mean the same; what does not exist is ignored). With a choice it shows the tailored explanation; bare it is the indexed page, and a choice is `noindex` with the bare page as its canonical address |
+| `/for-venues` | The picker: the thirteen kinds of business, several at once, and a refinement by activity (the catalogue's keys). A plain `GET` form, so it works with no script; the choice is in the address, `?types=a,b&activities=x` (a form's repeated boxes and a comma list mean the same; what does not exist is ignored). With a choice it shows the tailored explanation, and the form's answer opens there (`#fit-result`: what was chosen, with *Change your choice* back up to the picker), not at the top of the picker; bare it is the indexed page, and a choice is `noindex` with the bare page as its canonical address |
 | `/for-venues/[type]` | One server-rendered, indexable page for each business type (`BUSINESS_TYPE_IDS`): its own title, description and canonical address, in the visitor's language. `?activities=` refines it; a type that does not exist is `404` |
 | `/sitemap.xml` | Lists `/for-venues` and each type page, in marketplace mode and not on a storefront |
 
