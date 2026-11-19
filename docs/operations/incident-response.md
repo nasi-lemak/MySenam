@@ -184,7 +184,7 @@ owner's password, `MYSENAM_SECRET`.
   changes nobody made.
 - **Contain:** set a new password for the account (every session ends);
   for staff, a manager or owner can remove the account; turn on two-factor
-  sign-in ([authentication](../architecture/authentication.md#two-factor-sign-in)).
+  sign-in ([authentication](../architecture/authentication.md#two-factor-authentication-2fa)).
   Suspend the venue if staff accounts there cannot be trusted.
 - **Keep** the activity log, the sessions and the server logs (addresses,
   times).

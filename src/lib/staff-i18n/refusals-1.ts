@@ -1584,9 +1584,9 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
     ms: "Sediakan pembayaran dalam talian dahulu: tanpanya tiada cara untuk membayar.",
     zh: "请先设置在线收款：否则无法付款。",
   },
-  "Set up two-factor sign-in for this account first.": {
-    ms: "Sediakan log masuk dua faktor untuk akaun ini dahulu.",
-    zh: "请先为此账户设置双重验证登录。",
+  "Set up two-factor authentication for this account first.": {
+    ms: "Sediakan pengesahan dua faktor untuk akaun ini dahulu.",
+    zh: "请先为此账户设置双重验证。",
   },
   "Sign in first.": {
     ms: "Log masuk dahulu.",

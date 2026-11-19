@@ -85,7 +85,7 @@ export default function AdminPage() {
   }, [refreshVenues]);
 
   // Sent here to sign in by an AI assistant's consent page (app/oauth/authorize): back to it once signed in, with
-  // two-factor sign-in set up where it is required. Only that page, by a path on this site (lib/safe-path.ts).
+  // two-factor authentication set up where it is required. Only that page, by a path on this site (lib/safe-path.ts).
   useEffect(() => {
     if (!admin || (twoFactor?.required && !twoFactor.enabled)) return;
     const next = safePath(new URLSearchParams(window.location.search).get("next"), "");

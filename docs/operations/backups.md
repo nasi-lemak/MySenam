@@ -327,7 +327,7 @@ checked by pointing `OFFSITE_SIGNING_PUBLIC_KEY_FILE` at the old public key.
   - `MYSENAM_SECRET`;
   - any credentials in the environment.
 - **Backblaze account taken over.** Governance-mode copies can be removed by
-  whoever has the master key. Protect that account with two-factor sign-in,
+  whoever has the master key. Protect that account with two-factor authentication,
   and keep its master key off every server.
 
 ### Recovery keys

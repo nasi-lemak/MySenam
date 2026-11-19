@@ -242,18 +242,18 @@ async function markSeen(adminId: number): Promise<void> {
     .run(adminId);
 }
 
-/** Where the install requires two-factor sign-in (MYSENAM_STAFF_2FA), whether this account still has to set it up. */
+/** Where the install requires two-factor authentication (MYSENAM_STAFF_2FA), whether this account still has to set it up. */
 async function twoFactorPending(admin: Admin): Promise<boolean> {
   return twoFactorRequired(admin) && !(await hasTwoFactor(admin.id));
 }
 
-const TWO_FACTOR_FIRST = { error: "Set up two-factor sign-in for this account first.", code: "TWO_FACTOR_REQUIRED" } as const;
+const TWO_FACTOR_FIRST = { error: "Set up two-factor authentication for this account first.", code: "TWO_FACTOR_REQUIRED" } as const;
 
 /**
  * The staff member a request acts as outside the admin routes: the counter
  * booking or enrolling somebody, staff-only rooms and prices, a preview of a
  * venue not yet open. The same gate as `requireAdmin`: an account the install
- * requires two-factor sign-in of acts as staff only once it has set it up;
+ * requires two-factor authentication of acts as staff only once it has set it up;
  * until then it is nobody's staff here, as if signed out.
  */
 export async function getActingStaff(req: NextRequest): Promise<Admin | null> {
@@ -269,7 +269,7 @@ export async function getActingStaffByToken(token: string): Promise<Admin | null
 
 /**
  * Where a request asks for something only staff may do and is signed in as
- * staff held back by two-factor sign-in: the refusal that says so, rather
+ * staff held back by two-factor authentication: the refusal that says so, rather
  * than the one a customer would get. Null otherwise.
  */
 export async function twoFactorRefusal(req: NextRequest): Promise<NextResponse | null> {
@@ -285,7 +285,7 @@ export async function twoFactorRefusal(req: NextRequest): Promise<NextResponse |
 export async function requireAdmin(req: NextRequest): Promise<Admin | NextResponse> {
   const admin = await getSessionAdmin(req);
   if (!admin) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-  // Where the install requires two-factor sign-in, an account without it may
+  // Where the install requires two-factor authentication, an account without it may
   // only set it up (the routes under /api/admin/auth) until it has.
   if (!req.nextUrl.pathname.startsWith("/api/admin/auth/") && (await twoFactorPending(admin)))
     return NextResponse.json(TWO_FACTOR_FIRST, { status: 403 });

@@ -19,7 +19,7 @@ import { GET as me } from "../src/app/api/admin/auth/me/route";
 import { POST as twoFactorPost } from "../src/app/api/admin/auth/two-factor/route";
 
 /**
- * Staff two-factor sign-in by default on a production marketplace (ADR 0064, audit A10, owner decision DEC-05): the platform owner,
+ * Staff two-factor authentication by default on a production marketplace (ADR 0064, audit A10, owner decision DEC-05): the platform owner,
  * business managers and venue managers must have it, front desk may choose; `off` cannot undo it; an account without it is signed in to
  * enrol and nothing else, whatever session it already had.
  */

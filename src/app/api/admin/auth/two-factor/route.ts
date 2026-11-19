@@ -6,7 +6,7 @@ import { logAction } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 
-/** This account's two-factor sign-in: on or off, and whether the install requires it. */
+/** This account's two-factor authentication: on or off, and whether the install requires it. */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     case "confirm": {
       const done = await confirmSetup(admin.id, code);
       if (!done.ok) return NextResponse.json(done, { status: 400 });
-      await logAction(admin, { venueId: admin.venueId, action: "settings.changed", detail: "Two-factor sign-in turned on" });
+      await logAction(admin, { venueId: admin.venueId, action: "settings.changed", detail: "Two-factor authentication turned on" });
       return NextResponse.json({ ...done, status: await twoFactorStatus(admin) });
     }
     case "renew": {
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     case "disable": {
       const done = await disableTwoFactor(admin, code, clientAddress(req));
       if (!done.ok) return NextResponse.json(done, { status: 400 });
-      await logAction(admin, { venueId: admin.venueId, action: "settings.changed", detail: "Two-factor sign-in turned off" });
+      await logAction(admin, { venueId: admin.venueId, action: "settings.changed", detail: "Two-factor authentication turned off" });
       return NextResponse.json({ status: await twoFactorStatus(admin) });
     }
     default:

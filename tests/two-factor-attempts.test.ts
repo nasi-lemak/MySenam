@@ -215,7 +215,7 @@ describe("the other places a code is asked for", () => {
 });
 
 describe("a lock-out, and the way back", () => {
-  it("is cleared at once by a reset of the account's two-factor sign-in, made by somebody with authority and written down", async () => {
+  it("is cleared at once by a reset of the account's two-factor authentication, made by somebody with authority and written down", async () => {
     for (let i = 0; i < ADDRESS_ATTEMPTS + 1; i++) await redeemLoginTicket(await issueLoginTicket(adminId), WRONG, "203.0.113.12");
     expect((await attemptsRow()).length).toBeGreaterThan(0);
     expect(await resetFromConsole(EMAIL, "Called back on the number on file, then reset it")).toEqual({ ok: true });

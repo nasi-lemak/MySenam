@@ -231,7 +231,7 @@ The README used to hold everything. Sections it named in passing (*see
 | Moving from SQLite, Renamed from MudahTempah | [Legacy installs](archive/migrations/legacy-installs.md) |
 | Running the marketplace, Checking a venue is real, Storefront domains | [Marketplace](product/marketplace.md) |
 | Plans by size | [Business: pricing](business/pricing.md) |
-| Two-factor sign-in, Admin access, Session cookies, Signing in with Google, Checking a customer's phone number, Forgotten passwords | [Authentication](architecture/authentication.md) |
+| Two-factor authentication, Admin access, Session cookies, Signing in with Google, Checking a customer's phone number, Forgotten passwords | [Authentication](architecture/authentication.md) |
 | Managers and front desk, Businesses with several branches, A venue business's own copy | [Tenancy](architecture/tenancy.md) |
 | Spreadsheets, sales journal, staff activity log, Reporting | [Reporting](features/reporting.md) |
 | API | [HTTP routes](architecture/http-api.md) |

@@ -80,8 +80,8 @@ describe("resetting a lost two-factor", () => {
     const action = (await getDb().prepare("SELECT action FROM staff_actions WHERE admin_id = ? AND action = 'staff.twoFactorReset'").get(manager.id)) as { action: string } | undefined;
     expect(action?.action).toBe("staff.twoFactorReset");
     // The account is told, and so are the owners.
-    expect((await outbox(desk.email)).some((s) => s.includes("two-factor sign-in was reset"))).toBe(true);
-    expect((await outbox(owner.email)).some((s) => s.includes("two-factor sign-in reset for"))).toBe(true);
+    expect((await outbox(desk.email)).some((s) => s.includes("two-factor authentication was reset"))).toBe(true);
+    expect((await outbox(owner.email)).some((s) => s.includes("two-factor authentication reset for"))).toBe(true);
   });
 
   it("is refused without the resetter's own right code, or a reason, and changes nothing", async () => {

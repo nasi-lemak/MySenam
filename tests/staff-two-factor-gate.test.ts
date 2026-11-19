@@ -25,7 +25,7 @@ import * as enrolRoute from "../src/app/api/classes/enrol/route";
  * is treated as staff, not only in the admin routes: the counter booking and
  * enrolling through the public routes, staff-only rooms and the manager's
  * override in availability, and a preview of a venue not yet open. A staff
- * account that has not set two-factor sign-in up is told to, where it asks for
+ * account that has not set two-factor authentication up is told to, where it asks for
  * something only staff do, and is otherwise nobody's staff (lib/admin-auth.ts
  * `getActingStaff`).
  */
@@ -106,7 +106,7 @@ afterAll(() => {
   delete process.env.MYSENAM_STAFF_2FA;
 });
 
-describe("a staff account the install requires two-factor sign-in of, before it has set it up", () => {
+describe("a staff account the install requires two-factor authentication of, before it has set it up", () => {
   it("is refused by the admin routes, as before", async () => {
     const res = await adminBookings.GET(req(`http://localhost/api/admin/bookings?date=${todayISO(ZONE)}`, "GET"));
     expect(res.status).toBe(403);
@@ -146,7 +146,7 @@ describe("a staff account the install requires two-factor sign-in of, before it 
   });
 });
 
-describe("the same account, once it has set two-factor sign-in up", () => {
+describe("the same account, once it has set two-factor authentication up", () => {
   beforeAll(async () => {
     for (const id of [adminId, draftAdminId]) {
       const setup = (await startSetup(id))!;

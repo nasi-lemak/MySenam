@@ -2,7 +2,7 @@
 
 - **Status:** current, decided 2026-11-07 in the post-audit hardening round (audit 9 findings A13, A14, A10 with owner decision DEC-05, A15, D24, E2 with DEC-40; A8 and DEC-06 checked and
   left as they were); built in migrations 0312, 0313 and 0314. What staff see is in [the public API](../../integrations/external-api.md#public-api-and-webhooks),
-  [two-factor sign-in](../authentication.md#two-factor-sign-in), [check-in](../../features/venue-operations.md#check-in-and-live-crowd-levels) and
+  [two-factor sign-in](../authentication.md#two-factor-authentication-2fa), [check-in](../../features/venue-operations.md#check-in-and-live-crowd-levels) and
   [notes on a customer](../../features/venue-operations.md#notes-on-a-customer); the routes are in [the HTTP API](../http-api.md); the settings are in
   [configuration](../../development/configuration.md). Builds on [ADR 0030](0030-oauth-sign-in-for-ai-assistants.md) (a delegated sign-in re-reads its person on every use, which is the pattern
   used here), [ADR 0057](0057-staff-lookups-masked-secrets-and-an-audit-trail-for-owner-decisions.md) (staff lookups, secrets out of staff views, owner decisions logged), [ADR 0058](0058-safety-and-access-after-a-booking-is-made.md)

@@ -18,7 +18,7 @@ const signInPath = (search: string) => `/admin?next=${encodeURIComponent(`/oauth
  *   registered; shown on the page, the browser sent nowhere;
  * - `{ redirect }`: anything else wrong, sent back to the client's own
  *   registered address as an OAuth error with the state;
- * - `{ signIn }`: nobody signed in as staff (or two-factor sign-in still to set
+ * - `{ signIn }`: nobody signed in as staff (or two-factor authentication still to set
  *   up): the staff sign-in, which comes back here;
  * - `{ request, person, venues }`: the client by the name it gave (not
  *   verified), the host it returns to, the scopes asked, and each venue the
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
 /**
  * `{ query, decision: "allow" | "deny", venueId, scopes }` from the consent
  * page, `query` being the authorization request's own: read and checked
- * again, for a member of staff signed in (two-factor sign-in honoured), as a
+ * again, for a member of staff signed in (two-factor authentication honoured), as a
  * JSON request from this site only (lib/same-origin.ts, and the middleware's
  * own check). Answers `{ redirect }`: the client's registered address with
  * the code and state, or with `access_denied`.

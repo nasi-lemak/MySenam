@@ -306,7 +306,7 @@ not counted with ordinary mail:
 | ------- | ----- |
 | A sign-up link, and the notice an existing account is sent in its place | `src/lib/registration.ts` |
 | A password-reset link, customers and staff | `src/lib/password-reset.ts` |
-| The notice that a staff member's two-factor sign-in was reset | `src/lib/two-factor-reset.ts` |
+| The notice that a staff member's two-factor authentication was reset | `src/lib/two-factor-reset.ts` |
 | The notice to the old address that a staff account's address was moved | `src/lib/staff-accounts.ts` |
 
 Staff and player invitations, guest invitations, guardians' requests, team invitations, membership suspensions and an

@@ -193,7 +193,7 @@ which reads and decides through `GET`/`POST /api/oauth/authorize`):
 - Nobody signed in as staff, or an account the install requires two-factor
   sign-in of that has not set it up: the staff sign-in (`/admin?next=…`),
   which comes back to the same request once signed in (with the code, where
-  the account has two-factor sign-in on).
+  the account has two-factor authentication on).
 - Signed in: the page names the application by the name it registered,
   marked as not verified, the host it goes back to, the person, the venue to
   allow (one; somebody with several picks it) with their role there, and each
@@ -341,7 +341,7 @@ guide's model and the public routes, keys, scopes, venues, limits, cookies and
 signing in by tests against its route handlers (`tests/mcp-oauth.test.ts`):
 the discovery documents, registration (redirect URIs, no secret, the limit),
 the authorization request (exact return address, PKCE, state, scopes,
-resource, deny, sign-in first, two-factor sign-in, what front desk may allow,
+resource, deny, sign-in first, two-factor authentication, what front desk may allow,
 venues out of reach, the same-origin JSON decision), tokens (one use of a
 code, the verifier, rotation and reuse, expiry, audience, revocation, only
 hashes kept), the connection ending on a role dropped, a venue lost, a

@@ -171,7 +171,7 @@ stop with it (and with being made front desk), each logged, while the venue's ow
 ones the person made keep working and are counted for the manager to review or
 rotate ([ADR 0064](decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md),
 [the public API](../integrations/external-api.md#public-api-and-webhooks)). Two-factor resets stay the owner's and a
-business manager's ([two-factor sign-in](authentication.md#two-factor-sign-in)).
+business manager's ([two-factor authentication](authentication.md#two-factor-authentication-2fa)).
 Every change is logged, and every refusal is in the staff languages.
 `tests/staff-accounts.test.ts` covers who may do what across branches.
 

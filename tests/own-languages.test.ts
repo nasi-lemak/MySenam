@@ -184,15 +184,15 @@ describe("two-factor reset notices", () => {
     }
     const [own] = await mailTo("target-zh@bahasa.my");
     expect(own).toMatchObject({ locale: "zh" });
-    expect(own.subject).toContain("双重验证登录已被重置");
+    expect(own.subject).toContain("双重验证已被重置");
     expect(own.body).toContain("owner-ms (owner-ms@bahasa.my)");
     const ms = (await mailTo("owner-ms@bahasa.my")).at(-1)!;
-    expect(ms.subject).toContain("log masuk dua faktor ditetapkan semula untuk target-zh");
+    expect(ms.subject).toContain("pengesahan dua faktor ditetapkan semula untuk target-zh");
     expect(ms.body).toContain("Seen in person at the desk");
     expect(ms.body).toContain("Pusat & kakitangan");
-    expect((await mailTo("owner-zh@bahasa.my")).at(-1)!.subject).toContain("的双重验证登录已重置");
+    expect((await mailTo("owner-zh@bahasa.my")).at(-1)!.subject).toContain("的双重验证已重置");
     const plain = (await mailTo("owner-plain@bahasa.my")).at(-1)!;
-    expect(plain.subject).toContain("two-factor sign-in reset for target-zh");
+    expect(plain.subject).toContain("two-factor authentication reset for target-zh");
     expect(plain.body).toContain("Nothing needs doing if that is right.");
   });
 });

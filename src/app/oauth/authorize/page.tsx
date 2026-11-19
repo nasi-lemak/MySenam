@@ -8,7 +8,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 /**
  * The consent page of the MCP server's sign-in (docs/integrations/mcp.md#signing-in-from-an-ai-assistant):
  * an AI assistant's connector sends a member of staff here. Signed in as
- * staff (two-factor sign-in honoured), they see the application by the name
+ * staff (two-factor authentication honoured), they see the application by the name
  * it gave (not verified), where they go back to, the venue to allow (one, of
  * those they may manage) with their role there, and what each scope asked
  * for allows, and allow or deny. What front desk may not allow is shown and

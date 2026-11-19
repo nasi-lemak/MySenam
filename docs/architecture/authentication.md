@@ -1,6 +1,6 @@
 # Authentication and sessions
 
-Authoritative for customer sign-up, customer and staff sign-in, sessions, two-factor sign-in, Google sign-in, phone checks and password resets.
+Authoritative for customer sign-up, customer and staff sign-in, sessions, two-factor authentication, Google sign-in, phone checks and password resets.
 
 ## Admin access
 
@@ -48,14 +48,14 @@ account's approvals page lists what that venue named them for, and every
 decision records the coach and the account. A coach's private schedule link
 (`/coach/<token>`) shows their lessons and takes their hours, and decides no
 application ([ADR 0020](decisions/0020-approval-to-booking-payment-and-authority.md)).
-Customer accounts have no two-factor sign-in.
+Customer accounts have no two-factor authentication.
 
-## Two-factor sign-in
+## Two-factor authentication (2FA)
 
 Staff accounts can change payment keys, refund money and read every
 customer's number, so each can add a second step to signing in: a six-digit
 code from an authenticator app (Google Authenticator, 1Password, Authy and the
-like; RFC 6238 time-based codes), set up from *Two-factor sign-in* at the top
+like; RFC 6238 time-based codes), set up from *Two-factor authentication* at the top
 of the admin dashboard by scanning a QR code.
 
 - **Signing in** with it on takes the password, then the code. The password
@@ -82,7 +82,7 @@ of the admin dashboard by scanning a QR code.
   account exists or which factor it has. **The way back from a lock** is waiting
   out the window, signing in from another address meanwhile, or a reset by
   somebody with authority over the account, which clears the counters at once
-  ([below](#two-factor-sign-in)); nothing here locks an account for good, and the
+  ([below](#two-factor-authentication-2fa)); nothing here locks an account for good, and the
   addresses are kept as a keyed hash, not as addresses
   (`tests/two-factor-attempts.test.ts`).
 - **Recovery codes**, ten, are shown once when it is turned on, for a lost
@@ -469,7 +469,7 @@ authorization server inside the app; the whole of it is in
 with the sign-in here:
 
 - The consent page (`/oauth/authorize`) uses the staff session: somebody not
-  signed in, or held back by two-factor sign-in still to set up, is sent to
+  signed in, or held back by two-factor authentication still to set up, is sent to
   the staff sign-in (`/admin?next=…`) and comes back; the code is asked for
   there as at any sign-in.
 - Its tokens are kept as SHA-256 only, as sessions are; an access token lasts

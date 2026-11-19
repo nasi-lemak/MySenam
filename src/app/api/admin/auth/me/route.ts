@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   const admin = await getSessionAdmin(req);
   if (!admin) return NextResponse.json({ admin: null, venues: [] });
 
-  // An account the install requires two-factor sign-in of, before it has set it up, is told only that (its name and what to do): no
+  // An account the install requires two-factor authentication of, before it has set it up, is told only that (its name and what to do): no
   // venues, and no housekeeping on its behalf. It is signed in to enrol and nothing else (lib/admin-auth.ts `requireAdmin`, ADR 0064).
   if (twoFactorRequired(admin) && !(await hasTwoFactor(admin.id)))
     return NextResponse.json({ admin, venues: [], twoFactor: await twoFactorStatus(admin), canManage: false, may: staffMay("desk") });

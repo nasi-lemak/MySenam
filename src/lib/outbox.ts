@@ -68,7 +68,7 @@ export type MessageKind =
   | "account_email"
   /**
    * By email only: the mail a person cannot get into, or keep, their account without: a sign-up's link, a password reset's link
-   * (customers and staff), and the notices of a security change (two-factor sign-in reset, a staff account's address moved;
+   * (customers and staff), and the notices of a security change (two-factor authentication reset, a staff account's address moved;
    * lib/registration.ts, lib/password-reset.ts, lib/two-factor-reset.ts, lib/staff-accounts.ts, ADR 0073). Handled as `account_email`
    * is (link never shown or kept, never readdressed) but counted apart: not held to, and never counted in, the day's limit for
    * ordinary mail, and held to an allowance of its own (`authMailPerRecipientPerDay`), so eight booking mails cannot make a

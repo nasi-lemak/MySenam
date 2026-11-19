@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Reset a staff account's two-factor sign-in from the server's console, for
+ * Reset a staff account's two-factor authentication from the server's console, for
  * when nobody above the account can (the last platform owner, who lost both
  * their authenticator and recovery codes). Running it means control of the
  * server already; it is recorded, the account is signed out everywhere, and
@@ -27,5 +27,5 @@ if (!done.ok) {
 }
 // Send the emails now rather than waiting for the app's next tick.
 await tickOutbox();
-console.log(`Two-factor sign-in reset for ${email}. They were signed out and emailed, and so were the platform owners.`);
+console.log(`Two-factor authentication reset for ${email}. They were signed out and emailed, and so were the platform owners.`);
 process.exit(0);

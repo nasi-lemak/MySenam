@@ -6,7 +6,7 @@ import { keyedHash, seal, unseal } from "./secrets";
 import { siteName } from "./site";
 
 /**
- * Two-factor sign-in for staff: after the password, a six-digit code from an
+ * Two-factor authentication for staff: after the password, a six-digit code from an
  * authenticator app (Google Authenticator, 1Password, Authy…), RFC 6238.
  *
  * Staff accounts can change payment keys, refund money and see every
@@ -137,7 +137,7 @@ export interface StaffTwoFactorSetting {
 }
 
 /**
- * Who must have two-factor sign-in on this install, from `MYSENAM_STAFF_2FA` and where it runs (ADR 0064).
+ * Who must have two-factor authentication on this install, from `MYSENAM_STAFF_2FA` and where it runs (ADR 0064).
  *
  * - Not a production marketplace (a development machine, the tests, an install of one venue's own): as configured; unset, each account
  *   chooses. This is the override for development and tests, and nothing here changes it.
@@ -158,14 +158,14 @@ export function staffTwoFactor(): StaffTwoFactorSetting {
   const rule: TwoFactorRule = asked === "all" ? "all" : "managers";
   const refused =
     asked === "off"
-      ? "MYSENAM_STAFF_2FA is off on a production marketplace. That is refused: the platform owner, business managers and venue managers must still have two-factor sign-in. Remove the setting (or set it to managers or all)."
+      ? "MYSENAM_STAFF_2FA is off on a production marketplace. That is refused: the platform owner, business managers and venue managers must still have two-factor authentication. Remove the setting (or set it to managers or all)."
       : asked === "invalid"
-        ? `MYSENAM_STAFF_2FA is "${configured}", which is not owners, managers or all. It is not read as off: the platform owner, business managers and venue managers must still have two-factor sign-in. Correct the setting.`
+        ? `MYSENAM_STAFF_2FA is "${configured}", which is not owners, managers or all. It is not read as off: the platform owner, business managers and venue managers must still have two-factor authentication. Correct the setting.`
         : null;
   return { rule, configured, byDefault: asked !== "all" && asked !== "managers", refused, offSynthetic: false };
 }
 
-/** Whether this account must have two-factor sign-in, by the install's rule. */
+/** Whether this account must have two-factor authentication, by the install's rule. */
 export function twoFactorRequired(admin: { venueId: number | null; businessId: number | null; role: string }): boolean {
   const { rule } = staffTwoFactor();
   const owner = admin.venueId === null && admin.businessId === null;
@@ -180,9 +180,9 @@ export async function checkStaffTwoFactorSetting(): Promise<string | null> {
   const { refused, offSynthetic } = staffTwoFactor();
   try {
     const { raiseAlert, clearAlert } = await import("./alerts");
-    if (refused) await raiseAlert("config:staff-2fa", "Staff two-factor sign-in is misconfigured and is being kept on", refused);
+    if (refused) await raiseAlert("config:staff-2fa", "Staff two-factor authentication is misconfigured and is being kept on", refused);
     else if (offSynthetic)
-      await raiseAlert("config:staff-2fa", "Staff two-factor sign-in is off on a production marketplace (MYSENAM_SYNTHETIC_DATA=on)", "This is for staging and acceptance installs holding synthetic data only. If this install has real venues or customers, remove MYSENAM_STAFF_2FA=off now.");
+      await raiseAlert("config:staff-2fa", "Staff two-factor authentication is off on a production marketplace (MYSENAM_SYNTHETIC_DATA=on)", "This is for staging and acceptance installs holding synthetic data only. If this install has real venues or customers, remove MYSENAM_STAFF_2FA=off now.");
     else await clearAlert("config:staff-2fa");
   } catch {
     // The log line is the courtesy that remains.
@@ -323,7 +323,7 @@ export async function checkSecondFactor(adminId: number, code: string, address =
   return (await verifySecondFactor(adminId, code, address)).ok;
 }
 
-/** An account's attempt counters cleared: after its two-factor sign-in was reset by somebody with authority over it. */
+/** An account's attempt counters cleared: after its two-factor authentication was reset by somebody with authority over it. */
 export async function clearAttempts(adminId: number): Promise<void> {
   await getDb().prepare("DELETE FROM admin_two_factor_attempts WHERE admin_id = ?").run(adminId);
 }
@@ -334,7 +334,7 @@ export async function disableTwoFactor(
   code: string,
   address = ""
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (twoFactorRequired(admin)) return { ok: false, error: "Two-factor sign-in is required for this account here." };
+  if (twoFactorRequired(admin)) return { ok: false, error: "Two-factor authentication is required for this account here." };
   if (!(await checkSecondFactor(admin.id, code, address))) return { ok: false, error: "That code is not right." };
   await getDb()
     .prepare("UPDATE admins SET totp_secret = NULL, totp_pending = NULL, totp_enabled_at = NULL, recovery_codes = NULL WHERE id = ?")

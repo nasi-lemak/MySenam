@@ -6,7 +6,7 @@ import type { TwoFactorStatus } from "@/lib/two-factor";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 
 /**
- * This staff account's two-factor sign-in: set up with an authenticator app,
+ * This staff account's two-factor authentication: set up with an authenticator app,
  * recovery codes shown once, and turned off again where the install allows.
  */
 export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; onChange: (s: TwoFactorStatus) => void }) {

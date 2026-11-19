@@ -275,8 +275,8 @@ Second-factor codes are limited apart, in the database and not in memory, so
 parallel requests and several instances count against one number: 5 tries per
 sign-in ticket, 10 in 15 minutes for one account from one address, 50 in an hour
 for one account from anywhere, each counted before the code is looked at and each
-ending by itself ([two-factor sign-in](authentication.md#two-factor-sign-in)).
-On a production marketplace staff two-factor sign-in is compulsory for owners and
+ending by itself ([two-factor authentication](authentication.md#two-factor-authentication-2fa)).
+On a production marketplace staff two-factor authentication is compulsory for owners and
 managers and cannot be switched off by a setting.
 
 Counters live in process memory by default, which is right for one instance.

@@ -7,7 +7,7 @@ import { clientAddress } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 
 /**
- * `{ reason, code }`: reset this member of staff's two-factor sign-in, when
+ * `{ reason, code }`: reset this member of staff's two-factor authentication, when
  * they have lost both their authenticator and their recovery codes. `code` is
  * the caller's own current code; `reason` says how they knew it was really
  * that person (lib/two-factor-reset.ts).

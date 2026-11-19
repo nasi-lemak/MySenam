@@ -14,8 +14,8 @@ The first real run should correct this document.
 
 ## Before the pilot starts: what the operator needs
 
-1. **A platform owner account** (or a manager's for one venue), with two-factor sign-in enrolled and **recovery codes
-   stored somewhere safe** ([two-factor sign-in](../architecture/authentication.md#two-factor-sign-in)). Several screens
+1. **A platform owner account** (or a manager's for one venue), with two-factor authentication enrolled and **recovery codes
+   stored somewhere safe** ([two-factor authentication](../architecture/authentication.md#two-factor-authentication-2fa)). Several screens
    below are owner-only; where a screen is for the owner, this document says so. A venue manager sees their venue only; the
    front desk sees less (it hands back only counter payments taken today).
 2. **Access to each venue's Billplz dashboard**, if online payment is ever switched on, because every Billplz refund is made

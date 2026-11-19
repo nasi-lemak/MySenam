@@ -260,7 +260,7 @@ describe("the authorization request", () => {
     }
   });
 
-  it("sends somebody not signed in to the staff sign-in, coming back to the same request, and honours two-factor sign-in", async () => {
+  it("sends somebody not signed in to the staff sign-in, coming back to the same request, and honours two-factor authentication", async () => {
     const search = query();
     const out = await consent(search);
     expect(out.body.signIn).toBe(`/admin?next=${encodeURIComponent(`/oauth/authorize${search}`)}`);
@@ -389,7 +389,7 @@ describe("tokens", () => {
     expect((await staff(d.access_token, { jsonrpc: "2.0", id: 1, method: "ping" }, { origin: "https://evil.example" })).status).toBe(403);
   });
 
-  it("ends the connection on the next call when the person's role drops, they lose the venue, are removed, or their password or two-factor sign-in changes", async () => {
+  it("ends the connection on the next call when the person's role drops, they lose the venue, are removed, or their password or two-factor authentication changes", async () => {
     const extra = await createAdmin({ name: "Rita Role", email: "oa-rita@oauth.test", password: "a long enough password", venueId: venueA, role: "manager" });
     if (!extra.ok) throw new Error(extra.error);
     const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(extra.admin.id)).token}`;
@@ -414,7 +414,7 @@ describe("tokens", () => {
     expect(await ping(t3.access_token)).toBe(401);
     delete process.env.MYSENAM_STAFF_2FA;
     expect(await ping(t3.access_token)).toBe(200);
-    // Two-factor sign-in reset (a lost phone): signed out everywhere, assistants included.
+    // Two-factor authentication reset (a lost phone): signed out everywhere, assistants included.
     await getDb().prepare("UPDATE admins SET totp_secret = 'x', totp_enabled_at = datetime('now') WHERE id = ?").run(extra.admin.id);
     expect((await resetFromConsole("oa-rita@oauth.test", "confirmed by phone call with the owner")).ok).toBe(true);
     expect(await ping(t3.access_token)).toBe(401);

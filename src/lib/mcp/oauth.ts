@@ -369,8 +369,8 @@ async function personNow(g: Pick<GrantRow, "admin_id" | "venue_id" | "role">): P
   const role = roleAt(admin, g.venue_id);
   if (role === null) return { ok: false, reason: "the member of staff no longer works at the venue", end: true };
   if (RANK[role] < RANK[g.role]) return { ok: false, reason: "the member of staff's role at the venue changed", end: true };
-  // Where the install requires two-factor sign-in, an account without it acts as nobody's staff (lib/admin-auth.ts), here too.
-  if (twoFactorRequired(admin) && !(await hasTwoFactor(admin.id))) return { ok: false, reason: "two-factor sign-in is required and not set up", end: false };
+  // Where the install requires two-factor authentication, an account without it acts as nobody's staff (lib/admin-auth.ts), here too.
+  if (twoFactorRequired(admin) && !(await hasTwoFactor(admin.id))) return { ok: false, reason: "two-factor authentication is required and not set up", end: false };
   return { ok: true, admin, role };
 }
 
