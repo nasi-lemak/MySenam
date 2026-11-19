@@ -13,9 +13,9 @@ import ChatLink from "@/components/ChatLink";
 import PayOnline from "@/components/PayOnline";
 import Dialog from "@/components/Dialog";
 import WaitlistLeaveLink from "@/components/WaitlistLeaveLink";
-import { formatHour } from "@/lib/time";
+import { addDays, formatHour, todayISO } from "@/lib/time";
 import { ClassSession, Sport } from "@/lib/types";
-import { useOfferedSports } from "@/components/OfferedSports";
+import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -27,28 +27,62 @@ function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
 }
 
+/**
+ * Classes to join, the next two weeks across every venue (ADR 0082): by
+ * activity, day, area or distance. The choices offered are only those that
+ * lead to a class, each with how many, from the same answer as the list.
+ */
 export default function ClassesPage() {
   const t = useT();
+  const today = todayISO();
+  const dates = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const [sport, setSport] = useState<Sport | "">("");
-  const sports = useOfferedSports();
+  const [date, setDate] = useState("");
+  const [area, setArea] = useState("");
+  const [near, setNear] = useState<NearChoice | null>(null);
+  const [sports, setSports] = useState<{ sport: Sport; count: number }[]>([]);
+  const [areas, setAreas] = useState<{ area: string; count: number }[]>([]);
   const [classes, setClasses] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState<ClassSession | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
+    const params = new URLSearchParams();
+    if (sport) params.set("sport", sport);
+    if (date) params.set("date", date);
+    if (near) {
+      params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`);
+      params.set("km", String(near.km));
+    } else if (area) params.set("area", area);
     try {
-      const res = await fetch(`/api/classes${sport ? `?sport=${sport}` : ""}`, {
+      const res = await fetch(`/api/classes${params.size ? `?${params}` : ""}`, {
         cache: "no-store",
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("classes.loadFailed"));
       setClasses(data.classes);
+      setSports(data.sports ?? []);
+      setAreas(data.areas ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses(null);
     }
-  }, [sport, t]);
+  }, [sport, date, area, near, t]);
+
+  const filtered = sport !== "" || date !== "" || area !== "" || near !== null;
+  const showEverything = () => {
+    setSport("");
+    setDate("");
+    setArea("");
+    setNear(null);
+  };
+  // The sport chosen stays on offer to be let go of, even where it has none now.
+  const sportChips = sport && !sports.some((s) => s.sport === sport) ? [...sports, { sport, count: 0 }] : sports;
+  const chip = (on: boolean) =>
+    `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
+      on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
+    }`;
 
   useEffect(() => {
     load();
@@ -69,30 +103,45 @@ export default function ClassesPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setSport("")}
-          className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-            sport === ""
-              ? "bg-brand-600 text-white shadow"
-              : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-          }`}
-        >
-          {t("classes.all")}
-        </button>
-        {sports.map((s) => (
-          <button
-            key={s}
-            onClick={() => setSport(s)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              s === sport
-                ? "bg-brand-600 text-white shadow"
-                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-            }`}
-          >
-            <ActivityGlyph sport={s} /> {sportLabel(t, s)}
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
+          <button onClick={() => setSport("")} aria-pressed={sport === ""} className={chip(sport === "")}>
+            {t("classes.all")}
           </button>
-        ))}
+          {sportChips.map(({ sport: s, count }) => (
+            <button key={s} onClick={() => setSport(s)} aria-pressed={s === sport} className={chip(s === sport)} data-testid={`class-sport-${s}`}>
+              <ActivityGlyph sport={s} /> {sportLabel(t, s)} <span className="opacity-70">{count}</span>
+            </button>
+          ))}
+        </div>
+        {/* On a phone the days scroll sideways, fading at the edge to say there are more; wide enough, they wrap. */}
+        <div
+          className="-mx-1 flex gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-1 sm:[mask-image:none]"
+          role="group"
+          aria-label={t("quick.when")}
+        >
+          <button onClick={() => setDate("")} aria-pressed={date === ""} className={chip(date === "")}>
+            {t("games.anyDay")}
+          </button>
+          {dates.map((d) => (
+            <button key={d} onClick={() => setDate(d)} aria-pressed={date === d} className={chip(date === d)}>
+              {d === today ? t("search.today") : dateLabel(t, d)}
+            </button>
+          ))}
+        </div>
+        {!near && areas.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setArea("")} aria-pressed={area === ""} className={chip(area === "")}>
+              {t("home.allAreas")}
+            </button>
+            {areas.map((a) => (
+              <button key={a.area} onClick={() => setArea(a.area)} aria-pressed={area === a.area} className={chip(area === a.area)}>
+                {a.area} <span className="opacity-70">{a.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <NearPicker value={near} onChange={setNear} />
       </div>
 
       {error && (
@@ -111,10 +160,10 @@ export default function ClassesPage() {
           sport={sport || undefined}
           glyph="category/studio"
           actions={
-            sport
+            filtered
               ? [
-                  { label: t("classes.seeAll"), onClick: () => setSport("") },
-                  { label: t("acct.bookOne"), href: `/search?sport=${encodeURIComponent(sport)}` },
+                  { label: t("classes.seeAll"), onClick: showEverything },
+                  { label: t("acct.bookOne"), href: sport ? `/search?sport=${encodeURIComponent(sport)}` : "/search" },
                 ]
               : [
                   { label: t("acct.bookOne"), href: "/search" },
@@ -158,6 +207,7 @@ export default function ClassesPage() {
                             venue: session.venueName,
                             area: session.venueArea,
                           })}
+                          {session.distanceKm !== undefined && ` · ${t("near.away", { km: session.distanceKm })}`}
                         </div>
                       </div>
                       <div className="text-right text-sm">

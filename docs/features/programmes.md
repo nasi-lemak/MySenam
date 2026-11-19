@@ -92,6 +92,19 @@ list for them ([membership validity](pricing.md#membership-validity)); a parent 
 ([who a venue is for](booking.md#who-a-venue-is-for-public-members-only-private)).
 
 
+### Finding a class
+
+The public classes page (`/classes`) lists the next fourteen days' classes
+across the venues customers may reach, by day, at most six of one venue's a day
+([ADR 0082](../architecture/decisions/0082-the-classes-page-offers-only-choices-that-lead-to-a-class.md)).
+The choices on it are only those that lead to a class, each with how many:
+the activities that have classes, the next fourteen days, the areas (when there
+is more than one), and *near me* or near a place typed, which shows how far each
+class is. Each choice's counts take the others into account. With nothing for
+the choices made, the page says so and offers every class instead, and a court
+for the activity chosen. The site's navigation offers *Classes* only while a
+class is coming up in those fourteen days; the page itself stays reachable.
+
 ### Terms
 
 A class scheduled weekly can be joined for every session left at once, from

@@ -6967,6 +6967,8 @@ interface ClassRow {
   venue_id: number;
   venue_name: string;
   venue_area: string;
+  venue_lat?: number | null;
+  venue_lng?: number | null;
   enrolled: number;
   who: ClassSession["who"];
   term_off_percent?: number | null;
@@ -6977,7 +6979,7 @@ interface ClassRow {
 
 const CLASS_SELECT = `
   SELECT cl.*, c.name AS court_name, k.name AS instructor_name,
-         v.id AS venue_id, v.name AS venue_name, v.area AS venue_area,
+         v.id AS venue_id, v.name AS venue_name, v.area AS venue_area, v.lat AS venue_lat, v.lng AS venue_lng,
          (SELECT COUNT(*) FROM bookings b
             WHERE b.class_id = cl.id AND b.status = 'confirmed') AS enrolled
   FROM classes cl
@@ -7030,6 +7032,8 @@ export async function listClasses(filter: {
   includeCancelled?: boolean;
   /** Only at venues customers may reach: the public listing. */
   openOnly?: boolean;
+  /** Only within this distance of a point, each with how far it is. */
+  near?: Near;
 } = {}): Promise<ClassSession[]> {
   const from = filter.from ?? todayISO();
   const clauses = ["cl.date >= ?"];
@@ -7055,11 +7059,45 @@ export async function listClasses(filter: {
     clauses.push("cl.date <= ?");
     params.push(filter.to);
   }
+  if (filter.near) {
+    const box = nearBox(filter.near);
+    clauses.push(box.sql);
+    params.push(...box.params);
+  }
 
   const rows = await getDb()
     .prepare(`${CLASS_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY cl.date, cl.start_min, cl.id`)
     .all(...params) as ClassRow[];
-  return rows.map(toClass);
+  const near = filter.near;
+  if (!near) return rows.map(toClass);
+  const found: ClassSession[] = [];
+  for (const r of rows) {
+    if (r.venue_lat == null || r.venue_lng == null) continue;
+    const km = Math.round(distanceM(near, { lat: r.venue_lat, lng: r.venue_lng }) / 100) / 10;
+    if (km > near.km) continue;
+    found.push({ ...toClass(r), distanceKm: km });
+  }
+  return found;
+}
+
+/**
+ * Whether customers here have any class to find in the next `days` days: the
+ * site's navigation offers *Classes* only then (ADR 0082), so nobody is sent
+ * to a page that can only be empty. The same venues the classes page lists.
+ */
+export async function hasUpcomingClasses(venueIds?: number[], days = 14): Promise<boolean> {
+  if (venueIds && venueIds.length === 0) return false;
+  const from = todayISO();
+  const params: (string | number)[] = [from, addDays(from, days)];
+  const clauses = ["cl.date >= ?", "cl.date <= ?", "cl.status = 'scheduled'", listRule(venueIds)];
+  if (venueIds) {
+    clauses.push(`v.id IN (${venueIds.map(() => "?").join(",")})`);
+    params.push(...venueIds);
+  }
+  const row = await getDb()
+    .prepare(`SELECT 1 AS one FROM classes cl JOIN courts c ON c.id = cl.court_id JOIN venues v ON v.id = c.venue_id WHERE ${clauses.join(" AND ")} LIMIT 1`)
+    .get(...params);
+  return row !== undefined && row !== null;
 }
 
 export type CreateClassResult =

@@ -58,17 +58,19 @@ describe("an empty list", () => {
   });
 });
 
-describe("the classes page with none for a sport", () => {
-  it("offers every class instead, and a court for that sport", async () => {
-    const yoga = {
-      id: 1, date: "2026-11-20", startHour: 9, endHour: 10, name: "Morning yoga", sport: "yoga", who: "anyone",
-      instructor: "Siti", venueName: "Arena", venueArea: "Bangsar", venueId: 1, price: 30, capacity: 10, enrolled: 2,
-    };
+describe("the classes page", () => {
+  const yoga = {
+    id: 1, date: "2026-11-20", startHour: 9, endHour: 10, name: "Morning yoga", sport: "yoga", who: "anyone",
+    instructor: "Siti", venueName: "Arena", venueArea: "Bangsar", venueId: 1, price: 30, capacity: 10, enrolled: 2,
+  };
+  let asked: string[] = [];
+  const page = async (answer: (url: string) => object) => {
+    asked = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        const body = url.startsWith("/api/sports") ? { sports: ["badminton", "yoga"] } : { classes: url.includes("sport=badminton") ? [] : [yoga] };
-        return new Response(JSON.stringify(body), { status: 200 });
+        asked.push(url);
+        return new Response(JSON.stringify(answer(url)), { status: 200 });
       })
     );
     render(
@@ -77,8 +79,43 @@ describe("the classes page with none for a sport", () => {
       </LanguageProvider>
     );
     await act(async () => {});
+  };
+
+  it("offers the activities that have classes, with how many, not every activity a venue has courts for", async () => {
+    await page(() => ({ classes: [yoga], sports: [{ sport: "yoga", count: 1 }], areas: [{ area: "Bangsar", count: 1 }] }));
+    expect(screen.getByTestId("class-sport-yoga").textContent).toMatch(/Yoga\s*1/);
+    expect(screen.queryByTestId("class-sport-badminton")).toBeNull();
+    expect(asked.some((u) => u.startsWith("/api/sports"))).toBe(false);
+    // One area: nothing to choose between.
+    expect(screen.queryByRole("button", { name: "All areas" })).toBeNull();
+  });
+
+  it("asks for the day chosen, and the area chosen", async () => {
+    await page(() => ({
+      classes: [yoga],
+      sports: [{ sport: "yoga", count: 2 }],
+      areas: [
+        { area: "Bangsar", count: 1 },
+        { area: "Ipoh", count: 1 },
+      ],
+    }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Today" })));
+    expect(asked.at(-1)).toMatch(/[?&]date=\d{4}-\d{2}-\d{2}/);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Ipoh/ })));
+    expect(asked.at(-1)).toContain("area=Ipoh");
+  });
+
+  it("with nothing for the choices made, offers every class instead, and a court for that activity", async () => {
+    await page((url) => ({
+      classes: url.includes("sport=badminton") ? [] : [yoga],
+      sports: [
+        { sport: "yoga", count: 1 },
+        { sport: "badminton", count: 1 },
+      ],
+      areas: [],
+    }));
     expect(screen.getByText(/Morning yoga/)).toBeTruthy();
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Badminton/ })));
+    await act(async () => void fireEvent.click(screen.getByTestId("class-sport-badminton")));
     expect(screen.getByText("No upcoming classes for badminton.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a court" }).getAttribute("href")).toBe("/search?sport=badminton");
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "See every class" })));

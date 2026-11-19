@@ -28,7 +28,7 @@ const ITEM = "inline-flex min-h-9 items-center rounded-md px-2 transition hover:
  * rest behind a menu, rather than three wrapped rows covering a sixth of the
  * screen on every page.
  */
-export default function SiteNav({ listVenue = false }: { listVenue?: boolean }) {
+export default function SiteNav({ listVenue = false, classes = true }: { listVenue?: boolean; classes?: boolean }) {
   const t = useT();
   const pathname = usePathname() ?? "";
   const onDashboard = pathname.startsWith("/admin");
@@ -46,9 +46,10 @@ export default function SiteNav({ listVenue = false }: { listVenue?: boolean }) 
 
   // Four, not seven: booking, classes, playing with others (games,
   // tournaments, leagues — under /play), and your booking. The logo is home.
+  // Classes only while there is one to find (ADR 0082): the page itself stays.
   const links = [
     { href: "/search", label: t("nav.find") },
-    { href: "/classes", label: t("nav.classes") },
+    ...(classes ? [{ href: "/classes", label: t("nav.classes") }] : []),
     { href: "/play", label: t("nav.play") },
     { href: "/my-booking", label: t("nav.myBooking") },
   ];

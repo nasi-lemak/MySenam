@@ -12,6 +12,7 @@ import { DEFAULT_SITE_NAME, siteName } from "@/lib/site";
 import { isMarketplace } from "@/lib/mode";
 import { region } from "@/lib/region";
 import "./globals.css";
+import { hasUpcomingClasses } from "@/lib/store";
 
 export const viewport: Viewport = { themeColor: BRAND.field };
 
@@ -60,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <span>{site}</span>
                 )}
               </Link>
-              <SiteNav listVenue={isMarketplace() && !storefront} />
+              <SiteNav listVenue={isMarketplace() && !storefront} classes={await hasUpcomingClasses(storefront?.venueIds).catch(() => true)} />
             </div>
           </header>
           <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>

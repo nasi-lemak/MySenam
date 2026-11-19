@@ -451,6 +451,8 @@ export interface ClassSession {
   who: "anyone" | "women" | "men";
   /** A share off each session for joining every one left in the series at once (lib/store.ts `enrolInTerm`). */
   termOffPercent?: number | null;
+  /** Kilometres from where the classes were looked for near, when they were. */
+  distanceKm?: number;
 }
 
 export const MAX_CLASS_WEEKS = 12;

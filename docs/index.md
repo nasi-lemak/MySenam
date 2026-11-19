@@ -152,6 +152,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0078 A customer's cancellation from before money owed back was written down is recorded once, by a manager, from evidence; what is handed back now is today's payout, and no day already counted changes](architecture/decisions/0078-cancellations-from-before-money-owed-back-was-written-down-are-recorded-once-and-change-no-counted-day.md)
 [0080 A private game's link has a short code to type, and the code is the same way in as the link](architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md)
 [0081 The brand is sky blue with volt lime, drawn from one set of tokens](architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)
+[0082 The classes page offers only choices that lead to a class, and the navigation offers it only while there is one](architecture/decisions/0082-the-classes-page-offers-only-choices-that-lead-to-a-class.md)
 
 ## Integrations
 
