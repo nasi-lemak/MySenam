@@ -968,7 +968,7 @@ Droplet.
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
 16.16 on a throwaway container on a loopback port), of commit `6a62b34ca83cc89a4fef27714cbf7be8b9b04b40`, tree clean, source digest
-`a00881b1b930cd20d0c59b2e3309e6e9aa9d0da28c7e0f0274c122caca40570b` (the same before and after the run). Started 04:13 UTC (12:13 Malaysian time), 5535 seconds; the disk
+`a00881b1b930cd20d0c59b2e3309e6e9aa9d0da28c7e0f0274c122caca40570b` (the same before and after the run). Started 04:04 UTC (12:04 Malaysian time), 5535 seconds; the disk
 was 38.7% used. Report: `artifacts/verify/6a62b34ca83c-1795061091108.json` (not committed). It verifies: no made-up starter venues
 on a production install (`MYSENAM_STARTER_VENUES`), the home page keeping its place and its activity order when an area is chosen, and the review list of
 old cancellations comparing a credit note with migration 0346 at the second. **This is not CI** (no GitHub Actions job was started) **and not
