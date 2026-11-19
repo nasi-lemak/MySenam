@@ -21,6 +21,7 @@ import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
 import type { T } from "@/lib/i18n";
 import { localTimeOf, money, shortDate } from "@/lib/region";
+import { EmptyState } from "@/components/EmptyState";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
@@ -105,11 +106,22 @@ export default function ClassesPage() {
           {t("classes.loading")}
         </div>
       ) : classes.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-          {sport
-            ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() })
-            : t("classes.none")}
-        </div>
+        <EmptyState
+          title={sport ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.none")}
+          sport={sport || undefined}
+          glyph="category/studio"
+          actions={
+            sport
+              ? [
+                  { label: t("classes.seeAll"), onClick: () => setSport("") },
+                  { label: t("acct.bookOne"), href: `/search?sport=${encodeURIComponent(sport)}` },
+                ]
+              : [
+                  { label: t("acct.bookOne"), href: "/search" },
+                  { label: t("games.title"), href: "/games" },
+                ]
+          }
+        />
       ) : (
         <div className="space-y-6">
           {[...byDate.entries()].map(([date, sessions]) => (

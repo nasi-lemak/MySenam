@@ -23,6 +23,7 @@ import { FILTER_ICONS, highlights, type AmenityFilter, type CourtFilter } from "
 import { photoAt, type Photo } from "@/lib/photos-shared";
 import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
+import { EmptyState } from "@/components/EmptyState";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -468,9 +469,11 @@ export default function SearchClient({
           );
         })()
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-          {near ? t("near.none", { km: near.km }) : t("search.none", { sport: sportLabel(t, sport).toLowerCase() })}
-        </div>
+        <EmptyState
+          title={near ? t("near.none", { km: near.km }) : t("search.none", { sport: sportLabel(t, sport).toLowerCase() })}
+          sport={sport}
+          actions={[{ label: t("games.title"), href: "/games" }]}
+        />
       )}
     </div>
   );

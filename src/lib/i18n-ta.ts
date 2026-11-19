@@ -728,6 +728,7 @@ export const TA: Record<Phrase, string> = {
   "classes.loadFailed": "வகுப்புகளை ஏற்ற முடியவில்லை",
   "classes.none": "வரவிருக்கும் வகுப்புகள் இல்லை.",
   "classes.noneFor": "{sport} க்கு வரவிருக்கும் வகுப்புகள் இல்லை.",
+  "classes.seeAll": "எல்லா வகுப்புகளையும் பார்க்கவும்",
   "classes.to": "{time} வரை",
   "classes.with": "{instructor} உடன் · {venue} ({area})",
   "classes.full": "நிரம்பியது",

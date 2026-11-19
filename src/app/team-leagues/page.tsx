@@ -6,6 +6,7 @@ import { serverT } from "@/lib/locale";
 import { sportLabel } from "@/lib/i18n";
 import { publicTeamLeagues } from "@/lib/team-leagues";
 import { currentStorefront } from "@/lib/storefront";
+import { EmptyState } from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function TeamLeaguesPage({ searchParams }: { searchParams: 
         </p>
       </div>
       {list.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">{t("tml.none")}</div>
+        <EmptyState title={t("tml.none")} glyph="feature/leagues" actions={[{ label: t("games.title"), href: "/games" }]} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {list.map((x) => (

@@ -85,6 +85,33 @@ The type is Plus Jakarta Sans, served from `src/app/fonts/` with its licence.
 that no source file brings back the old teal, `text-slate-400` or a colour
 of its own.
 
+## The mascot
+
+A list that comes back empty (no classes for a sport, no open games, no
+courts free, no tournaments or leagues yet) shows one shared component,
+`EmptyState` (`src/components/EmptyState.tsx`): the mascot, what was not
+found, and where to go instead, the first way on the main one (blue, not
+lime: nothing is being committed to). Used on classes, *Find a game*,
+search, tournaments, leagues, ladders and team leagues
+(`tests/components/empty-state.test.tsx`).
+
+The mascot's pictures are listed by mood in `src/lib/mascots.ts`, each a
+file under `public/mascots/`. Until a mood's artwork exists its entry is
+`null`, and the screen shows the activity's tile (or a feature glyph)
+instead, so nothing looks unfinished. To add the artwork: put the file in
+`public/mascots/` (an SVG, or a PNG at least 320 pixels wide on a
+transparent ground) and name it in `MASCOT`. The picture is decoration
+(`alt=""`): the words carry the message.
+
+| Mood | Where | Pose |
+| ---- | ----- | ---- |
+| `disappointed` | Empty results | A shrug or a sigh, never tears or blame; the screen always gives the next step |
+
+Mascot colours belong to the illustration, never to controls or status
+([ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)).
+Shown at about 130–145 pixels high, so the next step stays in view on a
+phone.
+
 ## Accessibility
 
 - A glyph beside its visible name is decorative: `aria-hidden="true"`,

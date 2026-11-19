@@ -8,6 +8,7 @@ import { currentStorefront } from "@/lib/storefront";
 import { formatHour } from "@/lib/time";
 import { publicTournaments } from "@/lib/tournaments";
 import { type Sport } from "@/lib/types";
+import { EmptyState } from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
         </nav>
       )}
       {list.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">{t("tour.none")}</div>
+        <EmptyState title={t("tour.none")} glyph="feature/tournaments" actions={[{ label: t("games.title"), href: "/games" }]} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {list.map((x) => (

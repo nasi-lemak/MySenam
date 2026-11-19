@@ -21,6 +21,7 @@ import { Suggested } from "./Suggested";
 import { HostTools, SafetyButtons } from "./HostTools";
 import { HostMove, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
+import { EmptyState } from "@/components/EmptyState";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 const levelLabel = (t: T, level: Level) => t(`games.level.${level}`);
@@ -302,7 +303,7 @@ export default function GamesPage() {
       </div>
 
       {games === null ? null : games.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">{t("games.none")}</div>
+        <EmptyState title={t("games.none")} glyph="feature/games" actions={[{ label: t("acct.bookOne"), href: "/search" }]} />
       ) : (
         <ul className="space-y-3">
           {games.map((g) => (

@@ -725,6 +725,7 @@ export const ZH: Record<Phrase, string> = {
   "classes.loadFailed": "课程加载失败",
   "classes.none": "暂无即将开始的课程。",
   "classes.noneFor": "暂无即将开始的{sport}课程。",
+  "classes.seeAll": "查看所有课程",
   "classes.to": "至 {time}",
   "classes.with": "教练：{instructor} · {venue}（{area}）",
   "classes.full": "已满",
