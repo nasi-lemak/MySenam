@@ -40,8 +40,9 @@ function counted(classes: ClassSession[], key: (c: ClassSession) => string): { v
  * Public: upcoming instructor-led classes, `?sport=&date=&area=` or
  * `?near=lat,lng&km=` (then `area` is not asked), or `from`/`to`. Beside them,
  * what there is to choose from (ADR 0082): `sports`, each with how many
- * classes it has where and when asked, and `areas`, each with how many of
- * that sport's, so a page offers only choices that lead to a class.
+ * classes it has where and when asked, `areas`, each with how many of that
+ * sport's, and `days`, each day's count for the other choices (ADR 0083), so a
+ * page offers only choices that lead to a class.
  */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
@@ -50,8 +51,8 @@ export async function GET(req: NextRequest) {
   const dateParam = params.get("date");
   const area = params.get("area")?.trim() || null;
   const near = readNear(params.get("near"), params.get("km"));
-  const from = dateParam ?? params.get("from") ?? undefined;
-  const to = dateParam ?? params.get("to") ?? undefined;
+  const from = params.get("from") ?? undefined;
+  const to = params.get("to") ?? undefined;
 
   if (venueParam && !Number.isInteger(Number(venueParam)))
     return NextResponse.json({ error: "Invalid venueId." }, { status: 400 });
@@ -71,20 +72,24 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ classes: await listClasses({ venueId, venueIds, sport: (sportParam as Sport) ?? undefined, from, to }) });
   }
 
-  // Every class in the window once; each choice is counted with the others applied, not itself.
+  // Every class in the window once (and the day asked, if beyond it); each choice is counted with the others applied, not itself.
+  const windowFrom = from ?? todayISO();
+  const windowTo = to ?? addDays(windowFrom, WINDOW_DAYS);
   const all = await listClasses({
     openOnly: true,
     venueIds,
-    from,
-    to: to ?? addDays(from ?? todayISO(), WINDOW_DAYS),
+    from: dateParam && dateParam < windowFrom ? dateParam : windowFrom,
+    to: dateParam && dateParam > windowTo ? dateParam : windowTo,
     near: near ?? undefined,
   });
   const inArea = (c: ClassSession) => near !== null || area === null || c.venueArea === area;
   const ofSport = (c: ClassSession) => !sportParam || c.sport === sportParam;
-  const classes = fair(all.filter((c) => ofSport(c) && inArea(c))).slice(0, MOST);
+  const onDay = (c: ClassSession) => (dateParam ? c.date === dateParam : c.date >= windowFrom && c.date <= windowTo);
+  const classes = fair(all.filter((c) => ofSport(c) && inArea(c) && onDay(c))).slice(0, MOST);
   return NextResponse.json({
     classes,
-    sports: counted(all.filter(inArea), (c) => c.sport).map(({ value, count }) => ({ sport: value, count })),
-    areas: near ? [] : counted(all.filter(ofSport), (c) => c.venueArea).filter((a) => a.value).map(({ value, count }) => ({ area: value, count })),
+    sports: counted(all.filter((c) => inArea(c) && onDay(c)), (c) => c.sport).map(({ value, count }) => ({ sport: value, count })),
+    areas: near ? [] : counted(all.filter((c) => ofSport(c) && onDay(c)), (c) => c.venueArea).filter((a) => a.value).map(({ value, count }) => ({ area: value, count })),
+    days: Object.fromEntries(counted(all.filter((c) => ofSport(c) && inArea(c)), (c) => c.date).map(({ value, count }) => [value, count])),
   });
 }

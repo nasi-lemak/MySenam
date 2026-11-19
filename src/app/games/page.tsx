@@ -22,6 +22,7 @@ import { HostTools, SafetyButtons } from "./HostTools";
 import { HostMove, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
 import { EmptyState } from "@/components/EmptyState";
+import { DateStrip } from "@/components/DateStrip";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 const levelLabel = (t: T, level: Level) => t(`games.level.${level}`);
@@ -61,6 +62,8 @@ export default function GamesPage() {
   const [who, setWho] = useState<Who>("anyone");
   const [near, setNear] = useState<NearChoice | null>(null);
   const [games, setGames] = useState<OpenGame[] | null>(null);
+  // How many games each day has for the other choices (null: too many to count exactly).
+  const [days, setDays] = useState<Record<string, number> | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [mine, setMine] = useState<{ hosting: OpenGame[]; playing: OpenGame[]; noShows: number; maxNoShows: number; marks: MyMark[] } | null>(null);
   const [levels, setLevels] = useState<Partial<Record<Sport, Level>>>({});
@@ -87,6 +90,7 @@ export default function GamesPage() {
     const res = await fetch(`/api/games?${params}`, { cache: "no-store" });
     const data = await readJson(res);
     setGames(data.games ?? []);
+    setDays(data.days ?? null);
     setSignedIn(Boolean(data.signedIn));
     if (data.signedIn) {
       const [m, l] = await Promise.all([fetch("/api/my/games", { cache: "no-store" }), fetch("/api/my/levels", { cache: "no-store" })]);
@@ -254,17 +258,7 @@ export default function GamesPage() {
             </button>
           ))}
         </div>
-        {/* On a phone the days scroll sideways, fading at the edge to say there are more (room at the end so the last can scroll clear of the fade); wide enough, they wrap. */}
-        <div className="-mx-1 flex gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-1 sm:[mask-image:none]">
-          <button onClick={() => setDate("")} className={chip(date === "")}>
-            {t("games.anyDay")}
-          </button>
-          {dates.map((d) => (
-            <button key={d} onClick={() => setDate(d)} className={chip(date === d)}>
-              {d === today ? t("search.today") : dayLabel(d)}
-            </button>
-          ))}
-        </div>
+        <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} anyLabel={t("games.anyDay")} counts={days} today={today} />
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setLevel("")} className={chip(level === "")}>
             {t("games.anyLevel")}

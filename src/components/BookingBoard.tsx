@@ -42,7 +42,8 @@ import MembershipEligibility, { type MemberLine } from "@/components/MembershipE
 import { lengthLabel } from "@/lib/length-label";
 import { promoDiscount } from "@/lib/promo-math";
 import type { PromoKind } from "@/lib/types";
-import { money, intlTag, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
+import { money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
+import { DateStrip } from "@/components/DateStrip";
 
 interface Props {
   venueId: number;
@@ -54,6 +55,8 @@ interface Props {
   initial?: { sport?: Sport; date?: string; courtId?: number; start?: number; minutes?: number; heading?: string };
   /** The venue's number (and WhatsApp), shown with a refusal that may send them to call it (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
+  /** The venue's weekend days (its peak rules), marked on the date strip; Saturday and Sunday unless it keeps others. */
+  weekend?: number[];
 }
 
 /** A selection on the "Any court" row, rather than on a named court. */
@@ -208,16 +211,7 @@ function canQueue(slot: CourtAvailability["slots"][number], date: string, zone: 
   return !isPastSlot(date, slot.minute / 60, zone);
 }
 
-function formatDateLabel(t: T, date: string): { day: string; num: string } {
-  const d = new Date(`${date}T00:00:00Z`);
-  const tag = intlTag(t.locale);
-  return {
-    day: d.toLocaleDateString(tag, { weekday: "short", timeZone: "UTC" }),
-    num: shortDate(date, t.locale),
-  };
-}
-
-export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null }: Props) {
+export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend }: Props) {
   const t = useT();
   const [sport, setSport] = useState<Sport>(
     initial?.sport && sports.includes(initial.sport) ? initial.sport : sports[0]
@@ -524,26 +518,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
         ))}
       </div>
 
-      {/* Date strip */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {dates.map((d) => {
-          const { day, num } = formatDateLabel(t, d);
-          return (
-            <button
-              key={d}
-              onClick={() => setDate(d)}
-              className={`min-w-[4.5rem] shrink-0 rounded-lg border px-2 py-2 text-center text-sm transition ${
-                d === date
-                  ? "border-brand-600 bg-brand-600 text-white shadow"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-brand-400"
-              }`}
-            >
-              <div className="text-xs font-medium opacity-80">{day}</div>
-              <div className="font-semibold">{num}</div>
-            </button>
-          );
-        })}
-      </div>
+      {/* Date strip (components/DateStrip.tsx, ADR 0083) */}
+      <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} weekend={weekend} today={dates[0]} />
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

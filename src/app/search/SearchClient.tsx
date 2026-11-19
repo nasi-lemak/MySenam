@@ -24,6 +24,7 @@ import { photoAt, type Photo } from "@/lib/photos-shared";
 import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
+import { DateStrip } from "@/components/DateStrip";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -213,20 +214,10 @@ export default function SearchClient({
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
-        <div className="-mx-1 flex gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-1 sm:[mask-image:none]">
-          {dates.map((d) => (
-            <button
-              key={d}
-              onClick={() => setDate(d)}
-              className={`shrink-0 rounded-lg border px-3 py-1.5 text-sm transition ${
-                d === date
-                  ? "border-brand-600 bg-brand-600 text-white shadow"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-brand-400"
-              }`}
-            >
-              {d === today ? t("search.today") : dateLabel(t, d)}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+            <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} today={today} />
+          </div>
           <label className="flex shrink-0 items-center gap-1 text-sm text-slate-600">
             {t("search.laterDay")}
             <input

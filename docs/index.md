@@ -153,6 +153,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0080 A private game's link has a short code to type, and the code is the same way in as the link](architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md)
 [0081 The brand is sky blue with volt lime, drawn from one set of tokens](architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)
 [0082 The classes page offers only choices that lead to a class, and the navigation offers it only while there is one](architecture/decisions/0082-the-classes-page-offers-only-choices-that-lead-to-a-class.md)
+[0083 One date strip on every page that offers days, with each day's count where it is known](architecture/decisions/0083-one-date-strip-with-each-days-count.md)
 
 ## Integrations
 

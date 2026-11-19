@@ -4,7 +4,7 @@ import { isWho, type Who } from "@/lib/who";
 import { phoneRefusal } from "@/lib/phone-check";
 import { jsonObject, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
-import { findGames, LEVELS, openGame, type Level } from "@/lib/games";
+import { findGames, gameDays, LEVELS, openGame, type Level } from "@/lib/games";
 import type { Intensity } from "@/lib/player-profiles";
 import { rateLimit } from "@/lib/rate-limit";
 import { readNear } from "@/lib/store";
@@ -17,6 +17,8 @@ export const dynamic = "force-dynamic";
 /**
  * Open games with room, soonest first: `?sport=&date=&area=&level=&who=women`, or
  * `?near=lat,lng&km=` for nearest. Signed in, each says where you stand in it.
+ * `days`: how many games each day has for the same choices on any day, for the
+ * date strip (ADR 0083), or null when there are too many to count exactly.
  */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
@@ -29,17 +31,16 @@ export async function GET(req: NextRequest) {
   const who = params.get("who");
   if (who && !isWho(who)) return NextResponse.json({ error: "Anyone, women or men." }, { status: 400 });
   const user = await getSessionUser(req);
-  const games = await findGames({
+  const choices = {
     who: who && who !== "anyone" ? (who as Who) : undefined,
     sport: (sport as Sport) || undefined,
-    date: date || undefined,
     area: params.get("area") || undefined,
     near: readNear(params.get("near"), params.get("km")) ?? undefined,
     level: (level as Level) || undefined,
     venueIds: (await storefrontForRequest(req))?.venueIds,
-    forUser: user?.id,
-  });
-  return NextResponse.json({ games, signedIn: user !== null });
+  };
+  const [games, days] = await Promise.all([findGames({ ...choices, date: date || undefined, forUser: user?.id }), gameDays(choices)]);
+  return NextResponse.json({ games, days, signedIn: user !== null });
 }
 
 /**

@@ -1213,7 +1213,7 @@ export async function expireHolds(): Promise<{ invitations: number; offers: numb
 
 // ------------------------------------------------------------ finding
 
-export async function findGames(filter: {
+type GameFilter = {
   sport?: Sport;
   date?: string;
   area?: string;
@@ -1222,9 +1222,36 @@ export async function findGames(filter: {
   /** Only games with this rule: `women` finds women-only games. */
   who?: Who;
   venueIds?: number[];
-  forUser?: number;
-  limit?: number;
-}): Promise<OpenGame[]> {
+};
+
+/** The most rows one search reads. */
+const GAME_ROWS = 200;
+
+export async function findGames(filter: GameFilter & { forUser?: number; limit?: number }): Promise<OpenGame[]> {
+  const games = (await openGamesMatching(filter)).games;
+  const shown = games.slice(0, filter.limit ?? 60);
+  if (filter.forUser !== undefined)
+    for (const g of shown) {
+      g.yours = g.hostId === filter.forUser;
+      g.mine = g.yours ? null : await myPlace(filter.forUser, g.id);
+    }
+  return shown;
+}
+
+/**
+ * How many games each of the next fourteen days has for these choices (any
+ * day), for the date strip (ADR 0083); null when there are more than one
+ * search reads, so no day is ever shown fewer than it has.
+ */
+export async function gameDays(filter: Omit<GameFilter, "date">): Promise<Record<string, number> | null> {
+  const { games, complete } = await openGamesMatching(filter);
+  if (!complete) return null;
+  const days: Record<string, number> = {};
+  for (const g of games) days[g.date] = (days[g.date] ?? 0) + 1;
+  return days;
+}
+
+async function openGamesMatching(filter: GameFilter): Promise<{ games: OpenGame[]; complete: boolean }> {
   const today = todayISO();
   const clauses = [
     "g.status = 'open'",
@@ -1254,7 +1281,7 @@ export async function findGames(filter: {
     params.push(filter.who);
   }
   if (filter.venueIds) {
-    if (filter.venueIds.length === 0) return [];
+    if (filter.venueIds.length === 0) return { games: [], complete: true };
     clauses.push(`v.id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
   }
@@ -1265,8 +1292,9 @@ export async function findGames(filter: {
     params.push(filter.near.lat - dLat, filter.near.lat + dLat, filter.near.lng - dLng, filter.near.lng + dLng);
   }
   const rows = (await getDb()
-    .prepare(`${GAME_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY b.date, b.start_min, g.id LIMIT 200`)
+    .prepare(`${GAME_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY b.date, b.start_min, g.id LIMIT ${GAME_ROWS + 1}`)
     .all(...params)) as GameRow[];
+  const complete = rows.length <= GAME_ROWS;
 
   const games: OpenGame[] = [];
   for (const r of rows) {
@@ -1280,13 +1308,7 @@ export async function findGames(filter: {
     games.push(game);
   }
   if (filter.near) games.sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-  const shown = games.slice(0, filter.limit ?? 60);
-  if (filter.forUser !== undefined)
-    for (const g of shown) {
-      g.yours = g.hostId === filter.forUser;
-      g.mine = g.yours ? null : await myPlace(filter.forUser, g.id);
-    }
-  return shown;
+  return { games: complete ? games : games.slice(0, GAME_ROWS), complete };
 }
 
 async function myPlace(userId: number, gameId: number): Promise<OpenGame["mine"]> {

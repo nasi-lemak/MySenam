@@ -9,6 +9,7 @@ import {
   askToJoin,
   cancelGame,
   createGameLink,
+  gameDays,
   gameIdForCode,
   normaliseGameCode,
   decide,
@@ -204,6 +205,25 @@ describe("suggested players, for a host", () => {
     expect(shown.withinKm).toBe(5);
     // Not for anybody but the host.
     expect(await recommendPlayers(fits.id, game.id)).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("each day's count of open games, for the date strip (ADR 0083)", () => {
+  it("counts the public games each day has for the choices made, never a private one, and comes with the list", async () => {
+    const day = addDays(todayISO(), 13);
+    const dayBefore = addDays(todayISO(), 12);
+    const counted = (await gameDays({}))!;
+    const before = counted[day] ?? 0;
+    await hostGame({}, 13);
+    await hostGame({ visibility: "private" }, 12);
+    const days = await gameDays({});
+    expect(days![day]).toBe(before + 1);
+    expect(days![dayBefore]).toBe(counted[dayBefore]);
+    // Another activity's games are not counted for this one.
+    expect((await gameDays({ sport: "squash" }))![day]).toBeUndefined();
+    const { GET } = await import("../src/app/api/games/route");
+    const answer = await (await GET(new NextRequest("http://localhost/api/games"))).json();
+    expect(answer.days[day]).toBe(before + 1);
   });
 });
 

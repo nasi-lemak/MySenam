@@ -22,6 +22,7 @@ import { sportLabel } from "@/lib/i18n";
 import type { T } from "@/lib/i18n";
 import { localTimeOf, money, shortDate } from "@/lib/region";
 import { EmptyState } from "@/components/EmptyState";
+import { DateStrip } from "@/components/DateStrip";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
@@ -42,6 +43,7 @@ export default function ClassesPage() {
   const [near, setNear] = useState<NearChoice | null>(null);
   const [sports, setSports] = useState<{ sport: Sport; count: number }[]>([]);
   const [areas, setAreas] = useState<{ area: string; count: number }[]>([]);
+  const [days, setDays] = useState<Record<string, number> | null>(null);
   const [classes, setClasses] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState<ClassSession | null>(null);
@@ -64,6 +66,7 @@ export default function ClassesPage() {
       setClasses(data.classes);
       setSports(data.sports ?? []);
       setAreas(data.areas ?? []);
+      setDays(data.days ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses(null);
@@ -114,21 +117,7 @@ export default function ClassesPage() {
             </button>
           ))}
         </div>
-        {/* On a phone the days scroll sideways, fading at the edge to say there are more; wide enough, they wrap. */}
-        <div
-          className="-mx-1 flex gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-1 sm:[mask-image:none]"
-          role="group"
-          aria-label={t("quick.when")}
-        >
-          <button onClick={() => setDate("")} aria-pressed={date === ""} className={chip(date === "")}>
-            {t("games.anyDay")}
-          </button>
-          {dates.map((d) => (
-            <button key={d} onClick={() => setDate(d)} aria-pressed={date === d} className={chip(date === d)}>
-              {d === today ? t("search.today") : dateLabel(t, d)}
-            </button>
-          ))}
-        </div>
+        <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} anyLabel={t("games.anyDay")} counts={days} today={today} />
         {!near && areas.length > 1 && (
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setArea("")} aria-pressed={area === ""} className={chip(area === "")}>

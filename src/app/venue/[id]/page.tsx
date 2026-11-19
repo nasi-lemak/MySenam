@@ -50,6 +50,7 @@ import { VenueReviews } from "@/components/VenueReviews";
 import HireEnquiry from "@/components/HireEnquiry";
 import ApprovalOffers from "@/components/ApprovalOffers";
 import { currentLocale } from "@/lib/locale";
+import { peakRules } from "@/lib/peak";
 
 export const dynamic = "force-dynamic";
 
@@ -481,7 +482,7 @@ export default async function VenuePage({
       {/* Activities that need the venue's approval first: apply online. */}
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first: it is what nearly everybody came for. */}
-      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} />
+      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} />
       <LiveOccupancy venueId={venue.id} />
       {/* What it has, and where it is, side by side on a wide screen. */}
       <div className="grid gap-4 md:grid-cols-2">

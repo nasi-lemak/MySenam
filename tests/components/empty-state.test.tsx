@@ -99,7 +99,7 @@ describe("the classes page", () => {
         { area: "Ipoh", count: 1 },
       ],
     }));
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Today" })));
+    await act(async () => void fireEvent.click(screen.getByTestId("date-strip").querySelector<HTMLButtonElement>('button[data-date]:not([data-date=""])')!));
     expect(asked.at(-1)).toMatch(/[?&]date=\d{4}-\d{2}-\d{2}/);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Ipoh/ })));
     expect(asked.at(-1)).toContain("area=Ipoh");

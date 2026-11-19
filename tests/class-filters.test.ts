@@ -44,6 +44,7 @@ const ask = async (query = "") => {
     classes: { name: string; sport: string; date: string; venueArea: string; distanceKm?: number }[];
     sports: { sport: string; count: number }[];
     areas: { area: string; count: number }[];
+    days: Record<string, number>;
   };
 };
 
@@ -102,6 +103,17 @@ describe("the choices on the classes page", () => {
     for (const c of near.classes) expect(c.distanceKm).toBeGreaterThan(3);
     for (const c of near.classes) expect(c.distanceKm).toBeLessThan(6);
     expect(near.areas).toEqual([]);
+  });
+});
+
+describe("each day's count, for the date strip (ADR 0083)", () => {
+  it("counts every day of the fortnight for the other choices, whichever day is chosen", async () => {
+    expect((await ask()).days).toEqual({ [tomorrow]: 3, [later]: 1 });
+    expect((await ask("?sport=badminton")).days).toEqual({ [tomorrow]: 1 });
+    // A day chosen narrows the list, never the other days' counts.
+    const chosen = await ask(`?date=${later}`);
+    expect(chosen.classes).toHaveLength(1);
+    expect(chosen.days).toEqual({ [tomorrow]: 3, [later]: 1 });
   });
 });
 
