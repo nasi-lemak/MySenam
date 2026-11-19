@@ -809,7 +809,7 @@ has no scheduler and its outbox sends 25 messages a run, so what earlier scenari
 leave queued stands ahead of a later sign-up email (the full run on `89bc4b7` failed
 *Booking 1* that way); the sign-up step now asks the app to work through its outbox
 while it waits (`nudgeOutbox` in `tests/uat/harness.ts`), and a scenario that queues
-many drains its venue's queue first (`drainOutbox` in `tests/uat/formats-support.ts`); the tournament-day scenario
+many drains its venue's queue first (`drainOutbox` in `tests/uat/formats-support.ts`); on the dashboard the panels that load just after signing in (the setup checklist, test bookings, approvals) move the tab bar down, so a tab clicked in that moment can be missed, by a person as by a scenario (the full run on `034a5f37` lost *Tournament 5*'s click on *Tournaments* that way): the scenarios open a tab with `openDashboardTab` (`tests/uat/harness.ts`), which clicks until it is open, and the shift itself is a proposed fix in the [roadmap](roadmap.md); the tournament-day scenario
 moves the clock of a second server with a stand-in and proves nothing about a
 deployed scheduler; the seven-day link expiry, a guardian's authorisation ending
 with an event, a report that stands after three days and a forfeit request that

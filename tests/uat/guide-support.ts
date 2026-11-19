@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, url, type Actor } from "./harness";
+import { dayAhead, openDashboardTab, url, type Actor } from "./harness";
 import { STAFF_PASSWORD } from "./families";
 
 /**
@@ -50,7 +50,8 @@ export async function signUpVenue(operator: Actor, venueName: string, opts: { fi
 
 /** The guide's tab, and one of its views: what an operator clicks. */
 export async function openGuide(page: Page, view: "Set up" | "How to run it" | "Discover" | null = null): Promise<void> {
-  await page.getByRole("button", { name: "Guide", exact: true }).click();
+  // Clicked until open: just after signing in, the panels arriving above can move the tab bar from under the click (harness.ts).
+  await openDashboardTab(page, "Guide");
   await page.getByRole("heading", { name: "Venue guide" }).waitFor();
   if (view) await page.getByRole("navigation", { name: "Guide sections" }).getByRole("button", { name: view, exact: true }).click();
 }

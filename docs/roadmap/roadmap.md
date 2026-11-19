@@ -19,6 +19,7 @@ are added here as PROPOSED until the owner decides.
 
 | Idea | Status | Why, and what it needs |
 | ---- | ------ | ---------------------- |
+| Keep the dashboard's tab bar still while its panels load (reserve their space, or put the tabs above them) | PROPOSED | The panels that arrive just after signing in move the tab bar down, so a tab clicked in that moment can be missed ([known limitations](known-limitations.md#browser-scenarios-and-notices)). |
 | The mascot's artwork in empty results, then other moods (cheering on a booking confirmed, thinking while loading, confused on an error page) | PLANNED | The place for it is built ([the mascot](../development/images.md#the-mascot)); it waits on the owner's artwork, one file per mood. |
 | A bottom tab bar on phones (Find, Play, Bookings, Me) | DEFERRED | Proposed with the brand refresh; the owner chose to leave it for later, as it changes the layout, not only the colours ([ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)). |
 | A reaper for the verification runner's throwaway Postgres containers; an abort-on-disk setting for the runner | PROPOSED | A killed `verify.mjs` leaves its container running ([known limitations](known-limitations.md)). |

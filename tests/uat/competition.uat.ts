@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { dayAhead, openDashboardTab, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 
 /**
  * Tournaments as their organisers run them, with the players, an official,
@@ -86,7 +86,8 @@ async function staffOnTournaments(a: Actor, email: string) {
   await a.page.getByLabel("Password").fill(PASSWORD);
   await a.page.getByRole("button", { name: "Sign in" }).click();
   await a.page.getByRole("button", { name: /sign out/i }).waitFor({ timeout: 15_000 });
-  await a.page.getByRole("button", { name: "Tournaments", exact: true }).click();
+  // Clicked until open: just after signing in, the panels arriving above can move the tab bar from under the click (harness.ts).
+  await openDashboardTab(a.page, "Tournaments");
   await a.page.getByRole("heading", { name: "Tournaments", exact: true }).waitFor();
 }
 

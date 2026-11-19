@@ -1,7 +1,7 @@
 import fs from "fs";
 import { expect, inject } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { signUp, url, type Actor, type Device, type Scenario } from "./harness";
+import { openDashboardTab, signUp, url, type Actor, type Device, type Scenario } from "./harness";
 
 /**
  * What the team and team-league scenarios share (setup, not their subject):
@@ -66,7 +66,8 @@ export async function staffOnLeagues(a: Actor, email: string): Promise<void> {
   await a.page.getByLabel("Password").fill(CLUB_PASSWORD);
   await a.page.getByRole("button", { name: "Sign in" }).click();
   await a.page.getByRole("button", { name: /sign out/i }).waitFor({ timeout: 15_000 });
-  await a.page.getByRole("button", { name: "Leagues", exact: true }).click();
+  // Clicked until open: just after signing in, the panels arriving above can move the tab bar from under the click (harness.ts).
+  await openDashboardTab(a.page, "Leagues");
   await a.page.getByText("Leagues of teams", { exact: true }).first().waitFor();
 }
 
