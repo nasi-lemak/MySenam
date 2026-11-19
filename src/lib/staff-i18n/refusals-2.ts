@@ -162,6 +162,7 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
   "Two weeks at most.": { ms: "Paling lama dua minggu.", zh: "最长两周。" },
   "Two-factor authentication is required for this account here.": { ms: "Pengesahan dua faktor diperlukan untuk akaun ini di sini.", zh: "此处要求此账户使用双重验证。" },
   "Type more of the address.": { ms: "Taip lebih banyak daripada alamat itu.", zh: "请输入更完整的地址。" },
+  "Give a latitude and a longitude.": { ms: "Berikan latitud dan longitud.", zh: "请提供纬度和经度。" },
   "Unexpected.": { ms: "Ralat tidak dijangka.", zh: "发生意外错误。" },
   "Unknown action.": { ms: "Tindakan tidak diketahui.", zh: "未知操作。" },
   "Unknown condition.": { ms: "Keadaan tidak diketahui.", zh: "未知状况。" },

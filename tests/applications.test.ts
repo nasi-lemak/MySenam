@@ -421,6 +421,34 @@ describe("the routes", () => {
     expect(await res.json()).toEqual({ found: null });
   });
 
+  it("say what the map calls the place at a point, for the address field, and refuse a point that is not one", async () => {
+    const { GET } = await import("../src/app/api/geocode/route");
+    const ask = (qs: string) => GET(new NextRequest(`http://localhost/api/geocode?${qs}`, { headers: { "x-forwarded-for": "10.9.9.8" } }));
+    expect((await ask("lat=abc&lng=101.6")).status).toBe(400);
+    expect((await ask("lat=3.1&lng=200")).status).toBe(400);
+    expect((await ask("lat=3.1")).status).toBe(400);
+    process.env.MYSENAM_GEOCODER = "http://geo.test/";
+    resetGeocoder();
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        return Response.json({ display_name: "Jalan Telawi, Bangsar, Kuala Lumpur, Malaysia" });
+      })
+    );
+    try {
+      const res = await ask("lat=3.1328&lng=101.6716");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ place: "Jalan Telawi, Bangsar, Kuala Lumpur, Malaysia" });
+      expect(asked.some((u) => u.includes("/reverse") && u.includes("lat=3.1328"))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      process.env.MYSENAM_GEOCODER = "off";
+      resetGeocoder();
+    }
+  });
+
   it("only exist on a marketplace", async () => {
     expect((await (await publicRoute()).POST(post(form()))).status).toBe(404);
     process.env.MYSENAM_MARKETPLACE = "on";

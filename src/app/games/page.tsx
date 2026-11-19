@@ -130,7 +130,7 @@ export default function GamesPage() {
   }
 
   const chip = (on: boolean) =>
-    `shrink-0 rounded-full px-3 py-1 text-sm font-medium transition ${
+    `shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium transition ${
       on ? "bg-teal-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400"
     }`;
   const dayLabel = (d: string) => shortDate(d, t.locale, true);
@@ -214,7 +214,8 @@ export default function GamesPage() {
             </button>
           ))}
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        {/* On a phone the days scroll sideways, fading at the edge to say there are more (room at the end so the last can scroll clear of the fade); wide enough, they wrap. */}
+        <div className="-mx-1 flex gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-1 sm:[mask-image:none]">
           <button onClick={() => setDate("")} className={chip(date === "")}>
             {t("games.anyDay")}
           </button>

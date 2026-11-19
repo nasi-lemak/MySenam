@@ -193,10 +193,16 @@ Nothing about a venue is taken on trust before customers see it, and nothing
 is decided automatically either: the platform owner decides whether it goes
 live, with the evidence in front of them.
 
-- **A pin on the map.** The applicant taps their entrance on a map
-  (OpenStreetMap, through Leaflet), after the form has flown it to the
-  address they typed, or uses their phone's location from inside the venue.
-  No pin, or a pin outside Malaysia, and the form is not accepted.
+- **A pin on the map.** Nobody has to hunt for it: the form looks up the
+  address they type and puts the pin there (moving it again if they change
+  the address, until they move it themselves), or, from inside the venue,
+  *use my location* puts the pin where the phone is and fills the address in
+  with what the map calls that place, if they have not typed one. They drag
+  or tap the pin onto the entrance if it is not quite right (OpenStreetMap,
+  through Leaflet). No pin, or a pin outside Malaysia, and the form is not
+  accepted; an address the map does not know still needs a tap. A pin left
+  where the address leads is shown as such in the checks below (0 km from
+  the address).
 - **The address, looked up.** When they apply, the address is looked up
   (Nominatim), and so is what the map calls the place at the pin. The panel
   flags a pin more than 1 km from where the address leads, a pin whose

@@ -212,7 +212,7 @@ export default function SearchClient({
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="-mx-1 flex gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-1 sm:[mask-image:none]">
           {dates.map((d) => (
             <button
               key={d}
@@ -701,7 +701,8 @@ function ActivityChooser({
             }
           }}
           placeholder={t("search.findHint")}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-500 focus:outline-none sm:max-w-sm"
+          // Under its label at every width: beside it, the two ran into each other.
+          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-500 focus:outline-none sm:max-w-sm"
         />
       </label>
       {query.trim() !== "" &&

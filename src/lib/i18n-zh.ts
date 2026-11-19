@@ -305,7 +305,7 @@ export const ZH: Record<Phrase, string> = {
   "apply.findAddress": "查找地址",
   "apply.useLocation": "我在场馆：使用我的位置",
   "apply.looking": "正在查找…",
-  "apply.found": "灰色圆圈是您地址所在的位置。现在请点击您场馆的入口。",
+  "apply.found": "图钉已放在您的地址处。如位置不太准确，请把图钉拖到场馆入口。",
   "apply.notFound": "在地图上找不到该地址。请将地图移到您的场馆并点击。",
   "apply.pinned": "已标记。如果位置不太准确，请拖动图钉。",
   "apply.locationFailed": "无法获取您的位置。请直接点击地图。",

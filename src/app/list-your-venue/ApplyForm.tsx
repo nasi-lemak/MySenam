@@ -136,6 +136,8 @@ export default function ApplyForm() {
           query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
           pin={pin}
           onPin={setPin}
+          // From the phone's location inside the venue: the address filled in, if they have not typed one.
+          onPlace={(place) => setForm((f) => (f.address.trim() ? f : { ...f, address: place.slice(0, 200) }))}
           text={{
             label: t("apply.mapLabel"),
             hint: t("apply.mapHint"),
