@@ -75,6 +75,8 @@ export const POLICIES = {
    * one a second in all.
    */
   geocode: { limit: 20, windowMs: 10 * MINUTE },
+  /** Typing a private game's short code (ADR 0080): a person types one or two; anything more is somebody guessing. */
+  gameCode: { limit: 10, windowMs: 15 * MINUTE },
   /** A resident putting guests on a venue's list: a few a day, not a list import. */
   guestInvite: { limit: 20, windowMs: 60 * MINUTE },
   /** Accepting a guest's emailed invitation: a person tries once or twice; the secret is too long to guess anyway. */

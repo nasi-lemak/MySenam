@@ -18,7 +18,7 @@ type Act = (url: string, body: object, done?: string) => Promise<void>;
 export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
   const [candidates, setCandidates] = useState<PlayerSuggestion[] | null>(null);
   const [email, setEmail] = useState("");
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; code?: string; expiresAt: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<{ id: number; name: string }[] | null>(null);
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-teal-500";
@@ -91,6 +91,14 @@ export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
         <p className="text-xs text-slate-600">
           {t("games.linkMade", { time: link.expiresAt.slice(0, 16) })}{" "}
           <input readOnly value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-1 py-0.5 font-mono" data-testid="game-link" />
+          {link.code && (
+            <span className="mt-1 block">
+              {t("games.codeMade")}{" "}
+              <strong className="font-mono text-sm tracking-wider text-slate-900" data-testid="game-code">
+                {link.code}
+              </strong>
+            </span>
+          )}
         </p>
       )}
       <form

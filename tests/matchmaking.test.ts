@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -8,6 +9,8 @@ import {
   askToJoin,
   cancelGame,
   createGameLink,
+  gameIdForCode,
+  normaliseGameCode,
   decide,
   expireHolds,
   findGames,
@@ -230,6 +233,75 @@ describe("private games and links", () => {
     if (!old.ok) throw new Error(old.error);
     await getDb().prepare("UPDATE game_links SET expires_at = datetime('now', '-1 minutes') WHERE game_id = ? AND revoked_at IS NULL").run(game.id);
     expect(await gameForViewer(game.id, late.id, old.token)).toBeNull();
+  });
+
+  it("give each link a short code, the same way in: typed in any case, with or without its dash, it leads to the game and lets a player ask", async () => {
+    const { host, game } = await hostGame({ visibility: "private", autoAccept: false });
+    const made = await createGameLink(host.id, game.id, 24);
+    if (!made.ok) throw new Error(made.error);
+    expect(made.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+    // Only its hash is kept, as for the link.
+    const stored = (await getDb().prepare("SELECT code_hash FROM game_links WHERE game_id = ?").get(game.id)) as { code_hash: string };
+    expect(stored.code_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored.code_hash).not.toContain(made.code.replace("-", ""));
+    for (const typed of [made.code, made.code.toLowerCase(), made.code.replace("-", ""), ` ${made.code.replace("-", " ")} `])
+      expect(await gameIdForCode(typed)).toBe(game.id);
+    // Misread letters read as what they look like: O as 0, I and L as 1.
+    expect(normaliseGameCode("o1il-0000")).toBe("01110000");
+    const stranger = await adult();
+    expect(await gameForViewer(game.id, stranger.id, made.code)).toMatchObject({ id: game.id });
+    expect(await askToJoin(stranger, game.id, { link: made.code.toLowerCase() })).toMatchObject({ ok: true });
+    // A way in, not the host's yes.
+    expect(await statusOf(game.id, stranger.id)).toBe("requested");
+    // Another game's code, a wrong one or rubbish: nothing, alike.
+    expect(await gameForViewer(game.id + 1000, stranger.id, made.code)).toBeNull();
+    expect(await gameIdForCode("ZZZZ-ZZZZ")).toBeNull();
+    expect(await gameIdForCode("not a code at all")).toBeNull();
+    expect(await gameIdForCode("")).toBeNull();
+  });
+
+  it("let a code go with its link: withdrawn, run out, or the game no longer open", async () => {
+    const { host, game } = await hostGame({ visibility: "private", autoAccept: false });
+    const first = await createGameLink(host.id, game.id, 24);
+    if (!first.ok) throw new Error(first.error);
+    expect(await revokeGameLinks(host.id, game.id)).toBe(1);
+    expect(await gameIdForCode(first.code)).toBeNull();
+    const late = await adult();
+    expect(await askToJoin(late, game.id, { link: first.code })).toMatchObject({ ok: false, status: 404 });
+
+    const second = await createGameLink(host.id, game.id, 24);
+    if (!second.ok) throw new Error(second.error);
+    expect(second.code).not.toBe(first.code);
+    await getDb().prepare("UPDATE game_links SET expires_at = datetime('now', '-1 minutes') WHERE game_id = ? AND revoked_at IS NULL").run(game.id);
+    expect(await gameIdForCode(second.code)).toBeNull();
+    expect(await gameForViewer(game.id, late.id, second.code)).toBeNull();
+
+    const third = await createGameLink(host.id, game.id, 24);
+    if (!third.ok) throw new Error(third.error);
+    expect(await gameIdForCode(third.code)).toBe(game.id);
+    await getDb().prepare("UPDATE open_games SET status = 'closed' WHERE id = ?").run(game.id);
+    expect(await gameIdForCode(third.code)).toBeNull();
+  });
+
+  it("answer a code at GET /api/games/code, one answer for every wrong one, and stop somebody guessing", async () => {
+    const { GET } = await import("../src/app/api/games/code/route");
+    const ask = (code: string, ip = "10.70.0.1") =>
+      GET(new NextRequest(`http://localhost/api/games/code?code=${encodeURIComponent(code)}`, { headers: { "x-forwarded-for": ip } }));
+    const { host, game } = await hostGame({ visibility: "private", autoAccept: false });
+    const made = await createGameLink(host.id, game.id, 24);
+    if (!made.ok) throw new Error(made.error);
+    const found = await ask(made.code);
+    expect(found.status).toBe(200);
+    expect(await found.json()).toEqual({ gameId: game.id });
+    const wrong = await ask("ZZZZ-ZZZZ");
+    expect(wrong.status).toBe(404);
+    const rubbish = await ask("hello");
+    expect(rubbish.status).toBe(404);
+    expect(await rubbish.json()).toEqual(await wrong.json());
+    // Ten tries in a quarter of an hour from one address, then no more, even with the right code.
+    const guesser = "10.70.0.2";
+    for (let i = 0; i < 10; i++) expect((await ask(`AAAA-AAA${i}`, guesser)).status).toBe(404);
+    expect((await ask(made.code, guesser)).status).toBe(429);
   });
 });
 

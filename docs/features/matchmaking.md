@@ -250,6 +250,13 @@ A **private** game is never listed or suggested. Only its host's invitations
 and links lead to it: a link lasts what the host chooses (at most 14 days,
 never past the game), only the SHA-256 of its secret is kept, and the host
 can withdraw every link at once. A link is a way in, not the host's yes.
+Each link also has a short code, such as `K7Q4-MXR2`, for reading out or
+typing: on *Find a game*, **Join with a code** opens the game it leads to, and
+the code then does exactly what the link does. It lasts and is withdrawn with
+its link; only its hash is kept; case, spaces and the dash do not matter, and
+O, I and L read as 0, 1 and 1. A wrong, withdrawn or run-out code, or one for a
+game no longer open, gets one answer, and an address may try ten codes in
+fifteen minutes ([ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md)).
 
 ## Suggested games and players
 

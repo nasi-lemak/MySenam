@@ -1045,6 +1045,24 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
 const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
 /**
+ * A game link's short code: eight characters from Crockford's base32 (no I, L, O or U, so nothing is misread), shown as two
+ * fours. 32^8 is about 10^12, against a lookup limited per address (`gameCode` in lib/rate-limit.ts), so it cannot be guessed.
+ */
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function newGameCode(): string {
+  const bytes = crypto.randomBytes(8);
+  let code = "";
+  for (const b of bytes) code += CODE_ALPHABET[b % 32];
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+/** As typed: any case, spaces or dashes, O for 0 and I or L for 1; null if it cannot be a code. */
+export function normaliseGameCode(typed: string): string | null {
+  const code = typed.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(code) ? code : null;
+}
+const hashCode = (code: string) => hashToken(`code:${code}`);
+
+/**
  * A link to the game for the host to pass on, as a private game's way in:
  * only the hash of its secret is kept, it lasts `hours` (at most
  * LINK_MAX_HOURS, never past the game), and the host can withdraw it.
@@ -1055,7 +1073,7 @@ export async function createGameLink(
   hostId: number,
   gameId: number,
   hours = 72
-): Promise<{ ok: true; token: string; url: string; expiresAt: string } | { ok: false; error: string; status?: number }> {
+): Promise<{ ok: true; token: string; url: string; code: string; expiresAt: string } | { ok: false; error: string; status?: number }> {
   const game = await gameById(gameId);
   if (!game || game.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
   if (game.status !== "open") return { ok: false, error: NOT_TAKING };
@@ -1066,8 +1084,19 @@ export async function createGameLink(
   if (live.n >= 5) return { ok: false, error: "This game has enough links; withdraw them to make a new one." };
   const token = crypto.randomBytes(24).toString("base64url");
   const expiresAt = untilAtMost(game, hours * 60);
-  await getDb().prepare("INSERT INTO game_links (game_id, token_hash, created_by, expires_at) VALUES (?, ?, ?, ?)").run(gameId, hashToken(token), hostId, expiresAt);
-  return { ok: true, token, url: `${baseUrl()}/games?game=${gameId}&link=${token}`, expiresAt };
+  // With its short code (ADR 0080). Two links drawing the same code is about one in 10^12; the unique index refuses it, and a
+  // fresh draw follows.
+  for (let attempt = 0; ; attempt++) {
+    const code = newGameCode();
+    try {
+      await getDb()
+        .prepare("INSERT INTO game_links (game_id, token_hash, code_hash, created_by, expires_at) VALUES (?, ?, ?, ?, ?)")
+        .run(gameId, hashToken(token), hashCode(normaliseGameCode(code)!), hostId, expiresAt);
+      return { ok: true, token, url: `${baseUrl()}/games?game=${gameId}&link=${token}`, code, expiresAt };
+    } catch (err) {
+      if (attempt >= 3 || !/idx_game_links_code|duplicate key|unique/i.test(String((err as Error)?.message))) throw err;
+    }
+  }
 }
 
 /** Withdraw every link to a game; invitations already sent stand. */
@@ -1081,12 +1110,33 @@ export async function revokeGameLinks(hostId: number, gameId: number): Promise<n
   return done.changes;
 }
 
+/** A live link to this game, by its secret or by its short code: either is the same way in. */
 async function linkLeadsTo(token: string, gameId: number): Promise<boolean> {
+  const code = normaliseGameCode(token);
   return Boolean(
     await getDb()
-      .prepare("SELECT 1 FROM game_links WHERE token_hash = ? AND game_id = ? AND revoked_at IS NULL AND expires_at > datetime('now')")
-      .get(hashToken(token), gameId)
+      .prepare(
+        "SELECT 1 FROM game_links WHERE (token_hash = ? OR code_hash = ?) AND game_id = ? AND revoked_at IS NULL AND expires_at > datetime('now')"
+      )
+      .get(hashToken(token), code ? hashCode(code) : null, gameId)
   );
+}
+
+/**
+ * The game a typed code leads to, while its link is live (ADR 0080): the code then stands where the link would, to see the game
+ * and to ask to join it. Null for a code that is wrong, withdrawn, run out or for a game no longer taking players, all alike, so
+ * nothing can be learnt by trying.
+ */
+export async function gameIdForCode(typed: string): Promise<number | null> {
+  const code = normaliseGameCode(typed);
+  if (!code) return null;
+  const row = (await getDb()
+    .prepare(
+      `SELECT l.game_id FROM game_links l JOIN open_games g ON g.id = l.game_id
+        WHERE l.code_hash = ? AND l.revoked_at IS NULL AND l.expires_at > datetime('now') AND g.status = 'open'`
+    )
+    .get(hashCode(code))) as { game_id: number } | undefined;
+  return row ? Number(row.game_id) : null;
 }
 
 /**

@@ -84,7 +84,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body.action === "link") {
     const made = await createGameLink(user.id, gameId, body.hours === undefined ? undefined : Number(body.hours));
     if (!made.ok) return NextResponse.json({ error: made.error }, { status: made.status ?? 409 });
-    return NextResponse.json({ url: made.url, expiresAt: made.expiresAt });
+    // The short code too (ADR 0080): the same way in, to read out or type.
+    return NextResponse.json({ url: made.url, code: made.code, expiresAt: made.expiresAt });
   }
   if (body.action === "unlink") return NextResponse.json({ revoked: await revokeGameLinks(user.id, gameId) });
   if (body.action === "withdrawInvitation") {

@@ -69,6 +69,9 @@ export default function GamesPage() {
   // A game shared with a link: /games?game=12&link=…, shown on top, private or not.
   const [shared, setShared] = useState<{ game: OpenGame; link: string } | null>(null);
   const [series, setSeries] = useState<{ id: number; title: string | null; games: OpenGame[] }[]>([]);
+  // A private game's short code, typed in (ADR 0080): it leads to the game as its link would.
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -104,6 +107,18 @@ export default function GamesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function joinWithCode(e: React.FormEvent) {
+    e.preventDefault();
+    setCodeError(null);
+    const typed = code.trim();
+    if (!typed) return;
+    const res = await fetch(`/api/games/code?code=${encodeURIComponent(typed)}`, { cache: "no-store" });
+    const data = await readJson(res);
+    if (!res.ok) return setCodeError(translateError(t, data) || t("games.codeWrong"));
+    // The code stands where the game's link would: the same page, the game shown on top, asking to join from there.
+    window.location.assign(`/games?game=${data.gameId}&link=${encodeURIComponent(typed)}`);
+  }
 
   async function act(url: string, body: object, done?: string) {
     setError(null);
@@ -158,6 +173,30 @@ export default function GamesPage() {
             </Link>
           )}
         </p>
+        <form onSubmit={(e) => void joinWithCode(e)} className="mt-3 flex max-w-md flex-wrap items-center gap-2 text-sm">
+          <label htmlFor="game-code" className="text-slate-600">
+            {t("games.codeLabel")}
+          </label>
+          <input
+            id="game-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="K7Q4-MXR2"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={20}
+            className="w-32 rounded-md border border-slate-300 px-2 py-1.5 font-mono uppercase focus:border-teal-500 focus:outline-none"
+          />
+          <button type="submit" disabled={!code.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:border-teal-500 disabled:opacity-50">
+            {t("games.codeGo")}
+          </button>
+          {codeError && (
+            <span role="alert" className="w-full text-red-700">
+              {codeError}
+            </span>
+          )}
+        </form>
       </div>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
