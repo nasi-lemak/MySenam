@@ -5110,6 +5110,21 @@ export const TA: Record<Phrase, string> = {
   "series.staysArrived": "முன்பதிவு தொடரும்: நீங்கள் வந்துவிட்டீர்கள், எனவே நிலைய ஊழியர்கள் முடிவு செய்வார்கள்",
   "rf74.refundCounter": "நீங்கள் கவுண்டரில் செலுத்திய {amount} ஐ மையம் அதே கவுண்டரில் உங்களுக்குத் திருப்பித் தரும். அது இன்னும் திருப்பித் தரப்படவில்லை: கிரெடிட் நோட் என்பது ரத்து செய்ததன் பதிவு மட்டுமே, அது பணத்தைத் திருப்பித் தருவது அல்ல.",
   "err.EMAIL_UNAVAILABLE": "இப்போது பதிவு செய்யவோ கடவுச்சொல்லை மீட்டமைக்கவோ முடியாது. நீங்கள் முன்பதிவு செய்த நிலையத்தைத் தொடர்புகொள்ளுங்கள், அல்லது பின்னர் மீண்டும் முயலுங்கள்.",
+  // Customer friction: search kept in the address, empty and failed searches, class confirmation, games.
+  "cfx.nextDay": "அடுத்த நாள்",
+  "cfx.wider": "பரந்த பகுதி: {km} கி.மீ",
+  "cfx.tryAgain": "மீண்டும் முயலுங்கள்",
+  "cfx.classWhen": "{venue} — {date}, {from}–{to}",
+  "cfx.addToCalendar": "நாட்காட்டியில் சேர்",
+  "cfx.viewBooking": "என் முன்பதிவைப் பார்",
+  "cfx.gameOpened": "நீங்கள் திறந்த விளையாட்டு",
+  "cfx.endTitle": "வாராந்திர விளையாட்டை முடிக்கவா?",
+  "cfx.endGames_one": "வரவிருக்கும் {n} விளையாட்டு ரத்து செய்யப்படும்.",
+  "cfx.endGames_other": "வரவிருக்கும் {n} விளையாட்டுகள் ரத்து செய்யப்படும்.",
+  "cfx.endPlayers_one": "அவற்றில் உள்ள {n} வீரருக்குத் தெரிவிக்கப்படும்.",
+  "cfx.endPlayers_other": "அவற்றில் உள்ள {n} வீரர்களுக்குத் தெரிவிக்கப்படும்.",
+  "cfx.endCourts": "உங்கள் கோர்ட் முன்பதிவுகள் உங்களுடையதாகவே இருக்கும்.",
+  "cfx.endYes": "முடி",
 };
 
 /** The customer-facing refusals in English (see CUSTOMER_ERRORS_MS in lib/i18n.ts), in Tamil. */

@@ -13,7 +13,10 @@ import ChatLink from "@/components/ChatLink";
 import PayOnline from "@/components/PayOnline";
 import Dialog from "@/components/Dialog";
 import WaitlistLeaveLink from "@/components/WaitlistLeaveLink";
-import { addDays, formatHour, todayISO } from "@/lib/time";
+import { addDays, formatHour, isValidDateString, todayISO } from "@/lib/time";
+import { formatMinute } from "@/lib/interval";
+import { downloadIcs, googleCalendarUrl, type BookingShareInfo } from "@/lib/booking-links";
+import Link from "next/link";
 import { ClassSession, Sport } from "@/lib/types";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { useT } from "@/components/Language";
@@ -47,6 +50,17 @@ export default function ClassesPage() {
   const [classes, setClasses] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState<ClassSession | null>(null);
+  // The address may start the choice — `?sport=yoga&date=2026-11-21`, as court search links here — read once before the first load.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const first = todayISO();
+    const asked = q.get("sport");
+    if (asked && /^[a-z0-9_-]{1,40}$/.test(asked)) setSport(asked as Sport);
+    const day = q.get("date");
+    if (day && isValidDateString(day) && day >= first && day <= addDays(first, 13)) setDate(day);
+    setReady(true);
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -88,8 +102,8 @@ export default function ClassesPage() {
     }`;
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (ready) load();
+  }, [load, ready]);
 
   // Classes read best grouped by the day they fall on.
   const byDate = new Map<string, ClassSession[]>();
@@ -278,6 +292,8 @@ function EnrolModal({
   const [offered, setOffered] = useState<OfferedAddon[]>([]);
   const [extrasNote, setExtrasNote] = useState<string | null>(null);
   const [chat, setChat] = useState<string | null>(null);
+  // The booking's own signed link on My Booking (lib/booking-access.ts), and the venue's time zone, once enrolled.
+  const [mine, setMine] = useState<{ code: string; link: string | null; timeZone?: string } | null>(null);
   const isFull = session.enrolled >= session.capacity;
   // A weekly class can be joined for every session left at once (lib/store.ts `enrolInTerm`).
   const [term, setTerm] = useState<{ sessions: number; total: number; offPercent: number } | null>(null);
@@ -341,6 +357,13 @@ function EnrolModal({
           translateError(t, data) || (isFull ? t("classes.joinFailed") : t("classes.enrolFailed"))
         );
       if (!signedIn) rememberGuest({ name, phone, email });
+      const first = (data.bookings ?? [data.booking])[0] as { code?: string } | undefined;
+      if (!isFull && typeof first?.code === "string")
+        setMine({
+          code: first.code,
+          link: typeof data.link === "string" ? data.link : null,
+          ...(typeof data.timeZone === "string" ? { timeZone: data.timeZone } : {}),
+        });
       if (!isFull && typeof data.holdUntil === "string")
         setHeld({ until: data.holdUntil, ...(typeof data.timeZone === "string" ? { timeZone: data.timeZone } : {}) });
       if (!isFull && data.payOnline && typeof data.link === "string") {
@@ -415,6 +438,15 @@ function EnrolModal({
                 {t("hold.body", { time: localTimeOf(held.until, held.timeZone, t.locale) })}
               </p>
             )}
+            {/* When and where, so the confirmation is enough to turn up by. */}
+            <p className="mt-1 text-sm font-medium text-slate-800" data-testid="class-when">
+              {t("cfx.classWhen", {
+                date: dateLabel(t, session.date),
+                from: formatMinute(session.startMin, t.locale),
+                to: formatMinute(session.endMin, t.locale),
+                venue: session.venueName,
+              })}
+            </p>
             <div id="class-dialog-code" className="mt-4 rounded-xl bg-brand-50 py-3 text-2xl font-bold tracking-widest text-brand-700">
               {code}
             </div>
@@ -428,6 +460,13 @@ function EnrolModal({
                 {t("classes.enrolledNote")}
               </p>
             )}
+            <ClassCalendar t={t} session={session} code={code} timeZone={mine?.timeZone} total={total} />
+            <Link
+              href={mine?.link ? `/my-booking?code=${encodeURIComponent(mine.code)}&t=${encodeURIComponent(mine.link)}` : "/my-booking"}
+              className="mt-3 block text-sm font-medium text-brand-700 underline"
+            >
+              {t("cfx.viewBooking")}
+            </Link>
             <button
               onClick={onDone}
               className="mt-5 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
@@ -536,5 +575,31 @@ function EnrolModal({
           </>
         )}
     </Dialog>
+  );
+}
+
+/** The class into the customer's calendar, as a court booking's confirmation offers it (lib/booking-links.ts). */
+function ClassCalendar({ t, session, code, timeZone, total }: { t: T; session: ClassSession; code: string; timeZone?: string; total: number }) {
+  const info: BookingShareInfo = {
+    siteName: t.site,
+    code,
+    date: session.date,
+    startHour: session.startMin / 60,
+    endHour: session.endMin / 60,
+    courtName: session.name,
+    venueName: session.venueName,
+    ...(timeZone ? { timeZone } : {}),
+    totalPrice: total,
+  };
+  const button = "rounded-lg border border-slate-300 py-2 text-center text-xs font-medium text-slate-700 hover:border-brand-500 hover:text-brand-700";
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      <button type="button" onClick={() => downloadIcs(info)} className={button}>
+        📅 {t("cfx.addToCalendar")}
+      </button>
+      <a href={googleCalendarUrl(info)} target="_blank" rel="noopener noreferrer" className={button}>
+        {t("q8b.googleCal")}
+      </a>
+    </div>
   );
 }

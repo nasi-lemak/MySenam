@@ -7,7 +7,7 @@ import { ACTIVITY_CATEGORIES } from "@/lib/activity-catalogue";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { formatHour, todayISO, addDays } from "@/lib/time";
-import { CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_COURT_HOURS, MAX_VENUE_AHEAD_DAYS, OPEN_HOUR, Sport } from "@/lib/types";
+import { CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, OPEN_HOUR, Sport } from "@/lib/types";
 import { usualMinutes } from "@/lib/booking-rules";
 import { formatMinute } from "@/lib/interval";
 import { lengthLabel } from "@/lib/length-label";
@@ -25,6 +25,7 @@ import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
+import { DURATIONS, searchQuery, widerKm } from "./search-address";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -83,6 +84,12 @@ export interface SearchStart {
   fromHour?: number;
   toHour?: number;
   near?: NearChoice | null;
+  /** How long, in minutes: one of the lengths offered. */
+  minutes?: number;
+  area?: string;
+  /** Facility filters; any the activity has no use for are let go. */
+  has?: string[];
+  sort?: SearchSort;
 }
 
 /** The facilities anybody may ask for, whatever the activity; the court ones come from the activity. */
@@ -90,9 +97,8 @@ const AMENITY_CHIPS = ["showers", "parking", "surau", "transit"] as const satisf
 type SearchChip = CourtFilter | (typeof AMENITY_CHIPS)[number];
 const isCourtChip = (f: SearchChip): f is CourtFilter => !(AMENITY_CHIPS as readonly string[]).includes(f);
 
-/** How long a search can ask for: an hour, an hour and a half, then whole hours. */
-/** Lengths to search for, in minutes; each court's own rules decide whether it takes one. */
-const DURATIONS = [30, 45, 60, 75, 90, 120, 150, 180, ...Array.from({ length: MAX_COURT_HOURS - 3 }, (_, i) => (i + 4) * 60)];
+/** The filters an activity can be searched with: its own court ones, and the amenities anybody may ask for. */
+const chipsFor = (s: Sport): SearchChip[] => [...activityFilters(s), ...AMENITY_CHIPS];
 
 export default function SearchClient({
   start = {},
@@ -112,14 +118,15 @@ export default function SearchClient({
   // A sport asked for in the address stays on offer, to say honestly that nothing was found.
   const known = sports.length > 0 ? sports : activityKeys();
   const offered = start.sport && !known.includes(start.sport) ? [...known, start.sport] : known;
-  const [sport, setSportOnly] = useState<Sport>(start.sport ?? offered[0]);
+  const startSport = start.sport ?? offered[0];
+  const [sport, setSportOnly] = useState<Sport>(startSport);
   // Two weeks as buttons; further, up to the furthest any venue takes bookings, by picking a day.
   const lastDay = addDays(today, MAX_VENUE_AHEAD_DAYS);
   const [date, setDate] = useState(start.date && start.date >= today && start.date <= lastDay ? start.date : today);
   const [fromHour, setFromHour] = useState(start.fromHour ?? OPEN_HOUR);
   const [toHour, setToHour] = useState(start.toHour ?? CLOSE_HOUR - 1);
   // How long, in minutes.
-  const [duration, setDuration] = useState(usualMinutes(start.sport ?? offered[0]));
+  const [duration, setDuration] = useState(start.minutes ?? usualMinutes(startSport));
   // A sport's usual game comes with it: padel's 90 minutes.
   const setSport = (s: Sport) => {
     setSportOnly(s);
@@ -132,11 +139,11 @@ export default function SearchClient({
   const part = custom ? null : dayPartOf(fromHour, toHour);
   // On a phone the narrower filters fold away until asked for.
   const [moreOpen, setMoreOpen] = useState(false);
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState(start.area ?? "");
   const [near, setNear] = useState<NearChoice | null>(start.near ?? null);
-  const [has, setHas] = useState<SearchChip[]>([]);
+  const [has, setHas] = useState<SearchChip[]>(() => chipsFor(startSport).filter((f) => start.has?.includes(f)));
   const [covers, setCovers] = useState<Record<string, Photo>>({});
-  const [sortChoice, setSort] = useState<SearchSort>("soonest");
+  const [sortChoice, setSort] = useState<SearchSort>(start.sort ?? "soonest");
   // Nearest means nothing without somewhere to be near.
   const sort: SearchSort = sortChoice === "nearest" && !near ? "soonest" : sortChoice;
   const [areas, setAreas] = useState<string[]>([]);
@@ -187,6 +194,40 @@ export default function SearchClient({
   useEffect(() => {
     search();
   }, [search]);
+
+  // Every choice into the address as it is made, so Back from a venue, a
+  // refresh or a link shared opens this same search (page.tsx reads it back).
+  useEffect(() => {
+    const query = searchQuery({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort });
+    try {
+      if (window.location.search !== `?${query}`) window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
+    } catch {
+      // An address that cannot be changed: the search works the same.
+    }
+  }, [sport, date, fromHour, toHour, duration, area, near, has, sort]);
+
+  // Ways on from an empty search, each one tap: the next day, the whole day, further out, or anywhere.
+  const nextDay = addDays(date, 1);
+  const wider = near ? widerKm(near.km) : null;
+  const wholeDay = fromHour === DAY_PARTS.any[0] && toHour === DAY_PARTS.any[1];
+  const emptyActions = [
+    ...(nextDay <= lastDay ? [{ label: t("cfx.nextDay"), onClick: () => setDate(nextDay) }] : []),
+    ...(wholeDay
+      ? []
+      : [
+          {
+            label: t("quick.time.any"),
+            onClick: () => {
+              setCustom(false);
+              setFromHour(DAY_PARTS.any[0]);
+              setToHour(DAY_PARTS.any[1]);
+            },
+          },
+        ]),
+    ...(near && wider !== null ? [{ label: t("cfx.wider", { km: wider }), onClick: () => setNear({ ...near, km: wider }) }] : []),
+    ...(!near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
+    { label: t("games.title"), href: "/games" },
+  ];
 
   // The venue page says how far it is, from wherever the search was near.
   const nearQuery = near
@@ -349,8 +390,16 @@ export default function SearchClient({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void search()}
+            disabled={loading}
+            className="rounded-md border border-red-300 bg-white px-3 py-1 font-medium text-red-800 hover:border-red-500 disabled:opacity-50"
+          >
+            {t("cfx.tryAgain")}
+          </button>
         </div>
       )}
 
@@ -463,7 +512,7 @@ export default function SearchClient({
         <EmptyState
           title={near ? t("near.none", { km: near.km }) : t("search.none", { sport: sportLabel(t, sport).toLowerCase() })}
           sport={sport}
-          actions={[{ label: t("games.title"), href: "/games" }]}
+          actions={emptyActions}
         />
       )}
     </div>
@@ -648,6 +697,9 @@ function VenueResults({
   );
 }
 
+/** The Classes page with an activity chosen (it reads `?sport=`). */
+const classesHref = (k: Sport) => `/classes?sport=${encodeURIComponent(k)}`;
+
 /**
  * What to search for: the activities somebody here offers, grouped by kind,
  * and a box that finds one by any of its names or the words people use for it
@@ -670,6 +722,7 @@ function ActivityChooser({
   const matches = query.trim() ? findActivities(query) : [];
   const found = matches.filter((k) => offered.includes(k));
   const asClasses = matches.filter((k) => classes.includes(k));
+  const asClassesNow = query.trim() ? asClasses : classes;
   // Every activity offered, each in its kind and in the catalogue's order: a
   // rare one is as easy to find as a popular one.
   const groups = ACTIVITY_CATEGORIES.map((cat) => ({
@@ -711,12 +764,24 @@ function ActivityChooser({
         ) : asClasses.length === 0 ? (
           <p className="text-sm text-slate-500">{t("search.findNone")}</p>
         ) : null)}
-      {(query.trim() ? asClasses : classes).length > 0 && (
+      {asClassesNow.length > 0 && (
         <p className="text-sm text-slate-600">
-          {t("search.asClasses", { what: (query.trim() ? asClasses : classes).map((k) => sportLabel(t, k)).join(", ") })}{" "}
-          <Link href="/classes" className="font-medium text-brand-700 underline">
-            {t("search.seeClasses")}
-          </Link>
+          {t("search.asClasses", { what: asClassesNow.map((k) => sportLabel(t, k)).join(", ") })}{" "}
+          {/* To the Classes page with the activity chosen: one link, or one for each when there are several. */}
+          {asClassesNow.length === 1 ? (
+            <Link href={classesHref(asClassesNow[0])} className="font-medium text-brand-700 underline">
+              {t("search.seeClasses")}
+            </Link>
+          ) : (
+            asClassesNow.map((k, i) => (
+              <span key={k}>
+                {i > 0 && " · "}
+                <Link href={classesHref(k)} className="font-medium text-brand-700 underline">
+                  {sportLabel(t, k)}
+                </Link>
+              </span>
+            ))
+          )}
         </p>
       )}
       {groups.map(({ cat, keys }) => (
