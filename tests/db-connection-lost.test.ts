@@ -49,11 +49,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the migration lock when its con
     const driver = await postgresDriver(process.env.DATABASE_URL!);
     try {
       const result = await driver.lockMigrations!(async () => {
-        // End the connection that holds the lock, as a restarting server would.
+        // End the connection that holds the lock, as a restarting server would: this file's own, never another file's. The lock
+        // is per database, but pg_locks lists every database on the server, and other files take theirs at the same time.
         const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
         await admin.connect();
         try {
-          await admin.query("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND objid = 7419266 AND granted");
+          await admin.query(
+            `SELECT pg_terminate_backend(pid) FROM pg_locks
+              WHERE locktype = 'advisory' AND objid = 7419266 AND granted
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`
+          );
         } finally {
           await admin.end();
         }
