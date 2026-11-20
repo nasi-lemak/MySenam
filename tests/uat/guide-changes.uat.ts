@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { dayAhead, scenario, signInOwner, url } from "./harness";
+import { dayAhead, fillContact, scenario, signInOwner, url } from "./harness";
 import { staffSignIn } from "./families";
 import { BILLPLZ_STAND_IN } from "./gateway";
 import { answerDiscovery, doItHere, expectNoPrivate, freeHourAt, madeVenue, marketplace, openGuide, planSteps, playbookApi, playbookText, sectionTitles, signUpVenue, stamp, stepCard } from "./guide-support";
@@ -292,8 +292,7 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
       const slot = await freeHourAt(venueId, "badminton", operator, 2);
       const pub = await operator.context.newPage();
       await pub.goto(`${url}/venue/${venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await pub.getByLabel("Name").fill("Operator Tester");
-      await pub.getByLabel("Phone").fill(operator.phone);
+      await fillContact(pub, { name: "Operator Tester", phone: operator.phone });
       await pub.getByRole("button", { name: /^Book · RM/ }).click();
       await pub.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       await pub.close();

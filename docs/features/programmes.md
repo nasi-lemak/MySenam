@@ -357,8 +357,9 @@ a line about them, the sports they coach, their fee for an hour, and the days
 and hours they take lessons. The venue page shows them under *🎓 Coaching*.
 *Book a lesson* (`/venue/:id/coach/:coachId`) offers the times that day when
 the coach is working, not already taken, and a court of the sport is free. The
-customer picks a length, gives their name and number, and pays the way any
-booking is paid. A venue can instead assign the coach itself
+customer picks a length, gives their name and number (signed in, booked as
+the account, *Change* to give others: [who it books as](booking.md#the-booking-form-and-its-dialogs)),
+and pays the way any booking is paid. A venue can instead assign the coach itself
 ([who chooses the coach](#who-chooses-the-coach)).
 
 - **A lesson is a booking.** It goes through `POST /api/bookings` with

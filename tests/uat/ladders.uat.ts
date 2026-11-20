@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Actor } from "./harness";
-import { fitsScreen, freeSlot, scenario, url, dayAhead } from "./harness";
+import { fillContact, fitsScreen, freeSlot, scenario, url, dayAhead } from "./harness";
 import { confirmedCode } from "./families";
 import { addChild, apiOwner, apiStaff, canReadEmails, emailed, openTab, people, site, staffSignIn } from "./uatc-support";
 
@@ -117,8 +117,7 @@ describe("ladders", () => {
     await s.step(Siti, "opens the venue's booking page for the same court and hour: it is free, nothing is held for the challenge", async () => {
       const page = Siti.page;
       await page.goto(`${url}/venue/${slot.venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await page.getByLabel("Name").fill("Siti Tester");
-      await page.getByLabel("Phone").fill(Siti.phone);
+      await fillContact(page, { name: "Siti Tester", phone: Siti.phone });
       await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
       const free = await (await fetch(`${url}/api/availability?venueId=${slot.venueId}&date=${slot.date}&sport=badminton`)).json();
       const court = (free.availability as { court: { id: number }; starts: { minute: number }[] }[]).find((a) => a.court.id === slot.courtId)!;
@@ -132,8 +131,7 @@ describe("ladders", () => {
     const code = await s.step(Tan, "books that court on the ordinary booking page, as anybody does, and adds the booking's code to the challenge", async () => {
       const page = Tan.page;
       await page.goto(`${url}/venue/${slot.venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await page.getByLabel("Name").fill("Tan Tester");
-      await page.getByLabel("Phone").fill(Tan.phone);
+      await fillContact(page, { name: "Tan Tester", phone: Tan.phone });
       await page.getByRole("button", { name: /^Book · RM/ }).click();
       const booked = await confirmedCode(page);
       await page.goto(`${url}/ladders/${ladderId}`);

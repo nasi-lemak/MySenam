@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { bookCourt, freeSlot, scenario, signUp, url, weekdayDate, type Actor } from "./harness";
+import { bookCourt, fillContact, freeSlot, scenario, signUp, url, weekdayDate, type Actor } from "./harness";
 
 /**
  * The links the app emails, followed as the person who receives them would:
@@ -83,9 +83,7 @@ describe.skipIf(!serverLog)("following the links the app emails", () => {
 
     const code = await s.step(customer, "books a court on the venue page, giving an email address for the code", async () => {
       await page.goto(`${url}/venue/${slot.venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await page.getByLabel("Name").fill("Customer Tester");
-      await page.getByLabel("Phone").fill(customer.phone);
-      await page.getByLabel("Email (for your code + calendar)").fill(customer.email);
+      await fillContact(page, { name: "Customer Tester", phone: customer.phone, email: customer.email });
       await page.getByRole("button", { name: /^Book · RM/ }).click();
       await page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       return (await page.getByText(/MS-[A-Z0-9]{4,}/).first().textContent())!.match(/MS-[A-Z0-9]{4,}/)![0];

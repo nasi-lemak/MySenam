@@ -9,6 +9,7 @@ import WaiverTick from "@/components/WaiverTick";
 import { useCallback, useEffect, useState } from "react";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
+import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import PayOnline from "@/components/PayOnline";
 import Dialog from "@/components/Dialog";
@@ -288,6 +289,8 @@ function EnrolModal({
   // The venue's waiver, where it has one (lib/waivers.ts).
   const [agreeWaiver, setAgreeWaiver] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(null);
+  // Whether the account gives a name and a phone, to enrol as (components/BookingAs.tsx); null while asked.
+  const [known, setKnown] = useState<boolean | null>(null);
   const [picked, setPicked] = useState<Picked>({});
   const [offered, setOffered] = useState<OfferedAddon[]>([]);
   const [extrasNote, setExtrasNote] = useState<string | null>(null);
@@ -313,6 +316,7 @@ function EnrolModal({
       .then((res) => readJson(res))
       .then((data) => {
         if (!data.user) {
+          setKnown(false);
           const guest = rememberedGuest();
           if (guest) {
             setName((v) => v || guest.name);
@@ -326,8 +330,9 @@ function EnrolModal({
         setName((v) => v || data.user.name);
         setPhone((v) => v || data.user.phone);
         setEmail((v) => v || data.user.email);
+        setKnown(accountGives(data.user));
       })
-      .catch(() => {});
+      .catch(() => setKnown(false));
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -506,18 +511,20 @@ function EnrolModal({
                   {t("guest.notYou", { name: remembered })}
                 </button>
               )}
-              <label className="block text-sm font-medium text-slate-700">
-                {t("form.name")}
-                <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                {t("form.phone")}
-                <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                {t("form.emailOptional")}
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-              </label>
+              <BookingAs t={t} known={known} name={name} phone={phone} email={email} className="space-y-3">
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("form.name")}
+                  <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("form.phone")}
+                  <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("form.emailOptional")}
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+                </label>
+              </BookingAs>
               <WhoTakesPart
                 t={t}
                 people={people}
