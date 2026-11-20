@@ -101,12 +101,16 @@ describe("court search in the address", () => {
       near: { lat: 3.1, lng: 101.6, km: 25, where: "Bangsar" },
       has: ["floodlit"],
       sort: "nearest",
+      people: 3,
+      way: "times",
     });
     const q = Object.fromEntries(new URLSearchParams(query));
     // Near somewhere is where: an area beside it is not written.
-    expect(q).toEqual({ sport: "padel", date: DAY, from: "6", to: "11", minutes: "90", near: "3.10000,101.60000", km: "25", where: "Bangsar", has: "floodlit", sort: "nearest" });
-    expect(readSearchExtras(q)).toEqual({ minutes: 90, has: ["floodlit"], sort: "nearest" });
-    expect(readSearchExtras({ minutes: "7", sort: "random", has: "<script>", area: "  " })).toEqual({});
+    expect(q).toEqual({ sport: "padel", date: DAY, from: "6", to: "11", minutes: "90", near: "3.10000,101.60000", km: "25", where: "Bangsar", has: "floodlit", sort: "nearest", people: "3", way: "times" });
+    expect(readSearchExtras(q)).toEqual({ minutes: 90, has: ["floodlit"], sort: "nearest", people: 3, way: "times" });
+    expect(readSearchExtras({ minutes: "7", sort: "random", has: "<script>", area: "  ", people: "40", way: "fly" })).toEqual({});
+    // One person, or no way chosen, writes nothing.
+    expect(new URLSearchParams(searchQuery({ sport: "gym", date: DAY, fromHour: 6, toHour: 11, minutes: 60, area: "", near: null, has: [], sort: "soonest", people: 1, way: null })).has("people")).toBe(false);
     expect(widerKm(10)).toBe(25);
     expect(widerKm(50)).toBeNull();
   });

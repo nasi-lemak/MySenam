@@ -20,6 +20,7 @@ import MyReceipts from "@/components/MyReceipts";
 import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
+import { YourUsual } from "@/components/YourUsual";
 import { MyVenues } from "@/components/MyVenues";
 import { GuestInvites } from "@/components/GuestInvites";
 import ManagedPeople from "@/components/ManagedPeople";
@@ -155,13 +156,6 @@ export default function AccountPage() {
   const today = todayISO();
   const upcoming = (bookings ?? []).filter((b) => b.status === "confirmed" && b.date >= today);
   const past = (bookings ?? []).filter((b) => b.status !== "confirmed" || b.date < today);
-  // What they usually play: the latest few distinct court-and-time pairs they
-  // turned up for, newest first.
-  const regulars = past
-    .filter((b) => b.status === "confirmed" && b.classId === null)
-    .sort((a, b) => (a.date < b.date ? 1 : -1))
-    .filter((b, i, all) => all.findIndex((x) => x.courtId === b.courtId && x.startHour === b.startHour && x.endHour === b.endHour) === i)
-    .slice(0, 3);
   // A notice for a booking still listed is shown on its card; one for a booking gone from the list (cancelled), above the list.
   const noticeOnCard = notice?.bookingId != null && upcoming.some((b) => b.id === notice.bookingId) ? notice.bookingId : null;
 
@@ -267,26 +261,8 @@ export default function AccountPage() {
         )}
       </section>
 
-      {regulars.length > 0 && (
-        <section>
-          <h2 className="text-lg font-bold">{t("again.title")}</h2>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-            {regulars.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                <div className="min-w-0 text-sm">
-                  <p className="truncate font-semibold">
-                    <ActivityGlyph sport={b.sport} /> {b.venueName}
-                  </p>
-                  <p className="truncate text-slate-600">
-                    {b.courtName} · {formatHour(b.startHour, t.locale)}–{formatHour(b.endHour, t.locale)}
-                  </p>
-                </div>
-                <BookAgain code={b.code} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* Where they usually play, with the next free times near their usual one (components/YourUsual.tsx). */}
+      <YourUsual />
 
       <ChangePassword endpoint="/api/my/password" />
 

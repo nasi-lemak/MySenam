@@ -8,6 +8,7 @@ import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-
 import CheckInQr from "@/components/CheckInQr";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
+import { YourUsual } from "@/components/YourUsual";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
 import { WithdrawPeople } from "@/components/WithdrawPeople";
@@ -269,6 +270,8 @@ export default function MyBookingPage() {
         </button>
       )}
       {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
+      {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
+      {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn === false && (
         <p className="text-sm text-slate-600" data-testid="my-bookings-sign-in">

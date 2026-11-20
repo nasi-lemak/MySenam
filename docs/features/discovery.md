@@ -12,7 +12,8 @@ me*, then *Show free courts*. That opens the search with all of it filled in
 — `/search?sport=badminton&date=…&from=17&to=23&near=…` — so a search can be
 shared or bookmarked too. Every choice on the search page is kept in its
 address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and
-`where` or `area`, then `has` and `sort`; `src/app/search/search-address.ts`),
+`where` or `area`, then `has` and `sort`, then `people` and `way`;
+`src/app/search/search-address.ts`),
 so Back from a venue, a refresh or a shared link keeps the search; a value it
 does not understand is ignored. With nothing free, the search offers one tap
 on: *Next day* (within how far ahead venues take bookings), *Any time* (when
@@ -74,6 +75,44 @@ an account, the name, phone and email are kept in that browser only
 Aisyah? Clear* forgets them. Nothing is sent anywhere for this, nothing is
 kept on the server beyond the booking itself, and a browser that refuses
 storage (private windows, blocked site data) just asks again.
+
+### Walk in or a time, and how many
+
+The search asks what the resources found are like, never which activity it
+is ([ADR 0086](../architecture/decisions/0086-search-follows-how-an-activity-is-sold.md)).
+
+**Walking in.** Where a venue found lets people in with no set time on the
+day searched ([entry with no set time](venue-operations.md#entry-with-no-set-time)),
+the form offers *Walk in* or *Book a time*. It opens on *Walk in* for an
+activity the catalogue marks as usually sold that way (climbing, bouldering,
+a gym), and on *Book a time* for any other; the choice is the customer's,
+kept in the address as `way=walkIn` or `way=times`, and asked afresh when
+the activity changes. Walking in asks no time of day and no length. Each
+venue shows once, whatever number of its resources let people in: its hours
+that day (the earliest opening and latest closing of them), the lowest
+walk-in price at the desk (*Free entry* at nothing), or *Entry with a
+membership or pass* where none is sold; on the venue's own today, while it is
+open, how full it is now as a level (*Quiet*, *Filling up*, *Busy*, *Full*,
+the roomiest of them), never who is there; and *How to get in*, to the
+venue's *No booking needed* section with what lets somebody in. Search sells
+nothing here: the membership, pass, day pass or desk does. A venue that
+lets nobody walk in is not listed, and with none found there is no choice:
+the times, as ever. Nearest first near somewhere, else by name
+(`searchShape` in `src/lib/store.ts`).
+
+**How many.** Where one booking of the activity counts people (places on a
+resource with them, players on a court priced per player), the form asks
+*People*, one tap down or up from 1 to 12, as many as one booking names. On a
+resource with places, a time is found only where that many places are left
+and one booking may take that many; the price shown is for all of them, said
+*for 3*. A court held whole is found as before, priced for the players where
+it is priced per player. *Book* opens the venue's form at that count
+(`places=` in its address), never past what one booking there may take. A
+signed-in account that chose who is taking part ([below](#who-is-taking-part))
+is counted by that choice, and the form does not ask. The count is kept in
+the address as `people`. Tests: `tests/search-shape.test.ts`,
+`tests/components/search-shape.test.tsx`,
+`tests/components/booking-form-places.test.tsx`.
 
 ### Who is taking part
 

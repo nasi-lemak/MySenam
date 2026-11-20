@@ -14,6 +14,9 @@ import { FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type Filte
 import { Highlights } from "@/components/VenueFacilities";
 import { coversFor } from "@/lib/photos";
 import { photoAt, srcSet } from "@/lib/photos-shared";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE } from "@/lib/auth";
+import { YourUsual } from "@/components/YourUsual";
 
 export const dynamic = "force-dynamic";
 
@@ -73,9 +76,12 @@ export default async function HomePage({
     return qs ? `/?${qs}` : "/";
   };
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
+  // Somebody signed in sees where they usually play first; nobody else is asked for it.
+  const signedIn = !!(await cookies()).get(SESSION_COOKIE)?.value;
 
   return (
     <div className="space-y-10">
+      {signedIn && <YourUsual />}
       {/* The sky field with court lines (ADR 0081): ink on it, never white; on a storefront, the venue's palest tint. */}
       <section className="rounded-2xl bg-field sm:bg-court-lines px-4 py-8 text-on-field sm:px-6 sm:py-10">
         <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">{storefront?.name ?? t("home.heroTitle")}</h1>

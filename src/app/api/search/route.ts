@@ -1,7 +1,7 @@
 import { catalogue, isActivity } from "@/lib/activities";
 import { findActivities } from "@/lib/activity-registry";
 import { NextRequest, NextResponse } from "next/server";
-import { countSearchCourts, listAreas, readNear, SEARCH_COURT_LIMIT, SEARCH_SORTS, searchAvailability, type SearchSort } from "@/lib/store";
+import { countSearchCourts, listAreas, readNear, SEARCH_COURT_LIMIT, SEARCH_SORTS, searchAvailability, searchShape, type SearchSort } from "@/lib/store";
 import { storefrontForRequest } from "@/lib/storefront";
 import { releaseExpiredHolds } from "@/lib/holds";
 import { readFacilityFilters } from "@/lib/facilities";
@@ -12,8 +12,12 @@ import { DAY_MINUTES, isMinute, parseClock } from "@/lib/interval";
 import { region } from "@/lib/region";
 import { getSessionUser } from "@/lib/auth";
 import { readTaking } from "@/lib/eligibility";
+import { MAX_NAMED } from "@/lib/participant-bookings";
 
 export const dynamic = "force-dynamic";
+
+/** The most people one search asks room for: as many as one booking may name. */
+const MAX_SEARCH_PEOPLE = MAX_NAMED;
 
 /** A time of day from the query: HH:MM, or hours (18, 18.5). Null when it does not read. */
 function parseTime(value: string | null, fallback: number): number | null {
@@ -66,6 +70,13 @@ export async function GET(req: NextRequest) {
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_COURT_HOURS * 60)
     return json({ error: `A booking is 1 minute to ${MAX_COURT_HOURS} hours long.` }, { status: 400 });
   const duration = minutes / 60;
+  // How many people (`people=3`): on a resource with places, a time with that many left, priced for them all.
+  const peopleParam = params.get("people");
+  const people = peopleParam === null || peopleParam === "" ? 1 : Number(peopleParam);
+  if (!Number.isInteger(people) || people < 1 || people > MAX_SEARCH_PEOPLE)
+    return json({ error: `people is a whole number from 1 to ${MAX_SEARCH_PEOPLE}.` }, { status: 400 });
+  // `walkIn=1`: only the places letting people in that day with no set time, and no times worked out.
+  const walkInOnly = params.get("walkIn") === "1";
 
   // On a storefront, only its venues.
   const venueIds = (await storefrontForRequest(req))?.venueIds;
@@ -80,13 +91,18 @@ export async function GET(req: NextRequest) {
   // country is too much to work out for one page of results — and a court
   // three states away is no use to whoever is asking. Ask where first.
   if (!area && (await countSearchCourts({ sport: sport as Sport, venueIds, near })) > SEARCH_COURT_LIMIT)
-    return json({ date, sport, duration, minutes, results: [], areas, needsArea: true });
+    return json({ date, sport, duration, minutes, results: [], walkIns: [], counted: false, areas, needsArea: true });
+
+  // Must have: `has=aircon,showers`.
+  const wanted = readFacilityFilters(params.get("has"));
+  // Whether it counts people, and where it lets people in with no set time that day (lib/store.ts `searchShape`).
+  const { counted, walkIns } = await searchShape({ sport: sport as Sport, date, area, venueIds, near, amenities: wanted.amenities, courtFilters: wanted.courts });
 
   // `sort=nearest` needs somewhere to be near; without it, soonest.
   const sortAsked = params.get("sort");
   const sort: SearchSort = SEARCH_SORTS.includes(sortAsked as SearchSort) && (sortAsked !== "nearest" || near) ? (sortAsked as SearchSort) : "soonest";
 
-  const results = await searchAvailability({
+  const results = walkInOnly ? [] : await searchAvailability({
     sort,
     // By venue, each venue's times come together: room for more than the first few.
     limit: sort === "soonest" ? undefined : 200,
@@ -98,15 +114,13 @@ export async function GET(req: NextRequest) {
     area,
     venueIds,
     near,
-    // Must have: `has=aircon,showers`.
-    ...(() => {
-      const wanted = readFacilityFilters(params.get("has"));
-      return { amenities: wanted.amenities, courtFilters: wanted.courts };
-    })(),
+    amenities: wanted.amenities,
+    courtFilters: wanted.courts,
     ...(taking ? { taking } : {}),
+    ...(people > 1 ? { places: people } : {}),
   });
 
   // A thumbnail for each venue found that has one.
-  const covers = Object.fromEntries(await coversFor([...new Set(results.map((r) => r.venue.id))]));
-  return json({ date, sport, duration, minutes, sort, results, areas, covers, needsArea: false });
+  const covers = Object.fromEntries(await coversFor([...new Set([...results.map((r) => r.venue.id), ...walkIns.map((w) => w.venue.id)])]));
+  return json({ date, sport, duration, minutes, people, sort, results, walkIns, counted, areas, covers, needsArea: false });
 }

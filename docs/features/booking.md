@@ -1984,13 +1984,36 @@ counter and through the venue's API key alike
 
 ## Booking again
 
-Past bookings on `/account` have *Book again*, and the account page opens with
-*Play again*: the last few courts and times a customer actually played. One tap
-opens the venue page with the same court and hours picked on the **next day
-they are free** — the same weekday first, since most regulars play the same
-night each week — else another court of the same sport. It is a link, not a
-booking: the customer still sees the price and taps *Book*. `/my-booking` has
-the same button for a booking looked up by code and phone.
+Past bookings on `/account` have *Book again*: one tap opens the venue page
+with the same court and hours picked on the **next day they are free** — the
+same weekday first, since most regulars play the same night each week — else
+another court of the same sport. It is a link, not a booking: the customer
+still sees the price and taps *Book*. `/my-booking` has the same button for a
+booking looked up by code and phone.
+
+### Your usual
+
+A signed-in customer who has played sees **Your usual** first: at the top of
+the home page, of *My Booking* and of the account page
+(`src/components/YourUsual.tsx`). It is worked out from the account's own
+bookings of the last six months each time it is shown, never stored or
+learned (`src/lib/usual.ts`, `GET /api/my/usual`): bookings not cancelled,
+classes and lessons apart, at venues open to customers (on a storefront only
+its own), grouped by venue and activity, the three played most (the latest
+first on a tie). For each: the start and length booked most, and the weekdays
+booked at least twice (*Usually Tue, Thu, around 8:00 PM · 1 h*; without such
+days, *Usually around 8:00 PM*). Under it, up to three next free times near
+the usual one over the next two weeks: on the usual days where it has them,
+else any day; any of the venue's courts for the activity; the usual length;
+on each day the start nearest the usual one within an hour either side, as
+search finds them (the court's rules, buffers and notice). Each is one tap to
+the venue's booking form with that court and time picked; the customer still
+sees the price and taps *Book*. Where nothing is free near it, it says so,
+and *Other times here* opens the venue's page on the activity. Signed out, or
+with nothing played yet, nothing is shown; the home page asks for it only when
+a session cookie is there. The answer is the account's alone, sent
+`Cache-Control: private, no-store`. Tests: `tests/usual.test.ts`,
+`tests/components/your-usual.test.tsx`.
 
 ## On the venue page
 

@@ -53,7 +53,7 @@ interface Props {
   sports: Sport[];
   dates: string[];
   /** A booking to pre-select, e.g. when arriving from a search result: its start and length in minutes. */
-  initial?: { sport?: Sport; date?: string; courtId?: number; start?: number; minutes?: number; heading?: string };
+  initial?: { sport?: Sport; date?: string; courtId?: number; start?: number; minutes?: number; heading?: string; places?: number };
   /** The venue's number (and WhatsApp), shown with a refusal that may send them to call it (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
   /** The venue's weekend days (its peak rules), marked on the date strip; Saturday and Sunday unless it keeps others. */
@@ -829,6 +829,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           onClose={() => setSelection(null)}
           court={selectedCourt}
           date={date}
+          startPlaces={initial?.places}
           selection={selection}
           starts={picked.starts}
           policy={picked.policy}
@@ -885,6 +886,7 @@ function BookingForm({
   onClose,
   court,
   date,
+  startPlaces,
   selection,
   starts,
   policy,
@@ -912,6 +914,8 @@ function BookingForm({
   onClose: () => void;
   court: Court;
   date: string;
+  /** How many people a search asked room for (`places` in the address): where the form counts places or players, it starts there. */
+  startPlaces?: number;
   selection: Selection;
   /** Where a booking may start on this court, and the longest from each. */
   starts: StartOption[];
@@ -968,9 +972,10 @@ function BookingForm({
   // How many: players on a court priced per player, or places on a shared
   // facility (people on a gym floor, kayaks from a fleet); the price is for each.
   const shared = court.capacity > 1;
-  const [players, setPlayers] = useState(shared ? 1 : 2);
   const mostPlayers = placesPerBooking(court);
   const counted = mostPlayers > 1;
+  // From a search for several people (`places`), where this form counts them.
+  const [players, setPlayers] = useState(counted && startPlaces ? Math.min(startPlaces, mostPlayers) : shared ? 1 : 2);
   // Sold by the game: how many games (the form below offers those that fit).
   const games = gameRules(policy) ? (selection.games ?? 1) : undefined;
 
