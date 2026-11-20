@@ -46,6 +46,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
         {coach.bio && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{coach.bio}</p>}
         <CoachBooking
           venueId={id}
+          venueName={venue.name}
           coach={{ id: coach.id, name: coach.name, sports: coach.sports }}
           dates={Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i))}
           payOnline={await takesPaymentOnline(id)}

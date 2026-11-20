@@ -119,6 +119,8 @@ export interface EntryOptions {
   passes: { id: number; code: string; name: string; remaining: number; dayPass: boolean; usedToday: boolean; expiresOn: string }[];
   walkIn: number | null;
   alreadyIn: boolean;
+  /** Whether this person must still agree to the venue's waiver as it stands: false where there is none or they have (ADR 0085). */
+  waiverNeeded: boolean;
 }
 
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString());
@@ -329,6 +331,7 @@ export async function entryOptions(resource: EntryResource, person: EntryPerson,
     passes: await admittingPasses(court, person, channel, date),
     walkIn: channel === "desk" ? resource.price : null,
     alreadyIn: await alreadyIn(court.id, person, new Date().toISOString()),
+    waiverNeeded: !(person.participantId !== null ? await waiverSignedFor(court.venueId, person.participantId) : await waiverSigned(court.venueId, person.phone)),
   };
 }
 

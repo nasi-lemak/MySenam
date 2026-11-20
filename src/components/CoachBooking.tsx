@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import PayOnline from "@/components/PayOnline";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
+import WaiverTick from "@/components/WaiverTick";
+import { accountDetour } from "@/lib/phone-detour";
 import { sportLabel, translateError } from "@/lib/i18n";
 import { localTimeOf, money } from "@/lib/region";
 import { formatMinute } from "@/lib/interval";
@@ -21,12 +23,15 @@ import { MAX_RECUR_WEEKS, type Booking, type PublicPolicy, type Sport, type Star
  */
 export default function CoachBooking({
   venueId,
+  venueName,
   coach,
   dates,
   payOnline,
   timeZone,
 }: {
   venueId: number;
+  /** For the waiver's wording. */
+  venueName: string;
   coach: { id: number | null; name: string; sports: Sport[] };
   dates: string[];
   payOnline: boolean;
@@ -63,6 +68,8 @@ export default function CoachBooking({
   // what it holds here, whether to use it, and why it could not be, once booked.
   const [balance, setBalance] = useState<number | null>(null);
   const [payFromWallet, setPayFromWallet] = useState(false);
+  // The venue's waiver, which a lesson asks for as a court booking does (lib/waivers.ts; the server refuses without it).
+  const [agreeWaiver, setAgreeWaiver] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -118,9 +125,12 @@ export default function CoachBooking({
           weeks,
           skipConflicts: weeks > 1,
           ...(payFromWallet ? { payFromWallet: true } : {}),
+          agreeWaiver,
         }),
       });
       const data = await readJson(res);
+      // A number or the games played still to be said: off to say it, and back here.
+      if (!res.ok && accountDetour(data)) return;
       if (!res.ok) throw new Error(translateError(t, data) || t("pay.failed"));
       setWalletError(payFromWallet && data.walletError ? t("rg7.lesson.creditNotUsed") : null);
       setGiven(data.lessonCoach?.name ?? null);
@@ -274,6 +284,7 @@ export default function CoachBooking({
             </label>
           )}
           <BookingTermsNotice venueId={venueId} sport={sport} />
+          <WaiverTick venueId={venueId} venueName={venueName} checked={agreeWaiver} onChange={setAgreeWaiver} self={meToo || forIds.length === 0} people={forIds} />
           <p className="text-xs text-slate-500">{t("coach.terms")}</p>
           {error && <p className="text-sm font-medium text-red-700">{error}</p>}
           <button disabled={busy} className="w-full rounded-lg bg-accent py-2.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">

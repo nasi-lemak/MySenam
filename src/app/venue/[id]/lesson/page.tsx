@@ -54,6 +54,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
         )}
         <CoachBooking
           venueId={id}
+          venueName={venue.name}
           coach={{ id: null, name: "", sports }}
           dates={Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i))}
           payOnline={await takesPaymentOnline(id)}

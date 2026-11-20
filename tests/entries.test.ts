@@ -339,8 +339,12 @@ describe("what every admission asks, as a booking does", () => {
     await updatePolicy({ court: room }, { entryMode: true, entryPrice: 0 });
     await setWaiver(v.venue.id, "Climbing is dangerous. You climb at your own risk.");
     const who = { name: "Wary Wei", phone: phone() };
+    const resource = (await entryResource(room))!;
+    // The check-in page shows the waiver's box only to somebody who has still to agree (ADR 0085).
+    expect((await entryOptions(resource, { participantId: null, ...who }, "self")).waiverNeeded).toBe(true);
     expect(await desk(room, who, { kind: "walk_in", via: "cash" })).toMatchObject({ ok: false, code: "WAIVER_NEEDED" });
     expect(await desk(room, who, { kind: "walk_in", via: "cash" }, { agreeWaiver: true })).toMatchObject({ ok: true });
+    expect((await entryOptions(resource, { participantId: null, ...who }, "self")).waiverNeeded).toBe(false);
     const signed = (await getDb().prepare("SELECT COUNT(*)::int AS n FROM waiver_signatures WHERE phone_key = phone_key(?)").get(who.phone)) as { n: number };
     expect(signed.n).toBe(1);
   });

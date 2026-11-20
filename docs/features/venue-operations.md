@@ -1067,15 +1067,21 @@ account, by the number on the account and the one they proved.
 
 A climbing wall, a gym floor, kayaks on a lake, or any court that wants one:
 *Venues & staff → Waiver* holds the venue's words (`src/lib/waivers.ts`). With
-a waiver in force, the booking form and the class enrolment form show *I have
-read and agree to the venue's waiver*, with the waiver a click away at
-`/venue/{id}/waiver`, and a booking or enrolment is refused until it is ticked.
+a waiver in force, the booking form, the lesson form and the class enrolment
+form show *I have read and agree to the venue's waiver*, with the waiver a click
+away at `/venue/{id}/waiver`, and a booking, lesson or enrolment is refused
+until it is ticked: a lesson is taken on the venue's court, so it asks as a
+court does ([ADR 0085](../architecture/decisions/0085-a-waiver-is-asked-once-and-of-lessons-too.md)).
 What is kept is the agreement: which version, by which number (however it is
 typed), in whose name, on which booking, and when. A number is asked once,
 until the venue changes the words: new words are a new version that everybody
 agrees to afresh, and the editor says how many have agreed to the one in
-force. The box is shown to everyone, since whether a number has agreed is not
-something to tell a stranger.
+force. The box is not shown to somebody who has agreed already: the venue
+tells a signed-in account with a proved number that it, and each person it
+manages who takes part, has agreed to the words in force, and tells nobody else,
+since whether a number has agreed is not something to tell a stranger. Signed
+out, or with a number not yet proved, the box is shown each time. Self check-in
+shows its box only to somebody who has still to agree.
 
 The day's bookings flag anybody who has not agreed (a walk-in booked at the
 desk, say) with *No waiver yet: signed on paper?*, which records a paper

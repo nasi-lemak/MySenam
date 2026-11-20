@@ -155,6 +155,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0082 The classes page offers only choices that lead to a class, and the navigation offers it only while there is one](architecture/decisions/0082-the-classes-page-offers-only-choices-that-lead-to-a-class.md)
 [0083 One date strip on every page that offers days, with each day's count where it is known](architecture/decisions/0083-one-date-strip-with-each-days-count.md)
 [0084 Sport pictures are shown in the colours of the real thing, beside the drawing, never in it](architecture/decisions/0084-sport-pictures-in-their-own-colours.md)
+[0085 A venue's waiver is asked once of each person, and of lessons as of courts and classes](architecture/decisions/0085-a-waiver-is-asked-once-and-of-lessons-too.md)
 
 ## Integrations
 

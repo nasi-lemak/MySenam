@@ -34,7 +34,7 @@ function stub(opts: { user: boolean; balance: number; paid: boolean; walletError
 }
 afterEach(() => vi.unstubAllGlobals());
 
-const form = () => <CoachBooking venueId={3} coach={{ id: 7, name: "Ben Tan", sports: ["tennis"] }} dates={["2026-11-02"]} payOnline={false} timeZone="Asia/Kuala_Lumpur" />;
+const form = () => <CoachBooking venueId={3} venueName="Court House" coach={{ id: 7, name: "Ben Tan", sports: ["tennis"] }} dates={["2026-11-02"]} payOnline={false} timeZone="Asia/Kuala_Lumpur" />;
 
 async function chooseTime() {
   await act(async () => {});

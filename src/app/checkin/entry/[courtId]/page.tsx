@@ -101,10 +101,13 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
               <p className="mt-4 text-sm text-slate-700">{t("nbk.ci.none")}</p>
             ) : (
               <div className="mt-4 space-y-2">
-                <label className="flex items-center gap-2 text-xs text-slate-600">
-                  <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)} />
-                  {t("nbk.ci.waiver")}
-                </label>
+                {/* Only where the venue has a waiver this person has not agreed to as it stands. */}
+                {mine?.waiverNeeded && (
+                  <label className="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)} />
+                    {t("nbk.ci.waiver")}
+                  </label>
+                )}
                 {mine?.membership && (
                   <button type="button" disabled={busy} onClick={() => void checkIn({ by: "membership" })} className={button}>
                     {t("nbk.ci.use")}: {t("nbk.ci.membership", { code: mine.membership.code, plan: mine.membership.plan })}
