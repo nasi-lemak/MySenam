@@ -39,7 +39,10 @@ account has the address or the account has no password, so a wrong address
 takes about as long as a wrong password
 ([no account enumeration](security.md#no-account-enumeration)).
 A booking needs no account; a weekly series, stored credit, passes bought
-online and the personal-data export do.
+online and the personal-data export do. A customer account keeps
+the language it last chose (`users.locale`); signing in (password, Google,
+finishing a sign-up or a password reset) puts that language on the device, so
+the account's choice wins over whatever the browser had (`src/lib/saved-language.ts`).
 
 **Coaches reviewing approval applications** do so signed in to their own
 customer account, which a manager links to the coach record by the account's

@@ -2049,7 +2049,11 @@ The account page lists the account's own bookings and, once the account has
 proved its email address (made by the emailed sign-up link, given a password
 by a reset link, or signed in with Google with an address Google verified:
 `users.email_confirmed_at`), the bookings made without an account under that
-address (`ACCOUNT_BOOKING` in `src/lib/store.ts`; index in migration 0245).
+address (`ACCOUNT_BOOKING` in `src/lib/store.ts`; index in migration 0245). Upcoming bookings
+come first on the page, before credit, passes and memberships, and what happens
+to one (cancelled, moved) is said on its own card. A claimed waiting-list offer
+can be shared, added to a calendar and, where the venue's address is known,
+found on a map.
 That is where every message about them already went. An address only typed
 in, never proved, shows nothing; a phone number never does. Nothing moves:
 the booking keeps no account, so the venue's records, limits and any

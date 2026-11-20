@@ -157,7 +157,14 @@ running booking software and running a payments business.
   waiting-list claim and on the payment return page after a failed attempt,
   and the confirmation message says the booking can be paid online. Where no
   phone is to hand (a claim, an enrolment, the return page) the button pays by
-  the booking's signed link ([links that open a booking](booking.md#links-that-open-a-booking)). A weekly series is paid in one bill; weeks already settled are left
+  the booking's signed link ([links that open a booking](booking.md#links-that-open-a-booking)).
+  **Back from paying**, the return page shows a paid booking's venue, court,
+  date and time with *Share*, a calendar entry (a file or Google Calendar) and
+  *Directions* (the venue's pin, else its address); an outcome not yet known
+  offers *Check again*; a booking let go unpaid offers *Book again* (the same
+  court and time while that is still ahead); an unpaid gift voucher links to the
+  venue's gift page; and an entry fee, a league fee or a share of a game goes
+  back to that tournament, league or game (`tests/payment-return-friction.test.tsx`). A weekly series is paid in one bill; weeks already settled are left
   out. Pressing the button twice sends the customer to the same bill.
 - **Marked paid** only when Billplz says so, in a callback or the customer's
   redirect back, only after its signature checks out under that venue's

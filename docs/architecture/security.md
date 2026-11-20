@@ -76,8 +76,11 @@ these:
 ## Where sign-in sends you next
 
 A page that goes on somewhere it was handed (`?next=` on sign-in, Google
-sign-in, the phone and about pages, and the page a sign-up link opens, from
-the browser's own storage) goes only to a page on this site, by one check,
+sign-in, the phone and about pages, the header's *Sign in*, which hands on the
+page it was pressed on, the password reset, whose request and emailed link
+carry it (`password_reset_requests.next`, migration 0351, kept as long as the
+request), and the page a sign-up link opens, from the browser's own storage)
+goes only to a page on this site, by one check, checked again at each step,
 `safePath` (`src/lib/safe-path.ts`; `safeNext` in `src/lib/oauth.ts` is the
 same). It refuses, for the account page instead: anything not starting with
 one `/`; a backslash anywhere (`/\elsewhere` is `//elsewhere` to a browser);
