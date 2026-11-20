@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     city: body.city,
     postcode: body.postcode,
     stateCode: body.stateCode,
-  });
+  }, (await getSessionUser(req))?.id ?? null);
   if (!made.ok) {
     const code = "code" in made ? made.code : undefined;
     return NextResponse.json(

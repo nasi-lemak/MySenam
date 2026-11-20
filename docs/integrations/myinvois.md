@@ -84,6 +84,12 @@ How MySenam reaches MyInvois (`src/lib/myinvois/client.ts`):
   LHDN refused it or found it invalid (or it was cancelled), and nothing was
   sent in its place, the receipt offers the form again while the month is
   open, so a customer whose details were wrong can give the right ones.
+  The form starts with the signed-in account's name, email and phone (signed
+  out, the receipt's customer name), and offers *Use my last details*: the
+  buyer details this account itself gave, signed in, for its newest e-invoice
+  LHDN did not refuse (`requested_by`, migration 0350). Never what somebody
+  else typed, even from this account's own receipt's link, and nothing once
+  the retention sweep has cleared it (`GET /api/receipts/einvoice`).
 - **A single sale over RM10,000** is not consolidated: at month end it gets
   its own e-invoice (`EI-<receipt number>`), made out to the general public
   unless the customer already asked for one in their name, and is left out

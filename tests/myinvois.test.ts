@@ -347,21 +347,27 @@ describe("the details last given, offered again", () => {
     const aisyah = await signedIn("Aisyah");
     const bala = await signedIn("Bala");
     const first = await bookedBy(aisyah.user.id);
-    expect(await requestEInvoice(first.code, receiptToken(first.code), BUYER)).toMatchObject({ ok: true });
+    expect(await requestEInvoice(first.code, receiptToken(first.code), BUYER, aisyah.user.id)).toMatchObject({ ok: true });
     // Somebody else's receipt, e-invoiced in other details: never offered to Aisyah.
     const balas = await bookedBy(bala.user.id);
-    expect(await requestEInvoice(balas.code, receiptToken(balas.code), { ...BUYER, name: "Bala Trading", tin: "C9999999990" })).toMatchObject({ ok: true });
+    expect(await requestEInvoice(balas.code, receiptToken(balas.code), { ...BUYER, name: "Bala Trading", tin: "C9999999990" }, bala.user.id)).toMatchObject({ ok: true });
+    // Details a friend typed from Aisyah's receipt link, signed in as himself, are his, never offered to her.
+    const shared = await bookedBy(aisyah.user.id);
+    expect(await requestEInvoice(shared.code, receiptToken(shared.code), { ...BUYER, name: "Friend Sdn Bhd", idNumber: "990101015555" }, bala.user.id)).toMatchObject({ ok: true });
 
     const next = await bookedBy(aisyah.user.id);
     const mine = await start(next.code, aisyah.cookie);
     expect(mine.status).toBe(200);
     expect(mine.body.contact).toEqual({ name: "Aisyah", email: "aisyah@einv.test", phone: aisyah.user.phone });
     expect(mine.body.last).toEqual({ ...BUYER, sst: "" });
+    // Never what a friend typed from her receipt's link.
+    expect(JSON.stringify(mine.body)).not.toContain("Friend Sdn Bhd");
 
     // Bala, holding Aisyah's receipt link, sees his own name and none of her details; his own last details are his.
     const his = await start(next.code, bala.cookie);
     expect(his.body.contact.name).toBe("Bala");
-    expect(his.body.last).toMatchObject({ name: "Bala Trading", tin: "C9999999990" });
+    // His own newest: what he typed, even on her receipt.
+    expect(his.body.last).toMatchObject({ name: "Friend Sdn Bhd", idNumber: "990101015555" });
     expect(JSON.stringify(his.body)).not.toContain(BUYER.name);
 
     // Signed out: the receipt's own customer name only, nothing given before.

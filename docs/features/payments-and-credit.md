@@ -1170,7 +1170,9 @@ once, and for a year.
   receipt and a link to a printable voucher.
 - **Online**, from *🎁 Give a gift voucher* on the venue page (`/venue/:id/gift`),
   where the venue takes payment online and online top-ups are allowed. No
-  account is needed, only an email. The voucher is *pending* until the payment
+  account is needed, only an email; the buyer's name, email and phone start
+  as the signed-in account's, or this device's last guest booking's, and stay
+  editable. The voucher is *pending* until the payment
   settles, so nobody can use it before then. It then becomes good, gets a
   receipt, and is emailed once to the buyer with its printable link. A payment
   whose voucher has gone is owed back.
@@ -1194,7 +1196,8 @@ WhatsApp*.
 
 - **Each friend** opens the link (`/split/<token>`), sees the venue, court,
   time, the booker's first name and their share, and pays it with their name
-  and number on the venue's own payment page (purpose `split`). It counts
+  and number (filled in from their account, or this device's last guest
+  booking, where known) on the venue's own payment page (purpose `split`). It counts
   towards the booking (`bookings.shares_paid`), as an open game's shares do,
   and each share has its own receipt. The page says how many shares are paid
   and stops taking payment once all are, or once the booking is paid,

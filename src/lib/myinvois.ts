@@ -887,22 +887,20 @@ export interface BuyerInput {
 export type RequestResult = { ok: true; einvoice: EInvoice } | Refusal | { ok: false; error: string };
 
 /**
- * The buyer details last given for an e-invoice of this account's own, to
- * offer again on its next receipt: the newest one LHDN did not refuse, asked
- * for from a receipt that is the account's (a document it was issued to, or a
- * booking it made). Never one asked for from anybody else's receipt, and
- * nothing once the retention sweep has cleared the details.
+ * The buyer details this account last gave for an e-invoice, to offer again
+ * on its next receipt: the newest one LHDN did not refuse that it asked for
+ * itself, signed in (`requested_by`). Never details somebody else typed, even
+ * from this account's own receipt's link, and nothing once the retention sweep
+ * has cleared them.
  */
 export async function lastBuyerFor(userId: number): Promise<Party | null> {
   const row = (await getDb()
     .prepare(
       `SELECT e.buyer FROM e_invoices e
-        WHERE e.kind = 'individual' AND e.buyer IS NOT NULL AND e.status NOT IN ${REFUSED}
-          AND (EXISTS (SELECT 1 FROM receipts r WHERE r.user_id = ? AND ('R' || r.id) = e.receipt_ref)
-            OR EXISTS (SELECT 1 FROM bookings b WHERE b.user_id = ? AND UPPER(b.code) = UPPER(e.receipt_ref)))
+        WHERE e.kind = 'individual' AND e.buyer IS NOT NULL AND e.status NOT IN ${REFUSED} AND e.requested_by = ?
         ORDER BY e.id DESC LIMIT 1`
     )
-    .get(userId, userId)) as { buyer: string } | undefined;
+    .get(userId)) as { buyer: string } | undefined;
   return row ? (JSON.parse(row.buyer) as Party) : null;
 }
 
@@ -910,7 +908,7 @@ export async function lastBuyerFor(userId: number): Promise<Party | null> {
  * A customer asking, from their receipt, for an e-invoice made out to them.
  * Only while its month has not gone to LHDN consolidated, and once.
  */
-export async function requestEInvoice(ref: string, receiptToken: string, input: BuyerInput): Promise<RequestResult> {
+export async function requestEInvoice(ref: string, receiptToken: string, input: BuyerInput, requestedBy: number | null = null): Promise<RequestResult> {
   const receipt = await receiptFor(ref, receiptToken);
   if (!receipt || receipt.kind !== "receipt") return refuse("EINVOICE_NO_RECEIPT");
   const venueId = await venueOfReceipt(ref);
@@ -925,10 +923,10 @@ export async function requestEInvoice(ref: string, receiptToken: string, input: 
   if (already) return refuse("EINVOICE_ALREADY");
   const row = (await db
     .prepare(
-      `INSERT INTO e_invoices (venue_id, kind, type_code, code_number, receipt_ref, receipt_number, buyer, total)
-       VALUES (?, 'individual', '01', ?, ?, ?, ?, ?) RETURNING id`
+      `INSERT INTO e_invoices (venue_id, kind, type_code, code_number, receipt_ref, receipt_number, buyer, total, requested_by)
+       VALUES (?, 'individual', '01', ?, ?, ?, ?, ?, ?) RETURNING id`
     )
-    .get(venueId, `EI-${receipt.number}-${Date.now().toString(36)}`, ref, receipt.number, JSON.stringify(buyer), receipt.total)) as { id: number };
+    .get(venueId, `EI-${receipt.number}-${Date.now().toString(36)}`, ref, receipt.number, JSON.stringify(buyer), receipt.total, requestedBy)) as { id: number };
   await submitOne(row.id).catch(() => undefined);
   return { ok: true, einvoice: await toEInvoice((await rowById(row.id))!) };
 }

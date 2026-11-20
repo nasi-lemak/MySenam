@@ -1107,7 +1107,8 @@ not a slot on the grid but a conversation, where the date may move, it may
 want every court, and the price is the venue's to quote. Every venue page ends
 with *Private hire and events*: name, phone, an email if they like, what it is
 for, the date if they know it, roughly how many people, and what they have in
-mind (`src/lib/enquiries.ts`).
+mind (`src/lib/enquiries.ts`). Name, phone and email start as the signed-in
+account's, or this device's last guest booking's, once the form is opened.
 
 It lands on the *Bookings* tab under *Private hire enquiries*, open ones first,
 with buttons to call, WhatsApp or email the person, and to mark it replied,

@@ -1245,7 +1245,9 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
 - **What a member declares.** A date of birth and woman or man, only so an
   event's age range and category can be checked; their word (a guardian's for a
   child), never verified, shown to nobody (the roster shows only whether it was
-  given). No identity document is asked for or kept.
+  given). No identity document is asked for or kept. A member's own row starts
+  with the gender their account declared (not a child's); the date of birth
+  starts empty, as the account keeps none.
 - **What people see.** Members see the team and its roster (first names for
   adults). Anybody else sees **only the name and sport, and only if the captain
   publishes it**; a team not published is not found for anybody who is not on
