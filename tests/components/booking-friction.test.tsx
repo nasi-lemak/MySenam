@@ -253,12 +253,16 @@ describe("the confirmation", () => {
 });
 
 describe("the waiting list", () => {
-  async function join() {
+  // Signed in, the dialog joins as the account (components/BookingAs.tsx); a guest types their details.
+  async function join(asAccount = false) {
     await board();
     await act(async () => cells()[2].click());
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Siti Test" } });
-    fireEvent.change(within(dialog).getByLabelText("Phone"), { target: { value: "0123456789" } });
+    if (asAccount) expect(within(dialog).getByTestId("booking-as").textContent).toContain("Siti");
+    else {
+      fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Siti Test" } });
+      fireEvent.change(within(dialog).getByLabelText("Phone"), { target: { value: "0123456789" } });
+    }
     await act(async () => void fireEvent.submit(dialog.querySelector("form")!));
     await settle(0);
     return screen.getByRole("dialog", { name: "You're on the waitlist" });
@@ -266,7 +270,7 @@ describe("the waiting list", () => {
 
   it("signed in, links to the account page where every list they are on is", async () => {
     user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
-    const joined = await join();
+    const joined = await join(true);
     expect(within(joined).getByRole("link", { name: "See your waiting lists" }).getAttribute("href")).toBe("/account#waitlist");
   });
 

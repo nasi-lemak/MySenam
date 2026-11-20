@@ -76,8 +76,11 @@ async function open() {
 }
 
 async function submit() {
-  await act(async () => void fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Mum" } }));
-  await act(async () => void fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: "0123456789" } }));
+  // Signed in, the form books as the account (components/BookingAs.tsx), whose name and phone are these.
+  if (!signedIn) {
+    await act(async () => void fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Mum" } }));
+    await act(async () => void fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: "0123456789" } }));
+  }
   await act(async () => void fireEvent.submit(screen.getByRole("button", { name: /^Book/ }).closest("form")!));
 }
 
@@ -121,7 +124,7 @@ describe("passes on the booking form", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Badrul" }), { target: { value: "PS-BADRUL" } });
     expect(screen.getByText("Each place is paid by its own pass.")).toBeTruthy();
     await submit();
-    expect(posts[0]).toMatchObject({ participantIds: [11, 12], customerTakesPart: false, payWithPasses: ["PS-AINA", "PS-BADRUL"] });
+    expect(posts[0]).toMatchObject({ name: "Mum", phone: "0123456789", participantIds: [11, 12], customerTakesPart: false, payWithPasses: ["PS-AINA", "PS-BADRUL"] });
     expect(posts[0].payWithPass).toBeUndefined();
 
     // Or one pass for the whole booking.

@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { dayAhead, gone, scenario, signInOwner, signUp, url } from "./harness";
+import { dayAhead, fillContact, gone, scenario, signInOwner, signUp, url } from "./harness";
 
 /**
  * A venue's first day on the marketplace, as its operator, the platform's
@@ -158,8 +158,7 @@ describe.skipIf(!marketplace)("a venue's set-up, from sign-up to its first booki
       await customer.page.goto(link.startsWith("http") ? link : `${url}${link}`);
       await customer.page.getByText(venueName).first().waitFor();
       await customer.page.goto(`${url}/venue/${venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await customer.page.getByLabel("Name").fill(`${customer.name} Tester`);
-      await customer.page.getByLabel("Phone").fill(customer.phone);
+      await fillContact(customer.page, { name: `${customer.name} Tester`, phone: customer.phone });
       await customer.page.getByRole("button", { name: /^Book · RM/ }).click();
       await customer.page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       return (await customer.page.getByText(/MS-[A-Z0-9]{4,}/).first().textContent())!.match(/MS-[A-Z0-9]{4,}/)![0];

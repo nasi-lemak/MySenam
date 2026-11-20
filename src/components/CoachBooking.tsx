@@ -8,6 +8,7 @@ import { useT } from "@/components/Language";
 import PayOnline from "@/components/PayOnline";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
 import WaiverTick from "@/components/WaiverTick";
+import BookingAs, { accountGives } from "@/components/BookingAs";
 import { accountDetour } from "@/lib/phone-detour";
 import { sportLabel, translateError } from "@/lib/i18n";
 import { localTimeOf, money } from "@/lib/region";
@@ -71,11 +72,14 @@ export default function CoachBooking({
   // The venue's waiver, which a lesson asks for as a court booking does (lib/waivers.ts; the server refuses without it).
   const [agreeWaiver, setAgreeWaiver] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
+  // Whether the account gives a name and a phone, to book as (components/BookingAs.tsx); null while asked.
+  const [known, setKnown] = useState<boolean | null>(null);
 
   useEffect(() => {
     void fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => readJson(r))
       .then((d: { user?: { name: string; phone: string; email: string } }) => {
+        setKnown(accountGives(d.user));
         if (d.user) {
           setWho({ name: d.user.name, phone: d.user.phone, email: d.user.email });
           setSignedIn(true);
@@ -86,7 +90,7 @@ export default function CoachBooking({
       .then((wallet: { balance?: number } | null) => {
         if (wallet && typeof wallet.balance === "number") setBalance(wallet.balance);
       })
-      .catch(() => undefined);
+      .catch(() => setKnown((k) => k ?? false));
   }, [venueId]);
 
   useEffect(() => {
@@ -249,9 +253,11 @@ export default function CoachBooking({
       )}
       {ready && (
         <>
-          <input aria-label={t("form.name")} placeholder={t("form.name")} required minLength={2} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} />
-          <input aria-label={t("form.phone")} placeholder={t("form.phone")} required type="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={input} />
-          <input aria-label={t("form.emailOptional")} placeholder={t("form.emailOptional")} type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
+          <BookingAs t={t} known={known} name={who.name} phone={who.phone} email={who.email} className="space-y-4">
+            <input aria-label={t("form.name")} placeholder={t("form.name")} required minLength={2} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} />
+            <input aria-label={t("form.phone")} placeholder={t("form.phone")} required type="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={input} />
+            <input aria-label={t("form.emailOptional")} placeholder={t("form.emailOptional")} type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
+          </BookingAs>
           {signedIn ? (
             <label className="block text-sm font-medium text-slate-700">
               {t("form.repeat")}

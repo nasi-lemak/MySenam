@@ -329,6 +329,32 @@ export async function openOnMyBooking(page: Page, code: string, phone: string): 
   await page.locator(".font-mono").filter({ hasText: code }).first().waitFor();
 }
 
+/**
+ * A customer form's name, phone and (optionally) email filled in. Signed in
+ * with an account that has a name and a phone, the booking, lesson, class and
+ * waiting-list forms show *Booking as …* instead of the fields
+ * (components/BookingAs.tsx), and only once the account has answered: so this
+ * waits for that answer, opens the fields with *Change details* where they are
+ * folded away, and fills them. Signed out it fills them straight away.
+ */
+export async function fillContact(
+  scope: Page | import("playwright-core").Locator,
+  c: { name: string; phone: string; email?: string; emailLabel?: string }
+): Promise<void> {
+  const name = scope.getByLabel("Name", { exact: true });
+  const change = scope.getByRole("button", { name: "Change details" });
+  await name.or(change).first().waitFor();
+  // Still asking who is signed in: the fields may yet fold away.
+  await gone(scope.locator('[data-contact="asking"]'));
+  if (await change.isVisible()) {
+    await change.click();
+    await name.waitFor();
+  }
+  await name.fill(c.name);
+  await scope.getByLabel("Phone", { exact: true }).fill(c.phone);
+  if (c.email !== undefined) await scope.getByLabel(c.emailLabel ?? "Email (for your code + calendar)").fill(c.email);
+}
+
 /** Waits until nothing matches (Playwright's own assertions are not Vitest's). */
 export async function gone(locator: import("playwright-core").Locator, timeout = 10_000): Promise<void> {
   const deadline = Date.now() + timeout;

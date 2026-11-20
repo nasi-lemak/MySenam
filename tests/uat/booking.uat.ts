@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import { OWNER } from "../e2e/server";
-import { bookCourt, dayAhead, freeSlot, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { bookCourt, dayAhead, fillContact, freeSlot, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 
 /**
  * Booking, as customers and staff meet it: booking from a venue's page and
@@ -10,8 +10,7 @@ import { bookCourt, dayAhead, freeSlot, scenario, signInOwner, signUp, url, type
 
 async function bookOnPage(a: Actor, venueId: number, courtId: number, date: string, hour: number) {
   await a.page.goto(`${url}/venue/${venueId}?date=${date}&sport=badminton&court=${courtId}&hour=${hour}&duration=1`);
-  await a.page.getByLabel("Name").fill(`${a.name} Tester`);
-  await a.page.getByLabel("Phone").fill(a.phone);
+  await fillContact(a.page, { name: `${a.name} Tester`, phone: a.phone });
   await a.page.getByRole("button", { name: /^Book · RM/ }).waitFor();
 }
 

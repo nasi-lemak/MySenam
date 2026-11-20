@@ -34,6 +34,7 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
 import { SplitCost } from "@/components/SplitCost";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
+import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import Dialog from "@/components/Dialog";
 import VenueContact from "@/components/VenueContact";
@@ -1094,6 +1095,8 @@ function BookingForm({
   // Known to be signed out (not merely not known yet): offered a sign-in, for their credit and passes.
   const [signedOut, setSignedOut] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(null);
+  // Whether the account gives a name and a phone, to book as (components/BookingAs.tsx); null while asked.
+  const [known, setKnown] = useState<boolean | null>(null);
   const [picked, setPicked] = useState<Picked>({});
   const [offered, setOffered] = useState<OfferedAddon[]>([]);
   const extras = pickedTotal(offered, picked);
@@ -1107,6 +1110,7 @@ function BookingForm({
       .then((data) => {
         if (!data.user) {
           setSignedOut(true);
+          setKnown(false);
           const guest = rememberedGuest();
           if (guest) {
             setName((v) => v || guest.name);
@@ -1120,6 +1124,7 @@ function BookingForm({
         setName((v) => v || data.user.name);
         setPhone((v) => v || data.user.phone);
         setEmail((v) => v || data.user.email);
+        setKnown(accountGives(data.user));
         fetch(`/api/my/accounts?venueId=${court.venueId}`, { cache: "no-store" })
           .then((res) => (res.ok ? readJson(res) : null))
           .then((data) => data && setAccounts(data.accounts))
@@ -1148,7 +1153,8 @@ function BookingForm({
           )
         );
       })
-      .catch(() => {});
+      // Not known after all: the fields, as for a guest.
+      .catch(() => setKnown((k) => k ?? false));
   }, [court.venueId, court.sport]);
 
   // A place for each person named, at least (a place is never shared by two people).
@@ -1364,37 +1370,40 @@ function BookingForm({
           onChange={onChange}
           games={byGame ? (gameChoices.length > 0 ? gameChoices : [selection.games ?? 1]) : undefined}
         />
-        <label className="flex flex-col text-xs font-medium text-slate-500">
-          {t("form.name")}
-          <input
-            required
-            minLength={2}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("auth.namePlaceholder")}
-            className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
-          {t("form.phone")}
-          <input
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder={t("auth.phonePlaceholder")}
-            className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
-          {t("form.emailOptional")}
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={t("auth.emailPlaceholder")}
-            className="mt-1 w-44 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
-          />
-        </label>
+        {/* Signed in, one line says who it books as; at the counter staff type the customer's own. */}
+        <BookingAs t={t} known={atCounter ? false : known} name={name} phone={phone} email={email}>
+          <label className="flex flex-col text-xs font-medium text-slate-500">
+            {t("form.name")}
+            <input
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("auth.namePlaceholder")}
+              className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col text-xs font-medium text-slate-500">
+            {t("form.phone")}
+            <input
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t("auth.phonePlaceholder")}
+              className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col text-xs font-medium text-slate-500">
+            {t("form.emailOptional")}
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t("auth.emailPlaceholder")}
+              className="mt-1 w-44 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+        </BookingAs>
         {more.length === 0 && (
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("form.repeat")}
@@ -2246,12 +2255,15 @@ function SlotWaitlistModal({
   const people = useManagedPeople(signedIn);
   const [forIds, setForIds] = useState<number[]>([]);
   const [meToo, setMeToo] = useState(true);
+  // Whether the account gives a name and a phone, to join as (components/BookingAs.tsx); null while asked.
+  const [known, setKnown] = useState<boolean | null>(null);
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => readJson(res))
       .then((data) => {
         if (!data.user) {
+          setKnown(false);
           const guest = rememberedGuest();
           if (guest) {
             setName((v) => v || guest.name);
@@ -2264,8 +2276,9 @@ function SlotWaitlistModal({
         setName((v) => v || data.user.name);
         setPhone((v) => v || data.user.phone);
         setEmail((v) => v || data.user.email);
+        setKnown(accountGives(data.user));
       })
-      .catch(() => {});
+      .catch(() => setKnown(false));
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -2349,18 +2362,20 @@ function SlotWaitlistModal({
               {t("queue.taken")}
             </p>
             <form onSubmit={submit} className="mt-4 space-y-3">
-              <label className="block text-sm font-medium text-slate-700">
-                {t("form.name")}
-                <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                {t("form.phone")}
-                <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                {t("form.emailOptional")}
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-              </label>
+              <BookingAs t={t} known={known} name={name} phone={phone} email={email} className="space-y-3">
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("form.name")}
+                  <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("form.phone")}
+                  <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("form.emailOptional")}
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+                </label>
+              </BookingAs>
               <WhoTakesPart
                 t={t}
                 people={people}

@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { bookCourt, dayAhead, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor, type Scenario } from "./harness";
+import { bookCourt, dayAhead, fillContact, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor, type Scenario } from "./harness";
 
 /**
  * Changing a booking's time, as customers and a venue's staff meet it: a
@@ -69,8 +69,7 @@ describe("changing a booking's time", () => {
 
     const code = await s.step(customer, "books the court at 10 AM on the venue's page", async () => {
       await customer.page.goto(`${url}/venue/${venue.venueId}?date=${date}&sport=pickleball&court=${venue.courtId}&hour=10&duration=1`);
-      await customer.page.getByLabel("Name").fill(`${customer.name} Tester`);
-      await customer.page.getByLabel("Phone").fill(customer.phone);
+      await fillContact(customer.page, { name: `${customer.name} Tester`, phone: customer.phone });
       await customer.page.getByRole("button", { name: /^Book · RM/ }).click();
       await customer.page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       return (await customer.page.getByText(/MS-[A-Z0-9]{4,}/).first().textContent())!.match(/MS-[A-Z0-9]{4,}/)![0];
@@ -130,8 +129,7 @@ describe("changing a booking's time", () => {
     const other = await signUp(await s.actor("Other"));
     await s.step(other, "meanwhile books 3 PM that day on the venue's page", async () => {
       await other.page.goto(`${url}/venue/${venue.venueId}?date=${date}&sport=pickleball&court=${venue.courtId}&hour=15&duration=1`);
-      await other.page.getByLabel("Name").fill(`${other.name} Tester`);
-      await other.page.getByLabel("Phone").fill(other.phone);
+      await fillContact(other.page, { name: `${other.name} Tester`, phone: other.phone });
       await other.page.getByRole("button", { name: /^Book · RM/ }).click();
       await other.page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
     });
