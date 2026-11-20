@@ -964,6 +964,40 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 20 November 2026, commit `3706e18` (waivers once per person, My Booking for signed-in accounts, customer friction fixes, dashboard tabs first, pricing decision recorded; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
+16.16 on a throwaway container on a loopback port), of commit `3706e18de200a7a3baae6c5e35df25290b9c09da`, tree clean, source digest
+`51d62372d63ea49d3246e271149b2b5d0cf6b654c08a0bad9e1a247a518c812b` (the same before and after the run). Started 13:37 UTC (21:37 Malaysian time), 11678 seconds;
+the disk was 61% used at the start. Report: `artifacts/verify/3706e18de200-1795181834662.json` (not committed). It verifies everything since `525d158`: the
+dashboard's tabs placed before panels that load after sign-in; the pricing decision of 20 November 2026 recorded; My Booking listing a signed-in account's
+bookings with no code to type; waivers asked once of each person, lessons included (ADR 0085); customer forms starting from what is known; search kept in
+the address and ways on from empty searches; e-invoice details reused only from the account's own; the venue page's booking order and sign-in back to the
+time chosen; the booking board's choice kept in the address; the waiver box saying who takes part; and the payment-return, account, sign-in and saved-language
+fixes, with additive migrations `0350_einvoice_requested_by.sql` and `0351_password_reset_next.sql`. **This is not CI** (no GitHub Actions job was started)
+**and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 190 of 190 passed |
+| Suite on PGlite | 7228 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7243 |
+| Suite on PostgreSQL 16 | 7244 passed, 0 failed, **0 skipped**, of 7244; the server committed 2570 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
+**Two failed runs came first**, each root-caused and fixed before the next:
+
+- `f433252` failed one test on both suites: the contrast test found the My Booking list's chevron in `text-slate-400`, too faint to read (now
+  `text-slate-500`). Seven acceptance scenarios failed because, signed in, My Booking now opens on the account's list with the find-by-code form folded
+  away; the scenarios now open a booking through `openOnMyBooking` in `tests/uat/harness.ts`, which picks it from the list.
+- `67f3759` passed both suites and failed one acceptance scenario, *Participants A*: a booking made at the counter is not the signed-in account's, so it is
+  not in the list. The helper now falls back to finding it by its code.
+
 #### 20 November 2026, commit `525d158` (live-site fixes, private-game codes, brand refresh, classes page, date strip, coloured pictures; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
