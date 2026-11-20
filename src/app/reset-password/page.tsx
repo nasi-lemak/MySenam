@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import { safePath } from "@/lib/safe-path";
 
 /**
  * Where the emailed link lands: choose a new password, and be signed in.
@@ -19,12 +20,15 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A customer's: where they were going when they asked (carried in the emailed link), only ever a page on this site.
+  const [next, setNext] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("kind") === "admin") setKind("admin");
     if (params.get("kind") === "invite") setKind("invite");
     setToken(params.get("token") ?? "");
+    setNext(safePath(params.get("next"), ""));
   }, []);
 
   async function save(e: React.FormEvent) {
@@ -48,7 +52,7 @@ export default function ResetPasswordPage() {
     }
   }
 
-  const home = kind === "user" ? "/account" : "/admin";
+  const home = kind === "user" ? next || "/account" : "/admin";
   const invite = kind === "invite";
   return (
     <div className="mx-auto max-w-sm space-y-6">
@@ -93,7 +97,10 @@ export default function ResetPasswordPage() {
               {invite ? (
                 t("r9a.page.expired")
               ) : (
-                <a href={`/forgot-password${kind === "admin" ? "?kind=admin" : ""}`} className="underline">
+                <a
+                  href={`/forgot-password${kind === "admin" ? "?kind=admin" : next ? `?next=${encodeURIComponent(next)}` : ""}`}
+                  className="underline"
+                >
                   {t("reset.forgot")}
                 </a>
               )}

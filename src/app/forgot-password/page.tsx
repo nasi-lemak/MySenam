@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import { safePath } from "@/lib/safe-path";
 
 /** Ask for a link to set a new password. `?kind=admin` is for venue staff. */
 export default function ForgotPasswordPage() {
@@ -13,9 +14,13 @@ export default function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Where a customer was going when they signed in: the emailed link carries it, and the reset ends there (lib/safe-path.ts).
+  const [next, setNext] = useState("");
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("kind") === "admin") setKind("admin");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("kind") === "admin") setKind("admin");
+    else setNext(safePath(params.get("next"), ""));
   }, []);
 
   async function send(e: React.FormEvent) {
@@ -26,7 +31,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch(kind === "admin" ? "/api/admin/auth/forgot" : "/api/auth/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(kind === "user" && next ? { email, next } : { email }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("auth.failed"));
@@ -72,7 +77,7 @@ export default function ForgotPasswordPage() {
           {error && <p className="text-sm text-red-600">{error}</p>}
         </form>
       )}
-      <a href={kind === "admin" ? "/admin" : "/login"} className="block text-center text-sm text-brand-700 underline">
+      <a href={kind === "admin" ? "/admin" : next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="block text-center text-sm text-brand-700 underline">
         {t("reset.back")}
       </a>
     </div>

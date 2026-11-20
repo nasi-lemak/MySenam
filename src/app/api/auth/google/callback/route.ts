@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { decodePending, finishGoogle, OAUTH_COOKIE } from "@/lib/oauth";
 import { sessionCookieOptions } from "@/lib/session-cookie";
+import { applySavedLanguage } from "@/lib/saved-language";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest) {
   if (result.ok) {
     const session = await createSession(result.userId);
     res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(req, session.expiresAt));
+    // The account's own language on this device too (lib/saved-language.ts).
+    await applySavedLanguage(res, result.userId);
   }
   return res;
 }

@@ -130,3 +130,11 @@ export function whatsappShareUrl(b: BookingShareInfo): string {
     `🎟️ Code: ${b.code}\n\nSee you there!`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+/** Directions to a venue in Google Maps: by its pin where it has one, else by its address; null with neither. */
+export function directionsUrl(venue: { lat?: number | null; lng?: number | null; address?: string | null }): string | null {
+  if (typeof venue.lat === "number" && typeof venue.lng === "number")
+    return `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
+  const address = venue.address?.trim();
+  return address ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}` : null;
+}

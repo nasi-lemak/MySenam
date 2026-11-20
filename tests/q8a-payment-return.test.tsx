@@ -45,6 +45,12 @@ let venueId: number;
 let courtId: number;
 const date = addDays(todayISO(), 3);
 const page = async (bill: string) => renderToStaticMarkup(await PaymentReturnPage({ searchParams: Promise.resolve({ bill }) }));
+/** The link marked with this test id: where it goes and what it says. */
+function linkWith(html: string, testId: string): { href: string; text: string } {
+  const tag = new RegExp(`<a([^>]*data-testid="${testId}"[^>]*)>([^<]*)<`).exec(html);
+  if (!tag) throw new Error(`no ${testId} link`);
+  return { href: /href="([^"]+)"/.exec(tag[1])![1].replace(/&amp;/g, "&"), text: tag[2] };
+}
 
 function fakeBillplz() {
   vi.stubGlobal(
@@ -121,6 +127,18 @@ describe("coming back from a payment not completed", () => {
     expect(html).toContain("the booking was let go because it was not paid in time");
     expect(html).not.toContain("Pay again");
     expect(html).not.toContain("pay at the counter");
+    // Not a dead end: Book again, on the same court and time of the same day, the venue's board saying whether it is still free.
+    const again = linkWith(html, "book-again");
+    expect(again.text).toBe("Book again");
+    expect(again.href).toBe(`/venue/${venueId}?date=${date}&sport=badminton&court=${courtId}&start=660&minutes=60`);
+  });
+
+  it("an answer not known yet: Check again asks for it afresh at the same address", async () => {
+    const html = await page("nobody-made-this-bill");
+    expect(html).toContain("We could not confirm that payment");
+    const again = linkWith(html, "check-again");
+    expect(again.text).toBe("Check again");
+    expect(again.href).toBe("/payments/return?bill=nobody-made-this-bill");
   });
 
   it("a booking not held: it still stands, at the counter or paid again here", async () => {

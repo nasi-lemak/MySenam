@@ -4,7 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
 
 import type { User } from "@/lib/auth";
@@ -61,7 +61,9 @@ export default function AccountPage() {
   const [refunds, setRefunds] = useState<RefundStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  // What a cancel, a change of time or a withdrawal did: on the booking it concerns while that is still listed, else above the list.
+  const [notice, setNotice] = useState<{ text: string; bookingId: number | null } | null>(null);
+  const say = (text: string | null, bookingId: number | null = null) => setNotice(text ? { text, bookingId } : null);
 
   const load = useCallback(async () => {
     try {
@@ -135,7 +137,7 @@ export default function AccountPage() {
       // All of what was paid kept (a court given back late): nothing goes back, and it says so.
       const keptAll = data.kept >= b.totalPrice;
       const lines = [...(data.kept > 0 ? [t(keptAll ? "u8.keptAll" : "mine.lateCancelDone", { kept: money(data.kept) })] : []), ...refundLines(t, data.refunds)];
-      setNotice(lines.length > 0 ? lines.join(" ") : null);
+      say(lines.length > 0 ? lines.join(" ") : null);
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("mine.cancelFailed"));
@@ -160,6 +162,8 @@ export default function AccountPage() {
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .filter((b, i, all) => all.findIndex((x) => x.courtId === b.courtId && x.startHour === b.startHour && x.endHour === b.endHour) === i)
     .slice(0, 3);
+  // A notice for a booking still listed is shown on its card; one for a booking gone from the list (cancelled), above the list.
+  const noticeOnCard = notice?.bookingId != null && upcoming.some((b) => b.id === notice.bookingId) ? notice.bookingId : null;
 
   return (
     <div className="space-y-8">
@@ -204,15 +208,64 @@ export default function AccountPage() {
         </button>
       </div>
 
-      <ChangePassword endpoint="/api/my/password" />
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
-      <MyVenues />
-      <Link href="/account/approvals" className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-brand-700 shadow-sm hover:bg-slate-50">
-        {t("apr.accountLink")} →
-      </Link>
-      <ManagedPeople />
-      <GuardianMessaging />
-      <GuestInvites />
+      {/* The bookings still to come first: what the account is opened for most, before money, passes and settings. */}
+      <section>
+        <h2 className="text-lg font-bold">{t("acct.upcoming")}</h2>
+        {notice && noticeOnCard === null && <Notice text={notice.text} className="mt-3" />}
+        {seriesOpen && (
+          <div className="mt-3">
+            <SeriesCancel
+              key={seriesOpen.code}
+              t={t}
+              seriesCode={seriesOpen.code}
+              phone={seriesOpen.phone}
+              onClose={() => setSeriesOpen(null)}
+              onDone={(data) => {
+                setSeriesOpen(null);
+                const lines = [
+                  ...refundLines(t, data.refunds as Parameters<typeof refundLines>[1]),
+                  ...(data.left ?? []).map((w) => t("series.leftOne", { date: w.date })),
+                ];
+                say(lines.length > 0 ? lines.join(" ") : null);
+                load();
+              }}
+            />
+          </div>
+        )}
+        {upcoming.length === 0 ? (
+          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+            {t("acct.noneUpcoming")}{" "}
+            <Link href="/" className="font-medium text-brand-700 underline">
+              {t("acct.bookOne")}
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {upcoming.map((b) => (
+              <BookingCard
+                key={b.id}
+                t={t}
+                booking={b}
+                notice={noticeOnCard === b.id ? notice?.text : undefined}
+                onCancel={() => cancel(b)}
+                onCancelSeries={
+                  b.seriesCode ? () => cancelSeries(b.seriesCode!, b.phone) : undefined
+                }
+                onChanged={(message) => {
+                  say(message, b.id);
+                  load();
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       {regulars.length > 0 && (
         <section>
@@ -235,14 +288,15 @@ export default function AccountPage() {
         </section>
       )}
 
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">{notice}</div>
-      )}
+      <ChangePassword endpoint="/api/my/password" />
+
+      <MyVenues />
+      <Link href="/account/approvals" className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-brand-700 shadow-sm hover:bg-slate-50">
+        {t("apr.accountLink")} →
+      </Link>
+      <ManagedPeople />
+      <GuardianMessaging />
+      <GuestInvites />
 
       <Wallet />
 
@@ -256,9 +310,9 @@ export default function AccountPage() {
 
       <MyWaitlist phone={user.phone} />
 
-      <section>
-        {refunds.length > 0 && (
-          <div className="mb-6">
+      {refunds.length > 0 && (
+        <section>
+          <div>
             <h2 className="text-lg font-bold">{t("refund.title")}</h2>
             <ul className="mt-3 space-y-2">
               {refunds.map((r) => {
@@ -276,55 +330,8 @@ export default function AccountPage() {
               })}
             </ul>
           </div>
-        )}
-        <h2 className="text-lg font-bold">{t("acct.upcoming")}</h2>
-        {seriesOpen && (
-          <div className="mt-3">
-            <SeriesCancel
-              key={seriesOpen.code}
-              t={t}
-              seriesCode={seriesOpen.code}
-              phone={seriesOpen.phone}
-              onClose={() => setSeriesOpen(null)}
-              onDone={(data) => {
-                setSeriesOpen(null);
-                const lines = [
-                  ...refundLines(t, data.refunds as Parameters<typeof refundLines>[1]),
-                  ...(data.left ?? []).map((w) => t("series.leftOne", { date: w.date })),
-                ];
-                setNotice(lines.length > 0 ? lines.join(" ") : null);
-                load();
-              }}
-            />
-          </div>
-        )}
-        {upcoming.length === 0 ? (
-          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
-            {t("acct.noneUpcoming")}{" "}
-            <Link href="/" className="font-medium text-brand-700 underline">
-              {t("acct.bookOne")}
-            </Link>
-          </div>
-        ) : (
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {upcoming.map((b) => (
-              <BookingCard
-                key={b.id}
-                t={t}
-                booking={b}
-                onCancel={() => cancel(b)}
-                onCancelSeries={
-                  b.seriesCode ? () => cancelSeries(b.seriesCode!, b.phone) : undefined
-                }
-                onChanged={(message) => {
-                  setNotice(message);
-                  load();
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {past.length > 0 && (
         <section>
@@ -555,15 +562,31 @@ function YourData({ t }: { t: T }) {
   );
 }
 
+/** What was just done, said where it applies and brought into view: never at the top of a long page, out of sight. */
+function Notice({ text, className = "" }: { text: string; className?: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [text]);
+  return (
+    <p ref={ref} role="status" data-testid="booking-notice" className={`rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 ${className}`}>
+      {text}
+    </p>
+  );
+}
+
 function BookingCard({
   t,
   booking: b,
+  notice,
   onCancel,
   onCancelSeries,
   onChanged,
 }: {
   t: T;
   booking: AccountBooking;
+  /** What was just done to this booking (a change of time, somebody taken off), said on it. */
+  notice?: string;
   onCancel: () => void;
   onCancelSeries?: () => void;
   /** Somebody was taken off it (lib/place-withdrawals.ts): what happened, to show, and the list read again. */
@@ -605,6 +628,7 @@ function BookingCard({
           </span>
         </div>
       </div>
+      {notice && <Notice text={notice} className="mt-3" />}
       <div className="mt-3 space-y-1 text-sm">
         <div className="font-semibold">
           <ActivityGlyph sport={b.sport} /> {b.courtName}

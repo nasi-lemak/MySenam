@@ -6,6 +6,24 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { User } from "@/lib/auth";
 import { useT } from "@/components/Language";
+import { safePath } from "@/lib/safe-path";
+
+/** Pages that are signing in, or where it ends anyway: sent to sign in from these, nothing to come back to. */
+const NO_RETURN = ["/login", "/register", "/account", "/forgot-password", "/reset-password"];
+
+/**
+ * Sign in, and back to the page it was asked from (its path and query), as the
+ * sign-in page reads `next` (lib/safe-path.ts guards it there). Nothing to come
+ * back to from sign-in itself, sign-up or the account page, which is where it
+ * ends without one.
+ */
+export function signInHref(pathname: string | null, search: string): string {
+  const path = pathname ?? "/";
+  if (path === "/" && !search) return "/login";
+  if (NO_RETURN.includes(path)) return "/login";
+  const next = safePath(`${path}${search}`, "");
+  return next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+}
 
 export default function AuthNav() {
   const pathname = usePathname();
@@ -27,7 +45,7 @@ export default function AuthNav() {
   if (!user) {
     return (
       <Link
-        href="/login"
+        href={signInHref(pathname, typeof window === "undefined" ? "" : window.location.search)}
         className="inline-flex min-h-9 items-center rounded-full bg-brand-600 px-3 text-white transition hover:bg-brand-700"
       >
         {t("nav.signIn")}

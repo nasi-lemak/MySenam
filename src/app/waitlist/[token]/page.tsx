@@ -12,6 +12,8 @@ import { HoldNotice } from "@/components/BookingPayment";
 import { localTimeOf, minuteClock, money, shortDate } from "@/lib/region";
 import type { OfferView } from "@/lib/waitlist-offer";
 import DeclineOffer from "@/components/DeclineOffer";
+import BookingShareActions from "@/components/BookingShareActions";
+import { directionsUrl } from "@/lib/booking-links";
 
 interface Claimed {
   booking: Booking;
@@ -134,6 +136,23 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
                     : t("mine.paid", { amount: result.booking.totalPrice })
                   : t("claim.payable", { amount: result.booking.totalPrice })}
               </p>
+            )}
+            {/* Into a calendar and on to the others playing, as the booking form's confirmation offers (components/BookingShareActions.tsx). */}
+            {result.venue && (
+              <BookingShareActions
+                info={{
+                  code: result.booking.code,
+                  date: result.booking.date,
+                  startHour: result.booking.startHour,
+                  endHour: result.booking.endHour,
+                  courtName: result.session?.name ?? result.court?.name ?? "",
+                  venueName: result.venue.name,
+                  venueAddress: offer?.venue.id === result.venue.id ? offer.venue.address : undefined,
+                  timeZone: result.venue.timeZone,
+                  totalPrice: result.bookings.reduce((sum, b) => sum + b.totalPrice, 0),
+                }}
+                directions={offer?.venue.id === result.venue.id ? directionsUrl(offer.venue) : null}
+              />
             )}
             {result.link && (
               <Link

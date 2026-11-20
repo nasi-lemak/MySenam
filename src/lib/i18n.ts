@@ -5274,6 +5274,11 @@ const EN = {
   "hd1.pay.heldTitle": "Payment received, not applied",
   "hd1.pay.heldBody": "We received {amount}, but it could not be applied to what you were paying for, because it did not match what was asked. Nothing was confirmed by it. {amount} is owed back to you, and the venue refunds it. Ask the venue if you need help.",
   "hd1.pay.overBody": "Thank you. {amount} has been paid for {codes}. You paid {extra} more than was asked: the venue owes that back to you.",
+  // Back from paying: ask again while the answer is not in; back to the very tournament, league or game paid for.
+  "cf1.pay.checkAgain": "Check again",
+  "cf1.pay.entryBack": "Back to the tournament",
+  "cf1.pay.leagueBack": "Back to the league",
+  "cf1.pay.shareBack": "Back to the game",
   "err.CANCEL_AFTER_ARRIVAL": "You have already arrived for this booking, so it can no longer be cancelled or reduced online. If you cannot play after all, please speak to the venue's staff.",
   "series.staysArrived": "Stays booked: you have arrived for it, so the venue's staff decide",
   // ADR 0074: money paid at the counter and a booking cancelled: the venue hands it back at the counter, and nothing is said to have been returned before it has.
@@ -10513,6 +10518,10 @@ const MS: Record<Phrase, string> = {
   "hd1.pay.heldTitle": "Bayaran diterima, tidak dikenakan",
   "hd1.pay.heldBody": "Kami menerima {amount}, tetapi ia tidak dapat dikenakan pada apa yang anda bayar kerana ia tidak sepadan dengan yang diminta. Tiada apa-apa yang disahkan olehnya. {amount} terhutang kepada anda, dan pusat akan memulangkannya. Tanya pusat jika anda memerlukan bantuan.",
   "hd1.pay.overBody": "Terima kasih. {amount} telah dibayar untuk {codes}. Anda membayar {extra} lebih daripada yang diminta: pusat terhutang jumlah itu kepada anda.",
+  "cf1.pay.checkAgain": "Semak semula",
+  "cf1.pay.entryBack": "Kembali ke kejohanan ini",
+  "cf1.pay.leagueBack": "Kembali ke liga ini",
+  "cf1.pay.shareBack": "Kembali ke permainan ini",
   "err.CANCEL_AFTER_ARRIVAL": "Anda sudah tiba untuk tempahan ini, jadi ia tidak lagi boleh dibatalkan atau dikurangkan dalam talian. Jika anda tidak dapat bermain, sila hubungi kakitangan pusat.",
   "series.staysArrived": "Kekal ditempah: anda sudah tiba, jadi kakitangan pusat yang memutuskan",
   "rf74.refundCounter": "Pusat akan memulangkan {amount} kepada anda di kaunter, tempat anda membayarnya. Ia belum dipulangkan: nota kredit hanyalah rekod pembatalan, bukan bayaran balik.",

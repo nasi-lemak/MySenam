@@ -7,6 +7,7 @@ import { baseUrl, drainOutbox, emailPlain } from "./outbox";
 import { siteName } from "./site";
 import { errorText, isLocale, translator, type ErrorCode, type Locale } from "./i18n";
 import { linkIn } from "./link-locale";
+import { safePath } from "./safe-path";
 import { staffReaderLocale } from "./staff-locales";
 
 /**
@@ -50,12 +51,14 @@ const hashOf = (token: string) => keyedHash("password-reset", token);
  * the link and queuing its email happen after the reply
  * (`processResetRequests`), so how long it takes does not say either.
  */
-export async function requestReset(kind: AccountKind, email: string, locale: Locale = "en"): Promise<{ ok: true }> {
+export async function requestReset(kind: AccountKind, email: string, locale: Locale = "en", next?: string): Promise<{ ok: true }> {
   // As signing in does: on a fresh install the first owner exists from the start.
   if (kind === "admin") await ensureBootstrapAdmin();
+  // A customer's page to go on to once the password is set: only ever a page on this site; staff go to the dashboard.
+  const onTo = kind === "user" ? safePath(next, "") || null : null;
   await getDb()
-    .prepare("INSERT INTO password_reset_requests (kind, email, locale) VALUES (?, ?, ?)")
-    .run(kind, email.trim().slice(0, 320), kind === "admin" ? "en" : locale);
+    .prepare("INSERT INTO password_reset_requests (kind, email, locale, next) VALUES (?, ?, ?, ?)")
+    .run(kind, email.trim().slice(0, 320), kind === "admin" ? "en" : locale, onTo);
   workThroughSoon();
   return { ok: true };
 }
@@ -97,12 +100,12 @@ export async function processResetRequests(limit = 25): Promise<number> {
     .prepare(
       `DELETE FROM password_reset_requests WHERE id IN (
          SELECT id FROM password_reset_requests ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED)
-       RETURNING id, kind, email, locale, created_at >= datetime('now', '-${RESET_MINUTES} minutes') AS fresh`
+       RETURNING id, kind, email, locale, next, created_at >= datetime('now', '-${RESET_MINUTES} minutes') AS fresh`
     )
-    .all(limit)) as { id: number; kind: AccountKind; email: string; locale: string; fresh: boolean }[];
+    .all(limit)) as { id: number; kind: AccountKind; email: string; locale: string; next: string | null; fresh: boolean }[];
   let made = 0;
   for (const r of taken.sort((a, b) => a.id - b.id))
-    if (r.fresh && (await sendResetLink(r.kind, r.email, isLocale(r.locale) ? r.locale : "en"))) made++;
+    if (r.fresh && (await sendResetLink(r.kind, r.email, isLocale(r.locale) ? r.locale : "en", r.next))) made++;
   return made;
 }
 
@@ -119,7 +122,7 @@ export async function processResetRequests(limit = 25): Promise<number> {
  * The email is security mail (`auth_email`): held to its own allowance, not the day's limit for ordinary mail (ADR 0073); if that
  * allowance is used up it is written off with the reason, the owners are told, and the link it would have carried is void.
  */
-async function sendResetLink(kind: AccountKind, email: string, locale: Locale): Promise<boolean> {
+async function sendResetLink(kind: AccountKind, email: string, locale: Locale, next: string | null = null): Promise<boolean> {
   const db = getDb();
   const t = TABLES[kind];
   const account = (await db.prepare(`SELECT id, name, email${kind === "admin" ? ", locale" : ""} FROM ${t.accounts} WHERE email = ?`).get(email.trim())) as
@@ -151,7 +154,9 @@ async function sendResetLink(kind: AccountKind, email: string, locale: Locale): 
     // whatever the browser that asked was reading. The link opens in the same (lib/link-locale.ts).
     const writeIn = kind === "admin" ? staffReaderLocale(account.locale) : locale;
     const tr = translator(writeIn);
-    const link = linkIn(`${baseUrl()}/reset-password?kind=${kind}&token=${token}`, writeIn);
+    // A customer's page to go on to, checked again here and by the page (lib/safe-path.ts).
+    const onTo = kind === "user" ? safePath(next, "") : "";
+    const link = linkIn(`${baseUrl()}/reset-password?kind=${kind}&token=${token}${onTo ? `&next=${encodeURIComponent(onTo)}` : ""}`, writeIn);
     // Queued, so a mail server that is down delays the link rather than losing
     // it; not sent once the link has run out, and never sent again to another
     // address.
