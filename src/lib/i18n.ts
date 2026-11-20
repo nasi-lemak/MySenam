@@ -5276,6 +5276,21 @@ const EN = {
   // ADR 0074: money paid at the counter and a booking cancelled: the venue hands it back at the counter, and nothing is said to have been returned before it has.
   "rf74.refundCounter": "The venue will return {amount} to you at the counter, where you paid it. It has not been returned yet: the credit note is only the record of the cancellation, not the refund.",
   "err.EMAIL_UNAVAILABLE": "Sign-up and password reset are not available right now. Please contact the venue you booked with, or try again later.",
+  // Customer friction: search kept in the address, empty and failed searches, class confirmation, games.
+  "cfx.nextDay": "Next day",
+  "cfx.wider": "Wider area: {km} km",
+  "cfx.tryAgain": "Try again",
+  "cfx.classWhen": "{date}, {from}–{to} at {venue}",
+  "cfx.addToCalendar": "Add to calendar",
+  "cfx.viewBooking": "View my booking",
+  "cfx.gameOpened": "The game you opened",
+  "cfx.endTitle": "End the weekly game?",
+  "cfx.endGames_one": "{n} upcoming game will be called off.",
+  "cfx.endGames_other": "{n} upcoming games will be called off.",
+  "cfx.endPlayers_one": "{n} player in them will be told.",
+  "cfx.endPlayers_other": "{n} players in them will be told.",
+  "cfx.endCourts": "Your court bookings stay yours.",
+  "cfx.endYes": "End it",
 } as const;
 
 export type Phrase = keyof typeof EN;
@@ -10496,6 +10511,21 @@ const MS: Record<Phrase, string> = {
   "series.staysArrived": "Kekal ditempah: anda sudah tiba, jadi kakitangan pusat yang memutuskan",
   "rf74.refundCounter": "Pusat akan memulangkan {amount} kepada anda di kaunter, tempat anda membayarnya. Ia belum dipulangkan: nota kredit hanyalah rekod pembatalan, bukan bayaran balik.",
   "err.EMAIL_UNAVAILABLE": "Pendaftaran dan tetapan semula kata laluan tidak tersedia buat masa ini. Sila hubungi pusat tempat anda membuat tempahan, atau cuba lagi kemudian.",
+  // Customer friction: search kept in the address, empty and failed searches, class confirmation, games.
+  "cfx.nextDay": "Hari berikutnya",
+  "cfx.wider": "Kawasan lebih luas: {km} km",
+  "cfx.tryAgain": "Cuba lagi",
+  "cfx.classWhen": "{date}, {from}–{to} di {venue}",
+  "cfx.addToCalendar": "Tambah ke kalendar",
+  "cfx.viewBooking": "Lihat tempahan saya",
+  "cfx.gameOpened": "Permainan yang anda buka",
+  "cfx.endTitle": "Tamatkan permainan mingguan?",
+  "cfx.endGames_one": "{n} permainan akan datang akan dibatalkan.",
+  "cfx.endGames_other": "{n} permainan akan datang akan dibatalkan.",
+  "cfx.endPlayers_one": "{n} pemain di dalamnya akan dimaklumkan.",
+  "cfx.endPlayers_other": "{n} pemain di dalamnya akan dimaklumkan.",
+  "cfx.endCourts": "Tempahan gelanggang anda kekal milik anda.",
+  "cfx.endYes": "Tamatkan",
 };
 
 /** Exported so a test can hold the two languages against each other. */

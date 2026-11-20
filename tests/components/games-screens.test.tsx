@@ -103,7 +103,7 @@ describe("the /games page, signed out", () => {
     expect(within(card).getByText("18+")).toBeTruthy();
     expect(within(card).getByText(/Hosted by Aina/)).toBeTruthy();
     expect(within(card).getByText("“Doubles, friendly”")).toBeTruthy();
-    expect(within(card).getByRole("link", { name: "Sign in to join" }).getAttribute("href")).toBe("/login?next=%2Fgames");
+    expect(within(card).getByRole("link", { name: "Sign in to join" }).getAttribute("href")).toBe("/login?next=%2Fgames%3Fgame%3D12"); // back to this game once signed in
     // Nothing of an account is asked for or offered.
     expect(calls.some((c) => c.url.startsWith("/api/my/"))).toBe(false);
     expect(screen.queryByText("Playing preferences")).toBeNull();

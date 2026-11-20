@@ -70,8 +70,11 @@ export default function GamesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  // A game shared with a link: /games?game=12&link=…, shown on top, private or not.
-  const [shared, setShared] = useState<{ game: OpenGame; link: string } | null>(null);
+  // A game shared with a link: /games?game=12&link=…, shown on top, private or not; a public one
+  // by its number alone (/games?game=12), which is where signing in to join it comes back to.
+  const [shared, setShared] = useState<{ game: OpenGame; link?: string } | null>(null);
+  // What came of the last thing done to one game, shown beside it: `at` names the place on the page.
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [series, setSeries] = useState<{ id: number; title: string | null; games: OpenGame[] }[]>([]);
   // A private game's short code, typed in (ADR 0080): it leads to the game as its link would.
   const [code, setCode] = useState("");
@@ -101,10 +104,10 @@ export default function GamesPage() {
     }
     const q = new URLSearchParams(window.location.search);
     const sharedId = Number(q.get("game"));
-    const link = q.get("link");
-    if (sharedId > 0 && link) {
-      const one = await fetch(`/api/games/${sharedId}?link=${encodeURIComponent(link)}`, { cache: "no-store" });
-      setShared(one.ok ? { game: (await readJson(one)).game, link } : null);
+    const link = q.get("link") || undefined;
+    if (Number.isInteger(sharedId) && sharedId > 0) {
+      const one = await fetch(`/api/games/${sharedId}${link ? `?link=${encodeURIComponent(link)}` : ""}`, { cache: "no-store" });
+      setShared(one.ok ? { game: (await readJson(one)).game, ...(link ? { link } : {}) } : null);
     }
     setRefreshKey((k) => k + 1);
   }, [sport, date, level, who, near]);
@@ -125,20 +128,41 @@ export default function GamesPage() {
     window.location.assign(`/games?game=${data.gameId}&link=${encodeURIComponent(typed)}`);
   }
 
-  async function act(url: string, body: object, done?: string) {
+  /** Do something to a game; with `at`, what came of it is said beside that game rather than at the top. */
+  async function act(url: string, body: object, done?: string, at?: string) {
     setError(null);
     setNotice(null);
+    setOutcome(null);
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await readJson(res);
     if (!res.ok && accountDetour(data)) return;
-    if (!res.ok) return setError(translateError(t, data) || data.error);
+    if (!res.ok) {
+      const said = translateError(t, data) || data.error;
+      return at ? setOutcome({ at, error: said }) : setError(said);
+    }
     if (data.url) {
       window.location.href = data.url;
       return;
     }
-    if (done) setNotice(done);
+    if (done && at) setOutcome({ at, notice: done });
+    else if (done) setNotice(done);
     await load();
   }
+
+  // A join button at one place on the page, with what came of using it beside it.
+  const join = (g: OpenGame, place: string, link?: string) => {
+    const at = `${place}-${g.id}`;
+    return (
+      <JoinButton
+        t={t}
+        g={g}
+        signedIn={signedIn}
+        act={(url, body, done) => act(url, body, done, at)}
+        link={link}
+        outcome={outcome?.at === at ? outcome : null}
+      />
+    );
+  };
 
   async function saveLevel(s: Sport, l: Level | null) {
     const res = await fetch("/api/my/levels", {
@@ -209,13 +233,13 @@ export default function GamesPage() {
 
       {shared && (
         <section className="rounded-xl border border-brand-300 bg-white p-4 shadow-sm" data-testid="shared-game">
-          <h2 className="text-sm font-semibold text-brand-900">{t("games.shared")}</h2>
+          <h2 className="text-sm font-semibold text-brand-900">{shared.link ? t("games.shared") : t("cfx.gameOpened")}</h2>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
               <ActivityGlyph sport={shared.game.sport} /> {dayLabel(shared.game.date)}, {formatHour(shared.game.startHour, t.locale)}–{formatHour(shared.game.endHour, t.locale)} ·{" "}
               {shared.game.venueName} · {t("games.hostedBy", { name: shared.game.hostName })}
             </span>
-            <JoinButton t={t} g={shared.game} signedIn={signedIn} act={act} link={shared.link} />
+            {join(shared.game, "shared", shared.link)}
           </div>
         </section>
       )}
@@ -232,19 +256,14 @@ export default function GamesPage() {
               <span>
                 {s.title ?? s.games[0]?.venueName} · {t("games.datesLeft", { n: s.games.filter((g) => g.status === "open" && g.date >= today).length })}
               </span>
-              <button
-                onClick={() => void act(`/api/games/series/${s.id}`, { action: "end", callOffUpcoming: true }, t("games.cancelledGame"))}
-                className="rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-red-700 hover:border-red-400"
-              >
-                {t("games.endWeekly")}
-              </button>
+              <EndWeekly t={t} series={s} hosting={mine?.hosting ?? []} act={act} />
             </div>
           ))}
         </section>
       )}
 
       {signedIn && (
-        <Suggested t={t} refreshKey={refreshKey} join={(g) => <JoinButton t={t} g={g} signedIn={signedIn} act={act} />} />
+        <Suggested t={t} refreshKey={refreshKey} join={(g) => join(g, "suggested")} />
       )}
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -337,9 +356,7 @@ export default function GamesPage() {
                 </div>
                 <div className="text-right">
                   <div className="font-bold">{g.share > 0 ? t("games.share", { amount: g.share.toFixed(2) }) : t("games.free")}</div>
-                  <div className="mt-2">
-                    <JoinButton t={t} g={g} signedIn={signedIn} act={act} />
-                  </div>
+                  <div className="mt-2">{join(g, "list")}</div>
                 </div>
               </div>
             </li>
@@ -352,23 +369,42 @@ export default function GamesPage() {
   );
 }
 
-function JoinButton({
-  t,
-  g,
-  signedIn,
-  act,
-  link,
-}: {
+/** What came of an action on one game: a refusal, or what was done. */
+type Outcome = { at: string; error?: string; notice?: string };
+
+type JoinProps = {
   t: T;
   g: OpenGame;
   signedIn: boolean;
   act: (url: string, body: object, done?: string) => Promise<void>;
   link?: string;
-}) {
+};
+
+/** The way to join a game, and what came of the last try, beside it. */
+function JoinButton({ outcome, ...props }: JoinProps & { outcome: Outcome | null }) {
+  return (
+    <div>
+      <JoinControls {...props} />
+      {outcome?.error && (
+        <p role="alert" className="mt-1 max-w-xs text-sm text-red-700" data-testid={`join-outcome-${props.g.id}`}>
+          {outcome.error}
+        </p>
+      )}
+      {outcome?.notice && (
+        <p role="status" className="mt-1 max-w-xs text-sm text-emerald-700" data-testid={`join-outcome-${props.g.id}`}>
+          {outcome.notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
   const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700";
   if (!signedIn)
     return (
-      <Link href={`/login?next=${encodeURIComponent(link ? `/games?game=${g.id}&link=${link}` : "/games")}`} className={button}>
+      // Back to this game once signed in: by its link where it came with one, else by its number (a public game opens by it).
+      <Link href={`/login?next=${encodeURIComponent(link ? `/games?game=${g.id}&link=${encodeURIComponent(link)}` : `/games?game=${g.id}`)}`} className={button}>
         {t("games.signInToJoin")}
       </Link>
     );
@@ -410,6 +446,76 @@ function JoinButton({
     </button>
   );
 }
+
+/**
+ * Ending a weekly game calls off every game still to come and tells everybody
+ * in them, so it asks first, in the page, saying how many of each; Cancel
+ * leaves everything as it was. The count of players is of people, once each,
+ * from the host's own view of the games where the page has it.
+ */
+function EndWeekly({
+  t,
+  series,
+  hosting,
+  act,
+}: {
+  t: T;
+  series: { id: number; games: OpenGame[] };
+  hosting: OpenGame[];
+  act: (url: string, body: object, done?: string) => Promise<void>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const now = new Date();
+  // What the server calls off: every game of the series not called off already and not yet started (lib/game-series.ts).
+  const upcoming = series.games.filter((g) => g.status !== "cancelled" && slotStartsAt(g.date, g.startHour, g.timeZone) > now);
+  const told = new Set<string>();
+  for (const g of upcoming) {
+    const players = hosting.find((h) => h.id === g.id)?.players ?? g.players;
+    // Everybody in the game or waiting for it hears; an invitation not yet answered is only withdrawn (lib/games.ts cancelGame).
+    if (players) {
+      for (const p of players) if (TOLD.includes(p.status)) told.add(`user-${p.userId}`);
+    } else {
+      // Without the list, the counts the game carries: in it, holding a place, or waiting.
+      for (let i = 0; i < g.joined + g.held + g.waiting; i++) told.add(`game-${g.id}-${i}`);
+    }
+  }
+  if (!asking)
+    return (
+      <button
+        onClick={() => setAsking(true)}
+        className="rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-red-700 hover:border-red-400"
+      >
+        {t("games.endWeekly")}
+      </button>
+    );
+  return (
+    <div role="group" aria-labelledby={`end-weekly-${series.id}`} className="w-full rounded-lg border border-red-200 bg-red-50 p-3" data-testid={`end-weekly-${series.id}`}>
+      <p id={`end-weekly-${series.id}`} className="font-semibold text-red-900">
+        {t("cfx.endTitle")}
+      </p>
+      <p className="mt-1 text-red-900">
+        {t.plural("cfx.endGames", upcoming.length)} {t.plural("cfx.endPlayers", told.size)} {t("cfx.endCourts")}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button
+          onClick={() => {
+            setAsking(false);
+            void act(`/api/games/series/${series.id}`, { action: "end", callOffUpcoming: true }, t("games.cancelledGame"));
+          }}
+          className="rounded-md bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800"
+        >
+          {t("cfx.endYes")}
+        </button>
+        <button onClick={() => setAsking(false)} className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium hover:border-slate-400">
+          {t("queue.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Where a player stands who hears when their game is called off. */
+const TOLD: string[] = ["requested", "accepted", "waitlisted", "offered"];
 
 /** The player's own games: requests to answer, and shares to pay. */
 function MyGames({

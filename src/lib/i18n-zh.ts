@@ -5107,6 +5107,21 @@ export const ZH: Record<Phrase, string> = {
   "series.staysArrived": "保留预订：您已到达，由场馆工作人员决定",
   "rf74.refundCounter": "场馆会在柜台（您付款的地方）退还 {amount} 给您。这笔钱尚未退还：贷项通知单只是取消的记录，并不是退款。",
   "err.EMAIL_UNAVAILABLE": "目前无法注册或重设密码。请联系您预订的场馆，或稍后再试。",
+  // Customer friction: search kept in the address, empty and failed searches, class confirmation, games.
+  "cfx.nextDay": "后一天",
+  "cfx.wider": "扩大范围：{km} 公里",
+  "cfx.tryAgain": "重试",
+  "cfx.classWhen": "{date}，{from}–{to}，{venue}",
+  "cfx.addToCalendar": "添加到日历",
+  "cfx.viewBooking": "查看我的预订",
+  "cfx.gameOpened": "您打开的球局",
+  "cfx.endTitle": "结束每周球局？",
+  "cfx.endGames_one": "将取消 {n} 场即将进行的球局。",
+  "cfx.endGames_other": "将取消 {n} 场即将进行的球局。",
+  "cfx.endPlayers_one": "将通知其中的 {n} 位球友。",
+  "cfx.endPlayers_other": "将通知其中的 {n} 位球友。",
+  "cfx.endCourts": "您的场地预订仍归您所有。",
+  "cfx.endYes": "结束",
 };
 
 /** Refusals still keyed on their exact English (see CUSTOMER_ERRORS_MS). */

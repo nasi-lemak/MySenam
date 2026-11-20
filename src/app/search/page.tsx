@@ -5,13 +5,16 @@ import { currentStorefront } from "@/lib/storefront";
 import { isValidDateString } from "@/lib/time";
 import { CLOSE_HOUR, OPEN_HOUR, type Sport } from "@/lib/types";
 import SearchClient, { type SearchStart } from "./SearchClient";
+import { readSearchExtras } from "./search-address";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Find a court. What the search starts with can come in the address —
- * `?sport=badminton&date=2026-11-01&from=17&to=22&near=3.14,101.69&km=10&where=Bangsar`
- * — which is how the home page hands one over, and how a search is shared.
+ * `?sport=badminton&date=2026-11-01&from=17&to=22&minutes=90&near=3.14,101.69&km=10&where=Bangsar&has=floodlit&sort=cheapest`
+ * (or `&area=Bangsar` instead of near) — which is how the home page hands one
+ * over, how a search is shared, and how Back or a refresh finds it again: the
+ * form writes every choice into the address as it changes (search-address.ts).
  * `?q=takraw` is the activity by any word for it, as the search box finds it.
  */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -34,6 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     fromHour: hour(q.from),
     toHour: hour(q.to),
     near: near ? { ...near, where: q.where?.slice(0, 80) || null } : null,
+    ...readSearchExtras(q),
   };
   return <SearchClient start={start} sports={sports} classes={classes} />;
 }
