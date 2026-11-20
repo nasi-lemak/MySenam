@@ -304,19 +304,24 @@ export async function bookCourt(a: Actor, courtId: number, date: string, hour: n
 
 /**
  * One booking opened on My Booking as its customer would: signed in, from the
- * account's list (an earlier one under its fold); signed out, by its code and
- * the number it was booked with.
+ * account's list (an earlier one under its fold); signed out, or one the list
+ * does not hold, by its code and the number it was booked with.
  */
 export async function openOnMyBooking(page: Page, code: string, phone: string): Promise<void> {
   await page.goto(`${url}/my-booking`);
   const list = page.getByTestId("my-bookings");
   await list.or(page.getByTestId("my-bookings-sign-in")).first().waitFor();
-  if (await list.isVisible()) {
-    const row = page.getByTestId(`my-booking-${code}`);
-    if (!(await row.isVisible())) await list.locator("summary").click();
+  const row = page.getByTestId(`my-booking-${code}`);
+  if ((await list.isVisible()) && !(await row.isVisible())) {
+    const earlier = list.locator("summary");
+    if ((await earlier.count()) > 0) await earlier.click();
+  }
+  if ((await list.isVisible()) && (await row.isVisible())) {
     await row.click();
     await list.waitFor({ state: "detached" });
   } else {
+    // Signed out, or a booking the account's list does not hold (made at the counter on its number): by code.
+    if (await list.isVisible()) await page.getByTestId("my-booking-find").click();
     await page.getByLabel("Booking code").fill(code);
     await page.getByLabel("Phone number").fill(phone);
     await page.getByRole("button", { name: "Find my booking" }).click();

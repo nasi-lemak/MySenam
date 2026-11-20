@@ -283,7 +283,7 @@ export default function MyBookingPage() {
       {signedIn === null ? null : signedIn ? (
         !result && (
           <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
-            <summary className="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-slate-700">{t("mine.findByCode")}</summary>
+            <summary className="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-slate-700" data-testid="my-booking-find">{t("mine.findByCode")}</summary>
             <div className="pb-2 pt-1">
             <form
               onSubmit={lookup}
