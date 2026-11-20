@@ -105,6 +105,11 @@ class is. Each choice's counts take the others into account. With nothing for
 the choices made, the page says so and offers every class instead, and a court
 for the activity chosen. The site's navigation offers *Classes* only while a
 class is coming up in those fourteen days; the page itself stays reachable.
+The page opens on an activity and a day given in its address (`?sport=`,
+`?date=` within the fourteen days), which is how search links to it. Enrolled,
+the confirmation says the class, its date, time and venue, and offers a
+calendar entry (a file, or Google Calendar) and the booking's own My Booking
+link; for a whole term, those cover the session chosen.
 
 ### Terms
 

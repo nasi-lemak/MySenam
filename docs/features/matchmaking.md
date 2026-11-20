@@ -35,7 +35,9 @@ area, level, who can join, or *Near me* (the next 14 days by default; a full
 game is listed only if it keeps a waiting list), and ask to join; the host
 accepts or declines from the same page, or lets anybody straight in. The
 `/play` page gathers games, tournaments and leagues. Everything needs an
-account. Joining a game never books a court: the game is the host's booking
+account; signing in from a game comes back to that game (`/games?game=<id>`,
+which opens a public game by its number alone), and what happens on *Join* is
+said beside that game, not at the top of the page. Joining a game never books a court: the game is the host's booking
 and only that (`src/lib/games.ts`).
 
 - **Money goes to the venue.** A player who joins pays their share online to
@@ -386,7 +388,10 @@ that date's game only. Players are never carried from one week to the next
 without being asked: the host invites last week's players (those who came) to
 this week's game, and each says yes or no as to any invitation. Ending a
 weekly game stops new dates; the host can call off the games still to come at
-the same time, and keeps the court bookings either way.
+the same time, and keeps the court bookings either way. Calling them off asks
+first, on the page, saying how many games go and how many players are told
+(those who asked, joined, wait or hold a place; unanswered invitations are not
+told, as when one game is called off); nothing is sent until it is confirmed.
 
 ## Community groups
 

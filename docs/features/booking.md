@@ -1992,6 +1992,29 @@ night each week — else another court of the same sport. It is a link, not a
 booking: the customer still sees the price and taps *Book*. `/my-booking` has
 the same button for a booking looked up by code and phone.
 
+## On the venue page
+
+The booking grid comes straight after the venue's details and whatever changes
+what can be booked (access notes, launch windows, entries, house rules, the
+notice, closures, outages, approval offers); what else the venue sells or shows
+(memberships, passes, coaches, gift vouchers, rankings, photos) follows it.
+
+The page keeps the choice in its address as it is made: `sport`, `date`,
+`court` (or `any`), `start` and `minutes` (the start and length in minutes),
+replaced in place, with nothing written until something is chosen
+(`src/lib/booking-address.ts`). A refresh, Back, a shared link, signing in, or
+being sent to add a phone number or say which games one plays in, reopens the
+same choice; a private or members' venue's sign-in comes back to it too.
+
+Signed out, the form offers *Sign in to use your credit or passes*, back to the
+same choice. On a phone the total and *Book* stay at the foot of the booking
+sheet, in reach without scrolling the form; on a wider screen they sit under
+it. A failed read of the times says so with *Try again*. Booked, the
+confirmation links to the booking's own My Booking link (*View my booking*;
+`POST /api/bookings` answers `link`), and a weekly booking's calendar file
+holds every session, each with its code. Joined to a waiting list, a signed-in
+customer is shown the way to their lists on the account page.
+
 ## Finding your booking
 
 **Signed in, nothing to type.** *My Booking* (`/my-booking`) lists the account's

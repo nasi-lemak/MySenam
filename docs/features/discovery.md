@@ -10,14 +10,24 @@ offer are buttons, the rest a list), a day (today, tomorrow, or
 another), a time of day (morning, afternoon, evening) and, if wanted, *Near
 me*, then *Show free courts*. That opens the search with all of it filled in
 — `/search?sport=badminton&date=…&from=17&to=23&near=…` — so a search can be
-shared or bookmarked too. The venue list stays below for browsing: choosing
+shared or bookmarked too. Every choice on the search page is kept in its
+address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and
+`where` or `area`, then `has` and `sort`; `src/app/search/search-address.ts`),
+so Back from a venue, a refresh or a shared link keeps the search; a value it
+does not understand is ignored. With nothing free, the search offers one tap
+on: *Next day* (within how far ahead venues take bookings), *Any time* (when
+the window is narrower than the day), *Wider area* (5, 10, 25, 50 km) or
+*Anywhere* (when an area is chosen), and *Find a game*; a failed search has
+*Try again*. An activity offered only as classes links to the classes page
+opened on it (`/classes?sport=…`). The venue list stays below for browsing: choosing
 an area or a *Must have* filter there changes the list and keeps the page
 where it was, rather than jumping back to the top.
 
-The menu is four items — *Find a court*, *Classes*, *Play* (open games,
+The menu is four items — *Find a court*, *Classes* (while a class is coming up:
+[finding a class](programmes.md#finding-a-class)), *Play* (open games,
 tournaments and leagues together, at `/play`) and *My Booking* — and a
-venue's page puts its booking grid straight after its photos, with its
-facilities, map and live crowd below.
+venue's page puts its booking grid straight after the venue's details and what
+changes what can be booked ([on the venue page](booking.md#on-the-venue-page)).
 
 The search page works the same way: the time of day is one tap — *Any time*,
 *Morning*, *Afternoon*, *Evening* — and *Custom…* opens the from and until
