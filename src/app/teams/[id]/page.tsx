@@ -152,7 +152,7 @@ export default function TeamPage() {
         team.roster!
           .filter((m) => mineIds.has(m.id))
           .map((m) => (
-            <MemberDetails key={m.id} t={t} m={m} onSave={(birthDate, gender) => call("POST", { action: "details", memberId: m.id, birthDate: birthDate || undefined, gender: gender || undefined })} />
+            <MemberDetails key={m.id} t={t} m={m} own={m.mine && !m.participantId} onSave={(birthDate, gender) => call("POST", { action: "details", memberId: m.id, birthDate: birthDate || undefined, gender: gender || undefined })} />
           ))}
 
       {captain && team.status === "active" && (
@@ -369,15 +369,32 @@ export default function TeamPage() {
 function MemberDetails({
   t,
   m,
+  own,
   onSave,
 }: {
   t: ReturnType<typeof useT>;
   m: NonNullable<Team["roster"]>[number];
+  /** The signed-in member's own row (not a child's): starts with the gender their account says, if woman or man. */
+  own: boolean;
   onSave: (birthDate: string, gender: string) => Promise<unknown>;
 }) {
   const [birthDate, setBirthDate] = useState("");
   const [gender, setGender] = useState("");
   const [saved, setSaved] = useState(false);
+  // The account keeps no date of birth, so that one starts empty.
+  useEffect(() => {
+    if (!own) return;
+    let live = true;
+    fetch("/api/my/about", { cache: "no-store" })
+      .then((res) => (res.ok ? readJson(res) : null))
+      .then((data) => {
+        if (live && (data?.gender === "woman" || data?.gender === "man")) setGender((g) => g || data.gender);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [own]);
   return (
     <form
       className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm"

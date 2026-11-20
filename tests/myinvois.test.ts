@@ -23,7 +23,8 @@ import { GENERAL_PUBLIC_TIN } from "../src/lib/myinvois/ubl";
 import { receiptToken } from "../src/lib/receipts";
 import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
-import { POST as ask } from "../src/app/api/receipts/einvoice/route";
+import { GET as startWith, POST as ask } from "../src/app/api/receipts/einvoice/route";
+import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 
 /**
  * LHDN e-invoicing, against a MyInvois that is pretended here: the month
@@ -313,6 +314,66 @@ describe("a sale over RM10,000", () => {
     await submitPending(venueId);
     const doc = sent.find((s) => s.codeNumber === `EI-${big.code}`)!;
     expect(JSON.stringify(doc.doc)).toContain(GENERAL_PUBLIC_TIN);
+  });
+});
+
+describe("the details last given, offered again", () => {
+  let k = 0;
+  const signedIn = async (name: string) => {
+    const made = await registerUser({ name, email: `${name.toLowerCase()}@einv.test`, phone: `0139${String(++k).padStart(6, "0")}`, password: "a long enough password" });
+    if (!made.ok) throw new Error(made.error);
+    return { user: made.user, cookie: `${SESSION_COOKIE}=${(await createSession(made.user.id)).token}` };
+  };
+  /** A booking the account made, paid in cash in a month nothing has been consolidated for. */
+  const bookedBy = async (userId: number) => {
+    ++k;
+    const made = await createBooking({ courtId, date: addDays(todayISO(), 1 + (k % 2)), hours: [7 + k], name: "Ahmad", phone: `0128${String(k).padStart(6, "0")}` });
+    if (!made.ok) throw new Error(made.error);
+    await getDb()
+      .prepare("UPDATE bookings SET user_id = ?, payment_status = 'paid', paid_via = 'cash', paid_at = '2025-03-10 04:00:00', total_price = 30 WHERE id = ?")
+      .run(userId, made.booking.id);
+    return made.booking;
+  };
+  const start = async (code: string, cookie?: string, token = receiptToken(code)) => {
+    const res = await startWith(
+      new NextRequest(`http://localhost/api/receipts/einvoice?ref=${encodeURIComponent(code)}&t=${token}`, {
+        headers: { "x-forwarded-for": "198.51.100.8", ...(cookie ? { cookie } : {}) },
+      })
+    );
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("are this account's own, from its own receipt, and nobody else's", async () => {
+    const aisyah = await signedIn("Aisyah");
+    const bala = await signedIn("Bala");
+    const first = await bookedBy(aisyah.user.id);
+    expect(await requestEInvoice(first.code, receiptToken(first.code), BUYER)).toMatchObject({ ok: true });
+    // Somebody else's receipt, e-invoiced in other details: never offered to Aisyah.
+    const balas = await bookedBy(bala.user.id);
+    expect(await requestEInvoice(balas.code, receiptToken(balas.code), { ...BUYER, name: "Bala Trading", tin: "C9999999990" })).toMatchObject({ ok: true });
+
+    const next = await bookedBy(aisyah.user.id);
+    const mine = await start(next.code, aisyah.cookie);
+    expect(mine.status).toBe(200);
+    expect(mine.body.contact).toEqual({ name: "Aisyah", email: "aisyah@einv.test", phone: aisyah.user.phone });
+    expect(mine.body.last).toEqual({ ...BUYER, sst: "" });
+
+    // Bala, holding Aisyah's receipt link, sees his own name and none of her details; his own last details are his.
+    const his = await start(next.code, bala.cookie);
+    expect(his.body.contact.name).toBe("Bala");
+    expect(his.body.last).toMatchObject({ name: "Bala Trading", tin: "C9999999990" });
+    expect(JSON.stringify(his.body)).not.toContain(BUYER.name);
+
+    // Signed out: the receipt's own customer name only, nothing given before.
+    expect((await start(next.code)).body).toEqual({ contact: { name: "Ahmad", email: "", phone: "" }, last: null });
+    // And only with the receipt's link.
+    expect((await start(next.code, aisyah.cookie, "wrong-token-wrong-token0")).status).toBe(404);
+  });
+
+  it("are nothing for an account that never asked", async () => {
+    const mei = await signedIn("Mei");
+    const b = await bookedBy(mei.user.id);
+    expect((await start(b.code, mei.cookie)).body).toMatchObject({ contact: { name: "Mei" }, last: null });
   });
 });
 

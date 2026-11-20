@@ -1,10 +1,11 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { money, region } from "@/lib/region";
+import { knownContact } from "@/lib/known-contact";
 
 /** Who is buying a gift voucher, for whom, and how much: then off to pay. */
 export default function GiftVoucherForm({ venueId, venueName, min, max }: { venueId: number; venueName: string; min: number; max: number }) {
@@ -15,6 +16,18 @@ export default function GiftVoucherForm({ venueId, venueName, min, max }: { venu
   const amount = Number(form.amount);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm({ ...form, [k]: e.target.value });
+
+  // The buyer's own details: from the account, or from this device's last booking; only fields still empty.
+  useEffect(() => {
+    let live = true;
+    void knownContact().then((c) => {
+      if (live && c)
+        setForm((f) => ({ ...f, buyerName: f.buyerName || c.name, buyerEmail: f.buyerEmail || c.email, buyerPhone: f.buyerPhone || c.phone }));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function pay(e: React.FormEvent) {
     e.preventDefault();
