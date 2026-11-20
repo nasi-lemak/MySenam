@@ -1,10 +1,11 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { money } from "@/lib/region";
 import { MAX_SPLIT_PARTS } from "@/lib/types";
+import { knownContact } from "@/lib/known-contact";
 
 /** The booker's side: how many ways, and the link to send (lib/splits.ts). */
 export function SplitCost({ code, phone, total, venueName, date }: { code: string; phone: string; total: number; venueName: string; date: string }) {
@@ -81,6 +82,16 @@ export function SplitPay({ token }: { token: string }) {
   const [who, setWho] = useState({ name: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The friend's own details: from their account, or from this device's last booking; only fields still empty.
+  useEffect(() => {
+    let live = true;
+    void knownContact().then((c) => {
+      if (live && c) setWho((w) => ({ name: w.name || c.name, phone: w.phone || c.phone, email: w.email || c.email }));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <form

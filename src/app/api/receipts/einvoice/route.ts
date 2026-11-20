@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requestEInvoice } from "@/lib/myinvois";
+import { getSessionUser } from "@/lib/auth";
+import { lastBuyerFor, requestEInvoice } from "@/lib/myinvois";
 import { rateLimit } from "@/lib/rate-limit";
+import { receiptFor } from "@/lib/receipts";
 
 export const dynamic = "force-dynamic";
 
@@ -36,4 +38,40 @@ export async function POST(req: NextRequest) {
     );
   }
   return NextResponse.json({ einvoice: made.einvoice });
+}
+
+/**
+ * `?ref&t` → what to start the e-invoice form with, for whoever holds this
+ * receipt's signed link: `contact` (name, email, phone) from the signed-in
+ * account, or else the receipt's own customer name; and `last`, the buyer
+ * details this account gave for its own last e-invoice (lib/myinvois.ts
+ * `lastBuyerFor`), null when signed out or never asked. Never anybody else's.
+ */
+export async function GET(req: NextRequest) {
+  const limited = await rateLimit(req, "bookingLookup");
+  if (limited) return limited;
+  const ref = req.nextUrl.searchParams.get("ref");
+  const token = req.nextUrl.searchParams.get("t");
+  if (!ref || !token) return NextResponse.json({ error: "ref and t are required." }, { status: 400 });
+  const receipt = await receiptFor(ref, token);
+  if (!receipt) return NextResponse.json({ error: "No such receipt." }, { status: 404 });
+  const user = await getSessionUser(req);
+  if (!user) return NextResponse.json({ contact: { name: receipt.customer, email: "", phone: "" }, last: null });
+  const last = await lastBuyerFor(user.id);
+  return NextResponse.json({
+    contact: { name: user.name, email: user.email, phone: user.phone },
+    last: last && {
+      name: last.name,
+      tin: last.tin,
+      idType: last.idType,
+      idNumber: last.idNumber,
+      sst: last.sst ?? "",
+      email: last.email,
+      phone: last.phone,
+      addressLine: last.addressLine,
+      city: last.city,
+      postcode: last.postcode,
+      stateCode: last.stateCode,
+    },
+  });
 }

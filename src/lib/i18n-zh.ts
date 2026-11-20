@@ -1292,6 +1292,7 @@ export const ZH: Record<Phrase, string> = {
   "einv.title": "需要电子发票？",
   "einv.intro": "如需以您本人或公司名义开具的 LHDN 电子发票，请在付款当月月底前在此申请。否则，此笔销售将计入场馆每月的合并电子发票。",
   "einv.open": "申请电子发票",
+  "einv.useLast": "使用我上次填写的资料",
   "einv.name": "名称（个人或公司）",
   "einv.tin": "税号（TIN）",
   "einv.tinHelp": "没有税号？个人可填写 EI00000000010 并提供身份证号码。",

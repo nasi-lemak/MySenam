@@ -88,6 +88,41 @@ describe("a team's page", () => {
     expect(screen.queryByText("Members")).toBeNull();
     expect(screen.queryByText("Invite somebody")).toBeNull();
   });
+
+  it("starts the member's own details with the gender their account says, and a child's with nothing", async () => {
+    const withChild = {
+      ...team,
+      mine: [...team.mine, { memberId: 4, participantId: 7, role: "member" }],
+      roster: [...team.roster, { id: 4, role: "member", name: "Mia", junior: true, mine: true, participantId: 7, birthDeclared: false, genderDeclared: false, joinedAt: "2026-11-04" }],
+    };
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        const body = url.includes("/api/my/about")
+          ? { gender: "woman" }
+          : url.includes("/history")
+            ? { history: { tournaments: [], leagues: [] } }
+            : url.includes("/api/my/people")
+              ? { people: [] }
+              : { team: withChild, signedIn: true };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    const { container } = render(<TeamPage />);
+    await screen.findByText("Shuttle Club", { exact: false });
+    await act(async () => {});
+    const own = container.querySelector('select[name="gender1"]') as HTMLSelectElement;
+    const child = container.querySelector('select[name="gender4"]') as HTMLSelectElement;
+    expect(own.value).toBe("woman");
+    expect(child.value).toBe("");
+    // The account keeps no date of birth: it starts empty, and stays the member's to change.
+    expect((container.querySelector('input[name="dob1"]') as HTMLInputElement).value).toBe("");
+    fireEvent.change(own, { target: { value: "man" } });
+    expect(own.value).toBe("man");
+    expect(asked.filter((u) => u.includes("/api/my/about"))).toHaveLength(1);
+  });
 });
 
 describe("the team picker on a team event's entry", () => {

@@ -1,11 +1,12 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { ENQUIRY_KINDS, type EnquiryKind } from "@/lib/enquiries-shared";
 import { todayISO } from "@/lib/time";
+import { knownContact } from "@/lib/known-contact";
 
 /**
  * Private hire and events (lib/enquiries.ts): not a slot on the grid but a
@@ -18,6 +19,18 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Once opened, who is asking: from the account, or from this device's last booking; only fields still empty.
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void knownContact().then((c) => {
+      if (live && c) setForm((f) => ({ ...f, name: f.name || c.name, phone: f.phone || c.phone, email: f.email || c.email }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [open]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
