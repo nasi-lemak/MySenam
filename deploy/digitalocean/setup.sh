@@ -244,6 +244,10 @@ ADMIN_PASSWORD=
 # SITE_NAME=MySenam
 # MYSENAM_COUNTRY=MY
 # MYSENAM_MARKETPLACE=on
+# What venues pay is set in the dashboard (Venues & staff, Billing, Plans by
+# size); the launch pilot gives every venue that goes live three months free
+# before its first invoice (docs/business/pricing.md). Back to 1 when it ends.
+# MYSENAM_FREE_MONTHS=3
 
 # --------------------------------------------------------------------- email
 # Amazon SES over HTTPS (docs/operations/email-ses-checklist.md). The three

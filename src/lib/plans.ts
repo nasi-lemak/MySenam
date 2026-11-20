@@ -30,9 +30,10 @@ export interface PlanTiers {
 export const MAX_TIERS = 8;
 
 /**
- * A starting point the owner can adopt and change, in ringgit: tiers that
- * cover the cost model in docs/business/pricing.md at every size. Not an
- * approved price; what venues pay is the owner's decision.
+ * The tiers the owner approved on 20 November 2026 (docs/business/pricing.md),
+ * in ringgit: they cover the cost model there at every size. Offered as
+ * *Use suggested tiers*; nothing is charged by them until the owner saves them
+ * under Billing, and the owner can change them there.
  */
 export const SUGGESTED_TIERS: PlanTiers = {
   tiers: [

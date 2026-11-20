@@ -61,9 +61,11 @@ come from first-time customers who choose SMS; the daily cap on codes
 
 ## Pricing for launch: comparison and recommendation
 
-Prepared on 24 October 2026 for the owner's decision. **Nothing here is an
-approved price**, and nothing in the code was changed to match it: what venues
-pay is still whatever the owner sets (default free, below). Figures marked
+Prepared on 24 October 2026 for the owner's decision; the owner approved its
+recommendation on 20 November 2026 ([below](#the-owners-decision-20-november-2026)).
+No code was changed to match it: what venues pay is whatever is saved under
+*Billing* (default free, below), so the price applies only once the owner has
+saved it there. Figures marked
 VERIFIED were read on the provider's own page on 18 October 2026, in the
 [go-to-market research](../research/go-to-market/index.md); the rest are
 assumptions from the cost model above.
@@ -180,15 +182,33 @@ Trade-offs accepted by this recommendation: prices this low need many venues
 support person, on the assumptions above), and they rely on venues setting
 themselves up with little help.
 
+### The owner's decision, 20 November 2026
+
+The recommendation above is approved:
+
+- **The price** is by number of courts and rooms, the suggested tiers:
+  1–5 RM19.90, 6–15 RM39.90, 16–30 RM69.90, 31–50 RM99.90 and RM2 for each
+  past 50, a month. Every tier has every feature.
+- **Early venues** go live on a written pilot: free for three months from going
+  live, then the price above, the end date agreed in writing.
+- **WhatsApp** stays as prepaid packs (RM20 for 200), urgent news included.
+- **No commission** on bookings: booking money stays with the venue.
+
+Applying it in production is the owner's, in two settings: the tiers saved
+under *Venues & staff → Billing → Plans by size* (*Use suggested tiers*, then
+save), and `MYSENAM_FREE_MONTHS=3` in the server's settings for the pilot
+(every venue going live while it is set gets the rest of that month and three
+more free; set it back to 1 when the pilot ends). A venue on different terms
+gets its own fee or billing start date under *Billing*. The public `/pricing`
+page then shows the tiers and the free months from those same settings.
+
 ## Open decisions
 
 Not settled in code or in these documents; each is the owner's to decide.
 
-- **The price venues pay after a pilot**, and whether to publish it: the
-  recommendation above, or another. Until then `MYSENAM_VENUE_FEE` stays 0
-  and `/pricing` says prices are not set yet.
-- **The pilot terms**: how many venues, how long, and what they agree to
-  afterwards.
+- **The pilot's size and its written terms**: how many venues, and the
+  agreement each signs (the length, three months, and the price after it are
+  decided above).
 - **Claims on the public `/pricing` page that are commercial terms, not
   software facts:** "no contract" and "no setup fee" (the code charges no
   setup fee; whether venues sign a contract is not decided in the code or the
