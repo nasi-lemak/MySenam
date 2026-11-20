@@ -1029,6 +1029,23 @@ live checks pass ([pricing](../features/pricing.md#buying-a-pass-online)).
   by voiding it with money back. At a private venue they are sold only to
   people on its list; at a members-only venue a pass makes nobody a member.
 
+### Travel visits
+
+Between venues that each opt in, with no money between them
+([travel visits](../features/venue-operations.md#travel-visits),
+[ADR 0087](../architecture/decisions/0087-travel-visits-between-venues.md)).
+
+- **Figures to confirm:** the 25 km from home and 1 to 8 days a month were
+  proposed with the owner's decision, not decided by the owner.
+- **Members-only and private hosts** turn visitors away, as for anybody who is
+  not their member or on their list.
+- **Counted per venue:** a business with several branches taking part gives
+  each branch's days separately.
+- **Nothing balances** visits a venue gives against visits its members take.
+- **Distance** is straight-line between map pins; a branch with no pin is not
+  counted as home.
+- **Not checked in a browser** scenario: the desk and its card are tested as components only.
+
 ### Rosters and supervision
 
 ([Who supervises a session](../features/venue-operations.md#who-supervises-a-session),

@@ -76,7 +76,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
     ]);
   }
 
-  async function admit(person: Person, by: { by: "membership" } | { by: "pass"; passId: number } | { by: "walk_in"; via: CounterMethod }) {
+  async function admit(person: Person, by: { by: "membership" } | { by: "travel" } | { by: "pass"; passId: number } | { by: "walk_in"; via: CounterMethod }) {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -98,7 +98,11 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
       if (!res.ok) throw new Error(t.err(data, t("nbk.desk.failed")));
       const a = data.admission;
       setNotice(
-        [t("nbk.desk.admitted", { name: a.name, time: clock.time(a.stayUntil, venueId) }), a.receipt ? t("nbk.desk.receipt", { number: a.receipt.number }) : null]
+        [
+          t("nbk.desk.admitted", { name: a.name, time: clock.time(a.stayUntil, venueId) }),
+          a.travel ? t("nbk.desk.travelAdmitted", { used: a.travel.used, n: a.travel.perMonth }) : null,
+          a.receipt ? t("nbk.desk.receipt", { number: a.receipt.number }) : null,
+        ]
           .filter(Boolean)
           .join(" ")
       );
@@ -200,7 +204,9 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
           </div>
           {people.map((p) => {
             const o = p.options;
-            const none = !o.membership && o.passes.length === 0 && o.walkIn === null;
+            // A travel visit only where no membership here lets them in (ADR 0087).
+            const travel = o.membership ? null : o.travel;
+            const none = !o.membership && !travel && o.passes.length === 0 && o.walkIn === null;
             return (
               <div key={p.participantId ?? "customer"} className="rounded-lg border border-slate-200 bg-white p-3">
                 <p className="text-sm font-semibold">{p.participantId === null ? t("nbk.desk.customer") : t("nbk.desk.participant", { name: p.name })}</p>
@@ -215,6 +221,14 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
                         {t("nbk.desk.admit")}: {t("nbk.desk.membership", { code: o.membership.code, plan: o.membership.plan })}
                       </button>
                     )}
+                    {travel &&
+                      (travel.visitedToday || travel.used < travel.perMonth ? (
+                        <button type="button" disabled={busy} onClick={() => void admit(p, { by: "travel" })} className={button}>
+                          {t("nbk.desk.admit")}: {t("nbk.desk.travel", { home: travel.home.name, area: travel.home.area, used: travel.used, n: travel.perMonth })}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-amber-700">{t("nbk.desk.travelUsed", { home: travel.home.name, n: travel.perMonth })}</span>
+                      ))}
                     {o.passes.map((pass) => (
                       <button key={pass.id} type="button" disabled={busy} onClick={() => void admit(p, { by: "pass", passId: pass.id })} className={button}>
                         {t("nbk.desk.admit")}:{" "}
@@ -262,6 +276,112 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
         </ul>
       )}
       {resource.selfCheckIn && <p className="mt-3 text-xs text-slate-500">{t("nbk.desk.selfCode", { path: `/checkin/entry/${resource.courtId}` })}</p>}
+      <TravelVisits venueId={venueId} />
     </section>
+  );
+}
+
+interface TravelStanding {
+  setting: { perMonth: number | null; located: boolean };
+  month: { hosted: number; away: number };
+  rules: { minKm: number; maxVisits: number; defaultVisits: number };
+  mayChange: boolean;
+}
+
+/**
+ * Travel visits (lib/travel-visits.ts, ADR 0087): whether the venue lets
+ * members of the other venues in the arrangement in, how many days a month
+ * each, and this month's counts. A manager takes part or stops; the desk sees
+ * how it stands.
+ */
+export function TravelVisits({ venueId }: { venueId: number }) {
+  const t = useStaffT();
+  const [standing, setStanding] = useState<TravelStanding | null>(null);
+  const [perMonth, setPerMonth] = useState(4);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/travel-visits?venueId=${venueId}`, { cache: "no-store" })
+      .then((res) => (res.ok ? readJson(res) : null))
+      .then((data: TravelStanding | null) => {
+        if (!live || !data) return;
+        setStanding(data);
+        setPerMonth(data.setting.perMonth ?? data.rules.defaultVisits);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [venueId]);
+
+  if (!standing) return null;
+  const { setting, rules, month } = standing;
+
+  async function save(value: number | null) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/travel-visits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ venueId, perMonth: value }),
+      });
+      const data = await readJson(res).catch(() => ({}));
+      if (!res.ok) throw new Error(t.err(data, t("nbk.desk.failed")));
+      setStanding(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("nbk.desk.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-brand-200 pt-3" data-testid="travel-visits">
+      <h3 className="text-sm font-semibold">{t("travel.desk.title")}</h3>
+      <p className="mt-0.5 text-xs text-slate-600">{t("travel.desk.intro", { km: rules.minKm })}</p>
+      <p className="mt-1 text-sm">{setting.perMonth === null ? t("travel.desk.off") : t("travel.desk.on", { n: setting.perMonth })}</p>
+      {(setting.perMonth !== null || month.hosted + month.away > 0) && (
+        <p className="text-xs text-slate-600">{t("travel.desk.month", { hosted: month.hosted, away: month.away })}</p>
+      )}
+      {!standing.mayChange ? (
+        <p className="mt-1 text-xs text-slate-500">{t("travel.desk.managerOnly")}</p>
+      ) : !setting.located ? (
+        <p className="mt-1 text-xs text-amber-700">{t("travel.desk.needsPlace")}</p>
+      ) : (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="flex flex-col text-xs font-medium text-slate-500">
+            {t("travel.desk.perMonth")}
+            <select value={perMonth} onChange={(e) => setPerMonth(Number(e.target.value))} className="mt-1 rounded-md border border-slate-300 px-2 py-1 text-sm">
+              {Array.from({ length: rules.maxVisits }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={busy || perMonth === setting.perMonth}
+            onClick={() => void save(perMonth)}
+            className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {setting.perMonth === null ? t("travel.desk.join") : t("travel.desk.save")}
+          </button>
+          {setting.perMonth !== null && (
+            <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              {t("travel.desk.leave")}
+            </button>
+          )}
+        </div>
+      )}
+      {error && (
+        <p className="mt-1 text-xs font-medium text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

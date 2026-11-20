@@ -3,6 +3,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import type { PublicEntry } from "@/lib/entries";
 import type { Phrase, T } from "@/lib/i18n";
 import { money } from "@/lib/region";
+import { TRAVEL_MIN_KM } from "@/lib/travel-visits";
 
 /**
  * On a venue's page, each resource taking entries with no set time
@@ -36,6 +37,7 @@ export function EntryPanel({ entries, t }: { entries: PublicEntry[]; t: T }) {
                 ].join(" · ")}
               </div>
             )}
+            {e.travelVisits !== null && <p className="mt-1 text-xs text-slate-600">{t("nbk.travel", { km: TRAVEL_MIN_KM, n: e.travelVisits })}</p>}
             {e.selfCheckIn ? (
               <Link href={`/checkin/entry/${e.courtId}`} className="mt-1 inline-block text-xs font-semibold text-brand-800 underline">
                 {t("nbk.selfLink")}

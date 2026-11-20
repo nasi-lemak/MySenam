@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ venueId, courtId, phone, name, participantId?, by: "membership" | "pass" | "walk_in", passId?, via?, agreeWaiver? }`:
+ * `{ venueId, courtId, phone, name, participantId?, by: "membership" | "travel" | "pass" | "walk_in", passId?, via?, agreeWaiver? }`:
  * let somebody in (a participant as themself, under their guardian's number); a walk-in is sold at the
  * resource's price and receipted as a counter sale, `via` saying how it was paid. `agreeWaiver`: the person
  * (or the guardian) agreed to the waiver on paper just now. Logged as `entry.admitted`.
@@ -97,9 +97,10 @@ export async function POST(req: NextRequest) {
   if (participantId !== null && !Number.isInteger(participantId)) return NextResponse.json({ error: "participantId is a participant's id." }, { status: 400 });
   let by: AdmitInput["by"];
   if (body.by === "membership") by = { kind: "membership" };
+  else if (body.by === "travel") by = { kind: "travel" };
   else if (body.by === "pass" && Number.isInteger(body.passId)) by = { kind: "pass", passId: body.passId as number };
   else if (body.by === "walk_in") by = { kind: "walk_in", via: body.via };
-  else return NextResponse.json({ error: "by is membership, pass (with passId) or walk_in." }, { status: 400 });
+  else return NextResponse.json({ error: "by is membership, travel, pass (with passId) or walk_in." }, { status: 400 });
 
   const admitted = await admitEntry({
     courtId: resource.courtId,
@@ -113,6 +114,8 @@ export async function POST(req: NextRequest) {
   const how =
     admitted.admittedBy === "membership"
       ? `membership ${admitted.membershipCode}`
+      : admitted.travel
+        ? `a travel visit, member at ${admitted.travel.home.name} (${admitted.travel.used} of ${admitted.travel.perMonth} this month)`
       : admitted.admittedBy === "walk_in"
         ? `walk-in${admitted.receipt ? `, receipt ${admitted.receipt.number}` : ", free"}`
         : `${admitted.admittedBy === "day_pass" ? "day pass" : "pass"} ${admitted.pass?.code} (${admitted.pass?.remaining} left)`;

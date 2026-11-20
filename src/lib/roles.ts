@@ -36,6 +36,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/loyalty$/, methods: ["POST"] },
   { path: /^\/api\/admin\/concessions$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/waiver$/, methods: ["POST"] },
+  // Taking part in travel visits lets strangers in and the venue's members elsewhere (ADR 0087).
+  { path: /^\/api\/admin\/travel-visits$/, methods: ["POST"] },
   // Opening an account gives credit; the desk charges bookings to it and takes its payments.
   { path: /^\/api\/admin\/accounts(\/bookers|\/invoices|\/credits|\/settings)?$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/accounts\/invoices\/\d+$/, methods: ["DELETE"] },

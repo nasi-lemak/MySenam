@@ -17,6 +17,7 @@ import { signOffHolds } from "./sign-offs";
 import { courtZone, getCourt, memberNumberTrusted } from "./store";
 import { todayISO } from "./time";
 import { busyness, COUNTER_METHODS, type Busyness, type Court, type CounterMethod, type Refusal } from "./types";
+import { lockTravelVisits, travelLeft, travelOption, travelSetting, type TravelOption } from "./travel-visits";
 import { signWaiver, waiverSigned, waiverSignedFor } from "./waivers";
 import { activityName } from "./activity-registry";
 import type { ErrorCode } from "./i18n";
@@ -45,7 +46,9 @@ import type { ErrorCode } from "./i18n";
  * last place.
  *
  * **What admits.** A membership whose plan admits with no booking
- * (`membership_plans.admits_entry`, for any resource or one activity); a pass
+ * (`membership_plans.admits_entry`, for any resource or one activity); a
+ * travel visit on such a membership of another venue in the arrangement
+ * (lib/travel-visits.ts, ADR 0087); a pass
  * (each admission spends one entry, by the pass's scope: one person's pass
  * only its person, a pass for a booking or each place anybody its holder's
  * number brings); a day pass (one entry, then the whole of that day); or, at
@@ -60,10 +63,10 @@ import type { ErrorCode } from "./i18n";
  *
  * **Who admits.** The desk, always. The customer themself, by the resource's
  * check-in code, only where its rules allow self check-in, only for their own
- * entry, and only on a membership, pass or day pass (nobody takes money there).
+ * entry, and only on a membership, travel visit, pass or day pass (nobody takes money there).
  */
 
-export type EntryAdmit = "membership" | "pass" | "day_pass" | "walk_in";
+export type EntryAdmit = "membership" | "pass" | "day_pass" | "walk_in" | "travel";
 export type EntryChannel = "desk" | "self";
 
 /** A resource taking entries, as its rules resolve today. */
@@ -118,6 +121,8 @@ export interface EntryOptions {
   membership: { id: number; code: string; plan: string } | null;
   passes: { id: number; code: string; name: string; remaining: number; dayPass: boolean; usedToday: boolean; expiresOn: string }[];
   walkIn: number | null;
+  /** A membership elsewhere letting them in on a travel visit, with the visits used this month (ADR 0087); null: none. Its home venue's own code and id stay with the home venue. */
+  travel: Omit<TravelOption, "membershipId" | "membershipCode"> | null;
   alreadyIn: boolean;
   /** Whether this person must still agree to the venue's waiver as it stands: false where there is none or they have (ADR 0085). */
   waiverNeeded: boolean;
@@ -330,6 +335,11 @@ export async function entryOptions(resource: EntryResource, person: EntryPerson,
     membership: await admittingMembership(court, person, channel, date),
     passes: await admittingPasses(court, person, channel, date),
     walkIn: channel === "desk" ? resource.price : null,
+    travel: await travelOption(court, person, channel, date, await courtZone(court.id)).then((o) => {
+      if (!o) return null;
+      const { membershipId: _id, membershipCode: _code, ...shown } = o;
+      return shown;
+    }),
     alreadyIn: await alreadyIn(court.id, person, new Date().toISOString()),
     waiverNeeded: !(person.participantId !== null ? await waiverSignedFor(court.venueId, person.participantId) : await waiverSigned(court.venueId, person.phone)),
   };
@@ -399,7 +409,7 @@ export interface AdmitInput {
   courtId: number;
   person: EntryPerson;
   /** What lets them in: a membership, a pass (or day pass) by its id, or a walk-in entry paid at the counter. */
-  by: { kind: "membership" } | { kind: "pass"; passId: number } | { kind: "walk_in"; via: unknown };
+  by: { kind: "membership" } | { kind: "travel" } | { kind: "pass"; passId: number } | { kind: "walk_in"; via: unknown };
   channel: EntryChannel;
   /** The person (or their guardian) agrees to the venue's waiver now: online by ticking it, at the desk on paper. */
   agreeWaiver?: boolean;
@@ -415,6 +425,8 @@ export interface Admission {
   stayUntil: string;
   /** What it used: the membership's code, the pass's code (and what is left on it), or the counter sale's receipt. */
   membershipCode?: string;
+  /** On a travel visit: the home venue, and the days visited here this month, this one included. */
+  travel?: { home: TravelOption["home"]; used: number; perMonth: number };
   pass?: { code: string; remaining: number; dayPass: boolean };
   receipt?: { number: string; path: string } | null;
   saleId?: number;
@@ -464,6 +476,7 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
     // What lets them in.
     let admittedBy: EntryAdmit;
     let membership: { id: number; code: string } | null = null;
+    let travel: TravelOption | null = null;
     let pass: { id: number; code: string; remaining: number; dayPass: boolean; spend: boolean } | null = null;
     let saleId: number | null = null;
     let receipt: { number: string; path: string } | null = null;
@@ -471,6 +484,14 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
       membership = await admittingMembership(court, person, input.channel, date);
       if (!membership) return refuse("NBK_NO_MEMBERSHIP", { name: person.name });
       admittedBy = "membership";
+    } else if (input.by.kind === "travel") {
+      // Their visits here held still, so two admissions at once never both take the last.
+      await lockTravelVisits(court.venueId, person.phone);
+      travel = await travelOption(court, person, input.channel, date, zone);
+      if (!travel) return refuse("NBK_NO_TRAVEL", { name: person.name });
+      if (!travelLeft(travel)) return refuse("NBK_TRAVEL_USED", { name: person.name, count: travel.perMonth });
+      membership = { id: travel.membershipId, code: travel.membershipCode };
+      admittedBy = "travel";
     } else if (input.by.kind === "pass") {
       const passId = input.by.passId;
       // The pass's row first, so two admissions on it at once spend it one after the other.
@@ -498,9 +519,9 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
 
     const row = (await db
       .prepare(
-        `INSERT INTO entries (venue_id, court_id, takes_part_as, participant_id, user_id, name, phone, admitted_by, membership_id, pass_id, sale_id,
+        `INSERT INTO entries (venue_id, court_id, takes_part_as, participant_id, user_id, name, phone, admitted_by, membership_id, home_venue_id, pass_id, sale_id,
                               channel, admin_id, admin_name, admitted_at, stay_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz) RETURNING id`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz) RETURNING id`
       )
       .get(
         court.venueId,
@@ -512,6 +533,7 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
         person.phone,
         admittedBy,
         membership?.id ?? null,
+        travel?.home.id ?? null,
         pass?.id ?? null,
         saleId,
         input.channel,
@@ -541,7 +563,8 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
       name: person.name,
       admittedBy,
       stayUntil: new Date(now.getTime() + resource.maxStay * 60_000).toISOString(),
-      ...(membership ? { membershipCode: membership.code } : {}),
+      ...(membership && !travel ? { membershipCode: membership.code } : {}),
+      ...(travel ? { travel: { home: travel.home, used: travel.visitedToday ? travel.used : travel.used + 1, perMonth: travel.perMonth } } : {}),
       ...(pass ? { pass: { code: pass.code, remaining: pass.remaining, dayPass: pass.dayPass } } : {}),
       ...(saleId !== null ? { saleId, receipt } : {}),
       count: await entryCount(resource, now),
@@ -600,6 +623,8 @@ export interface PublicEntry {
   /** The plans admitting here, and the passes sold online for it (day passes first). */
   plans: string[];
   passes: { name: string; price: number; dayPass: boolean }[];
+  /** Taking members of other venues in on travel visits: days a month for each (ADR 0087); null: not. */
+  travelVisits: number | null;
 }
 
 export async function publicEntries(venueId: number): Promise<PublicEntry[]> {
@@ -615,6 +640,7 @@ export async function publicEntries(venueId: number): Promise<PublicEntry[]> {
         ORDER BY day_pass DESC, price, id`
     )
     .all(venueId)) as { name: string; price: number; day_pass: boolean; sport: string | null }[];
+  const travel = await travelSetting(venueId);
   const out: PublicEntry[] = [];
   for (const r of resources) {
     const court = (await getCourt(r.courtId))!;
@@ -627,6 +653,7 @@ export async function publicEntries(venueId: number): Promise<PublicEntry[]> {
       level: (await entryCount(r)).level,
       plans: plans.filter((p) => p.sport === null || courtOffers(court, p.sport)).map((p) => p.name),
       passes: products.filter((p) => p.sport === null || courtOffers(court, p.sport)).map((p) => ({ name: p.name, price: Number(p.price), dayPass: p.day_pass === true })),
+      travelVisits: travel.located ? travel.perMonth : null,
     });
   }
   return out;

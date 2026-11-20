@@ -528,6 +528,8 @@ its places until somebody leaves.
 - A **day pass**: one entry for one person that, once used, admits them again
   all that day (the venue's date of its first use) and on no other
   ([day passes](pricing.md#day-passes)).
+- A **travel visit**, for a member of another venue on a trip, where both
+  venues take part ([travel visits](#travel-visits)).
 - At the desk only, a **walk-in** at the resource's price: sold as a counter
   sale with its receipt ([selling at the counter](pricing.md#selling-at-the-counter)),
   how it was paid asked as any counter sale asks. A price of nothing admits
@@ -592,6 +594,61 @@ guardian; a child as themself; self check-in only where allowed and only on
 the account's own; a day pass bought online and then used; the venue page's
 level without names; live occupancy and the grid; the activity log; the
 venue API; the guide).
+
+### Travel visits
+
+Independent venues can let one another's members in while they are away
+from home, a few days a month, with no money between them
+(`src/lib/travel-visits.ts`, migration 0352,
+[ADR 0087](../architecture/decisions/0087-travel-visits-between-venues.md)).
+It is **off for every venue**. A manager turns it on under the Bookings tab's
+*Entry without booking* → *Travel visits* with one number: how many days a
+month each visitor may come in (1 to 8; 4 offered). Turned on, the venue lets
+in members of the other venues that have it on, and its own members may visit
+them. A venue needs its place set on the map to take part. Turning it off
+takes effect at once and owes nobody anything.
+
+**Who comes in.** Somebody themself, never a child or other participant, on
+their own membership at another venue taking part, of another business (a
+business's own branches already honour it): active, not suspended, on a plan
+that lets them in with no booking, for this resource's activity, as the term
+was sold. Online, only on the account's proved number. The host must be at
+least 25 km from every branch of the home business whose place is set:
+it is for a trip, not a second gym down the road.
+
+**How many.** A day with a travel visit at a host is one visit, however often
+they come in that day. The host's number caps those days in its own calendar
+month; the count is taken under a lock on the host and the number, so two
+admissions at once never both take the last. Past it, they are refused
+(`NBK_TRAVEL_USED`) and a walk-in is still sold as ever. One of the host's own
+memberships, passes or day passes comes first: the desk and the check-in page
+offer a travel visit only where none of the host's own memberships lets them
+in.
+
+**Nothing is sold.** No receipt, sale or e-invoice is written; the visitor
+pays their home venue as ever and the host is paid nothing. Every check of an
+ordinary admission stays: open, refused numbers, who the venue is for (a
+members-only or private host still turns visitors away), the host's waiver
+(agreed once, as anybody's), sign-offs and room.
+
+**What each side sees.** The host's desk shows the visitor as any entry, with
+the home venue's name and the days used this month; the admission is logged
+(`entry.admitted`, "a travel visit, member at …"). The *Travel visits* card
+shows this month's visits there and, for the home venue, how many visits its
+own members made elsewhere, never where or who. The venue's page says it takes
+travel visits and how many days a month. Self check-in on the resource's
+check-in page offers it where the resource allows self check-in. Turning it on
+or off is a manager's (front desk sees how it stands) and is logged
+(`settings.changed`).
+
+Tested: `tests/travel-visits.test.ts` (off by default; the number and the
+place; both sides needed; admitted at the desk with nothing sold; a day once;
+the month's cap and the next month; near home and near another branch;
+another branch of one's own business; a plan that does not admit and a child;
+either side stopping; self check-in on a proved number only; the venue page;
+the settings by role, logged, with this month's counts; the desk's log) and
+`tests/components/travel-visits-desk.test.tsx` (the desk's offer and refusal,
+the card for a manager and for front desk).
 
 ## Resources nobody is standing next to
 
