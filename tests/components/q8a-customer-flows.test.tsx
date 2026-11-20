@@ -265,6 +265,12 @@ describe("a waiting-list offer (X2-2)", () => {
     expect(document.body.textContent).not.toContain("payable at the counter");
     expect(screen.getByRole("link", { name: "Go to My Booking" }).getAttribute("href")).toBe("/my-booking?code=MS-HELD01&t=tok.sig");
     expect(screen.getByRole("link", { name: "Back to the venue" }).getAttribute("href")).toBe("/venue/2");
+    // Claimed: into a calendar, shared, and the way there, as the booking form's confirmation offers.
+    const actions = within(screen.getByTestId("booking-share-actions"));
+    expect(actions.getByRole("link", { name: /Google Calendar/ }).getAttribute("href")).toContain("https://calendar.google.com/calendar/render?");
+    expect(actions.getByRole("link", { name: /Share/ }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=.*MS-HELD01/);
+    expect(actions.getByRole("button", { name: /\.ics file/ })).toBeTruthy();
+    expect(actions.getByRole("link", { name: /Directions/ }).getAttribute("href")).toBe("https://www.google.com/maps/dir/?api=1&destination=1%20Jalan");
   });
 });
 
@@ -340,6 +346,34 @@ describe("the account's bookings (X2-4, X2-11)", () => {
       expect(document.body.textContent?.includes("the rest goes back")).toBe(kept < 22);
       cleanup();
     }
+  });
+
+  it("lists the bookings to come first, before credit, passes, memberships, receipts and refunds", async () => {
+    account([row({})]);
+    await show(<AccountPage />);
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings[0]).toBe("Upcoming bookings");
+  });
+
+  it("says what was done to a booking on that booking's card, not at the top of the page", async () => {
+    const moved = row({
+      id: 8,
+      code: "MS-MOVED1",
+      holdUntil: null,
+      movedLesson: { moveId: 1, until: "2099-01-01 00:00:00", from: { date: tomorrow, startMin: 1080, endMin: 1140 }, to: { date: tomorrow, startMin: 1140, endMin: 1200 }, priceDifference: 0, movedBy: "Staff" },
+    });
+    account([row({}), moved]);
+    const answer = route;
+    route = (u, init) => (u === "/api/my/bookings/cancel-moved" && init?.method === "POST" ? json({ booking: moved, refunds: [] }) : answer(u, init));
+    await show(<AccountPage />);
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await act(async () => void screen.getByRole("button", { name: within(screen.getByTestId("moved-lesson")).getByRole("button").textContent! }).click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    asked.mockRestore();
+    const notice = screen.getByTestId("booking-notice");
+    const card = notice.closest(".rounded-xl")!;
+    expect(card.textContent).toContain("MS-MOVED1");
+    expect(card.textContent).not.toContain("MS-HELD01");
   });
 
   it("where it does not, the cancel button is as before", async () => {

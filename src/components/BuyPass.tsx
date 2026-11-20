@@ -153,7 +153,11 @@ export default function BuyPass({
         </Link>
       )}
       {standing === "noPhone" && (
-        <Link href="/account" className="mt-2 inline-block font-semibold text-brand-800 underline">
+        // Add the number, then back to this venue's passes (app/account/phone, its `next`).
+        <Link
+          href={`/account/phone?next=${encodeURIComponent(`/venue/${venueId}`)}`}
+          className="mt-2 inline-block font-semibold text-brand-800 underline"
+        >
           {t("pso.noPhone")}
         </Link>
       )}

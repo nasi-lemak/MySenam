@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { googleCalendarUrl, icsContent, whatsappShareUrl } from "../src/lib/booking-links";
+import { directionsUrl, googleCalendarUrl, icsContent, whatsappShareUrl } from "../src/lib/booking-links";
 import type { BookingShareInfo } from "../src/lib/booking-links";
 
 /**
@@ -154,5 +154,15 @@ describe("the WhatsApp message", () => {
     // A booking that runs to close finishes at hour 24, which is midnight.
     const url = new URL(whatsappShareUrl({ ...booking, startHour: 23, endHour: 24 }));
     expect(url.searchParams.get("text")).toContain("11:00 PM – 12:00 AM");
+  });
+});
+
+describe("directions to the venue", () => {
+  it("go by its pin where it has one, else by its address, else nowhere", () => {
+    expect(directionsUrl({ lat: 3.1, lng: 101.6, address: "1 Jalan" })).toBe("https://www.google.com/maps/dir/?api=1&destination=3.1,101.6");
+    expect(directionsUrl({ lat: null, lng: null, address: "1 Jalan Gasing, PJ" })).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=1%20Jalan%20Gasing%2C%20PJ"
+    );
+    expect(directionsUrl({ lat: null, lng: null, address: "  " })).toBeNull();
   });
 });

@@ -76,7 +76,11 @@ export default function PhonePage() {
   if (signedOut)
     return (
       <p className="text-slate-600">
-        <Link href={`/login?next=/account/phone`} className="text-brand-700 underline">
+        {/* Back here once signed in, and on from here to where this page was taking them (its own `next`). */}
+        <Link
+          href={`/login?next=${encodeURIComponent(`/account/phone${next !== "/account" ? `?next=${encodeURIComponent(next)}` : ""}`)}`}
+          className="text-brand-700 underline"
+        >
           {t("nav.signIn")}
         </Link>
       </p>

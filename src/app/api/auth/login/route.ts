@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticate, createSession, SESSION_COOKIE } from "@/lib/auth";
 import { failedFor, rateLimit, refusedFor } from "@/lib/rate-limit";
 import { sessionCookieOptions } from "@/lib/session-cookie";
+import { applySavedLanguage } from "@/lib/saved-language";
 
 export const dynamic = "force-dynamic";
 
@@ -28,5 +29,7 @@ export async function POST(req: NextRequest) {
   const session = await createSession(user.id);
   const res = NextResponse.json({ user });
   res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(req, session.expiresAt));
+  // The account's own language on this device too, whatever the browser had before (lib/saved-language.ts).
+  await applySavedLanguage(res, user.id);
   return res;
 }

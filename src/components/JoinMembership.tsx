@@ -357,7 +357,11 @@ export default function JoinMembership({
         </Link>
       )}
       {standing.kind === "noPhone" && (
-        <Link href="/account" className="mt-2 inline-block font-semibold text-violet-800 underline">
+        // Add the number, then back to this venue's memberships (app/account/phone, its `next`).
+        <Link
+          href={`/account/phone?next=${encodeURIComponent(`/venue/${venueId}`)}`}
+          className="mt-2 inline-block font-semibold text-violet-800 underline"
+        >
           {t("member.noPhone")}
         </Link>
       )}

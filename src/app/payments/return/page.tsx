@@ -2,9 +2,13 @@ import Link from "next/link";
 import { allGateways, type PaymentResult } from "@/lib/gateways";
 import { accountForBill, paymentByBill, settleBill } from "@/lib/payments";
 import { serverT } from "@/lib/locale";
-import { localTimeOf, money } from "@/lib/region";
+import { localTimeOf, minuteClock, money, shortDate } from "@/lib/region";
 import { bookingLinkPath, bookingLinkToken } from "@/lib/booking-access";
-import { findBookingByCode, getCourt, getVenue } from "@/lib/store";
+import { bookAgainLink, findBookingByCode, getCourt, getVenue } from "@/lib/store";
+import { getDb } from "@/lib/db";
+import { todayISO } from "@/lib/time";
+import { directionsUrl } from "@/lib/booking-links";
+import BookingShareActions from "@/components/BookingShareActions";
 import type { Booking } from "@/lib/types";
 import PayOnline from "@/components/PayOnline";
 import { receiptOfPayment } from "@/lib/documents";
@@ -110,6 +114,9 @@ export default async function PaymentReturnPage({
       </div>
     );
 
+  // A tournament entry fee, a league's or a share of a game: back to that one, where it is still known; else the list.
+  const paidFor = payment?.status === "paid" && ["entry", "league", "share"].includes(payment.purpose) ? await whatItWasFor(payment.id) : {};
+
   // A tournament entry fee.
   if (payment?.purpose === "entry" && payment.status === "paid")
     return (
@@ -120,10 +127,10 @@ export default async function PaymentReturnPage({
           <p className="mt-2 text-sm text-slate-600">{t("pay.entryBody", { amount: payment.amount })}</p>
           {receiptLink}
           <Link
-            href="/tournaments"
+            href={paidFor.tournament ? `/tournaments/${paidFor.tournament}` : "/tournaments"}
             className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
-            {t("pay.entryBack")}
+            {paidFor.tournament ? t("cf1.pay.entryBack") : t("pay.entryBack")}
           </Link>
         </div>
       </div>
@@ -139,10 +146,10 @@ export default async function PaymentReturnPage({
           <p className="mt-2 text-sm text-slate-600">{t("pay.leagueBody", { amount: payment.amount })}</p>
           {receiptLink}
           <Link
-            href="/leagues"
+            href={paidFor.league ? `/leagues/${paidFor.league}` : "/leagues"}
             className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
-            {t("pay.leagueBack")}
+            {paidFor.league ? t("cf1.pay.leagueBack") : t("pay.leagueBack")}
           </Link>
         </div>
       </div>
@@ -158,10 +165,10 @@ export default async function PaymentReturnPage({
           <p className="mt-2 text-sm text-slate-600">{t("pay.shareBody", { amount: payment.amount })}</p>
           {receiptLink}
           <Link
-            href="/games"
+            href={paidFor.game ? `/games?game=${paidFor.game}` : "/games"}
             className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
-            {t("pay.shareBack")}
+            {paidFor.game ? t("cf1.pay.shareBack") : t("pay.shareBack")}
           </Link>
         </div>
       </div>
@@ -252,6 +259,16 @@ export default async function PaymentReturnPage({
               {t("gift.open")}
             </a>
           )}
+          {/* Not paid: back to the venue's gift page to try again, rather than nowhere. */}
+          {!voucher && payment.venueId && (
+            <Link
+              href={`/venue/${payment.venueId}/gift`}
+              className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
+              data-testid="gift-again"
+            >
+              {t("error.retry")}
+            </Link>
+          )}
           {receiptLink}
         </div>
       </div>
@@ -333,7 +350,7 @@ export default async function PaymentReturnPage({
   // held until when, and let go then, never "pay at the counter"; one already let go says so; and each still
   // to pay can be paid again here, by its signed link (lib/booking-access.ts), its code shown.
   const booked: Booking[] = [];
-  if (payment && outcome !== "paid")
+  if (payment)
     for (const code of payment.bookingCodes) {
       const b = await findBookingByCode(code);
       if (b) booked.push(b);
@@ -341,7 +358,17 @@ export default async function PaymentReturnPage({
   const toPay = booked.filter((b) => b.status === "confirmed" && b.paymentStatus === "unpaid" && b.totalPrice > 0);
   const held = toPay.filter((b) => !!b.holdUntil);
   const released = booked.some((b) => b.releasedUnpaid);
-  const zone = booked[0] ? (await getVenue((await getCourt(booked[0].courtId))?.venueId ?? 0))?.timeZone : undefined;
+  const firstCourt = booked[0] ? await getCourt(booked[0].courtId) : null;
+  const venue = firstCourt ? await getVenue(firstCourt.venueId) : null;
+  const zone = venue?.timeZone;
+  // Paid: what was booked, as the booking form's confirmation says it, with its calendar, share and directions.
+  const confirmed = outcome === "paid" ? booked.filter((b) => b.status === "confirmed") : [];
+  const courtName = (id: number) => venue?.courts.find((c) => c.id === id)?.name ?? "";
+  const when = (b: Booking) =>
+    `${minuteClock(b.startMin ?? Math.round(b.startHour * 60), t.locale)} – ${minuteClock(b.endMin ?? Math.round(b.endHour * 60), t.locale)}`;
+  // Let go unpaid: the same court and time again where that is still to come, else the next free date (lib/store.ts bookAgainLink).
+  const letGo = outcome === "notPaid" ? booked.find((b) => b.releasedUnpaid && b.classId === null) : undefined;
+  const againLink = letGo && venue ? await bookAgainPath(letGo, venue.id) : null;
   // The earliest hold to run out is the one to say.
   const holdEnds = held.map((b) => b.holdUntil!).sort()[0] ?? null;
   const due = Math.round(toPay.reduce((sum, b) => sum + b.totalPrice - (b.sharesPaid ?? 0), 0) * 100) / 100;
@@ -370,6 +397,51 @@ export default async function PaymentReturnPage({
                   : t("pay.notPaidBody")
               : t("pay.unknownBody")}
         </p>
+        {confirmed.length > 0 && venue && (
+          <dl className="mt-4 space-y-1.5 rounded-xl bg-slate-50 p-3 text-left text-sm" data-testid="return-summary">
+            <div className="flex justify-between gap-4">
+              <dt className="shrink-0 text-slate-500">{t("mine.venue")}</dt>
+              <dd className="text-right font-medium">{venue.name}</dd>
+            </div>
+            {confirmed.length === 1
+              ? (
+                  [
+                    [t("mine.court"), courtName(confirmed[0].courtId)],
+                    [t("mine.date"), shortDate(confirmed[0].date, t.locale, true)],
+                    [t("mine.time"), when(confirmed[0])],
+                  ] as [string, string][]
+                ).map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4">
+                    <dt className="shrink-0 text-slate-500">{label}</dt>
+                    <dd className="text-right font-medium">{value}</dd>
+                  </div>
+                ))
+              : confirmed.map((b) => (
+                  <div key={b.id} className="flex justify-between gap-4">
+                    <dt className="shrink-0 text-slate-500">{courtName(b.courtId)}</dt>
+                    <dd className="text-right font-medium">
+                      {shortDate(b.date, t.locale, true)} · {when(b)}
+                    </dd>
+                  </div>
+                ))}
+          </dl>
+        )}
+        {confirmed.length > 0 && venue && (
+          <BookingShareActions
+            info={{
+              code: confirmed[0].seriesCode ?? confirmed[0].code,
+              date: confirmed[0].date,
+              startHour: confirmed[0].startHour,
+              endHour: confirmed[0].endHour,
+              courtName: [...new Set(confirmed.map((b) => courtName(b.courtId)))].join(", "),
+              venueName: venue.name,
+              venueAddress: venue.address,
+              timeZone: venue.timeZone,
+              totalPrice: confirmed.reduce((sum, b) => sum + b.totalPrice, 0),
+            }}
+            directions={directionsUrl(venue)}
+          />
+        )}
         {outcome !== "paid" && booked.length > 0 && (
           <div className="mt-4 rounded-xl bg-brand-50 py-3 font-mono text-xl font-bold tracking-widest text-brand-700" data-testid="return-codes">
             {booked.map((b) => b.code).join(", ")}
@@ -383,6 +455,25 @@ export default async function PaymentReturnPage({
         {outcome === "notPaid" && released && !holdEnds && (
           <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{t("hold.released")}</p>
         )}
+        {outcome === "notPaid" && released && !holdEnds && toPay.length === 0 && againLink && (
+          <Link
+            href={againLink}
+            className="mt-4 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
+            data-testid="book-again"
+          >
+            {t("again.button")}
+          </Link>
+        )}
+        {/* Not heard yet: the same address again, which asks for the gateway's answer afresh. */}
+        {outcome === "unknown" && (
+          <a
+            href={`/payments/return${query.size > 0 ? `?${query.toString()}` : ""}`}
+            className="mt-4 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
+            data-testid="check-again"
+          >
+            {t("cf1.pay.checkAgain")}
+          </a>
+        )}
         {outcome === "notPaid" && toPay.length > 0 && due > 0 && (
           <div data-testid="pay-again">
             <p className="mt-4 text-sm font-semibold text-slate-700">{t("q8a.pay.again")}</p>
@@ -392,7 +483,9 @@ export default async function PaymentReturnPage({
         <Link
           href={payment ? await myBookingLink(payment.bookingCodes) : "/my-booking"}
           className={`mt-5 inline-block w-full rounded-lg py-2.5 font-semibold ${
-            outcome === "notPaid" && toPay.length > 0 ? "border border-brand-600 text-brand-700 hover:bg-brand-50" : "bg-brand-600 text-white hover:bg-brand-700"
+            (outcome === "notPaid" && (toPay.length > 0 || againLink)) || outcome === "unknown"
+              ? "border border-brand-600 text-brand-700 hover:bg-brand-50"
+              : "bg-brand-600 text-white hover:bg-brand-700"
           }`}
         >
           {t("pay.toMyBooking")}
@@ -406,4 +499,31 @@ export default async function PaymentReturnPage({
 async function myBookingLink(codes: string[]): Promise<string> {
   const first = codes[0] ? await findBookingByCode(codes[0]) : null;
   return first ? bookingLinkPath(first.code, first.date) : "/my-booking";
+}
+
+/** The tournament, league or game a paid entry fee, league fee or share was for, where its row is still there. */
+async function whatItWasFor(paymentId: number): Promise<{ tournament?: number; league?: number; game?: number }> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT te.tournament_id AS tournament, ls.league_id AS league, gp.game_id AS game
+         FROM online_payments p
+         LEFT JOIN tournament_entries te ON te.id = p.tournament_entry_id
+         LEFT JOIN league_places lp ON lp.id = p.league_place_id
+         LEFT JOIN league_seasons ls ON ls.id = lp.season_id
+         LEFT JOIN open_game_players gp ON gp.id = p.game_player_id
+        WHERE p.id = ?`
+    )
+    .get(paymentId)) as { tournament: number | null; league: number | null; game: number | null } | undefined;
+  return { tournament: row?.tournament ?? undefined, league: row?.league ?? undefined, game: row?.game ?? undefined };
+}
+
+/**
+ * "Book again" for a booking let go unpaid: the same court and time on its own date while that is still to come (the
+ * venue's board says whether it is still free), else the next free date, as Book again finds it elsewhere.
+ */
+async function bookAgainPath(b: Booking, venueId: number): Promise<string | null> {
+  if (b.date < todayISO()) return bookAgainLink(b.code);
+  const start = b.startMin ?? Math.round(b.startHour * 60);
+  const end = b.endMin ?? Math.round(b.endHour * 60);
+  return `/venue/${venueId}?date=${b.date}&sport=${b.sport}&court=${b.courtId}&start=${start}&minutes=${end - start}`;
 }

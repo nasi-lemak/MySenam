@@ -34,7 +34,11 @@ export default function AboutPage() {
 
   if (signedOut)
     return (
-      <Link href="/login?next=/account/about" className="text-brand-700 underline">
+      // Back here once signed in, and on from here to where this page was taking them (its own `next`).
+      <Link
+        href={`/login?next=${encodeURIComponent(`/account/about${next !== "/account" ? `?next=${encodeURIComponent(next)}` : ""}`)}`}
+        className="text-brand-700 underline"
+      >
         {t("nav.signIn")}
       </Link>
     );

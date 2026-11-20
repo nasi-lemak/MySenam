@@ -3,6 +3,7 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { completeRegistration } from "@/lib/registration";
 import { sessionCookieOptions } from "@/lib/session-cookie";
+import { applySavedLanguage } from "@/lib/saved-language";
 
 export const dynamic = "force-dynamic";
 
@@ -34,5 +35,7 @@ export async function POST(req: NextRequest) {
   const session = await createSession(result.user.id);
   const res = NextResponse.json({ user: result.user }, { status: 201 });
   res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(req, session.expiresAt));
+  // The language the sign-up was asked in, on whichever device the emailed link is opened (lib/saved-language.ts).
+  await applySavedLanguage(res, result.user.id);
   return res;
 }

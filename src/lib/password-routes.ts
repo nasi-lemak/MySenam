@@ -6,6 +6,7 @@ import { isLocale, LOCALE_COOKIE } from "./i18n";
 import { changePassword, hasPassword, requestReset, resetPassword, type AccountKind } from "./password-reset";
 import { rateLimit } from "./rate-limit";
 import { sessionCookieOptions } from "./session-cookie";
+import { applySavedLanguage } from "./saved-language";
 
 /**
  * The forgot / reset / change password endpoints, the same for customers
@@ -40,7 +41,8 @@ export function forgotRoute(kind: AccountKind) {
     const limited = (await rateLimit(req, "login", body.email.trim().toLowerCase())) ?? (await rateLimit(req, "forgot"));
     if (limited) return limited;
     const locale = req.cookies.get(LOCALE_COOKIE)?.value;
-    return NextResponse.json(await requestReset(kind, body.email, isLocale(locale) ? locale : "en"));
+    // Where a customer was going (`next`), for the emailed link to end on: requestReset keeps it only if it is a page on this site.
+    return NextResponse.json(await requestReset(kind, body.email, isLocale(locale) ? locale : "en", typeof body.next === "string" ? body.next : undefined));
   };
 }
 
@@ -58,6 +60,8 @@ export function resetRoute(kind: AccountKind) {
     const session = kind === "admin" ? await createAdminSession(result.accountId) : await createSession(result.accountId);
     const res = NextResponse.json({ ok: true });
     res.cookies.set(COOKIE[kind], session.token, sessionCookieOptions(req, session.expiresAt));
+    // Signed in by the reset: a customer's own language on this device too (lib/saved-language.ts).
+    if (kind === "user") await applySavedLanguage(res, result.accountId);
     return res;
   };
 }

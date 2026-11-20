@@ -21,10 +21,14 @@ export default function LoginPage() {
   const [google, setGoogle] = useState(false);
   // Signing up asks for the address only, and always answers "check your email" (lib/registration.ts).
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // A forgotten password: where they were going, carried through the reset so it ends there (lib/safe-path.ts guards it at each step).
+  const [forgotHref, setForgotHref] = useState("/forgot-password");
 
   // Whether this address offers Google; and a sign-in that came back refused says why.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const next = safePath(params.get("next"), "");
+    if (next) setForgotHref(`/forgot-password?next=${encodeURIComponent(next)}`);
     // Only a code this page has words for: never text from the address (lib/safe-path.ts).
     const failed = signInError(params.get("error"));
     if (failed) setError(failed === "google" ? t("auth.failed") : t(`q8a.auth.${failed}`));
@@ -169,7 +173,7 @@ export default function LoginPage() {
         </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
         {mode === "login" && (
-          <a href="/forgot-password" className="block text-center text-sm text-brand-700 underline">
+          <a href={forgotHref} className="block text-center text-sm text-brand-700 underline">
             {t("reset.forgot")}
           </a>
         )}
