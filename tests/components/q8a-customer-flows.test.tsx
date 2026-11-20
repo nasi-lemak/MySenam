@@ -161,6 +161,59 @@ describe("My Booking from a link (X2-8, X2-4)", () => {
   });
 });
 
+describe("My Booking, signed in", () => {
+  const listed = (over: Record<string, unknown>) => ({
+    ...heldBooking,
+    holdUntil: null,
+    courtName: "Court 1",
+    sport: "badminton",
+    venueId: 2,
+    venueName: "SmashPoint",
+    venueArea: "PJ",
+    venueAddress: "1 Jalan",
+    venueTimeZone: "Asia/Kuala_Lumpur",
+    ...over,
+  });
+  const found = {
+    booking: { ...heldBooking, holdUntil: null, code: "MS-SOON01", date: addDays(todayISO(), 1) },
+    court: { id: 3, name: "Court 1", unmanned: false },
+    venue: { name: "SmashPoint", area: "PJ", address: "1 Jalan", cancelCutoffHours: 0, timeZone: "Asia/Kuala_Lumpur" },
+    payOnline: true,
+    depositPercent: null,
+    link: "/my-booking?code=MS-SOON01&t=abc.def",
+  };
+
+  it("lists the account's bookings, soonest first, and opens one without a code typed; and goes back to them all", async () => {
+    at("/my-booking");
+    const later = listed({ id: 2, code: "MS-LATER1", date: addDays(todayISO(), 5) });
+    const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), phone: "0199999999" });
+    const gone = listed({ id: 3, code: "MS-GONE01", date: addDays(todayISO(), -3) });
+    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [later, gone, soon], refunds: [] }) : u.startsWith("/api/bookings?") ? json(found) : undefined);
+    await show(<MyBookingPage />);
+    const shown = [...screen.getByTestId("my-bookings").querySelectorAll("section [data-testid^='my-booking-']")].map((e) => e.getAttribute("data-testid"));
+    expect(shown).toEqual(["my-booking-MS-SOON01", "my-booking-MS-LATER1"]);
+    // Past ones are below, folded; the lookup by code is still there, folded.
+    expect(screen.getByText("Past & cancelled")).toBeTruthy();
+    expect(screen.getByText("Find a booking by its code")).toBeTruthy();
+    await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
+    // Opened by its own code and the number it was booked with, as a lookup would be.
+    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=MS-SOON01&phone=0199999999");
+    expect(screen.queryByTestId("my-bookings")).toBeNull();
+    await act(async () => void screen.getByRole("button", { name: /All my bookings/ }).click());
+    expect(screen.getByTestId("my-bookings")).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/my-booking");
+  });
+
+  it("signed out, asks for the code as before and says signing in lists them", async () => {
+    at("/my-booking");
+    route = (u) => (u.startsWith("/api/my/bookings") ? json({ error: "Please sign in." }, false, 401) : undefined);
+    await show(<MyBookingPage />);
+    expect(screen.queryByTestId("my-bookings")).toBeNull();
+    expect(screen.getByRole("button", { name: "Find my booking" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/my-booking");
+  });
+});
+
 describe("a waiting-list offer (X2-2)", () => {
   const offer = {
     venue: { id: 2, name: "SmashPoint", area: "PJ", address: "1 Jalan", timeZone: "Asia/Kuala_Lumpur" },

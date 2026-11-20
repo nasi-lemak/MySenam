@@ -1994,6 +1994,16 @@ the same button for a booking looked up by code and phone.
 
 ## Finding your booking
 
+**Signed in, nothing to type.** *My Booking* (`/my-booking`) lists the account's
+bookings (the same as [the account's](#bookings-on-the-account)): those still to
+come, soonest first, and past or cancelled ones below, folded. Each opens on the
+same page, by its own code and the number it was booked with, with everything
+the page offers, and *All my bookings* goes back to the list. *Find a booking by
+its code* stays, folded, for one the account does not hold (made at the counter
+under another number, or under another address). Signed out, the page asks for
+the code and phone as before and says that signing in lists them
+(`src/components/MyBookingsList.tsx`; `tests/components/q8a-customer-flows.test.tsx`).
+
 ### Links that open a booking
 
 Every message that sends a customer to their booking (the confirmation, a

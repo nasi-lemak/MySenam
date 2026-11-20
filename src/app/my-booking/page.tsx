@@ -21,6 +21,9 @@ import VenueContact from "@/components/VenueContact";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import { concessionWords } from "@/lib/concessions-shared";
 import type { RefundStatus } from "@/lib/payments";
+import { MyBookingsList } from "@/components/MyBookingsList";
+import type { UserBookingRow } from "@/lib/store";
+import Link from "next/link";
 
 interface Result {
   booking: Booking;
@@ -58,6 +61,9 @@ export default function MyBookingPage() {
   const [code, setCode] = useState("");
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  // Signed in: the account's bookings, listed so nobody types a code (null: not known yet, or signed out).
+  const [mine, setMine] = useState<UserBookingRow[] | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** What the venue kept of a late cancellation just made. */
   const [kept, setKept] = useState<number | null>(null);
@@ -119,6 +125,44 @@ export default function MyBookingPage() {
     },
     [t]
   );
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/my/bookings", { cache: "no-store" })
+      .then(async (res) => {
+        if (!live) return;
+        const data = res.ok ? await readJson(res) : null;
+        // Signed out, the route answers 401; anything but a list is taken as signed out too.
+        if (!Array.isArray(data?.bookings)) return setSignedIn(false);
+        setMine(data.bookings);
+        setSignedIn(true);
+      })
+      .catch(() => live && setSignedIn(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /** One of the account's bookings opened here, as a lookup by its own code and number would. */
+  function openListed(listed: UserBookingRow) {
+    setCode(listed.code);
+    setPhone(listed.phone);
+    void open({ code: listed.code, phone: listed.phone });
+    window.scrollTo?.({ top: 0 });
+  }
+
+  /** Back from one booking to the account's list. */
+  function backToList() {
+    setResult(null);
+    setError(null);
+    setKept(null);
+    setRefunded([]);
+    try {
+      window.history.replaceState(null, "", "/my-booking");
+    } catch {
+      // An address that cannot be changed: the list shows all the same.
+    }
+  }
 
   // Opened from a link: the code filled in, and the booking found where the link carries its proof.
   useEffect(() => {
@@ -214,42 +258,103 @@ export default function MyBookingPage() {
       <div>
         <h1 className="text-2xl font-bold">{t("mine.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          {t("mine.intro")}
+          {signedIn ? t("mine.signedInIntro") : t("mine.intro")}
         </p>
       </div>
 
-      <form
-        onSubmit={lookup}
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-      >
-        <label className="block text-sm font-medium text-slate-700">
-          {t("mine.code")}
-          <input
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="MS-XXXXXX"
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-brand-500 focus:outline-none"
-          />
-        </label>
-        <label className="block text-sm font-medium text-slate-700">
-          {t("mine.phone")}
-          <input
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder={t("auth.phonePlaceholder")}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-        >
-          {busy ? t("auth.working") : t("mine.find")}
+      {/* Signed in and looking at one booking: the way back to all of them. */}
+      {signedIn && result && (
+        <button type="button" onClick={backToList} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
+          ← {t("mine.allMine")}
         </button>
-      </form>
+      )}
+      {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
+      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {signedIn === false && (
+        <p className="text-sm text-slate-600">
+          {t("mine.signInPrompt")}{" "}
+          <Link href="/login?next=/my-booking" className="font-medium text-brand-700 underline">
+            {t("nav.signIn")}
+          </Link>
+        </p>
+      )}
+
+      {signedIn ? (
+        !result && (
+          <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
+            <summary className="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-slate-700">{t("mine.findByCode")}</summary>
+            <div className="pb-2 pt-1">
+            <form
+              onSubmit={lookup}
+              className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <label className="block text-sm font-medium text-slate-700">
+                {t("mine.code")}
+                <input
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder="MS-XXXXXX"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-brand-500 focus:outline-none"
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                {t("mine.phone")}
+                <input
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder={t("auth.phonePlaceholder")}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {busy ? t("auth.working") : t("mine.find")}
+              </button>
+            </form>
+            </div>
+          </details>
+        )
+      ) : (
+        <>
+        <form
+          onSubmit={lookup}
+          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        >
+          <label className="block text-sm font-medium text-slate-700">
+            {t("mine.code")}
+            <input
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="MS-XXXXXX"
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+          <label className="block text-sm font-medium text-slate-700">
+            {t("mine.phone")}
+            <input
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t("auth.phonePlaceholder")}
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {busy ? t("auth.working") : t("mine.find")}
+          </button>
+        </form>
+        </>
+      )}
 
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
