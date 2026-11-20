@@ -302,6 +302,28 @@ export async function bookCourt(a: Actor, courtId: number, date: string, hour: n
   return b;
 }
 
+/**
+ * One booking opened on My Booking as its customer would: signed in, from the
+ * account's list (an earlier one under its fold); signed out, by its code and
+ * the number it was booked with.
+ */
+export async function openOnMyBooking(page: Page, code: string, phone: string): Promise<void> {
+  await page.goto(`${url}/my-booking`);
+  const list = page.getByTestId("my-bookings");
+  await list.or(page.getByTestId("my-bookings-sign-in")).first().waitFor();
+  if (await list.isVisible()) {
+    const row = page.getByTestId(`my-booking-${code}`);
+    if (!(await row.isVisible())) await list.locator("summary").click();
+    await row.click();
+    await list.waitFor({ state: "detached" });
+  } else {
+    await page.getByLabel("Booking code").fill(code);
+    await page.getByLabel("Phone number").fill(phone);
+    await page.getByRole("button", { name: "Find my booking" }).click();
+  }
+  await page.locator(".font-mono").filter({ hasText: code }).first().waitFor();
+}
+
 /** Waits until nothing matches (Playwright's own assertions are not Vitest's). */
 export async function gone(locator: import("playwright-core").Locator, timeout = 10_000): Promise<void> {
   const deadline = Date.now() + timeout;

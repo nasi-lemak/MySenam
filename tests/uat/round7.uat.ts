@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
-import { dayAhead, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { dayAhead, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -537,10 +537,7 @@ describe.skipIf(gateway === null || !serverLog)("paying a dearer coach's differe
     });
 
     await s.step(customer, "on My booking, the lesson shows the RM20 paid online with its own receipt, for RM20 and Ben Tan; she is emailed the receipt", async () => {
-      await p.goto(`${url}/my-booking`);
-      await p.getByLabel("Booking code").fill(lesson1);
-      await p.getByLabel("Phone number").fill(customer.phone);
-      await p.getByRole("button", { name: "Find my booking" }).click();
+      await openOnMyBooking(p, lesson1, customer.phone);
       const paid = p.getByTestId("coach-difference").getByText("RM20 for Ben Tan's fee: paid online.");
       await paid.waitFor();
       expect(await p.getByRole("button", { name: /^Pay RM20 online/ }).count()).toBe(0);

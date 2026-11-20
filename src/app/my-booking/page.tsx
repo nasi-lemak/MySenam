@@ -271,7 +271,7 @@ export default function MyBookingPage() {
       {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn === false && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600" data-testid="my-bookings-sign-in">
           {t("mine.signInPrompt")}{" "}
           <Link href="/login?next=/my-booking" className="font-medium text-brand-700 underline">
             {t("nav.signIn")}
@@ -279,7 +279,8 @@ export default function MyBookingPage() {
         </p>
       )}
 
-      {signedIn ? (
+      {/* Nothing until the account is known, so the form never flashes up before the list. */}
+      {signedIn === null ? null : signedIn ? (
         !result && (
           <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
             <summary className="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-slate-700">{t("mine.findByCode")}</summary>

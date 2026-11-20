@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { bookCourt, dayAhead, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor, type Scenario } from "./harness";
+import { bookCourt, dayAhead, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor, type Scenario } from "./harness";
 
 /**
  * Changing a booking's time, as customers and a venue's staff meet it: a
@@ -55,11 +55,7 @@ async function signInManager(a: Actor, email: string) {
 
 /** My Booking, opened on one booking by its code and the phone it was booked with. */
 async function findOnMyBooking(a: Actor, code: string) {
-  await a.page.goto(`${url}/my-booking`);
-  await a.page.getByLabel("Booking code").fill(code);
-  await a.page.getByLabel("Phone number").fill(a.phone);
-  await a.page.getByRole("button", { name: "Find my booking" }).click();
-  await a.page.getByText(code).first().waitFor();
+  await openOnMyBooking(a.page, code, a.phone);
 }
 
 /** The Time line on My Booking. */

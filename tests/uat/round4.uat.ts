@@ -2,7 +2,7 @@ import fs from "fs";
 import net from "net";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { freeSlot, gone, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { applyFor, archeryRange, confirmedCode, decideApi, family, laneLink, STAFF_PASSWORD, staffApi, staffSignIn, type Child, type Range } from "./families";
 
 /**
@@ -889,10 +889,7 @@ describe("places: one person's place on a booking of several", () => {
     });
 
     await s.step(mother, "reads the receipt: both places, Amani's junior price once and on her place alone, RM15", async () => {
-      await page.goto(`${url}/my-booking`);
-      await page.getByLabel("Booking code").fill(code);
-      await page.getByLabel("Phone number").fill(mother.phone);
-      await page.getByRole("button", { name: "Find my booking" }).click();
+      await openOnMyBooking(page, code, mother.phone);
       const href = await page.getByRole("link", { name: "Receipt ↗" }).getAttribute("href");
       await page.goto(new URL(href!, url).toString());
       const body = page.locator("article");

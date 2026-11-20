@@ -85,7 +85,7 @@ function Row({ t, b, onOpen }: { t: T; b: UserBookingRow; onOpen: (b: UserBookin
       ) : (
         <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{t("mine.cancelled")}</span>
       )}
-      <span aria-hidden className="shrink-0 text-slate-400">
+      <span aria-hidden className="shrink-0 text-slate-500">
         ›
       </span>
     </button>

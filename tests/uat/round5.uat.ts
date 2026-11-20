@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, freeSlot, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { dayAhead, freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 
 /**
@@ -142,10 +142,7 @@ function bookChildren(parent: Actor, at: { courtId: number; date: string; hour: 
 
 /** A booking's receipt, opened from My booking with its code and number: its text. */
 async function receiptText(page: Page, code: string, phone: string): Promise<string> {
-  await page.goto(`${url}/my-booking`);
-  await page.getByLabel("Booking code").fill(code);
-  await page.getByLabel("Phone number").fill(phone);
-  await page.getByRole("button", { name: "Find my booking" }).click();
+  await openOnMyBooking(page, code, phone);
   const href = await page.getByRole("link", { name: "Receipt ↗" }).getAttribute("href");
   await page.goto(new URL(href!, url).toString());
   const body = page.locator("article");

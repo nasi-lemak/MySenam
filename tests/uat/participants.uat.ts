@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { fitsScreen, freeSlot, gone, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { fitsScreen, freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import {
   applyFor,
   archeryRange,
@@ -67,10 +67,7 @@ async function takingPart(page: Page | Locator, who: { me: boolean; children: st
 
 /** What the door says for a booking, asked on My booking as the customer would. */
 async function doorFor(page: Page, code: string, phone: string): Promise<string> {
-  await page.goto(`${url}/my-booking`);
-  await page.getByLabel("Booking code").fill(code);
-  await page.getByLabel("Phone number").fill(phone);
-  await page.getByRole("button", { name: "Find my booking" }).click();
+  await openOnMyBooking(page, code, phone);
   await page.getByRole("button", { name: "Show me the door code" }).click();
   const said = page.locator("p.text-red-700");
   await said.waitFor();

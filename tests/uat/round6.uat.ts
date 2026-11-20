@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
-import { dayAhead, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { dayAhead, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 
 /**
@@ -458,10 +458,7 @@ describe("lessons given to another coach, and coaches the venue assigns", () => 
 
     await s.step(customer, "moves her first lesson to another time on My booking: told it keeps its coach, offered no other coach, and it stays with Ben Tan", async () => {
       const p = customer.page;
-      await p.goto(`${url}/my-booking`);
-      await p.getByLabel("Booking code").fill(lesson1);
-      await p.getByLabel("Phone number").fill(customer.phone);
-      await p.getByRole("button", { name: "Find my booking" }).click();
+      await openOnMyBooking(p, lesson1, customer.phone);
       await p.getByRole("button", { name: "Change date or time" }).click();
       await p.getByText("Your lesson keeps its coach: the times shown are when they take lessons and are free. To change the coach, ask the venue.").waitFor();
       expect(await coachPick(p).count()).toBe(0);
