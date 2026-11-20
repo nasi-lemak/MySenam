@@ -3,6 +3,7 @@ import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
 import { dayAhead, freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
+import { IDLE_KEEP_MS } from "../e2e/server";
 
 /**
  * Discounts together, several passes, memberships bought online, guardians a
@@ -941,7 +942,7 @@ async function phoneCheckingServer(dir: string): Promise<{ base: string; output:
   });
   const base = `http://127.0.0.1:${port}`;
   const root = path.join(import.meta.dirname, "..", "..");
-  const child = spawn(path.join(root, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1"], {
+  const child = spawn(path.join(root, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1", "--keepAliveTimeout", String(IDLE_KEEP_MS)], {
     cwd: root,
     env: {
       // As the main acceptance server (tests/e2e/server.ts): no provider credentials, so it behaves as an install without them (S33).

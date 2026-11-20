@@ -13,6 +13,13 @@ import type { TestProject } from "vitest/node";
  * as E2E_URL.
  */
 
+/**
+ * How long a test server keeps an idle connection open. `next start` closes one after a few seconds; a scenario's
+ * request context that sat idle that long could reuse the socket just as the server closed it, and the request failed
+ * with ECONNRESET (tournament day, release run of ff6ab43). Longer than any pause in a scenario, so it never happens.
+ */
+export const IDLE_KEEP_MS = 120_000;
+
 export const OWNER = {
   email: process.env.E2E_OWNER_EMAIL ?? "owner@e2e.my",
   password: process.env.E2E_OWNER_PASSWORD ?? "an end-to-end owner password",
@@ -40,7 +47,7 @@ export default async function setup(project: TestProject) {
   if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) throw new Error("Build the app first: npm run build");
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  server = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1"], {
+  server = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1", "--keepAliveTimeout", String(IDLE_KEEP_MS)], {
     cwd: ROOT,
     env: {
       ...withoutProviderEnv(process.env),

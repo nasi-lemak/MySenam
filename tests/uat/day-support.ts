@@ -2,7 +2,7 @@ import { spawn } from "child_process";
 import fs from "fs";
 import net from "net";
 import path from "path";
-import { OWNER } from "../e2e/server";
+import { IDLE_KEEP_MS, OWNER } from "../e2e/server";
 import { withoutProviderEnv } from "../hermetic-env";
 import type { Actor } from "./harness";
 
@@ -37,7 +37,7 @@ export async function clockedServer(dir: string): Promise<ClockedServer> {
   const clockFile = path.join(dir, "server-clock-offset.txt");
   fs.writeFileSync(clockFile, "0");
   const preload = path.join(import.meta.dirname, "day-clock.mjs");
-  const child = spawn(path.join(root, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1"], {
+  const child = spawn(path.join(root, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1", "--keepAliveTimeout", String(IDLE_KEEP_MS)], {
     cwd: root,
     env: {
       // As the main acceptance server (tests/e2e/server.ts): no provider credentials, so it behaves as an install without them.
