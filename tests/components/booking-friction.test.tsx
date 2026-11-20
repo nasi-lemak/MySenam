@@ -267,7 +267,7 @@ describe("the waiting list", () => {
   it("signed in, links to the account page where every list they are on is", async () => {
     user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
     const joined = await join();
-    expect(within(joined).getByRole("link", { name: "See your waiting lists" }).getAttribute("href")).toBe("/account");
+    expect(within(joined).getByRole("link", { name: "See your waiting lists" }).getAttribute("href")).toBe("/account#waitlist");
   });
 
   it("signed out, has only the link to leave", async () => {

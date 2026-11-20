@@ -1665,7 +1665,15 @@ function BookingForm({
           onChange={setCourtOf}
         />
       )}
-      <WaiverTick venueId={court.venueId} venueName={venueName} checked={agreeWaiver} onChange={setAgreeWaiver} />
+      {/* Shown unless everybody this booking is for has agreed already (ADR 0085). */}
+      <WaiverTick
+        venueId={court.venueId}
+        venueName={venueName}
+        checked={agreeWaiver}
+        onChange={setAgreeWaiver}
+        self={customerTakesPart || named.length === 0}
+        people={atCounter ? [] : named}
+      />
       {accounts.length > 0 && (
         <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
           {t("form.whoPays")}
@@ -2315,7 +2323,7 @@ function SlotWaitlistModal({
             {leaveToken && <LeaveLink t={t} token={leaveToken} />}
             {/* Signed in, every list they are on is on their account page, with a place offered to claim. */}
             {signedIn && (
-              <a href="/account" className="mt-2 block text-sm font-medium text-brand-700 underline">
+              <a href="/account#waitlist" className="mt-2 block text-sm font-medium text-brand-700 underline">
                 {t("bf1.queue.mine")}
               </a>
             )}

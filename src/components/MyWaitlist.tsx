@@ -42,7 +42,7 @@ export default function MyWaitlist({ phone }: { phone: string }) {
   if (entries.length === 0) return null;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section id="waitlist" className="scroll-mt-20 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="font-semibold">{t("wait.title")}</h2>
       <ul className="mt-3 space-y-3">
         {entries.map((entry) => (

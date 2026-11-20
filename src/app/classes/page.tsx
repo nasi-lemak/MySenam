@@ -528,7 +528,15 @@ function EnrolModal({
                   setMeToo(me);
                 }}
               />
-              <WaiverTick venueId={session.venueId} venueName={session.venueName} checked={agreeWaiver} onChange={setAgreeWaiver} />
+              {/* Shown unless everybody this enrolment is for has agreed already (ADR 0085). */}
+              <WaiverTick
+                venueId={session.venueId}
+                venueName={session.venueName}
+                checked={agreeWaiver}
+                onChange={setAgreeWaiver}
+                self={meToo || forIds.length === 0}
+                people={forIds}
+              />
               {/* A guest says it for themselves; an account has said it already. */}
               {session.who !== "anyone" && !signedIn && (
                 <label className="flex items-start gap-2 rounded-lg bg-fuchsia-50 p-3 text-sm text-fuchsia-900">
