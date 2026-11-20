@@ -162,6 +162,7 @@ Account endpoints (session cookie):
 | GET    | `/api/my/password`        | `{hasPassword}` (Google accounts may have none) |
 | POST   | `/api/my/password`        | `{current, next}` → change it; others signed out |
 | GET    | `/api/my/bookings`        | The signed-in user's bookings: its own, and those made without an account under the address it has proved ([bookings on the account](../features/booking.md#bookings-on-the-account)); each with `mostSpots`, the most players an open game on it can look for, `venueLateGiveBack`, and, still to come, `payOnline`, `depositPercent` (held, the venue's deposit that holds it) and `lastDate` (the last day it may move to); and refunds owed or made on them (`refunds`); a lesson the venue moved, `movedLesson` as `GET /api/bookings` |
+| GET    | `/api/my/usual`           | Signed in: `{ usual: [{ venueId, venueName, venueArea, sport, startMin, minutes, weekdays, times, options: [{ date, startMin, endMin, courtId, totalPrice }] }] }`, where the account usually plays and the next free times near its usual one; 401 signed out; `Cache-Control: private, no-store` ([your usual](../features/booking.md#your-usual)) |
 | GET    | `/api/my/wallet`          | Credit balance and recent movements             |
 | POST   | `/api/my/wallet`          | `{venueId, amount}` → the page to pay on; the credit lands once it is paid |
 | POST   | `/api/my/vouchers`        | `{code}` → a gift voucher, as credit            |
