@@ -39,7 +39,7 @@ import { allocatePromo, courtBeforePromo, promoDiscount, releasePromoShares, sta
 import { errorText, translator } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import { emailRefusal, nameRefusal } from "./contact-fields";
-import { Booking, busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, LATEST_CLOSE_HOUR, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
+import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, LATEST_CLOSE_HOUR, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
 import {
   addDays,
   formatHour,
@@ -109,7 +109,7 @@ import {
   type BookingPolicy,
   type PolicyBreach,
 } from "./booking-policy";
-import { priceBooking, readQuantityPrices, type MemberPricing, type Quote } from "./pricing";
+import { priceBooking, pricedByQuantity, readQuantityPrices, type MemberPricing, type Quote } from "./pricing";
 import { money, region, isAmount, roundMoney } from "./region";
 import { phoneKey } from "./phone";
 import { venueContact, type VenueContact } from "./venue-contact";
@@ -1424,6 +1424,8 @@ export interface SearchResult {
   games?: number;
   /** Its lanes are given on arrival (lib/lanes.ts): a lane, never which, is shown. */
   laneOnArrival?: true;
+  /** The price is for this many people together (`SearchInput.places`), where it is priced by how many. */
+  forPeople?: number;
 }
 
 /** One heading's kinds at a search result's venue and time (`SearchResult.groups`). */
@@ -1448,6 +1450,8 @@ export interface SearchKind {
   needs: KindNeeds;
   /** As `SearchResult.eligibility`, for this kind. */
   eligibility?: EligibilityLine[];
+  /** As `SearchResult.forPeople`. */
+  forPeople?: number;
 }
 
 export interface SearchInput {
@@ -1482,6 +1486,13 @@ export interface SearchInput {
    * for the page (lib/eligibility.ts). Left out, nothing personal is read.
    */
   taking?: Taking;
+  /**
+   * How many people (1 unless asked): on a resource with places, only a time
+   * with that many left that one booking may take, priced for all of them; a
+   * court held whole takes itself however many play, priced for them where it
+   * is priced per player.
+   */
+  places?: number;
 }
 
 export const SEARCH_SORTS = ["soonest", "nearest", "cheapest"] as const;
@@ -1799,17 +1810,9 @@ export async function listAreas(venueIds?: number[]): Promise<string[]> {
  * window asked on `date`. One result per venue and start time, cheapest
  * first within it.
  */
-export async function searchAvailability(input: SearchInput): Promise<SearchResult[]> {
+/** Search's own reach: listed venues' resources offering the activity, not run as classes only, in the area or circle and with the filters asked. */
+async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds" | "near" | "courtFilters" | "amenities">) {
   const db = getDb();
-  // As long as any court may be booked; each court's own policy is applied below.
-  const length = Math.min(Math.max(input.minutes ?? minutesOf(input.duration ?? 1), 1), MAX_COURT_HOURS * 60);
-  // The window of starts asked for, clamped per court below to its own hours.
-  const wantFrom = Math.max(input.fromMin ?? (input.fromHour === undefined ? 0 : minutesOf(input.fromHour)), 0);
-  // Past midnight too, for a venue open late, unless a time of day was asked for.
-  const wantTo = Math.min(input.toMin ?? (input.toHour === undefined ? LATEST_MINUTE : minutesOf(input.toHour)), LATEST_MINUTE);
-  const limit = Math.min(Math.max(input.limit ?? 60, 1), 200);
-  if (wantFrom > wantTo) return [];
-
   const params: (string | number)[] = [input.sport];
   let sql = `
     SELECT c.*, v.id AS v_id, v.name AS v_name, v.area AS v_area,
@@ -1870,14 +1873,36 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
   // anything is worked out about the courts in its corners.
   const near = input.near;
   const inReach = near ? rows.filter((r) => distanceM(near, { lat: r.v_lat!, lng: r.v_lng! }) / 1000 <= near.km + 0.05) : rows;
+  return inReach;
+}
+
+export async function searchAvailability(input: SearchInput): Promise<SearchResult[]> {
+  // As long as any court may be booked; each court's own policy is applied below.
+  const length = Math.min(Math.max(input.minutes ?? minutesOf(input.duration ?? 1), 1), MAX_COURT_HOURS * 60);
+  // The window of starts asked for, clamped per court below to its own hours.
+  const wantFrom = Math.max(input.fromMin ?? (input.fromHour === undefined ? 0 : minutesOf(input.fromHour)), 0);
+  // Past midnight too, for a venue open late, unless a time of day was asked for.
+  const wantTo = Math.min(input.toMin ?? (input.toHour === undefined ? LATEST_MINUTE : minutesOf(input.toHour)), LATEST_MINUTE);
+  const limit = Math.min(Math.max(input.limit ?? 60, 1), 200);
+  if (wantFrom > wantTo) return [];
+
+  const inReach = await searchRows(input);
   if (inReach.length === 0) return [];
-  const zoneOfRow = (row: (typeof rows)[number]) => venueZoneOf({ time_zone: row.v_time_zone, lat: row.v_lat, lng: row.v_lng });
+  const zoneOfRow = (row: (typeof inReach)[number]) => venueZoneOf({ time_zone: row.v_time_zone, lat: row.v_lat, lng: row.v_lng });
   // Each court as offered for the activity searched for: its rules and rates for it.
   const allCourts = inReach.map((r) => courtFor(toCourt(r), input.sport));
   // Not a court whose policy will not take a booking that long.
   const days = await courtDays(allCourts, input.date);
   // Sold by the game, a court takes one game, whatever the length asked (its board offers more).
-  const candidates = inReach.filter((row) => (soldByGame(days.get(row.id)!.policy) || lengthAllowed(days.get(row.id)!.policy, length)) && !days.get(row.id)!.closed);
+  // How many people: a resource with places needs that many left, and one booking allowed to take them.
+  const people = Math.max(1, Math.floor(input.places ?? 1));
+  const placesOn = (court: Court) => (court.capacity > 1 ? people : 1);
+  const candidates = inReach.filter(
+    (row) =>
+      (soldByGame(days.get(row.id)!.policy) || lengthAllowed(days.get(row.id)!.policy, length)) &&
+      !days.get(row.id)!.closed &&
+      (days.get(row.id)!.court.capacity <= 1 || people <= placesPerBooking(days.get(row.id)!.court))
+  );
   if (candidates.length === 0) return [];
   const zones = new Map(candidates.map((row) => [row.v_id, zoneOfRow(row)]));
   const held = await occupantsOn(candidates.map(toCourt), input.date, (venueId) => zones.get(venueId)!);
@@ -1942,7 +1967,7 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
       const span = { start, end: start + held1 };
       if (day.launch && !launchOk(day.launch, span)) continue;
       if (day.unsupervised?.some((g) => overlaps(g, span))) continue;
-      if (!fits(occupants, court.capacity, span, buffers)) continue;
+      if (!fits(occupants, court.capacity, span, buffers, undefined, placesOn(court))) continue;
       shownUpTo = start;
       results.push({
         venue,
@@ -1951,7 +1976,7 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
         endMin: start + held1,
         startHour: hoursOf(start),
         endHour: hoursOf(start + held1),
-        totalPrice: priceBooking({ court, date: input.date, span, rules: rulesOf.get(row.v_id), pricing: day.policy.pricing, at: Date.now(), ...(byGame ? { games: 1 } : {}) }).total,
+        totalPrice: priceBooking({ court, date: input.date, span, rules: rulesOf.get(row.v_id), pricing: day.policy.pricing, at: Date.now(), ...(byGame ? { games: 1 } : { players: people }) }).total,
         alsoFree: 0,
         pricesVary: false,
         needs: needsOf(day.policy),
@@ -1959,6 +1984,7 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
         ...(distanceKm !== undefined ? { distanceKm } : {}),
         ...(byGame ? { games: 1 } : {}),
         ...(day.policy.laneOnArrival ? { laneOnArrival: true as const } : {}),
+        ...(!byGame && people > 1 && pricedByQuantity(court) ? { forPeople: people } : {}),
       });
     }
   }
@@ -2042,14 +2068,99 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
     return {
       courtId,
       name: court.name,
-      free: startsThen && fits(occupants, court.capacity, span, buffers),
-      totalPrice: priceBooking({ court, date: input.date, span, rules: rulesOf.get(court.venueId), pricing: day.policy.pricing, at: Date.now() }).total,
+      free: startsThen && (court.capacity <= 1 || people <= placesPerBooking(court)) && fits(occupants, court.capacity, span, buffers, undefined, placesOn(court)),
+      totalPrice: priceBooking({ court, date: input.date, span, rules: rulesOf.get(court.venueId), pricing: day.policy.pricing, at: Date.now(), players: people }).total,
       perPlayer: court.perPlayer === true,
       capacity: court.capacity,
       placesLeft: startsThen && shared ? Math.max(court.capacity - peakPlaces(occupants, occupiedFor(court.capacity, span, buffers)), 0) : null,
       needs: needsOf(day.policy),
+      ...(people > 1 && pricedByQuantity(court) ? { forPeople: people } : {}),
     };
   }
+}
+
+/**
+ * A venue where a search's activity lets people in with no set time on its
+ * date (lib/entries.ts, a resource's `entryMode`): nothing to book and no
+ * time to choose, so search shows it for the day alone.
+ */
+export interface WalkInResult {
+  venue: { id: number; name: string; area: string; access: Venue["access"] };
+  /** How far away, when the search was near somewhere. */
+  distanceKm?: number;
+  /** The activity as its resource here offers it, for its glyph. */
+  sport: Sport;
+  /** Its resources taking entries, by name. */
+  names: string[];
+  /** When it lets people in that day: the earliest opening and latest closing of those resources. */
+  openMin: number;
+  closeMin: number;
+  /** The lowest walk-in price at the desk; null where only members and pass holders come in. */
+  price: number | null;
+  /** Somebody whose membership, pass or day pass admits them may let themself in. */
+  selfCheckIn: boolean;
+  /** How full now (the roomiest of them), on the venue's today while it is open; never who is there. */
+  level?: Busyness;
+}
+
+const ROOMIEST: Busyness[] = ["quiet", "filling", "busy", "full"];
+
+/**
+ * What a search's activity is like where it looks, whatever is free: whether
+ * one booking of it counts people (places on a resource with them, or players
+ * on a court priced per player), so the form asks how many; and the venues
+ * letting people in with no time asked on the date (`walkIns`), nearest first
+ * near somewhere, else by name.
+ */
+export async function searchShape(
+  input: Pick<SearchInput, "sport" | "date" | "area" | "venueIds" | "near" | "courtFilters" | "amenities"> & { limit?: number }
+): Promise<{ counted: boolean; walkIns: WalkInResult[] }> {
+  const reach = await searchRows(input);
+  const counted = reach.some((r) => placesPerBooking(courtFor(toCourt(r), input.sport)) > 1);
+  // Only a resource with places takes entries: a search for courts held whole goes no further.
+  const rows = reach.filter((r) => toCourt(r).capacity > 1);
+  if (rows.length === 0) return { counted, walkIns: [] };
+  const days = await courtDays(
+    rows.map((r) => courtFor(toCourt(r), input.sport)),
+    input.date
+  );
+  const { entryCount } = await import("./entries");
+  const byVenue = new Map<number, WalkInResult>();
+  for (const row of rows) {
+    const day = days.get(row.id)!;
+    if (!day.policy.entryMode || day.court.capacity <= 1 || day.court.classesOnly || day.closed) continue;
+    if (!isBookableDate(input.date, day.zone, Math.min(row.v_ahead ?? MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS))) continue;
+    let distanceKm: number | undefined;
+    if (input.near) distanceKm = Math.round(distanceM(input.near, { lat: row.v_lat!, lng: row.v_lng! }) / 100) / 10;
+    // Open now, on its own today: how full it is, as the venue page says it.
+    const openNow = minutesUntil(input.date, day.openMin, day.zone) <= 0 && minutesUntil(input.date, day.closeMin, day.zone) > 0;
+    const level = openNow ? (await entryCount({ courtId: row.id, capacity: day.court.capacity })).level : undefined;
+    const price = day.policy.entryPrice;
+    const seen = byVenue.get(row.v_id);
+    if (!seen) {
+      byVenue.set(row.v_id, {
+        venue: { id: row.v_id, name: row.v_name, area: row.v_area, access: row.v_access },
+        ...(distanceKm !== undefined ? { distanceKm } : {}),
+        sport: day.court.sport,
+        names: [day.court.name],
+        openMin: day.openMin,
+        closeMin: day.closeMin,
+        price,
+        selfCheckIn: day.policy.entrySelfCheckIn,
+        ...(level ? { level } : {}),
+      });
+      continue;
+    }
+    seen.names.push(day.court.name);
+    seen.openMin = Math.min(seen.openMin, day.openMin);
+    seen.closeMin = Math.max(seen.closeMin, day.closeMin);
+    if (price !== null) seen.price = seen.price === null ? price : Math.min(seen.price, price);
+    seen.selfCheckIn ||= day.policy.entrySelfCheckIn;
+    if (level && (!seen.level || ROOMIEST.indexOf(level) < ROOMIEST.indexOf(seen.level))) seen.level = level;
+  }
+  const out = [...byVenue.values()];
+  out.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.venue.name.localeCompare(b.venue.name) || a.venue.id - b.venue.id);
+  return { counted, walkIns: out.slice(0, Math.min(Math.max(input.limit ?? 60, 1), 200)) };
 }
 
 /**

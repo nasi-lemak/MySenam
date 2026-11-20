@@ -39,6 +39,7 @@ import JoinMembership, { type Dependant, type FamilyMembership, type JoinStandin
 import BuyPass, { type PassStanding } from "@/components/BuyPass";
 import { EntryPanel } from "@/components/EntryPanel";
 import { publicEntries } from "@/lib/entries";
+import { MAX_NAMED } from "@/lib/participant-bookings";
 import { listOnlinePassProducts } from "@/lib/pass-products";
 import { mayBuyAt } from "@/lib/pass-purchases";
 import type { Metadata } from "next";
@@ -535,6 +536,11 @@ function parseInitialSelection(query: Record<string, string | string[] | undefin
     courtId: Number.isInteger(courtId) && (courtId > 0 || courtId === -1) ? courtId : undefined,
     start: isMinute(start) ? start : undefined,
     minutes: minutes !== undefined && Number.isInteger(minutes) && minutes > 0 ? minutes : undefined,
+    // How many people, from search (`places=3`): where the form counts places or players, it starts there.
+    places: (() => {
+      const n = Number(one("places"));
+      return Number.isInteger(n) && n > 1 && n <= MAX_NAMED ? n : undefined;
+    })(),
     // Kinds of kit under one heading, from search: shown on the grid.
     heading: (() => {
       const h = one("heading")?.trim();

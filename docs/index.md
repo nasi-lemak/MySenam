@@ -156,6 +156,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0083 One date strip on every page that offers days, with each day's count where it is known](architecture/decisions/0083-one-date-strip-with-each-days-count.md)
 [0084 Sport pictures are shown in the colours of the real thing, beside the drawing, never in it](architecture/decisions/0084-sport-pictures-in-their-own-colours.md)
 [0085 A venue's waiver is asked once of each person, and of lessons as of courts and classes](architecture/decisions/0085-a-waiver-is-asked-once-and-of-lessons-too.md)
+[0086 Search follows how an activity is sold, never which one it is](architecture/decisions/0086-search-follows-how-an-activity-is-sold.md)
 
 ## Integrations
 

@@ -11,7 +11,7 @@ import { CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, OPEN_HOUR, Sport } 
 import { usualMinutes } from "@/lib/booking-rules";
 import { formatMinute } from "@/lib/interval";
 import { lengthLabel } from "@/lib/length-label";
-import type { SearchResult, SearchSort } from "@/lib/store";
+import type { SearchResult, SearchSort, WalkInResult } from "@/lib/store";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -25,7 +25,7 @@ import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
-import { DURATIONS, searchQuery, widerKm } from "./search-address";
+import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -90,6 +90,10 @@ export interface SearchStart {
   /** Facility filters; any the activity has no use for are let go. */
   has?: string[];
   sort?: SearchSort;
+  /** How many people, where the activity counts them. */
+  people?: number;
+  /** Walk in or book a time, where chosen. */
+  way?: Way;
 }
 
 /** The facilities anybody may ask for, whatever the activity; the court ones come from the activity. */
@@ -131,6 +135,8 @@ export default function SearchClient({
   const setSport = (s: Sport) => {
     setSportOnly(s);
     setDuration(usualMinutes(s));
+    // Walking in or booking a time is chosen afresh for each activity.
+    setWayChoice(null);
     // Floodlit means nothing in a pool: a filter the new activity has no use for goes.
     setHas((was) => was.filter((f) => !isCourtChip(f) || activityFilters(s).includes(f)));
   };
@@ -148,6 +154,14 @@ export default function SearchClient({
   const sort: SearchSort = sortChoice === "nearest" && !near ? "soonest" : sortChoice;
   const [areas, setAreas] = useState<string[]>([]);
   const [results, setResults] = useState<SearchResult[] | null>(null);
+  // Where the activity lets people in with no set time that day, and whether one booking of it counts people (lib/store.ts `searchShape`).
+  const [walkIns, setWalkIns] = useState<WalkInResult[]>([]);
+  // A count in the address is taken as asked until the search says the activity counts nobody.
+  const [counted, setCounted] = useState((start.people ?? 1) > 1);
+  // How many people, asked only where the activity counts them.
+  const [party, setParty] = useState(start.people ?? 1);
+  // Walk in or book a time, where somewhere lets people walk in: chosen, or as the activity usually is (`entrySuited`).
+  const [wayChoice, setWayChoice] = useState<Way | null>(start.way ?? null);
   // A whole marketplace is too many courts to search at once; the server says
   // so, and the page asks for an area instead of showing nothing.
   const [needsArea, setNeedsArea] = useState(false);
@@ -156,6 +170,9 @@ export default function SearchClient({
   // Who is taking part, for an account signed in: this tab only (components/WhoTakesPart.tsx).
   const { chosen, setChosen, signedIn, people } = useTaking();
   const taking = takingParam(chosen);
+  // Who is taking part, where chosen, says how many; otherwise the count asked.
+  const howMany = taking ? taking.split(",").length : counted ? party : 1;
+  const way: Way = walkIns.length > 0 ? (wayChoice ?? (activity(sport).entrySuited ? "walkIn" : "times")) : "times";
 
   const search = useCallback(async () => {
     setLoading(true);
@@ -176,10 +193,13 @@ export default function SearchClient({
       if (has.length > 0) params.set("has", has.join(","));
       if (sort !== "soonest") params.set("sort", sort);
       if (taking) params.set("taking", taking);
+      if (howMany > 1) params.set("people", String(howMany));
       const res = await fetch(`/api/search?${params}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("search.failed"));
       setResults(data.results);
+      setWalkIns(data.walkIns ?? []);
+      setCounted(data.counted === true);
       setCovers(data.covers ?? {});
       setAreas(data.areas);
       setNeedsArea(Boolean(data.needsArea));
@@ -189,7 +209,7 @@ export default function SearchClient({
     } finally {
       setLoading(false);
     }
-  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, t]);
+  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany, t]);
 
   useEffect(() => {
     search();
@@ -198,13 +218,13 @@ export default function SearchClient({
   // Every choice into the address as it is made, so Back from a venue, a
   // refresh or a link shared opens this same search (page.tsx reads it back).
   useEffect(() => {
-    const query = searchQuery({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort });
+    const query = searchQuery({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice });
     try {
       if (window.location.search !== `?${query}`) window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
     } catch {
       // An address that cannot be changed: the search works the same.
     }
-  }, [sport, date, fromHour, toHour, duration, area, near, has, sort]);
+  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, counted, party, wayChoice]);
 
   // Ways on from an empty search, each one tap: the next day, the whole day, further out, or anywhere.
   const nextDay = addDays(date, 1);
@@ -238,7 +258,7 @@ export default function SearchClient({
   const kindHref = (r: SearchResult, courtId: number | null, heading: string | null) =>
     `/venue/${r.venue.id}?date=${date}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
       heading ? `&heading=${encodeURIComponent(heading)}` : ""
-    }${nearQuery}`;
+    }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}`;
 
   const selectClass =
     "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -272,6 +292,17 @@ export default function SearchClient({
           </label>
         </div>
 
+        {walkIns.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("walkin.how")}>
+            {(["walkIn", "times"] as const).map((w) => (
+              <button key={w} type="button" aria-pressed={way === w} onClick={() => setWayChoice(w)} className={chipClass(way === w)}>
+                {t(w === "walkIn" ? "walkin.walkIn" : "walkin.times")}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {way === "times" && (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.time")}>
           {(Object.keys(DAY_PARTS) as DayPart[]).map((k) => (
             <button
@@ -292,9 +323,10 @@ export default function SearchClient({
             {t("search.customTime")}
           </button>
         </div>
+        )}
 
         <div className="flex flex-wrap items-end gap-3">
-          {custom && (
+          {way === "times" && custom && (
             <>
               <label className="flex flex-col text-xs font-medium text-slate-500">
                 {t("search.from")}
@@ -326,6 +358,7 @@ export default function SearchClient({
               </label>
             </>
           )}
+          {way === "times" && (
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("search.for")}
             <select
@@ -340,6 +373,9 @@ export default function SearchClient({
               ))}
             </select>
           </label>
+          )}
+          {/* How many, where one booking counts people; who is taking part, where chosen, says it instead. */}
+          {way === "times" && counted && !taking && <PeopleStepper t={t} value={party} onChange={setParty} />}
           <label className={`${moreOpen ? "flex" : "hidden sm:flex"} flex-col text-xs font-medium text-slate-500`}>
             {t("search.area")}
             <select value={area} onChange={(e) => setArea(e.target.value)} className={selectClass} disabled={near !== null}>
@@ -411,6 +447,8 @@ export default function SearchClient({
         <div className="rounded-xl border border-brand-200 bg-brand-50 p-6 text-center text-brand-800">
           {near ? t("near.tooMany") : t("search.needsArea")}
         </div>
+      ) : way === "walkIn" ? (
+        <WalkInList t={t} walkIns={walkIns} covers={covers} date={date} nearQuery={nearQuery} />
       ) : results && results.length > 0 && sort !== "soonest" ? (
         <div>
           <SortBar t={t} sort={sort} onSort={setSort} near={near !== null} />
@@ -486,7 +524,9 @@ export default function SearchClient({
                       </div>
                       <div className="text-right">
                         <div className="font-bold">{money(cheapest.totalPrice)}</div>
-                        {cheapest.games ? (
+                        {cheapest.forPeople ? (
+                          <div className="text-xs text-slate-500">{t("walkin.forPeople", { n: cheapest.forPeople })}</div>
+                        ) : cheapest.games ? (
                           <div className="text-xs text-slate-500">{t(cheapest.court.perPlayer ? "bowl.perPlayerGame" : "bowl.perGame")}</div>
                         ) : (
                           cheapest.court.perPlayer && <div className="text-xs text-slate-500">{t("search.perPlayer")}</div>
@@ -515,6 +555,92 @@ export default function SearchClient({
           actions={emptyActions}
         />
       )}
+    </div>
+  );
+}
+
+/** How many people: one tap down or up, from 1 to as many as one booking names. */
+function PeopleStepper({ t, value, onChange }: { t: T; value: number; onChange: (n: number) => void }) {
+  const button = "flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-lg font-semibold text-slate-700 hover:border-brand-500 disabled:opacity-40";
+  return (
+    <div className="flex flex-col text-xs font-medium text-slate-500" role="group" aria-label={t("walkin.people")}>
+      {t("walkin.people")}
+      <div className="mt-1 flex items-center gap-2">
+        <button type="button" className={button} onClick={() => onChange(Math.max(1, value - 1))} disabled={value <= 1} aria-label={t("walkin.fewer")}>
+          −
+        </button>
+        <span className="min-w-6 text-center text-sm font-semibold text-slate-900" aria-live="polite" data-testid="search-people">
+          {value}
+        </span>
+        <button type="button" className={button} onClick={() => onChange(Math.min(MOST_PEOPLE, value + 1))} disabled={value >= MOST_PEOPLE} aria-label={t("walkin.more")}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The places letting people in for the activity on the day, with no time to
+ * choose (lib/store.ts `searchShape`): when, what a walk-in costs at the desk
+ * or that only members and pass holders come in, how full it is now on the
+ * day itself, and the way to the venue's own "come in" section.
+ */
+function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: WalkInResult[]; covers: Record<string, Photo>; date: string; nearQuery: string }) {
+  return (
+    <div>
+      <p className="mb-3 text-sm text-slate-600">{t("walkin.intro", { date: dateLabel(t, date) })}</p>
+      <ul className="space-y-2" data-testid="walk-ins">
+        {walkIns.map((w) => (
+          <li key={w.venue.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400">
+            {covers[w.venue.id] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={photoAt(covers[w.venue.id], 400)}
+                alt=""
+                width={64}
+                height={48}
+                loading="lazy"
+                decoding="async"
+                className="h-12 w-16 shrink-0 rounded-md object-cover"
+                style={{ backgroundColor: covers[w.venue.id].color }}
+              />
+            )}
+            <div className="min-w-[12rem] flex-1">
+              <div className="font-medium">
+                {w.venue.name}
+                {w.venue.access === "members" && (
+                  <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">🎟️ {t("access.membersBadge")}</span>
+                )}
+              </div>
+              <div className="text-sm text-slate-500">
+                📍 {w.venue.area}
+                {w.distanceKm !== undefined && ` · ${t("near.away", { km: w.distanceKm })}`} · <ActivityGlyph sport={w.sport} /> {w.names.join(", ")}
+              </div>
+              <div className="text-sm text-slate-700">
+                {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
+                {w.level && <span className="text-slate-600"> · {t("nbk.now", { level: t(`busy.${w.level}`) })}</span>}
+              </div>
+            </div>
+            <div className="text-right text-sm">
+              {w.price === null ? (
+                <span className="text-slate-700">{t("nbk.membersOnly")}</span>
+              ) : (
+                <>
+                  <div className="font-bold">{w.price === 0 ? t("walkin.free") : money(w.price)}</div>
+                  {w.price > 0 && <div className="text-xs text-slate-500">{t("walkin.atDesk")}</div>}
+                </>
+              )}
+            </div>
+            <Link
+              href={`/venue/${w.venue.id}?date=${date}&sport=${w.sport}${nearQuery}#entry`}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              {t("walkin.howIn")}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -485,7 +485,9 @@ resource with places that is not run as classes only. It is **off on every
 resource** until the venue turns it on: the catalogue marks climbing,
 bouldering and a gym as usually sold this way (`entrySuited`), and the
 booking-rules editor and the setup journey offer it for them, but nothing is
-switched on for a venue by itself.
+switched on for a venue by itself. Once on, search finds the venue for the
+day alone, with no time to choose
+([walk in or a time](discovery.md#walk-in-or-a-time-and-how-many)).
 
 The settings, under *Courts* → booking rules → *Entry with no set time*:
 
