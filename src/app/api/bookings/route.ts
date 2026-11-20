@@ -689,6 +689,8 @@ export async function POST(req: NextRequest) {
       payOnline: !account && (await takesPaymentOnline(venue.id)),
       // Charged to this account, on its monthly invoice.
       account: account ? { name: account.name } : null,
+      // The (first) booking's own link on My Booking, for the confirmation's "View my booking" (lib/booking-access.ts).
+      link: bookingLinkPath(result.bookings[0].code, result.bookings[0].date),
     },
     { status: 201 }
   );

@@ -24,7 +24,8 @@ import { useT } from "@/components/Language";
 import { errorText, translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
 import type { Phrase, T } from "@/lib/i18n";
-import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
+import { downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
+import { choiceSearch } from "@/lib/booking-address";
 import CheckInQr from "@/components/CheckInQr";
 import PayOnline from "@/components/PayOnline";
 
@@ -133,6 +134,8 @@ interface Confirmation {
   account?: { name: string } | null;
   /** A time nobody is on the desk and somebody taking part has not been shown round: told now, not at the door (ADR 0058). */
   inductionNeeded?: boolean;
+  /** The booking's own signed link on My Booking (lib/booking-access.ts bookingLinkPath). */
+  link?: string | null;
 }
 
 /** A concession price the venue offers (lib/concessions.ts). */
@@ -318,13 +321,15 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       const pending = pendingInitial.current;
       if (pending) {
         pendingInitial.current = null;
-        const court = courts.find((a) => a.court.id === pending.courtId);
-        const option = court?.starts.find((s) => s.minute === pending.start);
+        // The "Any court" row, where there is one: its starts are every court's.
+        const anyAsked = pending.courtId === ANY_COURT && (courts.length > 1 || (courts.length > 0 && courts.every((a) => a.policy.laneOnArrival)));
+        const court = anyAsked ? courts[0] : courts.find((a) => a.court.id === pending.courtId);
+        const option = (anyAsked ? anyStarts(courts) : court?.starts)?.find((s) => s.minute === pending.start);
         if (court && option) {
           const allowed = startLengths(court.policy, option);
           const byGame = gameRules(court.policy);
           // A lane given on arrival is booked as any lane; by the game, one game to start with.
-          const courtId = court.policy.laneOnArrival ? ANY_COURT : court.court.id;
+          const courtId = anyAsked || court.policy.laneOnArrival ? ANY_COURT : court.court.id;
           const length = byGame ? gameHold(byGame, 1) : pending.minutes !== undefined && allowed.includes(pending.minutes) ? pending.minutes : firstLength(court.policy, option);
           if (length) setSelection({ courtId, start: option.minute, length, ...(byGame ? { games: 1 } : {}) });
         }
@@ -343,6 +348,30 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     setSelection(null);
     loadAvailability();
   }, [loadAvailability]);
+
+  // The choice, kept in the address (lib/booking-address.ts): a refresh, Back, a sign-in or a link sent on opens it again.
+  // Replaced, not pushed, so no navigation and no scroll; left alone until something is chosen, or while a choice
+  // from the address is still to be applied.
+  const firstChoice = useRef({ sport, date });
+  const mirrored = useRef(false);
+  const pick = selection ? { courtId: selection.courtId, start: selection.start, minutes: selection.length } : null;
+  useEffect(() => {
+    if (pendingInitial.current) return;
+    if (!mirrored.current && !pick && sport === firstChoice.current.sport && date === firstChoice.current.date) return;
+    mirrored.current = true;
+    try {
+      const search = choiceSearch(window.location.search, { sport, date, pick });
+      if (search !== window.location.search) window.history.replaceState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+    } catch {
+      // An address that cannot be written: the choice still stands on the page.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts of the choice that are in the address
+  }, [sport, date, pick?.courtId, pick?.start, pick?.minutes]);
+  // Where this choice is, for a link that comes back to it (a sign-in, an account detour).
+  const here =
+    typeof window === "undefined"
+      ? `/venue/${venueId}`
+      : `${window.location.pathname}${choiceSearch(window.location.search, { sport, date, pick })}`;
 
   const hasShared = useMemo(
     () => (availability ?? []).some((a) => a.court.capacity > 1),
@@ -522,8 +551,16 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} weekend={weekend} today={dates[0]} />
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadAvailability()}
+            disabled={loading}
+            className="rounded-md border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+          >
+            {t("error.retry")}
+          </button>
         </div>
       )}
       {/* With the form open, it says why itself, where it is seen (audit R8 X2-6). */}
@@ -787,6 +824,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           t={t}
           venueName={venueName}
           contact={contact}
+          here={here}
           error={bookingError}
           onClose={() => setSelection(null)}
           court={selectedCourt}
@@ -842,6 +880,7 @@ function BookingForm({
   t,
   venueName,
   contact = null,
+  here,
   error = null,
   onClose,
   court,
@@ -865,6 +904,8 @@ function BookingForm({
   venueName: string;
   /** The venue's number, shown under a refusal (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
+  /** The venue page with this choice in its address (lib/booking-address.ts): where a sign-in or an account detour comes back to. */
+  here: string;
   /** Why the last try was refused: said in the form, by the button, and given the focus. */
   error?: string | null;
   /** Closes the form, letting the time go: the sheet's ×. */
@@ -1045,6 +1086,8 @@ function BookingForm({
   const [skipConflicts, setSkipConflicts] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  // Known to be signed out (not merely not known yet): offered a sign-in, for their credit and passes.
+  const [signedOut, setSignedOut] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked>({});
   const [offered, setOffered] = useState<OfferedAddon[]>([]);
@@ -1058,6 +1101,7 @@ function BookingForm({
       .then((res) => readJson(res))
       .then((data) => {
         if (!data.user) {
+          setSignedOut(true);
           const guest = rememberedGuest();
           if (guest) {
             setName((v) => v || guest.name);
@@ -1222,14 +1266,8 @@ function BookingForm({
               }
             : null
         );
-      // Back to this very selection once the phone is sorted out.
-      if (
-        !res.ok &&
-        court.id !== ANY_COURT &&
-        accountDetour(data, `/venue/${court.venueId}?date=${date}&sport=${court.sport}&court=${court.id}&start=${start}&minutes=${length}`)
-      )
-        return;
-      if (!res.ok && accountDetour(data)) return;
+      // Back to this very selection (any court too) once the phone or the games played are sorted out.
+      if (!res.ok && accountDetour(data, here)) return;
       if (!res.ok && typeof data?.code === "string" && (data.code.startsWith("GUARD_") || data.code.startsWith("PBK_"))) throw new Error(explainGuard(t, data));
       // The price is not the one shown: nothing was booked or charged. The customer reads the new one, and pressing Book again accepts it.
       if (!res.ok && data?.code === "PRICE_CHANGED" && typeof data?.vars?.cents === "number") setAcceptedTotal(data.vars.cents);
@@ -1251,7 +1289,7 @@ function BookingForm({
       // A bottom sheet on a phone, scrolling inside and no taller than 60% of the screen, so the grid stays in
       // reach above it (audit R8 X2-6); on a wider screen it sits under the grid. Above the grid's sticky court
       // names either way, which would otherwise draw over it.
-      className="fixed inset-x-0 bottom-0 z-30 max-h-[60vh] overflow-y-auto rounded-t-2xl border-t border-brand-200 bg-white p-4 pb-6 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] sm:sticky sm:inset-x-auto sm:bottom-4 sm:z-20 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:border sm:pb-4 sm:shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-30 max-h-[60vh] overflow-y-auto rounded-t-2xl border-t border-brand-200 bg-white p-4 pb-0 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] sm:sticky sm:inset-x-auto sm:bottom-4 sm:z-20 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:border sm:pb-4 sm:shadow-lg"
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[12rem] flex-1">
@@ -1733,6 +1771,14 @@ function BookingForm({
         )}
       </div>
       )}
+      {/* Signed out: their credit and passes are on their account, a sign-in away, and back to this choice. */}
+      {signedOut && !atCounter && (
+        <p className="mt-2 text-xs">
+          <a href={`/login?next=${encodeURIComponent(here)}`} className="font-medium text-brand-700 underline" data-testid="sign-in-for-credit">
+            {t("bf1.form.signIn")}
+          </a>
+        </p>
+      )}
       {weeks > 1 && (
         <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
           <input
@@ -1768,12 +1814,22 @@ function BookingForm({
           <VenueContact t={t} venue={venueName} contact={contact} className="mt-1 text-xs text-red-800" />
         </div>
       )}
-      {/* Last, after everything still to choose (who takes part, the waiver, a code, the terms), with the price it will be. */}
-      <div className="mt-3 flex justify-end">
+      {/* Last, after everything still to choose (who takes part, the waiver, a code, the terms), with the price it will be.
+          On a phone a footer kept at the foot of the sheet, with the total, so Book is in reach without scrolling the form. */}
+      <div
+        data-testid="booking-footer"
+        className="sticky bottom-0 z-10 -mx-4 mt-3 flex items-center gap-3 border-t border-slate-200 bg-white px-4 pb-6 pt-3 sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:p-0"
+      >
+        <div className="min-w-0 sm:hidden" data-testid="booking-footer-total">
+          <div className="text-xs text-slate-500">{t("done.total")}</div>
+          <div className="font-semibold text-slate-900">
+            {withExtras === null ? t("quote.loading") : withExtras === 0 ? t("price.free") : money(withExtras)}
+          </div>
+        </div>
         <button
           type="submit"
           disabled={submitting || withExtras === null || (quote !== null && !quote.allowed && !override) || codeRefusal !== null}
-          className="w-full rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50 sm:w-auto"
+          className="flex-1 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50 sm:flex-none"
         >
           {submitting
             ? t("form.booking")
@@ -1938,6 +1994,10 @@ function ConfirmationModal({
     timeZone: venue.timeZone,
     totalPrice: isSeries || isGroup ? seriesTotal : booking.totalPrice,
   };
+  // A weekly booking's calendar file has every session in it, each with its own code and price.
+  const calendar: BookingShareInfo[] = isSeries
+    ? bookings.map((b) => ({ ...shareInfo, code: b.code, date: b.date, startHour: b.startHour, endHour: b.endHour, totalPrice: b.totalPrice }))
+    : [shareInfo];
   return (
     <Dialog labelledBy="booking-done-title" describedBy={isGroup ? undefined : "booking-done-code"} onClose={onClose} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
         <div className="text-center">
@@ -2108,12 +2168,21 @@ function ConfirmationModal({
           </a>
           <button
             type="button"
-            onClick={() => downloadIcs(shareInfo)}
+            onClick={() => downloadCalendar(calendar, shareInfo.code)}
             className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
           >
             ⬇️ {t("done.icsFile")}
           </button>
         </div>
+        {/* The booking itself, on My Booking by its own signed link: to change, cancel or pay it later. */}
+        {confirmation.link && (
+          <a
+            href={confirmation.link}
+            className="mt-3 block w-full rounded-lg border border-brand-300 py-2.5 text-center font-semibold text-brand-700 hover:bg-brand-50"
+          >
+            {t("bf1.done.view")}
+          </a>
+        )}
         <button
           onClick={onClose}
           className="mt-3 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
@@ -2122,6 +2191,17 @@ function ConfirmationModal({
         </button>
     </Dialog>
   );
+}
+
+/** One booking's calendar file, or a weekly booking's with every session in it (lib/booking-links.ts icsCalendar). */
+function downloadCalendar(list: BookingShareInfo[], code: string) {
+  if (list.length === 1) return downloadIcs(list[0]);
+  const url = URL.createObjectURL(new Blob([icsCalendar(list)], { type: "text/calendar" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mysenam-${code}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function SlotWaitlistModal({
@@ -2233,6 +2313,12 @@ function SlotWaitlistModal({
               {t("queue.onNote")}
             </p>
             {leaveToken && <LeaveLink t={t} token={leaveToken} />}
+            {/* Signed in, every list they are on is on their account page, with a place offered to claim. */}
+            {signedIn && (
+              <a href="/account" className="mt-2 block text-sm font-medium text-brand-700 underline">
+                {t("bf1.queue.mine")}
+              </a>
+            )}
             <button
               onClick={onClose}
               className="mt-5 w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"

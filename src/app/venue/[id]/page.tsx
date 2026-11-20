@@ -51,6 +51,7 @@ import HireEnquiry from "@/components/HireEnquiry";
 import ApprovalOffers from "@/components/ApprovalOffers";
 import { currentLocale } from "@/lib/locale";
 import { peakRules } from "@/lib/peak";
+import { ANY_COURT_PARAM, choiceOnly } from "@/lib/booking-address";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +97,8 @@ export default async function VenuePage({
   // A draft, or a venue taken off for an unpaid invoice, is there only for
   // its own staff, as a preview.
   // A private venue: only its staff and the people on its list. Somebody not
-  // signed in is asked to, without being told whose venue it is.
+  // signed in is asked to, without being told whose venue it is, and comes
+  // back to the day and time they were sent (lib/booking-address.ts).
   const viewer = await pageViewer();
   const { show, preview, signIn } = await mayShowVenue(venue.id, viewer);
   if (signIn)
@@ -106,7 +108,7 @@ export default async function VenuePage({
         <h1 className="text-xl font-bold">{t("access.privateTitle")}</h1>
         <p className="text-sm text-slate-600">{t("access.privateBody")}</p>
         <Link
-          href={`/login?next=${encodeURIComponent(`/venue/${venue.id}`)}`}
+          href={`/login?next=${encodeURIComponent(`/venue/${venue.id}${choiceOnly(query)}`)}`}
           className="inline-block rounded-lg bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700"
         >
           {t("access.signIn")}
@@ -331,7 +333,7 @@ export default async function VenuePage({
             {access.note && <p className="mt-1 whitespace-pre-line">{access.note}</p>}
             {viewer.userId === null && plans.length === 0 && (
               <Link
-                href={`/login?next=${encodeURIComponent(`/venue/${venue.id}`)}`}
+                href={`/login?next=${encodeURIComponent(`/venue/${venue.id}${choiceOnly(query)}`)}`}
                 className="mt-2 inline-block font-semibold text-violet-800 underline"
               >
                 {t("access.signIn")}
@@ -353,6 +355,63 @@ export default async function VenuePage({
       )}
       {/* No booking needed where a resource takes entries with no set time (lib/entries.ts). */}
       <EntryPanel entries={await publicEntries(venue.id)} t={t} />
+      {access.access === "private" && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          🔒 {t("access.privateBadge")}
+          {access.note && <p className="mt-1 whitespace-pre-line">{access.note}</p>}
+        </div>
+      )}
+      {hasRules(rules) && (
+        <p className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700">
+          <span className="font-semibold">📋 {t("rules.title")}:</span>{" "}
+          {[
+            rules.upcoming !== null && t("rules.upcoming", { n: rules.upcoming }),
+            rules.perWeek !== null && t("rules.week", { n: rules.perWeek }),
+            rules.perDay !== null && t("rules.day", { n: rules.perDay }),
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          {(rules.upcoming !== null || rules.perWeek !== null || rules.perDay !== null) && ` ${t("rules.who")}`}
+          {rules.aheadDays !== null &&
+            `${rules.upcoming !== null || rules.perWeek !== null || rules.perDay !== null ? "; " : ""}${
+              rules.aheadDays === 0 ? t("rules.today") : t("rules.ahead", { n: rules.aheadDays })
+            }`}
+          {(rules.upcoming !== null || rules.perWeek !== null || rules.perDay !== null || rules.aheadDays !== null) && ". "}
+          {rules.memberAheadDays !== null && t("rules.membersAhead", { n: memberAhead(rules) })}
+        </p>
+      )}
+      {notice && <NoticeBar notice={notice} more={t("notice.more")} />}
+      {closures.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span className="font-semibold">{t("venue.closures")}</span>{" "}
+          {closures
+            .map((c) => (c.reason ? `${shortDate(c.date, t.locale, true)} (${c.reason})` : shortDate(c.date, t.locale, true)))
+            .join(" · ")}
+        </div>
+      )}
+      {outages.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span className="font-semibold">{t("venue.outages")}</span>{" "}
+          {outages
+            .map(
+              (o) =>
+                `${o.courtName}, ` +
+                (o.endsOn === null
+                  ? `${o.startsOn > today ? `${t("venue.fromDate", { date: o.startsOn })} ` : ""}${t("venue.untilFurtherNotice")}`
+                  : o.startsOn === o.endsOn
+                    ? o.startsOn
+                    : `${o.startsOn > today ? o.startsOn : today} – ${o.endsOn}`) +
+                (o.reason ? ` (${o.reason})` : "")
+            )
+            .join(" · ")}
+        </div>
+      )}
+      {/* Activities that need the venue's approval first: apply online. */}
+      <ApprovalOffers t={t} venueId={venue.id} />
+      {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
+      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} />
+      <LiveOccupancy venueId={venue.id} />
+      {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (
         // Where a refusal's renewal link lands (lib/entitlements.ts renewPath).
         <div id="membership" className="scroll-mt-20">
@@ -423,67 +482,11 @@ export default async function VenuePage({
           {t("rt.board.link")}
         </Link>
       )}
-      {access.access === "private" && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-          🔒 {t("access.privateBadge")}
-          {access.note && <p className="mt-1 whitespace-pre-line">{access.note}</p>}
-        </div>
-      )}
-      {hasRules(rules) && (
-        <p className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700">
-          <span className="font-semibold">📋 {t("rules.title")}:</span>{" "}
-          {[
-            rules.upcoming !== null && t("rules.upcoming", { n: rules.upcoming }),
-            rules.perWeek !== null && t("rules.week", { n: rules.perWeek }),
-            rules.perDay !== null && t("rules.day", { n: rules.perDay }),
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          {(rules.upcoming !== null || rules.perWeek !== null || rules.perDay !== null) && ` ${t("rules.who")}`}
-          {rules.aheadDays !== null &&
-            `${rules.upcoming !== null || rules.perWeek !== null || rules.perDay !== null ? "; " : ""}${
-              rules.aheadDays === 0 ? t("rules.today") : t("rules.ahead", { n: rules.aheadDays })
-            }`}
-          {(rules.upcoming !== null || rules.perWeek !== null || rules.perDay !== null || rules.aheadDays !== null) && ". "}
-          {rules.memberAheadDays !== null && t("rules.membersAhead", { n: memberAhead(rules) })}
-        </p>
-      )}
-      {notice && <NoticeBar notice={notice} more={t("notice.more")} />}
       <VenueGallery
         photos={photos}
         venueName={venue.name}
         labels={{ close: t("photos.close"), prev: t("photos.prev"), next: t("photos.next") }}
       />
-      {closures.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <span className="font-semibold">{t("venue.closures")}</span>{" "}
-          {closures
-            .map((c) => (c.reason ? `${shortDate(c.date, t.locale, true)} (${c.reason})` : shortDate(c.date, t.locale, true)))
-            .join(" · ")}
-        </div>
-      )}
-      {outages.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <span className="font-semibold">{t("venue.outages")}</span>{" "}
-          {outages
-            .map(
-              (o) =>
-                `${o.courtName}, ` +
-                (o.endsOn === null
-                  ? `${o.startsOn > today ? `${t("venue.fromDate", { date: o.startsOn })} ` : ""}${t("venue.untilFurtherNotice")}`
-                  : o.startsOn === o.endsOn
-                    ? o.startsOn
-                    : `${o.startsOn > today ? o.startsOn : today} – ${o.endsOn}`) +
-                (o.reason ? ` (${o.reason})` : "")
-            )
-            .join(" · ")}
-        </div>
-      )}
-      {/* Activities that need the venue's approval first: apply online. */}
-      <ApprovalOffers t={t} venueId={venue.id} />
-      {/* Booking first: it is what nearly everybody came for. */}
-      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} />
-      <LiveOccupancy venueId={venue.id} />
       {/* What it has, and where it is, side by side on a wide screen. */}
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
@@ -496,8 +499,9 @@ export default async function VenuePage({
 }
 
 /**
- * Turn ?date=&sport=&court=&start=&minutes= from a search result (or "Book
- * again") into a selection: `start` in minutes of the day or HH:MM, `minutes`
+ * Turn ?date=&sport=&court=&start=&minutes= from a search result, "Book
+ * again" or the board's own choice kept in the address (lib/booking-address.ts)
+ * into a selection, `court=any` the "Any court" row: `start` in minutes of the day or HH:MM, `minutes`
  * its length; `heading` the kinds of kit to show together. The older
  * `hour=&duration=` (hours) reads the same way. Whether
  * the court takes that time is the board's to check against its starts.
@@ -510,7 +514,8 @@ function parseInitialSelection(query: Record<string, string | string[] | undefin
 
   const sport = one("sport");
   const date = one("date");
-  const courtId = Number(one("court"));
+  // "any": the "Any court" row (components/BookingBoard.tsx ANY_COURT).
+  const courtId = one("court") === ANY_COURT_PARAM ? -1 : Number(one("court"));
   const rawStart = one("start");
   const start =
     rawStart !== undefined
@@ -527,7 +532,7 @@ function parseInitialSelection(query: Record<string, string | string[] | undefin
       ? (sport as Sport)
       : undefined,
     date: date && dates.includes(date) ? date : undefined,
-    courtId: Number.isInteger(courtId) && courtId > 0 ? courtId : undefined,
+    courtId: Number.isInteger(courtId) && (courtId > 0 || courtId === -1) ? courtId : undefined,
     start: isMinute(start) ? start : undefined,
     minutes: minutes !== undefined && Number.isInteger(minutes) && minutes > 0 ? minutes : undefined,
     // Kinds of kit under one heading, from search: shown on the grid.
