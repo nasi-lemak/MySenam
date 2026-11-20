@@ -279,6 +279,25 @@ export default function AdminPage() {
         </div>
       </div>
 
+      {/* The tabs come first, under the heading: the panels below load after signing in, and above the tabs they moved them
+          down under a pointer about to click one. Arriving late, they now move only what is under the tabs. */}
+      <nav aria-label={t("q8b.tabs")} className="flex flex-wrap gap-2">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            aria-current={tab === id ? "page" : undefined}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+              tab === id
+                ? "bg-brand-600 text-white shadow"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {twoFactor && (
         <details className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
           <summary className="cursor-pointer font-medium text-slate-700">
@@ -351,23 +370,6 @@ export default function AdminPage() {
       {!isOwner && tab === "bookings" && venues.map((venue) => <RevocationFlags key={`approval-flags-${venue.id}`} venueId={venue.id} />)}
       {/* Bookings to decide after a membership stopped covering somebody on them: shown only when there are some. */}
       {!isOwner && tab === "bookings" && venues.map((venue) => <MembershipFlags key={`membership-flags-${venue.id}`} venueId={venue.id} />)}
-
-      <nav aria-label={t("q8b.tabs")} className="flex flex-wrap gap-2">
-        {tabs.map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            aria-current={tab === id ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              tab === id
-                ? "bg-brand-600 text-white shadow"
-                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
 
       {venues.length === 0 && tab !== "venues" ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">

@@ -50,6 +50,8 @@ import AdminPage from "../../src/app/admin/page";
  */
 
 type Handler = (req: NextRequest, ctx?: unknown) => Response | Promise<Response>;
+/** The dashboard's tab bar, by its accessible name. */
+const TABS_LABEL = staffTranslator("en")("q8b.tabs");
 const routes = import.meta.glob("../../src/app/api/**/route.ts");
 const table = Object.keys(routes).map((file) => {
   const path = file.replace("../../src/app", "").replace("/route.ts", "");
@@ -525,6 +527,10 @@ describe("the dashboard", () => {
       expect(asManager.container.textContent).not.toContain("A manager changes this.");
       expect(calls.some((c) => c.path === "/api/admin/setup")).toBe(true);
       expect(asManager.getByRole("button", { name: /go live/i })).toBeTruthy();
+      // The tabs come before the panels that load after signing in (here the draft's banner), so those cannot move them under a
+      // pointer about to click one (the acceptance run on 034a5f3 lost a click on Tournaments that way).
+      const tabs = asManager.getByRole("navigation", { name: TABS_LABEL });
+      expect(tabs.compareDocumentPosition(asManager.getByRole("button", { name: /go live/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     } finally {
       await getDb().prepare("UPDATE venues SET published_at = datetime('now') WHERE id = ?").run(venueId);
     }

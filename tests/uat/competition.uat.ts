@@ -86,7 +86,7 @@ async function staffOnTournaments(a: Actor, email: string) {
   await a.page.getByLabel("Password").fill(PASSWORD);
   await a.page.getByRole("button", { name: "Sign in" }).click();
   await a.page.getByRole("button", { name: /sign out/i }).waitFor({ timeout: 15_000 });
-  // Clicked until open: just after signing in, the panels arriving above can move the tab bar from under the click (harness.ts).
+  // Clicked until open (harness.ts): the state a person waits for.
   await openDashboardTab(a.page, "Tournaments");
   await a.page.getByRole("heading", { name: "Tournaments", exact: true }).waitFor();
 }

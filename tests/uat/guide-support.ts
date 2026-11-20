@@ -50,7 +50,7 @@ export async function signUpVenue(operator: Actor, venueName: string, opts: { fi
 
 /** The guide's tab, and one of its views: what an operator clicks. */
 export async function openGuide(page: Page, view: "Set up" | "How to run it" | "Discover" | null = null): Promise<void> {
-  // Clicked until open: just after signing in, the panels arriving above can move the tab bar from under the click (harness.ts).
+  // Clicked until open (harness.ts): the state a person waits for.
   await openDashboardTab(page, "Guide");
   await page.getByRole("heading", { name: "Venue guide" }).waitFor();
   if (view) await page.getByRole("navigation", { name: "Guide sections" }).getByRole("button", { name: view, exact: true }).click();

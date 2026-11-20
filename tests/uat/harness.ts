@@ -256,10 +256,10 @@ export async function courtFor(sport = "badminton"): Promise<{ venueId: number; 
 }
 
 /**
- * A dashboard tab opened, and known to be open: its button is the current one (`aria-current="page"`). A click on the tab is
- * lost when the dashboard's panels arrive between the mouse going down and coming up and move the tab bar under the pointer
- * (they load after "Sign out" is first on the screen), and it is lost silently: no error, no navigation. So the click is
- * repeated until the tab is current, which is the state a person waits for; it is harmless once it is.
+ * A dashboard tab opened, and known to be open: its button is the current one (`aria-current="page"`). The tab bar now sits
+ * above the panels that load after "Sign out" is first on the screen, so they no longer move it under the pointer, as they
+ * once did and silently lost a click; the click is still repeated until the tab is current, which is the state a person waits
+ * for, and is harmless once it is.
  */
 export async function openDashboardTab(page: Page, tab: string): Promise<void> {
   const button = page.getByRole("button", { name: tab, exact: true });
