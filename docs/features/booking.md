@@ -1687,6 +1687,26 @@ deploy's restart, an overloaded proxy) is said as such in the customer's
 language and never as a parser error
 ([HTTP routes](../architecture/http-api.md#how-every-route-behaves)).
 
+**Who it books as.** The form starts with what is known: a signed-in
+customer's name, phone and email from their account, or else, for a guest,
+this device's last guest booking (with *Not … ? Clear* to forget it). Signed
+in with an account that gives a name and a phone, the three fields fold into
+one line, *Booking as **Aisyah Rahman** · 0123456789 · aisyah@example.my*,
+with *Change* (named *Change details* for a screen reader), which opens the
+ordinary fields, filled in, with the focus on the name, to book under other
+details (`components/BookingAs.tsx`). It is presentation only: the same name,
+phone and email are sent either way, and the line shows what will be sent.
+Signed out (a remembered guest too), an account without a name or a phone,
+while the account is still being asked, and staff booking at the counter
+(who type the customer's own) see the fields as before. The same line is on
+the grid's waiting-list dialog, a lesson's form
+([coaching](programmes.md#one-to-one-coaching)) and a class's enrolment
+dialog; where a dialog had put the focus in the name field before the
+account answered, it moves to *Change*
+(`tests/components/booking-as.test.tsx`). The other forms that start with
+what is known (a gift voucher, a private hire enquiry, a friend's share)
+keep their fields.
+
 The booking's confirmation, the waiting list on the grid and enrolling in a
 class are dialogs a keyboard and a screen reader know as such, through one
 component (`components/Dialog.tsx`): named by their heading, the

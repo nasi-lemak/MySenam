@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
-import { dayAhead, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -839,8 +839,7 @@ describe("a lesson paid from credit", () => {
       await p.goto(`${url}/venue/${club.venueId}/coach/${coach["Ana Lim"]}`);
       await p.getByLabel("Pick a day").selectOption(day);
       await p.getByRole("button", { name: "10:00 AM", exact: true }).click();
-      await p.getByLabel("Name", { exact: true }).fill("Customer Tester");
-      await p.getByLabel("Phone", { exact: true }).fill(customer.phone);
+      await fillContact(p, { name: "Customer Tester", phone: customer.phone });
       await p.getByLabel(/^Pay from my credit balance \(RM200 available\)/).check();
       await p.getByRole("button", { name: "Book 60 min with Ana Lim at 10:00 AM" }).click();
       const done = p.getByText(/^Booked\. Your code is MS-[A-Z0-9]+/);

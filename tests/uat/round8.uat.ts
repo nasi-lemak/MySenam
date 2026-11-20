@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { bookCourt, dayAhead, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { bookCourt, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -350,8 +350,7 @@ describe("customers' own changes", () => {
     const other = await signUp(await s.actor("Other"));
     await s.step(other, "finds the hour free again on the venue's page and books it", async () => {
       await other.page.goto(`${url}/venue/${club.venueId}?date=${slot.date}&sport=tennis&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await other.page.getByLabel("Name").fill(`${other.name} Tester`);
-      await other.page.getByLabel("Phone").fill(other.phone);
+      await fillContact(other.page, { name: `${other.name} Tester`, phone: other.phone });
       await other.page.getByRole("button", { name: /^Book · RM/ }).click();
       await other.page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
     });
@@ -369,9 +368,7 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
 
     const code = await s.step(customer, "books a court on her phone without an account, giving her email address", async () => {
       await page.goto(`${url}/venue/${slot.venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
-      await page.getByLabel("Name").fill("Customer Tester");
-      await page.getByLabel("Phone").fill(customer.phone);
-      await page.getByLabel("Email (for your code + calendar)").fill(customer.email);
+      await fillContact(page, { name: "Customer Tester", phone: customer.phone, email: customer.email });
       await page.getByRole("button", { name: /^Book · RM/ }).tap();
       await page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       return (await page.getByText(/MS-[A-Z0-9]{4,}/).first().textContent())!.match(/MS-[A-Z0-9]{4,}/)![0];
@@ -438,9 +435,7 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
       const row = p.getByRole("table").locator("tr").filter({ has: p.locator("td", { hasText: new RegExp(`^${courtName}`) }) });
       await row.getByRole("button", { name: "+", exact: true }).click();
       const dialog = p.getByRole("dialog", { name: courtName });
-      await dialog.getByLabel("Name").fill(name);
-      await dialog.getByLabel("Phone").fill(a.phone);
-      await dialog.getByLabel("Email (for your code + calendar)").fill(a.email);
+      await fillContact(dialog, { name, phone: a.phone, email: a.email });
       await dialog.getByRole("button", { name: "Join waitlist" }).click();
       await p.getByRole("dialog", { name: "You're on the waitlist" }).waitFor();
     };

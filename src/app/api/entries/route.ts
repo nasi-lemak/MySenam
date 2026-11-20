@@ -39,8 +39,9 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ courtId, by: "membership" | "pass", passId?, agreeWaiver? }`: the signed-in customer lets themself in, on
- * their own membership that admits here or one of their own passes or day passes, where the resource lets
+ * `{ courtId, by: "membership" | "travel" | "pass", passId?, agreeWaiver? }`: the signed-in customer lets themself in, on
+ * their own membership that admits here, a travel visit on their own membership of another venue taking part
+ * (ADR 0087), or one of their own passes or day passes, where the resource lets
  * customers check themselves in. Everything the desk would ask is asked; nothing is paid here.
  */
 export async function POST(req: NextRequest) {
@@ -61,8 +62,12 @@ export async function POST(req: NextRequest) {
   const person = await selfPerson(user.id);
   if (!person) return NextResponse.json({ error: "Sign in to check yourself in.", code: "NBK_SIGN_IN" }, { status: 401 });
   const by =
-    body.by === "membership" ? ({ kind: "membership" } as const) : body.by === "pass" && Number.isInteger(body.passId) ? ({ kind: "pass", passId: body.passId as number } as const) : null;
-  if (!by) return NextResponse.json({ error: "by is membership, or pass with passId." }, { status: 400 });
+    body.by === "membership"
+      ? ({ kind: "membership" } as const)
+      : body.by === "travel"
+        ? ({ kind: "travel" } as const)
+        : body.by === "pass" && Number.isInteger(body.passId) ? ({ kind: "pass", passId: body.passId as number } as const) : null;
+  if (!by) return NextResponse.json({ error: "by is membership, travel, or pass with passId." }, { status: 400 });
   const admitted = await admitEntry({ courtId: resource.courtId, person, by, channel: "self", agreeWaiver: body.agreeWaiver === true, staff: null });
   if (!admitted.ok) return refusal(admitted);
   return NextResponse.json(
@@ -72,6 +77,7 @@ export async function POST(req: NextRequest) {
         admittedBy: admitted.admittedBy,
         stayUntil: admitted.stayUntil,
         ...(admitted.pass ? { pass: admitted.pass } : {}),
+        ...(admitted.travel ? { travel: admitted.travel } : {}),
         level: admitted.count.level,
       },
     },

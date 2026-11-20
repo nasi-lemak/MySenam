@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { bookCourt, fitsScreen, freeSlot, scenario, signInOwner, signUp, url } from "./harness";
+import { bookCourt, fillContact, fitsScreen, freeSlot, scenario, signInOwner, signUp, url } from "./harness";
 
 /**
  * The same journeys on the screens people hold: a customer booking on a
@@ -19,8 +19,7 @@ describe("phones and tablets", () => {
       expect(await fitsScreen(customer.page)).toBeLessThanOrEqual(1);
     });
     const code = await s.step(customer, "fills in their details and books with a tap", async () => {
-      await customer.page.getByLabel("Name").fill(`${customer.name} Tester`);
-      await customer.page.getByLabel("Phone").fill(customer.phone);
+      await fillContact(customer.page, { name: `${customer.name} Tester`, phone: customer.phone });
       await customer.page.getByRole("button", { name: /^Book · RM/ }).tap();
       await customer.page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       return (await customer.page.getByText(/MS-[A-Z0-9]{4,}/).first().textContent())!.match(/MS-[A-Z0-9]{4,}/)![0];

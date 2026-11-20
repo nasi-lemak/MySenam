@@ -44,7 +44,7 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
     load();
   }, [load]);
 
-  async function checkIn(by: { by: "membership" } | { by: "pass"; passId: number }) {
+  async function checkIn(by: { by: "membership" } | { by: "travel" } | { by: "pass"; passId: number }) {
     setBusy(true);
     setError(null);
     try {
@@ -65,7 +65,9 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
 
   const button = "w-full rounded-lg border border-brand-300 px-3 py-2 text-left text-sm font-medium text-brand-800 hover:bg-brand-50 disabled:opacity-50";
   const mine = info?.mine;
-  const nothing = mine && !mine.membership && mine.passes.length === 0;
+  const nothing = mine && !mine.membership && !mine.travel && mine.passes.length === 0;
+  // A travel visit only where no membership here lets them in (ADR 0087): one of the venue's own comes first.
+  const travel = mine && !mine.membership ? mine.travel : null;
 
   return (
     <div className="mx-auto max-w-sm">
@@ -113,6 +115,14 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
                     {t("nbk.ci.use")}: {t("nbk.ci.membership", { code: mine.membership.code, plan: mine.membership.plan })}
                   </button>
                 )}
+                {travel &&
+                  (travel.visitedToday || travel.used < travel.perMonth ? (
+                    <button type="button" disabled={busy} onClick={() => void checkIn({ by: "travel" })} className={button}>
+                      {t("nbk.ci.use")}: {t("travel.use", { home: travel.home.name, left: travel.perMonth - travel.used, n: travel.perMonth })}
+                    </button>
+                  ) : (
+                    <p className="text-sm text-slate-700">{t("travel.usedUp", { home: travel.home.name, n: travel.perMonth })}</p>
+                  ))}
                 {mine?.passes.map((p) => (
                   <button key={p.id} type="button" disabled={busy} onClick={() => void checkIn({ by: "pass", passId: p.id })} className={button}>
                     {t("nbk.ci.use")}:{" "}

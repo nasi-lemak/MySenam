@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
-import { dayAhead, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 
 /**
@@ -340,8 +340,7 @@ describe("lessons given to another coach, and coaches the venue assigns", () => 
       await p.goto(`${url}/venue/${club.venueId}/coach/${coach["Ana Lim"]}`);
       await p.getByLabel("Pick a day").selectOption(first);
       await p.getByRole("button", { name: "10:00 AM", exact: true }).click();
-      await p.getByLabel("Name", { exact: true }).fill("Customer Tester");
-      await p.getByLabel("Phone", { exact: true }).fill(customer.phone);
+      await fillContact(p, { name: "Customer Tester", phone: customer.phone });
       await p.getByRole("button", { name: "Book 60 min with Ana Lim at 10:00 AM" }).click();
       const done = p.getByText(/^Booked\. Your code is MS-[A-Z0-9]+/);
       await done.waitFor();
@@ -508,8 +507,7 @@ describe("lessons given to another coach, and coaches the venue assigns", () => 
     const code = await s.step(customer, "picks the day and 10 AM, when Ana is already teaching, and books: told her coach is Ben Tan", async () => {
       await p.getByLabel("Pick a day").selectOption(day);
       await p.getByRole("button", { name: "10:00 AM", exact: true }).click();
-      await p.getByLabel("Name", { exact: true }).fill("Customer Tester");
-      await p.getByLabel("Phone", { exact: true }).fill(customer.phone);
+      await fillContact(p, { name: "Customer Tester", phone: customer.phone });
       await p.getByRole("button", { name: "Book a 60 min lesson at 10:00 AM" }).click();
       const done = p.getByText(/^Booked\. Your code is MS-[A-Z0-9]+/);
       await done.waitFor();
