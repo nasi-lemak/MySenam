@@ -350,6 +350,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/tournaments/[id]/officials": "desk",
   "POST /api/admin/tournaments/[id]/officials": "desk",
   "DELETE /api/admin/tournaments/[id]/officials/[officialId]": "desk",
+  "GET /api/admin/travel-visits": "desk",
+  "POST /api/admin/travel-visits": "manager",
   "GET /api/admin/venue-access": "desk",
   "POST /api/admin/venue-access": "manager",
   "GET /api/admin/venue-applications": "owner",
