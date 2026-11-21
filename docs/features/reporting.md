@@ -50,12 +50,41 @@ column.
   between them by what each took of it. A share paid at the counter has no receipt of
   its own and so is in neither *collected* nor the journal. Counter sales, memberships, passes sold, fees and vouchers are not
   bookings: counter sales are their own line (`counterSales`), the rest are in the journal.
+- **Periods.** A report covers any dates from one to 400 days; the quick
+  choices are the last 30 days (the default), **this week** (Monday to today)
+  and **last week** (Monday to Sunday), this month, last month and the last
+  three months. Weeks start on Monday and are counted from the venue's own
+  today, in its time zone (`thisWeek`, `lastWeek` in
+  `src/components/admin/ReportsTab.tsx`).
+- **What changed.** Under each figure at the top (*collected*, *still owed*,
+  *how full*, *cancelled and no-shows*) the report says how it moved against
+  the period of the same length just before (`previousPeriod`,
+  `headlineFigures` in `src/lib/reports.ts`, measured by the same functions as
+  the figures themselves): this week so far against the same days of last
+  week, a month against the 30 or 31 days before it. Money changes in ringgit
+  and as a share of what it was, *how full* in percentage points, counts in
+  number (`tests/reports-week-grid.test.ts`,
+  `tests/components/reports-weeks.test.tsx`).
 - **Utilisation** measures against hours that could *actually* have been sold —
   the trading day times capacity, less whole-day closures and any places staff
   took out of service. Marking a court out for maintenance should not make the
   venue look idle.
 - **Hours sold by time of day** is the one chart that changes a decision:
   it shows where peak really is, which is a question about the peak rate.
+- **How full each hour of the
+  week was** is the other side of it: a grid of weekdays (Monday first) by
+  hours, each cell the court-hours booked over the court-hours open in that
+  hour on that weekday across the period (`fullnessByWeekdayHour` in
+  `src/lib/reports.ts`). Each piece of the courts' floor counts by **its own
+  hours** on each date (a court's booking policy may keep hours of its own,
+  `policyHoursOn`; ADR 0027 for hours set from a date), not on a day the
+  venue was closed or the court out of service, and less its blocks; an hour
+  is booked when a booking covers it, as the court or as a pitch over it
+  (B11). An hour that was open and sold nothing reads 0%, so an empty Tuesday
+  afternoon is visible; an hour nothing was open reads as closed. Hours past
+  midnight belong to the day they started on. Shared facilities are measured
+  in places (below) and are not in the grid
+  (`tests/reports-week-grid.test.ts`).
 - **Courts are measured by their floor.** Each piece of floor that can be sold
   on its own (a court, or each court under a pitch) is counted once: an hour of
   it is in use when any booking covers it, sold as the court or as the pitch
@@ -68,7 +97,9 @@ column.
   sell) besides ([B11](../roadmap/known-limitations.md#fixed-since-the-audit);
   `tests/reports-floor.test.ts`).
 - **The occupancy grid** (*Occupancy*, `getOccupancy` in `src/lib/store.ts`)
-  shows each court's next seven days by the same measure: place-hours booked
+  shows each court's seven days from today, where the venue is, or from any
+  day staff pick (a date, or a week before or after;
+  `tests/components/reports-weeks.test.tsx`), by the same measure: place-hours booked
   against place-hours that could have been sold, which are the day's own
   hours times capacity, nothing on a closed day, less every place a block or
   outage takes out for its time. Two kayaks of six blocked for an hour take

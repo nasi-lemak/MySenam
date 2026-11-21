@@ -147,7 +147,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
           : "";
 
   return (
-    <section>
+    // Where the set-up checklist's online payments step lands (SetupChecklist.tsx).
+    <section id="online-payments">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("opay.title")}</h2>
         {venues.length > 1 && (

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, isOwner, requireAdmin } from "@/lib/admin-auth";
-import { venueCreditLiability, venueReport, walletLiability } from "@/lib/reports";
+import { headlineFigures, previousPeriod, venueCreditLiability, venueReport, walletLiability } from "@/lib/reports";
 import { creditScope } from "@/lib/mode";
 import { isValidDateString } from "@/lib/time";
 
@@ -41,8 +41,11 @@ export async function GET(req: NextRequest) {
   // Credit spendable at any venue is the platform's liability, shown only to
   // the platform owner. Where credit is per venue, each venue's own is the
   // venue's, and its staff see what they owe.
+  // The period before, of the same length, for what changed in the figures at the top (docs/features/reporting.md).
+  const before = previousPeriod(from, to);
   return NextResponse.json({
     report,
+    previous: await headlineFigures(venueId, before.from, before.to),
     wallet: isOwner(admin) ? await walletLiability() : null,
     venueCredit: creditScope() === "venue" ? await venueCreditLiability(venueId) : null,
   });

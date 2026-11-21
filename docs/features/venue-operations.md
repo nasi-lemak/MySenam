@@ -1239,6 +1239,28 @@ prepared and not yet submitted to Meta. What staff do at the desk is never
 announced back to the desk. The setting is a manager's and is in the activity
 log.
 
+## Previewing what customers receive
+
+Under *Venue details*, beside the venue's WhatsApp settings, *Preview the
+messages customers receive* shows the booking confirmation, the reminder
+before a booking and a customer's own cancellation as a customer of this venue
+would receive them: each email's subject and body, and the WhatsApp text (the
+approved template filled in as it is sent), in any of the install's languages
+(`/api/admin/message-preview`, `messagePreviews` in `src/lib/notify.ts`). They
+are written by the **same functions as the real messages**, for a sample
+booking that is plainly not a real one: the name *Sample* (in the language
+shown), the code `SAMPLE`, the venue's first court a week from today at 8 PM
+at its peak rate, and *a private link* where the booking's own link would be.
+Beside each WhatsApp text it says whether this venue sends that message on
+WhatsApp as it is set up now. The preview **sends nothing and writes nothing
+to the outbox**; while the venue is a draft it says that no customer is sent
+any of them, which stays so
+([drafts message nobody](../product/marketplace.md)). A preview shows the
+words, not that a message arrives: email and WhatsApp stay
+`INTEGRATION_VERIFICATION_REQUIRED` until checked against the real services
+([known limitations](../roadmap/known-limitations.md#a-managers-week-message-previews-and-class-terms);
+`tests/message-previews.test.ts`, `tests/components/message-preview-panel.test.tsx`).
+
 ## The venue's number
 
 Wherever a customer may be told to call the venue (a change inside the

@@ -985,6 +985,8 @@ export const ZH: Record<Phrase, string> = {
   "msg.priceNow": "价格现为 {cur}{total}，请在场馆支付。",
   "msg.reminderSubject": "提醒：{where}，{when}",
   "msg.reminder": "您好，{name}！提醒您有一个预订。\n\n代码：{code}\n{where}\n{when}\n\n无法前来？请在 {link} 取消，让其他人可以打球。",
+  "pv.msg.name": "示例",
+  "pv.msg.court": "示例场地",
   "msg.receiptSubject": "收据：{code} 已付 {cur}{amount} — {venue}",
   "msg.receipt": "您好，{name}！谢谢。{venue} 已收到预订 {code} 的 {cur}{amount}（{how}）。{taxLine}\n\n{where}\n{when}\n\n您的收据（可保存或打印）：{receiptUrl}",
   "msg.receiptTax": "其中包含 {tax} {cur}{taxAmount}（{rate}%）。",

@@ -988,6 +988,8 @@ export const TA: Record<Phrase, string> = {
   "msg.priceNow": "விலை இப்போது {cur}{total}, மையத்தில் செலுத்த வேண்டும்.",
   "msg.reminderSubject": "நினைவூட்டல்: {where}, {when}",
   "msg.reminder": "வணக்கம் {name}, உங்கள் முன்பதிவுக்கான நினைவூட்டல்.\n\nகுறியீடு: {code}\n{where}\n{when}\n\nவர முடியவில்லையா? வேறொருவர் விளையாடும்படி {link} இல் ரத்து செய்யுங்கள்.",
+  "pv.msg.name": "மாதிரி",
+  "pv.msg.court": "மாதிரி மைதானம்",
   "msg.receiptSubject": "ரசீது: {code} க்கு {cur}{amount} — {venue}",
   "msg.receipt": "வணக்கம் {name}, நன்றி. முன்பதிவு {code} க்கு {venue} {cur}{amount} பெற்றுள்ளது, {how}.{taxLine}\n\n{where}\n{when}\n\nவைத்திருக்க அல்லது அச்சிட உங்கள் ரசீது: {receiptUrl}",
   "msg.receiptTax": " அதில் {tax} {cur}{taxAmount} ({rate}%) அடங்கும்.",

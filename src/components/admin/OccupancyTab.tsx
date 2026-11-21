@@ -2,7 +2,8 @@
 
 import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { addDays, isValidDateString, todayISO } from "@/lib/time";
 
 import type { Court, Venue } from "@/lib/types";
 import type { OccupancyReport } from "@/lib/store";
@@ -18,23 +19,34 @@ export function OccupancyTab({
 }) {
   const t = useStaffT();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  // The seven days shown start here: today where the venue is, unless staff pick another day (any week, past or to come).
+  const today = () => {
+    const zone = venues.find((v) => v.id === venueId)?.timeZone;
+    return zone ? todayISO(zone) : todayISO();
+  };
+  const [start, setStart] = useState(today);
   const [report, setReport] = useState<OccupancyReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // The latest week asked for: an answer for one asked for earlier that arrives later is dropped.
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++asked.current;
     setError(null);
     try {
-      const res = await fetch(`/api/admin/occupancy?venueId=${venueId}&days=7`, {
+      const res = await fetch(`/api/admin/occupancy?venueId=${venueId}&start=${start}&days=7`, {
         cache: "no-store",
       });
       const data = await readJson(res);
+      if (mine !== asked.current) return;
       if (!res.ok) throw new Error(t.err(data, t("occ.loadFailed")));
       setReport(data);
     } catch (err) {
+      if (mine !== asked.current) return;
       setError(err instanceof Error ? err.message : t("occ.loadFailed"));
       setReport(null);
     }
-  }, [venueId, t]);
+  }, [venueId, start, t]);
 
   useEffect(() => {
     load();
@@ -50,6 +62,7 @@ export function OccupancyTab({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-2">
       <select aria-label={t("q8b.l.venue")}
         value={venueId}
         onChange={(e) => setVenueId(Number(e.target.value))}
@@ -61,6 +74,41 @@ export function OccupancyTab({
           </option>
         ))}
       </select>
+        <button
+          type="button"
+          onClick={() => setStart(addDays(start, -7))}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+        >
+          {t("mgr.occ.earlier")}
+        </button>
+        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
+          {t("mgr.occ.weekFrom")}
+          <input
+            type="date"
+            value={start}
+            onChange={(e) => {
+              if (isValidDateString(e.target.value)) setStart(e.target.value);
+            }}
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => setStart(addDays(start, 7))}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+        >
+          {t("mgr.occ.later")}
+        </button>
+        {start !== today() && (
+          <button
+            type="button"
+            onClick={() => setStart(today())}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+          >
+            {t("mgr.occ.today")}
+          </button>
+        )}
+      </div>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

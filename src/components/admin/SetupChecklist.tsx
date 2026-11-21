@@ -3,6 +3,8 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useStaffT } from "./StaffLanguage";
+import { setPlaceParams } from "./place";
+import { revealWhenReady } from "./reveal";
 
 interface VenueSetup {
   venueId: number;
@@ -72,12 +74,19 @@ export function SetupChecklist({
 
   if (!setup || setup.dismissed || setup.complete) return null;
 
+  /** To the form a step is about: its tab, on this venue, scrolled to the form with its first field ready to type in. */
+  const go = (tab: Tab, target: string) => {
+    setPlaceParams({ venue: String(venueId) });
+    onGo(tab);
+    revealWhenReady(target);
+  };
+
   const steps: { done: boolean; title: string; body: string; actions: React.ReactNode; optional?: boolean }[] = [
     {
       done: setup.courts > 0,
       title: t("set.courts.title"),
       body: t("set.courts.body"),
-      actions: <Go onClick={() => onGo("courts")}>{t("sh.tab.courts")}</Go>,
+      actions: <Go onClick={() => go("courts", "add-courts")}>{t("sh.tab.courts")}</Go>,
     },
     {
       done: setup.detailsChecked,
@@ -85,7 +94,7 @@ export function SetupChecklist({
       body: t("set.hours.body"),
       actions: (
         <>
-          <Go onClick={() => onGo("venues")}>{t("sh.tab.venueDetails")}</Go>
+          <Go onClick={() => go("venues", `venue-hours-${venueId}`)}>{t("sh.tab.venueDetails")}</Go>
           <button onClick={() => act("detailsChecked")} className="text-sm text-slate-500 underline hover:text-brand-700">
             {t("set.hoursRight")}
           </button>
@@ -112,14 +121,14 @@ export function SetupChecklist({
       optional: true,
       title: t("set.pay.title"),
       body: t("set.pay.body"),
-      actions: <Go onClick={() => onGo("venues")}>{t("sh.tab.venueDetails")}</Go>,
+      actions: <Go onClick={() => go("venues", "online-payments")}>{t("sh.tab.venueDetails")}</Go>,
     },
     {
       done: setup.photos && setup.facilities,
       optional: true,
       title: t("set.photos.title"),
       body: t("set.photos.body"),
-      actions: <Go onClick={() => onGo("venues")}>{t("sh.tab.venueDetails")}</Go>,
+      actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{t("sh.tab.venueDetails")}</Go>,
     },
   ];
   const left = steps.filter((s) => !s.done && !s.optional).length;

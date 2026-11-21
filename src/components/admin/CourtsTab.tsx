@@ -27,6 +27,7 @@ import { HelpTip } from "./guide/HelpTip";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { CourtChangesFromDate } from "./DatedChanges";
+import { useAddressed } from "./place";
 
 /** A surface's name as customers read it, in the same language. */
 const surfaceLabel = (t: T, x: string) => {
@@ -71,7 +72,8 @@ export function CourtsTab({
   // Courts, prices and rules are a manager's (lib/roles.ts): front desk sees them read-only.
   const may = useStaffMay();
   const editCourts = may("courtChange");
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  // Kept in the address, so the set-up checklist's step for one branch opens the Courts tab on that branch (SetupChecklist.tsx).
+  const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 1, (v) => venues.some((x) => x.id === v));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The door being looked at. The code is fetched only when staff ask for it,
@@ -234,8 +236,8 @@ export function CourtsTab({
     }
   }
 
-  return (
-    <div className="space-y-4">
+  const head = (
+    <>
       <select aria-label={t("q8b.l.venue")}
         value={venueId}
         onChange={(e) => setVenueId(Number(e.target.value))}
@@ -260,6 +262,38 @@ export function CourtsTab({
       )}
 
       <ManagerChangesNote may="courtChange" />
+    </>
+  );
+  // Where the set-up checklist's courts step lands (SetupChecklist.tsx): scrolled to, its first field focused.
+  const addForm = (
+    <ManagerOnly may="courts" note={false}>
+      <div id="add-courts">
+        <AddResourcesForm
+          key={`add-${venueId}`}
+          venueId={venueId}
+          onAdded={(message) => {
+            setError(null);
+            setNotice(message);
+            refreshVenues();
+          }}
+        />
+      </div>
+    </ManagerOnly>
+  );
+
+  // No courts yet: adding them is all that applies. Rates, rules, doors, outages and the rest appear with the first court.
+  if (venue && venue.courts.length === 0)
+    return (
+      <div className="space-y-4">
+        {head}
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-600">{t("mgr.ct.firstCourts")}</p>
+        {addForm}
+      </div>
+    );
+
+  return (
+    <div className="space-y-4">
+      {head}
 
       {venue && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -557,17 +591,7 @@ export function CourtsTab({
 
       <InductionsPanel venueId={venueId} />
 
-      <ManagerOnly may="courts" note={false}>
-      <AddResourcesForm
-        key={`add-${venueId}`}
-        venueId={venueId}
-        onAdded={(message) => {
-          setError(null);
-          setNotice(message);
-          refreshVenues();
-        }}
-      />
-      </ManagerOnly>
+      {addForm}
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="activities" note={false}>

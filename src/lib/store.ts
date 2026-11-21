@@ -39,6 +39,7 @@ import { allocatePromo, courtBeforePromo, promoDiscount, releasePromoShares, sta
 import { errorText, translator } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import { emailRefusal, nameRefusal } from "./contact-fields";
+import { classDates, weekdaysRefusal } from "./class-schedule";
 import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, LATEST_CLOSE_HOUR, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
 import {
   addDays,
@@ -56,6 +57,7 @@ import {
   todayISO,
   localDateOf,
   crossesClockChange,
+  dayOfWeek,
 } from "./time";
 import {
   DAY_MINUTES,
@@ -7234,6 +7236,11 @@ export async function createClassSessions(input: {
   capacity: number;
   price: number;
   weeks?: number;
+  /**
+   * The weekdays it runs on each of those weeks (0 Sunday … 6 Saturday), the first date's among them
+   * (lib/class-schedule.ts); none, its first date's weekday only.
+   */
+  weekdays?: number[] | null;
   /** Anyone, women only or men only. */
   who?: ClassSession["who"];
   /** A share off each session for joining the whole term at once. */
@@ -7257,6 +7264,10 @@ export async function createClassSessions(input: {
   if (!court) return refuse("COURT_NOT_FOUND");
   if (!Number.isInteger(weeks) || weeks < 1 || weeks > MAX_CLASS_WEEKS)
     return { ok: false, error: `Weeks must be between 1 and ${MAX_CLASS_WEEKS}.` };
+  const weekdaysWrong = weekdaysRefusal(date, input.weekdays);
+  if (weekdaysWrong) return { ok: false, error: weekdaysWrong };
+  // Every date of the series: weekly on the first date's weekday, or on each weekday chosen (lib/class-schedule.ts).
+  const dates = classDates(date, weeks, input.weekdays);
   const termOff = input.termOffPercent ?? null;
   if (termOff !== null && (!Number.isInteger(termOff) || termOff < 0 || termOff > 50))
     return { ok: false, error: "Take 0 to 50 percent off for the whole term." };
@@ -7273,9 +7284,18 @@ export async function createClassSessions(input: {
     if (!mayGoPastWindow(input.windowOverride, day.launch)) return launchRefused({ start, end }, day.launch);
     gonePast.set(date, { code: launchRefusal(day.launch, { start, end }).code, day: day.launch });
   }
-  if (weeks > 1 && ((await rulesForCourts([court.id])).get(court.id) ?? []).length > 0) {
-    for (let week = 1; week < weeks; week++) {
-      const weekDate = addDays(date, week * 7);
+  // Each other weekday's first date is checked as the first date is: that weekday may keep other hours, or be shut.
+  const firstOfEach = new Map<number, string>();
+  for (const d of dates) if (!firstOfEach.has(dayOfWeek(d))) firstOfEach.set(dayOfWeek(d), d);
+  for (const d of firstOfEach.values()) {
+    if (d === date) continue;
+    const that = await courtDay(court, d);
+    if (!isMinute(start) || !isMinute(end) || start < that.openMin || end > that.closeMin || end <= start)
+      return { ok: false, error: `Class hours are outside operating hours on ${d}.` };
+    if (await getVenueClosure(court.venueId, d)) return refuse("VENUE_CLOSED");
+  }
+  if (dates.length > 1 && ((await rulesForCourts([court.id])).get(court.id) ?? []).length > 0) {
+    for (const weekDate of dates.slice(1)) {
       const that = (await courtDay(court, weekDate)).launch;
       if (that && !launchOk(that, { start, end })) {
         if (input.windowOverride && that.strength === "hard") return refuse("SAFE1_WINDOW_HARD");
@@ -7294,7 +7314,7 @@ export async function createClassSessions(input: {
 
   const span = { start, end };
   const db = getDb();
-  const seriesCode = weeks > 1 ? randomCode("CL-") : null;
+  const seriesCode = dates.length > 1 ? randomCode("CL-") : null;
   // An instructor who is one of the venue's coaches: theirs to teach every week, as a lesson's coach is theirs to coach.
   const coachId = input.coachId ?? null;
   const classCoaches = coachId !== null ? await import("./class-coaches") : null;
@@ -7303,7 +7323,7 @@ export async function createClassSessions(input: {
       coachId,
       court.venueId,
       court.sport,
-      Array.from({ length: weeks }, (_, week) => ({ date: addDays(date, week * 7), startMin: start, endMin: end })),
+      dates.map((d) => ({ date: d, startMin: start, endMin: end })),
       day.zone
     );
     if (why) return why;
@@ -7317,11 +7337,10 @@ export async function createClassSessions(input: {
       const liveDay = await courtDay((await getCourt(courtId)) ?? court, date);
       if (await getVenueClosure(court.venueId, date)) throw new SupervisorMissing(refuse("VENUE_CLOSED"));
       if (start < liveDay.openMin || end > liveDay.closeMin) throw new SupervisorMissing({ ok: false, error: "Class hours are outside operating hours." });
-      for (let week = 0; week < weeks; week++) {
-        const weekDate = addDays(date, week * 7);
+      for (const weekDate of dates) {
         // Somebody qualified on shift for the whole of it, where the activity here asks for one (lib/rosters.ts).
         const bare = await supervisionRefusal({ venueId: court.venueId, courtId, sport: court.sport, date: weekDate, span, zone: day.zone });
-        if (bare) throw new SupervisorMissing(weeks > 1 ? refuse("SV1_NO_SUPERVISOR_ON", { role: String(bare.vars?.role ?? ""), n: Number(bare.vars?.n ?? 1), date: weekDate }) : bare);
+        if (bare) throw new SupervisorMissing(dates.length > 1 ? refuse("SV1_NO_SUPERVISOR_ON", { role: String(bare.vars?.role ?? ""), n: Number(bare.vars?.n ?? 1), date: weekDate }) : bare);
         const row = (await db
           .prepare(
             `INSERT INTO classes (court_id, name, instructor, date, start_min, end_min, capacity, price, series_code, who, term_off_percent, coach_id)

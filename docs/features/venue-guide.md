@@ -32,9 +32,10 @@ The shared model all three guides are built on, in `src/lib/guide/`:
 The tab's setup view is [the setup journey](#the-setup-journey) and its
 playbook view is [the operating playbook](#the-operating-playbook). Its discover
 view is [contextual help and discovery](#contextual-help-and-discovery). The
-checklist at the top of the dashboard is unchanged, with one added line that
-opens the guide; the plan's first three steps are its three steps, read from
-the same answers (`venueSetup`), not recomputed.
+checklist at the top of the dashboard has one line that opens the guide, and
+each of its steps lands on its form ([below](#the-checklist-and-the-journey));
+the plan's first three steps are its three steps, read from the same answers
+(`venueSetup`), not recomputed.
 
 ## The venue profile
 
@@ -384,10 +385,17 @@ not an item of its own summary.
 
 ### The checklist and the journey
 
-`SetupChecklist.tsx` is unchanged and links into the journey; its three steps
+`SetupChecklist.tsx` links into the journey; its three steps
 are the journey's first three, read from the same answers (`venueSetup`), and
 `tests/guide-setup.test.ts` fails if the checklist and the plan disagree about
-whether a venue is set up at any stage.
+whether a venue is set up at any stage. Each step's button lands **on its form**,
+not only on its tab: the tab opens on the checklist's venue, scrolls to the form
+and puts the cursor in its first field (`revealWhenReady` in
+`src/components/admin/reveal.ts`): *Courts & rates* on the form to add courts,
+the hours step on the venue's opening hours, online payments on that panel, and
+photos on the venue's photos. While a venue has no courts, its Courts tab shows
+only the form to add them; rates, booking rules, doors, outages and the rest
+appear with the first court (`tests/components/setup-checklist-forms.test.tsx`).
 
 ### Language and accessibility
 

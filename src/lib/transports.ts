@@ -70,6 +70,16 @@ export function templateText(kind: MessageKind, locale: Locale): {
   return { name: templateName(kind), language: WHATSAPP_LANGUAGE[locale], body, params };
 }
 
+/**
+ * The WhatsApp message as the customer reads it: the approved template (`templateText`) with its parameters filled in
+ * as the transport sends them (`templateParam`). For the staff's preview of what customers receive (lib/notify.ts
+ * `messagePreviews`); the transport itself sends the template and its parameters, never this text.
+ */
+export function whatsappText(kind: MessageKind, locale: Locale, vars: Record<string, unknown>): string {
+  const { body, params } = templateText(kind, locale);
+  return body.replace(/\{\{(\d+)\}\}/g, (_, i: string) => templateParam(vars[params[Number(i) - 1]]));
+}
+
 export function templateName(kind: MessageKind): string {
   const prefix = (process.env.WHATSAPP_TEMPLATE_PREFIX || "mysenam").toLowerCase();
   return `${prefix}_${kind}`;

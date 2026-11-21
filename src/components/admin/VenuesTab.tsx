@@ -28,6 +28,7 @@ import { PhotosEditor } from "./PhotosEditor";
 import { NoticesEditor } from "./NoticesEditor";
 import { AddonsEditor } from "./AddonsEditor";
 import { WhatsAppEditor } from "./WhatsAppEditor";
+import { MessagePreviewPanel } from "./MessagePreviewPanel";
 import { AccessEditor } from "./AccessEditor";
 import { HouseRulesEditor } from "./HouseRulesEditor";
 import { PolicyOverridesEditor } from "./PolicyOverridesEditor";
@@ -486,7 +487,8 @@ function VenueRow({
         />
         {t("q8b.vn.phoneWhatsapp")}
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      {/* Where the set-up checklist's hours step lands (SetupChecklist.tsx). */}
+      <label id={`venue-hours-${venue.id}`} className="flex flex-col text-xs font-medium text-slate-500">
         {t("vn.opens")}
         <ClockField
           label={t("vn.opens")}
@@ -685,6 +687,7 @@ function VenueRow({
       <PhotosEditor venue={venue} />
       <AddonsEditor venue={venue} />
       <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />
+      <MessagePreviewPanel venueId={venue.id} />
       <AccessEditor venueId={venue.id} />
       <HouseRulesEditor venueId={venue.id} />
       <PolicyOverridesEditor venueId={venue.id} />
