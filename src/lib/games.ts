@@ -204,7 +204,7 @@ export interface OpenGame {
    * For its host and those it invited: the community group its roll call goes to, and when it went (null: not yet).
    * Never on a listed game: a private group's name is for its members (lib/roll-call.ts).
    */
-  rollCall?: { groupId: number; groupName: string; groupPublic: boolean; sentAt: string | null } | null;
+  rollCall?: { groupId: number; groupName: string; groupPublic: boolean; sentAt: string | null; nudgedAt?: string | null } | null;
 }
 
 interface GameRow {
@@ -346,7 +346,7 @@ export async function setPlayerLevel(userId: number, sport: Sport, level: Level 
 
 // ------------------------------------------------------------ hosting
 
-export type GameResult = { ok: true; game: OpenGame } | { ok: false; error: string; status?: number; code?: string };
+export type GameResult = { ok: true; game: OpenGame } | { ok: false; error: string; status?: number; code?: string; vars?: Record<string, string | number> };
 
 /** A share that splits the court evenly among everybody playing, to the 50 sen. */
 export function suggestedShare(totalPrice: number, spots: number): number {
@@ -648,6 +648,107 @@ export async function cancelGame(hostId: number, gameId: number): Promise<GameRe
   return { ok: true, game: (await gameById(gameId))! };
 }
 
+/** What a host may change in a game once it is open (editGame). Anything left out stays as it is. */
+export type GameChanges = { spots?: number; share?: number; level?: Level | null; note?: string | null };
+
+export type EditResult =
+  | { ok: true; game: OpenGame; later: { changed: number; skipped: { date: string; reason: string }[] } }
+  | { ok: false; error: string; status?: number; code?: string; vars?: Record<string, string | number> };
+
+/**
+ * The host changing an open game's places, share, level or note, until it starts; for a weekly game's date, with
+ * `later`, every later date of it still to come as well, each checked on its own (and those refused skipped and said).
+ *
+ * Under the game's row lock, as anything that takes or frees a place: fewer places than are taken (in, or held for
+ * somebody) is refused, and more pass the new places to whoever waits, as a freed one would be. A share is never
+ * changed once anybody has paid theirs, or has a payment of it under way: refused, so every player in a game pays the
+ * same share and nobody's payment is left at a price the game no longer has (what a share already paid comes to is the
+ * venue's to settle, never this). Those in the game, asking, waiting or holding a place hear of a new share by email;
+ * places, level and note change nothing they agreed to pay, and are shown on the game.
+ */
+export async function editGame(hostId: number, gameId: number, changes: GameChanges, opts: { later?: boolean } = {}): Promise<EditResult> {
+  const game = await gameById(gameId);
+  if (!game || game.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  const one = await editOne(game, changes);
+  if (!one.ok) return one;
+  const later = { changed: 0, skipped: [] as { date: string; reason: string }[] };
+  if (opts.later && game.seriesId !== null) {
+    const rows = (await getDb()
+      .prepare(
+        `SELECT g.id FROM open_games g JOIN bookings b ON b.id = g.booking_id
+          WHERE g.series_id = ? AND g.id <> ? AND g.status IN ('open', 'closed') AND (b.date > ? OR (b.date = ? AND b.start_min > ?))
+          ORDER BY b.date, b.start_min`
+      )
+      .all(game.seriesId, game.id, game.date, game.date, Math.round(game.startHour * 60))) as { id: number }[];
+    for (const r of rows) {
+      const next = await gameById(r.id);
+      if (!next) continue;
+      const done = await editOne(next, changes);
+      if (done.ok) later.changed++;
+      else later.skipped.push({ date: next.date, reason: done.error });
+    }
+  }
+  return { ok: true, game: one.game, later };
+}
+
+async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult> {
+  const db = getDb();
+  if (game.status === "cancelled") return { ok: false, error: "That game is already called off." };
+  if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
+  const court = (await db
+    .prepare(
+      `SELECT c.capacity, c.per_player, c.max_players, b.total_price::float AS total_price FROM open_games g
+         JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id WHERE g.id = ?`
+    )
+    .get(game.id)) as { capacity: number; per_player: number; max_players: number | null; total_price: number };
+  const spots = changes.spots ?? game.spots;
+  const most = mostSpots({ capacity: court.capacity, perPlayer: court.per_player === 1, maxPlayers: court.max_players });
+  if (!Number.isInteger(spots) || spots < 1 || spots > most) return { ok: false, error: `Look for 1 to ${most} players.` };
+  const level = changes.level === undefined ? game.level : changes.level;
+  if (level !== null && !LEVELS.includes(level)) return { ok: false, error: "Unknown level." };
+  const share = changes.share === undefined ? game.share : Math.round(changes.share * 100) / 100;
+  if (!Number.isFinite(share) || share < 0 || share > court.total_price)
+    return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(court.total_price)}.` };
+  const note = changes.note === undefined ? game.note : changes.note?.trim().slice(0, 300) || null;
+  const shareChanged = share !== game.share;
+
+  const refused = await withTransaction(async (): Promise<Omit<Extract<GameResult, { ok: false }>, "ok"> | null> => {
+    const places = await lockPlaces(game.id);
+    if (!places || places.status === "cancelled") return { error: "That game is already called off." };
+    if (spots < places.taken)
+      return {
+        error: `${places.taken === 1 ? "1 player is" : `${places.taken} players are`} in or ${places.taken === 1 ? "holds" : "hold"} a place already: no fewer places than that.`,
+        code: "GAME_EDIT_FEWER",
+        vars: { n: places.taken },
+      };
+    if (shareChanged) {
+      const paying = (await db
+        .prepare(
+          `SELECT COUNT(*)::int AS n FROM open_game_players p
+            WHERE p.game_id = ? AND (p.paid_at IS NOT NULL OR EXISTS (
+              SELECT 1 FROM online_payments op WHERE op.game_player_id = p.id AND op.purpose = 'share'
+                 AND (op.status = 'paid' AND op.refund_due < op.amount OR op.status = 'pending' AND op.created_at > datetime('now', '-1 day'))))`
+        )
+        .get(game.id)) as { n: number };
+      if (paying.n > 0)
+        return { error: "Somebody has paid their share, or is paying it: the share stays as it is.", code: "GAME_EDIT_PAID" };
+    }
+    await db.prepare("UPDATE open_games SET spots = ?, share = ?, level = ?, note = ? WHERE id = ?").run(spots, share, level, note, game.id);
+    const now = (await gameById(game.id))!;
+    if (shareChanged) {
+      const told = (await db
+        .prepare("SELECT id, user_id FROM open_game_players WHERE game_id = ? AND status IN ('accepted', 'requested', 'waitlisted', 'offered') ORDER BY id")
+        .all(game.id)) as { id: number; user_id: number }[];
+      for (const p of told) await tellPlayer(p.user_id, now, "shareChanged", { wasShare: game.share, dedupeKey: `game-share:${p.id}:${share}` });
+    }
+    // More places: passed to whoever waits, as a freed place would be.
+    if (spots > game.spots && places.status === "open") await fillPlaces(now);
+    return null;
+  });
+  if (refused) return { ok: false, ...refused };
+  return { ok: true, game: (await gameById(game.id))! };
+}
+
 // ------------------------------------------------------------ joining
 
 /**
@@ -796,8 +897,9 @@ export async function leaveGame(userId: number, gameId: number): Promise<GameRes
     await db.prepare("UPDATE open_game_players SET status = 'left', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(row.id);
     await answeredByLeaving(row.id);
     if (row.status === "accepted") {
-      await shareOwedBack(row.id);
-      await tellHost(game, "left");
+      const owed = await shareOwedBack(row.id);
+      const who = (await db.prepare("SELECT name FROM users WHERE id = ?").get(userId)) as { name: string } | undefined;
+      await tellHost(game, "left", { name: who ? firstName(who.name) : undefined, owed });
     }
     if (row.status === "accepted" || row.status === "offered") await fillPlaces(game);
     return null;
@@ -1386,14 +1488,14 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
 /**
  * A player who paid their share and is no longer playing — they left, were
  * removed, or the booking went — is owed it back, by the venue, like any
- * online payment for something that did not happen.
+ * online payment for something that did not happen. The amount owed back.
  *
  * Where the game goes on without them, their share comes off what the booking
  * has had paid towards it, so the host owes it again: the venue is not out of
  * pocket for a share it handed back. A booking that shares alone had paid
  * for is unpaid again, unless the host paid for it too.
  */
-async function shareOwedBack(playerId: number, bookingGone = false): Promise<void> {
+async function shareOwedBack(playerId: number, bookingGone = false): Promise<number> {
   const db = getDb();
   const repaid = (await db
     .prepare(
@@ -1403,12 +1505,13 @@ async function shareOwedBack(playerId: number, bookingGone = false): Promise<voi
     )
     .all(playerId)) as { amount: number }[];
   const total = Math.round(repaid.reduce((sum, r) => sum + Number(r.amount), 0) * 100) / 100;
-  if (total <= 0 || bookingGone) return;
+  if (total <= 0 || bookingGone) return total;
   const place = (await db
     .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id WHERE p.id = ?")
     .get(playerId)) as { booking_id: number } | undefined;
   await db.prepare("UPDATE open_game_players SET paid_at = NULL WHERE id = ?").run(playerId);
   if (place) await unpayShare(place.booking_id, total);
+  return total;
 }
 
 /**
@@ -1606,16 +1709,16 @@ export async function remindPlayers(now = new Date()): Promise<number> {
 /** A game's date and hours, in the reader's language. */
 const when = (g: OpenGame, locale = "en") => `${g.date} ${formatHour(g.startHour, locale)}–${formatHour(g.endHour, locale)}`;
 
-async function emailUser(userId: number, venueId: number, subject: Written, body: Written, dedupeKey?: string): Promise<void> {
-  await emailPlayer({ venueId, userId, subject, body, link: `${baseUrl()}/games`, dedupeKey });
+async function emailUser(userId: number, venueId: number, subject: Written, body: Written, dedupeKey?: string, link = "/games"): Promise<void> {
+  await emailPlayer({ venueId, userId, subject, body, link: `${baseUrl()}${link}`, dedupeKey });
 }
 
 /** An email to a player about a game, in their language. */
 async function tellPlayer(
   userId: number,
   g: OpenGame,
-  what: "accepted" | "declined" | "removed" | "cancelled" | "calledOff" | "offered" | "invited" | "moved",
-  opts: { by?: string; dedupeKey?: string; rollCallGroup?: string } = {}
+  what: "accepted" | "declined" | "removed" | "cancelled" | "calledOff" | "offered" | "invited" | "moved" | "nudged" | "shareChanged",
+  opts: { by?: string; dedupeKey?: string; rollCallGroup?: string; wasShare?: number } = {}
 ): Promise<void> {
   const at = (tr: T) => ({ venue: g.venueName, when: when(g, tr.locale) });
   const game = (tr: T) => tr("mail.game.where", { court: g.courtName, venue: g.venueName, when: when(g, tr.locale) });
@@ -1637,6 +1740,20 @@ async function tellPlayer(
     calledOff: [(tr) => tr("mail.game.calledOff.s", at(tr)), (tr) => sentences(tr, tr("mail.game.calledOff.b", { host: g.hostName, game: game(tr) }), tr("mail.refundShare"))],
     offered: [(tr) => tr("mail.game.offered.s", at(tr)), (tr) => tr("mail.game.offered.b", { host: g.hostName, game: game(tr), hours: OFFER_MINUTES / 60 })],
     moved: [(tr) => tr("mail.game.moved.s", at(tr)), (tr) => tr("mail.game.moved.b", { host: g.hostName, game: game(tr) })],
+    // A roll call's one reminder, to a member who has not answered (lib/roll-call.ts nudgeRollCall).
+    nudged: [
+      (tr) => tr("mail.game.nudge.s", { host: g.hostName, ...at(tr) }),
+      (tr) => tr("mail.game.nudge.b", { host: g.hostName, group: opts.rollCallGroup ?? "", game: game(tr) }),
+    ],
+    shareChanged: [
+      (tr) => tr("mail.game.shareChanged.s", at(tr)),
+      (tr) =>
+        sentences(
+          tr,
+          tr("mail.game.shareChanged.b", { host: g.hostName, game: game(tr), share, was: money((opts.wasShare ?? 0).toFixed(2)) }),
+          tr("mail.game.shareChanged.leave")
+        ),
+    ],
     invited: [
       (tr) => tr("mail.game.invited.s", { by, ...at(tr) }),
       (tr) =>
@@ -1650,11 +1767,39 @@ async function tellPlayer(
     ],
   };
   const [subject, body] = lines[what];
-  await emailUser(userId, g.venueId, subject, body, opts.dedupeKey);
+  // A reminder to answer opens the game's own card, to answer from.
+  await emailUser(userId, g.venueId, subject, body, opts.dedupeKey, what === "nudged" ? `/games?game=${g.id}` : "/games");
 }
 
-/** An email to a game's host, in their language. */
-async function tellHost(g: OpenGame, what: "asked" | "joined" | "left"): Promise<void> {
+/** A roll call's reminder to one member who has not answered it, once (keyed by `dedupeKey`). */
+export async function remindToAnswer(userId: number, g: OpenGame, group: string, dedupeKey: string): Promise<void> {
+  await tellPlayer(userId, g, "nudged", { rollCallGroup: group, dedupeKey });
+}
+
+/**
+ * An email to a game's host, in their language. Somebody leaving is named (their first name, as the host's own game
+ * shows it), with the place free again, any share they had paid owed back to them by the venue, and where to find
+ * somebody else: the game's own card, with its suggested players and its link to share.
+ */
+async function tellHost(g: OpenGame, what: "asked" | "joined" | "left", opts: { name?: string; owed?: number } = {}): Promise<void> {
   const at = (tr: T) => ({ venue: g.venueName, when: when(g, tr.locale) });
+  if (what === "left" && opts.name) {
+    const name = opts.name;
+    await emailUser(
+      g.hostId,
+      g.venueId,
+      (tr) => tr("mail.game.leftNamed.s", { name, ...at(tr) }),
+      (tr) =>
+        sentences(
+          tr,
+          tr("mail.game.leftNamed.b", { name, ...at(tr) }),
+          (opts.owed ?? 0) > 0 && tr("mail.game.leftNamed.owed", { name, share: money((opts.owed ?? 0).toFixed(2)) }),
+          tr("mail.game.leftNamed.find")
+        ),
+      undefined,
+      `/games?game=${g.id}`
+    );
+    return;
+  }
   await emailUser(g.hostId, g.venueId, (tr) => tr(`mail.game.${what}.s`, at(tr)), (tr) => tr(`mail.game.${what}.b`, at(tr)));
 }

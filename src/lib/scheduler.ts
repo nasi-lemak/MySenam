@@ -342,7 +342,7 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
   }
 
   try {
-    // Weekly games: dates added to the host's weekly booking get their games.
+    // Weekly games: dates of a weekly game's bookings that had no game yet get theirs.
     await extendSeriesIfDue(now);
     // Players who asked hear of games suggested for them, each game once.
     await sendMatchNotices();

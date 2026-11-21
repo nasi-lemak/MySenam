@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const detours: { code?: string; next?: string }[] = [];
 vi.mock("../../src/lib/phone-detour", () => ({
@@ -178,6 +178,18 @@ describe("the choice kept in the address", () => {
     await settle();
     const form = screen.getByRole("form", { name: "Your booking" });
     expect(within(form).getByText("Any court")).toBeTruthy();
+  });
+
+  it("starts a weekly booking at the weeks a weekly game carried on asks for, never more than the venue allows", async () => {
+    await board({ sport: "badminton", date: DAY, courtId: 1, start: 600, minutes: 60, weeks: 6 });
+    await settle();
+    const repeat = within(screen.getByRole("form", { name: "Your booking" })).getByLabelText("Repeat") as HTMLSelectElement;
+    expect(repeat.value).toBe("6");
+    cleanup();
+    // Twelve asked, eight the most here: eight.
+    await board({ sport: "badminton", date: DAY, courtId: 1, start: 600, minutes: 60, weeks: 12 });
+    await settle();
+    expect((within(screen.getByRole("form", { name: "Your booking" })).getByLabelText("Repeat") as HTMLSelectElement).value).toBe("8");
   });
 
   it("an account detour (a phone still to give) comes back to this very choice", async () => {

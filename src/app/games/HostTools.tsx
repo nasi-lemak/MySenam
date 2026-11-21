@@ -2,15 +2,20 @@
 
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
-import type { T } from "@/lib/i18n";
+import { translateError, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
 import { shortDate } from "@/lib/region";
-import type { OpenGame } from "@/lib/games";
+import type { GamePlayer, Level, OpenGame } from "@/lib/games";
 import type { PlayerSuggestion } from "@/lib/matchmaking";
 import type { Group } from "@/lib/groups";
 import { reasonText } from "./Suggested";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
+
+/** Where a player stands who hears when their game is called off (lib/games.ts cancelGame): an unanswered invitation is only withdrawn. */
+export const TOLD: string[] = ["requested", "accepted", "waitlisted", "offered"];
+
+const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 
 /** A game's link as a WhatsApp message, in the host's language: where and when, places left, the link and its code. */
 export function linkMessage(t: T, g: OpenGame, link: { url: string; code?: string }): string {
@@ -21,15 +26,17 @@ export function linkMessage(t: T, g: OpenGame, link: { url: string; code?: strin
 
 /**
  * A host's tools for one open game beyond saying yes or no: players who might
- * suit it (only those who opted in), inviting by email, a link to share, and
- * calling the game off.
+ * suit it (only those who opted in), inviting by email, a link to share,
+ * changing its details, and calling the game off, which asks first.
  */
-export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
+export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act; refresh?: () => Promise<void> }) {
   const [candidates, setCandidates] = useState<PlayerSuggestion[] | null>(null);
   const [email, setEmail] = useState("");
   const [link, setLink] = useState<{ url: string; code?: string; expiresAt: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<{ id: number; name: string }[] | null>(null);
+  const [cancelAsk, setCancelAsk] = useState(false);
+  const [editing, setEditing] = useState(false);
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
   if (g.status !== "open") return null;
 
@@ -75,10 +82,15 @@ export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
         <button onClick={() => void showGroups()} className={small}>
           {t("groups.inviteToGame")}
         </button>
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "cancel" }, t("games.cancelledGame"))} className={`${small} text-red-700`}>
+        <button onClick={() => setEditing((on) => !on)} className={small} aria-expanded={editing}>
+          {t("games.edit.button")}
+        </button>
+        <button onClick={() => setCancelAsk(true)} className={`${small} text-red-700`}>
           {t("games.cancelGame")}
         </button>
       </div>
+      {cancelAsk && <CancelAsk t={t} g={g} act={act} close={() => setCancelAsk(false)} />}
+      {editing && <EditGame t={t} g={g} refresh={refresh} />}
       {groups && (
         <div className="flex flex-wrap gap-2" data-testid="my-groups">
           {groups.length === 0 ? (
@@ -163,6 +175,124 @@ export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
           </ul>
         ))}
     </div>
+  );
+}
+
+/**
+ * Calling one game off tells everybody in it and has the venue refund every share paid, so it asks first, in the page,
+ * saying how many are told and how many paid shares go back; Cancel leaves everything as it was. Counted from the
+ * players' own rows where the host's view has them, else from the counts the game carries.
+ */
+function CancelAsk({ t, g, act, close }: { t: T; g: OpenGame; act: Act; close: () => void }) {
+  const players = g.players;
+  const told = players ? players.filter((p: GamePlayer) => TOLD.includes(p.status)).length : g.joined + g.held + g.waiting;
+  const paid = players ? players.filter((p: GamePlayer) => p.status === "accepted" && p.paid).length : 0;
+  return (
+    <div role="group" aria-labelledby={`cancel-ask-${g.id}`} className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm" data-testid={`cancel-ask-${g.id}`}>
+      <p id={`cancel-ask-${g.id}`} className="font-semibold text-red-900">
+        {t("games.cancelAsk.title")}
+      </p>
+      <p className="mt-1 text-red-900">
+        {told > 0 ? t.plural("games.cancelAsk.players", told) : t("games.cancelAsk.nobody")}
+        {paid > 0 && ` ${t.plural("games.cancelAsk.paid", paid)}`} {t("games.cancelAsk.court")}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button
+          onClick={() => {
+            close();
+            void act(`/api/games/${g.id}`, { action: "cancel" }, t("games.cancelledGame"));
+          }}
+          className="rounded-md bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800"
+        >
+          {t("games.cancelGame")}
+        </button>
+        <button onClick={close} className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium hover:border-slate-400">
+          {t("queue.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Changing an open game's places, share, level or note (lib/games.ts editGame); for a weekly game's date, this date
+ * only or this and later dates. The share cannot change once anybody has paid theirs: the field says so and stays as it
+ * is. What was saved, what the server refused, and what was left as it was on later dates, is said in the form.
+ */
+function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promise<void> }) {
+  const [spots, setSpots] = useState(g.spots);
+  const [share, setShare] = useState(String(g.share));
+  const [level, setLevel] = useState<Level | "">(g.level ?? "");
+  const [note, setNote] = useState(g.note ?? "");
+  const [later, setLater] = useState(false);
+  const [said, setSaid] = useState<{ error?: string; notice?: string } | null>(null);
+  const paid = (g.players ?? []).some((p: GamePlayer) => p.paid);
+  const input = "rounded-md border border-slate-300 px-2 py-1 text-xs";
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaid(null);
+    const res = await fetch(`/api/games/${g.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "edit", spots, share: Number(share), level: level || null, note, later }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) return setSaid({ error: translateError(t, data) || data.error });
+    const done = data.later as { changed: number; skipped: { date: string; reason: string }[] } | undefined;
+    const lines = [later && g.seriesId !== null ? t.plural("games.edit.savedLater", done?.changed ?? 0) : t("games.edit.saved")];
+    for (const x of done?.skipped ?? []) lines.push(t("games.edit.skipped", { dates: shortDate(x.date, t.locale, true), reason: translateError(t, x.reason) }));
+    setSaid({ notice: lines.join(" ") });
+    await refresh?.();
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-2 text-xs" data-testid={`edit-game-${g.id}`}>
+      <label className="flex flex-col text-slate-500">
+        {t("games.spots")}
+        <input type="number" min={1} value={spots} onChange={(e) => setSpots(Number(e.target.value))} className={`w-16 ${input}`} name="spots" />
+      </label>
+      <label className="flex flex-col text-slate-500">
+        {t("games.shareEach")}
+        <input type="number" min={0} step="0.5" value={share} disabled={paid} onChange={(e) => setShare(e.target.value)} className={`w-20 ${input}`} name="share" />
+      </label>
+      <label className="flex flex-col text-slate-500">
+        {t("games.levelWanted")}
+        <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input} name="level">
+          <option value="">{t("games.allLevels")}</option>
+          {LEVELS.map((l) => (
+            <option key={l} value={l}>
+              {t(`games.level.${l}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <input placeholder={t("games.note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={`min-w-0 flex-1 ${input}`} name="note" />
+      {g.seriesId !== null && (
+        <fieldset className="flex gap-3 text-slate-600">
+          <label className="flex items-center gap-1">
+            <input type="radio" name={`edit-scope-${g.id}`} checked={!later} onChange={() => setLater(false)} />
+            {t("games.edit.thisDate")}
+          </label>
+          <label className="flex items-center gap-1">
+            <input type="radio" name={`edit-scope-${g.id}`} checked={later} onChange={() => setLater(true)} />
+            {t("games.edit.later")}
+          </label>
+        </fieldset>
+      )}
+      <button className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">{t("games.edit.save")}</button>
+      {paid && <p className="w-full text-slate-600">{t("games.edit.paidNote")}</p>}
+      {said?.error && (
+        <p role="alert" className="w-full text-red-700">
+          {said.error}
+        </p>
+      )}
+      {said?.notice && (
+        <p role="status" className="w-full text-emerald-700">
+          {said.notice}
+        </p>
+      )}
+    </form>
   );
 }
 

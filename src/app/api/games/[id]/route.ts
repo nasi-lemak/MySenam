@@ -7,16 +7,19 @@ import {
   cancelGame,
   closeGame,
   createGameLink,
+  editGame,
   gameForViewer,
   inviteByEmail,
   invitePlayer,
   leaveGame,
   revokeGameLinks,
   withdrawEmailInvitation,
+  type GameChanges,
+  type Level,
 } from "@/lib/games";
 import { startSharePayment } from "@/lib/payments";
 import { inviteRegulars } from "@/lib/game-series";
-import { backIn } from "@/lib/roll-call";
+import { backIn, nudgeRollCall } from "@/lib/roll-call";
 import { keepPlace } from "@/lib/game-moves";
 import { tickOutbox } from "@/lib/notify";
 import { rateLimit } from "@/lib/rate-limit";
@@ -51,7 +54,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * "keepPlace" (a player in it agreeing to a new time it is moving to, or
  * confirming the venue's change; to say no, "leave"); "backIn" (somebody who
  * said they are out of a group's roll call saying they are in after all,
- * lib/roll-call.ts).
+ * lib/roll-call.ts); for its host, "nudge" (remind, once, the members who
+ * have not answered its roll call) and "edit" (`spots`, `share`, `level`,
+ * `note`, each optional; `later`: a weekly game's later dates too).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -102,7 +107,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await tickOutbox();
     return NextResponse.json({ game: await gameForViewer(gameId, user.id) });
   }
-  if (body.action === "inviteRegulars") {
+  if (body.action === "nudge") {
+    const limited = await rateLimit(req, "social");
+    if (limited) return limited;
+    const nudged = await nudgeRollCall(user.id, gameId);
+    if (!nudged.ok) return NextResponse.json({ error: nudged.error, code: nudged.code }, { status: nudged.status ?? 409 });
+    await tickOutbox();
+    return NextResponse.json(nudged);
+  }
+  if (body.action === "edit") {
+    const changes: GameChanges = {};
+    if (body.spots !== undefined) changes.spots = Number(body.spots);
+    if (body.share !== undefined) changes.share = Number(body.share);
+    if (body.level !== undefined) changes.level = typeof body.level === "string" && body.level ? (body.level as Level) : null;
+    if (body.note !== undefined) changes.note = typeof body.note === "string" ? body.note : null;
+    const edited = await editGame(user.id, gameId, changes, { later: body.later === true });
+    if (!edited.ok) return NextResponse.json({ error: edited.error, code: edited.code, vars: edited.vars }, { status: edited.status ?? 409 });
+    await tickOutbox();
+    return NextResponse.json({ game: edited.game, later: edited.later });
+  }
+    if (body.action === "inviteRegulars") {
     const limited = await rateLimit(req, "social");
     if (limited) return limited;
     const sent = await inviteRegulars(user.id, gameId);

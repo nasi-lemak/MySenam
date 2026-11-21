@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import { addDays, isPastSlot, slotStartsAt, todayISO } from "./time";
-import { askToJoin, gameById, invitePlayer, type GameResult } from "./games";
+import { askToJoin, gameById, invitePlayer, remindToAnswer, type GameResult } from "./games";
 
 /**
  * Roll call for a group's games (ADR 0089; docs/features/matchmaking.md#roll-call-for-a-groups-games).
@@ -21,6 +21,8 @@ import { askToJoin, gameById, invitePlayer, type GameResult } from "./games";
  * only once it is ROLL_CALL_DAYS away: after last week's game, not eight weeks at once. The scheduler sends those
  * that are due, once each (open_games.roll_call_at, claimed so two servers never both send one). Somebody who becomes a
  * member after a roll call went is invited to that game too, while it is still to come (rollCallsForNewMember).
+ *
+ * Once a roll call has gone, its host may remind those who have not answered, once a game (nudgeRollCall).
  */
 
 /** How near a weekly game's date must be for its roll call to go. */
@@ -46,15 +48,53 @@ export async function groupForRollCall(hostId: number, groupId: unknown): Promis
  */
 export async function rollCallOf(
   gameId: number
-): Promise<{ groupId: number; groupName: string; groupPublic: boolean; sentAt: string | null } | null> {
+): Promise<{ groupId: number; groupName: string; groupPublic: boolean; sentAt: string | null; nudgedAt: string | null } | null> {
   const row = (await getDb()
     .prepare(
-      `SELECT g.roll_call_group_id AS group_id, cg.name, cg.privacy, g.roll_call_at FROM open_games g
+      `SELECT g.roll_call_group_id AS group_id, cg.name, cg.privacy, g.roll_call_at, g.roll_call_nudged_at FROM open_games g
          JOIN community_groups cg ON cg.id = g.roll_call_group_id WHERE g.id = ?`
     )
-    .get(gameId)) as { group_id: number; name: string; privacy: string; roll_call_at: string | null } | undefined;
-  return row ? { groupId: row.group_id, groupName: row.name, groupPublic: row.privacy === "public", sentAt: row.roll_call_at } : null;
+    .get(gameId)) as { group_id: number; name: string; privacy: string; roll_call_at: string | null; roll_call_nudged_at: string | null } | undefined;
+  return row
+    ? { groupId: row.group_id, groupName: row.name, groupPublic: row.privacy === "public", sentAt: row.roll_call_at, nudgedAt: row.roll_call_nudged_at }
+    : null;
 }
+
+export type NudgeResult = { ok: true; reminded: number; at: string } | { ok: false; error: string; status?: number; code?: string };
+
+/**
+ * The host reminding the members who have not answered a roll call, once a game: each whose roll-call invitation still
+ * stands unanswered gets one email ("… is waiting for your answer: are you in?", in their language, with the game and
+ * where to answer), through the outbox, keyed so a second server sends none. Only after the roll call has gone, while
+ * the game is open and still to come; a second reminder is refused, and so is one with nobody left to answer. It is
+ * the same invitation as before: nothing about who may answer, or how, changes.
+ */
+export async function nudgeRollCall(hostId: number, gameId: number): Promise<NudgeResult> {
+  const db = getDb();
+  const game = await gameById(gameId);
+  if (!game || game.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  if (game.status !== "open") return { ok: false, error: "That game is not taking players." };
+  if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
+  const rc = await rollCallOf(gameId);
+  if (!rc?.sentAt) return { ok: false, error: "The roll call has not gone yet.", code: "ROLL_CALL_NOT_SENT" };
+  if (rc.nudgedAt) return { ok: false, error: NUDGED_ALREADY, code: "ROLL_CALL_NUDGED" };
+  const waiting = (await db
+    .prepare(
+      `SELECT id, user_id FROM open_game_players
+        WHERE game_id = ? AND status = 'invited' AND roll_call AND (expires_at IS NULL OR expires_at >= datetime('now')) ORDER BY id`
+    )
+    .all(gameId)) as { id: number; user_id: number }[];
+  if (waiting.length === 0) return { ok: false, error: "Everybody has answered the roll call.", code: "ROLL_CALL_ALL_ANSWERED" };
+  // Claimed first: two taps, or two servers, send one reminder.
+  const claimed = (await db
+    .prepare("UPDATE open_games SET roll_call_nudged_at = datetime('now') WHERE id = ? AND roll_call_nudged_at IS NULL RETURNING roll_call_nudged_at")
+    .get(gameId)) as { roll_call_nudged_at: string } | undefined;
+  if (!claimed) return { ok: false, error: NUDGED_ALREADY, code: "ROLL_CALL_NUDGED" };
+  for (const p of waiting) await remindToAnswer(p.user_id, game, rc.groupName, `roll-call-nudge:${p.id}`);
+  return { ok: true, reminded: waiting.length, at: claimed.roll_call_nudged_at };
+}
+
+const NUDGED_ALREADY = "You have reminded them already: a roll call is reminded once.";
 
 /**
  * Send a game's roll call, once: each member of its group, but the host, invited. Claimed first, so a second call (or
