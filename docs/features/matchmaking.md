@@ -392,6 +392,53 @@ the same time, and keeps the court bookings either way. Calling them off asks
 first, on the page, saying how many games go and how many players are told
 (those who asked, joined, wait or hold a place; unanswered invitations are not
 told, as when one game is called off); nothing is sent until it is confirmed.
+A weekly game may instead be tied to one of the host's groups, which then gets
+each week's [roll call](#roll-call-for-a-groups-games).
+
+## Roll call for a group's games
+
+A host can tie a game, or a weekly game, to one of their community groups
+(`src/lib/roll-call.ts`; [ADR 0089](../architecture/decisions/0089-roll-call-for-a-groups-games.md)):
+an active group they are a member of, chosen as *Invite a group* when opening
+the game (*Invite a group each week* for a weekly one, changeable later on the
+weekly game). Each member but the host is then invited by the ordinary
+invitation, once a game, and answers **I'm in** or **I'm out**:
+
+- **In** takes up the host's invitation: a place if one is free, the waiting
+  list if the game keeps one. **Out** turns it down, and stays an answer: the
+  host's game shows *Roll call to (group): n in · n out · n not answered yet*,
+  with how many wait, and lists those out as *out this time*. Until the game
+  starts, somebody who said out sees the game still, with *I'm in after all*,
+  which takes up the same invitation again and is refused as any join would be
+  (full with no waiting list, say), leaving them out.
+- **Who is invited** is decided as for any invitation: being in a group both
+  sides agreed to is what lets members invite one another, nobody is invited
+  across a block, an adults-only game goes only to declared adults, and the
+  game's own rules apply when they answer. A member who has since left the
+  group cannot say in after all.
+- **How long and how many:** a roll call's invitations stand until the game
+  starts, and neither the daily limit nor the game's three outstanding
+  invitations a place hold one back, nor does it count toward the host's
+  thirty a day (`open_game_players.roll_call`), since it goes once a game to a
+  group of at most 60 who each agreed to be in it with the host, and an
+  invitation holds no place. Only a roll call's invitation can be changed from
+  out to in after all; one the host sent by hand is answered as any.
+- **When:** a one-off game's roll call goes as it is opened; each date of a
+  weekly game gets its own once it is six days away (`ROLL_CALL_DAYS`), never
+  all the weeks at once. The scheduler sends those due within the hour, each
+  once (`open_games.roll_call_at`, claimed so a second server sends nothing).
+  Before then the host's game says when it goes. Changing a weekly game's group,
+  or dropping it, changes the dates whose roll call has not gone; those whose
+  has keep theirs.
+- **Privacy:** the group is shown only to the host and to the members it
+  invited, never on a listed game.
+
+A booking leads here: the confirmation of a court booked signed in, and My
+Booking for one of the account's own courts still to come, offer *Find players
+or invite your group*, which opens this page with that booking chosen
+(`/games?booking=CODE`). A class place, a booking for somebody the account
+manages and several courts booked as one are not offered it, since none can be
+a game.
 
 ## Community groups
 
@@ -475,6 +522,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Blocking and reporting | `src/lib/player-safety.ts` | `tests/matchmaking.test.ts`, `tests/matchmaking-routes.test.ts` |
 | Messages between players (a block can be made from a conversation: `blockPlayer`'s `related` option) | `src/lib/messages.ts`, [messages](player-messages.md) | `tests/player-messages.test.ts` |
 | Weekly games, groups, suggestion emails | `src/lib/game-series.ts`, `src/lib/groups.ts` | `tests/community.test.ts` |
+| Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/page.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |

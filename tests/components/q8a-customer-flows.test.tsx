@@ -204,6 +204,16 @@ describe("My Booking, signed in", () => {
     expect(window.location.pathname + window.location.search).toBe("/my-booking");
   });
 
+  it("offers one of the account's own courts to find players for or to invite a group to; a lookup signed out does not", async () => {
+    at("/my-booking");
+    const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), status: "confirmed" });
+    const confirmed = { ...found, booking: { ...found.booking, status: "confirmed", paymentStatus: "paid" } };
+    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [soon], refunds: [] }) : u.startsWith("/api/bookings?") ? json(confirmed) : undefined);
+    await show(<MyBookingPage />);
+    await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
+    expect(screen.getByTestId("find-players").getAttribute("href")).toBe("/games?booking=MS-SOON01");
+  });
+
   it("signed out, asks for the code as before and says signing in lists them", async () => {
     at("/my-booking");
     route = (u) => (u.startsWith("/api/my/bookings") ? json({ error: "Please sign in." }, false, 401) : undefined);

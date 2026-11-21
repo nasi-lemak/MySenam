@@ -103,6 +103,8 @@ interface Quote {
 }
 
 interface Confirmation {
+  /** Booked signed in, so on the account: its booking can be opened as a game (set by the form, not the server). */
+  signedIn?: boolean;
   booking: Booking;
   bookings: Booking[];
   skipped: { date: string; reason: string }[];
@@ -1284,7 +1286,7 @@ function BookingForm({
       if (!res.ok && data?.code === "PRICE_CHANGED" && typeof data?.vars?.cents === "number") setAcceptedTotal(data.vars.cents);
       if (!res.ok) throw new Error(translateError(t, data) || t("form.failed"));
       if (!signedIn) rememberGuest({ name, phone, email });
-      onBooked(data);
+      onBooked({ ...data, signedIn });
     } catch (err) {
       onError(err instanceof Error ? err.message : t("form.failed"));
     } finally {
@@ -2168,6 +2170,16 @@ function ConfirmationModal({
         )}
         {confirmation.payOnline && !isSeries && !isGroup && holdUntil === null && booking.paymentStatus === "unpaid" && booking.totalPrice > 0 && (
           <SplitCost code={booking.code} phone={booking.phone} total={booking.totalPrice} venueName={confirmation.venue.name} date={booking.date} />
+        )}
+        {/* The court booked on the account: a tap from finding players or inviting a group, each answering in or out. */}
+        {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (
+          <a
+            href={`/games?booking=${encodeURIComponent(booking.code)}`}
+            className="mt-4 block rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-center text-sm font-semibold text-brand-800 hover:bg-brand-100"
+            data-testid="find-players"
+          >
+            👥 {t("done.findPlayers")}
+          </a>
         )}
         <ChatLink t={t} number={confirmation.chatNumber} code={seriesCode ?? booking.code} />
         {!isSeries && booking.checkInToken && <CheckInQr token={booking.checkInToken} />}

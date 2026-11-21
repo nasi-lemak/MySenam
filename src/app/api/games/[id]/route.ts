@@ -16,6 +16,7 @@ import {
 } from "@/lib/games";
 import { startSharePayment } from "@/lib/payments";
 import { inviteRegulars } from "@/lib/game-series";
+import { backIn } from "@/lib/roll-call";
 import { keepPlace } from "@/lib/game-moves";
 import { tickOutbox } from "@/lib/notify";
 import { rateLimit } from "@/lib/rate-limit";
@@ -48,7 +49,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * for its host or whoever sent it, "withdrawInvitation" (`invitationId`: an
  * invitation by email not yet accepted; its link then works no more);
  * "keepPlace" (a player in it agreeing to a new time it is moving to, or
- * confirming the venue's change; to say no, "leave").
+ * confirming the venue's change; to say no, "leave"); "backIn" (somebody who
+ * said they are out of a group's roll call saying they are in after all,
+ * lib/roll-call.ts).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -106,7 +109,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: sent.status });
     return NextResponse.json(sent);
   }
-  if (body.action === "join") {
+  if (body.action === "join" || body.action === "backIn") {
     const limited = await rateLimit(req, "booking");
     if (limited) return limited;
     const noPhone = await phoneRefusal(user.id);
@@ -115,7 +118,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const result =
     body.action === "join"
       ? await askToJoin(user, gameId, { link: typeof body.link === "string" ? body.link : undefined })
-      : body.action === "leave"
+      : body.action === "backIn"
+        ? await backIn(user, gameId)
+        : body.action === "leave"
         ? await leaveGame(user.id, gameId)
         : body.action === "close"
           ? await closeGame(user.id, gameId)

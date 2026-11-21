@@ -159,6 +159,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0086 Search follows how an activity is sold, never which one it is](architecture/decisions/0086-search-follows-how-an-activity-is-sold.md)
 [0087 Travel visits between venues, opt-in, capped, with no money between them](architecture/decisions/0087-travel-visits-between-venues.md)
 [0088 PostgreSQL 19 in production, from the PostgreSQL project's repository](architecture/decisions/0088-postgresql-19-in-production.md)
+[0089 A group's games take a roll call: each member invited, answering in or out](architecture/decisions/0089-roll-call-for-a-groups-games.md)
 
 ## Integrations
 

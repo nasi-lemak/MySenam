@@ -1707,6 +1707,10 @@ account answered, it moves to *Change*
 what is known (a gift voucher, a private hire enquiry, a friend's share)
 keep their fields.
 
+A court booked signed in leads to its game: the confirmation, and My Booking
+for one of the account's own courts still to come, offer *Find players or
+invite your group* ([roll call](matchmaking.md#roll-call-for-a-groups-games)).
+
 The booking's confirmation, the waiting list on the grid and enrolling in a
 class are dialogs a keyboard and a screen reader know as such, through one
 component (`components/Dialog.tsx`): named by their heading, the

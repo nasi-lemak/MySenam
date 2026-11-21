@@ -228,6 +228,21 @@ describe("the confirmation", () => {
     expect(within(dialog).getByRole("link", { name: "View my booking" }).getAttribute("href")).toBe("/my-booking?code=MS-AAAAA1&t=abc.def");
   });
 
+  it("signed in, offers finding players or inviting a group for the court just booked (lib/roll-call.ts)", async () => {
+    user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
+    const form = await openForm(0);
+    await act(async () => void fireEvent.submit(form));
+    await settle(0);
+    const dialog = screen.getByRole("dialog", { name: "Booking confirmed!" });
+    expect(within(dialog).getByRole("link", { name: /Find players or invite your group/ }).getAttribute("href")).toBe("/games?booking=MS-AAAAA1");
+  });
+
+  it("signed out, does not: a guest's booking is not on an account to open as a game", async () => {
+    const form = await openForm(0);
+    await fillAndBook(form);
+    expect(within(screen.getByRole("dialog", { name: "Booking confirmed!" })).queryByTestId("find-players")).toBeNull();
+  });
+
   it("puts every week of a weekly booking in the calendar file", async () => {
     const weeks = [booked("MS-AAAAA1", DAY), booked("MS-AAAAA2", addDays(DAY, 7)), booked("MS-AAAAA3", addDays(DAY, 14))];
     bookingAnswer = {
