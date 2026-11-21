@@ -972,6 +972,30 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 21 November 2026, commit `93d66bf` (roll call for a group's games; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`93d66bfcd130794c632f95ec4d9641c79c6c19dc`, tree clean, source digest `4a803cb89c99efd8c7af1a289e741f5d92ff4e2bb37998b1e0aff42164d48472` (the same before
+and after the run). Started 09:05 UTC (17:05 Malaysian time), 5237 seconds; the disk was 74% used at the start. Report:
+`artifacts/verify/93d66bfcd130-1795251921894.json` (not committed). It verifies everything since `decc4cb`: the roll call for a group's games
+([ADR 0089](../architecture/decisions/0089-roll-call-for-a-groups-games.md)): a game or a weekly game tied to one of the host's groups, each member
+invited and answering in or out, a weekly date's roll call six days before, and a booking's confirmation and My Booking leading to its game. Migration
+`0353_roll_call.sql` (columns added, nothing rewritten). **This is not CI** (no GitHub Actions job was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 194 of 194 passed |
+| Suite on PGlite | 7316 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7331 |
+| Suite on PostgreSQL 19 | 7332 passed, 0 failed, **0 skipped**, of 7332; the server committed 2581 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
 #### 21 November 2026, commit `decc4cb` (PostgreSQL 19; travel visits at 50 km, members-only hosts and one allowance per business; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
