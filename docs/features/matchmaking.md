@@ -61,12 +61,58 @@ and only that (`src/lib/games.ts`).
   join games there until they age out.
 - **The host's tools**: accept, decline, remove a player (who is emailed and
   owed back), invite players, share a link, close the game to new requests,
-  call it off while keeping the court, and mark no-shows (and take a mark back). Moving the game to
+  [change its details](#changing-a-game-after-it-opens), call it off while
+  keeping the court, and mark no-shows (and take a mark back). Calling one
+  game off asks first, on the page: *Call off this game?*, how many players
+  are told (those who asked, joined, wait or hold a place; an unanswered
+  invitation is only withdrawn) and how many shares already paid the venue
+  refunds; nothing happens until it is confirmed, and Cancel leaves it as it
+  was. Moving the game to
   another time is [below](#moving-a-game-to-another-time); staff can also
   move its booking to another court.
+- **The host's games at a glance.** Under *My games*, games still to come are
+  shown in full, each with how many are in and, where it has a share, how many
+  of them have paid and what is still owed (*6 in · 4 paid · RM20 still owed*,
+  from the players' own rows: those unpaid times the share, owed to the venue
+  towards the booking). Of a [weekly game](#weekly-games) only the next date is
+  in full; its later dates are one line each (*date, time · in of places*),
+  opened with a tap. Games that have started are folded away behind *Show n
+  past games*, where a no-show is marked. A game the address names
+  (`/games?game=ID`) is opened wherever it is.
 - Everyone is emailed through the message queue when it matters: the host
   when somebody asks, joins or leaves; the player when accepted, declined,
-  removed, invited, offered a freed place, or the game is off.
+  removed, invited, offered a freed place, told of a new share, or the game is off.
+  When somebody in the game leaves, the host's email names them (their first
+  name, as the host's own game shows it), says their place is free again and,
+  if they had paid their share, that the venue refunds it to them and the
+  booking owes it again (joining moves no money: the venue refunds), and points
+  to the game's own card (`/games?game=ID`) for *Suggested players* or a link
+  to share. Somebody leaving because their account is closed is not named.
+
+### Changing a game after it opens
+
+The host changes an open game's **places, share, level or note** under
+*Change details* (`editGame` in `src/lib/games.ts`), until it starts; for a
+date of a weekly game, *this date only* or *this and later dates*, each later
+date checked on its own and any refused left as it was and said. Every change
+runs under the game's row lock, as anything that takes or frees a place does:
+
+- **Places**: never fewer than are taken (players in it and places held for
+  somebody), refused saying how many; more places go to whoever waits, as a
+  freed place would.
+- **Share**: never changed once anybody in the game has paid theirs, or has a
+  payment of it under way: refused, and the field says so. So everybody in a
+  game pays the same share, and no payment is left at a price the game no
+  longer has (the safe choice; a share for only those not yet paid is not
+  offered: [known limitations](../roadmap/known-limitations.md#a-group-organisers-week)).
+  A new share is emailed to everyone in the game, asking, waiting or holding a
+  place, with what it was, and that they may leave before the start if it no
+  longer suits them; it is between zero and the court's price, as when opened.
+- **Level and note** change nothing anybody agreed to pay and are shown on the
+  game; nobody is emailed. The time is changed only by
+  [moving the game](#moving-a-game-to-another-time).
+- A weekly game's new dates take the settings of its newest date, so *this and
+  later dates* also carries a change into the weeks opened afterwards.
 - **The day before**, each player in a game is emailed a reminder: where and
   when, whether their share is paid, and to leave the game if they cannot
   come, so the place goes to somebody else (`remindPlayers`). The host has the
@@ -390,11 +436,12 @@ A host with a weekly booking (a booking series) can make it a **weekly game**
 (`src/lib/game-series.ts`): a game, with the same settings, on each of its
 upcoming dates. Nothing in it holds a court: a date the host has booked gets a
 game, a date without a booking has none, and the series never books anything
-itself. When the host extends their weekly booking, the scheduler opens the
-new dates' games within the hour. Cancelling one date's booking calls off
-that date's game only. Players are never carried from one week to the next
-without being asked: the host invites last week's players (those who came) to
-this week's game, and each says yes or no as to any invitation. Ending a
+itself. A date of its bookings that could not take a game when it was opened
+(held until paid, say) gets one from the scheduler within the hour once it can.
+Cancelling one date's booking calls off that date's game only. Players are
+never carried from one week to the next without being asked: the host invites
+last week's players (those who came) to this week's game, and each says yes or
+no as to any invitation. Ending a
 weekly game stops new dates; the host can call off the games still to come at
 the same time, and keeps the court bookings either way. Calling them off asks
 first, on the page, saying how many games go and how many players are told
@@ -402,6 +449,35 @@ first, on the page, saying how many games go and how many players are told
 told, as when one game is called off); nothing is sent until it is confirmed.
 A weekly game may instead be tied to one of the host's groups, which then gets
 each week's [roll call](#roll-call-for-a-groups-games).
+
+**Keeping it going.** A weekly booking runs eight weeks unless the venue allows
+more (`seriesWeeks`), and each weekly booking made is a booking series of its
+own: nothing adds weeks to one already made. So a weekly game is **carried on**
+into the host's next weekly booking (`carryOn`): a game on each of its upcoming
+dates with the weekly game's settings (those of its newest date: places, share,
+level, note, who, visibility and the rest) and its roll-call group, under the
+same weekly game, its earlier dates and their players kept as they are
+(`game_series_codes`, migration `0357_series_carry_on.sql`, holds every booking
+series a weekly game has; one booking series belongs to one weekly game at
+most). Nobody is carried over: each week's players still answer.
+
+- The weekly game offers **Book the next N weeks** (N the venue's weeks): the
+  venue page with the same court, time and length chosen, from the week after
+  its last date, and the repeat set to N weeks (`nextWeeks`). Until that date
+  is within how far ahead the host may book there, it says from when it can be
+  booked instead. The host books it as any weekly booking, and pays for it as
+  any.
+- **Carry it on with** lists the host's weekly bookings with dates to come that
+  are not yet any weekly game's, the one at the same court and time, the same
+  weekday and starting after the last date chosen first. Carrying on is the
+  host's tap; nothing is carried on by itself.
+- Dates that cannot take a game are skipped and said, as when it was started;
+  a weekly booking that is the host's own and not yet a weekly game's is the
+  only kind accepted.
+- **Which are listed**: a weekly game with a date to come, or whose last date
+  was in the last 14 days (`RUN_OUT_DAYS`), shown as *No dates left* with the
+  booking that would carry it on. One that ran out longer ago, or that the host
+  ended, is not listed; its games stay where they were.
 
 ## Roll call for a group's games
 
@@ -444,9 +520,19 @@ invitation, once a game, and answers **I'm in** or **I'm out**:
   roll call would have invited them, by the host and through the same checks,
   and only while the host is still in the group. Anybody already in such a
   game, asking, invited or out keeps that (`rollCallsForNewMember`).
+- **Reminding those who have not answered:** once a roll call has gone, while
+  the game is open and still to come, the host's game offers *Remind the n who
+  haven't answered*: each member whose roll-call invitation still stands
+  unanswered gets one email, in their language (*… is waiting for your answer:
+  are you in?*, with the game, when, and its own address to answer at), through
+  the outbox and keyed so a second server sends none (`nudgeRollCall`). Once a
+  game (`open_games.roll_call_nudged_at`, claimed first): the host then sees
+  *Reminded at* the venue's time, and a second is refused, as is one with
+  nobody left to answer. Nothing about who may answer, or how, changes.
 - **Posting it on WhatsApp:** once a roll call has gone, the host's game offers
   *Share on WhatsApp*, a message in the host's language naming the group, the
-  date, time, venue and court, with the game's own address
+  date, time, venue and court, how many are in and how many places are left
+  (counts only, never a name: a group can hold minors), with the game's own address
   (`/games?game=ID`) to answer at; for a public group it adds where to ask to
   join it. The address is no new way in: it opens the game only for those it
   invited, on their own card (*I'm in*, *I'm out*), picked out on the page.
@@ -548,6 +634,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Blocking and reporting | `src/lib/player-safety.ts` | `tests/matchmaking.test.ts`, `tests/matchmaking-routes.test.ts` |
 | Messages between players (a block can be made from a conversation: `blockPlayer`'s `related` option) | `src/lib/messages.ts`, [messages](player-messages.md) | `tests/player-messages.test.ts` |
 | Weekly games, groups, suggestion emails | `src/lib/game-series.ts`, `src/lib/groups.ts` | `tests/community.test.ts` |
+| A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/page.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0357_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
 | Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/page.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |

@@ -15,10 +15,10 @@ import { type Sport } from "@/lib/types";
 import { useOfferedSports } from "@/components/OfferedSports";
 import type { GamePlayer, Level, OpenGame } from "@/lib/games";
 import type { MyMark } from "@/lib/no-show-marks";
-import { shortDate } from "@/lib/region";
+import { momentText, shortDate } from "@/lib/region";
 import type { Intensity } from "@/lib/player-profiles";
 import { Suggested } from "./Suggested";
-import { HostTools, linkMessage, SafetyButtons } from "./HostTools";
+import { HostTools, linkMessage, SafetyButtons, TOLD } from "./HostTools";
 import { HostMove, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
 import { EmptyState } from "@/components/EmptyState";
@@ -81,7 +81,9 @@ export default function GamesPage() {
   const [sharedMissing, setSharedMissing] = useState<string | null>(null);
   // What came of the last thing done to one game, shown beside it: `at` names the place on the page.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [series, setSeries] = useState<{ id: number; title: string | null; group: { id: number; name: string } | null; games: OpenGame[] }[]>([]);
+  const [series, setSeries] = useState<WeeklyGame[]>([]);
+  // The host's weekly bookings not yet any weekly game's: what a weekly game can be carried on into.
+  const [weeklyBookings, setWeeklyBookings] = useState<WeeklyBooking[]>([]);
   // A private game's short code, typed in (ADR 0080): it leads to the game as its link would.
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -111,7 +113,11 @@ export default function GamesPage() {
       }
       if (l.ok) setLevels((await readJson(l)).levels);
       const s = await fetch("/api/games/series", { cache: "no-store" });
-      if (s.ok) setSeries((await readJson(s)).series);
+      if (s.ok) {
+        const data = await readJson(s);
+        setSeries(data.series);
+        setWeeklyBookings(data.weeklyBookings ?? []);
+      }
     }
     const q = new URLSearchParams(window.location.search);
     const sharedId = Number(q.get("game"));
@@ -292,10 +298,14 @@ export default function GamesPage() {
           {series.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {s.title ?? s.games[0]?.venueName} · {t("games.datesLeft", { n: s.games.filter((g) => g.status === "open" && g.date >= today).length })}
+                {s.title ?? s.games[0]?.venueName} ·{" "}
+                {s.games.some((g) => g.status === "open" && g.date >= today)
+                  ? t("games.datesLeft", { n: s.games.filter((g) => g.status === "open" && g.date >= today).length })
+                  : t("games.carry.ranOut")}
               </span>
               <WeeklyGroup t={t} series={s} act={act} />
               <EndWeekly t={t} series={s} hosting={mine?.hosting ?? []} act={act} />
+              <CarryOn t={t} series={s} bookings={weeklyBookings} act={act} />
             </div>
           ))}
         </section>
@@ -553,9 +563,6 @@ function EndWeekly({
   );
 }
 
-/** Where a player stands who hears when their game is called off. */
-const TOLD: string[] = ["requested", "accepted", "waitlisted", "offered"];
-
 /** The player's own games: requests to answer, and shares to pay. */
 function MyGames({
   t,
@@ -576,14 +583,22 @@ function MyGames({
   // Local time, whatever the phone's own clock is set to.
   const started = (g: OpenGame) => slotStartsAt(g.date, g.startHour, g.timeZone) <= new Date();
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
-  return (
-    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
-      {mine.noShows > 0 && (
-        <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
-      )}
-      {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
-      {mine.hosting.map((g) => (
+  // The week at a glance: games still to come, the next date of each weekly game in full and its later dates one line
+  // each, opened on a tap; games that have started out of the way, shown on asking (a no-show is marked there).
+  const upcoming = mine.hosting.filter((g) => !started(g));
+  const past = mine.hosting.filter(started);
+  const nextOfSeries = new Map<number, number>();
+  for (const g of upcoming) if (g.seriesId !== null && g.status !== "cancelled" && !nextOfSeries.has(g.seriesId)) nextOfSeries.set(g.seriesId, g.id);
+  const [opened, setOpened] = useState<Set<number>>(() => new Set(focus !== null ? [focus] : []));
+  const [showPast, setShowPast] = useState(() => focus !== null && past.some((g) => g.id === focus));
+  // A game picked out in the address (a roll call shared, a reminder's link) is opened wherever it is.
+  useEffect(() => {
+    if (focus === null) return;
+    setOpened((o) => (o.has(focus) ? o : new Set(o).add(focus)));
+    if (mine.hosting.some((g) => g.id === focus && started(g))) setShowPast(true);
+  }, [focus, mine.hosting]);
+  const folded = (g: OpenGame) => g.seriesId !== null && nextOfSeries.get(g.seriesId) !== g.id && g.id !== focus;
+  const hostedCard = (g: OpenGame) => (
         <div
           key={g.id}
           id={`game-${g.id}`}
@@ -604,7 +619,8 @@ function MyGames({
               <span className="text-xs text-slate-500">{g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}</span>
             )}
           </div>
-          {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} />}
+          {g.status !== "cancelled" && <Glance t={t} g={g} />}
+          {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} act={act} />}
           {(g.players ?? []).length === 0 && (g.emailInvites ?? []).length === 0 ? (
             <p className="mt-1 text-slate-500">{g.rollCall && !g.rollCall.sentAt ? null : t("games.nobodyYet")}</p>
           ) : (
@@ -703,10 +719,50 @@ function MyGames({
               }}
             />
           )}
-          {!started(g) && <HostTools t={t} g={g} act={act} />}
+          {!started(g) && <HostTools t={t} g={g} act={act} refresh={refresh} />}
           {g.status !== "cancelled" && <MessagesLink kind="game" id={g.id} what="game" />}
         </div>
-      ))}
+  );
+  return (
+    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
+      {mine.noShows > 0 && (
+        <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
+      )}
+      {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
+      {upcoming.filter((g) => !folded(g)).map(hostedCard)}
+      {upcoming.some(folded) && (
+        <div className="space-y-1" data-testid="later-dates">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("games.glance.later")}</h3>
+          {upcoming.filter(folded).map((g) =>
+            opened.has(g.id) ? (
+              hostedCard(g)
+            ) : (
+              <button
+                key={g.id}
+                onClick={() => setOpened((o) => new Set(o).add(g.id))}
+                aria-expanded={false}
+                className="flex w-full items-center justify-between rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm hover:ring-1 hover:ring-brand-300"
+                data-testid={`hosted-line-${g.id}`}
+              >
+                <span>
+                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: g.joined, spots: g.spots })}
+                  {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
+                </span>
+                <span aria-hidden="true" className="text-slate-400">›</span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {past.length > 0 && (
+        <div className="space-y-2">
+          <button onClick={() => setShowPast((on) => !on)} aria-expanded={showPast} className="text-xs font-medium text-brand-700 underline" data-testid="past-games">
+            {showPast ? t("games.glance.hidePast") : t.plural("games.glance.showPast", past.length)}
+          </button>
+          {showPast && past.map(hostedCard)}
+        </div>
+      )}
       {mine.playing.map((g) => (
         <div
           key={g.id}
@@ -867,12 +923,34 @@ function useMyGroups(): { id: number; name: string }[] {
 }
 
 /**
+ * A hosted game at a glance, from its players' own rows: how many are in, and where the game has a share, how many of
+ * them have paid it and what is still owed (in less paid, times the share). Owed to the venue, towards the booking:
+ * the host is not collecting it.
+ */
+function Glance({ t, g }: { t: T; g: OpenGame }) {
+  const players = g.players ?? [];
+  const inGame = players.filter((p: GamePlayer) => p.status === "accepted");
+  const count = players.length > 0 ? inGame.length : g.joined;
+  const paid = inGame.filter((p: GamePlayer) => p.paid).length;
+  const owed = Math.max(count - paid, 0) * g.share;
+  return (
+    <p className="mt-1 text-xs font-medium text-slate-700" data-testid={`glance-${g.id}`}>
+      {g.share <= 0
+        ? t("games.glance.in", { in: count })
+        : owed > 0
+          ? t("games.glance.inPaidOwed", { in: count, paid, owed: owed.toFixed(2) })
+          : t("games.glance.inPaid", { in: count, paid })}
+    </p>
+  );
+}
+
+/**
  * A roll call, for its host: who said they are in, who said out, who has not answered and who waits; or, for a weekly
  * game's date still to come, when it goes. Counts people once each, from the players' own rows. Once it has gone, the
  * host can post it to the group's WhatsApp: the game's own address, which opens it only for those it invited (a
  * member's card, to answer from), plus where to ask to join a public group.
  */
-function RollCallSummary({ t, g, canShare }: { t: T; g: OpenGame; canShare: boolean }) {
+function RollCallSummary({ t, g, canShare, act }: { t: T; g: OpenGame; canShare: boolean; act: (url: string, body: object, done?: string) => Promise<void> }) {
   const rc = g.rollCall!;
   if (!rc.sentAt) return <p className="mt-1 text-slate-600" data-testid="roll-call">{t("games.rollCall.notYet", { group: rc.groupName, days: ROLL_CALL_DAYS })}</p>;
   const players = g.players ?? [];
@@ -883,6 +961,23 @@ function RollCallSummary({ t, g, canShare }: { t: T; g: OpenGame; canShare: bool
         {t("games.rollCall.summary", { group: rc.groupName, in: count("accepted"), out: count("left"), none: count("invited") })}
         {count("waitlisted") > 0 && ` · ${t("games.waitingCount", { n: count("waitlisted") })}`}
       </p>
+      {/* Once a game, those who have not answered are reminded by email (lib/roll-call.ts nudgeRollCall). */}
+      {rc.nudgedAt ? (
+        <p className="mt-1 text-xs text-slate-600" data-testid="roll-call-nudged">
+          {t("games.nudge.at", { time: momentText(rc.nudgedAt, g.timeZone, t.locale) })}
+        </p>
+      ) : (
+        canShare &&
+        count("invited") > 0 && (
+          <button
+            onClick={() => void act(`/api/games/${g.id}`, { action: "nudge" }, t.plural("games.nudge.done", count("invited")))}
+            className="mt-1 rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500"
+            data-testid="roll-call-nudge"
+          >
+            {t.plural("games.nudge.button", count("invited"))}
+          </button>
+        )
+      )}
       {canShare && (
         <p className="mt-1 text-xs text-slate-600">
           <a
@@ -901,14 +996,76 @@ function RollCallSummary({ t, g, canShare }: { t: T; g: OpenGame; canShare: bool
   );
 }
 
-/** What a roll call says on WhatsApp, in the host's language: the game, and where to answer (and to join a public group). */
+/**
+ * What a roll call says on WhatsApp, in the host's language: the game, how many are in and how many places are left (a
+ * count, never a name: a group can hold minors), and where to answer (and to join a public group).
+ */
 function rollCallMessage(t: T, g: OpenGame): string {
   const rc = g.rollCall!;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const when = `${shortDate(g.date, t.locale, true)}, ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
-  const lines = [t("games.rollCall.shareText", { group: rc.groupName, when, venue: `${g.venueName} (${g.courtName})`, link: `${origin}/games?game=${g.id}` })];
+  const lines = [
+    t("games.rollCall.shareText", { group: rc.groupName, when, venue: `${g.venueName} (${g.courtName})`, link: `${origin}/games?game=${g.id}` }),
+    t.plural("games.rollCall.tally", Math.max(g.spots - g.joined - g.held, 0), { in: g.joined }),
+  ];
   if (rc.groupPublic) lines.push(t("games.rollCall.shareJoin", { link: `${origin}/games/groups/${rc.groupId}` }));
   return lines.join("\n\n");
+}
+
+/** A weekly game as its host's page has it (lib/game-series.ts Series). */
+type WeeklyGame = {
+  id: number;
+  title: string | null;
+  group: { id: number; name: string } | null;
+  games: OpenGame[];
+  next?: { date: string; weeks: number; link: string | null; from: string | null } | null;
+  carryOn?: string | null;
+};
+type WeeklyBooking = { code: string; seriesCode: string; date: string; dates: number; venueName: string; courtName: string; startHour: number };
+
+/**
+ * Keeping a weekly game going past its weekly booking (lib/game-series.ts carryOn): *Book the next N weeks* opens the
+ * venue page with the same court and time chosen, from the week after its last date, for as many weeks as the venue
+ * lets one booking run (or says when that can be booked); a weekly booking of the host's not yet any weekly game's is
+ * then carried on into it, the one at the same court and time chosen first, its settings and group kept.
+ */
+function CarryOn({ t, series, bookings, act }: { t: T; series: WeeklyGame; bookings: WeeklyBooking[]; act: (url: string, body: object, done?: string) => Promise<void> }) {
+  const [code, setCode] = useState(series.carryOn ?? "");
+  const chosen = bookings.some((b) => b.code === code) ? code : (series.carryOn ?? bookings[0]?.code ?? "");
+  const next = series.next;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 text-xs" data-testid={`carry-on-${series.id}`}>
+      {next && !series.carryOn && (
+        next.link ? (
+          <Link href={next.link} className="rounded-md border border-brand-300 px-2 py-0.5 font-semibold text-brand-700 hover:bg-brand-50" data-testid={`book-next-${series.id}`}>
+            {t("games.carry.next", { weeks: next.weeks })}
+          </Link>
+        ) : (
+          next.from && <span className="text-slate-600">{t("games.carry.from", { date: shortDate(next.date, t.locale, true), from: shortDate(next.from, t.locale, true) })}</span>
+        )
+      )}
+      {bookings.length > 0 && (
+        <>
+          <label className="flex items-center gap-1 text-slate-600">
+            {t("games.carry.label")}
+            <select value={chosen} onChange={(e) => setCode(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1 text-xs" data-testid={`carry-on-booking-${series.id}`}>
+              {bookings.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {t("games.carry.option", { venue: b.venueName, court: b.courtName, date: shortDate(b.date, t.locale, true), time: formatHour(b.startHour, t.locale), n: b.dates })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            onClick={() => void act(`/api/games/series/${series.id}`, { action: "carryOn", bookingCode: chosen }, t("games.carry.done"))}
+            className="rounded-md bg-brand-600 px-2 py-1 font-semibold text-white hover:bg-brand-700"
+          >
+            {t("games.carry.button")}
+          </button>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** For a weekly game's host: the group each week's roll call goes to, or none. */
@@ -981,7 +1138,7 @@ function OpenOne({
     const named = new URLSearchParams(window.location.search).get("booking");
     if (named) {
       setCode(named.toUpperCase());
-      window.setTimeout(() => document.getElementById("open-game")?.scrollIntoView({ block: "start" }), 300);
+      window.setTimeout(() => document.getElementById("open-game")?.scrollIntoView?.({ block: "start" }), 300);
     }
   }, []);
 

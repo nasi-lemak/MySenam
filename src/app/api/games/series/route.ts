@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { mySeries, startSeries } from "@/lib/game-series";
+import { mySeries, startSeries, weeklyBookings } from "@/lib/game-series";
 import type { Level } from "@/lib/games";
 import type { Intensity } from "@/lib/player-profiles";
 import { phoneRefusal } from "@/lib/phone-check";
@@ -10,11 +10,14 @@ import type { Who } from "@/lib/who";
 
 export const dynamic = "force-dynamic";
 
-/** The signed-in host's weekly games, each with its dates' games (lib/game-series.ts). */
+/**
+ * The signed-in host's weekly games still going, each with its dates' games and the booking that would carry it on
+ * (lib/game-series.ts); and `weeklyBookings`, the host's weekly bookings not yet any weekly game's, to carry one on into.
+ */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-  return NextResponse.json({ series: await mySeries(user.id) });
+  return NextResponse.json({ series: await mySeries(user.id), weeklyBookings: await weeklyBookings(user.id) });
 }
 
 /**

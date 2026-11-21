@@ -55,7 +55,7 @@ interface Props {
   sports: Sport[];
   dates: string[];
   /** A booking to pre-select, e.g. when arriving from a search result: its start and length in minutes. */
-  initial?: { sport?: Sport; date?: string; courtId?: number; start?: number; minutes?: number; heading?: string; places?: number };
+  initial?: { sport?: Sport; date?: string; courtId?: number; start?: number; minutes?: number; heading?: string; places?: number; weeks?: number };
   /** The venue's number (and WhatsApp), shown with a refusal that may send them to call it (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
   /** The venue's weekend days (its peak rules), marked on the date strip; Saturday and Sunday unless it keeps others. */
@@ -836,6 +836,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           court={selectedCourt}
           date={date}
           startPlaces={initial?.places}
+          startWeeks={initial?.weeks}
           selection={selection}
           starts={picked.starts}
           policy={picked.policy}
@@ -894,6 +895,7 @@ function BookingForm({
   court,
   date,
   startPlaces,
+  startWeeks,
   selection,
   starts,
   policy,
@@ -923,6 +925,8 @@ function BookingForm({
   date: string;
   /** How many people a search asked room for (`places` in the address): where the form counts places or players, it starts there. */
   startPlaces?: number;
+  /** Weeks to repeat, from a weekly game carried on (`weeks` in the address): the repeat starts there, held to the venue's most. */
+  startWeeks?: number;
   selection: Selection;
   /** Where a booking may start on this court, and the longest from each. */
   starts: StartOption[];
@@ -958,7 +962,9 @@ function BookingForm({
   const [hostPhone, setHostPhone] = useState("");
   // News from this venue: asked, never ticked for them (lib/marketing.ts).
   const [marketing, setMarketing] = useState(false);
-  const [weeks, setWeeks] = useState(1);
+  const [chosenWeeks, setWeeks] = useState(startWeeks ?? 1);
+  // Never more than the venue lets one weekly booking run (known once its rules have loaded).
+  const weeks = Math.min(chosenWeeks, maxWeeks);
   // Other courts booked with this one, at the same time.
   const [more, setMore] = useState<number[]>([]);
   // How many from each other shared resource chosen (another kind of kit).

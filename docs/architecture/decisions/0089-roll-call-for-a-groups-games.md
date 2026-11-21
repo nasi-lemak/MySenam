@@ -47,3 +47,9 @@
 - The invitation email is the ordinary one ("… invited you to a game"), saying whose roll call it is and that it stands
   until the game starts, not the 48 hours an ordinary invitation lasts.
 - Six days suits a weekly game; a fortnightly booking is not a weekly game, so the question does not arise yet.
+- Those who have not answered can be reminded by the host, once a game, by email through the outbox
+  (`nudgeRollCall`, migration `0357_series_carry_on.sql`; added 2026-11-21 at the owner's request): the same
+  invitation, nothing about who may answer changes. The posted WhatsApp message says how many are in and how many
+  places are left, never who, since a group can hold minors.
+- A weekly game carried on into the host's next weekly booking keeps its group, so each new date's roll call goes as
+  before ([weekly games](../../features/matchmaking.md#weekly-games)).

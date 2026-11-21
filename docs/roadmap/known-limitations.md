@@ -1108,6 +1108,37 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   invites them by email). Nothing checks who is in the WhatsApp group.
 - **Six days, fixed:** each weekly date's roll call goes six days before; a
   host cannot choose another lead.
+- **One reminder, by email only:** the host reminds those who have not answered
+  once a game, and the reminder goes as any email does (its live delivery is
+  the email [integration](#integrations-awaiting-live-verification-or-a-partner));
+  there is no WhatsApp or push reminder, and no reminder by itself.
+
+### A group organiser's week
+
+([Weekly games](../features/matchmaking.md#weekly-games),
+[changing a game](../features/matchmaking.md#changing-a-game-after-it-opens).)
+
+- **A share cannot change once anybody has paid theirs** (or is paying): the
+  change is refused, so everybody in a game pays the same share and no payment
+  is left at a price the game no longer has. Applying a new share to only those
+  not yet paid, and what a share already paid at the old price then comes to,
+  is a money question for the owner, not decided in code; until then the host
+  keeps the share, or calls the game off (shares refunded by the venue) and
+  opens it again.
+- **Carrying a weekly game on is the host's tap:** a new weekly booking at the
+  same court and time is offered first, but nothing carries one on by itself,
+  and the booking is made and paid as any weekly booking. A booking series
+  never gains weeks: the next weeks are always a new weekly booking.
+- **Book the next weeks opens the venue page with the time chosen, not booked:**
+  if that time is taken, the host picks another as for any booking; once more
+  courts are added to the booking, the weeks no longer apply (a weekly booking
+  is of one court).
+- **A weekly game that ran out is listed for 14 days only** (`RUN_OUT_DAYS`);
+  after that the host starts a new weekly game on the next weekly booking, with
+  its settings entered again.
+- **Not checked in a browser scenario:** the library and the screens are tested;
+  no acceptance scenario plays a host's week. The share-change and leaving
+  emails go as any email does ([email](#integrations-awaiting-live-verification-or-a-partner)).
 
 ### Rosters and supervision
 

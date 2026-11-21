@@ -8,7 +8,7 @@ import { activeMembership, getVenue, listMembershipsFor, listVenueClosures, read
 import { formatMinute, isMinute, parseClock } from "@/lib/interval";
 import { distanceM } from "@/lib/geo";
 import { todayISO, addDays } from "@/lib/time";
-import { Sport } from "@/lib/types";
+import { MAX_SERIES_WEEKS, Sport } from "@/lib/types";
 import BookingBoard from "@/components/BookingBoard";
 import LiveOccupancy from "@/components/LiveOccupancy";
 import { serverT } from "@/lib/locale";
@@ -540,6 +540,11 @@ function parseInitialSelection(query: Record<string, string | string[] | undefin
     places: (() => {
       const n = Number(one("places"));
       return Number.isInteger(n) && n > 1 && n <= MAX_NAMED ? n : undefined;
+    })(),
+    // Weeks of a weekly booking, from a weekly game carried on (lib/game-series.ts nextWeeks): the form's repeat starts there.
+    weeks: (() => {
+      const n = Number(one("weeks"));
+      return Number.isInteger(n) && n > 1 && n <= MAX_SERIES_WEEKS ? n : undefined;
     })(),
     // Kinds of kit under one heading, from search: shown on the grid.
     heading: (() => {
