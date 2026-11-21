@@ -101,6 +101,7 @@ interface Context {
   entries: Map<number, TournamentDetail["entries"][number]>;
   /** Entries' partners' declared dates of birth: a pair with a minor in it is shown short. */
   partnerBirth: Map<number, string | null>;
+  childPartners: Set<number>;
   /** Participants whose guardian has authorised their full name for this event, now (lib/public-names.ts). */
   authorised: Set<number>;
   /** How many rounds each bracket has, to name a round from the end of its own bracket. */
@@ -131,6 +132,8 @@ async function context(tournamentId: number, now: Date = new Date()): Promise<Co
     state,
     entries: new Map(d.entries.map((e) => [e.id, e])),
     partnerBirth: new Map(partners.map((p) => [p.id, p.partner_birth_date])),
+    // A pair whose partner is a child a guardian accepted for (lib/entry-partners.ts): a declared minor's pair.
+    childPartners: await (await import("./entry-partners")).entriesWithChildPartner(partners.map((p) => p.id)),
     authorised: await authorisedParticipants({ kind: "tournament", id: t.id, venueId: t.venueId }, d.entries.map((e) => e.participantId)),
     // Each bracket's rounds (a knockout's, a double elimination's); -1 for a Swiss event, whose group-stage matches are its rounds (matchLabel).
     rounds: d.format === "swiss" ? new Map<BracketKind, number>([["main", -1]]) : roundsByBracket(d.matches.filter((m) => m.stage === "knockout")),
@@ -143,7 +146,7 @@ function shownName(c: Context, entryId: number | null, everybodyShort = c.t.live
   const e = c.entries.get(entryId);
   if (!e) return null;
   return publicName(
-    { name: e.name, team: c.t.entryKind === "team", guardian: !!e.guardian, participantId: e.participantId ?? null, birthDate: e.declaredBirthDate ?? null, partnerBirthDate: c.partnerBirth.get(e.id) ?? null },
+    { name: e.name, team: c.t.entryKind === "team", guardian: !!e.guardian, participantId: e.participantId ?? null, birthDate: e.declaredBirthDate ?? null, partnerBirthDate: c.partnerBirth.get(e.id) ?? null, childPartner: c.childPartners.has(e.id) },
     { on: c.t.startsOn, everybodyShort, authorised: c.authorised }
   );
 }

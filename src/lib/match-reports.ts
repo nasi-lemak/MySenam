@@ -115,28 +115,38 @@ interface MatchSides {
   entry_b: number | null;
   user_a: number | null;
   user_b: number | null;
+  /** The accounts of each side's partner who accepted with their own (lib/entry-partners.ts). */
+  partners_a: number[];
+  partners_b: number[];
 }
 
 async function matchSides(matchId: number): Promise<MatchSides | undefined> {
-  return (await getDb()
+  const m = (await getDb()
     .prepare(
       `SELECT m.id, m.tournament_id, m.stage, m.status, m.entry_a, m.entry_b,
               (SELECT e.user_id FROM tournament_entries e WHERE e.id = m.entry_a) AS user_a,
               (SELECT e.user_id FROM tournament_entries e WHERE e.id = m.entry_b) AS user_b
          FROM tournament_matches m WHERE m.id = ?`
     )
-    .get(matchId)) as MatchSides | undefined;
+    .get(matchId)) as Omit<MatchSides, "partners_a" | "partners_b"> | undefined;
+  if (!m) return undefined;
+  const { partnerAccounts } = await import("./entry-partners");
+  const partners = async (entry: number | null) => (entry === null ? [] : (await partnerAccounts(entry)).map((p) => p.userId));
+  return { ...m, partners_a: await partners(m.entry_a), partners_b: await partners(m.entry_b) };
 }
 
 /**
  * The side this account plays in the match, or acts for (a participant it
- * entered), or null. An account on both sides (a guardian whose two children
- * meet) reports for neither: staff enter that result.
+ * entered, or the child it accepted a partner's place for), or null. An
+ * account on both sides (a guardian whose two children meet) reports for
+ * neither: staff enter that result.
  */
 function sideOf(m: MatchSides, userId: number): number | null {
-  if (m.user_a === userId && m.user_b === userId) return null;
-  if (m.user_a === userId) return m.entry_a;
-  if (m.user_b === userId) return m.entry_b;
+  const onA = m.user_a === userId || m.partners_a.includes(userId);
+  const onB = m.user_b === userId || m.partners_b.includes(userId);
+  if (onA && onB) return null;
+  if (onA) return m.entry_a;
+  if (onB) return m.entry_b;
   return null;
 }
 
@@ -195,7 +205,9 @@ export async function reportResult(userId: number, matchId: number, input: { win
           tr,
           input.walkover || !score ? tr("mail.report.walkover", { t: t.name }) : tr("mail.report.score", { t: t.name, score }),
           tr("mail.report.ask", { hours: REPORT_STANDS_HOURS })
-        )
+        ),
+      undefined,
+      matchId
     );
   return { ok: true, value: toReport(row) };
 }
@@ -268,7 +280,8 @@ async function remindSilentSide(): Promise<number> {
       t,
       (tr) => tr("fx10.report.remind.s", { t: t.name }),
       (tr) => tr("fx10.report.remind.b", { t: t.name, hours: REPORT_STANDS_HOURS - REPORT_REMIND_HOURS }),
-      `report-remind:${r.id}`
+      `report-remind:${r.id}`,
+      r.match_id
     );
     told++;
   }

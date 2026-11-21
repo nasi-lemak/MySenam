@@ -1084,7 +1084,8 @@ export async function reportResult(
           tr,
           tr(input.winner === side.me ? "mail.league.reported.they" : "mail.league.reported.you", { me, l: league.name, score: typed }),
           tr("mail.league.reported.ask", { days: CONFIRM_DAYS })
-        )
+        ),
+      matchId
     );
   }
   return { ok: true, value: (await matchesOf(m.season_id)).find((x) => x.id === matchId)! };
@@ -1239,15 +1240,16 @@ async function tellDecision(
         userId,
         league,
         (tr) => tr("lg5.mail.decided.s", vars),
-        (tr) => sentences(tr, said(tr), tr("lg5.mail.decided.ask"))
+        (tr) => sentences(tr, said(tr), tr("lg5.mail.decided.ask")),
+        m.id
       );
 }
 
 // ------------------------------------------------------------ telling people
 
-/** An email to a player, written in their language (subject and body take the lookup). */
-async function tellPlayer(userId: number, league: League, subject: Written, body: Written): Promise<void> {
-  await emailPlayer({ venueId: league.venueId, userId, subject, body, link: `${baseUrl()}/leagues/${league.id}` });
+/** An email to a player, written in their language (subject and body take the lookup); about one match, it links to that match on the league's page. */
+async function tellPlayer(userId: number, league: League, subject: Written, body: Written, matchId?: number): Promise<void> {
+  await emailPlayer({ venueId: league.venueId, userId, subject, body, link: `${baseUrl()}/leagues/${league.id}${matchId ? `#match-${matchId}` : ""}` });
 }
 
 // ------------------------------------------------------------ their own data

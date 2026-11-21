@@ -570,6 +570,25 @@ length keeps the slots it always had. Otherwise the draw says how many did
 not fit and changes nothing. Everybody is emailed their first match, or their heat and
 lane.
 
+### Who you play next
+
+When **both sides of a later knockout match become known** — a result sends the second one in, the
+groups fill the knockout's first round, a semi-final's loser goes to the third-place match, a double
+elimination's loser drops to the losers' bracket — each side is emailed who they play (named as the public
+sees them, [names of minors](#names-of-minors-on-public-pages)), and the day, time and court where the match
+has them, or that they follow (`tellKnownOpponents` in `src/lib/tournaments.ts`, after every change to results
+or entries). It goes through the entry's ordinary email (`tellEntry`: the holder in their language, a guardian
+told whose entry it is, and a [partner with their own account](#a-partner-with-their-own-account)), and links
+to the match on the tournament's page (`/tournaments/:id#match-:matchId`). **Once per match and pairing**:
+the match and its two sides are claimed in `tournament_opponent_notices` (migration 0356) before anybody is
+told, so a result entered again, a score put right with the same winner, a repeat or a second server tells
+nobody twice. The knockout matches known at the draw are claimed when it is made, since the draw's own email
+names their opponents. A pairing put right by a correction (the knockout filled again after a group result
+changed) is a new pairing, and both its sides are told the new opponent: the side whose opponent changed
+hears of the same match twice, the second time with who they now play
+([known limitations](../roadmap/known-limitations.md)). A Swiss round's pairings have their own email
+([Swiss](#results-closing-a-round-ending-early)); group matches and heats are in the draw's.
+
 **The draw is made in one transaction under the tournament's row lock**, as
 every change to who is in it is (`makeDraw`; ADR 0059): it reads the entries as of the lock, so
 a withdrawal at the same moment lands before it (the entrant is not drawn, their place goes
@@ -601,6 +620,14 @@ nothing written (`tests/tournament-draw-lock.test.ts`, on Postgres).
   `stoodBySilence`), never made to look agreed. A result staff or an
   official enter at any time settles a report waiting on the match. Each
   result says who entered it (staff, the players, or the official by name).
+  The email asking the other side to confirm (and the walkover's reminder)
+  links to the match on the tournament's page (`#match-:id`), which scrolls to
+  it once loaded; the report form's hint is the sport's own way of writing a
+  score (`scoreExample`, `src/lib/result-text.ts`: "6-4, 3-6, 7-5" for
+  tennis, "78-71" for basketball, from the template the event was set up
+  from while its scoring is still of that kind). A pair's
+  [partner with their own account](#a-partner-with-their-own-account)
+  reports and answers for the pair as its holder does.
 - **Officials** — a referee, a table official — are given a link of their
   own for one tournament from *Give an official a link*, shown once; no
   account is needed. Whoever holds it enters results as staff would (not
@@ -1059,7 +1086,8 @@ The [roadmap](../roadmap/roadmap.md) has what is planned or proposed.
   team's roster are what the entrant declares; a doubles partner and a
   typed roster are names, not accounts (a named [team](#teams)'s members are
   accounts, or children on a guardian's, each declaring their own age and
-  category).
+  category), though a pair's partner may also be invited to follow the entry
+  with an [account of their own](#a-partner-with-their-own-account).
 - Seeds are set by staff, or by entry mark in a performance event; a manager
   can ask for seeds proposed from [ratings](#ratings-and-rankings) and confirm
   them. A table is an event's own; what carries from one event to the next is
@@ -1068,7 +1096,8 @@ The [roadmap](../roadmap/roadmap.md) has what is planned or proposed.
   it changes nothing in the draw by itself.
 - Emails go out on entering, coming off the waiting list, the draw, a moved
   fixture, a replay, a call-off, a knockout filled again (to those moved in
-  or out, not to somebody who left), a report waiting for its answer, and to
+  or out, not to somebody who left), [who you play next](#who-you-play-next)
+  in a knockout, a report waiting for its answer, and to
   the venue's staff on a disputed report; on the day, when a match is next and
   when it is called ([tournament day](#tournament-day)); not on results or
   the finish. They are queued in the [outbox](../integrations/messaging.md),
@@ -1119,6 +1148,45 @@ One set of checks for every way in (`src/lib/competition-entrants.ts`;
   log; nobody is emailed. A league's box-mates are given that number, which
   staff say to the player.
 
+### A partner with their own account
+
+A pair's partner is the name typed at entry, as always, and that name stays the one on the draw. The account
+that holds a pair's entry **for itself**, having declared it is 18 or over, may also **invite the partner by
+email** from the tournament's page (*Your partner's own account*; `src/lib/entry-partners.ts`, migration 0356),
+before the draw or after it, while the tournament is not over. The invitation follows the
+[player invitations' safe pattern](../architecture/security.md#no-account-enumeration): the address is never
+looked up, the holder gets the same answer and the same email goes whoever holds it, only keyed hashes of the
+address and the single-use link are kept, it lasts 14 days, it counts against the holder's daily invitations
+(with those to games, groups and teams), a new one replaces the last, and the holder may withdraw it.
+
+It is accepted, signed in with the address it went to (`/partner-invitation?token=`), by **a declared adult for
+themselves**, or by **a guardian for a child they act for** (the guardian's agreement, recorded as declared, never
+verified; [ADR 0023](../architecture/decisions/0023-participants-apart-from-accounts.md)): a child is never invited
+and never has an account. A block between the two, an entry withdrawn or a tournament over refuses it in the same
+words as a link that does not exist. The holder is told it was accepted, never by whom.
+
+Once accepted, the partner (or the guardian, for a child):
+
+- sees the entry and its matches in their own [Your matches](#your-matches), marked *as partner*, and on the
+  tournament's page (*You are the partner on the entry …*);
+- is sent every email the entry is sent (`tellEntry`), in their own language — a guardian told *This entry is for
+  Aina* — with the draw, a moved match, [who you play next](#who-you-play-next) and a result to confirm among them;
+- reports and answers the pair's results where the players enter them, as the holder does (`src/lib/match-reports.ts`).
+
+Nothing else changes: the holder pays, withdraws and is the entry's account (a match's
+[messages](player-messages.md) stay between the entries' accounts, so the partner has none); **who is rated stays as it was** —
+the entry's account, never the partner, as [known limitations](../roadmap/known-limitations.md) records, and the
+ratings are a pure function of the ledger ([ADR 0031](../architecture/decisions/0031-ratings-from-a-ledger-of-results.md)).
+A child accepted as a partner makes the pair a **declared minor's** on every public surface: both are shown by first
+name and initial ([names of minors](#names-of-minors-on-public-pages)). Either side may take the partner off (each
+told, without a name); withdrawing the entry before the draw ends it, and the partner is told. An account erased
+is nobody's partner any more and its invitations go; invitations never accepted are deleted two days after they
+run out; the partner's export lists the entries they were the partner on.
+
+Not built: an entry a guardian made for a child inviting a partner (its partner stays the typed name), and a
+partner with their own account in box leagues and ladders, where the partner is still a typed name
+([roadmap](../roadmap/roadmap.md)).
+
 Each person enters once: an account for itself, and each participant however
 many guardians act for them (unique indexes, migration 0178). A
 competition's cap on divisions counts per person: the participant, not the
@@ -1162,8 +1230,11 @@ Venues run them from the dashboard's *Leagues* tab; players find them at
   level tally is refused. Leagues set up before this read as the defaults
   they were ranked by.
 - **Results**: either player reports the score, their own games first, and
-  who won; the other confirms it, or says it is wrong and why — staff are
+  who won (the form's hint is the sport's own way of writing one, as a
+  tournament's: `scoreExample`); the other confirms it, or says it is wrong and why — staff are
   emailed and decide it. A report nobody answers stands after three days.
+  The email asking to confirm, and the one saying what staff decided, link to
+  the match on the league's page (`/leagues/:id#match-:matchId`).
   Staff can also enter any result, give a walkover, strike a match, or put it
   back to be played; both sides are then emailed what the venue decided, in
   their own language, and it is in the activity log. Tables use the league's
@@ -1198,7 +1269,8 @@ Venues run them from the dashboard's *Leagues* tab; players find them at
 only (teams play in [leagues of teams](#team-leagues), with fixed fixture dates;
 in a box league players arrange their matches and book courts themselves); the
 level is shown, not enforced; a doubles
-partner is a name, whose gender is declared, not checked; there is no
+partner is a name, whose gender is declared, not checked (a partner with an
+[account of their own](#a-partner-with-their-own-account) is for tournaments only so far); there is no
 table across seasons beyond the box a player carries into the next (a league
 a venue marks as rated feeds [ratings](#ratings-and-rankings), which do carry);
 and somebody added at the counter is not emailed (they have no account).
@@ -2188,8 +2260,13 @@ open for an unresolved challenge, so nothing can be held indefinitely; the lapse
 but not played within *g* days) stand.
 
 Once the two have agreed a time they **book through the venue's ordinary booking page** (a link on the
-challenge, *Book a court*, goes to `/venue/:id?sport=…`), with every availability, pricing, payment and
-eligibility check of any booking. Only a confirmed booking reserves the court. Either player may then
+challenge, *Book a court*, goes to `/venue/:id?sport=…`, opened on the agreed day and, with a time agreed, on
+that start for the ladder's match length on any court: `date=`, `court=any`, `start=`, `minutes=`;
+`challengeBookingHref` in `src/lib/booking-address.ts`), with every availability, pricing, payment and
+eligibility check of any booking. The link only picks that time on the board: nothing is held by following it,
+and the board checks the time as for anybody. The booking made is attached by its code as below; carrying the
+challenge into the booking so it attaches itself is not built ([roadmap](../roadmap/roadmap.md)). Each score box
+on a ladder (a challenge's, a team match's games) hints the sport's own way of writing a score (`scoreExample`). Only a confirmed booking reserves the court. Either player may then
 **add that booking's code to the challenge** (`attachBooking`, `{ action: "attach_booking", code }`; migration
 0276) so both see *Court booked: Court 2, 2026-11-20 19:00* on it. The code is checked, and a failure is
 a refusal and nothing else:
@@ -2474,6 +2551,32 @@ it is for adults' teams (a ladder of teams is never a junior ladder; a team may 
 - A ladder's rank is the venue's own list; it is not shown on a player's profile and is not used to suggest
   games.
 
+## Your matches
+
+The account page has **Your matches** (`src/components/MyMatches.tsx`, `GET /api/my/matches`,
+`src/lib/my-matches.ts`): in one list, soonest first, every match the account plays or answers for that is
+still to be played or settled —
+
+- a tournament's scheduled matches (group and knockout; not heats), of its own entry, an entry it made for
+  somebody it still acts for, and a pair's entry it is the [partner](#a-partner-with-their-own-account) on;
+- a box league's unplayed, reported and disputed matches in the season being played, of its own place and
+  those it holds for people it acts for;
+- a ladder's open challenges, of the same places, and of a team it captains on a ladder of teams;
+- a team league's fixtures not yet settled, of the teams it is on or has put a child on.
+
+Each says the competition, the venue and the other side (named as the public sees them), whose it is where the
+account acts for somebody (the child's name, to that account only), the day, time and court where known, and what
+is waiting on it: *confirm or dispute the result by …* (a tournament's report stands after 24 hours, a league's,
+a ladder's and a team fixture's after three days), *answer the challenge by …*, *arrange and play it by …* (a box
+league's season end, a ladder's play-by day), *report the result* (a tournament match whose players enter results,
+on or after its day; a team fixture, to its captain), *waiting for the other side*, *disputed: the venue decides*,
+or *to play*. Each links to the match on its page (`#match-`, `#challenge-`, `#fixture-`), and one with a day and a
+time has a calendar file (*Add to calendar (.ics)*, `src/lib/match-calendar.ts`, in the style of a booking's: the
+venue's time as UTC, the match's own UID so a second download updates it, a reminder an hour before). A match
+between two entries the account answers for (two children of one guardian) is listed for neither, as it reports
+for neither. Nothing is listed when there is nothing to play. A personal calendar feed of these matches is not
+built ([roadmap](../roadmap/roadmap.md)).
+
 ## Related capabilities
 
 - **Court time** is held as ordinary blocks, so every booking path treats it
@@ -2505,6 +2608,9 @@ it is for adults' teams (a ladder of teams is never a junior ladder; a team may 
 | Counted performances: bouldering tops and zones, climbing by height | `src/lib/counted-performances.ts`, `src/lib/public-names.ts`, `src/lib/tournaments.ts` (`recordPerformances`, `previewPerformances`), `src/components/admin/CountedGrid.tsx`, `db/migrations/0273_counted_performances.sql` | `tests/counted-performances.test.ts` |
 | Names of minors on public pages: the one rule, a guardian's authorisation of the full name, the guardian's page | `src/lib/public-names.ts`, `src/lib/public-name-consents.ts`, `src/app/api/my/people/public-name/route.ts`, `src/components/PublicNames.tsx`, `db/migrations/0274_public_name_consents.sql` | `tests/public-names.test.ts` (PGlite and Postgres), `tests/components/public-names.test.tsx` |
 | Results by players and officials | `src/lib/match-reports.ts` | `tests/match-reports.test.ts`, `tests/components/official-page.test.tsx` |
+| Who you play next in a knockout, once per pairing; emails linking to the match; the sport's own score hint | `src/lib/tournaments.ts` (`tellKnownOpponents`, `matchLink`), `src/lib/leagues.ts` (`tellPlayer`), `src/lib/result-text.ts` (`scoreExample`), `src/components/useScrollToHash.ts`, `db/migrations/0356_entry_partners.sql` | `tests/next-opponent-mails.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
+| A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0356_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
+| Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |
 | Entering a tournament as a team, a roster checked per member | `src/lib/teams.ts` (`rosterRefusal`), `src/lib/tournaments.ts` (`enterLocked`), `src/components/TeamEntry.tsx` | `tests/teams.test.ts`, `tests/tournaments.test.ts` (the typed team as before) |

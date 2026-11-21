@@ -21,6 +21,9 @@ import { SwissPerformanceStandings } from "@/components/SwissPerformanceStanding
 import { resultSentence, scoreExample } from "@/lib/result-text";
 import { MessagesLink } from "@/components/MessagesLink";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
+import { useScrollToHash } from "@/components/useScrollToHash";
+import { PartnerInvite, PartneredEntries } from "@/components/PartnerInvite";
+import type { PartnerState } from "@/lib/entry-partners";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
 
@@ -51,6 +54,10 @@ export default function TournamentPage() {
     people?: { id: number; name: string }[];
     signedIn: boolean;
     reports?: MatchReport[];
+    /** A pair's entry of the account's own: its partner invitation (lib/entry-partners.ts). */
+    partner?: PartnerState | null;
+    /** The entries this account is the partner on, having accepted with its own account. */
+    partnered?: { entryId: number; childName: string | null }[];
   } | null>(null);
   const [missing, setMissing] = useState(false);
   const [partner, setPartner] = useState("");
@@ -70,6 +77,8 @@ export default function TournamentPage() {
     const timer = setInterval(() => void load(), 30_000);
     return () => clearInterval(timer);
   }, [load]);
+  // An email links to a match on this page (`#match-<id>`): shown once the matches are in.
+  useScrollToHash(data !== null);
 
   async function act(body: object) {
     setError(null);
@@ -136,11 +145,16 @@ export default function TournamentPage() {
                 ? t("fm1.knockoutConsolation")
                 : t("tour.knockout");
   // The side of a match this account answers for: its own entry, or one it made for somebody it acts for (never both).
-  const ours = new Set([...(data.mine ? [data.mine.id] : []), ...(data.managed ?? []).map((e) => e.id)]);
+  const ours = new Set([...(data.mine ? [data.mine.id] : []), ...(data.managed ?? []).map((e) => e.id), ...(data.partnered ?? []).map((p) => p.entryId)]);
   const ourSide = (m: Match): number | null => {
     const a = m.a !== null && ours.has(m.a);
     const b = m.b !== null && ours.has(m.b);
     return a && b ? null : a ? m.a : b ? m.b : null;
+  };
+  const partneredIds = new Set((data.partnered ?? []).map((p) => p.entryId));
+  const partnerOnly = (m: Match): boolean => {
+    const side = ourSide(m);
+    return side !== null && partneredIds.has(side) && side !== data.mine?.id && !(data.managed ?? []).some((e) => e.id === side);
   };
 
   return (
@@ -205,6 +219,8 @@ export default function TournamentPage() {
         setTeam={setTeam}
         act={act}
       />
+      {data.mine && data.partner && data.mine.status !== "withdrawn" && <PartnerInvite t={t} state={data.partner} act={act} />}
+      <PartneredEntries t={t} entries={data.partnered ?? []} names={names} act={act} />
 
       {underReview && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{t("tour.underReview")}</p>}
       {x.corrections.length > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("tour.corrected")}</p>}
@@ -287,7 +303,7 @@ export default function TournamentPage() {
               .filter((m) => m.status !== "bye" && m.date && (m.stage === "group" || m.stage === "knockout"))
               .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || (a.minute ?? 0) - (b.minute ?? 0))
               .map((m) => (
-                <li key={m.id} className="flex flex-wrap gap-x-3 py-1.5">
+                <li key={m.id} id={`match-${m.id}`} className="flex scroll-mt-20 flex-wrap gap-x-3 py-1.5">
                   <span className="w-36 shrink-0 text-slate-500">
                     {x.swiss && `${t("swiss.ui.round", { n: m.round })} · `}
                     {m.date} {formatMinute(m.minute!, t.locale)}, {m.courtName}
@@ -307,7 +323,8 @@ export default function TournamentPage() {
                           ? `${m.score ?? ""} (${t("tour.drawn")})`
                           : m.score}
                   </span>
-                  {ourSide(m) !== null && m.a !== null && m.b !== null && m.status !== "bye" && <MessagesLink kind="tournament-match" id={m.id} what="match" />}
+                  {/* A match's messages are the entries' accounts' (lib/message-contexts.ts): not a partner's, who reports and answers results only. */}
+                  {ourSide(m) !== null && !partnerOnly(m) && m.a !== null && m.b !== null && m.status !== "bye" && <MessagesLink kind="tournament-match" id={m.id} what="match" />}
                   {x.resultsBy === "players" && ourSide(m) !== null && m.status === "scheduled" && m.a !== null && m.b !== null && (
                     <MyResult t={t} x={x} m={m} mine={ourSide(m)!} names={names} report={(data.reports ?? []).find((r) => r.matchId === m.id) ?? null} act={act} />
                   )}

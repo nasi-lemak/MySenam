@@ -244,6 +244,7 @@ and are not counted below.
 | [Staff moves not asked the house rules; the class page without override or pay-now buttons; overrides not in the bookings export](#booking-and-availability-b) | 3 / 5 | Venues | Kept for now: the activity log carries overrides; the class page's buttons when a venue needs them |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
+| [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; a corrected pairing told again; no calendar feed; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders, the feed and the attachment are [roadmap](roadmap.md) rows; the re-telling is the owner's to keep or change |
 | [Deliberately unsupported](#deliberately-unsupported): surge pricing, referral credit, one country per install, storefronts not data separation, no turnstiles, signed sets prove origin only, off-site copies need a location | 5 | — | Kept |
 | [Business-process audit, 6 November 2026: open items](#business-process-audit-6-november-2026-open-items): what is still open, partly fixed or waiting for a decision after the 7 November hardening round (counted in its [record](../audits/hardening-2026-11-07.md#2-what-the-round-did-to-each-remaining-finding)), and what the fixes left | 1 / 2 / 5 / 6 / 7 | Venues, customers, the platform | The remediation order is in the [audit's roadmap](../audits/remediation-roadmap-2026-11-06.md); decisions are the owner's, in the [business decisions](../audits/business-decisions-2026-11-06.md) |
 
@@ -963,7 +964,8 @@ judge's grid has been checked in jsdom, not on a phone.
 [earned levels](../features/matchmaking.md#earned-levels).) Accepted
 restrictions: ratings are per venue, sport and format, with no rating across
 venues (a business-wide board lists branches side by side); a doubles partner
-typed into an entry, a typed team and somebody entered at the counter without
+typed into an entry (also one who accepted with an account of their own:
+[partners](#doubles-partners-your-matches-and-who-you-play-next)), a typed team and somebody entered at the counter without
 an account are not rated, and a match with nobody rateable on a side is not
 counted; team-league games count for people only when lineups were picked; an
 enforced level (a rating band checked at entry) is not built; the constants are
@@ -1007,6 +1009,26 @@ version of this paragraph said the main page showed them in full, which the code
 the documents contradict; corrected on 6 November 2026 after the business-process audit's F13). **Open for the owner:**
 an event with no age range, and an entrant with no declared age or guardian, still shows the full name of somebody who typed an age under 18 elsewhere
 ([audit F13](#business-process-audit-6-november-2026-open-items), DEC-54).
+
+### Doubles partners, your matches and who you play next
+
+([A partner with their own account](../features/tournaments.md#a-partner-with-their-own-account),
+[your matches](../features/tournaments.md#your-matches), [who you play next](../features/tournaments.md#who-you-play-next).)
+Accepted restrictions: a partner with an account of their own is for **tournament pairs only** — box leagues and ladders
+keep a typed partner, and an entry a guardian made for a child cannot invite one (its partner stays the typed name); both
+are [roadmap](roadmap.md) rows. **The partner is not rated**: ratings stay as they were, the entry's account and never a
+partner ([ratings and rankings](#ratings-and-rankings)); building partner accounts did not change who is rated. The holder
+alone pays and withdraws the entry, a match's messages stay between the entries' accounts (the partner is not in them),
+and the venue's staff screens do not show whether a partner accepted. In a knockout,
+**a pairing put right by a correction is told again**: the side whose opponent changed hears of the same match a second
+time, with who they now play, rather than keep a name that is no longer true (each match and pairing is told once; whether
+a changed pairing should instead be said in the knockout-changed email alone is the owner's to say). *Your matches* lists
+no heats of a performance event, a box league's match has no day until the players arrange it, and its calendar file is a
+download per match, not a feed (a second download replaces the entry by its UID; a personal calendar feed is a
+[roadmap](roadmap.md) row). A ladder challenge's *Book a court* fills in the agreed day, start and length only: the booking
+made does not attach itself to the challenge (its code is still added by hand; a roadmap row). The emails go through the
+outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is machine-assisted; tested on PGlite, with no
+browser scenario.
 
 ### Archiving past claims
 

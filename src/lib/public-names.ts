@@ -57,13 +57,15 @@ export interface Declared {
   participantId?: number | null;
   birthDate?: string | null;
   partnerBirthDate?: string | null;
+  /** A pair's partner is a child their guardian accepted for, with the guardian's account (lib/entry-partners.ts). */
+  childPartner?: boolean;
 }
 
 const young = (born: string | null | undefined, on: string): boolean => !!born && ageOn(born, on) < GUARDIAN_AGE;
 
 /** Whether somebody (or either of a pair) is, as declared, a minor on this day. */
 export function isDeclaredMinor(d: Declared, on: string): boolean {
-  return d.guardian === true || (d.participantId !== null && d.participantId !== undefined) || young(d.birthDate, on) || young(d.partnerBirthDate, on);
+  return d.guardian === true || (d.participantId !== null && d.participantId !== undefined) || d.childPartner === true || young(d.birthDate, on) || young(d.partnerBirthDate, on);
 }
 
 export interface PublicContext {
@@ -84,7 +86,7 @@ export function publicName(e: Declared & { name: string; team?: boolean }, ctx: 
   if (e.team) return e.name;
   if (ctx.everybodyShort) return shortName(e.name);
   if (!isDeclaredMinor(e, ctx.on)) return e.name;
-  if (e.participantId != null && ctx.authorised?.has(e.participantId) && !young(e.partnerBirthDate, ctx.on)) return e.name;
+  if (e.participantId != null && ctx.authorised?.has(e.participantId) && !young(e.partnerBirthDate, ctx.on) && e.childPartner !== true) return e.name;
   return shortName(e.name);
 }
 
@@ -128,6 +130,7 @@ export async function namedForThePublic(d: TournamentDetail, opts: { everybody?:
     .prepare("SELECT id, guardian_name, participant_id, birth_date, partner_birth_date FROM tournament_entries WHERE tournament_id = ?")
     .all(d.id)) as { id: number; guardian_name: string | null; participant_id: number | null; birth_date: string | null; partner_birth_date: string | null }[];
   const declared = new Map(rows.map((r) => [r.id, r]));
+  const childPartners = await (await import("./entry-partners")).entriesWithChildPartner(rows.map((r) => r.id));
   const authorised = await authorisedParticipants({ kind: "tournament", id: d.id, venueId: d.venueId }, rows.map((r) => r.participant_id));
   const ctx: PublicContext = { on: d.startsOn, everybodyShort: opts.everybody ?? d.liveNames === "short", authorised };
   return {
@@ -135,7 +138,7 @@ export async function namedForThePublic(d: TournamentDetail, opts: { everybody?:
     entries: d.entries.map((e) => {
       const r = declared.get(e.id);
       const name = publicName(
-        { name: e.name, team: d.entryKind === "team", guardian: !!r?.guardian_name, participantId: r?.participant_id ?? null, birthDate: r?.birth_date ?? null, partnerBirthDate: r?.partner_birth_date ?? null },
+        { name: e.name, team: d.entryKind === "team", guardian: !!r?.guardian_name, participantId: r?.participant_id ?? null, birthDate: r?.birth_date ?? null, partnerBirthDate: r?.partner_birth_date ?? null, childPartner: childPartners.has(e.id) },
         ctx
       );
       return name === e.name ? e : { ...e, name };

@@ -1709,6 +1709,8 @@ async function takeOutOnce(entryId: number, reason: OutReason, note?: string): P
   await db
     .prepare("UPDATE tournament_entries SET status = 'withdrawn', out_reason = ?, out_stage = ?, out_at = datetime('now'), out_note = ? WHERE id = ?")
     .run(reason, stage, note?.trim().slice(0, 500) || null, entryId);
+  // A partner invited with their own account (lib/entry-partners.ts): an invitation out goes; before the draw, their place too.
+  await (await import("./entry-partners")).endPartnersOfEntry(entryId, stage === "before_draw");
   if (t.status === "drawn" && t.format === "performance") {
     // Their heats and final still to come: did not start. Results already in stand or are void by the rules (performanceOf).
     await db
@@ -3750,6 +3752,8 @@ async function afterChange(tournamentId: number, groupsChanged: boolean): Promis
   await finishIfDone(tournamentId);
   // A walkover, a bye or the final may leave a court with nothing more to play.
   await releaseUnneeded(tournamentId);
+  // A knockout match whose two sides are now both known: each is told who they play (once).
+  await tellKnownOpponents(tournamentId);
 }
 
 /**
@@ -4012,31 +4016,92 @@ async function entrants(tournamentId: number): Promise<number[]> {
   ).map((r) => r.id);
 }
 
-/** An email to an entrant, written in their language (subject and body take the lookup). */
-export async function tellEntrant(userId: number, t: Tournament, subject: Written, body: Written, dedupeKey?: string): Promise<void> {
-  await emailPlayer({ venueId: t.venueId, userId, subject, body, link: `${baseUrl()}/tournaments/${t.id}`, ...(dedupeKey ? { dedupeKey } : {}) });
+/** Where an email about one match links: the tournament's page, at that match's row where it shows one (`#match-<id>`). */
+export const matchLink = (tournamentId: number, matchId?: number | null) => `${baseUrl()}/tournaments/${tournamentId}${matchId ? `#match-${matchId}` : ""}`;
+
+/** An email to an entrant, written in their language (subject and body take the lookup); about one match, it links to it. */
+export async function tellEntrant(userId: number, t: Tournament, subject: Written, body: Written, dedupeKey?: string, matchId?: number | null): Promise<void> {
+  await emailPlayer({ venueId: t.venueId, userId, subject, body, link: matchLink(t.id, matchId), ...(dedupeKey ? { dedupeKey } : {}) });
 }
 
 /**
  * An email about one entry, to the account that holds it: one made for
  * somebody the account acts for says whose it is first (*This entry is for
  * Alya.*), as league emails do, so a guardian with several entered knows
- * which. Nothing with no account to tell.
+ * which. Nothing with no account to tell. A pair's partner with an account of
+ * their own who accepted (lib/entry-partners.ts) is sent the same, in their
+ * own language (their guardian, for a child, told whose it is). About one
+ * match (`matchId`), it links to that match on the tournament's page.
  */
-export async function tellEntry(entryId: number, t: Tournament, subject: Written, body: Written, dedupeKey?: string): Promise<void> {
+export async function tellEntry(entryId: number, t: Tournament, subject: Written, body: Written, dedupeKey?: string, matchId?: number | null): Promise<void> {
   const e = (await getDb()
     .prepare(
       `SELECT e.user_id, e.participant_id, p.display_name FROM tournament_entries e
          LEFT JOIN participants p ON p.id = e.participant_id WHERE e.id = ?`
     )
     .get(entryId)) as { user_id: number | null; participant_id: number | null; display_name: string | null } | undefined;
-  if (!e?.user_id) return;
-  const forName = e.participant_id !== null ? e.display_name : null;
-  await tellEntrant(e.user_id, t, subject, (tr) => sentences(tr, forName && tr("lg5.mail.entryFor", { name: forName }), body(tr)), dedupeKey);
+  if (!e) return;
+  if (e.user_id) {
+    const forName = e.participant_id !== null ? e.display_name : null;
+    await tellEntrant(e.user_id, t, subject, (tr) => sentences(tr, forName && tr("lg5.mail.entryFor", { name: forName }), body(tr)), dedupeKey, matchId);
+  }
+  for (const p of await (await import("./entry-partners")).partnerAccounts(entryId))
+    if (p.userId !== e.user_id)
+      await tellEntrant(
+        p.userId,
+        t,
+        subject,
+        (tr) => sentences(tr, p.childName && tr("lg5.mail.entryFor", { name: p.childName }), body(tr)),
+        dedupeKey ? `${dedupeKey}:partner:${p.userId}` : undefined,
+        matchId
+      );
+}
+
+/**
+ * Each side of a knockout match whose two sides have both become known since the draw is told who they play: the opponent
+ * (as the public sees them, lib/public-names.ts), and the day, time and court where it has them, else that they follow. Once
+ * per match and pairing (`tournament_opponent_notices`, claimed before telling): a result entered again, a second server or
+ * a repeat tells nobody twice, and a pairing put right by a correction is told as the new one. `silently` claims without
+ * telling: the draw's own email names the first opponent of every match known at the draw.
+ */
+async function tellKnownOpponents(tournamentId: number, opts: { silently?: boolean } = {}): Promise<void> {
+  const db = getDb();
+  const ready = (await db
+    .prepare(
+      `SELECT m.id, m.entry_a, m.entry_b FROM tournament_matches m
+        WHERE m.tournament_id = ? AND m.stage = 'knockout' AND m.status = 'scheduled' AND m.entry_a IS NOT NULL AND m.entry_b IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM tournament_opponent_notices n WHERE n.match_id = m.id AND n.entry_a = m.entry_a AND n.entry_b = m.entry_b)
+        ORDER BY m.id`
+    )
+    .all(tournamentId)) as { id: number; entry_a: number; entry_b: number }[];
+  if (ready.length === 0) return;
+  const d = opts.silently ? null : await tournamentDetail(tournamentId);
+  const names = d ? new Map((await (await import("./public-names")).namedForThePublic(d, { everybody: false })).entries.map((e) => [e.id, e.name])) : null;
+  for (const r of ready) {
+    const claimed = await db
+      .prepare("INSERT INTO tournament_opponent_notices (match_id, entry_a, entry_b) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+      .run(r.id, r.entry_a, r.entry_b);
+    if (claimed.changes !== 1 || !d || !names) continue;
+    const m = d.matches.find((x) => x.id === r.id);
+    if (!m) continue;
+    for (const [me, them] of [
+      [r.entry_a, r.entry_b],
+      [r.entry_b, r.entry_a],
+    ]) {
+      const opponent = names.get(them) ?? "";
+      const text: Written = (tr) =>
+        m.date && m.minute !== null && m.courtName
+          ? tr("nko.mail.b", { t: d.name, opponent, date: m.date, time: formatMinute(m.minute, tr.locale), court: m.courtName })
+          : tr("nko.mail.bUntimed", { t: d.name, opponent });
+      await tellEntry(me, d, (tr) => tr("nko.mail.s", { t: d.name }), text, undefined, m.id);
+    }
+  }
 }
 
 async function tellFirstMatches(d: TournamentDetail): Promise<void> {
   const db = getDb();
+  // The knockout matches known now: the email below names their opponents, so they are not told again when results come in.
+  await tellKnownOpponents(d.id, { silently: true });
   // An opponent is named to another family as the public sees them: a declared minor by first name and initial (lib/public-names.ts).
   const names = new Map((await (await import("./public-names")).namedForThePublic(d, { everybody: false })).entries.map((e) => [e.id, e.name]));
   const rows = (await db
