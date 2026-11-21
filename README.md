@@ -72,7 +72,7 @@ Tests never call live payment, messaging or e-invoicing services; see
 
 ## Deploying
 
-Build, set `DATABASE_URL` to a PostgreSQL 16+ server, and `npm start` behind a
+Build, set `DATABASE_URL` to a PostgreSQL 19 server (the version releases are verified on, [ADR 0088](docs/architecture/decisions/0088-postgresql-19-in-production.md)), and `npm start` behind a
 TLS-terminating proxy; migrations run on start. The ready-made path is one
 DigitalOcean Droplet set up by [`deploy/digitalocean`](deploy/digitalocean/README.md).
 Read [deployment](docs/operations/deployment.md),

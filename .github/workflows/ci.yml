@@ -22,7 +22,7 @@ jobs:
     # side by side on separate connections.
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -38,6 +38,16 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # pg_dump and pg_restore of 19 for the backup tests: the runner's own are older, and an older pg_restore cannot
+      # read a newer server's dump. From the PostgreSQL project's repository, its key checked (deploy/digitalocean/pgdg.sh).
+      - name: PostgreSQL 19 client tools
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          test "$(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '/^fpr/ {print $10; exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q && sudo apt-get install -yq postgresql-client-19
 
       # The browser for the end-to-end tests, before the checks that need it.
       - name: Install Chromium for the end-to-end tests

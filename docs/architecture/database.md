@@ -191,7 +191,7 @@ rather than disk, until it is.
 
 ## Engines
 
-The same migrations run on PGlite and on Postgres 16+, and CI runs the suite
+The same migrations run on PGlite and on Postgres 19, and CI runs the suite
 on both ([testing](../development/testing.md)). Anything engine-specific must
 work on both; PGlite has no extensions beyond what it bundles.
 

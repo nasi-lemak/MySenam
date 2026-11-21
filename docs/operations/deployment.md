@@ -250,6 +250,12 @@ exactly what the half-hour diary held and stops, changing nothing, if not;
 Restore the backup into a scratch database first to know it works
 ([backups](backups.md)).
 
+A new major version of PostgreSQL is not a deploy: the data is copied into a
+new cluster, once, on purpose. On the DigitalOcean kit that is
+`upgrade-postgres.sh`, from 16 to 19
+([upgrading PostgreSQL](../../deploy/digitalocean/README.md#upgrading-postgresql),
+[ADR 0088](../architecture/decisions/0088-postgresql-19-in-production.md)).
+
 ## Staging before a release
 
 Try a release on staging first: `npm run stage -- run` builds the image from

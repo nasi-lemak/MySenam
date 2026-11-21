@@ -97,7 +97,7 @@ node scripts/verify.mjs check          # is the newest release report still true
 `node scripts/verify.mjs release --pg docker` runs, one after the other (never
 two builds or suites at once), and every step even after one fails, so the
 report says everything that is wrong: **type-check, lint, documentation checks,
-the whole suite on PGlite, the whole suite on PostgreSQL 16, a fresh production
+the whole suite on PGlite, the whole suite on PostgreSQL 19, a fresh production
 build (`.next` is removed first), the browser end-to-end tests, and every
 acceptance scenario (UAT)**. `ci` is another name for it.
 
@@ -115,13 +115,19 @@ targeted rerun) and never changes the report, which stays FAIL until a complete
 run passes.
 
 **PostgreSQL is mandatory.** `--pg docker` (the default) starts a throwaway
-`postgres:16-alpine` container on a free loopback port with a random password,
+`postgres:19-alpine` container on a free loopback port with a random password,
 labelled `mysenam.purpose=verify` and removed when the run ends however it ends;
 `TEST_DATABASE_URL` or `--pg <url>` names another server. A server that is not
-on this machine, is the one `DATABASE_URL` names, or is not PostgreSQL 16 is
+on this machine, is the one `DATABASE_URL` names, or is not PostgreSQL 19 is
 refused, and the report records the server version and how many transactions
 the suite committed on it (a pass with almost none fails: Postgres was not
-really exercised). With no Postgres and no Docker the run is **BLOCKED** (exit
+really exercised). The backup tests run this machine's pg_dump and pg_restore
+against that server, so they must be of 19 or later (an older pg_restore cannot
+read a newer server's dump): where the ones on `PATH` (or named by
+`MYSENAM_PG_DUMP` and `MYSENAM_PG_RESTORE`) are older, the runner uses
+`/usr/lib/postgresql/19/bin`, and with neither the Postgres step is BLOCKED
+(install `postgresql-client-19` from the PostgreSQL apt repository, as
+`deploy/digitalocean/pgdg.sh` adds it). The report records the versions used. With no Postgres and no Docker the run is **BLOCKED** (exit
 3), never PASS.
 
 The report, `artifacts/verify/<commit>-<time>.json` (the steps' logs and raw
@@ -153,7 +159,9 @@ need their own real-service checks.
 
 ```bash
 git status --short                       # must be empty: commit first
-sudo dockerd >/tmp/dockerd.log 2>&1 &    # only if `docker info` fails; the image postgres:16-alpine must be present or pullable
+sudo dockerd >/tmp/dockerd.log 2>&1 &    # only if `docker info` fails; the image postgres:19-alpine must be present or pullable
+# If dockerd stops at "failed to start containerd", start containerd first and point dockerd at it:
+#   sudo containerd >/tmp/containerd.log 2>&1 &  then  sudo dockerd --containerd=/run/containerd/containerd.sock >/tmp/dockerd.log 2>&1 &
 docker info >/dev/null && echo docker-ok
 node scripts/verify.mjs release --pg docker      # about 1½ hours on 4 CPUs / 16 GB; the exit code is the verdict
 node scripts/verify.mjs check            # VERIFIED / NOT VERIFIED for the checkout

@@ -72,7 +72,7 @@ at once with `set: pipefail: invalid option name` (a clone made before, or with
 run `sed -i 's/\r$//' ~/mysenam-kit/*` and run the setup again. Nothing was changed by
 the failed run.
 
-It installs Postgres 16, Node 22 and Caddy, and turns on the firewall (SSH, HTTP
+It installs PostgreSQL 19 (from the PostgreSQL project's apt repository; Ubuntu's own stops at 16), Node 22 and Caddy, and turns on the firewall (SSH, HTTP
 and HTTPS only) and automatic security updates. It adds 2 GB of swap as a
 safety net, so a build never runs the machine out of memory; it is not
 capacity, and nothing is sized to run in it. It installs ClamAV in the mode
@@ -227,6 +227,47 @@ keys before it copies anything. Then it copies every table in one transaction
 and counts them on both sides. Once the new site is checked, the old file can
 go; nothing reads it again.
 
+## Upgrading PostgreSQL
+
+A server set up before 21 November 2026 runs PostgreSQL 16; releases are
+verified on 19 ([ADR 0088](../../docs/architecture/decisions/0088-postgresql-19-in-production.md)).
+Moving it is done once, on purpose, and takes the site down for as long as the
+database takes to copy (seconds for a pilot's database; about a minute per
+gigabyte). Deploy a release verified on 19 first, then, as root, preferably in
+`tmux`:
+
+```bash
+bash /srv/mysenam/current/deploy/digitalocean/upgrade-postgres.sh
+```
+
+It checks that 16 is running and the disk has room for a second copy, takes a
+backup, installs PostgreSQL 19 from the PostgreSQL apt repository, stops the
+app, copies the database into a new 19 cluster on the same port
+(`pg_upgradecluster`, a dump and reload), gives it the kit's settings, starts
+the app and checks the site answers. If the copy fails or the site does not
+answer, it puts 16 back and starts the app on it, as it was. Run again on a
+server already on 19, it does nothing.
+
+Afterwards `pg_lsclusters` shows 19 online on port 5432 and 16 down on 5433.
+Take a backup (`mysenam-run npm run backup`) and press *Back up now* to see an
+off-site copy made from 19. Backups taken on 16 still restore into 19.
+
+**Going back**, if something is wrong later: this starts 16 with the data as it
+was at the move; anything written on 19 since is not carried back (a 19 backup
+does not restore into 16).
+
+```bash
+systemctl stop mysenam
+pg_ctlcluster 19 main stop
+pg_conftool 19 main set port 5433 && echo manual > /etc/postgresql/19/main/start.conf
+pg_conftool 16 main set port 5432 && echo auto > /etc/postgresql/16/main/start.conf
+systemctl daemon-reload && systemctl start postgresql@16-main && systemctl start mysenam
+```
+
+**Removing 16**, once you are content (a week of nightly backups on 19 is a
+fair wait): `pg_dropcluster 16 main`, then
+`apt-get purge postgresql-16 postgresql-client-16 postgresql postgresql-contrib`.
+
 ## What is where
 
 | Path | What |
@@ -236,7 +277,8 @@ go; nothing reads it again.
 | `/srv/mysenam/current` | The live version; `releases/` holds the last three |
 | `/var/lib/mysenam/backups` | Nightly and pre-deploy backups |
 | `/etc/caddy/Caddyfile` | Caddy's configuration |
-| `/etc/postgresql/16/main/conf.d/mysenam.conf` | Postgres sized for this machine |
+| `/etc/postgresql/19/main/conf.d/mysenam.conf` | Postgres sized for this machine (`16` on a server not yet upgraded) |
+| `/etc/apt/sources.list.d/pgdg.list`, `/etc/apt/preferences.d/mysenam-postgresql`, `/etc/apt/apt.conf.d/52mysenam-postgresql-upgrades` | The PostgreSQL repository, held to 19, its fixes taken by unattended-upgrades |
 | `/etc/mysenam/clamd-ondemand.conf` | On demand: clamd as the app starts it, on 127.0.0.1:3310; signatures in `/var/lib/clamav` |
 | `/var/lib/mysenam/scanner/` | On demand: the app's clamd lock and freshclam's, so the two never run together |
 | `/usr/local/sbin/mysenam-freshclam`, `/etc/systemd/system/mysenam-freshclam.{service,timer}` | On demand: signature updates twice a day, waiting for clamd to stop |

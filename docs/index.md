@@ -158,6 +158,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0085 A venue's waiver is asked once of each person, and of lessons as of courts and classes](architecture/decisions/0085-a-waiver-is-asked-once-and-of-lessons-too.md)
 [0086 Search follows how an activity is sold, never which one it is](architecture/decisions/0086-search-follows-how-an-activity-is-sold.md)
 [0087 Travel visits between venues, opt-in, capped, with no money between them](architecture/decisions/0087-travel-visits-between-venues.md)
+[0088 PostgreSQL 19 in production, from the PostgreSQL project's repository](architecture/decisions/0088-postgresql-19-in-production.md)
 
 ## Integrations
 

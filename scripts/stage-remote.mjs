@@ -98,7 +98,7 @@ ${dockerConfig ? `mkdir -p /root/.docker && umask 077 && cat > /root/.docker/con
 IP=$(curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address)
 HOST="$(echo "$IP" | tr . -).sslip.io"
 docker network create mysenam
-docker run -d --name db --network mysenam --restart unless-stopped -e POSTGRES_PASSWORD='${dbPassword}' -e POSTGRES_DB=mysenam postgres:16-alpine
+docker run -d --name db --network mysenam --restart unless-stopped -e POSTGRES_PASSWORD='${dbPassword}' -e POSTGRES_DB=mysenam postgres:19-alpine
 until docker exec db pg_isready -U postgres; do sleep 2; done
 docker run -d --name app --network mysenam --restart unless-stopped \\
   -e DATABASE_URL='postgres://postgres:${dbPassword}@db:5432/mysenam' -e MYSENAM_URL="https://$HOST" \\

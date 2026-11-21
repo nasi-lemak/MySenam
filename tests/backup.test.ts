@@ -351,7 +351,8 @@ describe("a backup set: the database, its photos and a manifest of both", () => 
     // Nothing changed here, and nothing left behind on the server.
     expect(await bookings()).toBe(live);
     if (process.env.TEST_DATABASE_URL) {
-      const left = (await getDb().prepare("SELECT COUNT(*) AS n FROM pg_database WHERE datname LIKE 'mysenam_drill_%'").get()) as { n: number };
+      // This file's own drills only (their names end with its process id): other files drill on the same server at the same time.
+      const left = (await getDb().prepare("SELECT COUNT(*) AS n FROM pg_database WHERE datname LIKE ?").get(`mysenam\\_drill\\_%\\_${process.pid}`)) as { n: number };
       expect(Number(left.n)).toBe(0);
     }
   }, 120_000);

@@ -58,7 +58,7 @@ esac
 
 step() { printf '\n== %s\n' "$*"; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for f in Caddyfile mysenam.service postgresql.conf deploy.sh run.sh freshclam.sh mysenam-freshclam.service mysenam-freshclam.timer; do
+for f in Caddyfile mysenam.service postgresql.conf pgdg.sh upgrade-postgres.sh deploy.sh run.sh freshclam.sh mysenam-freshclam.service mysenam-freshclam.timer; do
   [[ -f "$here/$f" ]] || { echo "$f is missing: run this from the whole deploy/digitalocean folder." >&2; exit 1; }
 done
 
@@ -84,7 +84,20 @@ step "Packages"
 apt-get update -q
 apt-get upgrade -yq
 apt-get install -yq ca-certificates curl gnupg git ufw unattended-upgrades \
-  postgresql postgresql-contrib build-essential python3 debian-keyring debian-archive-keyring apt-transport-https
+  build-essential python3 debian-keyring debian-archive-keyring apt-transport-https
+
+step "PostgreSQL"
+# shellcheck source=pgdg.sh
+. "$here/pgdg.sh"
+# A server already running an older PostgreSQL keeps it: moving its data is upgrade-postgres.sh's, run on purpose
+# (README, "Upgrading PostgreSQL"), never a side effect of running setup again.
+OLDER="$(ls -d /etc/postgresql/*/main 2>/dev/null | sed 's|/etc/postgresql/\([^/]*\)/main|\1|' | awk -v v="$PG_MAJOR" '$1 < v' | sort -V | tail -1 || true)"
+if [[ -n "$OLDER" ]] && ! ls -d "/etc/postgresql/$PG_MAJOR/main" >/dev/null 2>&1; then
+  echo "This server runs PostgreSQL $OLDER: kept. To move it to $PG_MAJOR: bash $here/upgrade-postgres.sh"
+else
+  use_pgdg
+  apt-get install -yq "postgresql-$PG_MAJOR" "postgresql-client-$PG_MAJOR"
+fi
 
 step "Node.js 22"
 if ! node --version 2>/dev/null | grep -q '^v22\.'; then

@@ -142,7 +142,7 @@ export async function up() {
     docker(["network", "create", ...labels, `${id}-net`]);
     docker(["volume", "create", ...labels, `${id}-db`]);
     docker(["run", "-d", "--name", `${id}-db`, ...labels, "--network", `${id}-net`, "--network-alias", "db", "-v", `${id}-db:/var/lib/postgresql/data`, "-p", `127.0.0.1:${dbPort}:5432`,
-      "-e", `POSTGRES_PASSWORD=${dbPassword}`, "-e", "POSTGRES_DB=mysenam", "postgres:16-alpine"]);
+      "-e", `POSTGRES_PASSWORD=${dbPassword}`, "-e", "POSTGRES_DB=mysenam", "postgres:19-alpine"]);
     const dbUrl = `postgres://postgres:${dbPassword}@db:5432/mysenam`;
     for (let i = 0; i < 120 && !dockerOk(["exec", `${id}-db`, "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]); i++) await new Promise((r) => setTimeout(r, 500));
     docker(["run", "-d", "--name", `${id}-app`, ...labels, "--network", `${id}-net`, "-p", `127.0.0.1:${port}:3000`,

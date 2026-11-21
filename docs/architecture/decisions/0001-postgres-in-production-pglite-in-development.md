@@ -1,6 +1,7 @@
 # ADR 0001: PostgreSQL in production, PGlite in development and tests
 
-- **Status:** current. Supersedes [ADR 0000](0000-sqlite-single-file.md).
+- **Status:** current, amended by [ADR 0088](0088-postgresql-19-in-production.md) (production and releases on PostgreSQL 19).
+  Supersedes [ADR 0000](0000-sqlite-single-file.md).
 - **Context:** MySenam began on one SQLite file. Production needs concurrent
   writers, row-level locking and a managed-hosting path; developers and CI
   should not need a database server to run the suite.

@@ -28,10 +28,30 @@ RUN NODE_OPTIONS=--max-old-space-size=4096 npx next build
 # ---- what runs: production dependencies, the build, migrations and scripts
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
-# pg_dump and pg_restore for the app's own backups (docs/operations/backups.md).
+# pg_dump and pg_restore for the app's own backups (docs/operations/backups.md), of the PostgreSQL the app runs on
+# (19, ADR 0088) from the PostgreSQL project's repository: Debian's own are older, and an older pg_dump refuses a
+# newer server. The repository's key is checked against its published fingerprint.
+ARG PG_MAJOR=19
 RUN --mount=type=secret,id=proxy_ca,required=false \
-    apt-get update && apt-get install -y --no-install-recommends postgresql-client curl \
-    && rm -rf /var/lib/apt/lists/*
+    set -e; \
+    CA=""; APT_CA=""; \
+    if [ -f /run/secrets/proxy_ca ]; then \
+      install -m 644 /run/secrets/proxy_ca /tmp/proxy_ca.crt; \
+      CA="--cacert /tmp/proxy_ca.crt"; APT_CA="-o Acquire::https::CAInfo=/tmp/proxy_ca.crt"; \
+    fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
+    install -d /usr/share/postgresql-common/pgdg; \
+    curl -fsSL $CA -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
+    test "$(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '/^fpr/ {print $10; exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8; \
+    . /etc/os-release; \
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
+    apt-get $APT_CA update; \
+    apt-get $APT_CA install -y --no-install-recommends postgresql-client-${PG_MAJOR}; \
+    pg_dump --version | grep -q "(PostgreSQL) ${PG_MAJOR}\."; \
+    apt-get purge -y gnupg; \
+    apt-get autoremove -y; \
+    rm -rf /var/lib/apt/lists/* /tmp/proxy_ca.crt /root/.gnupg
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
     --mount=type=secret,id=proxy_ca,required=false \

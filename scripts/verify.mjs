@@ -7,7 +7,7 @@
  *   node scripts/verify.mjs fast            # typecheck, lint, and the tests affected by uncommitted changes (PGlite)
  *   node scripts/verify.mjs fast tests/games.test.ts   # typecheck, lint and the files named
  *   node scripts/verify.mjs release --pg docker       # THE RELEASE PROFILE: typecheck, lint, docs, the whole suite on
- *                                           #   PGlite and on Postgres 16, a fresh production build, the browser
+ *                                           #   PGlite and on Postgres 19, a fresh production build, the browser
  *                                           #   tests and every acceptance scenario (UAT), one after the other
  *   node scripts/verify.mjs full            # the release profile without the acceptance scenarios (a checkpoint, never a release)
  *   node scripts/verify.mjs ci              # the same as release
@@ -18,10 +18,14 @@
  *
  * Postgres is mandatory for release, full, ci and pg: a run with no Postgres
  * is BLOCKED (exit 3), never passed. TEST_DATABASE_URL names one; otherwise,
- * with `--pg docker` (the default), a throwaway postgres:16 container on a
+ * with `--pg docker` (the default), a throwaway postgres:19 container on a
  * free loopback port, removed when the run ends however it ends. A server that
- * is not Postgres 16, is not on this machine, or is the one DATABASE_URL names
- * is refused.
+ * is not Postgres 19, is not on this machine, or is the one DATABASE_URL names
+ * is refused. The backup tests run this machine's pg_dump and pg_restore
+ * against it, which must be of 19 or later (an older pg_restore cannot read a
+ * newer server's dump): where the ones on PATH are older, the PostgreSQL 19
+ * client tools in /usr/lib/postgresql/19/bin are used, and with none the run
+ * is BLOCKED.
  *
  * A step passes only when its process exited 0, nothing in it failed, it ran
  * tests, and nothing was skipped that scripts/lib/expected-skips.mjs does not
@@ -61,13 +65,15 @@ if (!PROFILES.includes(profile)) {
   process.exit(2);
 }
 const REPORTS = path.join(ROOT, "artifacts", "verify");
-const MAJOR = 16;
+const MAJOR = 19;
+/** The Postgres suite's step: named by the version it runs on, as reports record it. */
+const PG_STEP = `tests (Postgres ${MAJOR})`;
 /** The only files a commit may change after a release was verified: the record of the verification itself. */
 const RECORD_FILES = ["docs/development/testing.md"];
 /** Release grade: every mandatory phase, Postgres included, fresh build, nothing skipped unexpectedly, a clean tree. */
 const releaseGrade = profile === "release" || profile === "ci";
 const strict = releaseGrade || profile === "full" || profile === "pg";
-const TIME_LIMITS = { typecheck: 25, lint: 20, docs: 10, "tests (PGlite)": 90, "tests (Postgres 16)": 90, build: 40, "browser tests (e2e)": 30, "acceptance scenarios (uat)": 120 };
+const TIME_LIMITS = { typecheck: 25, lint: 20, docs: 10, "tests (PGlite)": 90, [PG_STEP]: 90, build: 40, "browser tests (e2e)": 30, "acceptance scenarios (uat)": 120 };
 
 // ---------------------------------------------------------------- check: is a report still true?
 if (profile === "check") {
@@ -206,7 +212,7 @@ function writeReport() {
   const blocked = steps.filter((s) => s.status === "blocked");
   for (const s of failed) reasons.push(`${s.name} failed${s.reason ? `: ${s.reason}` : ""}`);
   for (const s of blocked) reasons.push(`${s.name} is blocked: ${s.reason}`);
-  const mandatory = releaseGrade ? ["typecheck", "lint", "docs", "tests (PGlite)", "tests (Postgres 16)", "build", "browser tests (e2e)", "acceptance scenarios (uat)"] : [];
+  const mandatory = releaseGrade ? ["typecheck", "lint", "docs", "tests (PGlite)", PG_STEP, "build", "browser tests (e2e)", "acceptance scenarios (uat)"] : [];
   for (const m of mandatory) if (!steps.some((s) => s.name === m && s.status === "passed") && !steps.some((s) => s.name === m && (s.status === "failed" || s.status === "blocked"))) reasons.push(`${m} did not run`);
   let verdict = "PASS";
   const hardFail = failed.length > 0 || !sourceUnchanged || interrupted || (releaseGrade && source.dirty) || (blocked.length === 0 && mandatory.some((m) => !steps.some((s) => s.name === m)));
@@ -442,7 +448,7 @@ async function postgres() {
   let url = fromEnv ?? (want !== "docker" ? want : null);
   let how = fromEnv ? "TEST_DATABASE_URL" : want !== "docker" ? "--pg" : "";
   if (!url) {
-    if (!dockerAnswers()) return { url: null, how: "", blocked: "no TEST_DATABASE_URL, and Docker does not answer (start the daemon, or name a Postgres 16 server with TEST_DATABASE_URL)" };
+    if (!dockerAnswers()) return { url: null, how: "", blocked: `no TEST_DATABASE_URL, and Docker does not answer (start the daemon, or name a Postgres ${MAJOR} server with TEST_DATABASE_URL)` };
     const port = await freePort();
     const name = `mysenam-verify-${crypto.randomBytes(4).toString("hex")}`;
     const password = crypto.randomBytes(12).toString("hex");
@@ -450,7 +456,7 @@ async function postgres() {
     try {
       execFileSync(
         "docker",
-        ["run", "-d", "--rm", "--name", name, "--label", "mysenam.purpose=verify", "--label", `mysenam.expires=${expires}`, "-e", `POSTGRES_PASSWORD=${password}`, "-p", `127.0.0.1:${port}:5432`, "postgres:16-alpine", "-c", "max_connections=300", "-c", "fsync=off"],
+        ["run", "-d", "--rm", "--name", name, "--label", "mysenam.purpose=verify", "--label", `mysenam.expires=${expires}`, "-e", `POSTGRES_PASSWORD=${password}`, "-p", `127.0.0.1:${port}:5432`, `postgres:${MAJOR}-alpine`, "-c", "max_connections=300", "-c", "fsync=off"],
         { stdio: "ignore" },
       );
     } catch (err) {
@@ -458,7 +464,7 @@ async function postgres() {
     }
     cleanups.push(async () => execFileSync("docker", ["rm", "-f", name], { stdio: "ignore" }));
     url = `postgres://postgres:${password}@127.0.0.1:${port}/postgres`;
-    how = `throwaway container ${name} (postgres:16-alpine on 127.0.0.1:${port})`;
+    how = `throwaway container ${name} (postgres:${MAJOR}-alpine on 127.0.0.1:${port})`;
     const deadline = Date.now() + 90_000;
     for (;;) {
       try {
@@ -489,20 +495,55 @@ async function postgres() {
   return { url, how, version: info.version, commitsBefore: info.commits };
 }
 
+/** The major version of a Postgres client tool, or null where it does not run. */
+function toolMajor(command) {
+  try {
+    const out = execFileSync(command, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const m = out.match(/\(PostgreSQL\)\s+((\d+)(?:\.\d+)*)/);
+    return m ? { major: Number(m[2]), version: m[1] } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The pg_dump and pg_restore the backup tests run, of MAJOR or later: those named by MYSENAM_PG_DUMP and
+ * MYSENAM_PG_RESTORE, or on PATH, and where those are older, the version's own in /usr/lib/postgresql/MAJOR/bin.
+ */
+function clientTools() {
+  const named = { pgDump: process.env.MYSENAM_PG_DUMP || "pg_dump", pgRestore: process.env.MYSENAM_PG_RESTORE || "pg_restore" };
+  const dump = toolMajor(named.pgDump);
+  const restore = toolMajor(named.pgRestore);
+  if (dump && restore && dump.major >= MAJOR && restore.major >= MAJOR) return { env: {}, versions: { pgDump: dump.version, pgRestore: restore.version } };
+  const own = { pgDump: `/usr/lib/postgresql/${MAJOR}/bin/pg_dump`, pgRestore: `/usr/lib/postgresql/${MAJOR}/bin/pg_restore` };
+  const ownDump = toolMajor(own.pgDump);
+  const ownRestore = toolMajor(own.pgRestore);
+  if (ownDump && ownRestore && ownDump.major >= MAJOR && ownRestore.major >= MAJOR)
+    return { env: { MYSENAM_PG_DUMP: own.pgDump, MYSENAM_PG_RESTORE: own.pgRestore }, versions: { pgDump: ownDump.version, pgRestore: ownRestore.version } };
+  const had = `pg_dump ${dump ? dump.version : "not found"}, pg_restore ${restore ? restore.version : "not found"}`;
+  return { blocked: `the backup tests need pg_dump and pg_restore of PostgreSQL ${MAJOR} or later, and this machine has ${had}: install postgresql-client-${MAJOR}, or name them with MYSENAM_PG_DUMP and MYSENAM_PG_RESTORE` };
+}
+
 async function pgSuite(extra = []) {
   const pg = await postgres();
   postgresInfo = { how: pg.how || null, version: pg.version ?? null, isolated: Boolean(pg.url), exercised: false };
   if (!pg.url) {
     if (pg.failed) {
-      steps.push({ name: "tests (Postgres 16)", status: "failed", reason: pg.blocked });
-      console.log(`✖ tests (Postgres 16): ${pg.blocked}`);
+      steps.push({ name: PG_STEP, status: "failed", reason: pg.blocked });
+      console.log(`✖ ${PG_STEP}: ${pg.blocked}`);
       return false;
     }
-    note("tests (Postgres 16)", "blocked", pg.blocked);
+    note(PG_STEP, "blocked", pg.blocked);
     return false;
   }
-  console.log(`Postgres: ${pg.how}, server ${pg.version}`);
-  const ok = await testStep("tests (Postgres 16)", extra, { env: { TEST_DATABASE_URL: pg.url }, skips: "none" });
+  const tools = clientTools();
+  if (tools.blocked) {
+    note(PG_STEP, "blocked", tools.blocked);
+    return false;
+  }
+  postgresInfo.clientTools = tools.versions;
+  console.log(`Postgres: ${pg.how}, server ${pg.version}; pg_dump ${tools.versions.pgDump}, pg_restore ${tools.versions.pgRestore}`);
+  const ok = await testStep(PG_STEP, extra, { env: { TEST_DATABASE_URL: pg.url, ...tools.env }, skips: "none" });
   try {
     const after = await probe(pg.url);
     postgresInfo.transactionsCommitted = after.commits - pg.commitsBefore;
@@ -511,7 +552,7 @@ async function pgSuite(extra = []) {
     postgresInfo.note = `the server could not be asked afterwards: ${err instanceof Error ? err.message : err}`;
   }
   const step = steps[steps.length - 1];
-  if (step.name === "tests (Postgres 16)") step.postgres = postgresInfo;
+  if (step.name === PG_STEP) step.postgres = postgresInfo;
   if (ok && extra.length === 0 && !postgresInfo.exercised) {
     step.status = "failed";
     step.reason = `the suite passed but the server shows only ${postgresInfo.transactionsCommitted ?? "an unknown number of"} committed transactions: Postgres was not really exercised`;

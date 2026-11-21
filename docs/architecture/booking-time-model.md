@@ -529,5 +529,5 @@ or a single place in the code if the owner wants it otherwise:
 | The migration: a diary seeded on the old schema migrates to the same occupancy and is dropped; a mismatch stops it | `tests/interval-migration.test.ts` |
 | The board: starts and lengths, partly held cells, quotes, override | `tests/components/booking-board.test.tsx` |
 
-The suite runs on PGlite and on Postgres 16
+The suite runs on PGlite and on Postgres 19
 ([testing](../development/testing.md)); races only show on Postgres.

@@ -7,7 +7,8 @@
 [Unit]
 Description=MySenam booking site
 Wants=network-online.target postgresql.service
-After=network-online.target postgresql.service postgresql@16-main.service
+# After the database, on either version: 16 until a server runs upgrade-postgres.sh, 19 from then on (ADR 0088).
+After=network-online.target postgresql.service postgresql@16-main.service postgresql@19-main.service
 
 [Service]
 Type=simple

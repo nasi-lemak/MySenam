@@ -1046,6 +1046,32 @@ Between venues that each opt in, with no money between them
   counted as home.
 - **Not checked in a browser** scenario: the desk and its card are tested as components only.
 
+### PostgreSQL 19
+
+Releases are verified on PostgreSQL 19 from 21 November 2026
+([ADR 0088](../architecture/decisions/0088-postgresql-19-in-production.md)).
+
+- **The live server is on 16 until its owner moves it** with
+  `upgrade-postgres.sh` ([upgrading PostgreSQL](../../deploy/digitalocean/README.md#upgrading-postgresql));
+  a release verified on 19 is not verified on 16, so the move should follow
+  the first deploy of one closely.
+- **The upgrade script is rehearsed, not proven on a Droplet:** its database
+  steps were run by hand on the AI VM without systemd (every table the same on
+  19, the app connecting, backups on 19, a 16 backup restored into 19, 16 put
+  back); the script as a whole, with the app's service and the site's check,
+  has not run on a real server.
+- **19.0 is the first release of 19,** two days old when adopted; its fixes
+  come through unattended-upgrades from the PostgreSQL repository once a
+  server is on it.
+- **Going back loses what was written on 19:** 16 restarts with its data as at
+  the move, and a 19 backup does not restore into 16.
+- **Development and tests run PGlite, which is Postgres 18.6;** only the
+  Postgres suite checks 19.
+- **The app image's pg_dump and pg_restore were Debian's 15** before this
+  change, older than the 16 server staging gave them, so backups inside the
+  image would have been refused; the image now installs 19's and its build
+  fails unless `pg_dump` is 19. Staging has not been run end to end on 19.
+
 ### Rosters and supervision
 
 ([Who supervises a session](../features/venue-operations.md#who-supervises-a-session),

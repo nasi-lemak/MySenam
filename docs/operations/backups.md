@@ -665,7 +665,7 @@ work before you need them.
 
 **What is tested** (`tests/backup.test.ts`, `tests/offsite.test.ts`,
 `tests/backup-scripts.test.ts`, `tests/erasure-ledger.test.ts`,
-`tests/erasure-ledger-restore.test.ts`, on PGlite and on Postgres 16):
+`tests/erasure-ledger-restore.test.ts`, on PGlite and on Postgres 19, with pg_dump and pg_restore of 19):
 
 - A venue's settings, a customer's credit, a booking paid from it and a photo
   are backed up with the script; then the booking is cancelled and refunded,

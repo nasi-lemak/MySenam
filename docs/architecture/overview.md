@@ -10,7 +10,7 @@ instances. Decisions behind the larger choices are recorded in
   and API routes live in one application; there is no separate backend
   service.
 - [Tailwind CSS 4](https://tailwindcss.com/).
-- PostgreSQL 16 or later in production (`DATABASE_URL`), and
+- PostgreSQL 19 in production (`DATABASE_URL`; [ADR 0088](decisions/0088-postgresql-19-in-production.md)), and
   [PGlite](https://pglite.dev) — Postgres compiled to WebAssembly and run
   inside the app — for development and the tests, so neither needs a server.
   See [ADR 0001](decisions/0001-postgres-in-production-pglite-in-development.md).
