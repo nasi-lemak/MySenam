@@ -3216,6 +3216,8 @@ async function customerCancel(booking: Booking): Promise<CancelResult> {
       await refundBooking(booking.id, share);
       // Paid at the counter: the credit note is not the refund. The venue owes it back there, less the late share kept (ADR 0074).
       await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, share);
+      // A make-up place given up before the cutoff gives its make-up back (lib/class-makeups.ts); after it, the make-up is lost.
+      if (!late && booking.classId) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
       // Both routes that call this tell the customer; a stop before they do is found again (lib/notices-owed.ts, C17).
       await noticeOwed(booking.id, "booking_cancelled", true);
       return true;
@@ -3816,6 +3818,8 @@ async function adminCancelBookingOnce(
     const owed = (await plan.owe?.(booking.id)) ?? false;
     await refundBooking(booking.id, plan.share, plan.backAs, owed);
     await plan.settle?.(booking.id);
+    // Staff or the venue cancelling a make-up place: the make-up comes back (lib/class-makeups.ts). A test booking is none.
+    if (booking.classId && !opts.test) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
     await opts.within?.({ ...booking, status: "cancelled" });
     return true;
   })();
@@ -7182,6 +7186,7 @@ interface ClassRow {
   enrolled: number;
   who: ClassSession["who"];
   term_off_percent?: number | null;
+  makeup_days?: number | null;
   /** The venue's coach teaching it, where its instructor is one (lib/class-coaches.ts); their name is then the instructor's. */
   coach_id?: number | null;
   instructor_name?: string | null;
@@ -7223,6 +7228,7 @@ function toClass(r: ClassRow): ClassSession {
     enrolled: r.enrolled,
     who: r.who ?? "anyone",
     termOffPercent: r.term_off_percent ?? null,
+    makeupDays: r.makeup_days ?? null,
   };
 }
 
@@ -7547,8 +7553,15 @@ async function enrolPeopleOnce(input: {
   policyOverride?: PolicyOverrideRecord;
   /** The path the enrolment is made on, kept with it (createBookingSeries `madeOn`); online where not said. */
   madeOn?: SignOffChannel;
+  /**
+   * A make-up being used (lib/class-makeups.ts `takeMakeup`): one person's place, at no price, the make-up held under its row lock after
+   * the class's and marked used with the place, in this transaction; every other check here (capacity, eligibility) as for any enrolment.
+   */
+  makeup?: { id: number; byUserId: number | null };
 }): Promise<EnrolPeopleResult> {
   if (input.people.length === 0) return refuse("PLAYERS_RANGE", { max: 1 });
+  if (input.makeup && input.people.length !== 1) return refuse("PLAYERS_RANGE", { max: 1 });
+  const makeups = input.makeup ? await import("./class-makeups") : null;
   return withTransaction(async () => {
     await getDb().prepare("SELECT id FROM classes WHERE id = ? FOR UPDATE").get(input.classId);
     const session = await getClass(input.classId);
@@ -7556,6 +7569,11 @@ async function enrolPeopleOnce(input: {
     if (session.status === "cancelled") return refuse("CLASS_CANCELLED");
     if (minutesUntil(session.date, session.startMin, (await venueHours(session.venueId)).zone) <= 0)
       return refuse("CLASS_STARTED");
+    // The make-up, locked after the class (the order every use takes): unused, unexpired, and for this class's other session.
+    if (makeups && input.makeup) {
+      const why = await makeups.holdMakeupTx(input.makeup.id, session);
+      if (why) return why;
+    }
     // Every place asked for, or none: never some of a family and not the rest.
     if (session.enrolled + (await classOfferHolds(session.id, input.waitlistId)) + input.people.length > session.capacity)
       return refuse("CLASS_FULL");
@@ -7595,11 +7613,13 @@ async function enrolPeopleOnce(input: {
       // Its code and values ride along, so a refusal (a member's place, say) is said in the reader's language.
       if (!result.ok) throw new EnrolRefused({ ok: false, error: result.error, ...("code" in result && result.code ? { code: result.code } : {}), ...("vars" in result && result.vars ? { vars: result.vars } : {}) });
 
-      // Price the enrolment at the class rate, not the court's.
+      // Price the enrolment at the class rate, not the court's; a make-up place at nothing, and the make-up used by it.
+      const price = input.makeup ? 0 : session.price;
       await getDb()
         .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0 WHERE id = ?")
-        .run(session.price, result.bookings[0].id);
-      bookings.push({ ...result.bookings[0], totalPrice: session.price, feeAmount: 0 });
+        .run(price, result.bookings[0].id);
+      if (makeups && input.makeup) await makeups.markMakeupUsedTx(input.makeup.id, result.bookings[0].id, session.id, input.makeup.byUserId);
+      bookings.push({ ...result.bookings[0], totalPrice: price, feeAmount: 0 });
     }
     return { ok: true as const, bookings };
   }).catch((err: unknown) => {
@@ -7751,6 +7771,8 @@ export async function cancelClassSession(
       if (done.changes !== 1) continue;
       await releaseBooking(row.id);
       await refundBooking(row.id, 1, undefined, await oweCounter(row.id, cause));
+      // A make-up place in the session called off: its make-up comes back (lib/class-makeups.ts).
+      await (await import("./class-makeups")).restoreMakeupTx(row.id);
       cancelledIds.push(row.id);
       paymentBefore[row.id] = row.payment_status;
     }

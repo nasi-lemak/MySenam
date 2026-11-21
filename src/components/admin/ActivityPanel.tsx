@@ -199,6 +199,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "day.reopened": "p8c.act.dayReopened",
   "class.scheduled": "p8c.act.classScheduled",
   "class.changed": "p8c.act.classChanged",
+  "class.makeups": "mku.act",
   "class.cancelled": "p8c.act.classCancelled",
   "class.moved": "clsa.act.classMoved",
   "class.move_requested": "cls3.act.requested",

@@ -228,7 +228,7 @@ and are not counted below.
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
-| [Can't come to a class session](#cant-come-to-a-class-session): no move to another session of the class; nothing refunded or credited after the cutoff; the place not offered to the waiting list | 2 / 7 | Families and class customers | The owner decides on moving a place and on crediting a notified absence ([roadmap](roadmap.md)) |
+| [Can't come to a class session](#cant-come-to-a-class-session): no move of a paid place to another session of the class; nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Moving a paid place is [roadmap](roadmap.md) work with the owner's money terms |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
 | [Ladders: court time and teams](#ladders-court-time-and-teams): held time shows as unavailable; an agreement or a counter-proposal the other player accepts confirms a hold, an expired or unanswered one is no one's fault and frees the active allowance, only a manager's hold needs confirming (on the ladder screen only); a player's own repeated cancellations pause new holds for 24 hours; no simultaneous courts; lineups do not rate individuals | 5 / 2 | Clubs running ladders | Kept; [roadmap](roadmap.md) proposals |
@@ -1338,18 +1338,42 @@ an absence the customer tells of online, see
 ([Can't come to a class](../features/programmes.md#cant-come-to-a-class).)
 Accepted restrictions, each the safe minimum while the owner decides:
 
-- **No move to another session of the same class.** The class mover
+- **No move of a paid place to another session of the same class.** The class mover
   (`src/lib/class-moves.ts`) moves a whole session with everybody in it, and the
   link in its notice only cancels; nothing moves one person's enrolment between
   sessions, and building that is a second money path (a different date or price,
   a pass entry, a term's enrolment, the waiting list of the other session), not
   something to bolt on. So *Can't come* offers no move; a customer cancels before
   the cutoff and enrols again, as before. A roadmap row.
-- **After the cutoff, nothing is refunded or credited.** A notice moves no money:
-  no refund, no pass entry restored, no make-up credit. That is what the venue's
-  terms already say past the cutoff; a late cancellation where they allow one stays
-  the card's *Cancel*. Whether a venue may choose to credit a notified absence (a
-  pass entry back, a make-up place) is a decision for the owner, not taken in code.
+- **After the cutoff, nothing is refunded; a make-up only where the class offers
+  one.** A notice moves no money: no refund, no pass entry restored, no credit. The
+  owner decided on 21 November 2026 that a venue may credit a notified absence with
+  a **make-up**, opt-in per weekly class ([make-ups](../features/programmes.md#make-ups)):
+  one free place in another session of the same class within the class's days,
+  moving no money. A late cancellation where the venue's terms allow one stays the
+  card's *Cancel*.
+- **Make-ups: decided limits.** The owner left these to the team, which decided
+  them on 21 November 2026; they stand as decided:
+  - A make-up place cancelled by the venue, or by its customer before the cutoff,
+    gives the make-up back (with 7 days from the cancellation where its last day
+    has passed); a customer's cancellation after the cutoff loses it. Staff
+    cancelling a make-up place count as the venue, even where the customer asked
+    them to after the cutoff: the dashboard does not record whose reason it was.
+  - An unused make-up lapses when the missed place itself is cancelled and
+    refunded, so nobody is both refunded and given a place.
+  - Only a weekly class (a series) offers them, and only in its own sessions; a
+    class run as separate one-off sessions, or a make-up in another class of the
+    same level, is not offered.
+  - A co-guardian's notice before the cutoff (when whoever booked it could still
+    cancel for a refund) earns no make-up; only a notice past the cutoff does.
+  - Only managers turn make-ups on or off for a class.
+  - Choosing a session does not ask for the venue's waiver: a person who has not
+    agreed to its current version is refused (`WAIVER_NEEDED`) until they agree
+    to it, at the counter or with their next enrolment online.
+  - Front desk cannot give a make-up by hand, nor see a list of a venue's make-ups
+    outstanding; staff see them in each session's roster and register.
+  - No acceptance (UAT) scenario covers make-ups yet; they are tested by the lib and
+    screen tests named in the feature document.
 - **The place is not given back.** A notified absence keeps the place, so the
   waiting list is not offered it; the customer who wants it offered cancels.
 - **A co-guardian's notice is the customer's word too,** as every guardian's
@@ -1358,9 +1382,11 @@ Accepted restrictions, each the safe minimum while the owner decides:
   speaks for on that enrolment, and a customer's own notice no longer stands once
   staff mark over it.
 
-**For the owner:** whether a customer may move a class place to another session
-of the same class themself, and on what money terms; whether a venue may credit
-an absence told in advance.
+**For the owner:** whether a customer may move a paid class place to another
+session of the same class themself, and on what money terms (PLANNED on the
+[roadmap](roadmap.md)). Decided (21 November 2026): a make-up place cancelled by
+the venue, or by the customer before the cutoff, gives the make-up back
+([make-ups](../features/programmes.md#make-ups)).
 
 ### A family's sessions
 

@@ -7,6 +7,7 @@ import {
 } from "@/lib/store";
 import { logAction, logClassCancelled } from "@/lib/activity";
 import { changeClass, classChangeDetail } from "@/lib/class-changes";
+import { makeupsOfSession } from "@/lib/class-makeups";
 import { refusal } from "@/lib/api";
 
 import { cancelClassAndTell, tickOutbox } from "@/lib/notify";
@@ -31,14 +32,16 @@ async function resolve(req: NextRequest, params: Promise<{ id: string }>) {
   return { admin, session };
 }
 
-/** The roster for a class. */
+/** The roster for a class, with its make-up places: by booking id, the date of the session each makes up for (lib/class-makeups.ts). */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { error, session } = await resolve(req, params);
   if (error) return error;
+  const { places } = await makeupsOfSession(session.id);
   return NextResponse.json({
     session,
     roster: await getClassRoster(session.id),
     waitlist: await listClassWaitlist(session.id),
+    makeups: Object.fromEntries([...places].map(([bookingId, of]) => [bookingId, of.date])),
   });
 }
 

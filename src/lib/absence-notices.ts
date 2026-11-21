@@ -5,6 +5,7 @@ import { guardianshipOf, bookingPlaces } from "./participants";
 import { accountHasBooking, courtZone, getBookingById } from "./store";
 import { slotStartsAt } from "./time";
 import type { Booking, Refusal } from "./types";
+import { makeupOnBooking, type Makeup } from "./class-makeups";
 
 /**
  * "Can't come" for a class place (docs/features/programmes.md#cant-come-to-a-class): what a customer, or a child's guardian, does
@@ -22,6 +23,9 @@ import type { Booking, Refusal } from "./types";
  *   `live`) cannot cancel somebody else's booking, so for them can't come is always the notice, until the session starts, for their
  *   own children's places on it only.
  * - Taken back (`withdrawNotice`) until the session starts, while nobody at the venue has marked over it.
+ * - **A make-up** (lib/class-makeups.ts): a notice given after the cutoff and before the start, on a class that offers make-ups, earns
+ *   one place in another session of the same class, at no price, until the missed date plus the class's days. Taking the notice back
+ *   withdraws it while unused, and is refused once it is used (`ABS_MAKEUP_USED`). A co-guardian's notice before the cutoff earns none.
  *
  * A notice records what the customer said, never verified, and changes nothing else: no money, pass entry, membership benefit, strike
  * or waiting list.
@@ -41,6 +45,8 @@ export interface CantCome {
   /** This actor may cancel the booking (it is theirs); a co-guardian may not. */
   booker: boolean;
   cutoffHours: number;
+  /** The make-up this notice earned, where the class offers them: until when, and whether it is used or expired. */
+  makeup: Makeup | null;
 }
 
 interface Standing {
@@ -68,16 +74,17 @@ async function standing(booking: Booking, actor: AbsenceActor): Promise<Standing
 
 const ref = (b: Booking): SessionRef => ({ kind: "class", id: b.classId as number });
 
-async function stageOf(s: Standing, now: Date): Promise<{ stage: CantComeStage; cutoffHours: number }> {
+async function stageOf(s: Standing, now: Date): Promise<{ stage: CantComeStage; cutoffHours: number; pastCutoff: boolean }> {
   const b = s.booking;
   const cutoffHours = (await bookingCancelTerms(b.id))?.cutoffHours ?? 0;
-  if (b.status !== "confirmed") return { stage: "closed", cutoffHours };
+  if (b.status !== "confirmed") return { stage: "closed", cutoffHours, pastCutoff: true };
   const start = slotStartsAt(b.date, b.startMin / 60, await courtZone(b.courtId)).getTime();
   const hours = (start - now.getTime()) / 3_600_000;
-  if (hours <= 0) return { stage: "closed", cutoffHours };
+  if (hours <= 0) return { stage: "closed", cutoffHours, pastCutoff: true };
   // The same test as cancelling (lib/time.ts isWithinCancelWindow): at or beyond the cutoff, it is still free to cancel.
-  if (s.booker && hours >= cutoffHours) return { stage: "cancel", cutoffHours };
-  return { stage: "notice", cutoffHours };
+  const pastCutoff = hours < cutoffHours;
+  if (s.booker && !pastCutoff) return { stage: "cancel", cutoffHours, pastCutoff };
+  return { stage: "notice", cutoffHours, pastCutoff };
 }
 
 async function find(bookingId: number, actor: AbsenceActor): Promise<Standing | Refusal> {
@@ -95,17 +102,26 @@ export async function cantComeFor(bookingId: number, actor: AbsenceActor, now = 
   if ("ok" in s) return s;
   const { stage, cutoffHours } = await stageOf(s, now);
   const given = await absenceNoticesOf(ref(s.booking), s.keys);
-  return { ok: true, bookingId, stage, noticeGiven: s.keys.length > 0 && s.keys.every((k) => given.includes(k)), booker: s.booker, cutoffHours };
+  return {
+    ok: true,
+    bookingId,
+    stage,
+    noticeGiven: s.keys.length > 0 && s.keys.every((k) => given.includes(k)),
+    booker: s.booker,
+    cutoffHours,
+    makeup: await makeupOnBooking(bookingId, s.keys, now),
+  };
 }
 
 /** Give the notice: after the cutoff (or as a guardian who did not book it), before the session starts. */
 export async function giveNotice(bookingId: number, actor: AbsenceActor, now = new Date()): Promise<({ ok: true } & CantCome) | Refusal> {
   const s = await find(bookingId, actor);
   if ("ok" in s) return s;
-  const { stage } = await stageOf(s, now);
+  const { stage, pastCutoff } = await stageOf(s, now);
   if (stage === "closed") return refuse("ABS_STARTED");
   if (stage === "cancel") return refuse("ABS_CANCEL_INSTEAD");
-  const done = await recordAbsenceNotice(ref(s.booking), s.keys, { userId: actor.kind === "account" ? actor.userId : null, name: actor.name }, now);
+  // Past the cutoff, before the start: a make-up where the class offers one (lib/class-makeups.ts).
+  const done = await recordAbsenceNotice(ref(s.booking), s.keys, { userId: actor.kind === "account" ? actor.userId : null, name: actor.name }, now, pastCutoff);
   if (!done.ok) return done;
   return cantComeFor(bookingId, actor, now);
 }
@@ -116,7 +132,7 @@ export async function withdrawNotice(bookingId: number, actor: AbsenceActor, now
   if ("ok" in s) return s;
   const { stage } = await stageOf(s, now);
   if (stage === "closed") return refuse("ABS_STARTED");
-  const done = await withdrawAbsenceNotice(ref(s.booking), s.keys);
+  const done = await withdrawAbsenceNotice(ref(s.booking), s.keys, now);
   if (!done.ok) return done;
   return cantComeFor(bookingId, actor, now);
 }

@@ -138,6 +138,7 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "DELETE /api/admin/classes/[id]": "manager",
   "GET /api/admin/classes/[id]": "desk",
   "PATCH /api/admin/classes/[id]": "manager",
+  "POST /api/admin/classes/[id]/makeups": "manager",
   "POST /api/admin/classes/[id]/move": "desk",
   "GET /api/admin/coach-payouts": "manager",
   "DELETE /api/admin/coaches": "manager",

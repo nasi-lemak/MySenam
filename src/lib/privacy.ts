@@ -258,6 +258,14 @@ const RULES: Rule[] = [
     where: "session_date < ?",
   },
   {
+    // Make-ups earned by an absence told in advance (lib/class-makeups.ts): kept as long as the register they came from, after their last day.
+    what: said("clsb.ret.attendance"),
+    days: RETENTION.attendanceDays,
+    action: "deleted",
+    table: "class_makeups",
+    where: "expires_on < ?",
+  },
+  {
     // A lesson the venue moved (lib/lesson-venue-moves.ts): where it was and is, the price difference and the member of staff who moved it.
     what: said("clsb.ret.lessonMoves"),
     days: RETENTION.attendanceDays,
@@ -617,6 +625,8 @@ export interface CustomerExport {
   placeWithdrawals: unknown[];
   /** Benefits redeemed for one place of its bookings: a concession or a member's price, and what each took off (lib/entitlements.ts). */
   placeBenefits: unknown[];
+  /** Make-ups an absence told in advance earned on its places and its children's: the class, the session missed, until when, whether used (lib/class-makeups.ts). */
+  makeups: unknown[];
   /** Why this file is not quite everything, in the person's own terms. */
   heldAtACounter: string;
 }
@@ -870,6 +880,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
       };
     })()),
     attendance: await (await import("./attendance")).attendanceExport(userId),
+    makeups: await (await import("./class-makeups")).makeupsForAccount(userId, new Date(), true),
     placeWithdrawals: await all(
       `SELECT b.code AS booking, v.name AS venue, b.date, w.takes_part_as, w.name, w.places, w.price, w.paid, w.refunded, w.kept, w.late,
               w.units_returned, w.by_kind AS withdrawn_by, w.reason, w.created_at
@@ -1242,6 +1253,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await (await import("./ratings")).forgetRatingsOfUser(userId);
     // What was marked about their own places at classes and lessons: kept as counts, naming nobody (lib/attendance.ts).
     await (await import("./attendance")).forgetAttendanceOfUser(userId);
+    // Make-ups earned on their places, or used by them: kept with the booking's place, no longer naming the account (lib/class-makeups.ts).
+    await (await import("./class-makeups")).forgetMakeupsOfUser(userId);
     // Their applications to be approved for an activity: answers, documents and any slot held. A sign-off already given stays the venue's record.
     await (await import("./approvals")).eraseApprovals(userId);
     // Their relationships to participants go; one nobody else acts for goes too, a sign-off or induction in force taken back first.

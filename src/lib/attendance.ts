@@ -164,6 +164,10 @@ export interface RegisterLine {
   changes: number;
   /** An `excused` given online by the customer or a guardian before the session (lib/absence-notices.ts): their word, not checked. */
   toldByCustomer: boolean;
+  /** A make-up place (lib/class-makeups.ts): the date of the session it makes up for. */
+  makeupFor: string | null;
+  /** A make-up the notice on this place earned: its last day, and the date of the session it was used in. */
+  makeupEarned: { until: string; usedOn: string | null; status: "available" | "used" | "expired" } | null;
 }
 
 export interface RegisterChange {
@@ -290,6 +294,8 @@ export async function registerFor(viewer: Viewer, ref: SessionRef, now = new Dat
   const people = await expectedPeople(ref);
   const marks = await marksOf(ref);
   const byKey = new Map(marks.map((m) => [m.person_key, m]));
+  // Make-up places in this class session, and make-ups earned on it (lib/class-makeups.ts).
+  const makeups = ref.kind === "class" ? await (await import("./class-makeups")).makeupsOfSession(ref.id, now) : null;
   const lines: RegisterLine[] = [];
   const shown = new Set<string>();
   for (const p of people) {
@@ -297,7 +303,10 @@ export async function registerFor(viewer: Viewer, ref: SessionRef, now = new Dat
     // A place since cancelled stays only where somebody was already marked at it.
     if (p.cancelled && !m) continue;
     shown.add(p.key);
-    lines.push(lineOf(p.key, p.name, false, p.bookedFor, p, m, staff));
+    const line = lineOf(p.key, p.name, false, p.bookedFor, p, m, staff);
+    line.makeupFor = makeups?.places.get(p.bookingId)?.date ?? null;
+    line.makeupEarned = makeups?.earned.get(p.key) ?? null;
+    lines.push(line);
   }
   for (const m of marks) {
     if (shown.has(m.person_key)) continue;
@@ -343,6 +352,8 @@ function lineOf(key: string, name: string, walkIn: boolean, bookedFor: boolean, 
     markedAt: m ? iso(m.marked_at) : null,
     changes: m?.changes ?? 0,
     toldByCustomer: m?.marked_by_kind === "customer",
+    makeupFor: null,
+    makeupEarned: null,
   };
 }
 
@@ -424,8 +435,8 @@ export async function markAttendance(
       return;
     }
     const existing = (await db
-      .prepare("SELECT id, mark, note, anonymised_at FROM attendance_marks WHERE kind = ? AND session_id = ? AND person_key = ? FOR UPDATE")
-      .get(ref.kind, ref.id, key)) as { id: number; mark: Mark; note: string | null; anonymised_at: unknown } | undefined;
+      .prepare("SELECT id, mark, note, anonymised_at, marked_by_kind FROM attendance_marks WHERE kind = ? AND session_id = ? AND person_key = ? FOR UPDATE")
+      .get(ref.kind, ref.id, key)) as { id: number; mark: Mark; note: string | null; anonymised_at: unknown; marked_by_kind: string } | undefined;
     if (existing) {
       if (existing.anonymised_at) {
         outcome = refuse("ATTENDANCE_PERSON");
@@ -444,6 +455,10 @@ export async function markAttendance(
       await db
         .prepare("INSERT INTO attendance_changes (mark_id, was_mark, now_mark, was_note, now_note, reason, late, by_name, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz)")
         .run(existing.id, existing.mark, mark, existing.note, note, may.late ? reason : null, may.late, by.name, now.toISOString());
+      // The venue marked over a customer's notice with anything but excused (they came, or the absence stands unexcused): a make-up
+      // it earned, while unused, is withdrawn (lib/class-makeups.ts). One already used stays as it is.
+      if (ref.kind === "class" && existing.marked_by_kind === "customer" && mark !== "excused")
+        await (await import("./class-makeups")).withdrawMakeupsTx(ref.id, [key], "marked_over", now);
       outcome = { late: may.late, was: existing.mark };
       return;
     }
@@ -561,7 +576,9 @@ export async function recordAbsenceNotice(
   ref: SessionRef,
   keys: string[],
   by: { userId: number | null; name: string },
-  now = new Date()
+  now = new Date(),
+  /** Given after the cutoff, before the start (lib/absence-notices.ts): each new notice earns a make-up where the class offers one. */
+  earnMakeup = false
 ): Promise<{ ok: true; info: SessionInfo; added: number } | Refusal> {
   const info = await sessionInfo(ref);
   if (!info) return refuse("ATTENDANCE_NOT_FOUND");
@@ -590,13 +607,23 @@ export async function recordAbsenceNotice(
         outcome = refuse("ABS_MARKED");
         return;
       }
-      await db
+      const made = (await db
         .prepare(
           `INSERT INTO attendance_marks (kind, session_id, venue_id, session_date, person_key, booking_id, participant_id, user_id, mark, note,
                                          marked_by_kind, marked_by_user_id, marked_by_name, marked_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'excused', NULL, 'customer', ?, ?, ?::timestamptz, ?::timestamptz)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'excused', NULL, 'customer', ?, ?, ?::timestamptz, ?::timestamptz) RETURNING id`
         )
-        .run(ref.kind, ref.id, info.venueId, info.date, key, person.bookingId, person.participantId, person.userId, by.userId, by.name.slice(0, 120) || "Customer", now.toISOString(), now.toISOString());
+        .get(ref.kind, ref.id, info.venueId, info.date, key, person.bookingId, person.participantId, person.userId, by.userId, by.name.slice(0, 120) || "Customer", now.toISOString(), now.toISOString())) as {
+        id: number;
+      };
+      // One make-up for this notice, where the class offers them (lib/class-makeups.ts): with the mark, or neither.
+      if (earnMakeup && ref.kind === "class")
+        await (await import("./class-makeups")).earnMakeupTx(
+          { id: info.id, venueId: info.venueId, date: info.date },
+          { key, bookingId: person.bookingId, participantId: person.participantId, userId: person.userId },
+          made.id,
+          now
+        );
       added++;
     }
     outcome = { added };
@@ -605,27 +632,39 @@ export async function recordAbsenceNotice(
   return "ok" in done ? done : { ok: true, info, added: done.added };
 }
 
-/** Take back a customer's own notice for these places, while it is still theirs (nobody at the venue has marked over it since). */
-export async function withdrawAbsenceNotice(ref: SessionRef, keys: string[]): Promise<{ ok: true; removed: number } | Refusal> {
+/**
+ * Take back a customer's own notice for these places, while it is still theirs (nobody at the venue has marked over it since). A make-up
+ * the notice earned is withdrawn with it while unused; once used, the notice stays (`ABS_MAKEUP_USED`, lib/class-makeups.ts).
+ */
+export async function withdrawAbsenceNotice(ref: SessionRef, keys: string[], now = new Date()): Promise<{ ok: true; removed: number } | Refusal> {
   const info = await sessionInfo(ref);
   if (!info) return refuse("ATTENDANCE_NOT_FOUND");
   if (keys.length === 0) return refuse("ABS_NOT_GIVEN");
+  const makeups = ref.kind === "class" ? await import("./class-makeups") : null;
   let removed = 0;
   let closed = false;
-  await withTransaction(async () => {
-    const { locked } = await holdSession(info);
-    if (locked) {
-      closed = true;
-      return;
-    }
-    const gone = await getDb()
-      .prepare(
-        `DELETE FROM attendance_marks WHERE kind = ? AND session_id = ? AND marked_by_kind = 'customer' AND person_key IN (${keys.map(() => "?").join(",")})
-            AND NOT EXISTS (SELECT 1 FROM attendance_changes c WHERE c.mark_id = attendance_marks.id)`
-      )
-      .run(ref.kind, ref.id, ...keys);
-    removed = gone.changes;
-  });
+  try {
+    await withTransaction(async () => {
+      removed = 0;
+      const { locked } = await holdSession(info);
+      if (locked) {
+        closed = true;
+        return;
+      }
+      const gone = (await getDb()
+        .prepare(
+          `DELETE FROM attendance_marks WHERE kind = ? AND session_id = ? AND marked_by_kind = 'customer' AND person_key IN (${keys.map(() => "?").join(",")})
+              AND NOT EXISTS (SELECT 1 FROM attendance_changes c WHERE c.mark_id = attendance_marks.id) RETURNING person_key`
+        )
+        .all(ref.kind, ref.id, ...keys)) as { person_key: string }[];
+      removed = gone.length;
+      // Thrown where a make-up of one of them is used: the delete above is undone with it.
+      if (makeups) await makeups.withdrawMakeupsTx(ref.id, gone.map((g) => g.person_key), "taken_back", now);
+    });
+  } catch (err) {
+    if (makeups && err instanceof makeups.MakeupInUse) return refuse("ABS_MAKEUP_USED");
+    throw err;
+  }
   if (closed) return refuse("ATTENDANCE_CLOSED");
   return removed > 0 ? { ok: true, removed } : refuse("ABS_NOT_GIVEN");
 }

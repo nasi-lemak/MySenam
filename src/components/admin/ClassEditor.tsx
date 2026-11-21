@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import type { ClassSession } from "@/lib/types";
 import { currencySymbol } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { ManagerOnly } from "./StaffMay";
+import { ClassMakeupSetting } from "./ClassMakeupSetting";
 
 /**
  * Change a class that has not started (PATCH /api/admin/classes/:id;
@@ -129,6 +131,10 @@ export function ClassEditor({
             <span>{t("p8c.cls.series")}</span>
           </label>
         )}
+        {/* Make-ups for an absence told in advance, for the whole weekly class: a manager's (lib/class-makeups.ts). */}
+        <ManagerOnly may="classMakeups">
+          <ClassMakeupSetting session={session} />
+        </ManagerOnly>
         {error && <p className="text-sm font-medium text-red-700">{error}</p>}
         <div className="flex gap-2 pt-1">
           <button type="submit" disabled={busy} className="flex-1 rounded-lg bg-brand-600 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">

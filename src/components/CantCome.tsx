@@ -5,13 +5,15 @@ import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import type { CantCome as CantComeState } from "@/lib/absence-notices";
+import { MakeupChooser } from "@/components/MakeupChooser";
 
 /**
  * "Can't come" on a class place (lib/absence-notices.ts; docs/features/programmes.md#cant-come-to-a-class). Before the venue's
  * free-cancellation time, for whoever booked it, it is the page's own cancel (`onCancel`, with its usual refund and its own
  * confirmation); after it, or for a guardian who did not book it, it tells the venue: the person is marked excused in the
  * register as the customer's word, the place is kept and nothing is refunded, which it says before anything is done. A notice
- * can be taken back until the session starts. By the account (`bookingId`) or by code and number (My Booking).
+ * can be taken back until the session starts. By the account (`bookingId`) or by code and number (My Booking). A notice that earned
+ * a make-up (lib/class-makeups.ts) says until when, and offers a session to use it in, after the session too (components/MakeupChooser.tsx).
  */
 export function CantCome({
   source,
@@ -69,16 +71,34 @@ export function CantCome({
     }
   }
 
-  if (!state || state.stage === "closed" || (state.stage === "cancel" && !onCancel)) return null;
+  if (!state) return null;
+  const makeup = state.makeup ? (
+    <MakeupChooser key={`${state.makeup.id}:${state.makeup.status}`} makeup={state.makeup} source={byCode ? source : { account: true }} who={name} onDone={(message) => {
+      onDone?.(message);
+      void load();
+    }} />
+  ) : null;
+  // Begun or over: only a make-up the notice earned is left to show.
+  if (state.stage === "closed")
+    return makeup ? (
+      <div className="mt-3" data-testid="cant-come-makeup">
+        {makeup}
+      </div>
+    ) : null;
+  if (state.stage === "cancel" && !onCancel) return null;
   const button = "mt-2 w-full rounded-lg border border-amber-400 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50";
   return (
     <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-slate-700" data-testid="cant-come">
       {state.noticeGiven ? (
         <>
           <p className="font-medium text-amber-900">{t("abs.given", { who: name })}</p>
-          <button type="button" disabled={busy} onClick={() => void send(true)} className="mt-1 text-xs font-medium text-brand-700 underline disabled:opacity-50">
-            {t("abs.undo")}
-          </button>
+          {/* Once its make-up is used, the notice is not taken back (ABS_MAKEUP_USED). */}
+          {state.makeup?.status !== "used" && (
+            <button type="button" disabled={busy} onClick={() => void send(true)} className="mt-1 text-xs font-medium text-brand-700 underline disabled:opacity-50">
+              {t("abs.undo")}
+            </button>
+          )}
+          {makeup}
         </>
       ) : state.stage === "cancel" ? (
         <>
