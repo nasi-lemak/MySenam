@@ -29,7 +29,8 @@ export type RegisterKey =
   | "markedBy"
   | "failed"
   | "cancelled"
-  | "close";
+  | "close"
+  | "toldByCustomer";
 
 export const REGISTER_MARKS: Mark[] = ["present", "late", "absent", "excused"];
 
@@ -184,6 +185,12 @@ export function RegisterPanel({
                   placeholder={say("note")}
                   className="mt-2 block w-full rounded-md border border-slate-200 px-2 py-1 text-xs disabled:bg-slate-50"
                 />
+              )}
+              {/* An absence the customer or a guardian told of online, as their word (lib/absence-notices.ts): never a mark the venue checked. */}
+              {l.toldByCustomer && (
+                <p className="mt-1 text-[11px] font-medium text-slate-700" data-testid="told-by-customer">
+                  {say("toldByCustomer")}
+                </p>
               )}
               {l.markedBy && <p className="mt-1 text-[11px] text-slate-500">{say("markedBy", { by: l.markedBy })}</p>}
             </li>

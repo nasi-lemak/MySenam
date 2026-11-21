@@ -1,0 +1,122 @@
+import { absenceNoticesOf, recordAbsenceNotice, withdrawAbsenceNotice, type SessionRef } from "./attendance";
+import { bookingCancelTerms } from "./cancel-policy";
+import { refuse } from "./entitlements";
+import { guardianshipOf, bookingPlaces } from "./participants";
+import { accountHasBooking, courtZone, getBookingById } from "./store";
+import { slotStartsAt } from "./time";
+import type { Booking, Refusal } from "./types";
+
+/**
+ * "Can't come" for a class place (docs/features/programmes.md#cant-come-to-a-class): what a customer, or a child's guardian, does
+ * when somebody is ill on the day.
+ *
+ * - **Before the venue's free-cancellation cutoff**, for whoever may cancel the booking (its customer: the account that made it, or
+ *   by its code and number), can't come *is* cancelling: the existing cancellation (lib/store.ts `customerCancel`), with its refund
+ *   rules exactly as they are. Nothing here moves money; this module only says so (`stage: "cancel"`) and refuses a notice then
+ *   (`ABS_CANCEL_INSTEAD`), so nobody gives up a refund they are owed by tapping the wrong button.
+ * - **After the cutoff, until the session starts**, it is an absence notice: each place on the booking (a class enrolment is one
+ *   person's place) is marked `excused` in the register as the customer's word (lib/attendance.ts `recordAbsenceNotice`), the place
+ *   is kept and nothing is refunded. A late cancellation, where the venue's terms allow one (a share kept, or giving the place back),
+ *   stays the existing Cancel button's, unchanged.
+ * - **A guardian who did not book it** (a live relationship to the child on the place: lib/participants.ts `guardianshipOf` with
+ *   `live`) cannot cancel somebody else's booking, so for them can't come is always the notice, until the session starts, for their
+ *   own children's places on it only.
+ * - Taken back (`withdrawNotice`) until the session starts, while nobody at the venue has marked over it.
+ *
+ * A notice records what the customer said, never verified, and changes nothing else: no money, pass entry, membership benefit, strike
+ * or waiting list.
+ */
+
+export type CantComeStage = "cancel" | "notice" | "closed";
+
+/** Who asks: a signed-in account, or the booking's customer by its code and number (My Booking). */
+export type AbsenceActor = { kind: "account"; userId: number; name: string } | { kind: "guest"; name: string };
+
+export interface CantCome {
+  bookingId: number;
+  /** `cancel`: before the cutoff, cancelling is the way (with the usual refund); `notice`: tell the venue; `closed`: begun, over or cancelled. */
+  stage: CantComeStage;
+  /** The notice stands for every place this actor speaks for. */
+  noticeGiven: boolean;
+  /** This actor may cancel the booking (it is theirs); a co-guardian may not. */
+  booker: boolean;
+  cutoffHours: number;
+}
+
+interface Standing {
+  booking: Booking;
+  booker: boolean;
+  /** The register keys of the places this actor speaks for. */
+  keys: string[];
+}
+
+/** Whose places on the booking this actor may give notice for, or null: not theirs to see. */
+async function standing(booking: Booking, actor: AbsenceActor): Promise<Standing | null> {
+  const places = await bookingPlaces(booking.id);
+  const keyOf = (p: (typeof places)[number]) => (p.customer ? `c:${booking.id}` : p.participantId !== null ? `p:${booking.id}:${p.participantId}` : null);
+  const all = places.map(keyOf).filter((k): k is string => k !== null);
+  if (actor.kind === "guest") return { booking, booker: true, keys: all };
+  if (await accountHasBooking(actor.userId, booking.id)) return { booking, booker: true, keys: all };
+  // A guardian of a child on it, by a live relationship only: their children's places, never anybody else's on the booking.
+  const keys: string[] = [];
+  for (const p of places) {
+    if (p.customer || p.participantId === null) continue;
+    if (await guardianshipOf(actor.userId, p.participantId, { live: true })) keys.push(`p:${booking.id}:${p.participantId}`);
+  }
+  return keys.length > 0 ? { booking, booker: false, keys } : null;
+}
+
+const ref = (b: Booking): SessionRef => ({ kind: "class", id: b.classId as number });
+
+async function stageOf(s: Standing, now: Date): Promise<{ stage: CantComeStage; cutoffHours: number }> {
+  const b = s.booking;
+  const cutoffHours = (await bookingCancelTerms(b.id))?.cutoffHours ?? 0;
+  if (b.status !== "confirmed") return { stage: "closed", cutoffHours };
+  const start = slotStartsAt(b.date, b.startMin / 60, await courtZone(b.courtId)).getTime();
+  const hours = (start - now.getTime()) / 3_600_000;
+  if (hours <= 0) return { stage: "closed", cutoffHours };
+  // The same test as cancelling (lib/time.ts isWithinCancelWindow): at or beyond the cutoff, it is still free to cancel.
+  if (s.booker && hours >= cutoffHours) return { stage: "cancel", cutoffHours };
+  return { stage: "notice", cutoffHours };
+}
+
+async function find(bookingId: number, actor: AbsenceActor): Promise<Standing | Refusal> {
+  const booking = await getBookingById(bookingId);
+  if (!booking) return refuse("BOOKING_NOT_FOUND");
+  const s = await standing(booking, actor);
+  if (!s) return refuse("BOOKING_NOT_FOUND");
+  if (booking.classId === null) return refuse("ABS_NOT_CLASS");
+  return s;
+}
+
+/** Where can't come stands for this booking and this actor. */
+export async function cantComeFor(bookingId: number, actor: AbsenceActor, now = new Date()): Promise<({ ok: true } & CantCome) | Refusal> {
+  const s = await find(bookingId, actor);
+  if ("ok" in s) return s;
+  const { stage, cutoffHours } = await stageOf(s, now);
+  const given = await absenceNoticesOf(ref(s.booking), s.keys);
+  return { ok: true, bookingId, stage, noticeGiven: s.keys.length > 0 && s.keys.every((k) => given.includes(k)), booker: s.booker, cutoffHours };
+}
+
+/** Give the notice: after the cutoff (or as a guardian who did not book it), before the session starts. */
+export async function giveNotice(bookingId: number, actor: AbsenceActor, now = new Date()): Promise<({ ok: true } & CantCome) | Refusal> {
+  const s = await find(bookingId, actor);
+  if ("ok" in s) return s;
+  const { stage } = await stageOf(s, now);
+  if (stage === "closed") return refuse("ABS_STARTED");
+  if (stage === "cancel") return refuse("ABS_CANCEL_INSTEAD");
+  const done = await recordAbsenceNotice(ref(s.booking), s.keys, { userId: actor.kind === "account" ? actor.userId : null, name: actor.name }, now);
+  if (!done.ok) return done;
+  return cantComeFor(bookingId, actor, now);
+}
+
+/** Take the notice back (they can come after all), before the session starts. */
+export async function withdrawNotice(bookingId: number, actor: AbsenceActor, now = new Date()): Promise<({ ok: true } & CantCome) | Refusal> {
+  const s = await find(bookingId, actor);
+  if ("ok" in s) return s;
+  const { stage } = await stageOf(s, now);
+  if (stage === "closed") return refuse("ABS_STARTED");
+  const done = await withdrawAbsenceNotice(ref(s.booking), s.keys);
+  if (!done.ok) return done;
+  return cantComeFor(bookingId, actor, now);
+}

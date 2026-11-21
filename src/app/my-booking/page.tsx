@@ -12,6 +12,7 @@ import { YourUsual } from "@/components/YourUsual";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
 import { WithdrawPeople } from "@/components/WithdrawPeople";
+import { CantCome } from "@/components/CantCome";
 import { MovedLesson } from "@/components/MovedLesson";
 import type { MovedLessonOffer } from "@/lib/lesson-venue-moves";
 import { useT } from "@/components/Language";
@@ -735,6 +736,10 @@ export default function MyBookingPage() {
                     {t("resched.button")}
                   </button>
                 ))}
+              {/* A class place: can't come is the cancel before the cutoff, a notice to the venue after it (components/CantCome.tsx). */}
+              {b.classId !== null && b.status === "confirmed" && (
+                <CantCome key={`${code}:${b.status}`} source={{ code, phone }} who={b.participantName ?? null} onCancel={cancel} onDone={(message) => setChanged(message)} />
+              )}
               {/* Several people on it: one can be taken off, the others staying booked (lib/place-withdrawals.ts). */}
               {b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
                 <WithdrawPeople

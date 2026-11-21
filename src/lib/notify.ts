@@ -1180,8 +1180,9 @@ export async function notifyReminders(now = new Date()): Promise<number> {
   const to = new Date(now.getTime() + 48 * 3_600_000).toISOString().slice(0, 10);
   const rows = (await getDb()
     .prepare(
-      `SELECT b.*, v.whatsapp_reminders, v.time_zone AS venue_time_zone, v.lat AS venue_lat, v.lng AS venue_lng FROM bookings b
+      `SELECT b.*, v.whatsapp_reminders, v.time_zone AS venue_time_zone, v.lat AS venue_lat, v.lng AS venue_lng, cl.name AS class_name FROM bookings b
          JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
+         LEFT JOIN classes cl ON cl.id = b.class_id
         WHERE b.status = 'confirmed' AND b.demo = 0 AND b.date >= ? AND b.date <= ?
           -- One per booking at one time: a booking moved to another day or hour is reminded again for its new time.
           AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.dedupe_key = 'reminder:' || b.code || ':' || b.date || ':' || b.start_min)
@@ -1193,6 +1194,7 @@ export async function notifyReminders(now = new Date()): Promise<number> {
     venue_time_zone: string | null;
     venue_lat: number | null;
     venue_lng: number | null;
+    class_name: string | null;
   })[];
   let written = 0;
   for (const r of rows) {
@@ -1207,6 +1209,11 @@ export async function notifyReminders(now = new Date()): Promise<number> {
     if (!venue || !hasBeenLive(venue)) continue;
     const locale = r.locale && isLocale(r.locale as string) ? (r.locale as Locale) : "en";
     const booking = { phone: r.phone as string, email: r.email as string | null };
+    // A lane given on arrival is not named before it is given (lib/lanes.ts): a reminder comes before check-in.
+    const room = (l: Locale) => (r.lane_on_arrival === true ? laneWords(l) : court.name);
+    // A class place names its class, and its room: "Junior tennis (Studio 2)", as its confirmation's calendar entry does.
+    const what = (l: Locale) => (r.class_name ? `${r.class_name} (${room(l)})` : room(l));
+    const at = { date: r.date as string, startHour: hoursOf(r.start_min as number), endHour: hoursOf(r.end_min as number) };
     const message = await deliver(
       booking,
       {
@@ -1220,12 +1227,55 @@ export async function notifyReminders(now = new Date()): Promise<number> {
         vars: {
           name: firstName(r.name as string),
           code: r.code as string,
-          // A lane given on arrival is not named before it is given (lib/lanes.ts): a reminder comes before check-in.
-          ...slot(locale, forWhom(locale, r.lane_on_arrival === true ? laneWords(locale) : court.name, (r.participant_name as string | null) ?? null), venue.name, { date: r.date as string, startHour: hoursOf(r.start_min as number), endHour: hoursOf(r.end_min as number) }),
+          ...slot(locale, forWhom(locale, what(locale), (r.participant_name as string | null) ?? null), venue.name, at),
           link: linkIn(`${await venueBaseUrl(venue.id)}${bookingLinkPath(r.code as string, r.date as string)}`, locale),
         },
       },
       r.whatsapp_reminders === 1
+    );
+    if (message) written++;
+    written += await sendReminderCopies(r.id as number, r.code as string, at, r.start_min as number, venue, what);
+  }
+  return written;
+}
+
+/**
+ * A copy of a booking's day-before reminder to each guardian of a child on it who asked for one and did not make it
+ * (lib/family-bookings.ts `reminderCopiesFor`; docs/features/booking.md#a-familys-sessions). By email only, to the address their
+ * account proved, in their own language. It names only what that guardian may see: their own children on it, the class or court,
+ * the venue and the time; never the booking's code, its link (whoever holds code and number may change it), its price, who made
+ * it or anybody else on it. Written under the reminder's own key and the guardian's, so it is sent once, and not at all for a
+ * booking cancelled or moved before it goes (lib/outbox.ts `staleReason`).
+ */
+async function sendReminderCopies(
+  bookingId: number,
+  code: string,
+  at: { date: string; startHour: number; endHour: number },
+  startMin: number,
+  venue: { id: number; name: string },
+  what: (l: Locale) => string
+): Promise<number> {
+  const { reminderCopiesFor } = await import("./family-bookings");
+  let written = 0;
+  for (const g of await reminderCopiesFor(bookingId)) {
+    const message = await deliver(
+      { phone: "", email: g.email },
+      {
+        bookingId,
+        venueId: venue.id,
+        kind: "booking_reminder",
+        locale: g.locale,
+        subject: "fam.msg.reminderSubject",
+        body: "fam.msg.reminder",
+        dedupeKey: `reminder:${code}:${at.date}:${startMin}:guardian:${g.userId}`,
+        vars: {
+          name: firstName(g.name),
+          who: g.names.join(", "),
+          ...slot(g.locale, what(g.locale), venue.name, at),
+          link: linkIn(`${await venueBaseUrl(venue.id)}/account#people`, g.locale),
+        },
+      },
+      false
     );
     if (message) written++;
   }

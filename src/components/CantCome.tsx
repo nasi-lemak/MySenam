@@ -1,0 +1,105 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { readJson } from "@/lib/read-response";
+import { useT } from "@/components/Language";
+import { translateError } from "@/lib/i18n";
+import type { CantCome as CantComeState } from "@/lib/absence-notices";
+
+/**
+ * "Can't come" on a class place (lib/absence-notices.ts; docs/features/programmes.md#cant-come-to-a-class). Before the venue's
+ * free-cancellation time, for whoever booked it, it is the page's own cancel (`onCancel`, with its usual refund and its own
+ * confirmation); after it, or for a guardian who did not book it, it tells the venue: the person is marked excused in the
+ * register as the customer's word, the place is kept and nothing is refunded, which it says before anything is done. A notice
+ * can be taken back until the session starts. By the account (`bookingId`) or by code and number (My Booking).
+ */
+export function CantCome({
+  source,
+  who,
+  onCancel,
+  onDone,
+}: {
+  source: { bookingId: number } | { code: string; phone: string };
+  /** Whom the place is for, where that is somebody the account books for (a child); the customer themself otherwise. */
+  who?: string | null;
+  /** The page's own cancellation, for before the cutoff. */
+  onCancel?: () => void;
+  onDone?: (message: string) => void;
+}) {
+  const t = useT();
+  const [state, setState] = useState<CantComeState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const byCode = "code" in source;
+  const url = byCode ? "/api/bookings/absence" : "/api/my/bookings/absence";
+  const query = byCode ? `code=${encodeURIComponent(source.code)}&phone=${encodeURIComponent(source.phone)}` : `bookingId=${source.bookingId}`;
+  const name = who || t("abs.you");
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`${url}?${query}`, { cache: "no-store" });
+      if (!res.ok) return setState(null);
+      setState((await readJson(res)).cantCome as CantComeState);
+    } catch {
+      setState(null);
+    }
+  }, [url, query]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function send(withdraw: boolean) {
+    if (!withdraw && !window.confirm(t("abs.confirm", { who: name }))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...source, ...(withdraw ? { withdraw: true } : {}) }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(translateError(t, data) || t("abs.failed"));
+      setState(data.cantCome as CantComeState);
+      onDone?.(withdraw ? t("abs.undone") : t("abs.done", { who: name }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("abs.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!state || state.stage === "closed" || (state.stage === "cancel" && !onCancel)) return null;
+  const button = "mt-2 w-full rounded-lg border border-amber-400 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50";
+  return (
+    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-slate-700" data-testid="cant-come">
+      {state.noticeGiven ? (
+        <>
+          <p className="font-medium text-amber-900">{t("abs.given", { who: name })}</p>
+          <button type="button" disabled={busy} onClick={() => void send(true)} className="mt-1 text-xs font-medium text-brand-700 underline disabled:opacity-50">
+            {t("abs.undo")}
+          </button>
+        </>
+      ) : state.stage === "cancel" ? (
+        <>
+          <p>{t("abs.beforeCutoff")}</p>
+          <button type="button" disabled={busy} onClick={onCancel} className={button}>
+            {t("abs.cantCome")}
+          </button>
+        </>
+      ) : (
+        <>
+          <p>{t(state.booker ? "abs.afterCutoff" : "abs.coGuardian", { who: name })}</p>
+          <button type="button" disabled={busy} onClick={() => void send(false)} className={button}>
+            {t("abs.cantCome")}
+          </button>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 font-medium text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

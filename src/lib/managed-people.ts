@@ -69,6 +69,8 @@ export interface ManagedPerson {
   linked: boolean;
   /** Of the other guardians, those a venue recorded by name and number (no account), who may take theirs over with one (lib/contact-guardians.ts). */
   recordedGuardians?: number;
+  /** This guardian asked for a copy of the day-before reminder of their sessions somebody else booked (lib/family-bookings.ts). */
+  reminderCopy?: boolean;
 }
 
 export type ManagedRefusal = ParticipantRefusal;
@@ -108,7 +110,17 @@ function extraFields(input: Record<string, unknown>): ManagedRefusal | null {
 
 /** The people this account manages, oldest first; those it stopped managing (archived) only when asked. */
 export async function listManaged(userId: number, opts: { archived?: boolean } = {}): Promise<ManagedPerson[]> {
-  return (await guardianshipsOf(userId, opts)).map((x) => toPerson(x.participant, x.guardianship, x.otherGuardians, x.recordedGuardians));
+  const found = await guardianshipsOf(userId, opts);
+  // Which of these relationships asked for reminder copies (lib/family-bookings.ts), read once for them all.
+  const ids = found.map((x) => x.guardianship.id);
+  const copies = new Set(
+    ids.length === 0
+      ? []
+      : ((await getDb()
+          .prepare(`SELECT id FROM participant_guardians WHERE reminder_copy AND id IN (${ids.map(() => "?").join(",")})`)
+          .all(...ids)) as { id: number }[]).map((r) => r.id)
+  );
+  return found.map((x) => ({ ...toPerson(x.participant, x.guardianship, x.otherGuardians, x.recordedGuardians), reminderCopy: copies.has(x.guardianship.id) }));
 }
 
 /**

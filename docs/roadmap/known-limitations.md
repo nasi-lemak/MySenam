@@ -227,6 +227,8 @@ and are not counted below.
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
+| [Can't come to a class session](#cant-come-to-a-class-session): no move to another session of the class; nothing refunded or credited after the cutoff; the place not offered to the waiting list | 2 / 7 | Families and class customers | The owner decides on moving a place and on crediting a notified absence ([roadmap](roadmap.md)) |
+| [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
 | [Ladders: court time and teams](#ladders-court-time-and-teams): held time shows as unavailable; an agreement or a counter-proposal the other player accepts confirms a hold, an expired or unanswered one is no one's fault and frees the active allowance, only a manager's hold needs confirming (on the ladder screen only); a player's own repeated cancellations pause new holds for 24 hours; no simultaneous courts; lineups do not rate individuals | 5 / 2 | Clubs running ladders | Kept; [roadmap](roadmap.md) proposals |
 | [Swiss: acceleration, tie-breaks and performance events](#swiss-acceleration-tie-breaks-and-performance-events): Baku acceleration for chess only, FIDE's text unconfirmed; other accelerated systems and Swiss for events of marks not built | 5 / 8 | Organisers | The owner decides on events of marks and on a flagged round once climbing has begun |
@@ -1232,7 +1234,50 @@ staff has no register; an absent mark does not use up a pass entry; guests are g
 by name and number in reports; the 730 days a register is kept are provisional. Refunds
 online are the payments integrations (against stand-ins) and notices the Email row.
 **For the owner:** whether absent should use a pass
-entry (as a setting), whether staff-hosted open games need a register.
+entry (as a setting), whether staff-hosted open games need a register; for
+an absence the customer tells of online, see
+[can't come to a class session](#cant-come-to-a-class-session).
+
+### Can't come to a class session
+
+([Can't come to a class](../features/programmes.md#cant-come-to-a-class).)
+Accepted restrictions, each the safe minimum while the owner decides:
+
+- **No move to another session of the same class.** The class mover
+  (`src/lib/class-moves.ts`) moves a whole session with everybody in it, and the
+  link in its notice only cancels; nothing moves one person's enrolment between
+  sessions, and building that is a second money path (a different date or price,
+  a pass entry, a term's enrolment, the waiting list of the other session), not
+  something to bolt on. So *Can't come* offers no move; a customer cancels before
+  the cutoff and enrols again, as before. A roadmap row.
+- **After the cutoff, nothing is refunded or credited.** A notice moves no money:
+  no refund, no pass entry restored, no make-up credit. That is what the venue's
+  terms already say past the cutoff; a late cancellation where they allow one stays
+  the card's *Cancel*. Whether a venue may choose to credit a notified absence (a
+  pass entry back, a make-up place) is a decision for the owner, not taken in code.
+- **The place is not given back.** A notified absence keeps the place, so the
+  waiting list is not offered it; the customer who wants it offered cancels.
+- **A co-guardian's notice is the customer's word too,** as every guardian's
+  declaration is: who gave it is shown to staff, and staff may mark over it.
+- **One per booking's places.** A notice covers the places the person giving it
+  speaks for on that enrolment, and a customer's own notice no longer stands once
+  staff mark over it.
+
+**For the owner:** whether a customer may move a class place to another session
+of the same class themself, and on what money terms; whether a venue may credit
+an absence told in advance.
+
+### A family's sessions
+
+([A family's sessions](../features/booking.md#a-familys-sessions).) Accepted
+restrictions: it lists bookings (court time, classes, lessons), not tournament
+or league matches or open games, which have their own pages; a child's own
+linked login sees its own account, not a family view; the copy of the day-before
+reminder goes by email only, to the guardian's proved address, never by WhatsApp
+(it would need its own approved template), and only for a reminder written after
+the guardian ticked it; the guardian is not told of a change to a booking they did
+not make beyond the reminder. Email delivery is the
+[email integration](#integrations-awaiting-live-verification-or-a-partner).
 
 ### Live accounting push
 

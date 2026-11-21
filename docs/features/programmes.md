@@ -262,6 +262,59 @@ stay a manager's (`MANAGER_ONLY`).
 - **Not here**: moving one booking, a lesson or a weekly series of bookings
   ([moving a weekly series](booking.md#moving-a-weekly-series)); the attendance register; coach pay.
 
+### Can't come to a class
+
+A customer, or a child's guardian, says somebody cannot come to a class
+session from the place's card on the account page or on My Booking (*Can't
+come*; `src/lib/absence-notices.ts`, `src/components/CantCome.tsx`,
+`GET/POST /api/my/bookings/absence` and, by code and number,
+`/api/bookings/absence`; migration 0359). A class enrolment is one person's
+place, so it is that person.
+
+- **Before the venue's free-cancellation cutoff**, for whoever booked it (the
+  account that made it, or by its code and number), can't come *is*
+  cancelling: the same cancel the card always had (`customerCancel` in
+  `src/lib/store.ts`), on the terms the booking was sold on, with its refund
+  exactly as before, the place offered to the waiting list. A notice is
+  refused then (`ABS_CANCEL_INSTEAD`), so nobody gives up a refund they are
+  owed by tapping the wrong button.
+- **After the cutoff, until the session starts**, it is an **absence notice**:
+  the person is marked *excused* in the [register](#attendance-registers), as
+  the customer's word (`marked_by_kind` `customer`, never verified), shown to
+  staff and the instructor as *Excused (told by the customer)* and on the
+  customer's *Attendance* as *Excused (told in advance)*. The place is kept and
+  **nothing is refunded**: no money, pass entry, membership benefit or credit
+  moves, no strike is counted and the place is not offered to the waiting list.
+  A late cancellation where the venue's terms allow one (a share kept, or giving
+  the place back) stays the card's own *Cancel* button, unchanged; past the cutoff
+  with neither, the customer calls the venue, as before.
+- **A guardian who did not book it** (a live relationship to the child on the
+  place: not revoked, not paused, not archived) cannot cancel somebody else's
+  booking, so for them can't come is always the notice, at any time before the
+  session starts, for their own children's places only (`booker: false`). Who
+  told the venue (the customer or a guardian, by name) is shown to staff, never to
+  the instructor.
+- **The venue's marks come first.** A notice is refused on a place the desk or
+  the instructor has already marked (`ABS_MARKED`) and on a register a manager
+  locked (`ATTENDANCE_CLOSED`); staff may change a notice as any other mark (*came
+  after all*: present), the change kept. The customer may take their notice back
+  (*Coming after all?*) until the session starts, while nobody at the venue has
+  marked over it (`ABS_NOT_GIVEN` otherwise). An erased account's notice keeps the
+  mark and no longer names who gave it.
+- **Not here**: moving one person's place to another session of the same class.
+  The class mover moves a whole session with everyone in it, and there is no path
+  that moves one enrolment between sessions; that, and whether a venue may credit
+  a notified absence, are on the [roadmap](../roadmap/roadmap.md) and in
+  [known limitations](../roadmap/known-limitations.md#cant-come-to-a-class-session).
+
+Tests: `tests/absence-notices.test.ts` (the cancel before the cutoff and its
+refusal of a notice, the notice after it moving no money, the register's and the
+instructor's views, a co-guardian's notice for their own child only, a revoked
+guardian and a stranger refused, the venue's marks first, taking it back, after
+the start, erasure, both routes) and `tests/components/family-and-cant-come.test.tsx`
+(the card's words and confirmation, the page's own cancel before the cutoff, the
+co-guardian's wording, the register's label).
+
 ### Front-desk moves and approval
 
 Front desk moves a class at the venue it works at, through the same route, preview and checks as a manager
@@ -818,7 +871,8 @@ class mover to refuse, asking `attendanceTaken`).
   after somebody was marked at it stays on the list.
 - **The marks.** *Present*, *absent*, *late* or *excused*, with a note up to 200
   characters, who marked it and when. It is the instructor's record: **declared,
-  never verified**. Marks are not ratings, results, levels or eligibility, and
+  never verified**; the one mark a customer makes is *excused*, by telling the
+  venue online that somebody [can't come](#cant-come-to-a-class). Marks are not ratings, results, levels or eligibility, and
   nothing else reads them.
 - **Who marks, and when.** The instructor at their private link (a *Roll call*
   button on each of their lessons: only sessions of theirs, names and no
@@ -854,7 +908,10 @@ class mover to refuse, asking `attendanceTaken`).
   formula character is made harmless.
 - **Customers and guardians.** *Attendance* on the account page lists the
   customer's own marks and a guardian's for each person they manage (never the
-  note, never anybody else's, never public); the personal-data export includes
+  note, never anybody else's, never public), one child's alone from the
+  *Attendance* link on their row of the people the account manages; an absence the
+  customer or a guardian told of online ([can't come](#cant-come-to-a-class)) is
+  the one mark not made by the venue, and says so; the personal-data export includes
   them with their notes (`attendance`); erasing an account **anonymises its
   marks**, and erasing a participant theirs: the mark is kept as a count (that one
   came, one did not), naming nobody and with its note removed.

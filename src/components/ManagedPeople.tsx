@@ -7,6 +7,7 @@ import type { AccountRequests } from "@/lib/guardian-requests";
 import { hasPhrase, type Phrase, type T } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import PublicNamesPanel from "@/components/PublicNames";
+import FamilyChildLinks from "@/components/FamilyChildLinks";
 import { intlTag } from "@/lib/region";
 
 const RELATIONSHIPS: Relationship[] = ["parent", "guardian", "other"];
@@ -289,6 +290,7 @@ export default function ManagedPeople() {
               </button>
             </span>
             <div className="basis-full">
+              <FamilyChildLinks person={p} />
               <PublicNamesPanel person={p} />
             </div>
           </li>

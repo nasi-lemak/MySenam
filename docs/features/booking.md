@@ -400,7 +400,10 @@ taking part in the same way, and books them through the same engine
   own ([messaging](../integrations/messaging.md)). The customer's own pages
   say it too: each booking on the account page, *My booking* and a place
   claimed from the waiting list (*For Alya*); the staff activity log names a
-  counter booking or class enrolment for a participant as such.
+  counter booking or class enrolment for a participant as such. Every live
+  guardian of the child sees it on their account page, whoever booked it, and
+  may ask for a copy of its day-before reminder
+  ([a family's sessions](#a-familys-sessions)).
 - **Never discoverable.** A booking naming a participant is never opened as
   an open game, and participants never appear in matchmaking
   ([open games](matchmaking.md)).
@@ -2131,8 +2134,13 @@ proved its email address (made by the emailed sign-up link, given a password
 by a reset link, or signed in with Google with an address Google verified:
 `users.email_confirmed_at`), the bookings made without an account under that
 address (`ACCOUNT_BOOKING` in `src/lib/store.ts`; index in migration 0245). Upcoming bookings
-come first on the page, before credit, passes and memberships, and what happens
-to one (cancelled, moved) is said on its own card. A claimed waiting-list offer
+come first on the page, before credit, passes and memberships, **soonest first**,
+the next one at the top; past and cancelled ones are listed below them, newest first
+(`src/lib/booking-order.ts`: the page sorts what `GET /api/my/bookings` returns, whose
+own order, newest date first, other screens read as it is). What happens
+to one (cancelled, moved) is said on its own card, and a class place's card names
+the class beside its room (*Junior swim · Pool 1*; `classTitle`), as its day-before
+reminder does. A claimed waiting-list offer
 can be shared, added to a calendar and, where the venue's address is known,
 found on a map.
 That is where every message about them already went. An address only typed
@@ -2146,7 +2154,54 @@ same components (`src/components/BookingPayment.tsx`, `ChangeTime`,
 `SplitCost`): a booking held until paid online says *Held* and *Held until
 6:45 PM while you pay online*, its price *pay online to keep it*, with the
 button to pay (or the venue's deposit); one not held offers paying online
-where the venue takes it, and splitting the cost; *Change date or time*.
+where the venue takes it, and splitting the cost; *Change date or time*. A class
+place offers [can't come](programmes.md#cant-come-to-a-class) instead of a change of
+time.
+
+### A family's sessions
+
+Under the account's own bookings, *Your family's sessions* lists what is coming up
+for each child the account is a guardian of, **whoever booked it**: the account
+itself, the child's other guardian, or the venue's counter (`src/lib/family-bookings.ts`,
+`src/components/FamilySessions.tsx`, `GET /api/my/family`). Soonest first; for each,
+the child, the class (or the court) and room, the venue, when, and whether this
+account booked it.
+
+- **Live relationships only.** A guardianship that is revoked, paused for a
+  manager's review, or archived by this guardian shows nothing, and an adult whose
+  request to become a guardian still waits is nobody's guardian yet
+  ([participants](../architecture/privacy.md#participants)).
+- **Only what the guardian may see.** Each session names only this guardian's own
+  children on it, by the name the guardian knows them by: never another person on the
+  booking, the booking's code, its price or who made it. The child's name is shown to
+  their guardians only, never in public.
+- **Acting on it.** A booking the account made is acted on from its own card above. On a
+  class place somebody else booked, a guardian may say the child
+  [can't come](programmes.md#cant-come-to-a-class); only whoever booked it may cancel it.
+- **Each child's row** among the people the account manages links to the child's
+  ratings (`/ratings?for=<id>`, that child's alone) and attendance (the account page's
+  *Attendance*, that child's alone), each read through the guardian's live
+  relationship, as the pages always did.
+- **A copy of the reminder.** On each child's row a guardian may tick *Email me the
+  day-before reminder for their sessions that someone else books* (off by default;
+  `participant_guardians.reminder_copy`, migration 0359; `POST /api/my/family`). The
+  copy goes with the booking's own reminder (`notifyReminders` in `src/lib/notify.ts`),
+  by email only, to the address the guardian's account has proved, in their language,
+  once (its key is the reminder's, with the guardian's), and not at all for a booking
+  cancelled or moved before it goes. It names only what that guardian may see: their
+  own children on it, the class or court, the venue and when; never the code or the
+  booking's link (whoever holds code and number may change the booking), the price, who
+  made it, or anybody else on it. Not sent to the guardian who made the booking (they
+  have the booking's own), to an address the booking is already sent to, to a
+  relationship that is no longer live, or to an address never proved. Email delivery is
+  the [email integration](../integrations/messaging.md), not yet verified against the
+  live provider.
+
+Tests: `tests/family-bookings.test.ts` (who sees what, live relationships only, only
+their own children named, the copy's recipients and its words, the class named in the
+reminder and on the account, the order) and `tests/components/family-and-cant-come.test.tsx`
+(the account page's order and class name, the family's sessions, each child's links and
+the copy's tick box, one child's attendance and ratings).
 
 ## Your booking link and QR poster
 
