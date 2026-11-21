@@ -13,14 +13,15 @@ import { cantComeFor, giveNotice, withdrawNotice, type AbsenceActor } from "../s
 import { createAdmin } from "../src/lib/admin-auth";
 import { markAttendance, registerFor, staffViewer, type Viewer } from "../src/lib/attendance";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
-import { makeupOptions, makeupsForAccount, setClassMakeups, takeMakeup } from "../src/lib/class-makeups";
-import { getDb } from "../src/lib/db";
+import { makeupOptions, makeupsForAccount, restoreMakeupTx, setClassMakeups, takeMakeup } from "../src/lib/class-makeups";
+import { venueCancel } from "../src/lib/counter-refunds";
+import { getDb, withTransaction } from "../src/lib/db";
 import { exportCustomerData } from "../src/lib/privacy";
 import { addManaged } from "../src/lib/managed-people";
 import { acceptInvite, createInvite } from "../src/lib/participants";
 import { managerOnly } from "../src/lib/roles";
 import { addDays, todayISO } from "../src/lib/time";
-import { cancelClassSession, createClassSessions, createCourt, createVenue, enrolInClass, enrolPeople, setPaymentStatus } from "../src/lib/store";
+import { cancelClassSession, cancelUserBooking, createClassSessions, createCourt, createVenue, enrolInClass, enrolPeople, setPaymentStatus } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/makeups/route";
 import * as guestRoute from "../src/app/api/bookings/makeups/route";
 
@@ -198,6 +199,69 @@ describe("the missed place cancelled", () => {
     expect(await cancelClassSession(sessions[0].id)).toMatchObject({ ok: true });
     expect(await makeupsForAccount(mum.id)).toEqual([]);
     expect(await takeMakeup(makeup!.id, sessions[1].id, holder(mum))).toMatchObject({ ok: false, code: "MAKEUP_NOT_FOUND" });
+  });
+});
+
+describe("a make-up place cancelled", () => {
+  /** A make-up used for a place in the second session: the make-up and that place. */
+  async function usedOne(days = 14) {
+    const sessions = await aClass(3, { days });
+    const { mum, makeup } = await missed(sessions);
+    const used = await takeMakeup(makeup!.id, sessions[1].id, holder(mum));
+    if (!used.ok) throw new Error(used.error);
+    return { sessions, mum, makeup: makeup!, place: used.booking };
+  }
+  const row = async (id: number) =>
+    (await getDb().prepare("SELECT used_at IS NOT NULL AS used, used_booking_id, expires_on, restores FROM class_makeups WHERE id = ?").get(id)) as Record<string, unknown>;
+
+  it("by the venue calling its session off: the make-up comes back, unused, with its expiry, and can be used again once", async () => {
+    const { sessions, mum, makeup, place } = await usedOne();
+    expect(await cancelClassSession(sessions[1].id)).toMatchObject({ ok: true });
+    expect(await row(makeup.id)).toEqual({ used: false, used_booking_id: null, expires_on: makeup.expiresOn, restores: 1 });
+    expect(await makeupsForAccount(mum.id)).toMatchObject([{ id: makeup.id, status: "available", used: null }]);
+    expect((await getDb().prepare("SELECT status, total_price::float AS p FROM bookings WHERE id = ?").get(place.id)) as Record<string, unknown>).toEqual({ status: "cancelled", p: 0 });
+    const again = await takeMakeup(makeup.id, sessions[2].id, holder(mum));
+    expect(again).toMatchObject({ ok: true, makeup: { status: "used" } });
+    expect(await takeMakeup(makeup.id, sessions[3].id, holder(mum))).toMatchObject({ ok: false, code: "MAKEUP_USED" });
+  });
+
+  it("by staff for the venue: the make-up comes back", async () => {
+    const { mum, makeup, place } = await usedOne();
+    expect(await venueCancel(place.code, "closure")).toMatchObject({ ok: true });
+    expect(await makeupsForAccount(mum.id)).toMatchObject([{ id: makeup.id, status: "available" }]);
+  });
+
+  it("by the customer before the cutoff: the make-up comes back", async () => {
+    const { mum, makeup, place } = await usedOne();
+    expect(await cancelUserBooking(mum.id, place.id)).toMatchObject({ ok: true });
+    expect(await row(makeup.id)).toMatchObject({ used: false, restores: 1 });
+  });
+
+  it("by the customer after the cutoff: the make-up is lost, as a late cancellation loses a paid place", async () => {
+    const { mum, makeup, place } = await usedOne();
+    // The place was sold on terms that make it late already and let it be cancelled late.
+    await getDb()
+      .prepare(`UPDATE bookings SET cancel_terms = jsonb_set(jsonb_set(cancel_terms, '{cutoffHours}', '500'), '{lateKeep}', '0') WHERE id = ?`)
+      .run(place.id);
+    expect(await cancelUserBooking(mum.id, place.id)).toMatchObject({ ok: true });
+    expect(await row(makeup.id)).toEqual({ used: true, used_booking_id: place.id, expires_on: makeup.expiresOn, restores: 0 });
+    expect(await makeupsForAccount(mum.id)).toMatchObject([{ id: makeup.id, status: "used" }]);
+  });
+
+  it("past its last day, it comes back for 7 days from the cancellation; a second restore changes nothing", async () => {
+    const { makeup, place } = await usedOne(7);
+    const later = new Date(new Date(`${addDays(makeup.expiresOn, 3)}T10:00:00+08:00`).getTime());
+    expect(await withTransaction(() => restoreMakeupTx(place.id, later))).toBe(true);
+    expect(await row(makeup.id)).toEqual({ used: false, used_booking_id: null, expires_on: addDays(makeup.expiresOn, 10), restores: 1 });
+    expect(await withTransaction(() => restoreMakeupTx(place.id, later))).toBe(false);
+    expect(await row(makeup.id)).toMatchObject({ expires_on: addDays(makeup.expiresOn, 10), restores: 1 });
+  });
+
+  it("cancelled twice at once: restored once", async () => {
+    const { mum, makeup, place } = await usedOne();
+    const [a, b] = await Promise.all([venueCancel(place.code, "closure"), cancelUserBooking(mum.id, place.id)]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(await row(makeup.id)).toMatchObject({ used: false, restores: 1 });
   });
 });
 

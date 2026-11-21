@@ -24,6 +24,8 @@ import { waiverRefusal } from "./waivers";
  *   members' class's membership, the venue's house rules, its waiver) at a price of nothing, the make-up locked and marked used in
  *   the same transaction, so it gives one place once. No payment, refund, pass entry, credit or receipt; the missed session's place
  *   stays as it was, and nothing is offered to a waiting list.
+ * - **Given back** when its place is cancelled by the venue, or by its customer before the cutoff (`restoreMakeupTx`): unused again,
+ *   its expiry kept, or 7 days from the cancellation where that has passed. A customer's cancellation after the cutoff loses it.
  * - **Expired**: a make-up past its last day cannot be used and says so; nothing runs to expire it, every check compares dates.
  *
  * Everything here rests on the customer's word, as the notice does.
@@ -216,6 +218,34 @@ export async function markMakeupUsedTx(makeupId: number, bookingId: number, clas
     .prepare("UPDATE class_makeups SET used_at = now(), used_booking_id = ?, used_class_id = ?, used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND withdrawn_at IS NULL")
     .run(bookingId, classId, byUserId, makeupId);
   if (done.changes !== 1) throw new Error("A make-up was used twice under its own lock.");
+}
+
+/** How long a make-up given back after its last day has passed stays usable, from the cancellation. */
+export const RESTORED_DAYS = 7;
+
+/**
+ * Inside the transaction that cancels a booking, with its row claimed (lib/store.ts: `customerCancel` before the cutoff,
+ * `adminCancelBooking` for staff and the venue, `cancelClassSession`): where the booking is a make-up place, its make-up, locked,
+ * comes back unused, keeping its expiry, or `RESTORED_DAYS` from the cancellation where that has passed. A booking that is no
+ * make-up place, or one already given back, changes nothing (the make-up no longer points at it). A customer's cancellation after
+ * the cutoff does not call this: the make-up is lost, as a late cancellation loses a paid place.
+ */
+export async function restoreMakeupTx(bookingId: number, now = new Date()): Promise<boolean> {
+  const db = getDb();
+  const row = (await db.prepare("SELECT id, venue_id, expires_on FROM class_makeups WHERE used_booking_id = ? AND used_at IS NOT NULL FOR UPDATE").get(bookingId)) as
+    | { id: number; venue_id: number; expires_on: string }
+    | undefined;
+  if (!row) return false;
+  const today = localDateOf(now.toISOString(), await zoneOf(row.venue_id));
+  const expires = row.expires_on < today ? addDays(today, RESTORED_DAYS) : row.expires_on;
+  const done = await db
+    .prepare(
+      `UPDATE class_makeups SET used_at = NULL, used_booking_id = NULL, used_class_id = NULL, used_by_user_id = NULL, expires_on = ?,
+              restores = restores + 1, restored_at = ?::timestamptz
+        WHERE id = ? AND used_booking_id = ?`
+    )
+    .run(expires, now.toISOString(), row.id, bookingId);
+  return done.changes === 1;
 }
 
 /** Why this session cannot be the make-up's, or null: another session of the same class, still to start, on or before its last day. */

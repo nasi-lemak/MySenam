@@ -3216,6 +3216,8 @@ async function customerCancel(booking: Booking): Promise<CancelResult> {
       await refundBooking(booking.id, share);
       // Paid at the counter: the credit note is not the refund. The venue owes it back there, less the late share kept (ADR 0074).
       await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, share);
+      // A make-up place given up before the cutoff gives its make-up back (lib/class-makeups.ts); after it, the make-up is lost.
+      if (!late && booking.classId) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
       // Both routes that call this tell the customer; a stop before they do is found again (lib/notices-owed.ts, C17).
       await noticeOwed(booking.id, "booking_cancelled", true);
       return true;
@@ -3816,6 +3818,8 @@ async function adminCancelBookingOnce(
     const owed = (await plan.owe?.(booking.id)) ?? false;
     await refundBooking(booking.id, plan.share, plan.backAs, owed);
     await plan.settle?.(booking.id);
+    // Staff or the venue cancelling a make-up place: the make-up comes back (lib/class-makeups.ts). A test booking is none.
+    if (booking.classId && !opts.test) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
     await opts.within?.({ ...booking, status: "cancelled" });
     return true;
   })();
@@ -7767,6 +7771,8 @@ export async function cancelClassSession(
       if (done.changes !== 1) continue;
       await releaseBooking(row.id);
       await refundBooking(row.id, 1, undefined, await oweCounter(row.id, cause));
+      // A make-up place in the session called off: its make-up comes back (lib/class-makeups.ts).
+      await (await import("./class-makeups")).restoreMakeupTx(row.id);
       cancelledIds.push(row.id);
       paymentBefore[row.id] = row.payment_status;
     }

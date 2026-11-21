@@ -378,6 +378,15 @@ migration 0358, `src/components/MakeupChooser.tsx`, `src/components/MyMakeups.ts
   members' class's membership, its waiver already agreed), and the make-up locked
   and marked used in the same transaction, so two uses at once give one place
   (`MAKEUP_USED` for the other).
+- **Given back when its place is cancelled** by the venue (the session called off,
+  a closure, a rain-out, staff cancelling it from the dashboard) or by the customer
+  before the venue's free-cancellation cutoff, in the cancellation's own transaction
+  under the make-up's lock (`restoreMakeupTx`, the team's decision of 21 November
+  2026): unused again with its original last day, or 7 days from the cancellation
+  where that has passed. It is given back once per cancellation, and can then be
+  used once more. A customer's cancellation after the cutoff loses it, as a late
+  cancellation loses a paid place. Staff cancelling a make-up place count as the
+  venue, whatever the reason they were given.
 - **No money moves.** The make-up place is a booking at a price of nothing:
   no payment, refund, pass entry, credit or membership benefit, no receipt (a free
   booking has none), and the missed session's booking stays as it was, paid or
@@ -400,7 +409,9 @@ migration 0358, `src/components/MakeupChooser.tsx`, `src/components/MyMakeups.ts
 
 Tests: `tests/class-makeups.test.ts` (the setting off by default and a manager's,
 earning one after the cutoff only and once, taking the notice back before and after
-use, staff marking over, the missed session called off, using it in a session with room of the same class within
+use, staff marking over, the missed session called off, a make-up place
+cancelled by the venue, by staff or by the customer before the cutoff (given back,
+with 7 more days once expired, once) and after it (lost), using it in a session with room of the same class within
 the days and nothing else, no money moved, two uses at once, expiry, a guardian
 using a child's and a stranger refused, both routes) and
 `tests/components/class-makeups.test.tsx` (the card's *available until* and
