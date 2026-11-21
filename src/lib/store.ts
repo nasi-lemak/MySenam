@@ -63,6 +63,7 @@ import {
 import {
   DAY_MINUTES,
   LATEST_MINUTE,
+  clockOf,
   formatLength,
   formatMinute,
   hoursOf,
@@ -8647,11 +8648,15 @@ interface PromoRow {
   status: PromoStatus;
   used: number;
   combinable: boolean | null;
+  days: string | null;
+  from_min: number | null;
+  until_min: number | null;
 }
 
 const PROMO_SELECT = `
   SELECT p.id, p.code, p.venue_id, v.name AS venue_name, p.sport, p.description,
          p.kind, p.value, p.min_hours, p.valid_from, p.valid_to, p.max_uses, p.max_per_customer, p.status, p.combinable,
+         p.days, p.from_min, p.until_min,
          (SELECT COUNT(*) FROM promo_uses u WHERE u.promo_id = p.id) AS used
   FROM promo_codes p JOIN venues v ON v.id = p.venue_id
 `;
@@ -8674,6 +8679,9 @@ function toPromo(r: PromoRow): PromoCode {
     used: r.used,
     status: r.status,
     combinable: r.combinable === true,
+    days: r.days === null || r.days === undefined ? null : r.days.split(",").filter(Boolean).map(Number),
+    fromMin: r.from_min ?? null,
+    untilMin: r.until_min ?? null,
   };
   const reason = promoBlocked(promo);
   return reason ? { ...promo, unusableReason: englishOf(reason), unusablePhrase: reason } : promo;
@@ -8722,6 +8730,11 @@ export async function createPromoCode(input: {
   maxPerCustomer?: number | null;
   /** May go on a booking with a concession price, where the venue allows discounts together (lib/discounts.ts). */
   combinable?: boolean;
+  /** Only for bookings on these weekdays (0 Sunday), by the venue's business day; null or absent, any day. */
+  days?: number[] | null;
+  /** Only for bookings wholly within these minutes of the day, in the venue's time (an end past 1440 is the next morning); null, all day. */
+  fromMin?: number | null;
+  untilMin?: number | null;
   adminId: number;
 }): Promise<PromoEditResult> {
   return withTransaction(async () => {
@@ -8756,6 +8769,8 @@ export async function createPromoCode(input: {
     if (input.maxPerCustomer !== undefined && input.maxPerCustomer !== null &&
         (!Number.isInteger(input.maxPerCustomer) || input.maxPerCustomer < 1))
       return { ok: false, error: "A limit per customer must be a whole number above zero." };
+    const window = readPromoWindow(input);
+    if (!window.ok) return window;
     if (input.sport && !(await isActivity(input.sport)))
       return refuse("UNKNOWN_SPORT");
     if (input.sport) {
@@ -8770,16 +8785,61 @@ export async function createPromoCode(input: {
     const info = await db
       .prepare(`
         INSERT INTO promo_codes (code, venue_id, sport, description, kind, value,
-                                 min_hours, valid_from, valid_to, max_uses, max_per_customer, admin_id, combinable)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 min_hours, valid_from, valid_to, max_uses, max_per_customer, admin_id, combinable,
+                                 days, from_min, until_min)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         code, input.venueId, input.sport ?? null, input.description.trim(), input.kind,
         input.value, minHours, input.validFrom, input.validTo, input.maxUses ?? null, input.maxPerCustomer ?? null, input.adminId,
-        input.combinable === true
+        input.combinable === true,
+        window.days === null ? null : window.days.join(","), window.fromMin, window.untilMin
       );
     return { ok: true, promo: (await promoById(Number(info.lastInsertRowid)))! };
   });
+}
+
+/**
+ * The weekdays and hours a code is limited to, checked: days a set of 0–6 (all seven, or none given, is any day),
+ * hours both or neither, the start within the day and the end after it, up to a day later (past midnight, as peak
+ * hours run).
+ */
+function readPromoWindow(input: { days?: unknown; fromMin?: unknown; untilMin?: unknown }):
+  | { ok: true; days: number[] | null; fromMin: number | null; untilMin: number | null }
+  | { ok: false; error: string } {
+  let days: number[] | null = null;
+  if (input.days !== undefined && input.days !== null) {
+    if (!Array.isArray(input.days) || input.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6))
+      return { ok: false, error: "Days are 0 (Sunday) to 6 (Saturday)." };
+    const set = [...new Set(input.days as number[])].sort((a, b) => a - b);
+    if (set.length === 0) return { ok: false, error: "Pick at least one day, or leave the days out for any day." };
+    days = set.length === 7 ? null : set;
+  }
+  const from = input.fromMin ?? null;
+  const until = input.untilMin ?? null;
+  if ((from === null) !== (until === null)) return { ok: false, error: "Give both times of day, or neither." };
+  if (from !== null && until !== null) {
+    if (!Number.isInteger(from) || !Number.isInteger(until)) return { ok: false, error: "Times of day are whole minutes." };
+    const f = from as number;
+    const u = until as number;
+    if (f < 0 || f >= 1440 || u <= f || u > f + 1440) return { ok: false, error: "The end time must be after the start time, within a day of it." };
+    if (f === 0 && u === 1440) return { ok: true, days, fromMin: null, untilMin: null };
+  }
+  return { ok: true, days, fromMin: from as number | null, untilMin: until as number | null };
+}
+
+/**
+ * Why a code does not cover a booking at this time, if it does not: a weekday it is not for (by the venue's
+ * business day), or time outside its hours. The whole booking must lie within them.
+ */
+function promoWindowRefusal(promo: PromoCode, date: string, span: Span | null): Refusal | null {
+  if (promo.days && promo.days.length > 0 && !promo.days.includes(dayOfWeek(date))) return refuse("PROMO_OFF_DAY");
+  if (promo.fromMin !== null && promo.fromMin !== undefined && promo.untilMin !== null && promo.untilMin !== undefined) {
+    // Not said when: refused, rather than given on a time nobody checked.
+    if (!span || span.start < promo.fromMin || span.end > promo.untilMin)
+      return refuse("PROMO_OFF_HOURS", { from: clockOf(promo.fromMin), until: clockOf(promo.untilMin) });
+  }
+  return null;
 }
 
 export async function promoById(id: number): Promise<PromoCode | null> {
@@ -8812,6 +8872,9 @@ export async function quotePromo(input: {
   sport: Sport;
   date: string;
   hours: number;
+  /** The minutes of the day it starts and ends, for a code limited to certain hours. */
+  startMin?: number;
+  endMin?: number;
   price: number;
 }): Promise<PromoQuote> {
   const promo = await getPromoCode(input.venueId, input.code);
@@ -8831,6 +8894,9 @@ export async function quotePromo(input: {
       ok: false,
       error: `This code needs a booking of at least ${promo.minHours} hour${promo.minHours === 1 ? "" : "s"}.`,
     };
+  // An off-peak code: certain weekdays and hours of the day, in the venue's time.
+  const outside = promoWindowRefusal(promo, input.date, input.startMin !== undefined && input.endMin !== undefined ? { start: input.startMin, end: input.endMin } : null);
+  if (outside) return outside;
 
   const discount = promoDiscount(promo, input.price);
   if (discount <= 0) return { ok: false, error: "This code takes nothing off that price." };
@@ -8877,6 +8943,8 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
     sport: booking.sport,
     date: booking.date,
     hours: booking.endHour - booking.startHour,
+    startMin: booking.startMin,
+    endMin: booking.endMin,
     // A code is for the court time, after member prices and concessions: a coach's fee is theirs, and
     // setup and cleanup fees and extras are not time, as with concessions.
     price: await courtBeforePromo(booking.id),

@@ -7,10 +7,10 @@ import { isSurface, type CourtFeatures } from "@/lib/facilities";
 import { MAX_ACCESS_CODE, MAX_CAPACITY, MAX_DEPOSIT, MIN_ACCESS_CODE } from "@/lib/types";
 import { logAction } from "@/lib/activity";
 import { money, isAmount } from "@/lib/region";
+import { changeDetail, readRateChanges } from "@/lib/court-batches";
 
 export const dynamic = "force-dynamic";
 
-const MAX_RATE = 1000;
 
 /** One court, with the door code staff are allowed to see for it. */
 export async function GET(
@@ -115,27 +115,10 @@ export async function PATCH(
       return NextResponse.json({ error: "Court name is too short." }, { status: 400 });
     changes.name = name;
   }
-  for (const [key, rate] of [["offPeakRate", offPeakRate], ["peakRate", peakRate]] as const) {
-    if (rate !== undefined) {
-      if (!isAmount(rate, 0, MAX_RATE))
-        return NextResponse.json({ error: `${key} must be ${money(0)}–${MAX_RATE}. ${money(0)} makes it free.` }, { status: 400 });
-      changes[key] = rate as number;
-    }
-  }
-  // null clears a member rate, putting members back on the public price.
-  for (const [key, rate] of [
-    ["memberOffPeakRate", memberOffPeakRate],
-    ["memberPeakRate", memberPeakRate],
-  ] as const) {
-    if (rate === undefined) continue;
-    if (rate === null) {
-      changes[key] = null;
-      continue;
-    }
-    if (!isAmount(rate, 0, MAX_RATE))
-      return NextResponse.json({ error: `${key} must be ${money(0)}–${MAX_RATE}, or blank.` }, { status: 400 });
-    changes[key] = rate as number;
-  }
+  // The four rates, checked as changing several courts at once checks them (lib/court-batches.ts).
+  const rates = readRateChanges({ offPeakRate, peakRate, memberOffPeakRate, memberPeakRate });
+  if (!rates.ok) return NextResponse.json({ error: rates.error }, { status: 400 });
+  Object.assign(changes, rates.changes);
 
   if (capacity !== undefined) {
     if (!Number.isInteger(capacity) || (capacity as number) < 1 || (capacity as number) > MAX_CAPACITY)
@@ -239,9 +222,7 @@ export async function PATCH(
   await logAction(admin, {
     venueId: court.venueId,
     action: "court.changed",
-    detail: `${court.name}: ${Object.entries(changes)
-      .map(([k, v]) => `${k} ${String((court as unknown as Record<string, unknown>)[k] ?? "—")} → ${String(v ?? "—")}`)
-      .join(", ")}`,
+    detail: changeDetail(court, changes),
   });
   // Only once the rest has been accepted, so a refused change changes nothing.
   const saved = Object.keys(features).length > 0 ? ((await setCourtFeatures(courtId, features)) ?? result.court) : result.court;

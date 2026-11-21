@@ -1235,6 +1235,33 @@ online are the payments integrations (against stand-ins) and notices the Email r
 **For the owner:** whether absent should use a pass
 entry (as a setting), whether staff-hosted open games need a register.
 
+### Several courts at once, the week's prices and off-peak codes
+
+([Pricing](../features/pricing.md#several-courts-at-once).)
+
+- **Courts of one main activity:** *Rates for all*, rates from a date and
+  taking courts out choose every court whose main activity is the sport; a
+  court that only also offers it is changed on its own. Rates from a date for
+  another activity go only to the courts that offer it. The setup guide's
+  prices step still saves court by court.
+- **Courts sharing a floor** are refused when asked for together: taking one
+  out already closes the other's time.
+- **The week's prices** show a one-hour booking from each row's time at the
+  public and member rate. Last-minute prices, concessions, promo codes and a
+  membership tier's percentage are left out because they depend on who books
+  and when; a resource sold by the game shows none. Checked against
+  `quoteFor` in tests, not in a browser.
+- **Off-peak promo codes:** the whole booking must lie within the hours; a
+  booking that starts inside and runs past the end is refused, not discounted
+  in part. A weekly series is checked on its first date before booking, so a
+  later week on a weekday the code does not cover is refused only when it is
+  booked. A code's days and hours cannot be changed once it is made: withdraw
+  it and make another. The refusal sentences in Malay, Chinese and Tamil await
+  native review.
+- **Screens checked as components only:** the rates table's button, the
+  several-courts choices, the grid and the promo code's days and hours are
+  tested in jsdom, not in a browser scenario.
+
 ### Live accounting push
 
 ([Xero](../integrations/xero.md),

@@ -7,6 +7,7 @@ import { getVenue } from "@/lib/store";
 import { createResources, MAX_BATCH } from "@/lib/resources";
 import { MAX_CAPACITY, MAX_DEPOSIT, Sport } from "@/lib/types";
 import { logAction } from "@/lib/activity";
+import { changeDetail, MAX_COURTS_TOGETHER, readRateChanges, setRatesTogether } from "@/lib/court-batches";
 import { money, isAmount } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
@@ -97,4 +98,36 @@ export async function POST(req: NextRequest) {
       detail: `${court.name}, ${money(court.offPeakRate)} off-peak / ${money(court.peakRate)} peak`,
     });
   return NextResponse.json({ court: result.courts[0], courts: result.courts }, { status: 201 });
+}
+
+/**
+ * `{ venueId, courtIds: [..], offPeakRate?, peakRate?, memberOffPeakRate?, memberPeakRate? }` — the same rates
+ * on several courts of one venue at once (every court of a sport): each court changed as `PATCH /api/admin/courts/:id`
+ * changes it, all in one transaction, so a court refused refuses them all, with its refusal and the court's name
+ * (`court`, `courtId`), and nothing is saved
+ * (lib/court-batches.ts). Answers `courts`, each as saved. Managers only, as changing one court is (lib/roles.ts).
+ */
+export async function PATCH(req: NextRequest) {
+  const admin = await requireAdmin(req);
+  if (admin instanceof NextResponse) return admin;
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  const input = (body ?? {}) as Record<string, unknown>;
+  if (!Number.isInteger(input.venueId) || (input.venueId as number) <= 0) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
+  const venueId = input.venueId as number;
+  const denied = denyVenue(admin, venueId);
+  if (denied) return denied;
+  if (!Array.isArray(input.courtIds) || input.courtIds.length === 0 || input.courtIds.length > MAX_COURTS_TOGETHER || !input.courtIds.every((id) => Number.isInteger(id) && id > 0))
+    return NextResponse.json({ error: `courtIds lists 1–${MAX_COURTS_TOGETHER} courts.` }, { status: 400 });
+  const rates = readRateChanges(input);
+  if (!rates.ok) return NextResponse.json({ error: rates.error }, { status: 400 });
+  const done = await setRatesTogether(venueId, input.courtIds as number[], rates.changes);
+  if (!done.ok)
+    return NextResponse.json({ error: done.error, ...(done.courtId ? { courtId: done.courtId } : {}), ...(done.court ? { court: done.court } : {}) }, { status: done.error === "Court not found." ? 404 : 409 });
+  for (const { was } of done.changed) await logAction(admin, { venueId, action: "court.changed", detail: `${changeDetail(was, rates.changes)} (${done.changed.length} courts at once)` });
+  return NextResponse.json({ courts: done.changed.map((c) => c.court) }, { headers: { "Cache-Control": "no-store" } });
 }

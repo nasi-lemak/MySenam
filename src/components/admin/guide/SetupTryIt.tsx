@@ -20,7 +20,9 @@ import { formatMinute } from "@/lib/interval";
  * booking made while the venue is a draft is a test, marked as one and kept
  * out of the figures, and a manager clears or keeps them from the banner at the
  * top of the dashboard. A live venue is told it is live and is never encouraged
- * to make a pretend booking: MySenam has no separate preview for one.
+ * to make a pretend booking: MySenam has no pretend bookings for one. Its
+ * prices are checked without booking on the week's prices under Courts &
+ * rates (lib/price-grid.ts).
  */
 
 type Mark = "done" | "todo" | "unchecked";

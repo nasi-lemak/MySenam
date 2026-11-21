@@ -1,6 +1,6 @@
 # Pricing, discounts, memberships and passes
 
-Authoritative for how a price is worked out: prices to the minute, peak bands, holidays, last-minute prices, per-player courts, concessions, promo codes, discounts together, memberships and multi-visit passes.
+Authoritative for how a price is worked out: prices to the minute, peak bands, holidays, last-minute prices, per-player courts, concessions, promo codes, discounts together, memberships and multi-visit passes; and for changing the rates of several courts at once and the week's prices managers check them on.
 Status: [feature status](../product/feature-status.md#pricing) and [memberships, passes and credit](../product/feature-status.md#memberships-passes-and-credit).
 
 ## Prices to the minute
@@ -39,7 +39,7 @@ never the fees.
 ## Prices from a date
 
 A price rise from 1 January is set ahead, under *Courts & rates → Rates and a
-court's own hours from a date*: a court, a date after today, and its off-peak,
+court's own hours from a date*: a court (or [every court of its sport](#several-courts-at-once)), a date after today, and its off-peak,
 peak and member rates from then, with each of its other activities' own rates
 (blank: the court's), as a whole (`court_changes`, migration 0253;
 `src/lib/dated-changes.ts`;
@@ -63,6 +63,48 @@ The rates table above it changes them from today, as before.
 - Only the rates are set from a date. Peak windows, holidays, a policy's
   prices for set lengths, minimums and fees, concessions and membership or
   tier prices change from the moment they are saved.
+
+## Several courts at once
+
+A venue with six badminton courts at one price changes them together, in
+three places, each changing every court of the sport (its main activity) in
+one request:
+
+- **The rates table**: *Rates for all 6 Badminton* under a row's *Save* puts
+  that row's off-peak, peak and member rates on every badminton court
+  (`PATCH /api/admin/courts` with `courtIds`). The row's other fields (name,
+  places, deposit) are not saved by it.
+- **Rates from a date**: *The same for all 6 Badminton courts* on the form
+  (`alsoCourtIds` on `POST /api/admin/courts/:id/changes`). Each court gets
+  its own change, listed under the form and changed or withdrawn on its own;
+  rates given for another activity go to each court that offers it.
+- **Out of service**: [every court of a sport at once](booking.md#courts-out-of-service).
+
+Each court goes through the function that changes one court (`updateCourt`,
+`setCourtRates`, `createOutage`'s checks), with its checks: a member rate
+above the public one, a change already set from that date. **All of it is one
+transaction** (`src/lib/court-batches.ts`): every court takes the change or
+none does, and a refusal names the court that stopped it (`court`) with its
+own reason, *Nothing was saved for any court*. Done, it says *Saved for 6
+courts*. Each court's change is in the activity log as its own line, as
+before, marked as one of several. A manager's, for courts of their own venue
+only, as changing one court is ([roles](../architecture/tenancy.md)).
+
+## A week's prices
+
+*Courts & rates → What customers pay: a week's prices* shows what a customer
+pays for an hour on one court (and activity), each hour of a week, read-only
+(`GET /api/admin/price-grid`, `src/lib/price-grid.ts`): the public price and,
+where it is lower, the member price; peak hours shaded; holidays named and
+priced like the weekend; a closed day said. Each hour is priced by
+`quoteBooking`, the function the quote, the booking form and every booking
+price by, at the rates, hours and peak rules set for that date (rates from a
+date included), so it shows what checkout will charge for that hour. It
+leaves out what depends on who books and when: last-minute prices,
+concessions, promo codes and a tier's percentage; setup and cleanup fees are
+said under it, once per booking. A resource sold by the game has no hourly
+prices and says so. The desk sees it too. It refreshes after rates are saved
+in the table above it.
 
 ## Peak hours and holidays
 
@@ -281,8 +323,22 @@ student card"), and optionally one sport or off-peak hours only.
 A venue advertises a code — `RAYA20` for 20% off, `NEWBIE5` for RM5 — and a
 customer types it when booking. A code is scoped to one venue, optionally to
 one sport, to bookings of at least N hours (which is how a bulk discount is
-expressed), to a date range the **booking** must fall in, and to a number of
-uses.
+expressed), to a date range the **booking** must fall in, to certain
+**weekdays and hours of the day** (below), and to a number of uses.
+
+**Off-peak codes.** A code can be limited to some weekdays (Monday to Friday)
+and to hours of the day (09:00 to 17:00), or either; with neither it is good
+any day at any time, as every code before (`promo_codes.days`, `from_min`,
+`until_min`, migration 0354). The weekday is the booking's business day and the
+hours are the venue's own time, as [peak hours](#peak-hours-and-holidays) are;
+an end at or before the start runs past midnight (22:00 to 02:00). The whole
+booking must lie within the hours: 16:30 to 17:30 is refused on a code until
+17:00. Outside them the booking form, the counter and the venue's API key are
+told why, in the customer's language: *This code is only for bookings between
+09:00 and 17:00* (`PROMO_OFF_HOURS`) or *This code is not for bookings on that
+day of the week* (`PROMO_OFF_DAY`); the claim at booking checks it again
+(`quotePromo` and `applyPromo` in `src/lib/store.ts`). The list of codes shows
+each one's days and hours.
 
 The discount comes off `bookings.total_price` itself, inside the transaction
 that records the use. That ordering is the point: paying from credit or with a
@@ -321,7 +377,7 @@ it says what the code takes off and the total on *Book* includes it, by the
 same arithmetic the booking uses (`promoDiscount`, `src/lib/promo-math.ts`,
 after the concession chosen where the venue and the code allow both);
 refused, it says why (not valid here, not started or run out, not this sport,
-too short a booking, used up) and *Book* waits until the code is put right or
+too short a booking, not that weekday or those hours, used up) and *Book* waits until the code is put right or
 cleared, so nobody is booked at full price by surprise. A code that does not
 go with the concession chosen is refused there as the booking would refuse it.
 The check is advisory: the booking checks the code again with its use limits

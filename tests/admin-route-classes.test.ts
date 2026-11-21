@@ -155,6 +155,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/court-links": "desk",
   "POST /api/admin/court-links": "manager",
   "POST /api/admin/courts": "manager",
+  // The same rates on every court of a sport at once, as changing one court is (lib/court-batches.ts).
+  "PATCH /api/admin/courts": "manager",
   "GET /api/admin/courts/[id]": "desk",
   "PATCH /api/admin/courts/[id]": "manager",
   "GET /api/admin/courts/[id]/changes": "desk",
@@ -281,6 +283,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/player-reports": "owner",
   "GET /api/admin/policy-overrides": "desk",
   "POST /api/admin/policy-overrides": "manager",
+  // A week's prices, read-only: the desk sees prices too (lib/price-grid.ts).
+  "GET /api/admin/price-grid": "desk",
   "GET /api/admin/promos": "desk",
   "POST /api/admin/promos": "manager",
   "POST /api/admin/promos/[id]/void": "manager",

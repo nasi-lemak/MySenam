@@ -594,6 +594,14 @@ export interface PromoCode {
    * discounts together (lib/discounts.ts). Optional for older callers; absent is no.
    */
   combinable?: boolean;
+  /**
+   * An off-peak code: only for bookings on these weekdays (0 Sunday), by the venue's business day. null or
+   * absent, any day (migration 0354).
+   */
+  days?: number[] | null;
+  /** Only for bookings wholly within these minutes of the day, in the venue's time (an end past 1440 is the next morning); null, all day. */
+  fromMin?: number | null;
+  untilMin?: number | null;
   /** Why it cannot be used today, if it cannot. */
   unusableReason?: string;
   /** The same, as a phrase a staff screen says in the staff language. */
