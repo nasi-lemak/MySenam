@@ -672,6 +672,8 @@ describe.skipIf(gateway === null)("membership validity on the session's date", (
     await s.step(manager, "marks the flag done, saying she was admitted", async () => {
       const mp = manager.page;
       const flags = mp.locator("section").filter({ has: mp.getByRole("heading", { name: "Bookings to decide: a membership no longer covers them" }) });
+      // Done asks what was done (a prompt, kept with the flag).
+      mp.once("dialog", (d) => void (d.type() === "prompt" ? d.accept("Admitted at the desk; renewal paid today.") : d.accept()));
       await flags.locator("li").filter({ hasText: todayCode }).getByRole("button", { name: "Done" }).click();
       await gone(flags.locator("li").filter({ hasText: todayCode }));
     });
