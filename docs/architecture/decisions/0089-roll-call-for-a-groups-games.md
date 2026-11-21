@@ -1,0 +1,41 @@
+# ADR 0089: A group's games take a roll call: each member invited, answering in or out
+
+- **Status:** current. The owner asked on 2026-11-21 for features that work together for a group that plays again and
+  again: a booking leading to its game, the group asked each time, and each member saying whether they come this
+  round. Migration `0353_roll_call.sql`. How it works is in
+  [roll call for a group's games](../../features/matchmaking.md#roll-call-for-a-groups-games).
+- **Context:** the pieces were built apart ([ADR 0016](0016-matchmaking-on-open-games.md)). A host could open a game on
+  their booking, invite a group to it in one go, and make a weekly booking a weekly game that invited last week's
+  players; an invited player could say yes or no. But nothing led from a booking to its game; a weekly game knew no
+  group, so each week the host invited by hand and a member who missed a week dropped out of the next; and a no left
+  no trace the host could see, so "can't come" and "not seen it yet" looked the same. Ordinary invitations also last
+  48 hours and a game holds at most three outstanding a place, which suits strangers and cuts a group short.
+
+## Decision
+
+- **A game, or a weekly game, may be tied to one of the host's groups:** an active group the host is a member of.
+  Its *roll call* is the ordinary invitation (lib/games.ts `invitePlayer`) to each member but the host, once a game,
+  and every check of who may be invited stands: both sides agreed to the group, nobody across a block, adults-only
+  games to declared adults, the game's own rules when they answer.
+- **In is taking up the host's invitation** (a place if one is free, the waiting list if the game keeps one); **out is
+  turning it down**, which stays on the host's roll call as an answer. Until the game starts, somebody who said out may
+  say **in after all**, which is taking up the same invitation again and is refused as any join would be (leaving them
+  out). In and out never book a court or move money other than a player's share to the venue.
+- **A roll call's invitations stand until the game starts** and are neither held back by, nor counted toward, the
+  daily limit or the game's outstanding invitations (they are marked, `open_game_players.roll_call`): an invitation
+  holds no place and nobody waits on it, and a roll call goes once a game to a group of at most 60 people who each
+  agreed to be in it with the host. Only a roll call's invitation may be changed from out to in after all.
+- **A one-off game's roll call goes when it is opened; a weekly game's each date's goes once it is six days away**
+  (`ROLL_CALL_DAYS`), after the week before, never all weeks at once. The scheduler sends those due, each once, claimed
+  so two servers never both send one. The host can change or drop a weekly game's group; dates whose roll call went keep
+  theirs.
+- **A booking leads to its game:** the confirmation of a booking made signed in, and My Booking for one of the account's
+  own courts, offer *Find players or invite your group*, which opens the games page with that booking chosen.
+- **A group's name is for its members:** the roll call is shown to the host and to those it invited, never on a listed
+  game.
+
+## Consequences
+
+- A member who joins the group after a game's roll call went is not invited to that game; the next week's includes them.
+- The invitation email is the ordinary one ("… invited you to a game"); it does not name the group.
+- Six days suits a weekly game; a fortnightly booking is not a weekly game, so the question does not arise yet.

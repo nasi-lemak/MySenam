@@ -1072,6 +1072,20 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   image would have been refused; the image now installs 19's and its build
   fails unless `pg_dump` is 19. Staging has not been run end to end on 19.
 
+### Roll call for a group's games
+
+([Roll call](../features/matchmaking.md#roll-call-for-a-groups-games),
+[ADR 0089](../architecture/decisions/0089-roll-call-for-a-groups-games.md).)
+
+- **Not checked in a browser scenario:** the library, the routes' pieces and
+  the screens are tested; no acceptance scenario plays a week of answers.
+- **The email does not name the group:** a roll call sends the ordinary
+  invitation email from the host.
+- **Joining the group late:** a member who joins after a game's roll call went
+  is not invited to that game, only to the next week's.
+- **Six days, fixed:** each weekly date's roll call goes six days before; a
+  host cannot choose another lead.
+
 ### Rosters and supervision
 
 ([Who supervises a session](../features/venue-operations.md#who-supervises-a-session),

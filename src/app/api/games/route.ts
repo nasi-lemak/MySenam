@@ -44,8 +44,8 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ bookingCode, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly? }` —
- * open one of your bookings to other players.
+ * `{ bookingCode, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly?, groupId? }` —
+ * open one of your bookings to other players; with `groupId`, a group you are in gets its roll call (lib/roll-call.ts).
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
     waitlist: body.waitlist === true,
     intensity: typeof body.intensity === "string" ? (body.intensity as Intensity) : undefined,
     adultsOnly: body.adultsOnly === true,
+    rollCallGroupId: body.groupId === undefined || body.groupId === null ? null : (body.groupId as number),
   });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status ?? 400 });
   return NextResponse.json({ game: result.game }, { status: 201 });

@@ -25,6 +25,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
+/** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
+const ROLL_CALL_DAYS = 6;
 const levelLabel = (t: T, level: Level) => t(`games.level.${level}`);
 
 interface MyBooking {
@@ -75,7 +77,7 @@ export default function GamesPage() {
   const [shared, setShared] = useState<{ game: OpenGame; link?: string } | null>(null);
   // What came of the last thing done to one game, shown beside it: `at` names the place on the page.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [series, setSeries] = useState<{ id: number; title: string | null; games: OpenGame[] }[]>([]);
+  const [series, setSeries] = useState<{ id: number; title: string | null; group: { id: number; name: string } | null; games: OpenGame[] }[]>([]);
   // A private game's short code, typed in (ADR 0080): it leads to the game as its link would.
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -256,6 +258,7 @@ export default function GamesPage() {
               <span>
                 {s.title ?? s.games[0]?.venueName} · {t("games.datesLeft", { n: s.games.filter((g) => g.status === "open" && g.date >= today).length })}
               </span>
+              <WeeklyGroup t={t} series={s} act={act} />
               <EndWeekly t={t} series={s} hosting={mine?.hosting ?? []} act={act} />
             </div>
           ))}
@@ -558,8 +561,9 @@ function MyGames({
               <span className="text-xs text-slate-500">{g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}</span>
             )}
           </div>
+          {g.rollCall && <RollCallSummary t={t} g={g} />}
           {(g.players ?? []).length === 0 && (g.emailInvites ?? []).length === 0 ? (
-            <p className="mt-1 text-slate-500">{t("games.nobodyYet")}</p>
+            <p className="mt-1 text-slate-500">{g.rollCall && !g.rollCall.sentAt ? null : t("games.nobodyYet")}</p>
           ) : (
             <ul className="mt-2 space-y-1">
               {(g.players ?? [])
@@ -617,6 +621,15 @@ function MyGames({
                     )}
                   </li>
                 ))}
+              {/* A roll call's answers: those who said they are out, shown as an answer, with nothing to do. */}
+              {g.rollCall &&
+                (g.players ?? [])
+                  .filter((p: GamePlayer) => p.status === "left" && p.invited)
+                  .map((p: GamePlayer) => (
+                    <li key={`out-${p.id}`} className="text-slate-500" data-testid="roll-call-out">
+                      {p.name} · {t("games.rollCall.out")}
+                    </li>
+                  ))}
               {/* Invited by email: nothing about who until they accept; withdrawn on a confirm, until then. */}
               {(g.emailInvites ?? []).map((x) => (
                 <li key={`email-${x.id}`} className="flex flex-wrap items-center gap-2 text-slate-500" data-testid="email-invite">
@@ -660,10 +673,14 @@ function MyGames({
               : g.mine?.status === "waitlisted"
                 ? t("games.waitlisted")
                 : g.mine?.status === "invited"
-                  ? t("games.invitedYou", { name: g.hostName })
-                  : g.mine?.status === "offered"
-                    ? t("games.offered", { time: (g.mine.expiresAt ?? "").slice(11, 16) })
-                    : t("games.in")}{" "}
+                  ? g.rollCall
+                    ? t("games.rollCall.asks", { group: g.rollCall.groupName })
+                    : t("games.invitedYou", { name: g.hostName })
+                  : g.mine?.status === "left"
+                    ? t("games.rollCall.youSaidOut")
+                    : g.mine?.status === "offered"
+                      ? t("games.offered", { time: (g.mine.expiresAt ?? "").slice(11, 16) })
+                      : t("games.in")}{" "}
             <SafetyButtons t={t} userId={g.hostId} gameId={g.id} done={say} />
           </span>
           <span className="flex flex-wrap items-center gap-2">
@@ -686,13 +703,23 @@ function MyGames({
                 onClick={() => void act(`/api/games/${g.id}`, { action: "join" })}
                 className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
               >
-                {g.mine.status === "offered" ? t("games.takePlace") : t("games.acceptInvite")}
+                {g.mine.status === "offered" ? t("games.takePlace") : g.rollCall ? t("games.rollCall.imIn") : t("games.acceptInvite")}
               </button>
             )}
-            {!started(g) && !g.mine?.toConfirm && (
+            {!started(g) && g.mine?.status === "left" && g.rollCall && (
+              <button
+                onClick={() => void act(`/api/games/${g.id}`, { action: "backIn" })}
+                className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
+              >
+                {t("games.rollCall.backIn")}
+              </button>
+            )}
+            {!started(g) && !g.mine?.toConfirm && g.mine?.status !== "left" && (
               <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={small}>
                 {g.mine?.status === "invited"
-                  ? t("games.declineInvite")
+                  ? g.rollCall
+                    ? t("games.rollCall.imOut")
+                    : t("games.declineInvite")
                   : g.mine?.status === "offered"
                     ? t("games.letGo")
                     : g.mine?.status === "requested" || g.mine?.status === "waitlisted"
@@ -761,6 +788,76 @@ function MyMarks({ t, marks, act, max }: { t: T; marks: MyMark[]; act: (url: str
   );
 }
 
+/** The community groups the signed-in player is in: those a roll call can go to (lib/roll-call.ts). */
+function useMyGroups(): { id: number; name: string }[] {
+  const [groups, setGroups] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => {
+    fetch("/api/groups", { cache: "no-store" })
+      .then((r) => (r.ok ? readJson(r) : { groups: [] }))
+      .then((d) =>
+        setGroups(
+          ((d.groups ?? []) as { id: number; name: string; status: string; mine?: { status: string } | null }[])
+            .filter((x) => x.status === "active" && x.mine?.status === "member")
+            .map((x) => ({ id: x.id, name: x.name }))
+        )
+      )
+      .catch(() => {});
+  }, []);
+  return groups;
+}
+
+/**
+ * A roll call, for its host: who said they are in, who said out, who has not answered and who waits; or, for a weekly
+ * game's date still to come, when it goes. Counts people once each, from the players' own rows.
+ */
+function RollCallSummary({ t, g }: { t: T; g: OpenGame }) {
+  const rc = g.rollCall!;
+  if (!rc.sentAt) return <p className="mt-1 text-slate-600" data-testid="roll-call">{t("games.rollCall.notYet", { group: rc.groupName, days: ROLL_CALL_DAYS })}</p>;
+  const players = g.players ?? [];
+  const count = (s: string) => players.filter((p: GamePlayer) => p.status === s && (s !== "left" || p.invited)).length;
+  return (
+    <p className="mt-1 text-slate-700" data-testid="roll-call">
+      {t("games.rollCall.summary", { group: rc.groupName, in: count("accepted"), out: count("left"), none: count("invited") })}
+      {count("waitlisted") > 0 && ` · ${t("games.waitingCount", { n: count("waitlisted") })}`}
+    </p>
+  );
+}
+
+/** For a weekly game's host: the group each week's roll call goes to, or none. */
+function WeeklyGroup({
+  t,
+  series,
+  act,
+}: {
+  t: T;
+  series: { id: number; group: { id: number; name: string } | null };
+  act: (url: string, body: object, done?: string) => Promise<void>;
+}) {
+  const groups = useMyGroups();
+  if (groups.length === 0 && !series.group) return null;
+  return (
+    <label className="flex items-center gap-2 text-xs text-slate-600">
+      {t("games.rollCall.groupWeekly")}
+      <select
+        value={series.group?.id ?? ""}
+        onChange={(e) =>
+          void act(`/api/games/series/${series.id}`, { action: "group", groupId: e.target.value ? Number(e.target.value) : null }, t("games.rollCall.groupSaved"))
+        }
+        className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+        data-testid={`weekly-group-${series.id}`}
+      >
+        <option value="">{t("games.rollCall.noGroup")}</option>
+        {series.group && !groups.some((x) => x.id === series.group!.id) && <option value={series.group.id}>{series.group.name}</option>}
+        {groups.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Open one of your own upcoming bookings to other players. */
 function OpenOne({
   t,
@@ -784,11 +881,20 @@ function OpenOne({
   const [intensity, setIntensity] = useState<Intensity>("any");
   const [adultsOnly, setAdultsOnly] = useState(false);
   const [weekly, setWeekly] = useState(false);
+  // The group whose members are each invited and answer in or out (lib/roll-call.ts); "" none.
+  const [groupId, setGroupId] = useState("");
+  const groups = useMyGroups();
 
   useEffect(() => {
     fetch("/api/my/bookings", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : { bookings: [] }))
       .then((d) => setBookings(d.bookings ?? []));
+    // Come from a booking ("find players or invite your group"): that booking chosen, and the form in view.
+    const named = new URLSearchParams(window.location.search).get("booking");
+    if (named) {
+      setCode(named.toUpperCase());
+      window.setTimeout(() => document.getElementById("open-game")?.scrollIntoView({ block: "start" }), 300);
+    }
   }, []);
 
   const now = new Date();
@@ -799,13 +905,13 @@ function OpenOne({
       !hosted.includes(b.code) &&
       slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
   );
-  const chosen = upcoming.find((b) => b.code === code) ?? upcoming[0];
+  const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? upcoming[0];
   // Split the court evenly among everybody playing, to the 50 sen.
   const suggested = chosen ? Math.ceil((chosen.totalPrice / (spots + 1)) * 2) / 2 : 0;
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="rounded-xl border border-dashed border-slate-300 bg-white p-4">
+    <section id="open-game" className="scroll-mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-4" data-testid="open-game">
       <h2 className="font-semibold">{t("games.openTitle")}</h2>
       {upcoming.length === 0 ? (
         <p className="mt-1 text-sm text-slate-500">{t("games.noBookings")}</p>
@@ -827,8 +933,9 @@ function OpenOne({
                 waitlist,
                 intensity,
                 adultsOnly,
+                ...(groupId ? { groupId: Number(groupId) } : {}),
               },
-              weekly && chosen?.seriesCode ? t("games.weeklyStarted") : t("games.opened")
+              groupId ? t("games.rollCall.opened") : weekly && chosen?.seriesCode ? t("games.weeklyStarted") : t("games.opened")
             );
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"
@@ -913,6 +1020,24 @@ function OpenOne({
             <label className="flex items-center gap-1.5 pb-2 text-slate-600">
               <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} name="weekly" />
               {t("games.weekly")}
+            </label>
+          )}
+          {groups.length > 0 && (
+            <label className="flex flex-col text-xs text-slate-500">
+              {weekly && chosen?.seriesCode ? t("games.rollCall.groupWeekly") : t("games.rollCall.group")}
+              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={input} name="groupId">
+                <option value="">{t("games.rollCall.noGroup")}</option>
+                {groups.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+              {groupId && (
+                <span className="mt-1 max-w-xs text-slate-600">
+                  {weekly && chosen?.seriesCode ? t("games.rollCall.hintWeekly", { days: ROLL_CALL_DAYS }) : t("games.rollCall.hint")}
+                </span>
+              )}
             </label>
           )}
           <input

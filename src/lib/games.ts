@@ -200,6 +200,11 @@ export interface OpenGame {
   emailInvites?: EmailInvitation[];
   /** Whether the venue takes shares online. */
   payOnline: boolean;
+  /**
+   * For its host and those it invited: the community group its roll call goes to, and when it went (null: not yet).
+   * Never on a listed game: a private group's name is for its members (lib/roll-call.ts).
+   */
+  rollCall?: { groupId: number; groupName: string; sentAt: string | null } | null;
 }
 
 interface GameRow {
@@ -355,6 +360,8 @@ export async function openGame(
     intensity?: Intensity;
     adultsOnly?: boolean;
     seriesId?: number | null;
+    /** A community group of the host's whose members are each invited and answer in or out (lib/roll-call.ts). */
+    rollCallGroupId?: number | null;
   }
 ): Promise<GameResult> {
   const db = getDb();
@@ -405,11 +412,15 @@ export async function openGame(
   if (visibility !== "public" && visibility !== "private") return { ok: false, error: "Public or private." };
   const intensity = input.intensity ?? "any";
   if (!["casual", "competitive", "any"].includes(intensity)) return { ok: false, error: "Casual, competitive or either." };
+  const rollCall = await import("./roll-call");
+  const groupId = input.rollCallGroupId ?? null;
+  if (groupId !== null && !(await rollCall.groupForRollCall(hostId, groupId))) return { ok: false, error: rollCall.NOT_YOUR_GROUP, status: 404 };
 
   const info = await db
     .prepare(
-      `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id,
+                               roll_call_group_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       booking.id,
@@ -424,9 +435,13 @@ export async function openGame(
       input.waitlist ? 1 : 0,
       intensity,
       input.adultsOnly ? 1 : 0,
-      input.seriesId ?? null
+      input.seriesId ?? null,
+      groupId
     );
-  return { ok: true, game: (await gameById(info.lastInsertRowid as number))! };
+  const id = info.lastInsertRowid as number;
+  // A one-off game's roll call goes now; a weekly game's dates each get theirs once they are near (lib/roll-call.ts).
+  if (groupId !== null && !input.seriesId) await rollCall.sendRollCall(id);
+  return { ok: true, game: (await gameById(id))! };
 }
 
 /** The host's view of a game: everybody who asked, and how they stand. */
@@ -835,7 +850,7 @@ export async function invitesToday(userId: number): Promise<number> {
   const row = (await getDb()
     .prepare(
       `SELECT (SELECT COUNT(*) FROM open_game_players p WHERE p.invited_by = ? AND p.created_at >= datetime('now', '-1 day')
-                 AND NOT ${FROM_EMAIL_INVITATION("p", "game_id")})
+                 AND NOT p.roll_call AND NOT ${FROM_EMAIL_INVITATION("p", "game_id")})
             + (SELECT COUNT(*) FROM group_members m WHERE m.invited_by = ? AND m.created_at >= datetime('now', '-1 day')
                  AND NOT ${FROM_EMAIL_INVITATION("m", "group_id")})
             + ${EMAIL_INVITES_TODAY} AS n`
@@ -850,7 +865,7 @@ export type InviteResult = { ok: true; game: OpenGame } | { ok: false; error: st
  * Invite somebody to a game: its host, or a player in it where the game is
  * public. It stands for INVITE_HOURS, or until the game starts.
  */
-export async function invitePlayer(inviterId: number, gameId: number, inviteeId: number): Promise<InviteResult> {
+export async function invitePlayer(inviterId: number, gameId: number, inviteeId: number, opts: { rollCall?: boolean } = {}): Promise<InviteResult> {
   const game = await gameById(gameId);
   if (!game || game.status !== "open") return { ok: false, error: NOT_TAKING, status: 404 };
   if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
@@ -864,12 +879,16 @@ export async function invitePlayer(inviterId: number, gameId: number, inviteeId:
   if (!(await mayInvite(inviterId, inviteeId)) || (await blockedInGame(inviteeId, gameId)))
     return { ok: false, error: "They cannot be invited to this game." };
   if (game.adultsOnly && (await declaredAdult(inviteeId)) !== true) return { ok: false, error: "They cannot be invited to this game." };
-  if ((await invitesToday(inviterId)) >= INVITES_PER_DAY) return { ok: false, error: "You have sent a lot of invitations today. Please try again tomorrow.", status: 429 };
+  // A roll call goes to a group whose members each agreed to be in it with the host, once a game: not to strangers, so
+  // neither the daily limit nor the game's outstanding invitations hold it back, and it stands until the game starts,
+  // since an invitation holds no place (lib/roll-call.ts).
+  if (!opts.rollCall && (await invitesToday(inviterId)) >= INVITES_PER_DAY)
+    return { ok: false, error: "You have sent a lot of invitations today. Please try again tomorrow.", status: 429 };
 
-  const until = untilAtMost(game, INVITE_HOURS * 60);
+  const until = untilAtMost(game, opts.rollCall ? Number.POSITIVE_INFINITY : INVITE_HOURS * 60);
   const refused = await withTransaction(async (): Promise<string | null> => {
     await lockPlaces(gameId);
-    if ((await invitationsOut(gameId)) >= game.spots * OPEN_INVITES_PER_SPOT) return "Wait for some of the invitations already sent to be answered.";
+    if (!opts.rollCall && (await invitationsOut(gameId)) >= game.spots * OPEN_INVITES_PER_SPOT) return "Wait for some of the invitations already sent to be answered.";
     const existing = (await db.prepare("SELECT id, status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, inviteeId)) as
       | { id: number; status: PlayerStatus }
       | undefined;
@@ -879,13 +898,15 @@ export async function invitePlayer(inviterId: number, gameId: number, inviteeId:
     let rowId: number;
     if (existing) {
       await db
-        .prepare("UPDATE open_game_players SET status = 'invited', invited_by = ?, expires_at = ?, decided_at = NULL, created_at = datetime('now') WHERE id = ?")
-        .run(inviterId, until, existing.id);
+        .prepare(
+          "UPDATE open_game_players SET status = 'invited', invited_by = ?, expires_at = ?, decided_at = NULL, created_at = datetime('now'), roll_call = ? WHERE id = ?"
+        )
+        .run(inviterId, until, opts.rollCall === true, existing.id);
       rowId = existing.id;
     } else
       rowId = (await db
-        .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, expires_at) VALUES (?, ?, 'invited', ?, ?)")
-        .run(gameId, inviteeId, inviterId, until)).lastInsertRowid!;
+        .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, expires_at, roll_call) VALUES (?, ?, 'invited', ?, ?, ?)")
+        .run(gameId, inviteeId, inviterId, until, opts.rollCall === true)).lastInsertRowid!;
     const inviter = (await db.prepare("SELECT name FROM users WHERE id = ?").get(inviterId)) as { name: string };
     await tellPlayer(inviteeId, game, "invited", { by: firstName(inviter.name), dedupeKey: `game-invite:${rowId}:${until}` });
     return null;
@@ -1327,21 +1348,26 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
   const hosting = ((await db
     .prepare(`${GAME_SELECT} WHERE g.host_id = ? AND b.date >= ? ORDER BY b.date, b.start_min`)
     .all(userId, since)) as GameRow[]).map(toGame);
+  const { rollCallOf } = await import("./roll-call");
   for (const g of hosting) {
     g.players = await gamePlayers(g.id);
     g.emailInvites = await openEmailInvitations({ gameId: g.id });
     g.move = await moveOf(g.id);
+    g.rollCall = await rollCallOf(g.id);
   }
+  // Somebody who said they are out of a roll call still sees the game, to say they are in after all (lib/roll-call.ts).
   const playing = ((await db
     .prepare(
       `${GAME_SELECT} WHERE b.date >= ? AND g.id IN (
-         SELECT game_id FROM open_game_players WHERE user_id = ? AND status IN (${ACTIVE_SQL}))
+         SELECT p.game_id FROM open_game_players p
+          WHERE p.user_id = ? AND (p.status IN (${ACTIVE_SQL}) OR (p.status = 'left' AND p.roll_call)))
        ORDER BY b.date, b.start_min`
     )
     .all(since, userId)) as GameRow[]).map(toGame);
   for (const g of playing) {
     g.mine = await myPlace(userId, g.id);
     if (g.mine?.status === "accepted") g.move = await moveOf(g.id);
+    if (g.mine?.status === "invited" || g.mine?.status === "left" || g.mine?.status === "accepted") g.rollCall = await rollCallOf(g.id);
   }
   return { hosting, playing };
 }

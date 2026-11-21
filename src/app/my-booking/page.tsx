@@ -466,6 +466,12 @@ export default function MyBookingPage() {
               <BookAgain code={b.code} phone={phone} />
             </div>
           )}
+          {/* One of the account's own courts still to come: a tap from finding players or inviting a group (lib/roll-call.ts). */}
+          {signedIn && b.status === "confirmed" && !b.classId && !b.participantId && (mine ?? []).some((m) => m.code === b.code) && (
+            <Link href={`/games?booking=${encodeURIComponent(b.code)}`} className="mt-3 inline-block text-sm font-semibold text-brand-700 underline" data-testid="find-players">
+              👥 {t("done.findPlayers")}
+            </Link>
+          )}
           {b.status === "confirmed" && (
             <>
               {/* Pay online, or split the cost: the same as the account page offers (components/BookingPayment.tsx). */}
