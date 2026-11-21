@@ -1,7 +1,8 @@
 // Client-safe helpers for sharing/exporting a booking. Court times are local
 // to the install (lib/region.ts); calendar formats want UTC.
 import { DEFAULT_SITE_NAME } from "./site";
-import { money } from "./region";
+import { money, shortDate } from "./region";
+import type { T } from "./i18n";
 import { formatHour, slotStartsAt } from "./time";
 
 export interface BookingShareInfo {
@@ -121,14 +122,30 @@ export function googleCalendarUrl(b: BookingShareInfo): string {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-export function whatsappShareUrl(b: BookingShareInfo): string {
-  const text =
-    `🏸 Court booked on ${b.siteName ?? DEFAULT_SITE_NAME}!\n\n` +
-    `${b.courtName} @ ${b.venueName}\n` +
-    `📅 ${b.date}, ${formatHour(b.startHour)} – ${formatHour(b.endHour)}\n` +
-    `💰 ${money(b.totalPrice)}\n` +
-    `🎟️ Code: ${b.code}\n\nSee you there!`;
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+/**
+ * A booking as a WhatsApp message to the people coming: what, where (with the venue's address where it has one),
+ * when, the price and the code. In the customer's language when given their translator, else English. Never the link
+ * that manages the booking, the check-in pass or a door code: those are the customer's own.
+ */
+export function whatsappShareUrl(b: BookingShareInfo, t?: T): string {
+  const site = b.siteName ?? t?.site ?? DEFAULT_SITE_NAME;
+  const text = t
+    ? t("done.shareText", {
+        site,
+        court: b.courtName,
+        venue: b.venueName,
+        date: shortDate(b.date, t.locale, true),
+        time: `${formatHour(b.startHour, t.locale)} – ${formatHour(b.endHour, t.locale)}`,
+        price: money(b.totalPrice),
+        code: b.code,
+      })
+    : `🏸 Court booked on ${site}!\n\n` +
+      `${b.courtName} @ ${b.venueName}\n` +
+      `📅 ${b.date}, ${formatHour(b.startHour)} – ${formatHour(b.endHour)}\n` +
+      `💰 ${money(b.totalPrice)}\n` +
+      `🎟️ Code: ${b.code}\n\nSee you there!`;
+  const where = b.venueAddress ? `\n📍 ${b.venueAddress}` : "";
+  return `https://wa.me/?text=${encodeURIComponent(text + where)}`;
 }
 
 /** Directions to a venue in Google Maps: by its pin where it has one, else by its address; null with neither. */

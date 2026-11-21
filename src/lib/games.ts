@@ -204,7 +204,7 @@ export interface OpenGame {
    * For its host and those it invited: the community group its roll call goes to, and when it went (null: not yet).
    * Never on a listed game: a private group's name is for its members (lib/roll-call.ts).
    */
-  rollCall?: { groupId: number; groupName: string; sentAt: string | null } | null;
+  rollCall?: { groupId: number; groupName: string; groupPublic: boolean; sentAt: string | null } | null;
 }
 
 interface GameRow {

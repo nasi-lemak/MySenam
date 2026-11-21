@@ -3,6 +3,7 @@ import { baseUrl, drainOutbox, emailPlayer } from "./outbox";
 import { blockedBetween, related } from "./player-safety";
 import { declaredAdult } from "./player-profiles";
 import { gameById, invitePlayer, invitesToday, INVITES_PER_DAY } from "./games";
+import { rollCallsForNewMember } from "./roll-call";
 import {
   claimInvitation,
   GROUP_INVITE_DAYS,
@@ -230,7 +231,10 @@ export async function joinGroup(userId: number, groupId: number): Promise<GroupR
     return null;
   });
   if (refused) return { ok: false, error: refused };
-  return { ok: true, group: (await groupView(groupId, userId))! };
+  const view = (await groupView(groupId, userId))!;
+  // An invitation taken up makes a member at once: the group's roll calls still to come reach them (ADR 0089).
+  if (view.mine?.status === "member") await rollCallsForNewMember(groupId, userId);
+  return { ok: true, group: view };
 }
 
 export async function leaveGroup(userId: number, groupId: number): Promise<GroupResult> {
@@ -276,6 +280,7 @@ export async function decideMember(organiserId: number, memberId: number, action
     return null;
   });
   if (refused) return { ok: false, error: refused };
+  if (action === "accept") await rollCallsForNewMember(row.group_id, row.user_id);
   return { ok: true, group: (await groupView(row.group_id, organiserId))! };
 }
 
@@ -349,6 +354,7 @@ export async function acceptGroupInvitation(user: { id: number }, invitation: In
   if (!group || group.status !== "active" || group.organiserId !== invitation.invitedBy || user.id === group.organiserId) return invitationInvalid();
   if (!(await mayJoinByInvitation(group.organiserId, user.id))) return invitationInvalid();
   const db = getDb();
+  let joined = false;
   const refused = await withTransaction(async (): Promise<PlayerAcceptResult | null> => {
     await db.prepare("SELECT id FROM community_groups WHERE id = ? FOR UPDATE").get(groupId);
     const now = await membership(groupId, user.id);
@@ -361,11 +367,13 @@ export async function acceptGroupInvitation(user: { id: number }, invitation: In
     }
     if (!(await claimInvitation(invitation.id, user.id))) return invitationInvalid();
     if (now?.status === "member") return null;
+    joined = true;
     if (now) await db.prepare("UPDATE group_members SET status = 'member', invited_by = ? WHERE id = ?").run(group.organiserId, now.id);
     else await db.prepare("INSERT INTO group_members (group_id, user_id, status, invited_by) VALUES (?, ?, 'member', ?)").run(groupId, user.id, group.organiserId);
     return null;
   });
   if (refused) return refused;
+  if (joined) await rollCallsForNewMember(groupId, user.id);
   return { ok: true, kind: "group", groupId, name: group.name };
 }
 

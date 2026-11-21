@@ -1081,8 +1081,10 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   the screens are tested; no acceptance scenario plays a week of answers.
 - **The email does not name the group:** a roll call sends the ordinary
   invitation email from the host.
-- **Joining the group late:** a member who joins after a game's roll call went
-  is not invited to that game, only to the next week's.
+- **Posting it on WhatsApp reaches only the group's members here:** somebody in
+  the WhatsApp group who is not a member of the group in MySenam cannot answer
+  from the posted address until they join it (a private group's organiser
+  invites them by email). Nothing checks who is in the WhatsApp group.
 - **Six days, fixed:** each weekly date's roll call goes six days before; a
   host cannot choose another lead.
 
