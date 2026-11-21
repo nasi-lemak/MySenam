@@ -18,7 +18,7 @@ import type { MyMark } from "@/lib/no-show-marks";
 import { shortDate } from "@/lib/region";
 import type { Intensity } from "@/lib/player-profiles";
 import { Suggested } from "./Suggested";
-import { HostTools, SafetyButtons } from "./HostTools";
+import { HostTools, linkMessage, SafetyButtons } from "./HostTools";
 import { HostMove, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
 import { EmptyState } from "@/components/EmptyState";
@@ -75,6 +75,10 @@ export default function GamesPage() {
   // A game shared with a link: /games?game=12&link=…, shown on top, private or not; a public one
   // by its number alone (/games?game=12), which is where signing in to join it comes back to.
   const [shared, setShared] = useState<{ game: OpenGame; link?: string } | null>(null);
+  // A game named in the address that is one of this player's own (a roll call shared on WhatsApp): its card, picked out.
+  const [focus, setFocus] = useState<number | null>(null);
+  // A game named in the address that this viewer cannot see: the address to come back to once signed in.
+  const [sharedMissing, setSharedMissing] = useState<string | null>(null);
   // What came of the last thing done to one game, shown beside it: `at` names the place on the page.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [series, setSeries] = useState<{ id: number; title: string | null; group: { id: number; name: string } | null; games: OpenGame[] }[]>([]);
@@ -97,9 +101,14 @@ export default function GamesPage() {
     setGames(data.games ?? []);
     setDays(data.days ?? null);
     setSignedIn(Boolean(data.signedIn));
+    let ownGames: OpenGame[] = [];
     if (data.signedIn) {
       const [m, l] = await Promise.all([fetch("/api/my/games", { cache: "no-store" }), fetch("/api/my/levels", { cache: "no-store" })]);
-      if (m.ok) setMine(await readJson(m));
+      if (m.ok) {
+        const myGames = await readJson(m);
+        setMine(myGames);
+        ownGames = [...(myGames.hosting ?? []), ...(myGames.playing ?? [])];
+      }
       if (l.ok) setLevels((await readJson(l)).levels);
       const s = await fetch("/api/games/series", { cache: "no-store" });
       if (s.ok) setSeries((await readJson(s)).series);
@@ -108,8 +117,16 @@ export default function GamesPage() {
     const sharedId = Number(q.get("game"));
     const link = q.get("link") || undefined;
     if (Number.isInteger(sharedId) && sharedId > 0) {
-      const one = await fetch(`/api/games/${sharedId}${link ? `?link=${encodeURIComponent(link)}` : ""}`, { cache: "no-store" });
-      setShared(one.ok ? { game: (await readJson(one)).game, ...(link ? { link } : {}) } : null);
+      if (ownGames.some((g) => g.id === sharedId)) {
+        // Already the player's: answered from their own card (I'm in, I'm out), not as a stranger asking.
+        setShared(null);
+        setSharedMissing(null);
+        setFocus(sharedId);
+      } else {
+        const one = await fetch(`/api/games/${sharedId}${link ? `?link=${encodeURIComponent(link)}` : ""}`, { cache: "no-store" });
+        setShared(one.ok ? { game: (await readJson(one)).game, ...(link ? { link } : {}) } : null);
+        setSharedMissing(one.ok ? null : `${window.location.pathname}${window.location.search}`);
+      }
     }
     setRefreshKey((k) => k + 1);
   }, [sport, date, level, who, near]);
@@ -117,6 +134,10 @@ export default function GamesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (focus !== null) document.getElementById(`game-${focus}`)?.scrollIntoView?.({ block: "center" });
+  }, [focus, mine]);
 
   async function joinWithCode(e: React.FormEvent) {
     e.preventDefault();
@@ -246,8 +267,23 @@ export default function GamesPage() {
         </section>
       )}
 
+      {sharedMissing && (
+        <section role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="shared-missing">
+          {signedIn ? (
+            t("games.sharedMissing")
+          ) : (
+            <>
+              {t("games.sharedSignIn")}{" "}
+              <Link href={`/login?next=${encodeURIComponent(sharedMissing)}`} className="font-semibold underline">
+                {t("games.sharedSignInButton")}
+              </Link>
+            </>
+          )}
+        </section>
+      )}
+
       {signedIn && mine && (mine.hosting.length > 0 || mine.playing.length > 0) && (
-        <MyGames t={t} mine={mine} act={act} refresh={load} say={(msg, err) => (err ? setError(err) : setNotice(msg))} />
+        <MyGames t={t} mine={mine} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? setError(err) : setNotice(msg))} />
       )}
 
       {series.length > 0 && (
@@ -527,12 +563,14 @@ function MyGames({
   act,
   refresh,
   say,
+  focus = null,
 }: {
   t: T;
   mine: { hosting: OpenGame[]; playing: OpenGame[]; noShows: number; maxNoShows: number; marks: MyMark[] };
   act: (url: string, body: object, done?: string) => Promise<void>;
   refresh: () => Promise<void>;
   say: (msg: string | null, error?: string) => void;
+  focus?: number | null;
 }) {
   const when = (g: OpenGame) => `${g.date} ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
   // Local time, whatever the phone's own clock is set to.
@@ -546,7 +584,12 @@ function MyGames({
       )}
       {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
       {mine.hosting.map((g) => (
-        <div key={g.id} className="rounded-lg bg-white p-3 text-sm shadow-sm" data-testid={`hosted-${g.id}`}>
+        <div
+          key={g.id}
+          id={`game-${g.id}`}
+          className={`rounded-lg bg-white p-3 text-sm shadow-sm ${focus === g.id ? "ring-2 ring-brand-500" : ""}`}
+          data-testid={`hosted-${g.id}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium">
               {t("games.hosting")}: {g.venueName}, {when(g)} · {t("games.joinedOf", { joined: g.joined, spots: g.spots })}
@@ -561,7 +604,7 @@ function MyGames({
               <span className="text-xs text-slate-500">{g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}</span>
             )}
           </div>
-          {g.rollCall && <RollCallSummary t={t} g={g} />}
+          {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} />}
           {(g.players ?? []).length === 0 && (g.emailInvites ?? []).length === 0 ? (
             <p className="mt-1 text-slate-500">{g.rollCall && !g.rollCall.sentAt ? null : t("games.nobodyYet")}</p>
           ) : (
@@ -665,7 +708,12 @@ function MyGames({
         </div>
       ))}
       {mine.playing.map((g) => (
-        <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3 text-sm shadow-sm" data-testid={`playing-${g.id}`}>
+        <div
+          key={g.id}
+          id={`game-${g.id}`}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3 text-sm shadow-sm ${focus === g.id ? "ring-2 ring-brand-500" : ""}`}
+          data-testid={`playing-${g.id}`}
+        >
           <span>
             {t("games.playing")}: {g.venueName}, {g.courtName}, {when(g)} · {t("games.hostedBy", { name: g.hostName })} ·{" "}
             {g.mine?.status === "requested"
@@ -685,6 +733,18 @@ function MyGames({
           </span>
           <span className="flex flex-wrap items-center gap-2">
             {g.mine?.status === "accepted" && <MessagesLink kind="game" id={g.id} what="game" />}
+            {g.mine?.status === "accepted" && g.visibility === "public" && g.status === "open" && !started(g) && (
+              // A listed game opens by its number for anybody, so a player may pass it on; a private one only its host can.
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(linkMessage(t, g, { url: `${window.location.origin}/games?game=${g.id}` }))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-brand-700 underline"
+                data-testid={`game-share-${g.id}`}
+              >
+                {t("games.linkShare")}
+              </a>
+            )}
             {g.mine?.status === "accepted" && g.share > 0 &&
               (g.mine.paid ? (
                 <span className="text-xs font-semibold text-emerald-700">{t("games.paid")}</span>
@@ -808,19 +868,47 @@ function useMyGroups(): { id: number; name: string }[] {
 
 /**
  * A roll call, for its host: who said they are in, who said out, who has not answered and who waits; or, for a weekly
- * game's date still to come, when it goes. Counts people once each, from the players' own rows.
+ * game's date still to come, when it goes. Counts people once each, from the players' own rows. Once it has gone, the
+ * host can post it to the group's WhatsApp: the game's own address, which opens it only for those it invited (a
+ * member's card, to answer from), plus where to ask to join a public group.
  */
-function RollCallSummary({ t, g }: { t: T; g: OpenGame }) {
+function RollCallSummary({ t, g, canShare }: { t: T; g: OpenGame; canShare: boolean }) {
   const rc = g.rollCall!;
   if (!rc.sentAt) return <p className="mt-1 text-slate-600" data-testid="roll-call">{t("games.rollCall.notYet", { group: rc.groupName, days: ROLL_CALL_DAYS })}</p>;
   const players = g.players ?? [];
   const count = (s: string) => players.filter((p: GamePlayer) => p.status === s && (s !== "left" || p.invited)).length;
   return (
-    <p className="mt-1 text-slate-700" data-testid="roll-call">
-      {t("games.rollCall.summary", { group: rc.groupName, in: count("accepted"), out: count("left"), none: count("invited") })}
-      {count("waitlisted") > 0 && ` · ${t("games.waitingCount", { n: count("waitlisted") })}`}
-    </p>
+    <>
+      <p className="mt-1 text-slate-700" data-testid="roll-call">
+        {t("games.rollCall.summary", { group: rc.groupName, in: count("accepted"), out: count("left"), none: count("invited") })}
+        {count("waitlisted") > 0 && ` · ${t("games.waitingCount", { n: count("waitlisted") })}`}
+      </p>
+      {canShare && (
+        <p className="mt-1 text-xs text-slate-600">
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(rollCallMessage(t, g))}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-brand-700 underline"
+            data-testid="roll-call-share"
+          >
+            {t("games.rollCall.share")}
+          </a>{" "}
+          · {t("games.rollCall.shareNote")}
+        </p>
+      )}
+    </>
   );
+}
+
+/** What a roll call says on WhatsApp, in the host's language: the game, and where to answer (and to join a public group). */
+export function rollCallMessage(t: T, g: OpenGame): string {
+  const rc = g.rollCall!;
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const when = `${shortDate(g.date, t.locale, true)}, ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
+  const lines = [t("games.rollCall.shareText", { group: rc.groupName, when, venue: `${g.venueName} (${g.courtName})`, link: `${origin}/games?game=${g.id}` })];
+  if (rc.groupPublic) lines.push(t("games.rollCall.shareJoin", { link: `${origin}/games/groups/${rc.groupId}` }));
+  return lines.join("\n\n");
 }
 
 /** For a weekly game's host: the group each week's roll call goes to, or none. */

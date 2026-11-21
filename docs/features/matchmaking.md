@@ -260,6 +260,14 @@ O, I and L read as 0, 1 and 1. A wrong, withdrawn or run-out code, or one for a
 game no longer open, gets one answer, and an address may try ten codes in
 fifteen minutes ([ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md)).
 
+**Sharing on WhatsApp.** Beside a link the host has made, *Share on WhatsApp*
+opens WhatsApp with a message in the host's language: the venue, the date and
+time, the places left, the link and its code. A player who has a place in a
+**public** game can pass it on too, from their own card: the game's address by
+its number, which a listed game opens for anybody; a private game has no such
+button for its players, since only its host's invitations and links lead to it
+(`src/app/games/HostTools.tsx` `linkMessage`; `tests/components/roll-call-screens.test.tsx`).
+
 ## Suggested games and players
 
 `/games` also suggests games to a signed-in player (`src/lib/matchmaking.ts`,
@@ -430,6 +438,21 @@ invitation, once a game, and answers **I'm in** or **I'm out**:
   Before then the host's game says when it goes. Changing a weekly game's group,
   or dropping it, changes the dates whose roll call has not gone; those whose
   has keep theirs.
+- **Joining late:** somebody who becomes a member of the group (let in by the
+  organiser, or taking up an invitation to it) is invited to each of the
+  group's games whose roll call has gone and that are still to come, as the
+  roll call would have invited them, by the host and through the same checks,
+  and only while the host is still in the group. Anybody already in such a
+  game, asking, invited or out keeps that (`rollCallsForNewMember`).
+- **Posting it on WhatsApp:** once a roll call has gone, the host's game offers
+  *Share on WhatsApp*, a message in the host's language naming the group, the
+  date, time, venue and court, with the game's own address
+  (`/games?game=ID`) to answer at; for a public group it adds where to ask to
+  join it. The address is no new way in: it opens the game only for those it
+  invited, on their own card (*I'm in*, *I'm out*), picked out on the page.
+  Somebody it does not open for is told to sign in, or, signed in, that it is
+  not a game they can see and to ask whoever sent it, the same answer whether
+  or not the game exists.
 - **Privacy:** the group is shown only to the host and to the members it
   invited, never on a listed game.
 

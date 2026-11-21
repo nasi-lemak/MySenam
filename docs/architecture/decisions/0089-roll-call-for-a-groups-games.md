@@ -33,9 +33,16 @@
   own courts, offer *Find players or invite your group*, which opens the games page with that booking chosen.
 - **A group's name is for its members:** the roll call is shown to the host and to those it invited, never on a listed
   game.
+- **Somebody who joins the group late is invited too** (added the same day, at the owner's request for less to do by
+  hand): becoming a member invites them to each of the group's games whose roll call has gone and that are still to
+  come, by the host while still in the group, through the same checks; whoever already answered keeps their answer.
+- **The roll call can be posted where the group talks:** *Share on WhatsApp* gives the host a message with the game's
+  own address, which opens it only for those it invited, to answer on their own card, and, for a public group, where to
+  ask to join it. It is no new way into the game: a private game's ways in stay its host's invitations and links.
 
 ## Consequences
 
-- A member who joins the group after a game's roll call went is not invited to that game; the next week's includes them.
+- Somebody in the WhatsApp group who is not a member of the group here cannot answer from the posted address until they
+  are one: a public group's message says where to ask; a private group's organiser invites them by email.
 - The invitation email is the ordinary one ("… invited you to a game"); it does not name the group.
 - Six days suits a weekly game; a fortnightly booking is not a weekly game, so the question does not arise yet.

@@ -3,12 +3,21 @@
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import type { T } from "@/lib/i18n";
+import { formatHour } from "@/lib/time";
+import { shortDate } from "@/lib/region";
 import type { OpenGame } from "@/lib/games";
 import type { PlayerSuggestion } from "@/lib/matchmaking";
 import type { Group } from "@/lib/groups";
 import { reasonText } from "./Suggested";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
+
+/** A game's link as a WhatsApp message, in the host's language: where and when, places left, the link and its code. */
+export function linkMessage(t: T, g: OpenGame, link: { url: string; code?: string }): string {
+  const when = `${shortDate(g.date, t.locale, true)}, ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
+  const text = t("games.linkShareText", { venue: g.venueName, when, left: Math.max(g.spots - g.joined, 0), link: link.url });
+  return link.code ? `${text}\n${t("games.linkShareCode", { code: link.code })}` : text;
+}
 
 /**
  * A host's tools for one open game beyond saying yes or no: players who might
@@ -99,6 +108,15 @@ export function HostTools({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
               </strong>
             </span>
           )}
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(linkMessage(t, g, link))}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 inline-block font-medium text-brand-700 underline"
+            data-testid="game-link-share"
+          >
+            {t("games.linkShare")}
+          </a>
         </p>
       )}
       <form

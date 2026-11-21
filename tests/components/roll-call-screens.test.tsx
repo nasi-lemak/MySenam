@@ -118,7 +118,7 @@ describe("the host's roll call", () => {
       game({
         id: 15,
         yours: true,
-        rollCall: { groupId: 7, groupName: "Tuesday Smashers", sentAt: "2026-11-21 08:00:00" },
+        rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "2026-11-21 08:00:00" },
         players: [p(1, "Bala", "accepted"), p(2, "Chen", "left"), p(3, "Dara", "invited"), p(4, "Eli", "waitlisted"), p(5, "Fay", "left", false)],
       }),
     ];
@@ -133,7 +133,7 @@ describe("the host's roll call", () => {
   });
 
   it("says when a weekly date's roll call goes, before it has", async () => {
-    mine.hosting = [game({ id: 16, yours: true, seriesId: 3, rollCall: { groupId: 7, groupName: "Tuesday Smashers", sentAt: null }, players: [] })];
+    mine.hosting = [game({ id: 16, yours: true, seriesId: 3, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: null }, players: [] })];
     render(<GamesPage />);
     await settle();
     expect(within(screen.getByTestId("hosted-16")).getByTestId("roll-call").textContent).toBe("Roll call to Tuesday Smashers goes out 6 days before.");
@@ -143,7 +143,7 @@ describe("the host's roll call", () => {
 
 describe("a member answering", () => {
   it("answers I'm in or I'm out to the group's roll call", async () => {
-    mine.playing = [game({ id: 17, mine: { playerId: 9, status: "invited", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", sentAt: "x" } })];
+    mine.playing = [game({ id: 17, mine: { playerId: 9, status: "invited", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "x" } })];
     routes["POST /api/games/17"] = { body: { ok: true } };
     render(<GamesPage />);
     await settle();
@@ -160,7 +160,7 @@ describe("a member answering", () => {
   });
 
   it("once out, may say I'm in after all, with nothing to leave", async () => {
-    mine.playing = [game({ id: 18, mine: { playerId: 9, status: "left", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", sentAt: "x" } })];
+    mine.playing = [game({ id: 18, mine: { playerId: 9, status: "left", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "x" } })];
     routes["POST /api/games/18"] = { body: { ok: true } };
     render(<GamesPage />);
     await settle();
@@ -243,5 +243,90 @@ describe("a weekly game's group", () => {
       fireEvent.change(select, { target: { value: "" } });
     });
     expect(posts("/api/games/series/3")[0].body).toEqual({ action: "group", groupId: null });
+  });
+});
+
+describe("sharing on WhatsApp", () => {
+  const textOf = (a: HTMLElement) => new URL(a.getAttribute("href")!).searchParams.get("text")!;
+
+  it("the host posts the roll call: the game's own address to answer at, and where to ask to join a public group", async () => {
+    mine.hosting = [
+      game({ id: 15, yours: true, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "2026-11-21 08:00:00" }, players: [p(1, "Bala", "accepted")] }),
+      game({ id: 16, yours: true, rollCall: { groupId: 8, groupName: "Quiet ones", groupPublic: false, sentAt: "2026-11-21 08:00:00" }, players: [] }),
+      game({ id: 17, yours: true, status: "closed", rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "2026-11-21 08:00:00" }, players: [] }),
+    ];
+    render(<GamesPage />);
+    await settle();
+    const share = within(screen.getByTestId("hosted-15")).getByTestId("roll-call-share");
+    expect(share.getAttribute("href")!.startsWith("https://wa.me/?text=")).toBe(true);
+    const text = textOf(share);
+    expect(text).toContain("Tuesday Smashers:");
+    expect(text).toContain("Arena PJ (Court 2)");
+    expect(text).toContain(`${window.location.origin}/games?game=15`);
+    expect(text).toContain(`Ask to join it: ${window.location.origin}/games/groups/7`);
+    expect(within(screen.getByTestId("hosted-15")).getByText(/Only the group's members can answer/)).toBeTruthy();
+    // A private group is not offered to anybody else; a game no longer open is not posted.
+    expect(textOf(within(screen.getByTestId("hosted-16")).getByTestId("roll-call-share"))).not.toContain("/games/groups/");
+    expect(within(screen.getByTestId("hosted-17")).queryByTestId("roll-call-share")).toBeNull();
+  });
+
+  it("a member opening the posted address answers from their own card, not as a stranger asking", async () => {
+    window.history.replaceState(null, "", "/games?game=17");
+    mine.playing = [game({ id: 17, mine: { playerId: 9, status: "invited", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "x" } })];
+    render(<GamesPage />);
+    await settle();
+    expect(screen.queryByTestId("shared-game")).toBeNull();
+    expect(screen.queryByTestId("shared-missing")).toBeNull();
+    const card = screen.getByTestId("playing-17");
+    expect(card.id).toBe("game-17");
+    expect(card.className).toContain("ring-2");
+    expect(within(card).getByRole("button", { name: "I'm in" })).toBeTruthy();
+    expect(calls.some((c) => c.method === "GET" && c.url.startsWith("/api/games/17"))).toBe(false);
+  });
+
+  it("somebody the address does not open for is told so: to sign in, or to ask whoever sent it", async () => {
+    window.history.replaceState(null, "", "/games?game=99");
+    routes["/api/games"] = { body: { games: [], signedIn: false } };
+    const first = render(<GamesPage />);
+    await settle();
+    const missing = screen.getByTestId("shared-missing");
+    expect(missing.textContent).toContain("Sign in to see this game");
+    expect(within(missing).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games?game=99")}`);
+    first.unmount();
+
+    routes["/api/games"] = { body: { games: [], signedIn: true } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("shared-missing").textContent).toBe("This game isn't one you can see. If somebody sent you the link, ask them to invite you.");
+  });
+
+  it("the host posts a game's link: where and when, places left, the link and its code", async () => {
+    mine.hosting = [game({ id: 21, yours: true, spots: 4, joined: 1, players: [] })];
+    routes["POST /api/games/21"] = { body: { ok: true, url: "https://mysenam.com/games?game=21&link=SECRET", code: "K7Q4-MXR2", expiresAt: "2026-11-24 20:00:00" } };
+    render(<GamesPage />);
+    await settle();
+    await act(async () => {
+      fireEvent.click(within(screen.getByTestId("hosted-21")).getByRole("button", { name: "Make a link" }));
+    });
+    const text = textOf(screen.getByTestId("game-link-share"));
+    expect(text).toContain("Game at Arena PJ,");
+    expect(text).toContain("Places left: 3.");
+    expect(text).toContain("Ask to join: https://mysenam.com/games?game=21&link=SECRET");
+    expect(text).toContain("Or type the code K7Q4-MXR2 under Join with a code.");
+  });
+});
+
+describe("a player passing on a listed game", () => {
+  it("shares a public game they are in, by its number; never a private one", async () => {
+    mine.playing = [
+      game({ id: 31, visibility: "public", mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } }),
+      game({ id: 32, visibility: "private", mine: { playerId: 10, status: "accepted", paid: false, expiresAt: null } }),
+    ];
+    render(<GamesPage />);
+    await settle();
+    const text = new URL(screen.getByTestId("game-share-31").getAttribute("href")!).searchParams.get("text")!;
+    expect(text).toContain(`Ask to join: ${window.location.origin}/games?game=31`);
+    expect(text).not.toContain("link=");
+    expect(screen.queryByTestId("game-share-32")).toBeNull();
   });
 });

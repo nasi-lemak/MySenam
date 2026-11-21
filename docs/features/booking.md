@@ -2074,6 +2074,17 @@ under another number, or under another address). Signed out, the page asks for
 the code and phone as before and says that signing in lists them
 (`src/components/MyBookingsList.tsx`; `tests/components/q8a-customer-flows.test.tsx`).
 
+### Sharing a booking on WhatsApp
+
+Wherever a booking is confirmed (the booking form, back from paying, a
+waiting-list place claimed, My Booking and the account's list), *Share* opens
+WhatsApp with a message to the people coming, in the customer's language: the
+court and venue, the date and time, the price, the booking's code and the
+venue's address where it has one (`src/lib/booking-links.ts`
+`whatsappShareUrl`; `tests/booking-links.test.ts`). It never carries the link
+that manages the booking, the check-in pass or a door code: those stay the
+customer's.
+
 ### Links that open a booking
 
 Every message that sends a customer to their booking (the confirmation, a

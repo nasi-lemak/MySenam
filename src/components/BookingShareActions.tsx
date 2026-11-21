@@ -17,7 +17,7 @@ export default function BookingShareActions({ info, directions }: { info: Bookin
   const shared = { siteName: t.site, ...info };
   return (
     <div className={`mt-5 grid gap-2 text-xs font-medium ${directions ? "grid-cols-2" : "grid-cols-3"}`} data-testid="booking-share-actions">
-      <a href={whatsappShareUrl(shared)} target="_blank" rel="noopener noreferrer" className={button}>
+      <a href={whatsappShareUrl(shared, t)} target="_blank" rel="noopener noreferrer" className={button}>
         📤 {t("done.share")}
       </a>
       <a href={googleCalendarUrl(shared)} target="_blank" rel="noopener noreferrer" className={button}>

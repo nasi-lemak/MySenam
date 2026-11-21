@@ -19,7 +19,8 @@ import { askToJoin, gameById, invitePlayer, type GameResult } from "./games";
  *
  * A one-off game's roll call goes when it is opened. A weekly game's dates are opened weeks ahead, so each one's goes
  * only once it is ROLL_CALL_DAYS away: after last week's game, not eight weeks at once. The scheduler sends those
- * that are due, once each (open_games.roll_call_at, claimed so two servers never both send one).
+ * that are due, once each (open_games.roll_call_at, claimed so two servers never both send one). Somebody who becomes a
+ * member after a roll call went is invited to that game too, while it is still to come (rollCallsForNewMember).
  */
 
 /** How near a weekly game's date must be for its roll call to go. */
@@ -39,15 +40,20 @@ export async function groupForRollCall(hostId: number, groupId: unknown): Promis
   return row ?? null;
 }
 
-/** The roll call of a game, for its host and those it invited: the group and when it went; null where it has none. */
-export async function rollCallOf(gameId: number): Promise<{ groupId: number; groupName: string; sentAt: string | null } | null> {
+/**
+ * The roll call of a game, for its host and those it invited: the group, whether anybody may ask to join it (a public
+ * group), and when it went; null where it has none.
+ */
+export async function rollCallOf(
+  gameId: number
+): Promise<{ groupId: number; groupName: string; groupPublic: boolean; sentAt: string | null } | null> {
   const row = (await getDb()
     .prepare(
-      `SELECT g.roll_call_group_id AS group_id, cg.name, g.roll_call_at FROM open_games g
+      `SELECT g.roll_call_group_id AS group_id, cg.name, cg.privacy, g.roll_call_at FROM open_games g
          JOIN community_groups cg ON cg.id = g.roll_call_group_id WHERE g.id = ?`
     )
-    .get(gameId)) as { group_id: number; name: string; roll_call_at: string | null } | undefined;
-  return row ? { groupId: row.group_id, groupName: row.name, sentAt: row.roll_call_at } : null;
+    .get(gameId)) as { group_id: number; name: string; privacy: string; roll_call_at: string | null } | undefined;
+  return row ? { groupId: row.group_id, groupName: row.name, groupPublic: row.privacy === "public", sentAt: row.roll_call_at } : null;
 }
 
 /**
@@ -93,6 +99,31 @@ export async function sendDueRollCalls(): Promise<number> {
     sent++;
   }
   return sent;
+}
+
+/**
+ * Somebody who has just become a member of a group: invited to each of the group's games whose roll call has gone and
+ * that have not started, as the roll call would have invited them had they been in it then. Anybody already in such a
+ * game, asking, invited or out keeps that. Sent by the host, through the ordinary invitation and its checks, and only
+ * while the host is still in the group. The number invited.
+ */
+export async function rollCallsForNewMember(groupId: number, userId: number): Promise<number> {
+  const games = (await getDb()
+    .prepare(
+      `SELECT g.id, g.host_id FROM open_games g JOIN bookings b ON b.id = g.booking_id
+        WHERE g.roll_call_group_id = ? AND g.roll_call_at IS NOT NULL AND g.status = 'open' AND g.host_id <> ? AND b.date >= ?
+          AND NOT EXISTS (SELECT 1 FROM open_game_players p WHERE p.game_id = g.id AND p.user_id = ?)
+        ORDER BY b.date, b.start_min`
+    )
+    .all(groupId, userId, addDays(todayISO(), -1), userId)) as { id: number; host_id: number }[];
+  let invited = 0;
+  for (const g of games) {
+    const game = await gameById(g.id);
+    if (!game || isPastSlot(game.date, game.startHour, game.timeZone)) continue;
+    if (!(await groupForRollCall(g.host_id, groupId))) continue;
+    if ((await invitePlayer(g.host_id, g.id, userId, { rollCall: true })).ok) invited++;
+  }
+  return invited;
 }
 
 /**

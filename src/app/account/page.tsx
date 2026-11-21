@@ -646,7 +646,7 @@ function BookingCard({
       )}
       <div className="mt-4 grid grid-cols-3 gap-2 text-xs font-medium">
         <a
-          href={whatsappShareUrl(shareInfo)}
+          href={whatsappShareUrl(shareInfo, t)}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-lg border border-slate-300 py-1.5 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"

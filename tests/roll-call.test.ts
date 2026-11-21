@@ -206,6 +206,55 @@ describe("in or out", () => {
   });
 });
 
+describe("somebody who joins the group after the roll call went", () => {
+  it("is invited to the group's games still to come, as the roll call would have; anybody already answering keeps their answer", async () => {
+    const host = await player();
+    const early = await player();
+    const g = await group(host, [early]);
+    const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 3, level: null, share: 5, autoAccept: false, visibility: "private", rollCallGroupId: g.id });
+    if (!opened.ok) throw new Error(opened.error);
+    expect((await leaveGame(early.id, opened.game.id)).ok).toBe(true);
+    // A late member, asking and let in by the organiser.
+    const late = await player();
+    expect((await joinGroup(late.id, g.id)).ok).toBe(true);
+    expect(await status(opened.game.id, late.id)).toBeUndefined(); // asking is not being in the group
+    const row = (await getDb().prepare("SELECT id FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, late.id)) as { id: number };
+    expect((await decideMember(host.id, row.id, "accept")).ok).toBe(true);
+    expect(await status(opened.game.id, late.id)).toBe("invited");
+    const start = slotStartsAt(opened.game.date, opened.game.startHour, opened.game.timeZone).toISOString().slice(0, 19).replace("T", " ");
+    expect((await gamePlayers(opened.game.id)).find((p) => p.userId === late.id)?.expiresAt).toBe(start);
+    // The member who said out is still out, and the host's daily invitations are untouched.
+    expect(await status(opened.game.id, early.id)).toBe("left");
+    expect(await invitesToday(host.id)).toBe(0);
+  });
+
+  it("is not invited to a weekly date whose roll call has not gone yet, nor by a host who has left the group", async () => {
+    const host = await player();
+    const g = await group(host, [await player()]);
+    const notYet = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 2, level: null, share: 5, autoAccept: false, visibility: "private", rollCallGroupId: g.id, seriesId: null });
+    if (!notYet.ok) throw new Error(notYet.error);
+    await getDb().prepare("UPDATE open_games SET roll_call_at = NULL WHERE id = ?").run(notYet.game.id);
+    const late = await player();
+    await joinGroup(late.id, g.id);
+    const row = (await getDb().prepare("SELECT id FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, late.id)) as { id: number };
+    expect((await decideMember(host.id, row.id, "accept")).ok).toBe(true);
+    expect(await status(notYet.game.id, late.id)).toBeUndefined();
+
+    // A game hosted by a member who has since left the group invites nobody new to it.
+    const organiser = await player();
+    const member = await player();
+    const g2 = await group(organiser, [member]);
+    const theirs = await openGame(member.id, { bookingCode: (await booking(member)).code, spots: 2, level: null, share: 5, autoAccept: false, visibility: "private", rollCallGroupId: g2.id });
+    if (!theirs.ok) throw new Error(theirs.error);
+    expect((await leaveGroup(member.id, g2.id)).ok).toBe(true);
+    const later = await player();
+    await joinGroup(later.id, g2.id);
+    const row2 = (await getDb().prepare("SELECT id FROM group_members WHERE group_id = ? AND user_id = ?").get(g2.id, later.id)) as { id: number };
+    expect((await decideMember(organiser.id, row2.id, "accept")).ok).toBe(true);
+    expect(await status(theirs.game.id, later.id)).toBeUndefined();
+  });
+});
+
 describe("a weekly game with a roll call", () => {
   async function weekly(host: User, weeks = 3) {
     slot++;

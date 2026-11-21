@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { directionsUrl, googleCalendarUrl, icsContent, whatsappShareUrl } from "../src/lib/booking-links";
 import type { BookingShareInfo } from "../src/lib/booking-links";
+import { translator } from "../src/lib/i18n";
 
 /**
  * These are the only things MySenam hands to software it does not control: a
@@ -154,6 +155,20 @@ describe("the WhatsApp message", () => {
     // A booking that runs to close finishes at hour 24, which is midnight.
     const url = new URL(whatsappShareUrl({ ...booking, startHour: 23, endHour: 24 }));
     expect(url.searchParams.get("text")).toContain("11:00 PM – 12:00 AM");
+  });
+});
+
+describe("the WhatsApp message in the customer's language", () => {
+  it("is written in it, with the venue's address, and never more than the booking's code", () => {
+    const text = new URL(whatsappShareUrl(booking, translator("ms", "MySenam"))).searchParams.get("text")!;
+    expect(text).toContain("Ditempah di MySenam!");
+    expect(text).toContain("Kod: MS-7K2PQX");
+    expect(text).toContain("Badminton Court 3 @ Arena MySenam @ Petaling Jaya");
+    expect(text).toContain("📍 12 Jalan SS2/61, 47300 Petaling Jaya, Selangor");
+    expect(text).not.toMatch(/https?:/);
+    const english = new URL(whatsappShareUrl(booking)).searchParams.get("text")!;
+    expect(english).toContain("📍 12 Jalan SS2/61");
+    expect(new URL(whatsappShareUrl({ ...booking, venueAddress: undefined }, translator("en", "MySenam"))).searchParams.get("text")).not.toContain("📍");
   });
 });
 

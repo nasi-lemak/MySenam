@@ -619,12 +619,12 @@ export default function MyBookingPage() {
                   return (
                     <>
                       <a
-                        href={whatsappShareUrl(shareInfo)}
+                        href={whatsappShareUrl(shareInfo, t)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
                       >
-                        💬 WhatsApp
+                        💬 {t("acct.share")}
                       </a>
                       <a
                         href={googleCalendarUrl(shareInfo)}
