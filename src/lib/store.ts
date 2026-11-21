@@ -5311,6 +5311,8 @@ export interface UserBookingRow extends Booking {
   mostSpots: number;
   /** The venue's number, and its WhatsApp where it takes it (lib/venue-contact.ts). */
   venueContact?: VenueContact | null;
+  /** A class place: the class's name, which its card shows with the room; null otherwise. */
+  classTitle?: string | null;
 }
 
 /**
@@ -5347,12 +5349,14 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
              v.id AS venue_id,
              v.phone AS venue_phone, v.phone_whatsapp AS venue_phone_whatsapp,
              ci.checked_in_at, ci.checked_out_at,
-             (SELECT g.id FROM open_games g WHERE g.booking_id = b.id AND g.status <> 'cancelled' ORDER BY g.id DESC LIMIT 1) AS open_game_id
+             (SELECT g.id FROM open_games g WHERE g.booking_id = b.id AND g.status <> 'cancelled' ORDER BY g.id DESC LIMIT 1) AS open_game_id,
+             cl.name AS class_title
       FROM bookings b
       JOIN courts c ON c.id = b.court_id
       JOIN venues v ON v.id = c.venue_id
       LEFT JOIN sport_rules sr ON sr.venue_id = v.id AND sr.sport = b.sport
       LEFT JOIN check_ins ci ON ci.booking_id = b.id
+      LEFT JOIN classes cl ON cl.id = b.class_id
       WHERE ${ACCOUNT_BOOKING("b")}
       ORDER BY b.date DESC, b.start_min DESC
     `)
@@ -5376,6 +5380,7 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     venue_phone: string | null;
     venue_phone_whatsapp: boolean | null;
     open_game_id: number | null;
+    class_title: string | null;
   })[];
   return rows.map((r) => ({
     ...toBooking(r),
@@ -5394,6 +5399,7 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     mostSpots: mostSpots({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }),
     venueContact: venueContact({ phone: r.venue_phone, phoneWhatsapp: r.venue_phone_whatsapp }),
     openGameId: r.open_game_id === null ? null : Number(r.open_game_id),
+    classTitle: r.class_title ?? null,
   }));
 }
 

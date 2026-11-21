@@ -39,6 +39,9 @@ import type { RefundStatus } from "@/lib/payments";
 import type { T } from "@/lib/i18n";
 import { money, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
+import { CantCome } from "@/components/CantCome";
+import FamilySessions from "@/components/FamilySessions";
+import { pastNewestFirst, upcomingSoonestFirst } from "@/lib/booking-order";
 
 /**
  * One of the account's bookings, with what My Booking says of it while it is
@@ -155,8 +158,9 @@ export default function AccountPage() {
   }
 
   const today = todayISO();
-  const upcoming = (bookings ?? []).filter((b) => b.status === "confirmed" && b.date >= today);
-  const past = (bookings ?? []).filter((b) => b.status !== "confirmed" || b.date < today);
+  // Soonest first, the next one at the top; past and cancelled ones below, newest first (lib/booking-order.ts).
+  const upcoming = upcomingSoonestFirst((bookings ?? []).filter((b) => b.status === "confirmed" && b.date >= today));
+  const past = pastNewestFirst((bookings ?? []).filter((b) => b.status !== "confirmed" || b.date < today));
   // A notice for a booking still listed is shown on its card; one for a booking gone from the list (cancelled), above the list.
   const noticeOnCard = notice?.bookingId != null && upcoming.some((b) => b.id === notice.bookingId) ? notice.bookingId : null;
 
@@ -264,6 +268,8 @@ export default function AccountPage() {
 
       {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
       <MyMatches />
+      {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}
+      <FamilySessions />
 
       {/* Where they usually play, with the next free times near their usual one (components/YourUsual.tsx). */}
       <YourUsual />
@@ -342,7 +348,7 @@ export default function AccountPage() {
                   <tr key={b.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-3 py-2 font-mono text-brand-700">{b.code}</td>
                     <td className="px-3 py-2">
-                      <ActivityGlyph sport={b.sport} /> {b.courtName}
+                      <ActivityGlyph sport={b.sport} /> {b.classTitle ? `${b.classTitle} · ${b.courtName}` : b.courtName}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">{shortDate(b.date, t.locale, true)}</td>
                     <td className="whitespace-nowrap px-3 py-2">
@@ -611,7 +617,8 @@ function BookingCard({
       {notice && <Notice text={notice} className="mt-3" />}
       <div className="mt-3 space-y-1 text-sm">
         <div className="font-semibold">
-          <ActivityGlyph sport={b.sport} /> {b.courtName}
+          {/* A class place names its class, with the room it is in. */}
+          <ActivityGlyph sport={b.sport} /> {b.classTitle ? `${b.classTitle} · ${b.courtName}` : b.courtName}
         </div>
         {/* Who takes part, where that is somebody the account books for (a child; ADR 0023). */}
         {b.participantName && <div className="font-medium text-slate-700">{t("guard.forLine", { name: b.participantName })}</div>}
@@ -723,6 +730,8 @@ function BookingCard({
             {t("resched.button")}
           </button>
         ))}
+      {/* A class place: can't come is the cancel before the cutoff, a notice to the venue after it (components/CantCome.tsx). */}
+      {onChanged && b.classId !== null && <CantCome source={{ bookingId: b.id }} who={b.participantName ?? null} onCancel={onCancel} onDone={onChanged} />}
       {/* Several people on it: one can be taken off, the others staying booked. */}
       {onChanged && b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
         <WithdrawPeople source={{ bookingId: b.id }} onDone={(_booking, message) => onChanged(message)} />

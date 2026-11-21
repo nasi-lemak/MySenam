@@ -17,7 +17,8 @@ import type { Refusal } from "./types";
  *   booked for, a child by their participant record: full name to staff and to the session's own instructor, nobody else), plus
  *   **walk-ins** the instructor or the desk adds by name.
  * - **A mark** is `present`, `absent`, `late` or `excused` with a short note, who marked it and when. It is the instructor's record, declared,
- *   never verified (AGENTS.md). **No money moves because of a mark**: nothing here charges, refunds, uses or restores a pass or an
+ *   never verified (AGENTS.md); the one mark a customer makes is `excused`, by telling the venue online that somebody cannot come
+ *   (`recordAbsenceNotice`, lib/absence-notices.ts), their word, which staff and the instructor may mark over. **No money moves because of a mark**: nothing here charges, refunds, uses or restores a pass or an
  *   entitlement, or runs the late-cancel or no-show policy; nothing else reads a mark (not ratings, results, levels or eligibility).
  * - **Who and when.** The instructor through their private link (only sessions of theirs), and the desk or a manager from the dashboard,
  *   on the day of the session and after; before that day only a manager. A register stays editable until a manager locks it or the venue's
@@ -161,6 +162,8 @@ export interface RegisterLine {
   markedBy: string | null;
   markedAt: string | null;
   changes: number;
+  /** An `excused` given online by the customer or a guardian before the session (lib/absence-notices.ts): their word, not checked. */
+  toldByCustomer: boolean;
 }
 
 export interface RegisterChange {
@@ -232,6 +235,7 @@ interface MarkRow {
   walk_in_name: string | null;
   mark: Mark;
   note: string | null;
+  marked_by_kind: "staff" | "coach" | "customer";
   marked_by_name: string;
   marked_at: Date | string;
   anonymised_at: unknown;
@@ -243,7 +247,7 @@ const iso = (v: unknown) => new Date(v as string).toISOString();
 async function marksOf(ref: SessionRef): Promise<MarkRow[]> {
   return (await getDb()
     .prepare(
-      `SELECT m.id, m.person_key, m.booking_id, m.participant_id, m.user_id, m.walk_in_name, m.mark, m.note, m.marked_by_name, m.marked_at, m.anonymised_at,
+      `SELECT m.id, m.person_key, m.booking_id, m.participant_id, m.user_id, m.walk_in_name, m.mark, m.note, m.marked_by_kind, m.marked_by_name, m.marked_at, m.anonymised_at,
               (SELECT COUNT(*)::int FROM attendance_changes c WHERE c.mark_id = m.id) AS changes
          FROM attendance_marks m WHERE m.kind = ? AND m.session_id = ? ORDER BY m.id`
     )
@@ -334,9 +338,11 @@ function lineOf(key: string, name: string, walkIn: boolean, bookedFor: boolean, 
     cancelled: person?.cancelled ?? false,
     mark: m?.mark ?? null,
     note: m && !m.anonymised_at ? m.note : null,
-    markedBy: m ? m.marked_by_name : null,
+    // Who told the venue of an absence is staff's to see (the customer, or one of a child's guardians), not the instructor's.
+    markedBy: m && (staff || m.marked_by_kind !== "customer") ? m.marked_by_name : null,
     markedAt: m ? iso(m.marked_at) : null,
     changes: m?.changes ?? 0,
+    toldByCustomer: m?.marked_by_kind === "customer",
   };
 }
 
@@ -541,6 +547,96 @@ export async function removeWalkIn(viewer: Viewer, ref: SessionRef, input: { key
     outcome = gone.changes === 1 ? { late: may.late } : refuse("ATTENDANCE_PERSON");
   });
   return "ok" in outcome ? outcome : { ok: true, late: outcome.late, info };
+}
+
+// ------------------------------------------------------------------ a customer's absence notice
+
+/**
+ * A customer's "can't come" (lib/absence-notices.ts says who may, and when): each of these places on the session marked `excused`, as the
+ * customer's word (`marked_by_kind` 'customer'), never checked. Nothing else changes: no money, pass or entitlement (as every mark). A place
+ * the instructor or the desk has marked already is theirs (`ABS_MARKED`); one the customer told of already is left as it is. A register a
+ * manager locked takes none (`ATTENDANCE_CLOSED`).
+ */
+export async function recordAbsenceNotice(
+  ref: SessionRef,
+  keys: string[],
+  by: { userId: number | null; name: string },
+  now = new Date()
+): Promise<{ ok: true; info: SessionInfo; added: number } | Refusal> {
+  const info = await sessionInfo(ref);
+  if (!info) return refuse("ATTENDANCE_NOT_FOUND");
+  if (info.cancelled) return refuse("ATTENDANCE_CANCELLED");
+  let outcome: { added: number } | Refusal = { added: 0 };
+  await withTransaction(async () => {
+    const db = getDb();
+    const { locked } = await holdSession(info);
+    if (locked) {
+      outcome = refuse("ATTENDANCE_CLOSED");
+      return;
+    }
+    const people = await expectedPeople(ref);
+    let added = 0;
+    for (const key of keys) {
+      const person = people.find((p) => p.key === key && !p.cancelled);
+      if (!person) {
+        outcome = refuse("ATTENDANCE_PERSON");
+        return;
+      }
+      const existing = (await db.prepare("SELECT marked_by_kind FROM attendance_marks WHERE kind = ? AND session_id = ? AND person_key = ? FOR UPDATE").get(ref.kind, ref.id, key)) as
+        | { marked_by_kind: string }
+        | undefined;
+      if (existing?.marked_by_kind === "customer") continue;
+      if (existing) {
+        outcome = refuse("ABS_MARKED");
+        return;
+      }
+      await db
+        .prepare(
+          `INSERT INTO attendance_marks (kind, session_id, venue_id, session_date, person_key, booking_id, participant_id, user_id, mark, note,
+                                         marked_by_kind, marked_by_user_id, marked_by_name, marked_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'excused', NULL, 'customer', ?, ?, ?::timestamptz, ?::timestamptz)`
+        )
+        .run(ref.kind, ref.id, info.venueId, info.date, key, person.bookingId, person.participantId, person.userId, by.userId, by.name.slice(0, 120) || "Customer", now.toISOString(), now.toISOString());
+      added++;
+    }
+    outcome = { added };
+  });
+  const done = outcome as { added: number } | Refusal;
+  return "ok" in done ? done : { ok: true, info, added: done.added };
+}
+
+/** Take back a customer's own notice for these places, while it is still theirs (nobody at the venue has marked over it since). */
+export async function withdrawAbsenceNotice(ref: SessionRef, keys: string[]): Promise<{ ok: true; removed: number } | Refusal> {
+  const info = await sessionInfo(ref);
+  if (!info) return refuse("ATTENDANCE_NOT_FOUND");
+  if (keys.length === 0) return refuse("ABS_NOT_GIVEN");
+  let removed = 0;
+  let closed = false;
+  await withTransaction(async () => {
+    const { locked } = await holdSession(info);
+    if (locked) {
+      closed = true;
+      return;
+    }
+    const gone = await getDb()
+      .prepare(
+        `DELETE FROM attendance_marks WHERE kind = ? AND session_id = ? AND marked_by_kind = 'customer' AND person_key IN (${keys.map(() => "?").join(",")})
+            AND NOT EXISTS (SELECT 1 FROM attendance_changes c WHERE c.mark_id = attendance_marks.id)`
+      )
+      .run(ref.kind, ref.id, ...keys);
+    removed = gone.changes;
+  });
+  if (closed) return refuse("ATTENDANCE_CLOSED");
+  return removed > 0 ? { ok: true, removed } : refuse("ABS_NOT_GIVEN");
+}
+
+/** Of these places on a session, those with a customer's notice standing (not marked over by the venue since). */
+export async function absenceNoticesOf(ref: SessionRef, keys: string[]): Promise<string[]> {
+  if (keys.length === 0) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT person_key FROM attendance_marks WHERE kind = ? AND session_id = ? AND marked_by_kind = 'customer' AND person_key IN (${keys.map(() => "?").join(",")})`)
+    .all(ref.kind, ref.id, ...keys)) as { person_key: string }[];
+  return rows.map((r) => r.person_key);
 }
 
 /** A manager closes a register (from then every correction is theirs, with a reason), or opens it again. */
@@ -831,10 +927,14 @@ export interface MyAttendanceLine {
   mark: Mark;
   /** Whose mark: null for the account's own; a person the account manages, by the name the account knows them by. */
   forName: string | null;
+  /** That person's participant id (a child's), so a guardian's page can show one child's alone; null for the account's own. */
+  participantId: number | null;
+  /** An absence the customer or a guardian told the venue of online (lib/absence-notices.ts), not a mark the instructor made. */
+  told: boolean;
 }
 
 const MINE_SQL = `
-  SELECT m.session_date, m.kind, m.session_id, m.mark, v.name AS venue,
+  SELECT m.session_date, m.kind, m.session_id, m.mark, m.marked_by_kind, m.participant_id, v.name AS venue,
          CASE WHEN m.kind = 'class' THEN cl.name ELSE k.name END AS title,
          CASE WHEN m.kind = 'class' THEN cl.start_min ELSE lb.start_min END AS start_min,
          pa.display_name AS participant_name
@@ -850,6 +950,8 @@ interface MineRow {
   session_date: string;
   kind: SessionKind;
   mark: Mark;
+  marked_by_kind: string;
+  participant_id: number | null;
   venue: string;
   title: string | null;
   start_min: number | null;
@@ -864,6 +966,8 @@ const toMine = (r: MineRow, forName: string | null): MyAttendanceLine => ({
   venue: r.venue,
   mark: r.mark,
   forName,
+  participantId: forName === null ? null : r.participant_id,
+  told: r.marked_by_kind === "customer",
 });
 
 /**
@@ -919,6 +1023,8 @@ export async function forgetAttendanceOfUser(userId: number): Promise<void> {
   const db = getDb();
   const marks = (await db.prepare("SELECT id FROM attendance_marks WHERE user_id = ?").all(userId)) as { id: number }[];
   for (const m of marks) await anonymise(m.id);
+  // An absence notice this account gave for somebody else's place (a child's) keeps the mark, no longer naming who gave it.
+  await db.prepare("UPDATE attendance_marks SET marked_by_user_id = NULL, marked_by_name = 'Customer' WHERE marked_by_user_id = ?").run(userId);
 }
 
 /** A participant's record erased: their marks are anonymised the same way. */
@@ -929,7 +1035,14 @@ export async function forgetAttendanceOfParticipant(participantId: number): Prom
 
 async function anonymise(markId: number): Promise<void> {
   const db = getDb();
-  await db.prepare("UPDATE attendance_marks SET user_id = NULL, participant_id = NULL, booking_id = NULL, walk_in_name = NULL, note = NULL, anonymised_at = now() WHERE id = ?").run(markId);
+  await db
+    .prepare(
+      `UPDATE attendance_marks SET user_id = NULL, participant_id = NULL, booking_id = NULL, walk_in_name = NULL, note = NULL, anonymised_at = now(),
+              marked_by_user_id = CASE WHEN marked_by_kind = 'customer' THEN NULL ELSE marked_by_user_id END,
+              marked_by_name = CASE WHEN marked_by_kind = 'customer' THEN 'Customer' ELSE marked_by_name END
+        WHERE id = ?`
+    )
+    .run(markId);
   await db.prepare("UPDATE attendance_changes SET was_note = NULL, now_note = NULL WHERE mark_id = ?").run(markId);
 }
 

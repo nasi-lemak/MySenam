@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from "next/server";
+import { refusal } from "@/lib/api";
+import { getSessionUser } from "@/lib/auth";
+import { cantComeFor, giveNotice, withdrawNotice, type AbsenceActor } from "@/lib/absence-notices";
+import { rateLimit } from "@/lib/rate-limit";
+import { findBooking } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+const notFound = () => NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404 });
+
+/**
+ * "Can't come" for a class place by the booking's code and phone number, as cancelling is (lib/absence-notices.ts;
+ * docs/features/programmes.md#cant-come-to-a-class). GET `?code&phone` → `{ cantCome }`.
+ */
+export async function GET(req: NextRequest) {
+  const code = req.nextUrl.searchParams.get("code");
+  const phone = req.nextUrl.searchParams.get("phone");
+  if (!code || !phone) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
+  const limited = await rateLimit(req, "bookingLookup");
+  if (limited) return limited;
+  const booking = await findBooking(code, phone);
+  if (!booking) return notFound();
+  const found = await cantComeFor(booking.id, { kind: "guest", name: booking.name });
+  if (!found.ok) return refusal(found);
+  return NextResponse.json({ cantCome: found }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** `{ code, phone, withdraw?: true }`: tell the venue they can't come (marked excused, nothing refunded), or take that back. */
+export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body.code !== "string" || typeof body.phone !== "string") return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
+  const limited = await rateLimit(req, "bookingLookup");
+  if (limited) return limited;
+  const booking = await findBooking(body.code, body.phone);
+  if (!booking) return notFound();
+  const user = await getSessionUser(req);
+  const actor: AbsenceActor = { kind: "guest", name: user?.name ?? booking.name };
+  const done = body.withdraw === true ? await withdrawNotice(booking.id, actor) : await giveNotice(booking.id, actor);
+  if (!done.ok) return refusal(done);
+  return NextResponse.json({ cantCome: done });
+}

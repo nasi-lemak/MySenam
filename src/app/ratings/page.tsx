@@ -84,7 +84,12 @@ export default function RatingsPage() {
   const t = useT();
   const [data, setData] = useState<{ ratings: MyRatings; rules: Rules } | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  // One child's alone, from their row of the people the account manages (`?for=<participant id>`): only ever one the server already
+  // returned for this account (a child it acts for), so the filter shows nothing the page would not.
+  const [only, setOnly] = useState<number | null>(null);
   useEffect(() => {
+    const asked = Number(new URLSearchParams(window.location.search).get("for"));
+    setOnly(Number.isInteger(asked) && asked > 0 ? asked : null);
     void (async () => {
       const res = await fetch("/api/my/ratings", { cache: "no-store" });
       if (res.status === 401) return setSignedOut(true);
@@ -99,7 +104,8 @@ export default function RatingsPage() {
     );
   if (!data) return null;
   const { ratings, rules } = data;
-  const empty = ratings.who.every((w) => w.pools.length === 0) && ratings.teams.length === 0;
+  const who = only === null ? ratings.who : ratings.who.filter((w) => w.participantId === only);
+  const empty = only === null ? ratings.who.every((w) => w.pools.length === 0) && ratings.teams.length === 0 : who.length === 0;
   return (
     <div className="max-w-3xl space-y-6">
       <div>
@@ -112,8 +118,19 @@ export default function RatingsPage() {
           </Link>
         </p>
       </div>
-      {empty && <p className="text-sm text-slate-500">{t("rt.none")}</p>}
-      {ratings.who.map((w) =>
+      {only !== null && (
+        <p className="text-sm text-slate-700" data-testid="ratings-one">
+          {t("fam.rt.one")}{" "}
+          <a href="/ratings" className="text-brand-700 underline" onClick={(e) => {
+              e.preventDefault();
+              setOnly(null);
+            }}>
+            {t("fam.rt.all")}
+          </a>
+        </p>
+      )}
+      {empty && <p className="text-sm text-slate-500">{only === null ? t("rt.none") : t("fam.rt.none")}</p>}
+      {who.map((w) =>
         w.pools.length === 0 ? null : (
           <section key={w.participantId ?? "me"} className="space-y-2">
             {w.name && <h2 className="font-semibold">{t("rt.for", { name: w.name })}</h2>}
@@ -125,7 +142,7 @@ export default function RatingsPage() {
           </section>
         )
       )}
-      {ratings.teams.length > 0 && (
+      {only === null && ratings.teams.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-semibold">{t("rt.teams")}</h2>
           {ratings.teams.map((team) => (
