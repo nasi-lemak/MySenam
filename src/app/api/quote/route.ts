@@ -151,6 +151,8 @@ export async function GET(req: NextRequest) {
       sport: activity ?? court.sport,
       date,
       hours: (priced.span.end - priced.span.start) / 60,
+      startMin: priced.span.start,
+      endMin: priced.span.end,
       price: priced.quote.court,
     });
     promo = checked.ok

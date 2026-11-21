@@ -46,6 +46,8 @@ export interface Affected {
   startMin: number;
   startHour: number;
   name: string;
+  /** The court it is on, where several were taken out together. */
+  court?: string;
 }
 
 const SELECT = `
@@ -175,6 +177,21 @@ export type OutageResult =
     }
   | { ok: false; error: string; affected?: Affected[] };
 
+/** Several courts taken out together: all of them, or none. */
+export type OutagesResult =
+  | {
+      ok: true;
+      outages: Outage[];
+      cancelled: number;
+      bookingsOff: Booking[];
+      classesOff: { session: ClassSession; enrolments: Booking[] }[];
+      fixtures: import("./competition-fixtures").CompetitionFixture[];
+    }
+  | { ok: false; error: string; affected?: Affected[]; court?: string };
+
+/** The most courts one request takes out together. */
+export const MAX_OUTAGE_COURTS = 50;
+
 export async function createOutage(input: {
   courtId: number;
   startsOn: string;
@@ -186,6 +203,29 @@ export async function createOutage(input: {
   /** The venue marks it a safety closure (ADR 0046). */
   safety?: boolean;
 }): Promise<OutageResult> {
+  const { courtId, ...rest } = input;
+  const done = await createOutages({ ...rest, courtIds: [courtId] });
+  if (!done.ok) return done;
+  return { ok: true, outage: done.outages[0], cancelled: done.cancelled, bookingsOff: done.bookingsOff, classesOff: done.classesOff, fixtures: done.fixtures };
+}
+
+/**
+ * Take one court out, or several for the same days (every court of a sport
+ * closed for the same works): each court checked as one alone is, and all of
+ * it one transaction, so either every court is out or none is. What is
+ * booked in the way is listed for them all together, each with its court.
+ */
+export async function createOutages(input: {
+  courtIds: number[];
+  startsOn: string;
+  endsOn: string | null;
+  reason?: string;
+  adminId: number;
+  /** Cancel, refund and tell everybody booked in the stretch. Without it, any booking stops it. */
+  cancelAffected?: boolean;
+  /** The venue marks it a safety closure (ADR 0046). */
+  safety?: boolean;
+}): Promise<OutagesResult> {
   const db = getDb();
   if (!isValidDateString(input.startsOn)) return { ok: false, error: "Give the first day it is out." };
   if (input.startsOn < todayISO()) return { ok: false, error: "It cannot start in the past." };
@@ -194,42 +234,61 @@ export async function createOutage(input: {
     if (input.endsOn < input.startsOn) return { ok: false, error: "The last day is before the first." };
   }
   const reason = input.reason?.trim().slice(0, 200) || null;
-  if (!(await db.prepare("SELECT 1 FROM courts WHERE id = ?").get(input.courtId)))
-    return { ok: false, error: "Court not found." };
+  const ids = [...new Set(input.courtIds)];
+  if (ids.length === 0) return { ok: false, error: "Court not found." };
+  if (ids.length > MAX_OUTAGE_COURTS) return { ok: false, error: `Up to ${MAX_OUTAGE_COURTS} courts at once.` };
+  const several = ids.length > 1;
+
+  // Each court, with the courts sharing its floor, which hold offers on it too (lib/court-links.ts).
+  const courts: { id: number; name: string; zone: string; linked: number[] }[] = [];
+  for (const id of ids) {
+    const row = (await db.prepare("SELECT name FROM courts WHERE id = ?").get(id)) as { name: string } | undefined;
+    if (!row) return { ok: false, error: "Court not found." };
+    const sharing = (await db
+      .prepare(
+        `SELECT DISTINCT other.court_id FROM court_spaces mine JOIN court_spaces other ON other.space_id = mine.space_id WHERE mine.court_id = ?`
+      )
+      .all(id)) as { court_id: number }[];
+    courts.push({ id, name: row.name, zone: await courtZone(id), linked: [...new Set([id, ...sharing.map((r) => r.court_id)])] });
+  }
+  // Two that share a floor: taking one out takes the floor, so asking for both is asking twice.
+  for (const c of courts) {
+    const both = courts.find((o) => o.id !== c.id && c.linked.includes(o.id));
+    if (both) return { ok: false, error: `${c.name} and ${both.name} share a floor, so taking one out closes the other's time too. Take out one of them.` };
+  }
+  // Where several were asked for, which court a refusal is about.
+  const on = (name: string) => (several ? { court: name } : {});
 
   // One outage at a time per court: a second over the same days is a slip,
   // or a double click, and would show customers the same closure twice.
-  const overlap = async () =>
+  const overlap = async (courtId: number) =>
     (await db
       .prepare(
         `SELECT starts_on, ends_on FROM court_outages
           WHERE court_id = ? AND starts_on <= ? AND (ends_on IS NULL OR ends_on >= ?) LIMIT 1`
       )
-      .get(input.courtId, input.endsOn ?? "9999-12-31", input.startsOn)) as { starts_on: string; ends_on: string | null } | undefined;
-  const alreadyOut = (o: { starts_on: string; ends_on: string | null }) => ({
+      .get(courtId, input.endsOn ?? "9999-12-31", input.startsOn)) as { starts_on: string; ends_on: string | null } | undefined;
+  const alreadyOut = (name: string, o: { starts_on: string; ends_on: string | null }) => ({
     ok: false as const,
-    error: `It is already out of service then (${o.starts_on} ${
-      o.ends_on ? `to ${o.ends_on}` : "until further notice"
-    }). End that one first, or pick other days.`,
+    error: `It is already out of service then (${o.starts_on} ${o.ends_on ? `to ${o.ends_on}` : "until further notice"}). End that one first, or pick other days.`,
+    ...on(name),
   });
-
-  const zone = await courtZone(input.courtId);
-  // Courts that share this court's floor hold offers on it too (lib/court-links.ts).
-  const sharing = (await db
-    .prepare(
-      `SELECT DISTINCT other.court_id FROM court_spaces mine JOIN court_spaces other ON other.space_id = mine.space_id WHERE mine.court_id = ?`
-    )
-    .all(input.courtId)) as { court_id: number }[];
-  const linked = [...new Set([input.courtId, ...sharing.map((r) => r.court_id)])];
+  const inTheWay = async () => {
+    const all: Affected[] = [];
+    for (const c of courts) all.push(...(await affectedBy(c.id, input.startsOn, input.endsOn)).map((a) => (several ? { ...a, court: c.name } : a)));
+    return all.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
+  };
 
   // A booking can land while this is being made. Everything is one transaction: what is booked in the way is cancelled
-  // and refunded, the offers on the court are let go, the outage is written and the court claimed, or none of it is. A
-  // booking that arrives first makes the claim refuse, and it goes round again for what arrived (a few times, then it says
+  // and refunded, the offers on the courts are let go, the outages are written and the courts claimed, or none of it is. A
+  // booking that arrives first makes a claim refuse, and it goes round again for what arrived (a few times, then it says
   // so); one that arrives after is refused by the claim. The customers are told once it has committed.
   for (let round = 0; round < 3; round++) {
-    const overlapping = await overlap();
-    if (overlapping) return alreadyOut(overlapping);
-    const preview = await affectedBy(input.courtId, input.startsOn, input.endsOn);
+    for (const c of courts) {
+      const overlapping = await overlap(c.id);
+      if (overlapping) return alreadyOut(c.name, overlapping);
+    }
+    const preview = await inTheWay();
     if (preview.length > 0 && !input.cancelAffected)
       return {
         ok: false,
@@ -241,71 +300,76 @@ export async function createOutage(input: {
       };
 
     const off = { bookings: [] as Booking[], classes: [] as { session: ClassSession; result: ClassCancelled }[] };
-    let closed: { ok: true; id: number } | ReturnType<typeof alreadyOut>;
+    let closed: { ok: true; ids: number[] } | ReturnType<typeof alreadyOut>;
     try {
       closed = await withTransaction(async () => {
         off.bookings.length = 0;
         off.classes.length = 0;
-        const again = await overlap();
-        if (again) return alreadyOut(again);
-        const affected = await affectedBy(input.courtId, input.startsOn, input.endsOn);
-        if (affected.length > 0 && !input.cancelAffected) throw new OutageStopped({ ok: false, error: "There is a booking in that time. Move it, or cancel it and tell the customer.", affected });
-        for (const a of affected) {
-          if (a.kind === "class") {
-            const session = await getClass(Number(a.ref));
-            const done = await cancelClassSession(Number(a.ref), "outage");
-            // Gone already (called off, or over since it was listed): nothing to do for it.
-            if (done.ok && session) off.classes.push({ session, result: done });
-            continue;
+        const made: number[] = [];
+        for (const c of courts) {
+          const again = await overlap(c.id);
+          if (again) return alreadyOut(c.name, again);
+          const affected = await affectedBy(c.id, input.startsOn, input.endsOn);
+          if (affected.length > 0 && !input.cancelAffected) throw new OutageStopped({ ok: false, error: "There is a booking in that time. Move it, or cancel it and tell the customer.", affected });
+          for (const a of affected) {
+            if (a.kind === "class") {
+              const session = await getClass(Number(a.ref));
+              const done = await cancelClassSession(Number(a.ref), "outage");
+              // Gone already (called off, or over since it was listed): nothing to do for it.
+              if (done.ok && session) off.classes.push({ session, result: done });
+              continue;
+            }
+            // A counter payment is owed back, for the desk to settle (lib/counter-refunds.ts). Nothing is offered: the court is going out.
+            const done = await venueCancel(a.ref, "outage", { offer: false });
+            if (done.ok) {
+              off.bookings.push(done.booking);
+              continue;
+            }
+            if ("code" in done && (done.code === "ALREADY_CANCELLED" || done.code === "CANCEL_PLAYED")) continue;
+            // Kit still out, or anything else that cannot be called off: the court cannot go out over it, and nothing is changed.
+            throw new OutageStopped({
+              ok: false,
+              error: done.error.startsWith("The kit for this booking is still out")
+                ? `The kit for booking ${a.ref} is still out. Take it back in first, then try again. Nothing was changed.`
+                : `Booking ${a.ref} could not be cancelled just now. Nothing was changed; try again.`,
+              affected,
+              ...on(c.name),
+            });
           }
-          // A counter payment is owed back, for the desk to settle (lib/counter-refunds.ts). Nothing is offered: the court is going out.
-          const done = await venueCancel(a.ref, "outage", { offer: false });
-          if (done.ok) {
-            off.bookings.push(done.booking);
-            continue;
-          }
-          if ("code" in done && (done.code === "ALREADY_CANCELLED" || done.code === "CANCEL_PLAYED")) continue;
-          // Kit still out, or anything else that cannot be called off: the court cannot go out over it, and nothing is changed.
-          throw new OutageStopped({
-            ok: false,
-            error: done.error.startsWith("The kit for this booking is still out")
-              ? `The kit for booking ${a.ref} is still out. Take it back in first, then try again. Nothing was changed.`
-              : `Booking ${a.ref} could not be cancelled just now. Nothing was changed; try again.`,
-            affected,
-          });
+          // Nobody can claim an offer for the court's time once it is out of service.
+          await withdrawOffers({ courtIds: c.linked }, input.startsOn, input.endsOn ?? "9999-12-31");
+          const info = await db
+            .prepare("INSERT INTO court_outages (court_id, starts_on, ends_on, reason, created_by, safety, claimed_from) VALUES (?, ?, ?, ?, ?, ?, ?::timestamptz)")
+            .run(
+              c.id,
+              input.startsOn,
+              input.endsOn,
+              reason,
+              input.adminId,
+              input.safety === true,
+              // From now where it starts today: what has gone by is history.
+              input.startsOn <= todayISO(c.zone) ? new Date().toISOString() : null
+            );
+          // Blocks in those days give way: a court out of service needs no block,
+          // and a tournament's hold there is time its draw cannot use.
+          const blocks = (await db
+            .prepare(
+              `SELECT DISTINCT k.court_id, k.date, k.start_min, k.end_min FROM claims c JOIN blocks k ON k.id = c.block_id
+                WHERE c.active AND (c.space_id IN (SELECT space_id FROM court_spaces WHERE court_id = ?) OR (c.space_id IS NULL AND c.court_id = ?))
+                  AND k.date >= ? AND k.date <= ?`
+            )
+            .all(c.id, c.id, input.startsOn, input.endsOn ?? "9999-12-31")) as {
+            court_id: number;
+            date: string;
+            start_min: number;
+            end_min: number;
+          }[];
+          for (const k of blocks) await releaseBlockTime(k.court_id, k.date, { start: k.start_min, end: k.end_min });
+          // The claim is what keeps bookings out: anything that arrived meanwhile refuses it, and it goes round again.
+          await claimOutage(info.lastInsertRowid as number, c.id, input.startsOn, input.endsOn);
+          made.push(info.lastInsertRowid as number);
         }
-        // Nobody can claim an offer for the court's time once it is out of service.
-        await withdrawOffers({ courtIds: linked }, input.startsOn, input.endsOn ?? "9999-12-31");
-        const info = await db
-          .prepare("INSERT INTO court_outages (court_id, starts_on, ends_on, reason, created_by, safety, claimed_from) VALUES (?, ?, ?, ?, ?, ?, ?::timestamptz)")
-          .run(
-            input.courtId,
-            input.startsOn,
-            input.endsOn,
-            reason,
-            input.adminId,
-            input.safety === true,
-            // From now where it starts today: what has gone by is history.
-            input.startsOn <= todayISO(zone) ? new Date().toISOString() : null
-          );
-        // Blocks in those days give way: a court out of service needs no block,
-        // and a tournament's hold there is time its draw cannot use.
-        const blocks = (await db
-          .prepare(
-            `SELECT DISTINCT k.court_id, k.date, k.start_min, k.end_min FROM claims c JOIN blocks k ON k.id = c.block_id
-              WHERE c.active AND (c.space_id IN (SELECT space_id FROM court_spaces WHERE court_id = ?) OR (c.space_id IS NULL AND c.court_id = ?))
-                AND k.date >= ? AND k.date <= ?`
-          )
-          .all(input.courtId, input.courtId, input.startsOn, input.endsOn ?? "9999-12-31")) as {
-          court_id: number;
-          date: string;
-          start_min: number;
-          end_min: number;
-        }[];
-        for (const k of blocks) await releaseBlockTime(k.court_id, k.date, { start: k.start_min, end: k.end_min });
-        // The claim is what keeps bookings out: anything that arrived meanwhile refuses it, and it goes round again.
-        await claimOutage(info.lastInsertRowid as number, input.courtId, input.startsOn, input.endsOn);
-        return { ok: true as const, id: info.lastInsertRowid as number };
+        return { ok: true as const, ids: made };
       });
     } catch (err) {
       if (err instanceof OutageStopped) return err.result;
@@ -329,17 +393,19 @@ export async function createOutage(input: {
     // The tournament matches and team-league fixtures drawn on the court in those days stay where they were drawn, on a court that is gone: staff are shown them and
     // the entrants and captains are told once (the venue will rearrange them); staff move them with one action per day (lib/competition-fixtures.ts, ADR 0059).
     const competition = await import("./competition-fixtures");
-    const fixtures = await competition.fixturesOnCourt(input.courtId, input.startsOn, input.endsOn);
+    const fixtures: import("./competition-fixtures").CompetitionFixture[] = [];
+    for (const c of courts) fixtures.push(...(await competition.fixturesOnCourt(c.id, input.startsOn, input.endsOn)));
     await competition.tellFixturesLost(fixtures, "outage");
     if (fixtures.length > 0) await tickOutbox();
-    return { ok: true, outage: (await outageById(closed.id))!, cancelled: bookingsOff.length + classesOff.length, bookingsOff, classesOff, fixtures };
+    const outages = (await Promise.all(closed.ids.map((id) => outageById(id)))).filter((o): o is Outage => o !== null);
+    return { ok: true, outages, cancelled: bookingsOff.length + classesOff.length, bookingsOff, classesOff, fixtures };
   }
   return { ok: false, error: "Bookings keep arriving for those days. Try again in a moment." };
 }
 
 /** Taking the court out stopped for what it found, with nothing changed (the transaction is rolled back). */
 class OutageStopped extends Error {
-  constructor(readonly result: { ok: false; error: string; affected?: Affected[] }) {
+  constructor(readonly result: { ok: false; error: string; affected?: Affected[]; court?: string }) {
     super(result.error);
   }
 }

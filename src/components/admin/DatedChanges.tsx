@@ -11,6 +11,7 @@ import { CourtWeekHours } from "./BookingPolicyEditor";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { todayLocal } from "./shared";
+import { batchRefusal } from "./batch-refusal";
 
 /**
  * Opening hours, and a court's rates and own hours, from a later date (ADR
@@ -249,6 +250,8 @@ type CourtForm = {
   /** Other activities' own rates, blank for the court's. */
   activities: Record<string, { off: string; peak: string }>;
   weekHours: string;
+  /** The same rates for every court of this one's sport (a new change only). */
+  allSport: boolean;
 };
 
 const text = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -268,6 +271,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
     memberPeak: text(court.memberPeakRate),
     activities: Object.fromEntries(court.activities.filter((a) => a.sport !== court.sport).map((a) => [a.sport, { off: text(a.offPeakRate), peak: text(a.peakRate) }])),
     weekHours: "",
+    allSport: false,
   });
   const [listing, setListing] = useState<CourtListing[] | null>(null);
   const [form, setForm] = useState<CourtForm>(() => formFor(courts[0]));
@@ -275,6 +279,9 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const court = courts.find((c) => c.id === form.courtId) ?? courts[0];
+  // The other courts of its sport, for the same rates on all of them at once (all or none).
+  const others = courts.filter((c) => c.sport === court.sport && c.id !== court.id);
+  const together = form.kind === "rates" && form.id === null && form.allSport && others.length > 0;
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/venues/${venueId}/court-changes`, { cache: "no-store" });
@@ -299,13 +306,14 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
             memberOffPeakRate: money(form.memberOffPeak),
             memberPeakRate: money(form.memberPeak),
             activities: Object.entries(form.activities).map(([sport, r]) => ({ sport, offPeakRate: money(r.off), peakRate: money(r.peak) })),
+            ...(together ? { alsoCourtIds: others.map((c) => c.id) } : {}),
           }
         : { kind: "hours", from: form.from, weekHours: form.weekHours.trim() === "" ? null : JSON.parse(form.weekHours) };
     const out = await send(`/api/admin/courts/${form.courtId}/changes${form.id ? `/${form.id}` : ""}`, form.id ? "PATCH" : "POST", body);
     setBusy(false);
-    setRefused(out ? { error: t.err(out.body as never), stranded: out.stranded } : null);
+    setRefused(out ? { error: batchRefusal(t, out.body), stranded: out.stranded } : null);
     if (!out) {
-      setNotice(t("r9b.saved", { date: form.from }));
+      setNotice(together ? t.plural("r9b.savedForCourts", others.length + 1, { date: form.from }) : t("r9b.saved", { date: form.from }));
       setForm(formFor(court, form.kind));
       await load();
     }
@@ -450,6 +458,12 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           </>
         )}
       </div>
+      {form.kind === "rates" && form.id === null && others.length > 0 && (
+        <label className="mt-2 flex items-center gap-1.5 font-medium text-slate-600" title={t("r9b.allSportHint")}>
+          <input type="checkbox" checked={form.allSport} onChange={(e) => setForm({ ...form, allSport: e.target.checked })} />
+          {t("r9b.allSport", { n: others.length + 1, sport: sportLabel(t.customer, court.sport) })}
+        </label>
+      )}
       {form.kind === "rates" && Object.keys(form.activities).length > 0 && (
         <div className="mt-2 flex flex-wrap items-end gap-3">
           {Object.entries(form.activities).map(([sport, r]) => (

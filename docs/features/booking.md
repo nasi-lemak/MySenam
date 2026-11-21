@@ -548,6 +548,13 @@ Two ways, for two lengths of time:
   cancelled. A booking whose **kit is still out** cannot be cancelled and the court cannot go out over it: the request
   is refused naming the booking, with **nothing changed** (no booking cancelled, no refund, no outage).
   *Back in service today* ends it early.
+- **Every court of a sport at once**: tick *All 6 Badminton courts* beside the court
+  (`POST /api/admin/outages` with `courtIds`, `createOutages` in `src/lib/outages.ts`). Each court is checked as one
+  taken out alone is, and **all of them are one transaction**: every court goes out, or none does. What is booked
+  in the way is listed for all of them together, each with its court, and cancelling it is asked once for the lot.
+  A refusal names the court that stopped it (`court`), with nothing changed on any. Courts sharing a floor are not
+  taken out together (taking one out already closes the other's time). A manager's, for the courts of their own
+  venues, as one court is ([roles](../architecture/tenancy.md)).
 
 An outage is one claim on the court for the whole stretch: every minute of
 each business day it covers, late hours past midnight included, or with no

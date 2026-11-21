@@ -15,6 +15,7 @@ import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { MembershipCovers } from "./MembershipCovers";
 import { MembershipSuspension } from "./MembershipSuspension";
 import { todayLocal } from "./shared";
+import { clockOf, parseClock } from "@/lib/interval";
 import type { ManagedVenue } from "./shared";
 import { money, region } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
@@ -813,8 +814,31 @@ function PriceSetNote({ set, price }: { set: PriceSet | null; price: number }) {
   );
 }
 
+const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/**
+ * The weekdays and hours a new code is limited to, as `POST /api/admin/promos` takes them: none ticked is any day,
+ * no times all day; an end at or before the start runs into the next morning, as peak hours do.
+ */
+function promoWindowBody(form: { days: number[]; fromTime: string; untilTime: string }) {
+  const from = parseClock(form.fromTime);
+  const until = parseClock(form.untilTime);
+  return {
+    days: form.days.length === 0 ? null : form.days,
+    fromMin: from,
+    untilMin: until === null || from === null ? until : until <= from ? until + 1440 : until,
+  };
+}
+
+/** " · Mon–Fri 09:00–17:00": when an off-peak code may be used. */
+function promoWindowChip(t: StaffT, p: PromoCode): string {
+  const days = p.days && p.days.length > 0 ? WEEK.filter((d) => p.days!.includes(d)).map((d) => t(`pk.day.${d}`)).join(" ") : "";
+  const hours = p.fromMin != null && p.untilMin != null ? `${clockOf(p.fromMin)}–${clockOf(p.untilMin)}` : "";
+  return days || hours ? ` · ${t("cr.promoOnly", { when: [days, hours].filter(Boolean).join(" ") })}` : "";
+}
+
 /** Create and withdraw the venue's promo codes. */
-function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
+export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   // Making, withdrawing and combining promo codes are a manager's (lib/roles.ts).
   const may = useStaffMay();
@@ -836,6 +860,10 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     maxPerCustomer: "1",
     // Not with a concession price unless said (lib/discounts.ts).
     combinable: false,
+    // An off-peak code: no days ticked is any day; no times is all day (the venue's time).
+    days: [] as number[],
+    fromTime: "",
+    untilTime: "",
   });
   // Whether a concession price and a code go together at this venue: never (one discount at a time), or where the code allows.
   const [stacking, setStacking] = useState<"never" | "promotion">("never");
@@ -877,6 +905,7 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           maxUses: form.maxUses === "" ? null : Number(form.maxUses),
           maxPerCustomer: form.maxPerCustomer === "" ? null : Number(form.maxPerCustomer),
           combinable: form.combinable,
+          ...promoWindowBody(form),
         }),
       });
       const data = await readJson(res);
@@ -1078,6 +1107,33 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-20 ${inputClass}`}
           />
         </label>
+        <fieldset className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.promoDaysHint")}>
+          <legend>{t("cr.promoDays")}</legend>
+          <span className="mt-1 flex flex-wrap gap-1">
+            {WEEK.map((d) => {
+              const on = form.days.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setForm({ ...form, days: on ? form.days.filter((x) => x !== d) : [...form.days, d] })}
+                  className={`rounded-md border px-1.5 py-1 text-xs font-medium ${on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-300 text-slate-600"}`}
+                >
+                  {t(`pk.day.${d}`)}
+                </button>
+              );
+            })}
+          </span>
+        </fieldset>
+        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.promoHoursHint")}>
+          {t("cr.promoHoursFrom")}
+          <input type="time" step={60} value={form.fromTime} onChange={(e) => setForm({ ...form, fromTime: e.target.value })} className={`mt-1 ${inputClass}`} />
+        </label>
+        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.promoHoursHint")}>
+          {t("cr.promoHoursUntil")}
+          <input type="time" step={60} value={form.untilTime} onChange={(e) => setForm({ ...form, untilTime: e.target.value })} className={`mt-1 ${inputClass}`} />
+        </label>
         <label className="flex items-center gap-1.5 self-center text-xs font-medium text-slate-500" title={t("stk.combinableHint")}>
           <input
             type="checkbox"
@@ -1137,6 +1193,7 @@ function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                     {p.sport ? <ActivityGlyph sport={p.sport} label={sportLabel(t.customer, p.sport)} /> : t("cr.allSports")}
                     {p.minHours > 1 ? ` · ${t("cr.minHoursShort", { n: p.minHours })}` : ""}
                     {p.combinable ? ` · ${t("stk.combinableChip")}` : ""}
+                    {promoWindowChip(t, p)}
                   </span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 font-semibold">

@@ -5,6 +5,7 @@ import { createPromoCode, listPromoCodes } from "@/lib/store";
 import { discountStacking } from "@/lib/discounts";
 import { MAX_HOURS_PER_BOOKING, PromoKind, Sport } from "@/lib/types";
 import { logAction } from "@/lib/activity";
+import { clockOf } from "@/lib/interval";
 
 export const dynamic = "force-dynamic";
 
@@ -77,9 +78,22 @@ export async function POST(req: NextRequest) {
     maxPerCustomer: Number.isInteger(input.maxPerCustomer) ? (input.maxPerCustomer as number) : null,
     // May go with a concession price, where the venue allows discounts together.
     combinable: input.combinable === true,
+    // An off-peak code: weekdays (0 Sunday) and minutes of the day, in the venue's time; checked in lib/store.ts.
+    days: (input.days ?? null) as number[] | null,
+    fromMin: (input.fromMin ?? null) as number | null,
+    untilMin: (input.untilMin ?? null) as number | null,
     adminId: admin.id,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
-  await logAction(admin, { venueId: result.promo.venueId, action: "promo.created", detail: `${result.promo.code}${result.promo.combinable ? ", goes with a concession price" : ""}` });
+  await logAction(admin, { venueId: result.promo.venueId, action: "promo.created", detail: `${result.promo.code}${result.promo.combinable ? ", goes with a concession price" : ""}${promoWindowText(result.promo)}` });
   return NextResponse.json({ promo: result.promo }, { status: 201 });
+}
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The weekdays and hours an off-peak code is limited to, for the activity log. */
+function promoWindowText(p: { days?: number[] | null; fromMin?: number | null; untilMin?: number | null }): string {
+  const days = p.days && p.days.length > 0 ? p.days.map((d) => DAY_NAMES[d]).join(" ") : "";
+  const hours = p.fromMin != null && p.untilMin != null ? `${clockOf(p.fromMin)}–${clockOf(p.untilMin)}` : "";
+  return days || hours ? `, only ${[days, hours].filter(Boolean).join(" ")}` : "";
 }

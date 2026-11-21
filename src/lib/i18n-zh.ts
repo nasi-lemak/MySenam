@@ -1684,6 +1684,8 @@ export const ZH: Record<Phrase, string> = {
   "err.EINVOICE_TOO_LATE": "该月份已包含在场馆提交给 LHDN 的合并电子发票中，请直接联系场馆。",
   "err.EINVOICE_ALREADY": "此收据已申请过电子发票。",
   "err.PROMO_NOT_LAST_MINUTE": "优惠码不能与临时优惠价同时使用。",
+  "err.PROMO_OFF_DAY": "此优惠码不适用于一周中这一天的预订：它仅限特定日子使用。",
+  "err.PROMO_OFF_HOURS": "此优惠码仅适用于 {from} 至 {until} 之间的预订。",
   "err.ONE_DISCOUNT": "每次只能使用一种优惠：此预订已有较低价格。",
   "err.CONCESSION_NOT_HERE": "此场地不提供该优惠价。",
   "err.ACCOUNT_NOT_HERE": "此处不能记入该账户。",

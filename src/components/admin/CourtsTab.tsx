@@ -27,6 +27,8 @@ import { HelpTip } from "./guide/HelpTip";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { CourtChangesFromDate } from "./DatedChanges";
+import { PriceGridPanel } from "./PriceGrid";
+import { batchRefusal } from "./batch-refusal";
 
 /** A surface's name as customers read it, in the same language. */
 const surfaceLabel = (t: T, x: string) => {
@@ -116,6 +118,39 @@ export function CourtsTab({
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setNotice(t("ct.saved", { name: data.court.name }));
+      refreshVenues();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("c.failed"));
+    }
+  }
+
+  /**
+   * This row's four rates on every court of its sport, in one request: all saved or none
+   * (`PATCH /api/admin/courts`, lib/court-batches.ts). The row's other fields stay as they are, unsaved.
+   */
+  async function saveRatesForSport(court: Court, edits: CourtEdits) {
+    if (!venue) return;
+    const same = venue.courts.filter((c) => c.sport === court.sport);
+    if (!window.confirm(t("ct.allSportConfirm", { n: same.length, sport: sportLabel(t.customer, court.sport) }))) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/courts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          venueId: venue.id,
+          courtIds: same.map((c) => c.id),
+          offPeakRate: Number(edits.offPeak),
+          peakRate: Number(edits.peak),
+          // Blank means "no member discount on this court".
+          memberOffPeakRate: edits.memberOffPeak.trim() === "" ? null : Number(edits.memberOffPeak),
+          memberPeakRate: edits.memberPeak.trim() === "" ? null : Number(edits.memberPeak),
+        }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(batchRefusal(t, data));
+      setNotice(t.plural("ct.savedForCourts", data.courts.length));
       refreshVenues();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
@@ -283,6 +318,8 @@ export function CourtsTab({
                   court={court}
                   editable={editCourts}
                   onSave={saveCourt}
+                  sameSport={venue.courts.filter((c) => c.sport === court.sport).length}
+                  onSaveSport={saveRatesForSport}
                   onDoor={() => openDoor(court)}
                 />
               ))}
@@ -290,6 +327,8 @@ export function CourtsTab({
           </table>
         </div>
       )}
+
+      {venue && venue.courts.length > 0 && <PriceGridPanel key={`grid-${venue.id}`} courts={venue.courts} />}
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="datedCourtChanges">
@@ -606,12 +645,18 @@ function CourtRow({
   court,
   editable = true,
   onSave,
+  sameSport = 1,
+  onSaveSport,
   onDoor,
 }: {
   court: Court;
   /** False for front desk: the prices shown, not changed (lib/roles.ts). */
   editable?: boolean;
   onSave: (court: Court, edits: CourtEdits) => void;
+  /** How many of the venue's courts are of this one's sport, this one among them. */
+  sameSport?: number;
+  /** This row's rates on every court of its sport at once. */
+  onSaveSport?: (court: Court, edits: CourtEdits) => void;
   onDoor: () => void;
 }) {
   const t = useStaffT();
@@ -739,6 +784,16 @@ function CourtRow({
         >
           {t("c.save")}
         </button>
+        )}
+        {editable && onSaveSport && sameSport > 1 && (
+          <button
+            type="button"
+            onClick={() => onSaveSport(court, { name, offPeak, peak, capacity, memberOffPeak, memberPeak, deposit })}
+            title={t("ct.allSportTitle", { n: sameSport, sport: sportLabel(t.customer, court.sport) })}
+            className="mt-1 block whitespace-nowrap rounded-md border border-brand-300 px-2 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-50"
+          >
+            {t("ct.allSport", { n: sameSport, sport: sportLabel(t.customer, court.sport) })}
+          </button>
         )}
       </td>
     </tr>

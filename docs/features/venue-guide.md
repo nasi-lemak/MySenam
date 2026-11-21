@@ -371,8 +371,11 @@ cancelled by staff and not cleared by the banner) and says *Not checked by
 MySenam* where it cannot know (a price compared by eye, a booking changed, a
 message arriving). The price example is one hour at 8 pm on the next Saturday,
 worked out by `quoteFor`, the function a booking is priced by, from the
-venue's saved rates and peak hours. A live venue is told it is live and that a
-booking made now is real; it is never encouraged to make a pretend one.
+venue's saved rates and peak hours; every hour of a week, with member prices,
+is on [a week's prices](pricing.md#a-weeks-prices) under *Courts & rates*,
+which the example's note and the live venue's panel point to. A live venue is
+told it is live and that a booking made now is real; it is never encouraged to
+make a pretend one, and checks its prices on the week's prices instead.
 Simulated tests are not provider verification: the panel says MySenam's own
 tests use stand-in payment services and that only a real payment through the
 venue's own account proves the provider.

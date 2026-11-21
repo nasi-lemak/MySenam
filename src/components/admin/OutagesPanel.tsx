@@ -7,6 +7,8 @@ import { offsetMs } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
 import { useStaffT } from "./StaffLanguage";
+import { sportLabel } from "@/lib/i18n";
+import { batchRefusal } from "./batch-refusal";
 
 interface Outage {
   id: number;
@@ -24,6 +26,8 @@ interface Affected {
   startMin: number;
   startHour: number;
   name: string;
+  /** Its court, where several are taken out together. */
+  court?: string;
 }
 
 const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
@@ -36,7 +40,11 @@ const today = () => new Date(Date.now() + offsetMs()).toISOString().slice(0, 10)
 export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Court[] }) {
   const t = useStaffT();
   const [outages, setOutages] = useState<Outage[]>([]);
-  const [form, setForm] = useState({ courtId: "", startsOn: today(), endsOn: "", open: false, reason: "" });
+  const [form, setForm] = useState({ courtId: "", startsOn: today(), endsOn: "", open: false, reason: "", allSport: false });
+  const chosen = courts.find((c) => String(c.id) === form.courtId) ?? courts[0];
+  // Every court of the chosen one's sport, for taking them all out together (all or none).
+  const sameSport = courts.filter((c) => c.sport === chosen?.sport);
+  const together = form.allSport && sameSport.length > 1;
   const [affected, setAffected] = useState<Affected[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -101,7 +109,7 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          courtId: Number(form.courtId || courts[0]?.id),
+          ...(together ? { courtIds: sameSport.map((c) => c.id) } : { courtId: Number(form.courtId || courts[0]?.id) }),
           startsOn: form.startsOn,
           endsOn: form.open ? null : form.endsOn || form.startsOn,
           reason: form.reason,
@@ -111,13 +119,16 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
       const data = await readJson(res);
       if (!res.ok) {
         setAffected(data.affected ?? null);
-        throw new Error(t.err(data, t("out.couldNotTakeOut")));
+        throw new Error(data?.court ? batchRefusal(t, data) : t.err(data, t("out.couldNotTakeOut")));
       }
       setAffected(null);
+      const many = Array.isArray(data.outages) && data.outages.length > 1;
       setNotice(
-        data.cancelled
-          ? t("out.nowOutCancelled", { court: data.outage.courtName, count: data.cancelled })
-          : t("out.nowOut", { court: data.outage.courtName })
+        many
+          ? `${t.plural("out.nowOutCourts", data.outages.length)}${data.cancelled ? ` ${t("out.cancelledCount", { count: data.cancelled })}` : ""}`
+          : data.cancelled
+            ? t("out.nowOutCancelled", { court: data.outage.courtName, count: data.cancelled })
+            : t("out.nowOut", { court: data.outage.courtName })
       );
       setForm({ ...form, reason: "" });
       await load();
@@ -185,6 +196,12 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
             </option>
           ))}
         </select>
+        {sameSport.length > 1 && chosen && (
+          <label className="flex items-center gap-1 pb-2 text-sm text-slate-600">
+            <input type="checkbox" checked={form.allSport} onChange={(e) => setForm({ ...form, allSport: e.target.checked })} />
+            {t("out.allSport", { n: sameSport.length, sport: sportLabel(t.customer, chosen.sport) })}
+          </label>
+        )}
         <label className="text-xs text-slate-500">
           {t("c.from")}
           <input type="date" value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} className={`block ${input}`} />
@@ -234,7 +251,8 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
         <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
           <ul className="space-y-0.5">
             {affected.map((a) => (
-              <li key={`${a.kind}-${a.ref}`}>
+              <li key={`${a.court ?? ""}-${a.kind}-${a.ref}`}>
+                {a.court ? `${a.court} · ` : ""}
                 {a.date} {formatHour(a.startHour, t.locale)} · {a.kind === "class" ? t("out.classItem", { name: a.name }) : `${a.name} (${a.ref})`}
               </li>
             ))}
