@@ -3582,6 +3582,7 @@ export const ZH: Record<Phrase, string> = {
   "err.NBK_TRAVEL_USED": "{name} 本月在此的 {count} 次旅行访问已用完。",
   "err.TRAVEL_VISITS": "旅行访问为每月 1 至 8 天。",
   "err.TRAVEL_NEEDS_PLACE": "请先在地图上设置场馆位置：旅行访问只适用于远方来的会员。",
+  "err.TRAVEL_PRIVATE": "私人场馆不能参与旅行访问：只接待名单上的人。",
   "err.NBK_PASS": "该次卡今天不能让此人在此入场。",
   "err.NBK_NOT_IN": "此人不在场内。",
   "err.NBK_SIGN_IN": "请登录后自助签到。",

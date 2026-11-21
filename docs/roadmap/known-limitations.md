@@ -1035,12 +1035,12 @@ Between venues that each opt in, with no money between them
 ([travel visits](../features/venue-operations.md#travel-visits),
 [ADR 0087](../architecture/decisions/0087-travel-visits-between-venues.md)).
 
-- **Figures to confirm:** the 25 km from home and 1 to 8 days a month were
-  proposed with the owner's decision, not decided by the owner.
-- **Members-only and private hosts** turn visitors away, as for anybody who is
-  not their member or on their list.
-- **Counted per venue:** a business with several branches taking part gives
-  each branch's days separately.
+- **Branches with different numbers:** a visitor's days are counted across
+  the host business, and each branch caps them by its own number, so the same
+  visitor may be refused at one branch and let in at its sister branch the
+  same day.
+- **A private venue's number stays stored** while it is private (it counts for
+  nothing); its card shows no button to clear it until it is public again.
 - **Nothing balances** visits a venue gives against visits its members take.
 - **Distance** is straight-line between map pins; a branch with no pin is not
   counted as home.

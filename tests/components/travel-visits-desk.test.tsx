@@ -9,20 +9,28 @@ import { EntryDesk, TravelVisits } from "../../src/components/admin/EntryDesk";
  * a member of another venue on a trip is offered a travel visit, with where
  * they are from and the days used, and admitted with nothing sold; once the
  * month's days are used it is said, not offered; a manager takes part with a
- * number of days, the desk only sees how it stands.
+ * number of days, the desk only sees how it stands; a private venue is told it
+ * cannot take part.
  */
 
 const FLOOR = { courtId: 5, venueId: 9, name: "Gym Floor", sport: "gym", capacity: 20, price: 15, maxStay: 240, selfCheckIn: false, count: { courtId: 5, capacity: 20, entries: 0, held: 0, free: 20, level: "quiet" } };
 const options = (travel: unknown) => ({ membership: null, passes: [], walkIn: 15, travel, alreadyIn: false, waiverNeeded: false });
-const standing = (perMonth: number | null, mayChange: boolean) => ({ setting: { perMonth, located: true }, month: { hosted: 3, away: 1 }, rules: { minKm: 25, maxVisits: 8, defaultVisits: 4 }, mayChange });
+const standing = (perMonth: number | null, mayChange: boolean, isPrivate = false) => ({
+  setting: { perMonth, located: true, private: isPrivate },
+  month: { hosted: 3, away: 1 },
+  rules: { minKm: 50, maxVisits: 8, defaultVisits: 4 },
+  mayChange,
+});
 
 let travel: unknown;
 let posts: { url: string; body: Record<string, unknown> }[];
 let mayChange: boolean;
+let isPrivate: boolean;
 
 beforeEach(() => {
   posts = [];
   mayChange = true;
+  isPrivate = false;
   travel = { home: { id: 2, name: "Kuala Lumpur Lift", area: "Kuala Lumpur" }, perMonth: 4, used: 1, visitedToday: false };
   vi.stubGlobal(
     "fetch",
@@ -33,7 +41,7 @@ beforeEach(() => {
         if (url === "/api/admin/travel-visits") return { ok: true, json: async () => standing(body.perMonth, true) };
         return { ok: true, json: async () => ({ admission: { name: "Tara", stayUntil: new Date().toISOString(), travel: { used: 2, perMonth: 4 } } }) };
       }
-      if (url.startsWith("/api/admin/travel-visits")) return { ok: true, json: async () => standing(null, mayChange) };
+      if (url.startsWith("/api/admin/travel-visits")) return { ok: true, json: async () => standing(isPrivate ? 4 : null, mayChange, isPrivate) };
       if (url.includes("&phone=")) return { ok: true, json: async () => ({ knownName: "Tara Traveller", customer: options(travel), participants: [] }) };
       return { ok: true, json: async () => ({ resources: [FLOOR], inNow: [] }) };
     })
@@ -86,7 +94,7 @@ describe("taking part", () => {
     await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Take part" })));
     await settle();
     expect(posts.at(-1)).toMatchObject({ url: "/api/admin/travel-visits", body: { venueId: 9, perMonth: 3 } });
-    expect(card.textContent).toContain("Taking part: each visitor up to 3 days a month.");
+    expect(card.textContent).toContain("Taking part: each visitor up to 3 days a month, visits at any of your branches counted together.");
     await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Stop taking part" })));
     await settle();
     expect(posts.at(-1)!.body).toMatchObject({ perMonth: null });
@@ -98,6 +106,16 @@ describe("taking part", () => {
     await settle();
     const card = screen.getByTestId("travel-visits");
     expect(card.textContent).toContain("A manager can change this.");
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  it("a private venue is told it cannot take part, with nothing to change, even a number it had", async () => {
+    isPrivate = true;
+    render(<TravelVisits venueId={9} />);
+    await settle();
+    const card = screen.getByTestId("travel-visits");
+    expect(card.textContent).toContain("Not taking part.");
+    expect(card.textContent).toContain("A private venue cannot take part: it lets in only the people on its list.");
     expect(within(card).queryByRole("button")).toBeNull();
   });
 });

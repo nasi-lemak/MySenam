@@ -282,7 +282,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
 }
 
 interface TravelStanding {
-  setting: { perMonth: number | null; located: boolean };
+  setting: { perMonth: number | null; located: boolean; private: boolean };
   month: { hosted: number; away: number };
   rules: { minKm: number; maxVisits: number; defaultVisits: number };
   mayChange: boolean;
@@ -342,11 +342,13 @@ export function TravelVisits({ venueId }: { venueId: number }) {
     <div className="mt-4 border-t border-brand-200 pt-3" data-testid="travel-visits">
       <h3 className="text-sm font-semibold">{t("travel.desk.title")}</h3>
       <p className="mt-0.5 text-xs text-slate-600">{t("travel.desk.intro", { km: rules.minKm })}</p>
-      <p className="mt-1 text-sm">{setting.perMonth === null ? t("travel.desk.off") : t("travel.desk.on", { n: setting.perMonth })}</p>
+      <p className="mt-1 text-sm">{setting.perMonth === null || setting.private ? t("travel.desk.off") : t("travel.desk.on", { n: setting.perMonth })}</p>
       {(setting.perMonth !== null || month.hosted + month.away > 0) && (
         <p className="text-xs text-slate-600">{t("travel.desk.month", { hosted: month.hosted, away: month.away })}</p>
       )}
-      {!standing.mayChange ? (
+      {setting.private ? (
+        <p className="mt-1 text-xs text-amber-700">{t("travel.desk.private")}</p>
+      ) : !standing.mayChange ? (
         <p className="mt-1 text-xs text-slate-500">{t("travel.desk.managerOnly")}</p>
       ) : !setting.located ? (
         <p className="mt-1 text-xs text-amber-700">{t("travel.desk.needsPlace")}</p>

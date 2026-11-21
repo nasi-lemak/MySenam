@@ -605,21 +605,27 @@ It is **off for every venue**. A manager turns it on under the Bookings tab's
 *Entry without booking* → *Travel visits* with one number: how many days a
 month each visitor may come in (1 to 8; 4 offered). Turned on, the venue lets
 in members of the other venues that have it on, and its own members may visit
-them. A venue needs its place set on the map to take part. Turning it off
-takes effect at once and owes nobody anything.
+them. A venue needs its place set on the map to take part, and a private
+venue cannot take part at all: as host or as home, it counts for nothing while
+it is private, whatever number it had. Turning it off takes effect at once and
+owes nobody anything.
 
 **Who comes in.** Somebody themself, never a child or other participant, on
 their own membership at another venue taking part, of another business (a
 business's own branches already honour it): active, not suspended, on a plan
 that lets them in with no booking, for this resource's activity, as the term
 was sold. Online, only on the account's proved number. The host must be at
-least 25 km from every branch of the home business whose place is set:
-it is for a trip, not a second gym down the road.
+least 50 km from every branch of the home business whose place is set:
+it is for a trip, not a second gym an easy drive away.
 
-**How many.** A day with a travel visit at a host is one visit, however often
-they come in that day. The host's number caps those days in its own calendar
-month; the count is taken under a lock on the host and the number, so two
-admissions at once never both take the last. Past it, they are refused
+**How many.** A day with a travel visit at a host's business is one visit,
+however often, and at however many of its branches, they come in that day.
+A business gives each visitor one allowance: the days are counted across all
+its branches in the calendar month, and the admitting branch's own number caps
+them (a branch allowing 2 refuses a visitor who has spent 2 days at its
+sister branch; one allowing 3 lets them in a third day). The count is taken
+under a lock on the business and the number, so two admissions at once, at one
+branch or two, never both take the last. Past it, they are refused
 (`NBK_TRAVEL_USED`) and a walk-in is still sold as ever. One of the host's own
 memberships, passes or day passes comes first: the desk and the check-in page
 offer a travel visit only where none of the host's own memberships lets them
@@ -627,9 +633,12 @@ in.
 
 **Nothing is sold.** No receipt, sale or e-invoice is written; the visitor
 pays their home venue as ever and the host is paid nothing. Every check of an
-ordinary admission stays: open, refused numbers, who the venue is for (a
-members-only or private host still turns visitors away), the host's waiver
-(agreed once, as anybody's), sign-offs and room.
+ordinary admission stays: open, refused numbers, the host's waiver (agreed
+once, as anybody's), sign-offs and room. Who the venue is for gives way only
+on a members-only host, which lets the visitor in as a visiting member: they
+are a member of a venue in the arrangement, which the travel visit itself
+checks. Anybody else there, a walk-in included, still needs the host's own
+membership or a place on its list.
 
 **What each side sees.** The host's desk shows the visitor as any entry, with
 the home venue's name and the days used this month; the admission is logged
@@ -643,12 +652,16 @@ or off is a manager's (front desk sees how it stands) and is logged
 
 Tested: `tests/travel-visits.test.ts` (off by default; the number and the
 place; both sides needed; admitted at the desk with nothing sold; a day once;
-the month's cap and the next month; near home and near another branch;
-another branch of one's own business; a plan that does not admit and a child;
-either side stopping; self check-in on a proved number only; the venue page;
-the settings by role, logged, with this month's counts; the desk's log) and
-`tests/components/travel-visits-desk.test.tsx` (the desk's offer and refusal,
-the card for a manager and for front desk).
+the month's cap and the next month; near home, 30 km away, and near another
+branch; another branch of one's own business; a plan that does not admit and
+a child; either side stopping; self check-in on a proved number only; the
+venue page; the settings by role, logged, with this month's counts; the desk's
+log; a members-only host admitting a visitor at the desk and by themself while
+still refusing a stranger; a private venue refused, and one turned private
+counting for nothing either way; one allowance across a host's branches, each
+capping by its own number) and `tests/components/travel-visits-desk.test.tsx`
+(the desk's offer and refusal, the card for a manager, for front desk and for
+a private venue).
 
 ## Resources nobody is standing next to
 

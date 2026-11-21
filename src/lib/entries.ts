@@ -1,4 +1,4 @@
-import { accessRefusal, accountPhone, numberAccessRefusal } from "./access";
+import { accessRefusal, accessSettings, accountPhone, numberAccessRefusal } from "./access";
 import { policiesFor, policyFor } from "./booking-policy";
 import type { BookingPolicy } from "./booking-rules";
 import { inSameBusiness } from "./branches";
@@ -350,6 +350,10 @@ export async function entryOptions(resource: EntryResource, person: EntryPerson,
  * entry (null: nothing stands in the way): the venue open; the number not
  * refused; who the venue is for; a participant let in only under a live
  * guardian's number; the waiver; the activity's sign-off or certification.
+ * On a travel visit a members-only venue's own members check gives way: the
+ * visitor is a member of another venue in the arrangement, which
+ * `travelOption` checks instead (ADR 0087). A private venue takes no part, so
+ * nothing gives way there.
  */
 async function entryRefusal(
   court: Court,
@@ -357,29 +361,33 @@ async function entryRefusal(
   person: EntryPerson,
   channel: EntryChannel,
   date: string,
-  agreeWaiver: boolean
+  agreeWaiver: boolean,
+  travelling: boolean
 ): Promise<Refusal | null> {
+  const asTraveller = travelling && person.participantId === null && (await accessSettings(court.venueId)).access === "members";
   if (!(await venueIsOpen(court.venueId))) return venueNotOpen();
   if (await isBlocked(court.venueId, person.phone)) return phoneBlocked();
   if (channel === "self") {
     if (person.participantId !== null) return refuse("NBK_SELF_ONLY");
-    const notHere = await accessRefusal(court.venueId, person.userId ?? null);
+    const notHere = asTraveller ? null : await accessRefusal(court.venueId, person.userId ?? null);
     if (notHere) return notHere;
   } else {
     if (person.participantId !== null) {
       const chosen = await selectionAtVenue(court.venueId, person.phone, [person.participantId], false);
       if ("error" in chosen) return { ok: false, error: chosen.error, code: chosen.code as ErrorCode, ...(chosen.vars ? { vars: chosen.vars } : {}) };
     }
-    const notHere = await numberAccessRefusal(
-      court.venueId,
-      {
-        phone: person.phone,
-        by: "staff",
-        participants: person.participantId !== null ? [{ id: person.participantId, name: person.name }] : [],
-        customerTakesPart: person.participantId === null,
-      },
-      [date]
-    );
+    const notHere = asTraveller
+      ? null
+      : await numberAccessRefusal(
+          court.venueId,
+          {
+            phone: person.phone,
+            by: "staff",
+            participants: person.participantId !== null ? [{ id: person.participantId, name: person.name }] : [],
+            customerTakesPart: person.participantId === null,
+          },
+          [date]
+        );
     if (notHere) return notHere;
   }
   const signed = person.participantId !== null ? await waiverSignedFor(court.venueId, person.participantId) : await waiverSigned(court.venueId, person.phone);
@@ -460,7 +468,7 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
   }
   const zone = await courtZone(court.id);
   const date = todayISO(zone);
-  const refusal = await entryRefusal(court, policy, person, input.channel, date, input.agreeWaiver === true);
+  const refusal = await entryRefusal(court, policy, person, input.channel, date, input.agreeWaiver === true, input.by.kind === "travel");
   if (refusal) return refusal;
 
   return withTransaction(async (): Promise<AdmitResult> => {
@@ -486,7 +494,7 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
       admittedBy = "membership";
     } else if (input.by.kind === "travel") {
       // Their visits here held still, so two admissions at once never both take the last.
-      await lockTravelVisits(court.venueId, person.phone);
+      await lockTravelVisits(court, person.phone);
       travel = await travelOption(court, person, input.channel, date, zone);
       if (!travel) return refuse("NBK_NO_TRAVEL", { name: person.name });
       if (!travelLeft(travel)) return refuse("NBK_TRAVEL_USED", { name: person.name, count: travel.perMonth });
@@ -653,7 +661,7 @@ export async function publicEntries(venueId: number): Promise<PublicEntry[]> {
       level: (await entryCount(r)).level,
       plans: plans.filter((p) => p.sport === null || courtOffers(court, p.sport)).map((p) => p.name),
       passes: products.filter((p) => p.sport === null || courtOffers(court, p.sport)).map((p) => ({ name: p.name, price: Number(p.price), dayPass: p.day_pass === true })),
-      travelVisits: travel.located ? travel.perMonth : null,
+      travelVisits: travel.located && !travel.private ? travel.perMonth : null,
     });
   }
   return out;

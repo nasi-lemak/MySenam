@@ -20,21 +20,25 @@ import type { Court } from "./types";
  * venue's own) on their own membership, active, not suspended, on a plan that
  * lets them in with no booking, for the host's activity; held by a venue in the
  * arrangement and of another business (a business's own branches already
- * honour its memberships); and, online, on the account's proved number.
+ * honour its memberships); and, online, on the account's proved number. A
+ * members-only host lets them in as a visiting member (lib/entries.ts); a
+ * private venue takes no part, as host or as home.
  *
  * **Away from home.** The host is at least {@link TRAVEL_MIN_KM} from every
  * branch of the home business that has its place set, and both the host and
  * the venue that sold the membership have theirs: the arrangement is for
  * somebody on a trip, not a second gym down the road.
  *
- * **How many.** A day with a travel visit at a host is one visit, however many
- * times they come in that day; a host's number caps the days in its own
- * calendar month. Counted under a lock on the host and the number, so two
- * admissions at once never both take the last one.
+ * **How many.** A day with a travel visit at a host's business is one visit,
+ * however many times, and at however many of its branches, they come in that
+ * day; the admitting branch's number caps the days in its calendar month,
+ * counted across all the business's branches. Counted under a lock on the
+ * business and the number, so two admissions at once, at one branch or two,
+ * never both take the last one.
  */
 
 /** The nearest a host may be to the member's home business. */
-export const TRAVEL_MIN_KM = 25;
+export const TRAVEL_MIN_KM = 50;
 /** The most visits a month a host may allow each visitor. */
 export const TRAVEL_MAX_VISITS = 8;
 /** What a venue joining is offered first. */
@@ -45,6 +49,8 @@ export interface TravelSetting {
   perMonth: number | null;
   /** Whether the venue's place is set: none, and it cannot join. */
   located: boolean;
+  /** A private venue takes no part: it cannot join, and a number it had counts for nothing while it is private. */
+  private: boolean;
 }
 
 /** What lets this person in here on a travel visit today, and how many they have left. */
@@ -53,7 +59,7 @@ export interface TravelOption {
   membershipCode: string;
   home: { id: number; name: string; area: string };
   perMonth: number;
-  /** Days visited here this month, today included if they came in already. */
+  /** Days visited at the host's business (any branch) this month, today included if they came in already. */
   used: number;
   /** In already today on a travel visit: coming in again spends nothing. */
   visitedToday: boolean;
@@ -62,10 +68,10 @@ export interface TravelOption {
 type Refusal = { ok: false; error: string; code: string };
 
 export async function travelSetting(venueId: number): Promise<TravelSetting> {
-  const row = (await getDb().prepare("SELECT travel_visits_per_month AS n, lat, lng FROM venues WHERE id = ?").get(venueId)) as
-    | { n: number | null; lat: number | null; lng: number | null }
+  const row = (await getDb().prepare("SELECT travel_visits_per_month AS n, lat, lng, access FROM venues WHERE id = ?").get(venueId)) as
+    | { n: number | null; lat: number | null; lng: number | null; access: string }
     | undefined;
-  return { perMonth: row?.n ?? null, located: row?.lat != null && row?.lng != null };
+  return { perMonth: row?.n ?? null, located: row?.lat != null && row?.lng != null, private: row?.access === "private" };
 }
 
 /** Join (a number of visits a month for each visitor), change it, or leave (null). Leaving takes effect at once. */
@@ -74,6 +80,8 @@ export async function setTravelVisits(venueId: number, raw: unknown): Promise<{ 
   if (perMonth !== null && (!Number.isInteger(perMonth) || (perMonth as number) < 1 || (perMonth as number) > TRAVEL_MAX_VISITS))
     return { ok: false, error: `Visits a month are 1 to ${TRAVEL_MAX_VISITS}.`, code: "TRAVEL_VISITS" };
   const now = await travelSetting(venueId);
+  if (perMonth !== null && now.private)
+    return { ok: false, error: "A private venue cannot take part in travel visits: it lets in only the people on its list.", code: "TRAVEL_PRIVATE" };
   if (perMonth !== null && !now.located)
     return { ok: false, error: "Set where the venue is on the map first: travel visits are only for members from far away.", code: "TRAVEL_NEEDS_PLACE" };
   await getDb().prepare("UPDATE venues SET travel_visits_per_month = ? WHERE id = ?").run(perMonth, venueId);
@@ -87,23 +95,25 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Days with a travel visit by this number at this venue: this month, and whether today is one. */
+/** Days with a travel visit by this number at any branch of this venue's business: this month, and whether today is one. */
 async function visitsHere(venueId: number, phone: string, date: string, zone: string): Promise<{ used: number; visitedToday: boolean }> {
   const row = (await getDb()
     .prepare(
       `SELECT COUNT(DISTINCT (e.admitted_at AT TIME ZONE ?)::date)::int AS used,
               COALESCE(BOOL_OR((e.admitted_at AT TIME ZONE ?)::date = ?::date), FALSE) AS today
          FROM entries e
-        WHERE e.venue_id = ? AND e.admitted_by = 'travel' AND e.takes_part_as = 'customer' AND phone_key(e.phone) = phone_key(?)
+        WHERE e.venue_id IN (SELECT b.id FROM venues b JOIN venues h ON COALESCE(b.business_id, -b.id) = COALESCE(h.business_id, -h.id) WHERE h.id = ?)
+          AND e.admitted_by = 'travel' AND e.takes_part_as = 'customer' AND phone_key(e.phone) = phone_key(?)
           AND (e.admitted_at AT TIME ZONE ?)::date >= ?::date AND (e.admitted_at AT TIME ZONE ?)::date <= ?::date`
     )
     .get(zone, zone, date, venueId, phone, zone, `${date.slice(0, 7)}-01`, zone, date)) as { used: number; today: boolean };
   return { used: Number(row.used), visitedToday: row.today === true };
 }
 
-/** Hold the count of this number's visits here still until the transaction ends. */
-export async function lockTravelVisits(venueId: number, phone: string): Promise<void> {
-  await getDb().prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`travel-visit:${venueId}:${phone.replace(/\D/g, "")}`);
+/** Hold the count of this number's visits at the host's business still until the transaction ends: one lock for all its branches. */
+export async function lockTravelVisits(court: Pick<Court, "venueId">, phone: string): Promise<void> {
+  const row = (await getDb().prepare("SELECT COALESCE(business_id, -id) AS business FROM venues WHERE id = ?").get(court.venueId)) as { business: number };
+  await getDb().prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`travel-visit:${row.business}:${phone.replace(/\D/g, "")}`);
 }
 
 /**
@@ -120,10 +130,10 @@ export async function travelOption(
 ): Promise<TravelOption | null> {
   if (person.participantId !== null) return null;
   const db = getDb();
-  const host = (await db.prepare("SELECT travel_visits_per_month AS n, lat, lng, business_id FROM venues WHERE id = ?").get(court.venueId)) as
-    | { n: number | null; lat: number | null; lng: number | null; business_id: number | null }
+  const host = (await db.prepare("SELECT travel_visits_per_month AS n, lat, lng, business_id, access FROM venues WHERE id = ?").get(court.venueId)) as
+    | { n: number | null; lat: number | null; lng: number | null; business_id: number | null; access: string }
     | undefined;
-  if (!host || host.n === null || host.lat === null || host.lng === null) return null;
+  if (!host || host.n === null || host.lat === null || host.lng === null || host.access === "private") return null;
   const rows = (await db
     .prepare(
       // Whether it admits, and for what, as the term was sold (ADR 0071), as at home (lib/entries.ts).
@@ -133,7 +143,7 @@ export async function travelOption(
         WHERE m.status = 'active' AND m.starts_on <= ? AND m.expires_on >= ? AND m.holder_kind = 'customer' AND phone_key(m.holder_phone) = phone_key(?)
           AND CASE WHEN m.benefits IS NULL THEN t.admits_entry ELSE COALESCE((m.benefits->>'admitsEntry')::boolean, FALSE) END
           AND NOT ${suspendedOn("m")}
-          AND v.travel_visits_per_month IS NOT NULL AND v.suspended_at IS NULL AND v.lat IS NOT NULL AND v.lng IS NOT NULL
+          AND v.travel_visits_per_month IS NOT NULL AND v.access <> 'private' AND v.suspended_at IS NULL AND v.lat IS NOT NULL AND v.lng IS NOT NULL
           AND COALESCE(v.business_id, -v.id) <> COALESCE(?::int, ?::int)
         ORDER BY m.expires_on DESC, m.id`
     )
