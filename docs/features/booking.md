@@ -2197,7 +2197,7 @@ account booked it.
   relationship, as the pages always did.
 - **A copy of the reminder.** On each child's row a guardian may tick *Email me the
   day-before reminder for their sessions that someone else books* (off by default;
-  `participant_guardians.reminder_copy`, migration 0359; `POST /api/my/family`). The
+  `participant_guardians.reminder_copy`, migration 0357; `POST /api/my/family`). The
   copy goes with the booking's own reminder (`notifyReminders` in `src/lib/notify.ts`),
   by email only, to the address the guardian's account has proved, in their language,
   once (its key is the reminder's, with the guardian's), and not at all for a booking

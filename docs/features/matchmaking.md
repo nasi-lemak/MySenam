@@ -457,7 +457,7 @@ into the host's next weekly booking (`carryOn`): a game on each of its upcoming
 dates with the weekly game's settings (those of its newest date: places, share,
 level, note, who, visibility and the rest) and its roll-call group, under the
 same weekly game, its earlier dates and their players kept as they are
-(`game_series_codes`, migration `0357_series_carry_on.sql`, holds every booking
+(`game_series_codes`, migration `0356_series_carry_on.sql`, holds every booking
 series a weekly game has; one booking series belongs to one weekly game at
 most). Nobody is carried over: each week's players still answer.
 
@@ -634,7 +634,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Blocking and reporting | `src/lib/player-safety.ts` | `tests/matchmaking.test.ts`, `tests/matchmaking-routes.test.ts` |
 | Messages between players (a block can be made from a conversation: `blockPlayer`'s `related` option) | `src/lib/messages.ts`, [messages](player-messages.md) | `tests/player-messages.test.ts` |
 | Weekly games, groups, suggestion emails | `src/lib/game-series.ts`, `src/lib/groups.ts` | `tests/community.test.ts` |
-| A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/page.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0357_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
+| A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/page.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0356_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
 | Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/page.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |

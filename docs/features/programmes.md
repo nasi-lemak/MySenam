@@ -284,7 +284,7 @@ A customer, or a child's guardian, says somebody cannot come to a class
 session from the place's card on the account page or on My Booking (*Can't
 come*; `src/lib/absence-notices.ts`, `src/components/CantCome.tsx`,
 `GET/POST /api/my/bookings/absence` and, by code and number,
-`/api/bookings/absence`; migration 0359). A class enrolment is one person's
+`/api/bookings/absence`; migration 0357). A class enrolment is one person's
 place, so it is that person.
 
 - **Before the venue's free-cancellation cutoff**, for whoever booked it (the

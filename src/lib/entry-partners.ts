@@ -13,7 +13,7 @@ import type { Refusal } from "./types";
 
 /**
  * A doubles partner with an account of their own, for a tournament pair's entry
- * (docs/features/tournaments.md#a-partner-with-their-own-account; migration 0356).
+ * (docs/features/tournaments.md#a-partner-with-their-own-account; migration 0355).
  *
  * The entry names its partner by a typed name, as it always has; that stays the
  * name on the draw. The account holding the entry, a declared adult entering for

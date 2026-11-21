@@ -580,7 +580,7 @@ has them, or that they follow (`tellKnownOpponents` in `src/lib/tournaments.ts`,
 or entries). It goes through the entry's ordinary email (`tellEntry`: the holder in their language, a guardian
 told whose entry it is, and a [partner with their own account](#a-partner-with-their-own-account)), and links
 to the match on the tournament's page (`/tournaments/:id#match-:matchId`). **Once per match and pairing**:
-the match and its two sides are claimed in `tournament_opponent_notices` (migration 0356) before anybody is
+the match and its two sides are claimed in `tournament_opponent_notices` (migration 0355) before anybody is
 told, so a result entered again, a score put right with the same winner, a repeat or a second server tells
 nobody twice. The knockout matches known at the draw are claimed when it is made, since the draw's own email
 names their opponents. A pairing put right by a correction (the knockout filled again after a group result
@@ -1152,7 +1152,7 @@ One set of checks for every way in (`src/lib/competition-entrants.ts`;
 
 A pair's partner is the name typed at entry, as always, and that name stays the one on the draw. The account
 that holds a pair's entry **for itself**, having declared it is 18 or over, may also **invite the partner by
-email** from the tournament's page (*Your partner's own account*; `src/lib/entry-partners.ts`, migration 0356),
+email** from the tournament's page (*Your partner's own account*; `src/lib/entry-partners.ts`, migration 0355),
 before the draw or after it, while the tournament is not over. The invitation follows the
 [player invitations' safe pattern](../architecture/security.md#no-account-enumeration): the address is never
 looked up, the holder gets the same answer and the same email goes whoever holds it, only keyed hashes of the
@@ -2608,8 +2608,8 @@ built ([roadmap](../roadmap/roadmap.md)).
 | Counted performances: bouldering tops and zones, climbing by height | `src/lib/counted-performances.ts`, `src/lib/public-names.ts`, `src/lib/tournaments.ts` (`recordPerformances`, `previewPerformances`), `src/components/admin/CountedGrid.tsx`, `db/migrations/0273_counted_performances.sql` | `tests/counted-performances.test.ts` |
 | Names of minors on public pages: the one rule, a guardian's authorisation of the full name, the guardian's page | `src/lib/public-names.ts`, `src/lib/public-name-consents.ts`, `src/app/api/my/people/public-name/route.ts`, `src/components/PublicNames.tsx`, `db/migrations/0274_public_name_consents.sql` | `tests/public-names.test.ts` (PGlite and Postgres), `tests/components/public-names.test.tsx` |
 | Results by players and officials | `src/lib/match-reports.ts` | `tests/match-reports.test.ts`, `tests/components/official-page.test.tsx` |
-| Who you play next in a knockout, once per pairing; emails linking to the match; the sport's own score hint | `src/lib/tournaments.ts` (`tellKnownOpponents`, `matchLink`), `src/lib/leagues.ts` (`tellPlayer`), `src/lib/result-text.ts` (`scoreExample`), `src/components/useScrollToHash.ts`, `db/migrations/0356_entry_partners.sql` | `tests/next-opponent-mails.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
-| A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0356_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
+| Who you play next in a knockout, once per pairing; emails linking to the match; the sport's own score hint | `src/lib/tournaments.ts` (`tellKnownOpponents`, `matchLink`), `src/lib/leagues.ts` (`tellPlayer`), `src/lib/result-text.ts` (`scoreExample`), `src/components/useScrollToHash.ts`, `db/migrations/0355_entry_partners.sql` | `tests/next-opponent-mails.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
+| A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
 | Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |
