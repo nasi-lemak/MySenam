@@ -11,7 +11,8 @@ import { concessionWords } from "@/lib/concessions-shared";
 import { pricedByQuantity } from "@/lib/pricing";
 import { formatMinute, parseClock } from "@/lib/interval";
 import { LAUNCH_REASON_PHRASE } from "@/lib/launch-day";
-import { isPastSlot } from "@/lib/time";
+import { isPastSlot, todayISO } from "@/lib/time";
+import { CounterLookup, CounterPayButtons, counterNavigation, dayListUrl, fromDesk } from "@/components/CounterDesk";
 import { gameHold, gamesUpTo, lengthsUpTo, startLengths, startTakes } from "@/lib/booking-rules";
 import PassAllocation, { passCodesOf } from "@/components/PassAllocation";
 import WaiverTick from "@/components/WaiverTick";
@@ -140,6 +141,8 @@ interface Confirmation {
   inductionNeeded?: boolean;
   /** The booking's own signed link on My Booking (lib/booking-access.ts bookingLinkPath). */
   link?: string | null;
+  /** Booked at the counter (set by the form): checked in as it was booked, or why not, and the day list it is on. */
+  counter?: { checkedIn: boolean; notIn: string | null; dayList: string };
 }
 
 /** A concession price the venue offers (lib/concessions.ts). */
@@ -843,6 +846,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           mayOverride={mayOverride && selection.courtId !== ANY_COURT}
           atCounter={atCounter}
           guestsOfMembers={atCounter && guestsOfMembers}
+          checkInToday={date === todayISO(zone)}
           onChange={setSelection}
           maxWeeks={maxWeeks}
           alsoFree={alsoFree}
@@ -855,6 +859,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           codeWithConcession={stacking === "promotion"}
           onBooked={(c) => {
             setBookingError(null);
+            // Opened from the dashboard's day list (`desk=1`): back to it, the new booking picked out, unless the check-in asked for did not go.
+            if (c.counter && fromDesk() && !c.counter.notIn) return counterNavigation.to(c.counter.dayList);
             setConfirmation(c);
             setSelection(null);
             loadAvailability();
@@ -902,6 +908,7 @@ function BookingForm({
   mayOverride = false,
   atCounter = false,
   guestsOfMembers = false,
+  checkInToday = false,
   onChange,
   maxWeeks = MAX_RECUR_WEEKS,
   alsoFree = [],
@@ -938,6 +945,8 @@ function BookingForm({
   atCounter?: boolean;
   /** At the counter of a members-only or private venue: staff say whether the person is a walk-in customer or a member's or resident's guest (lib/guest-invites.ts). */
   guestsOfMembers?: boolean;
+  /** The day booked is today at the venue: the counter may check them in as it books. */
+  checkInToday?: boolean;
   onChange: (s: Selection) => void;
   /** The most weeks one weekly booking may run here. */
   maxWeeks?: number;
@@ -1192,6 +1201,8 @@ function BookingForm({
   const [counterExtra, setCounterExtra] = useState<{ paidAtCounter?: CounterMethod; overridePolicies?: string[]; overrideReason?: string; overrideWindow?: boolean; windowReason?: string }>({});
   const [payVia, setPayVia] = useState<CounterMethod>("cash");
   const [overrideWhy, setOverrideWhy] = useState("");
+  // At the counter, today: checked in as soon as it is booked (a walk-in about to play).
+  const [checkInNow, setCheckInNow] = useState(false);
   useEffect(() => {
     setCounterOffer(null);
     setCounterExtra({});
@@ -1200,7 +1211,8 @@ function BookingForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await send(counterExtra);
+    // At the counter the form's own button is *Book unpaid*: a method chosen for an earlier try is not carried into it.
+    await send(atCounter ? { ...counterExtra, paidAtCounter: undefined } : counterExtra);
   }
 
   // A refusal is given the focus, so a screen reader says it and a phone scrolls the sheet to it.
@@ -1301,13 +1313,43 @@ function BookingForm({
         if (typeof data.link === "string" && data.booking?.date)
           rememberBooking({ code: data.booking.code, date: data.booking.date, link: data.link, venue: data.venue?.name });
       }
-      onBooked({ ...data, signedIn });
+      // At the counter: checked in as it is booked where asked (the desk's own check-in, refused as any is), and the day list it is on.
+      let counter: Confirmation["counter"];
+      if (atCounter && data?.booking?.code) {
+        let notIn: string | null = null;
+        if (checkInNow && checkInToday && weeks === 1) {
+          const inRes = await fetch("/api/admin/check-in", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: data.booking.code }),
+          });
+          if (!inRes.ok) notIn = t("fd.done.notIn", { reason: translateError(t, await readJson(inRes)) || t("form.failed") });
+        }
+        counter = { checkedIn: checkInNow && checkInToday && weeks === 1 && notIn === null, notIn, dayList: dayListUrl(data.booking.date, data.booking.code) };
+      }
+      onBooked({ ...data, signedIn, ...(counter ? { counter } : {}) });
     } catch (err) {
       onError(err instanceof Error ? err.message : t("form.failed"));
     } finally {
       setSubmitting(false);
     }
   }
+
+  const phoneField = (
+    <label className="flex flex-col text-xs font-medium text-slate-500">
+      {t("form.phone")}
+      <input
+        required
+        type="tel"
+        inputMode="tel"
+        autoComplete={atCounter ? "off" : "tel"}
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        placeholder={t("auth.phonePlaceholder")}
+        className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+      />
+    </label>
+  );
 
   return (
     <form
@@ -1389,6 +1431,8 @@ function BookingForm({
         />
         {/* Signed in, one line says who it books as; at the counter staff type the customer's own. */}
         <BookingAs t={t} known={atCounter ? false : known} name={name} phone={phone} email={email}>
+          {/* At the counter the number comes first: it finds the venue's own customer (components/CounterDesk.tsx). */}
+          {atCounter && phoneField}
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("form.name")}
             <input
@@ -1401,19 +1445,7 @@ function BookingForm({
               className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
             />
           </label>
-          <label className="flex flex-col text-xs font-medium text-slate-500">
-            {t("form.phone")}
-            <input
-              required
-              type="tel"
-              inputMode="tel"
-              autoComplete={atCounter ? "off" : "tel"}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder={t("auth.phonePlaceholder")}
-              className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
-            />
-          </label>
+          {!atCounter && phoneField}
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("form.emailOptional")}
             <input
@@ -1426,6 +1458,18 @@ function BookingForm({
             />
           </label>
         </BookingAs>
+        {atCounter && (
+          <CounterLookup
+            t={t}
+            venueId={court.venueId}
+            phone={phone}
+            onUse={(c) => {
+              setName(c.name);
+              setPhone(c.phone);
+              setEmail(c.email);
+            }}
+          />
+        )}
         {more.length === 0 && (
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("form.repeat")}
@@ -1859,7 +1903,7 @@ function BookingForm({
           On a phone a footer kept at the foot of the sheet, with the total, so Book is in reach without scrolling the form. */}
       <div
         data-testid="booking-footer"
-        className="sticky bottom-0 z-10 -mx-4 mt-3 flex items-center gap-3 border-t border-slate-200 bg-white px-4 pb-6 pt-3 sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:p-0"
+        className="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-4 pb-6 pt-3 sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:p-0"
       >
         <div className="min-w-0 sm:hidden" data-testid="booking-footer-total">
           <div className="text-xs text-slate-500">{t("done.total")}</div>
@@ -1867,6 +1911,27 @@ function BookingForm({
             {withExtras === null ? t("quote.loading") : withExtras === 0 ? t("price.free") : money(withExtras)}
           </div>
         </div>
+        {/* At the counter: paid as it is booked, by the method pressed (never one assumed), or booked unpaid; checked in now, where asked. */}
+        {atCounter && (
+          <div className="flex flex-wrap items-center gap-3">
+            {checkInToday && weeks === 1 && (
+              <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={checkInNow} onChange={(e) => setCheckInNow(e.target.checked)} className="accent-brand-600" />
+                {t("fd.form.checkInNow")}
+              </label>
+            )}
+            {(withExtras ?? 0) > 0 && chargeTo === null && (
+              <CounterPayButtons
+                t={t}
+                disabled={submitting || withExtras === null || (quote !== null && !quote.allowed && !override) || codeRefusal !== null}
+                onPay={(via, form) => {
+                  if (form && !form.reportValidity()) return;
+                  void send({ ...counterExtra, paidAtCounter: via });
+                }}
+              />
+            )}
+          </div>
+        )}
         <button
           type="submit"
           disabled={submitting || withExtras === null || (quote !== null && !quote.allowed && !override) || codeRefusal !== null}
@@ -1875,8 +1940,8 @@ function BookingForm({
           {submitting
             ? t("form.booking")
             : weeks > 1
-              ? t("form.bookWeeks", { weeks, amount: withExtras ?? 0 })
-              : t("form.book", { amount: withExtras ?? 0 })}
+              ? t(atCounter ? "fd.form.bookWeeksUnpaid" : "form.bookWeeks", { weeks, amount: withExtras ?? 0 })
+              : t(atCounter ? "fd.form.bookUnpaid" : "form.book", { amount: withExtras ?? 0 })}
         </button>
       </div>
     </form>
@@ -2065,6 +2130,16 @@ function ConfirmationModal({
                 what: isSeries ? t("done.theSeries") : t("done.theBooking"),
               })}
             </p>
+          )}
+          {/* At the counter: checked in as booked, or why not, and the booking in the day list (components/CounterDesk.tsx). */}
+          {confirmation.counter && (
+            <div className="mt-3 space-y-1 text-sm" data-testid="counter-done">
+              {confirmation.counter.checkedIn && <p className="font-medium text-emerald-700">{t("fd.done.checkedIn")}</p>}
+              {confirmation.counter.notIn && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">{confirmation.counter.notIn}</p>}
+              <a href={confirmation.counter.dayList} className="inline-block font-semibold text-brand-700 underline">
+                {t("fd.done.dayList")}
+              </a>
+            </div>
           )}
           {!isGroup && (
             <div id="booking-done-code" className="mt-4 rounded-xl bg-brand-50 py-4 text-3xl font-bold tracking-widest text-brand-700">

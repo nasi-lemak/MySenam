@@ -1,0 +1,272 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+
+import { BookingsTab } from "../../src/components/admin/BookingsTab";
+import { ScheduleTab } from "../../src/components/admin/ScheduleTab";
+
+/**
+ * The front desk on a busy evening (docs/features/venue-operations.md#the-day-list):
+ * an unpaid booking checked in and paid in one step, by the method pressed; a refusal said beside
+ * the booking it came from; a lapsed member admitted and a customer's note written in the row, not
+ * in a browser dialog; "/", Enter and "n"; the booking the address names picked out and scrolled to;
+ * thirty or sixty minutes more on a booking; a booked schedule cell opening its booking.
+ */
+
+const base = {
+  seriesCode: null,
+  groupCode: null,
+  venueId: 1,
+  venueName: "Arena MySenam",
+  courtDeposit: 0,
+  sport: "badminton",
+  date: "2026-10-30",
+  email: null,
+  status: "confirmed",
+  checkedOutAt: null,
+  noShow: false,
+  priorNoShows: 0,
+  hire: null,
+  classId: null,
+  people: [],
+  sharesPaid: 0,
+  accountName: null,
+  holdUntil: null,
+};
+const unpaid = { ...base, id: 2, code: "MS-UNPAID", courtId: 2, courtName: "Court 2", startHour: 19, endHour: 20, startMin: 1140, endMin: 1200, name: "Ali Hassan", phone: "0123334444", totalPrice: 20, paymentStatus: "unpaid", checkedInAt: null };
+const paid = { ...base, id: 1, code: "MS-PAIDUP", courtId: 1, courtName: "Court 1", startHour: 18, endHour: 19, startMin: 1080, endMin: 1140, name: "Priya Devi", phone: "0163211606", totalPrice: 20, paymentStatus: "paid", paidVia: "cash", checkedInAt: null };
+
+let fetchMock: ReturnType<typeof vi.fn>;
+let answers: Record<string, { ok?: boolean; body: unknown }[]>;
+
+beforeEach(() => {
+  answers = {};
+  window.history.replaceState(null, "", "/admin");
+  fetchMock = vi.fn(async (url: string, init?: { method?: string }) => {
+    const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
+    const next = answers[key]?.shift();
+    if (next) return { ok: next.ok !== false, json: async () => next.body };
+    return { ok: true, json: async () => ({ bookings: [paid, unpaid], revenue: 40, collected: 20, outstanding: 20 }) };
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  // Nothing at the desk is asked in a browser dialog.
+  vi.stubGlobal("confirm", () => {
+    throw new Error("window.confirm was used");
+  });
+  vi.stubGlobal("prompt", () => {
+    throw new Error("window.prompt was used");
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const posts = () => fetchMock.mock.calls.filter((c) => c[1]?.method === "POST").map((c) => ({ url: String(c[0]), body: JSON.parse(c[1].body) }));
+const rowOf = (code: string) => [...screen.getByRole("table").querySelectorAll("tbody tr")].find((r) => r.textContent?.includes(code)) as HTMLElement;
+const panelRow = (code: string) => screen.getByRole("table").querySelector(`tr[data-row-panel="${code}"]`) as HTMLElement | null;
+
+async function show() {
+  render(<BookingsTab venues={[{ id: 1, name: "Arena MySenam" }]} />);
+  await act(async () => {});
+}
+
+describe("check in and paid in one step", () => {
+  it("offers in & paid by each method, or in and pay later, and sends the method with the check-in in one request", async () => {
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("check in").click());
+    const row = rowOf("MS-UNPAID");
+    expect(within(row).getByText("in & paid:")).toBeTruthy();
+    for (const m of ["cash", "QR", "transfer", "card"]) expect(within(row).getByText(m)).toBeTruthy();
+    expect(within(row).getByText("in, pay later")).toBeTruthy();
+    // Nothing sent until a method is pressed: none is assumed.
+    expect(posts()).toHaveLength(0);
+    await act(async () => within(row).getByText("QR").click());
+    expect(posts()).toEqual([{ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false, paidVia: "qr" } }]);
+  });
+
+  it("checks in and leaves the payment for later", async () => {
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("check in").click());
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("in, pay later").click());
+    expect(posts()).toEqual([{ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false } }]);
+  });
+
+  it("checks a paid booking straight in, with nothing to ask", async () => {
+    await show();
+    await act(async () => within(rowOf("MS-PAIDUP")).getByText("check in").click());
+    expect(posts()).toEqual([{ url: "/api/admin/check-in", body: { code: "MS-PAIDUP", out: false } }]);
+  });
+
+  it("says beside the booking when it was checked in but the payment was not recorded", async () => {
+    answers["POST /api/admin/check-in"] = [{ body: { booking: unpaid, paymentError: { error: "This booking is already marked paid." } } }];
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("check in").click());
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("cash").click());
+    await act(async () => {});
+    expect(within(panelRow("MS-UNPAID")!).getByRole("alert").textContent).toContain("MS-UNPAID is checked in, but the payment was not recorded: This booking is already marked paid.");
+  });
+});
+
+describe("a refusal beside the booking it came from", () => {
+  it("shows the error in that booking's card and row, not above the list", async () => {
+    answers["POST /api/admin/check-in"] = [{ ok: false, body: { error: "Too early to check in." } }];
+    await show();
+    await act(async () => within(rowOf("MS-PAIDUP")).getByText("check in").click());
+    expect(within(panelRow("MS-PAIDUP")!).getByRole("alert").textContent).toContain("Too early to check in.");
+    // On the card too (a phone's view), and nowhere else: no banner above the list.
+    const card = [...screen.getByRole("list").querySelectorAll(":scope > li")].find((l) => l.textContent?.includes("MS-PAIDUP")) as HTMLElement;
+    expect(within(card).getByRole("alert").textContent).toContain("Too early to check in.");
+    expect(screen.getAllByText(/Too early to check in/)).toHaveLength(2);
+    // Not beside the other booking.
+    expect(panelRow("MS-UNPAID")).toBeNull();
+    // Dismissed, it goes.
+    await act(async () => within(panelRow("MS-PAIDUP")!).getByLabelText("Cancel").click());
+    expect(panelRow("MS-PAIDUP")).toBeNull();
+  });
+});
+
+describe("asked in the row, not in a dialog", () => {
+  it("asks whether to admit a member whose membership lapsed, with the reason, and sends the method again", async () => {
+    answers["POST /api/admin/check-in"] = [
+      { ok: false, body: { error: "Membership.", code: "MV6_DESK_WARNING", warnings: [{ name: "Aina", date: "2026-10-30", lapse: { kind: "cancelled" } }] } },
+      { body: { booking: { ...unpaid, paymentStatus: "paid" } } },
+    ];
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("check in").click());
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("card").click());
+    const panel = panelRow("MS-UNPAID")!;
+    expect(panel.textContent).toContain("This session is for members. Before you check them in:");
+    expect(panel.textContent).toContain("Aina's membership was cancelled.");
+    await act(async () => void fireEvent.change(within(panel).getByLabelText("Why are you admitting them? (kept with the check-in)"), { target: { value: "Renewed at the counter today" } }));
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("Admit and check in").click());
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false, admit: true, note: "Renewed at the counter today", paidVia: "card" } });
+  });
+
+  it("leaves a lapsed member out when staff do not admit them", async () => {
+    answers["POST /api/admin/check-in"] = [{ ok: false, body: { error: "Membership.", code: "MV6_DESK_WARNING", warnings: [{ name: "Aina", date: "2026-10-30" }] } }];
+    await show();
+    await act(async () => within(rowOf("MS-PAIDUP")).getByText("check in").click());
+    await act(async () => within(panelRow("MS-PAIDUP")!).getByText("Don't admit").click());
+    expect(posts()).toHaveLength(1);
+    expect(panelRow("MS-PAIDUP")).toBeNull();
+  });
+
+  it("writes the venue's note on a customer in the row", async () => {
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByTitle("Write a note on this customer").click());
+    const panel = panelRow("MS-UNPAID")!;
+    await act(async () => void fireEvent.change(within(panel).getByRole("textbox"), { target: { value: "Pays by QR" } }));
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("Save the note").click());
+    expect(posts()).toEqual([{ url: "/api/admin/customer-notes", body: { venueId: 1, phone: "0123334444", note: "Pays by QR" } }]);
+    expect(panelRow("MS-UNPAID")).toBeNull();
+  });
+});
+
+describe("keys and the booking the address names", () => {
+  it("focuses the search on /, leaves keys alone while typing, and opens a single result on Enter", async () => {
+    answers["GET /api/admin/bookings"] = [];
+    await show();
+    const search = screen.getByLabelText("Find a booking") as HTMLInputElement;
+    await act(async () => void fireEvent.keyDown(document.body, { key: "/" }));
+    expect(document.activeElement).toBe(search);
+    // "n" typed in the box is a letter, not a new booking.
+    const link = screen.getByText("New booking").closest("a")!;
+    const clicked = vi.spyOn(link, "click").mockImplementation(() => undefined);
+    await act(async () => void fireEvent.keyDown(search, { key: "n" }));
+    expect(clicked).not.toHaveBeenCalled();
+    fetchMock.mockImplementationOnce(async () => ({
+      ok: true,
+      json: async () => ({ hits: [{ code: "MS-OTHER1", date: "2026-11-02", startHour: 9, endHour: 10, courtName: "Court 1", venueName: "Arena MySenam", name: "Ali", phone: "0123334444", status: "confirmed", paymentStatus: "unpaid" }] }),
+    }));
+    await act(async () => void fireEvent.change(search, { target: { value: "33344" } }));
+    await act(async () => void fireEvent.submit(search.closest("form")!));
+    expect(fetchMock.mock.calls.some((c) => String(c[0]) === "/api/admin/bookings?q=33344")).toBe(true);
+    expect(screen.getByText("MS-OTHER1")).toBeTruthy();
+    await act(async () => void fireEvent.submit(search.closest("form")!));
+    expect(new URLSearchParams(window.location.search).get("found")).toBe("MS-OTHER1");
+    expect(new URLSearchParams(window.location.search).get("date")).toBe("2026-11-02");
+    expect(screen.queryByText("MS-OTHER1")).toBeNull();
+  });
+
+  it("starts a new booking on n", async () => {
+    await show();
+    const link = screen.getByText("New booking").closest("a")!;
+    const clicked = vi.spyOn(link, "click").mockImplementation(() => undefined);
+    await act(async () => void fireEvent.keyDown(document.body, { key: "n" }));
+    expect(clicked).toHaveBeenCalled();
+    // Not with a modifier held (a browser's own shortcut).
+    await act(async () => void fireEvent.keyDown(document.body, { key: "n", ctrlKey: true }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("picks out and scrolls to the booking the address names", async () => {
+    window.history.replaceState(null, "", "/admin?tab=bookings&date=2026-10-30&found=MS-UNPAID");
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    await show();
+    expect(rowOf("MS-UNPAID").getAttribute("data-found")).toBe("true");
+    expect(rowOf("MS-PAIDUP").getAttribute("data-found")).toBeNull();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("more time on a booking", () => {
+  it("shows what 30 minutes more would cost, then adds it to what is owed or takes it by the method pressed", async () => {
+    answers["GET /api/admin/bookings/extend"] = [{ body: { until: 1230, priceChange: 10, total: 30 } }, { body: { until: 1230, priceChange: 10, total: 30 } }];
+    answers["POST /api/admin/bookings/extend"] = [
+      { body: { booking: { ...unpaid, endMin: 1230, totalPrice: 30, paymentStatus: "paid" }, priceChange: 10 } },
+      { body: { booking: { ...unpaid, endMin: 1230, totalPrice: 30 }, priceChange: 10 } },
+    ];
+    await show();
+    // Not offered on a booking already paid (nothing is extended once money is on it).
+    expect(within(rowOf("MS-PAIDUP")).queryByText("Extend")).toBeNull();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("Extend").click());
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("+30 min").click());
+    expect(fetchMock.mock.calls.some((c) => String(c[0]) === "/api/admin/bookings/extend?code=MS-UNPAID&minutes=30")).toBe(true);
+    const panel = panelRow("MS-UNPAID")!;
+    expect(panel.textContent).toContain("Until");
+    expect(panel.textContent).toContain("RM10 more");
+    await act(async () => within(panel).getByText("cash").click());
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/bookings/extend", body: { code: "MS-UNPAID", minutes: 30, via: "cash" } });
+    expect(screen.getByText(/MS-UNPAID now runs until .*, and is paid by Cash\./)).toBeTruthy();
+
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("Extend").click());
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("+30 min").click());
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("Add to what is owed").click());
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/bookings/extend", body: { code: "MS-UNPAID", minutes: 30 } });
+    expect(screen.getByText(/MS-UNPAID now runs until .*: RM10 more, added to what is owed\./)).toBeTruthy();
+  });
+
+  it("says a refusal beside the booking", async () => {
+    answers["GET /api/admin/bookings/extend"] = [{ ok: false, body: { error: "Court 2 is not free for that long after this booking, so the time cannot be added.", code: "EXTEND_TAKEN", vars: { court: "Court 2" } } }];
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("Extend").click());
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("+60 min").click());
+    expect(within(panelRow("MS-UNPAID")!).getByRole("alert").textContent).toContain("Court 2 is not free for that long after this booking");
+  });
+});
+
+describe("a booked cell on the schedule", () => {
+  it("opens that booking in the day list, or queues a caller for the time", async () => {
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        String(url).startsWith("/api/admin/slots")
+          ? { courts: [{ court: { id: 7, name: "Court 7", sport: "badminton", capacity: 1, venueId: 1 }, grid: 60, slots: [{ minute: 1080, hour: 18, status: "booked", booked: 1, bookingCode: "MS-BOOKED" }], entries: [] }] }
+          : { entries: [] },
+    }));
+    const popped = vi.fn();
+    window.addEventListener("popstate", popped);
+    render(<ScheduleTab venues={[{ id: 1, name: "Arena MySenam", courts: [] } as never]} />);
+    await act(async () => {});
+    await act(async () => screen.getByText("BOOKED").click());
+    const choice = screen.getByTestId("booked-cell-choice");
+    expect(choice.textContent).toContain("MS-BOOKED is booked here.");
+    expect(within(choice).getByText("Add a caller to its waiting list")).toBeTruthy();
+    await act(async () => within(choice).getByText("Open in day list").click());
+    const address = new URLSearchParams(window.location.search);
+    expect(address.get("tab")).toBe("bookings");
+    expect(address.get("found")).toBe("MS-BOOKED");
+    expect(address.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(popped).toHaveBeenCalled();
+    window.removeEventListener("popstate", popped);
+  });
+});

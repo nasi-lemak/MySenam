@@ -16,7 +16,7 @@ import { todayLocal } from "./shared";
 import { supervisorsText } from "./RosterPanel";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { WaitlistJoin, WaitlistQueue } from "./WaitlistJoin";
-import { isDay, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
+import { isDay, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
 
 /** A phrase with elements in it: each `{name}` becomes the element given for it. */
 function rich(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -67,6 +67,8 @@ export function ScheduleTab({
   const [queued, setQueued] = useState(0);
   // A free cell clicked: book it at the counter, or block it (X1-9).
   const [choose, setChoose] = useState<{ courtId: number; name: string; sport: string; hour: number; minute: number } | null>(null);
+  // A booked cell clicked: open that booking in the day list, or queue a caller for the time.
+  const [bookedAt, setBookedAt] = useState<{ courtId: number; name: string; code: string; start: number; end: number } | null>(null);
 
   // Only the latest load is shown: an answer for a day or venue left since, or a refresh overtaken, is dropped.
   const asked = useRef(0);
@@ -135,6 +137,18 @@ export function ScheduleTab({
     } catch (err) {
       setError(err instanceof Error ? err.message : t("sch.updateFailed"));
     }
+  }
+
+  /** A free cell: book it or block it, in place of a booked cell's choice. */
+  function chooseFree(cell: { courtId: number; name: string; sport: string; hour: number; minute: number }) {
+    setBookedAt(null);
+    setChoose(cell);
+  }
+
+  /** A booked cell: what to do with that booking, in place of a free cell's choice. */
+  function openBooked(cell: { courtId: number; name: string; code: string; start: number; end: number }) {
+    setChoose(null);
+    setBookedAt(cell);
   }
 
   const kinds = kindLabels(t);
@@ -252,9 +266,8 @@ export function ScheduleTab({
           <p>{t("p8a.sch.choose", { court: choose.name, time: formatMinute(choose.minute, t.locale) })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <a
-              href={`/venue/${venueId}?court=${choose.courtId}&date=${date}&start=${choose.minute}&sport=${encodeURIComponent(choose.sport)}`}
-              target="_blank"
-              rel="noopener noreferrer"
+              // In this tab (`desk=1`): booked, the counter comes back to the day list with it picked out (components/CounterDesk.tsx).
+              href={`/venue/${venueId}?court=${choose.courtId}&date=${date}&start=${choose.minute}&sport=${encodeURIComponent(choose.sport)}&desk=1`}
               onClick={() => setChoose(null)}
               className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
@@ -272,6 +285,40 @@ export function ScheduleTab({
               {t("p8a.sch.block")}
             </button>
             <button type="button" onClick={() => setChoose(null)} className="text-xs text-slate-500 underline">
+              {t("c.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {bookedAt && (
+        <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm" data-testid="booked-cell-choice">
+          <p>{t("fd.sch.booked", { court: bookedAt.name, time: formatMinute(bookedAt.start, t.locale), code: bookedAt.code })}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                // The day list on this day with the booking picked out and scrolled to (BookingsTab reads `found`); a step in history, as a tab is.
+                setBookedAt(null);
+                setPlaceParams({ tab: "bookings", date, found: bookedAt.code }, "push");
+                window.dispatchEvent(new PopStateEvent("popstate"));
+              }}
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
+            >
+              {t("fd.sch.openDay")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const c = bookedAt;
+                setBookedAt(null);
+                setQueueFor({ courtId: c.courtId, name: c.name, start: c.start, end: c.end });
+              }}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-500"
+            >
+              {t("fd.sch.queue")}
+            </button>
+            <button type="button" onClick={() => setBookedAt(null)} className="text-xs text-slate-500 underline">
               {t("c.cancel")}
             </button>
           </div>
@@ -325,11 +372,14 @@ export function ScheduleTab({
                     <td key={slot.hour} className="p-1 text-center">
                       <button
                         onClick={() =>
-                          // Taken: a caller can queue for it. Free: book it at the counter, or block it.
+                          // Taken by a booking: open it in the day list, or queue a caller for it (a shared resource's places, queued as before).
+                          // Free: book it at the counter, or block it.
                           slot.status === "booked"
-                            ? setQueueFor({ courtId: court.id, name: court.name, start: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) })
+                            ? slot.bookingCode && !isShared(court)
+                              ? openBooked({ courtId: court.id, name: court.name, code: slot.bookingCode, start: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) })
+                              : setQueueFor({ courtId: court.id, name: court.name, start: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) })
                             : slot.status === "free"
-                              ? setChoose({ courtId: court.id, name: court.name, sport: court.sport, hour: slot.hour, minute: slot.minute })
+                              ? chooseFree({ courtId: court.id, name: court.name, sport: court.sport, hour: slot.hour, minute: slot.minute })
                               : toggle(court.id, slot.hour, slot.status)
                         }
                         title={
@@ -345,7 +395,7 @@ export function ScheduleTab({
                                   ? ` · ${slot.blockReason ? t("sch.allOutWhy", { reason: t.say(slot.blockReasonPhrase, slot.blockReason) }) : t("sch.allOut")}`
                                   : "")
                             : slot.status === "booked"
-                              ? `${t("sch.booked", { code: String(slot.bookingCode) })} · ${t("wl5.clickToQueue")}`
+                              ? `${t("sch.booked", { code: String(slot.bookingCode) })} · ${slot.bookingCode ? t("fd.sch.openDay") : t("wl5.clickToQueue")}`
                               : slot.status === "blocked"
                                 ? slot.blockReason
                                   ? t("sch.blockedWhyRelease", { reason: t.say(slot.blockReasonPhrase, slot.blockReason) })

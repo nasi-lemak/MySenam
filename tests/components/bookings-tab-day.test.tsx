@@ -123,11 +123,11 @@ describe("the day list", () => {
     expect(print).toHaveBeenCalled();
   });
 
-  it("opens the venue's booking page on the day shown for a new booking", async () => {
+  it("opens the venue's booking page on the day shown for a new booking, in this tab, to come back to the day list", async () => {
     await show();
     const link = screen.getByText("New booking").closest("a")!;
-    expect(link.getAttribute("href")).toMatch(/^\/venue\/1\?date=\d{4}-\d{2}-\d{2}$/);
-    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("href")).toMatch(/^\/venue\/1\?date=\d{4}-\d{2}-\d{2}&desk=1$/);
+    expect(link.getAttribute("target")).toBeNull();
   });
 
   it("lists what was handed back at the counter that day, for the till", async () => {
@@ -243,7 +243,7 @@ describe("a free cell on the court schedule", () => {
     await act(async () => screen.getByTitle("Free: click to book it or block it").click());
     const choice = screen.getByTestId("free-cell-choice");
     expect(fetchMock.mock.calls.filter((c) => c[1]?.method === "POST")).toHaveLength(0);
-    expect(within(choice).getByText("Book this").closest("a")!.getAttribute("href")).toMatch(/^\/venue\/1\?court=7&date=\d{4}-\d{2}-\d{2}&start=1080&sport=badminton$/);
+    expect(within(choice).getByText("Book this").closest("a")!.getAttribute("href")).toMatch(/^\/venue\/1\?court=7&date=\d{4}-\d{2}-\d{2}&start=1080&sport=badminton&desk=1$/);
     await act(async () => within(choice).getByText("Block").click());
     const blocks = fetchMock.mock.calls.filter((c) => c[1]?.method === "POST");
     expect(String(blocks[0][0])).toBe("/api/admin/blocks");

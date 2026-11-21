@@ -452,6 +452,7 @@ export const adminCancelBooking = busyAware(adminCancelBookingOnce);
 export const rescheduleBooking = busyAware(rescheduleBookingOnce);
 export const moveBooking = busyAware(moveBookingOnce);
 export const addGames = busyAware(addGamesOnce);
+export const extendBooking = busyAware(extendBookingOnce);
 export const enrolInClass = busyAware(enrolInClassOnce);
 /** Several people in a class at once, all or none (lib/participant-bookings.ts). */
 export const enrolPeople = busyAware(enrolPeopleOnce);
@@ -4831,6 +4832,89 @@ async function addGamesOnce(code: string, extra: number): Promise<AddGamesResult
     throw err;
   }
   return { ok: true, booking: (await bookingByCode(code))!, added: extra, priceChange };
+}
+
+/** The lengths the desk may add to a booking by time (lib/store.ts `extendBooking`). */
+export const EXTEND_MINUTES = [30, 60] as const;
+
+export type ExtendResult =
+  | { ok: true; booking: Booking; added: number; priceChange: number; until: number; preview: boolean }
+  | Refusal;
+
+/** Thrown to undo a preview's transaction: nothing it did is kept. */
+class ExtendPreview extends Error {}
+
+/**
+ * Thirty or sixty minutes more on a booking by time, at the desk, while the
+ * court is free after it — a booking checked in included, one checked out or
+ * over not. The booking is held on from where it ends exactly as any booking
+ * is held: the claims' constraints (its buffers and the venue's setup and
+ * cleaning time included) decide in one transaction with the new price, and
+ * the court's rules for the new length, its hours, the clocks changing and a
+ * launch or tide window refuse it as they refuse a booking (front desk books
+ * nothing outside the rules; nobody overrides them here). The time added is
+ * priced by the booking's own quote (`quoteBooking`, member rates for its
+ * number, peak rules) as the whole new span less the span it had, without the
+ * discounts already on it, and added to what is still to pay. Only a booking
+ * nothing is paid towards yet: one paid, part-paid, on an account, held for
+ * payment online or with a payment page open is refused (`EXTEND_SETTLED`),
+ * as *Add a game* is; a class, a lesson (its coach's time), an open game with
+ * players and a booking by the game (*Add a game*) are not extended here.
+ * `preview` works it out and undoes it: the price and the new end, nothing kept.
+ */
+async function extendBookingOnce(code: string, minutes: number, opts: { preview?: boolean } = {}): Promise<ExtendResult> {
+  if (!(EXTEND_MINUTES as readonly number[]).includes(minutes)) return refuse("EXTEND_MINUTES");
+  const booking = await bookingByCode(code);
+  if (!booking) return refuse("BOOKING_NOT_FOUND");
+  if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");
+  if (booking.games) return refuse("EXTEND_GAMES");
+  if (booking.classId !== null || booking.coachId) return refuse("EXTEND_NOT_HERE");
+  const court = await bookedCourt(booking);
+  if (!court) return refuse("COURT_NOT_FOUND");
+  const day = await courtDay(court, booking.date);
+  const { policy, zone } = day;
+  if (soldByGame(policy)) return refuse("EXTEND_GAMES");
+  if (booking.checkedOutAt || minutesUntil(booking.date, booking.endMin, zone) <= 0) return { ok: false, error: "That booking has already finished." };
+  const game = await gameUnder(booking.id);
+  if (game && game.status !== "cancelled" && game.players > 0) return refuse("EXTEND_NOT_HERE");
+  // Money already on it is settled on its price as it stands.
+  if (booking.paymentStatus === "paid" || booking.sharesPaid > 0.005 || booking.accountId || booking.holdUntil || (await paymentPageOpen(booking.id))) return refuse("EXTEND_SETTLED");
+  const span = { start: booking.startMin, end: booking.endMin + minutes };
+  // The court's rules for the longer booking; its start is the one it had, and the notice was given when it was made.
+  const breaches = policyBreaches(policy, span, day, Infinity).filter((b) => b !== "START" && b !== "NOTICE");
+  if (breaches.length > 0) return breachRefusal(policy, span, breaches.includes("CLOCK") ? "CLOCK" : breaches[0], day.launch);
+  const players = booking.players ?? 1;
+  const rules = await peakRules(court.venueId);
+  const member = await memberPricing(court.venueId, booking.phone, booking.date);
+  const before = quoteBooking(court, policy, booking.date, { start: booking.startMin, end: booking.endMin }, member, rules, undefined, players).total;
+  const after = quoteBooking(court, policy, booking.date, span, member, rules, undefined, players).total;
+  const priceChange = roundMoney(Math.max(0, after - before));
+  const db = getDb();
+  try {
+    await withTransaction(async () => {
+      const now = (await db
+        .prepare("SELECT status, end_min, court_id, payment_status, total_price::float AS total_price FROM bookings WHERE id = ? FOR UPDATE")
+        .get(booking.id)) as { status: string; end_min: number; court_id: number; payment_status: string; total_price: number };
+      if (now.status !== booking.status || now.end_min !== booking.endMin || now.court_id !== booking.courtId || now.payment_status !== booking.paymentStatus)
+        throw new BookingChanged();
+      // The longer session needs somebody qualified on shift too, where the activity here asks for one (lib/rosters.ts).
+      const bare = await supervisionRefusal({ venueId: court.venueId, courtId: court.id, sport: booking.sport, date: booking.date, span, zone, exceptBookingId: booking.id });
+      if (bare) throw new SupervisorMissing(bare);
+      // The claims decide: the next time on the court booked, blocked, kept free as a buffer or for cleaning refuses it.
+      await reclaimBooking(booking, court, booking.date, span, zone, policy);
+      await recordSupervisors({ session: { kind: "booking", id: booking.id }, venueId: court.venueId, courtId: court.id, sport: booking.sport, date: booking.date, span, zone });
+      await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
+      if (opts.preview) throw new ExtendPreview();
+    });
+  } catch (err) {
+    if (err instanceof ExtendPreview)
+      return { ok: true, booking: { ...booking, endMin: span.end, endHour: hoursOf(span.end), totalPrice: roundMoney(booking.totalPrice + priceChange) }, added: minutes, priceChange, until: span.end, preview: true };
+    if (err instanceof SupervisorMissing) return err.refusal;
+    if (err instanceof BookingChanged) return refuse("RESCHEDULE_CHANGED");
+    if (isConflict(err)) return refuse("EXTEND_TAKEN", { court: court.name });
+    throw err;
+  }
+  return { ok: true, booking: (await bookingByCode(code))!, added: minutes, priceChange, until: span.end, preview: false };
 }
 
 /** Courts a booking could move to right now, for the staff picker. */
@@ -10822,32 +10906,46 @@ export interface BookingHit {
 
 /**
  * The bookings at these venues a customer at the desk is asking about: by
- * code, phone number (however typed), email or part of a name, from 90 days
- * back to 90 ahead, newest first. Not the whole history: a desk looking up
- * somebody standing in front of it.
+ * code, phone number (however typed, or five digits or more of it), email or
+ * part of a name, from 90 days back to 90 ahead: today's first, then the days
+ * to come soonest first, then those gone by latest first. Not the whole
+ * history: a desk looking up somebody standing in front of it.
  */
 export async function searchBookings(query: string, venueIds?: number[]): Promise<BookingHit[]> {
   const q = query.trim();
   if (q.length < 3) return [];
   const venues = venueIds === undefined ? { sql: "", params: [] as number[] } : { sql: ` AND c.venue_id IN (${venueIds.map(() => "?").join(",") || "NULL"})`, params: venueIds };
   const digits = q.replace(/\D/g, "");
+  // Part of a number: what is typed, as typed and in the national form the keys are kept in (+60 12… is 012…).
+  const part = digits.length >= 5 && digits.length === q.replace(/[\s+()-]/g, "").length ? digits : "";
+  const national = part.startsWith("60") ? `0${part.slice(2)}` : part.startsWith("00") ? part.slice(2) : part;
+  const today = todayISO();
   const rows = (await getDb()
     .prepare(
       `SELECT b.code, b.date, b.start_min, b.end_min, c.name AS court_name, v.name AS venue_name, b.name, b.phone, b.status, b.payment_status
          FROM bookings b JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
         WHERE b.date BETWEEN ? AND ?${venues.sql}
-          AND (UPPER(b.code) = UPPER(?) OR (? <> '' AND b.phone_key = phone_key(?)) OR LOWER(b.email) = LOWER(?) OR b.name ILIKE ?)
-        ORDER BY b.date DESC, b.start_min DESC LIMIT 50`
+          AND (UPPER(b.code) = UPPER(?) OR (? <> '' AND b.phone_key = phone_key(?))
+               OR (? <> '' AND (b.phone_key LIKE '%' || ? || '%' OR b.phone_key LIKE '%' || ? || '%'))
+               OR LOWER(b.email) = LOWER(?) OR b.name ILIKE ?)
+        ORDER BY CASE WHEN b.date = ? THEN 0 WHEN b.date > ? THEN 1 ELSE 2 END,
+                 CASE WHEN b.date >= ? THEN b.date END ASC, b.date DESC, b.start_min ASC LIMIT 50`
     )
     .all(
-      addDays(todayISO(), -90),
-      addDays(todayISO(), 90),
+      addDays(today, -90),
+      addDays(today, 90),
       ...venues.params,
       q,
       digits.length >= 7 ? digits : "",
       q,
+      part,
+      part,
+      national,
       q,
-      `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+      `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      today,
+      today,
+      today
     )) as {
     code: string;
     date: string;

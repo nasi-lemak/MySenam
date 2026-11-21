@@ -74,7 +74,9 @@ account from an email or number is bounded (`src/lib/customer-lookup.ts`,
   an access-list entry) needs no relationship, since linking creates one. It is throttled the same way, is not offered from a venue that has
   not gone live (`LOOKUP_NOT_LIVE`, 403), and a guardian invitation started with an email and no name does not show the account's name.
 - Lookups by number within one venue's own records (customer notes, participants, entries, strikes) are scoped to the venue and are not
-  affected.
+  affected. The counter form's lookup as a number is typed (`GET /api/admin/customer-lookup`) is one of them: only that venue's own
+  bookings on a number beginning with what is typed, never an account, and counted per staff account (240 an hour)
+  ([a walk-in at the counter](../features/venue-operations.md#a-walk-in-at-the-counter)).
 
 ### What the front desk is shown
 

@@ -242,6 +242,8 @@ and are not counted below.
 | [Sign-offs online rest on the account](#activities); [approval applications](#activities): retention periods provisional pending legal review, the off-site erasure ledger unverified against a real bucket | 5 / 7 / 3 | Climbing, archery and hire venues | A lawyer's review of the periods per activity and jurisdiction |
 | [No CSRF token; inline styles](#operations-and-security-s); [refunding to credit](#money-m) by its transaction; [disputes lost in part](#money-m) settled by hand; [negative credit after a chargeback](#accepted) | 5 | — | Kept |
 | [Staff moves not asked the house rules; the class page without override or pay-now buttons; overrides not in the bookings export](#booking-and-availability-b) | 3 / 5 | Venues | Kept for now: the activity log carries overrides; the class page's buttons when a venue needs them |
+| [B78: the counter's *Take payment now* starts on cash](#booking-and-availability-b) | 1 | Front desk, the till | The owner confirms the method is never preselected there either; then the fix and its test |
+| [The front desk](#the-front-desk): a paid booking is not extended; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; dialogs left in the day list; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a paid booking's extension); the scenarios run on the AI VM with the next release check |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
 | [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; a corrected pairing told again; no calendar feed; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders, the feed and the attachment are [roadmap](roadmap.md) rows; the re-telling is the owner's to keep or change |
@@ -480,6 +482,7 @@ code); scripts need the response's nonce (resolved below).
 | ID | Defect | Evidence | Test to write first | Priority |
 | -- | ------ | -------- | ------------------- | -------- |
 | B77 | The period report's *how full* figure, each court's line and the occupancy grid measure what could be sold against the **venue's** hours (`measureUse` in `src/lib/reports.ts`), while a court's booking policy may keep shorter hours of its own: such a court reads emptier than it was. The report's grid of [how full each hour of the week was](../features/reporting.md#reporting) takes each court's own hours, so for such a venue the two disagree. Found while building the grid, 21 November 2026; not changed here, since it moves every figure that reads utilisation | `fullnessByWeekdayHour` reads `courtOpen`, `measureUse` reads `openOn` | A court with own hours of 8 AM to 6 PM at a venue open 8 AM to 10 PM: its sellable hours are ten a day, not fourteen | P3 |
+| B78 | At the counter, when a number with strikes is refused, *Take payment now* asks how it was paid with a select that starts on **Cash**: pressing *Book, paid now* without changing it records cash. The documents say a counter form starts with no method chosen, so nothing is put down as cash by default ([how each counter sale was paid](../features/payments-and-credit.md#how-each-counter-sale-was-paid)), and the rule given for the front desk is that staff choose the method. Not changed silently: flagged for the owner to confirm. The counter form's own *Book & paid* buttons ([a walk-in at the counter](../features/venue-operations.md#a-walk-in-at-the-counter)) assume none | `src/components/BookingBoard.tsx` (`payVia` starts as `"cash"`) | `tests/components/counter-overrides.test.tsx`: the select starts with no method and *Book, paid now* is disabled until one is chosen | P2 |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -568,6 +571,44 @@ there):
   restoring the backup taken before it
   ([deployment](../operations/deployment.md#upgrading)).
 
+### The front desk
+
+What the counter's one-screen tools ([check in & paid](../features/venue-operations.md#check-in-and-live-crowd-levels),
+[a walk-in at the counter](../features/venue-operations.md#a-walk-in-at-the-counter),
+[the day list](../features/venue-operations.md#the-day-list),
+[more time on a booking](../features/venue-operations.md#more-time-on-a-booking)) do not do:
+
+- **A paid booking is not extended** (a workflow not finished): *Extend*
+  works only on a booking nothing is paid towards yet, as *Add a game* does;
+  one paid, part-paid, on an account or held for payment online is refused
+  (`EXTEND_SETTLED`): the extra time is booked as a booking of its own, which
+  the court's buffer may not allow straight after it. Taking the difference
+  on a receipt of its own (refunded with the booking if it is cancelled) is
+  [planned](roadmap.md). The time added is priced without the booking's
+  discounts; a lesson or class is not extended; no manager goes past the
+  court's rules with it (P2).
+- **In & paid is two steps on the server**, in one request: checked in, then
+  marked paid. A payment refused after the check-in (the booking paid
+  meanwhile, say) leaves it checked in and unpaid, said beside the booking
+  (P3). The same holds for *Extend* then *paid now*, and for *Check them in
+  now* on the counter form, which checks in only the first booking of
+  several courts booked together and not a weekly series (P3).
+- **The counter's lookup finds by bookings only**: a customer known here
+  only by a pass, a membership or credit, never booked under the number, is
+  not offered; the number is matched from its start (five digits or more
+  anywhere in the number is the day list's search, by Enter). Counted per
+  staff account (240 an hour) as the other staff lookups are, in memory per
+  process unless shared limits are on (P3).
+- **Some confirmations are still browser dialogs** in the day list: marking
+  a paid booking unpaid, a no-show, letting strikes off, a paper waiver,
+  blocking a number, an account past its limit, a note's history. The
+  lapsed member's admission and the customer's note are asked in the row
+  (P3).
+- **The acceptance scenarios that admit a lapsed member** (*Membership W*,
+  and the suspension step of round 7) were changed for the question asked
+  in the row and *In & paid*, and have not been run since: they run on the
+  AI VM with the next release check (kind 4).
+
 ### Activities
 
 What the [activity catalogue](../features/activities.md) does not yet do:
@@ -583,7 +624,8 @@ What the [activity catalogue](../features/activities.md) does not yet do:
   a lane is reassigned only to one free for the booking's whole time, so a
   late arrival cannot take a lane free only for what is left; *Add a game*
   works only on a booking nothing is paid towards yet, priced without its
-  discounts, and a booking by time cannot be extended; a waiting list for a
+  discounts, as *Extend* on a booking by time is
+  ([more time on a booking](../features/venue-operations.md#more-time-on-a-booking)); a waiting list for a
   time, an approval application's slot and a manager's booking outside the
   rules are not offered on such lanes; passes that count time count the
   minutes a game booking holds (untested). Bowling venues sell by the game
@@ -1847,6 +1889,7 @@ was resolved. Kept so the register shows what changed, not only what is left.
 | A booking that started while the desk was staffed and ran on after it shut got no door code, judged by its start alone | Staffing is judged over the booking's whole time, after midnight too; a booking staffed for part of it gets the code, or the counter where the venue keeps somebody on the desk until such bookings end (`partly_unstaffed`, migration 0110); the booking's page says which beforehand ([venue operations](../features/venue-operations.md)) | `tests/access.test.ts` ("a booking across the staffed boundary") |
 | Cancelling a weekly series asked to confirm cancelling *all* upcoming sessions, then silently kept the weeks inside the cutoff | Each week's terms are previewed (free, late at the venue's share, or staying and why, with what is owed); the customer picks the weeks; late ones go only on terms accepted; a week whose terms changed refuses the lot (`SERIES_CHANGED`) ([booking](../features/booking.md#cancellation-and-no-shows)) | `tests/series-cancel.test.ts` |
 | Two cancellations of a paid booking at once were listed as untested | Already tested; the register was out of date | `tests/refund-recovery.test.ts` |
+| A booking by time could not be extended at the desk (listed with lanes sold by the game) | *Extend*: 30 or 60 minutes more while the court is free after it, checked in or not, held under the claims with the court's rules and buffers, priced by the booking's own quote and added to what is owed or paid by the method chosen; a booking anything is paid towards is still refused ([the front desk](#the-front-desk)) ([venue operations](../features/venue-operations.md#more-time-on-a-booking)) | `tests/booking-extensions.test.ts`, `tests/components/front-desk-day.test.tsx` |
 | A waiting-list offer on a court under a pitch was listed as untested | Test added: the offer keeps the pitch from being sold over it and leaves the court beside it free | `tests/waitlist.test.ts` ("on a court under a pitch…") |
 | A member of staff who lost both phone and recovery codes was locked out until the database was edited | An audited reset by a superior (an owner, or the business's manager; an owner only by another owner) with their own two-factor code and a reason; signs out, recorded, emailed to the account and every owner; the last owner from the server's console (`npm run reset-two-factor`) ([authentication](../architecture/authentication.md#two-factor-authentication-2fa)) | `tests/two-factor-reset.test.ts` |
 | The content security policy allowed inline scripts, so an injected script would run | A fresh nonce per response with `'strict-dynamic'`; Next.js puts it on its own scripts ([security](../architecture/security.md#response-headers)) | `tests/launch-security.test.ts`; `tests/e2e/launch.e2e.ts` (production build: a different nonce per page, on every script; a court booked with nothing blocked) |
