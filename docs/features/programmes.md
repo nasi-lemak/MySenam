@@ -317,10 +317,12 @@ place, so it is that person.
   (*Coming after all?*) until the session starts, while nobody at the venue has
   marked over it (`ABS_NOT_GIVEN` otherwise). An erased account's notice keeps the
   mark and no longer names who gave it.
-- **Not here**: moving one person's place to another session of the same class.
-  The class mover moves a whole session with everyone in it, and there is no path
-  that moves one enrolment between sessions; that, and whether a venue may credit
-  a notified absence, are on the [roadmap](../roadmap/roadmap.md) and in
+- **A make-up**, where the class offers them: see [make-ups](#make-ups). Once its
+  make-up is used, the notice is not taken back (`ABS_MAKEUP_USED`).
+- **Not here**: moving one person's paid place to another session of the same
+  class. The class mover moves a whole session with everyone in it, and there is no
+  path that moves one enrolment between sessions; that is on the
+  [roadmap](../roadmap/roadmap.md) and in
   [known limitations](../roadmap/known-limitations.md#cant-come-to-a-class-session).
 
 Tests: `tests/absence-notices.test.ts` (the cancel before the cutoff and its
@@ -330,6 +332,80 @@ guardian and a stranger refused, the venue's marks first, taking it back, after
 the start, erasure, both routes) and `tests/components/family-and-cant-come.test.tsx`
 (the card's words and confirmation, the page's own cancel before the cutoff, the
 co-guardian's wording, the register's label).
+
+### Make-ups
+
+The owner's decision of 21 November 2026, as swim and gym class systems offer
+them: a class may give somebody who told the venue in advance that they cannot
+come one free place in another session of the same class (`src/lib/class-makeups.ts`,
+migration 0358, `src/components/MakeupChooser.tsx`, `src/components/MyMakeups.tsx`).
+
+- **Offered by the class, off by default.** A manager ticks *Offer a make-up for
+  an absence told in advance* in a weekly class's *Edit* dialog, with the days
+  after a missed session it may be used in (30 suggested, 1 to 365;
+  `classes.makeup_days`, `POST /api/admin/classes/:id/makeups`, logged as
+  `class.makeups`). It is kept on every session of the class's series, as the
+  class's other settings are; a one-off session has no other session to make up
+  in (`MAKEUP_NO_SERIES`). Front desk cannot change it (`MANAGER_ONLY`).
+- **Earned** by an [absence notice](#cant-come-to-a-class) given after the venue's
+  free-cancellation cutoff and before the session starts, on a session of a class
+  that offers make-ups: one make-up for that place (`class_makeups`: the session,
+  the booking's place, the participant or account, the notice), until the missed
+  session's date plus the class's days. Once per notice: telling again changes
+  nothing. A co-guardian's notice before the cutoff (when whoever booked it could
+  still cancel) earns none. Turning make-ups off later leaves those earned as they
+  are.
+- **Withdrawn while unused** when the notice is taken back (*Coming after all?*), or
+  when the venue marks over it with present, late or absent (a mark of excused by
+  staff keeps it). Given again after being taken back, the notice earns a new one.
+  Once used, the notice cannot be taken back (`ABS_MAKEUP_USED`), and a later mark
+  over it leaves the make-up place as it is. An unused make-up also lapses when the
+  missed place itself is cancelled afterwards (a late cancel the venue's terms
+  allow, or the venue calling the session off and refunding it), so nobody is both
+  refunded and given a place.
+- **Used** before it expires by whoever may act for the place: the booking's own
+  customer (the account that made it, or by its code and number on My Booking), or
+  a live guardian of the child on it (a co-guardian books it as themself). *Make-up
+  available until* a date shows on the can't-come card (also once the missed
+  session is over) and under *Make-ups* on the account page, with *Choose a
+  session*: the same class's other sessions still to start, on or before the last
+  day, with a place free (counting the waiting list's live offers) and that the
+  person is not in already. One tap, asked first, takes **one place** there
+  (`POST /api/my/makeups`, `POST /api/bookings/makeups`). It is an ordinary
+  enrolment through the same class lock and capacity (`enrolPeople`), with the
+  venue's other rules asked as for an enrolment online (open to customers, a
+  members-only venue's access, its house rules, a refused number, strikes, a
+  members' class's membership, its waiver already agreed), and the make-up locked
+  and marked used in the same transaction, so two uses at once give one place
+  (`MAKEUP_USED` for the other).
+- **No money moves.** The make-up place is a booking at a price of nothing:
+  no payment, refund, pass entry, credit or membership benefit, no receipt (a free
+  booking has none), and the missed session's booking stays as it was, paid or
+  not. Being a confirmed enrolment at no price, it counts as a booked place and
+  adds nothing to takings. The missed session's place is still kept, and nothing
+  is offered to its waiting list. The usual class enrolment email confirms it
+  (delivery is the email integration's, not live-verified).
+- **Expired** past its last day: it shows as expired and is refused
+  (`MAKEUP_EXPIRED`); nothing runs to expire it, every check compares dates.
+  A session after the last day is refused (`MAKEUP_OUT_OF_WINDOW`), as is the
+  missed session or another class (`MAKEUP_OTHER_CLASS`).
+- **Staff see** a make-up place marked *Make-up for the session of* its date in
+  the class's roster and in the register, and on the missed session's register
+  *Make-up earned, until* its last day, or *Make-up used on* the date it was
+  used. The instructor's register shows the same, naming nobody new.
+- Everything rests on the customer's word, as the notice does. Ratings and
+  attendance figures are unchanged. No acceptance (UAT) scenario covers make-ups
+  yet. What is still not done is in
+  [known limitations](../roadmap/known-limitations.md#cant-come-to-a-class-session).
+
+Tests: `tests/class-makeups.test.ts` (the setting off by default and a manager's,
+earning one after the cutoff only and once, taking the notice back before and after
+use, staff marking over, the missed session called off, using it in a session with room of the same class within
+the days and nothing else, no money moved, two uses at once, expiry, a guardian
+using a child's and a stranger refused, both routes) and
+`tests/components/class-makeups.test.tsx` (the card's *available until* and
+*Choose a session*, asked first, after the session and by code and number, an
+expired one, the account's list, the register's labels).
 
 ### Front-desk moves and approval
 

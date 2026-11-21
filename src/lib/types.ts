@@ -451,6 +451,8 @@ export interface ClassSession {
   who: "anyone" | "women" | "men";
   /** A share off each session for joining every one left in the series at once (lib/store.ts `enrolInTerm`). */
   termOffPercent?: number | null;
+  /** Days after a missed session a make-up may be used in, for an absence told after the cutoff (lib/class-makeups.ts); null offers none. */
+  makeupDays?: number | null;
   /** Kilometres from where the classes were looked for near, when they were. */
   distanceKm?: number;
 }

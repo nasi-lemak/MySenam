@@ -40,6 +40,7 @@ import type { T } from "@/lib/i18n";
 import { money, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
 import { CantCome } from "@/components/CantCome";
+import MyMakeups from "@/components/MyMakeups";
 import FamilySessions from "@/components/FamilySessions";
 import { pastNewestFirst, upcomingSoonestFirst } from "@/lib/booking-order";
 
@@ -270,6 +271,8 @@ export default function AccountPage() {
       <MyMatches />
       {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}
       <FamilySessions />
+      {/* Make-ups earned by an absence told in advance, the account's own and its children's (components/MyMakeups.tsx). */}
+      <MyMakeups />
 
       {/* Where they usually play, with the next free times near their usual one (components/YourUsual.tsx). */}
       <YourUsual />

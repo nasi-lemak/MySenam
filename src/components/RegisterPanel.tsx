@@ -30,7 +30,10 @@ export type RegisterKey =
   | "failed"
   | "cancelled"
   | "close"
-  | "toldByCustomer";
+  | "toldByCustomer"
+  | "makeupFor"
+  | "makeupEarned"
+  | "makeupUsed";
 
 export const REGISTER_MARKS: Mark[] = ["present", "late", "absent", "excused"];
 
@@ -190,6 +193,17 @@ export function RegisterPanel({
               {l.toldByCustomer && (
                 <p className="mt-1 text-[11px] font-medium text-slate-700" data-testid="told-by-customer">
                   {say("toldByCustomer")}
+                </p>
+              )}
+              {/* A make-up place, and the make-up an absence told in advance earned (lib/class-makeups.ts). */}
+              {l.makeupFor && (
+                <p className="mt-1 text-[11px] font-medium text-sky-800" data-testid="makeup-for">
+                  {say("makeupFor", { date: l.makeupFor })}
+                </p>
+              )}
+              {l.makeupEarned && (
+                <p className="mt-1 text-[11px] text-slate-600" data-testid="makeup-earned">
+                  {l.makeupEarned.usedOn ? say("makeupUsed", { date: l.makeupEarned.usedOn }) : say("makeupEarned", { date: l.makeupEarned.until })}
                 </p>
               )}
               {l.markedBy && <p className="mt-1 text-[11px] text-slate-500">{say("markedBy", { by: l.markedBy })}</p>}

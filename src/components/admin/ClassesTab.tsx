@@ -40,6 +40,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     session: ClassSession;
     roster: Booking[];
     waitlist?: WaitlistEntry[];
+    /** Make-up places, by booking id: the date of the session each makes up for (lib/class-makeups.ts). */
+    makeups?: Record<number, string>;
   } | null>(null);
   const [waiting, setWaiting] = useState<Record<number, number>>({});
   const [editing, setEditing] = useState<ClassSession | null>(null);
@@ -656,6 +658,11 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       {/* The person taking the place, where it is somebody the customer booked for. */}
                       {b.participantName ? t("apr.child.bookedFor", { name: b.participantName, adult: b.name }) : b.name}
                       <span className="ml-2 text-xs text-slate-500">{b.phone}</span>
+                      {roster.makeups?.[b.id] && (
+                        <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800" data-testid="makeup-place">
+                          {t("clsb.s.makeupFor", { date: roster.makeups[b.id] })}
+                        </span>
+                      )}
                     </span>
                     {b.status === "confirmed" && b.checkedInAt && b.checkInSource && !b.checkInConfirmed ? (
                       // The customer's own check-in is no proof of presence: one tap confirms it as attendance (ADR 0058).
