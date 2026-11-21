@@ -40,7 +40,23 @@ not ask for it. A payment that lands after the place was let go is owed back
 is not changed).
 
 Classes can repeat weekly for a term (up to 12 weeks) under a shared `CL-`
-series code. Cancelling a class releases every enrolment and returns the hours
+series code, on the first date's weekday or on **several weekdays** chosen (a
+Monday and Wednesday class: each chosen weekday in each of those weeks, the first
+date's always among them; `classDates` in `src/lib/class-schedule.ts`). Every
+date is made and checked as a weekly series's are: the opening hours and closures
+on the first date of each weekday, the start not yet passed, launch and tide
+windows, the coach, supervision and every date's clash with bookings, blocks or
+another class, which refuses the whole series and makes none of it
+(`tests/class-weekdays.test.ts`, `tests/components/classes-terms.test.tsx`).
+**Repeat for next term**: the Classes tab lists each
+series running or ended in the last eight weeks, and repeating one fills in the
+form to schedule a class with the term after it: the same class, instructor,
+place, price, places and the last session's times, on the same weekdays and for
+as many weeks (sessions over weekdays, a cancelled week counted), from the first
+of its weekdays in the week after it ends (weeks start on Monday; `nextTerm` in
+`src/lib/class-schedule.ts`, `termsToRepeat` in `src/lib/class-terms-to-repeat.ts`). Nothing is scheduled until
+the manager checks the form and schedules it, and then as any series is.
+Cancelling a class releases every enrolment and returns the hours
 to general booking. The class is locked and its roster read in the same transaction as the cancellation, so an
 enrolment or a waiting-list claim at the same moment either lands first (and is cancelled, refunded and told with the
 rest) or is refused `CLASS_CANCELLED`: no confirmed enrolment is ever left in a cancelled class. A class that **has

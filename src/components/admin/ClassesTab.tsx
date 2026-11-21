@@ -4,14 +4,16 @@ import { readJson } from "@/lib/read-response";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { ActivityGlyph } from "@/components/Glyph";
 import { ClockField } from "@/components/ClockField";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CoachesPanel } from "./CoachesPanel";
-import { formatHour } from "@/lib/time";
+import { dayOfWeek, formatHour, isValidDateString } from "@/lib/time";
+import { classDates } from "@/lib/class-schedule";
+import type { TermToRepeat } from "@/lib/class-terms-to-repeat";
 import { MAX_CLASS_WEEKS } from "@/lib/types";
 import type { Booking, ClassSession, WaitlistEntry } from "@/lib/types";
 import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
-import { money } from "@/lib/region";
+import { intlTag, money } from "@/lib/region";
 import type { ClassStatus } from "@/lib/types";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
@@ -66,7 +68,16 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     who: "anyone",
     // One of the venue's coaches as the instructor; "" is a name typed.
     coachId: "",
+    // Other weekdays it runs on as well as its first date's (0 Sunday … 6 Saturday), for a series (lib/class-schedule.ts).
+    weekdays: [] as number[],
   });
+  // Each series running or ended lately, with the term after it filled in (lib/class-schedule.ts `termsToRepeat`).
+  const [terms, setTerms] = useState<TermToRepeat[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  // The weekdays the series runs on: the first date's, and any others ticked.
+  const firstDay = isValidDateString(form.date) ? dayOfWeek(form.date) : null;
+  const runsOn = firstDay === null ? [] : [...new Set([firstDay, ...form.weekdays])];
+  const sessions = firstDay === null ? 0 : classDates(form.date, Number(form.weeks), runsOn).length;
   const [venueCoaches, setVenueCoaches] = useState<{ id: number; name: string; sports: string[] }[]>([]);
 
   const venue = venues.find((v) => v.id === venueId);
@@ -83,6 +94,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       setWaiting(data.waiting ?? {});
       setCoachMatches(data.coachMatches ?? {});
       setCoachConflicts(data.coachConflicts ?? []);
+      setTerms(Array.isArray(data.terms) ? data.terms : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("cls.loadFailed"));
       setClasses(null);
@@ -140,7 +152,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           capacity: Number(form.capacity),
           price: Number(form.price),
           weeks: Number(form.weeks),
-          termOffPercent: Number(form.weeks) > 1 ? Number(form.termOff) : null,
+          ...(runsOn.length > 1 ? { weekdays: runsOn } : {}),
+          termOffPercent: sessions > 1 ? Number(form.termOff) : null,
           who: form.who,
         }),
       });
@@ -151,11 +164,41 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           ? t("cls.scheduledSeries", { n: data.classes.length, code: data.seriesCode })
           : t("cls.scheduledOne", { name: form.name })
       );
-      setForm({ ...form, name: "", instructor: "", coachId: "" });
+      setForm({ ...form, name: "", instructor: "", coachId: "", weekdays: [] });
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("cls.scheduleFailed"));
     }
+  }
+
+  /**
+   * "Repeat for next term": the form filled with the term after this one (the same class, instructor, place, price,
+   * places, times and weekdays, from the week after it ends), for the manager to check and then schedule. Nothing is
+   * made until they do.
+   */
+  function repeatTerm(term: TermToRepeat) {
+    const n = term.next;
+    const coach = n.coachId !== null && venueCoaches.some((c) => c.id === n.coachId) ? String(n.coachId) : "";
+    setError(null);
+    setForm({
+      ...form,
+      courtId: String(n.courtId),
+      name: n.name,
+      instructor: n.instructor,
+      coachId: coach,
+      date: n.date,
+      start: n.start,
+      end: n.end,
+      capacity: String(n.capacity),
+      price: String(n.price),
+      weeks: String(n.weeks),
+      termOff: String(n.termOffPercent ?? 0),
+      who: n.who,
+      weekdays: n.weekdays,
+    });
+    setNotice(t("mgr.cls.repeatFilled", { name: n.name, date: n.date }));
+    formRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    formRef.current?.querySelector<HTMLInputElement>("input")?.focus();
   }
 
   async function cancelClass(session: ClassSession) {
@@ -396,7 +439,29 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
         </p>
       ) : (
         <ManagerOnly may="classes">
+        {terms.length > 0 && (
+          <section className="rounded-xl border border-slate-200 bg-white p-4" aria-label={t("mgr.cls.termsTitle")}>
+            <h3 className="text-sm font-semibold text-slate-700">{t("mgr.cls.termsTitle")}</h3>
+            <p className="mt-0.5 text-xs text-slate-500">{t("mgr.cls.termsIntro")}</p>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              {terms.map((term) => (
+                <li key={term.seriesCode} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{t("mgr.cls.termLine", { name: term.name, last: term.lastDate })}</span>
+                  <button
+                    type="button"
+                    onClick={() => repeatTerm(term)}
+                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-brand-700 hover:border-brand-500"
+                  >
+                    {t("mgr.cls.repeatTerm")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <form
+          ref={formRef}
+          id="schedule-class"
           onSubmit={schedule}
           className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4"
         >
@@ -507,6 +572,28 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               ))}
             </select>
           </label>
+          {Number(form.weeks) > 1 && firstDay !== null && (
+            <fieldset className="flex flex-col gap-1 text-xs font-medium text-slate-500">
+              <legend>{t("mgr.cls.weekdays")}</legend>
+              <span className="flex flex-wrap gap-1.5">
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <label key={d} className="flex items-center gap-1 rounded-md border border-slate-300 px-1.5 py-1 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={runsOn.includes(d)}
+                      // The first date's own weekday is always one of them.
+                      disabled={d === firstDay}
+                      onChange={(e) =>
+                        setForm({ ...form, weekdays: e.target.checked ? [...form.weekdays, d] : form.weekdays.filter((w) => w !== d) })
+                      }
+                    />
+                    {new Date(Date.UTC(2024, 0, d === 0 ? 7 : d)).toLocaleDateString(intlTag(t.locale), { weekday: "short", timeZone: "UTC" })}
+                  </label>
+                ))}
+              </span>
+              <span className="font-normal">{t.plural("mgr.cls.sessions", sessions)}</span>
+            </fieldset>
+          )}
           {Number(form.weeks) > 1 && (
             <label className={fieldClass} title={t("cls.termOffTitle")}>
               {t("q8b.l.termOff")}

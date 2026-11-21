@@ -1137,6 +1137,9 @@ const EN = {
   "msg.reminderSubject": "Reminder: {where}, {when}",
   "msg.reminder":
     "Hi {name}, a reminder of your booking.\n\nCode: {code}\n{where}\n{when}\n\nCannot make it? Cancel at {link} so somebody else can play.",
+  // The staff's preview of what customers receive (lib/notify.ts `messagePreviews`): plainly a sample, never a real customer.
+  "pv.msg.name": "Sample",
+  "pv.msg.court": "Sample court",
   "msg.receiptSubject": "Receipt: {cur}{amount} for {code} — {venue}",
   "msg.receipt":
     "Hi {name}, thank you. {venue} has received {cur}{amount} for booking {code}, {how}.{taxLine}\n\n{where}\n{when}\n\nYour receipt, to keep or print: {receiptUrl}",
@@ -6453,6 +6456,8 @@ const MS: Record<Phrase, string> = {
   "msg.reminderSubject": "Peringatan: {where}, {when}",
   "msg.reminder":
     "Hai {name}, peringatan tentang tempahan anda.\n\nKod: {code}\n{where}\n{when}\n\nTidak dapat hadir? Batalkan di {link} supaya orang lain boleh bermain.",
+  "pv.msg.name": "Contoh",
+  "pv.msg.court": "Gelanggang contoh",
   "msg.receiptSubject": "Resit: {cur}{amount} untuk {code} — {venue}",
   "msg.receipt":
     "Hai {name}, terima kasih. {venue} telah menerima {cur}{amount} untuk tempahan {code}, {how}.{taxLine}\n\n{where}\n{when}\n\nResit anda, untuk disimpan atau dicetak: {receiptUrl}",

@@ -227,6 +227,7 @@ and are not counted below.
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
+| [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): the headline utilisation and the occupancy grid measure against the venue's hours where the week grid takes each court's own (B77); a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | B77 below; the rest kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
 | [Ladders: court time and teams](#ladders-court-time-and-teams): held time shows as unavailable; an agreement or a counter-proposal the other player accepts confirms a hold, an expired or unanswered one is no one's fault and frees the active allowance, only a manager's hold needs confirming (on the ladder screen only); a player's own repeated cancellations pause new holds for 24 hours; no simultaneous courts; lineups do not rate individuals | 5 / 2 | Clubs running ladders | Kept; [roadmap](roadmap.md) proposals |
 | [Swiss: acceleration, tie-breaks and performance events](#swiss-acceleration-tie-breaks-and-performance-events): Baku acceleration for chess only, FIDE's text unconfirmed; other accelerated systems and Swiss for events of marks not built | 5 / 8 | Organisers | The owner decides on events of marks and on a flagged round once climbing has begun |
@@ -477,7 +478,7 @@ code); scripts need the response's nonce (resolved below).
 
 | ID | Defect | Evidence | Test to write first | Priority |
 | -- | ------ | -------- | ------------------- | -------- |
-| — | None open | | | |
+| B77 | The period report's *how full* figure, each court's line and the occupancy grid measure what could be sold against the **venue's** hours (`measureUse` in `src/lib/reports.ts`), while a court's booking policy may keep shorter hours of its own: such a court reads emptier than it was. The report's grid of [how full each hour of the week was](../features/reporting.md#reporting) takes each court's own hours, so for such a venue the two disagree. Found while building the grid, 21 November 2026; not changed here, since it moves every figure that reads utilisation | `fullnessByWeekdayHour` reads `courtOpen`, `measureUse` reads `openOn` | A court with own hours of 8 AM to 6 PM at a venue open 8 AM to 10 PM: its sellable hours are ten a day, not fourteen | P3 |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -1251,6 +1252,34 @@ exports and QuickBooks has an interface only; the default scopes are unconfirmed
 (`XERO_SCOPES` overrides them). Sales data goes abroad to Xero, so it needs the owner's
 and a lawyer's approval.
 
+### A manager's week, message previews and class terms
+
+- **The week's figures** ([reporting](../features/reporting.md#reporting)):
+  the comparison with the period before is with the days just before of the same
+  length, not with the same period a year earlier; the grid of how full each hour
+  was covers the courts' floor only (shared facilities are in places, apart), and
+  disagrees with the headline figure for a court with hours of its own (B77, above).
+  *This week* and *last week* count weeks from Monday; a venue cannot start its week
+  on another day (by design, 5).
+- **Previewing what customers receive**
+  ([venue operations](../features/venue-operations.md#previewing-what-customers-receive)):
+  the preview shows the words a customer would read, written by the same functions
+  as the real messages, for a sample booking; **it is not a check that a message
+  is delivered** and sends nothing. Email and WhatsApp stay
+  [unverified against the real service](#integrations-awaiting-live-verification-or-a-partner);
+  a WhatsApp text previewed is the template as MySenam fills it, not proof Meta has
+  approved it. It covers the confirmation, the reminder and a customer's own
+  cancellation of one booking: not a weekly series, several courts booked at once,
+  a lesson, a class, the venue's cancellation or the receipt (5). A draft venue still
+  messages no customer.
+- **Classes on several weekdays and the next term**
+  ([programmes](../features/programmes.md#classes)): as for a weekly series, the
+  opening hours and closures are checked on the first date of each weekday chosen,
+  not on every later date (the audit's B14 rest, below); a series is still at most 12
+  weeks. *Repeat for next term* is offered for series running or ended in the last
+  eight weeks, takes the last session's times and price, and fills in the form only:
+  the manager schedules it, and its dates are checked then like any other.
+
 ### Money (M)
 
 None open.
@@ -1345,7 +1374,7 @@ made in round 9. Priorities are the auditors'.
 | audit G20 | The phone code allowance for a number can be burned by anyone; a guest booking is cancelled by whoever holds the typed email; the activity log is kept two years while receipts are kept seven (the WhatsApp double spend is fixed) | P3 | 5: DEC-58, DEC-59 |
 | audit B9 = E10 (rest) | Class places are held for payment (ADR 0070). Left: a struck-out number or a guest in a flood could now be offered pay-to-hold as courts are, not done (owner); `holdStrandedBookings` skips class places, so a request that dies between enrolment and hold leaves an unheld unpaid place (B10 for classes) | P3 | 5 |
 | audit B12 (rest) | Bookings made before migration 0330 have no stored terms and are cancelled on the venue's current terms; the refund method and strike rules are read live (kept as evidence only); the confirmation email and receipt do not repeat the terms (ADR 0069) | P3 | 5: DEC-09 (built) |
-| audit B14 (rest) | An hours narrowing does not list classes (`strandedByHours` reads bookings only); a class series is hour-checked on its first session only; launch/tide windows and sign-offs are checked once (ADR 0069) | P3 | 1 |
+| audit B14 (rest) | An hours narrowing does not list classes (`strandedByHours` reads bookings only); a class series is hour-checked on the first session of each of its weekdays only; launch/tide windows and sign-offs are checked once (ADR 0069) | P3 | 1 |
 | audit B15 (rest) | `GET /v1/bookings` and the MCP booking reads show a lapsed hold as unpaid until the next tick (ADR 0066) | P3 | 1 |
 | audit A13 (rest) | Keys and webhook addresses made before migration 0312 are the venue's: a key a departed person saw stays valid until a manager rotates it (the removal answer counts them); the calendar feed is one shared address per venue and is not rotated when a manager leaves; hand-over to a named person has a route but the screen offers only take-over and make-it-the-venue's (ADR 0064) | P3 | 1 |
 | audit A10 (rest) | A production marketplace refuses to run with staff 2FA off (keeps it on, logs, raises an owner alert) but does not refuse to start; the staging override `MYSENAM_SYNTHETIC_DATA=on` with `MYSENAM_STAFF_2FA=off` is honoured and alerted; the login 2FA limits (10 in 15 minutes per address, 50 an hour per account) are this round's choice (ADR 0064) | P3 | 5: DEC-05 (built) |

@@ -8,9 +8,12 @@ import { tellOwnersEach } from "@/lib/owner-alerts";
 import { classCoachConflicts, coachMatching } from "@/lib/class-coaches";
 import { windowOverrideFromBody, windowRefused } from "@/lib/counter-policy";
 import { isWindowCode } from "@/lib/restriction-strength";
-import { createClassSessions, getCourt, getVenue, listClasses, listClassWaitlist } from "@/lib/store";
-import { isValidDateString } from "@/lib/time";
+import { createClassSessions, getCourt, getVenue, listClasses, listClassWaitlist, venueHours } from "@/lib/store";
+import { isValidDateString, todayISO } from "@/lib/time";
 import { MAX_CLASS_WEEKS } from "@/lib/types";
+import { classDates, weekdaysRefusal } from "@/lib/class-schedule";
+import { termsToRepeat } from "@/lib/class-terms-to-repeat";
+import { WEEKDAYS } from "@/lib/week-hours";
 import { money, isAmount } from "@/lib/region";
 import { coachById } from "@/lib/coaching";
 
@@ -47,7 +50,9 @@ export async function GET(req: NextRequest) {
   }
   // Sessions whose coach can no longer teach them as set: the worklist's (also on the dashboard's attention list).
   const venueIds = venueId !== undefined ? [venueId] : (admin.venueIds ?? null);
-  return NextResponse.json({ classes, waiting, coachMatches, coachConflicts: await classCoachConflicts(venueIds) });
+  // Each series running or ended lately, with the term after it, for "Repeat for next term" (lib/class-schedule.ts): one venue's only.
+  const terms = venueId !== undefined ? await termsToRepeat(venueId, todayISO((await venueHours(venueId)).zone)) : [];
+  return NextResponse.json({ classes, waiting, coachMatches, coachConflicts: await classCoachConflicts(venueIds), terms });
 }
 
 export async function POST(req: NextRequest) {
@@ -60,7 +65,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { courtId, name, instructor, date, capacity, price, weeks, who, termOffPercent, coachId } = (body ?? {}) as Record<string, unknown>;
+  const { courtId, name, instructor, date, capacity, price, weeks, weekdays, who, termOffPercent, coachId } = (body ?? {}) as Record<string, unknown>;
   // Its time: start and end in minutes of the day or HH:MM (startHour and endHour, the older form).
   const start = readMinute((body ?? {}) as Record<string, unknown>, "start", "startHour");
   const end = readMinute((body ?? {}) as Record<string, unknown>, "end", "endHour");
@@ -102,10 +107,15 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
 
+  // Several weekdays a week, the first date's among them (lib/class-schedule.ts).
+  const weekdaysWrong = weekdaysRefusal(date, weekdays);
+  if (weekdaysWrong) return NextResponse.json({ error: weekdaysWrong }, { status: 400 });
+  const days = Array.isArray(weekdays) ? (weekdays as number[]) : null;
+
   // A venue's own staff can keep so many sessions in the diary; past that,
   // the platform owner adds them.
   const before = await upcomingClassSessions(court.venueId);
-  const adding = (weeks as number) ?? 1;
+  const adding = classDates(date, (weeks as number) ?? 1, days).length;
   if (!isOwner(admin) && before + adding > VENUE_CAPS.upcomingClassSessions)
     return NextResponse.json(
       {
@@ -125,6 +135,7 @@ export async function POST(req: NextRequest) {
     capacity: capacity as number,
     price: price as number,
     weeks: (weeks as number) ?? 1,
+    weekdays: days,
     who: who === "women" || who === "men" ? who : "anyone",
     termOffPercent: termOffPercent === undefined || termOffPercent === null || termOffPercent === "" ? null : Number(termOffPercent),
     ...(windowAsk.record ? { windowOverride: windowAsk.record } : {}),
@@ -135,7 +146,11 @@ export async function POST(req: NextRequest) {
     venueId: court.venueId,
     action: "class.scheduled",
     detail: `${(name as string).trim()} with ${instructorName.trim()}${coach ? " (the venue's coach)" : ""}, ${court.name}, ${date} ${formatMinute(start)}–${formatMinute(end)}, ${capacity as number} places at ${money(price as number)}${
-      result.seriesCode ? `, weekly for ${result.classes.length} weeks (${result.seriesCode})` : ""
+      !result.seriesCode
+        ? ""
+        : days && days.length > 1
+          ? `, on ${days.map((d) => WEEKDAYS[d].slice(0, 3)).join(", ")} for ${(weeks as number) ?? 1} weeks: ${result.classes.length} sessions (${result.seriesCode})`
+          : `, weekly for ${result.classes.length} weeks (${result.seriesCode})`
     }`,
   });
   const after = before + result.classes.length;

@@ -2,9 +2,11 @@ import { getDb } from "./db";
 import { SAME_CREDIT } from "./branches";
 import { creditScope } from "./mode";
 import { Sport } from "./types";
-import { addDays, todayISO } from "./time";
+import { addDays, dayOfWeek, todayISO } from "./time";
 import { venueTax } from "./tax";
-import { hoursOn, storedHours } from "./week-hours";
+import { changeOn, hoursOn, parseWeekHours, storedHours } from "./week-hours";
+import { policiesFor, policyHoursOn } from "./booking-policy";
+import type { CourtHoursChange } from "./types";
 import { venueZoneOf } from "./zones";
 import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
 import { hireDepositsHeld } from "./hire-deposits";
@@ -100,6 +102,32 @@ export interface HourLine {
   hours: number;
 }
 
+/**
+ * How full one hour of one weekday was over the period, on the courts' floor
+ * (docs/features/reporting.md): court-hours
+ * booked against court-hours open, each court by its own hours on each date,
+ * after closures, blocks and outages. Shared facilities are not in it.
+ */
+export interface SlotFullness {
+  /** 0 Monday … 6 Sunday: weeks start on Monday. */
+  weekday: number;
+  /** The hour of the day it starts; 24 and later for hours past midnight, which belong to the day they started on. */
+  hour: number;
+  bookedHours: number;
+  openHours: number;
+}
+
+/** The figures at the top of a report, for the period before it of the same length. */
+export interface HeadlineFigures {
+  from: string;
+  to: string;
+  collected: number;
+  outstanding: number;
+  /** The courts' floor in use, as `utilisation.courts`. */
+  howFull: UseSplit;
+  cancelledNoShows: number;
+}
+
 export interface VenueReport {
   venueId: number;
   venueName: string;
@@ -145,6 +173,8 @@ export interface VenueReport {
   byMonth: MonthLine[];
   /** Place-hours sold per hour of the day — where peak actually is. */
   byHour: HourLine[];
+  /** How full each hour of each weekday was on the courts' floor; only hours some court was open or booked. */
+  byWeekdayHour: SlotFullness[];
   liabilities: {
     /** Entries sold and not yet spent on live passes: hours the venue owes. */
     passEntriesUnspent: number;
@@ -235,6 +265,11 @@ export interface UseRecords {
   blocks: { court_id: number; date: string; start_min: number; end_min: number; places: number | null }[];
   /** Outages, once for each court covering the floor they take. */
   outages: { court_id: number; starts_on: string; ends_on: string | null }[];
+  /**
+   * Each court's own hours on each day the venue was open, where its booking policy gives it hours of its own (lib/booking-rules.ts
+   * `policyHoursOn`); a day missing is a day the court was shut. Without it, the venue's (`openOn`). Read by `fullnessByWeekdayHour`.
+   */
+  courtOpen?: Map<number, Map<string, { start: number; end: number }>>;
 }
 
 export interface UseMeasure {
@@ -294,11 +329,7 @@ export function measureUse(records: UseRecords, dates: Iterable<string>): UseMea
   }
 
   // --- the floor, measured once (B11) ----------------------------------------
-  const spacesOf = new Map<number, number[]>();
-  for (const r of records.cover) spacesOf.set(r.court_id, [...(spacesOf.get(r.court_id) ?? []), r.space_id]);
-  const floor = new Set(
-    records.cover.filter((r) => r.court_id === r.owner && spacesOf.get(r.owner)!.length === 1).map((r) => r.court_id)
-  );
+  const { spacesOf, floor } = floorOf(records.cover);
   // A court is in use whenever a booking covers any of its spaces: the union
   // of those bookings' times, day by day, so two courts under a pitch booked
   // at once count the pitch's hour once.
@@ -340,6 +371,127 @@ export function measureUse(records: UseRecords, dates: Iterable<string>): UseMea
     floorCourts: pieces.length,
     sharedCourts: shared.length,
   };
+}
+
+/**
+ * Which spaces each court covers, and which courts are a piece of floor of
+ * their own (B11): a court whose own space is all it covers. A pitch's own
+ * space, only ever taken with its courts', is not more floor.
+ */
+function floorOf(cover: UseRecords["cover"]): { spacesOf: Map<number, number[]>; floor: Set<number> } {
+  const spacesOf = new Map<number, number[]>();
+  for (const r of cover) spacesOf.set(r.court_id, [...(spacesOf.get(r.court_id) ?? []), r.space_id]);
+  const floor = new Set(cover.filter((r) => r.court_id === r.owner && spacesOf.get(r.owner)!.length === 1).map((r) => r.court_id));
+  return { spacesOf, floor };
+}
+
+type Span = { start: number; end: number };
+
+/** The spans merged where they overlap or touch, in order. */
+function merged(spans: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const s of [...spans].filter((x) => x.end > x.start).sort((a, b) => a.start - b.start)) {
+    const last = out[out.length - 1];
+    if (last && s.start <= last.end) last.end = Math.max(last.end, s.end);
+    else out.push({ ...s });
+  }
+  return out;
+}
+
+/** What is left of `base` once `cut` is taken out of it. */
+function without(base: Span[], cut: Span[]): Span[] {
+  let left = merged(base);
+  for (const c of merged(cut))
+    left = left.flatMap((b) =>
+      c.end <= b.start || c.start >= b.end
+        ? [b]
+        : [
+            ...(c.start > b.start ? [{ start: b.start, end: c.start }] : []),
+            ...(c.end < b.end ? [{ start: c.end, end: b.end }] : []),
+          ]
+    );
+  return left;
+}
+
+/** Where both lists of spans cover. */
+function within(a: Span[], b: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const x of merged(a))
+    for (const y of merged(b)) {
+      const start = Math.max(x.start, y.start);
+      const end = Math.min(x.end, y.end);
+      if (end > start) out.push({ start, end });
+    }
+  return out;
+}
+
+/** Minutes of each hour of the day the spans cover, into `into` (hour → minutes). */
+function intoHours(spans: Span[], into: Map<number, number>): void {
+  for (const s of spans)
+    for (let h = Math.floor(s.start / 60); h * 60 < s.end; h++) {
+      const minutes = Math.min(s.end, (h + 1) * 60) - Math.max(s.start, h * 60);
+      if (minutes > 0) into.set(h, (into.get(h) ?? 0) + minutes);
+    }
+}
+
+/**
+ * How full each hour of each weekday was on the courts' floor over the given
+ * days: pure, from what `readUse` read.
+ *
+ * Each piece of floor (B11) is open, on each date, for its own hours (or the
+ * venue's), not on a day the venue was closed or the court out of service,
+ * and less its blocks. An hour of it is booked when a booking covers it, sold
+ * as the court or as a pitch over it. Booked court-hours over open
+ * court-hours, weekday by weekday and hour by hour, is how full that slot of
+ * the week was: an empty Tuesday afternoon reads as empty, not as missing.
+ * Shared facilities are measured in places elsewhere and are not in it.
+ */
+export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<string>): SlotFullness[] {
+  const on = new Set(dates);
+  const { spacesOf, floor } = floorOf(records.cover);
+  const pieces = records.courts.filter((c) => floor.has(c.id)).map((c) => c.id);
+  const cells = new Map<string, SlotFullness>();
+  const cell = (weekday: number, hour: number) => {
+    const key = `${weekday}:${hour}`;
+    let c = cells.get(key);
+    if (!c) cells.set(key, (c = { weekday, hour, bookedHours: 0, openHours: 0 }));
+    return c;
+  };
+  // Bookings by space and date, so a pitch's booking puts the courts under it in use.
+  const soldOn = new Map<string, Span[]>();
+  for (const b of records.sold) {
+    if (!on.has(b.date)) continue;
+    for (const space of spacesOf.get(b.court_id) ?? []) {
+      const key = `${space}:${b.date}`;
+      soldOn.set(key, [...(soldOn.get(key) ?? []), { start: b.start_min, end: b.end_min }]);
+    }
+  }
+  for (const courtId of pieces) {
+    const own = records.courtOpen?.get(courtId);
+    for (const [date, venueOpen] of records.openOn) {
+      if (!on.has(date)) continue;
+      const window = own ? own.get(date) : venueOpen;
+      if (!window || window.end <= window.start) continue;
+      if (records.outages.some((o) => o.court_id === courtId && date >= o.starts_on && (o.ends_on === null || date <= o.ends_on))) continue;
+      const blocked = records.blocks.filter((k) => k.court_id === courtId && k.date === date).map((k) => ({ start: k.start_min, end: k.end_min }));
+      const open = without([window], blocked);
+      const booked = within(spacesOf.get(courtId)!.flatMap((space) => soldOn.get(`${space}:${date}`) ?? []), open);
+      const weekday = (dayOfWeek(date) + 6) % 7;
+      const openBy = new Map<number, number>();
+      const bookedBy = new Map<number, number>();
+      intoHours(open, openBy);
+      intoHours(booked, bookedBy);
+      for (const [hour, minutes] of openBy) cell(weekday, hour).openHours += minutes / 60;
+      for (const [hour, minutes] of bookedBy) cell(weekday, hour).bookedHours += minutes / 60;
+    }
+  }
+  return [...cells.values()].sort((a, b) => a.weekday - b.weekday || a.hour - b.hour);
+}
+
+/** The period of the same length that ends the day before `from`. */
+export function previousPeriod(from: string, to: string): { from: string; to: string } {
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  return { from: addDays(from, -days), to: addDays(from, -1) };
 }
 
 type ReportVenueRow = {
@@ -432,7 +584,55 @@ async function readUse(
     `)
     .all(venueId)) as UseRecords["cover"];
 
-  return { venue, courts, records: { courts, openOn, cover, sold, blocks, outages }, closedDays };
+  const courtOpen = await courtHours(venueId, courts, usual, openOn);
+
+  return { venue, courts, records: { courts, openOn, cover, sold, blocks, outages, courtOpen }, closedDays };
+}
+
+/** A court's own hours set from dates, as its row lists them (migration 0253); anything unreadable counts as none. */
+function hoursChangesOf(raw: string | null): CourtHoursChange[] {
+  try {
+    const list = raw ? (JSON.parse(raw) as Record<string, unknown>[]) : [];
+    return Array.isArray(list)
+      ? list
+          .filter((c) => c && c.kind === "hours" && typeof c.from === "string")
+          .map((c) => ({ id: Number(c.id), from: c.from as string, weekHours: parseWeekHours(c.weekHours ?? null) }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Each court's hours on each day the venue was open, as its booking policy and its own hours set from a date make
+ * them (lib/booking-rules.ts `policyHoursOn`, ADR 0027); a day the court is shut is left out.
+ */
+async function courtHours(
+  venueId: number,
+  courts: { id: number; sport: Sport }[],
+  usual: ReturnType<typeof storedHours>,
+  openOn: Map<string, { start: number; end: number }>
+): Promise<Map<number, Map<string, { start: number; end: number }>>> {
+  const out = new Map<number, Map<string, { start: number; end: number }>>();
+  if (courts.length === 0 || openOn.size === 0) return out;
+  const rows = (await getDb()
+    .prepare("SELECT id, dated_changes FROM courts WHERE venue_id = ?")
+    .all(venueId)) as { id: number; dated_changes: string | null }[];
+  const changes = new Map(rows.map((r) => [r.id, hoursChangesOf(r.dated_changes)]));
+  const asked = courts.map((c) => ({ id: c.id, venueId, sport: c.sport, hoursChanges: changes.get(c.id) ?? [] }));
+  // The policies are the same from one court's change of hours to the next: read once for each such stretch.
+  const policies = new Map<string, Awaited<ReturnType<typeof policiesFor>>>();
+  for (const c of courts) out.set(c.id, new Map());
+  for (const date of openOn.keys()) {
+    const key = asked.map((c) => changeOn(c.hoursChanges, date)?.id ?? "-").join(",");
+    if (!policies.has(key)) policies.set(key, await policiesFor(asked, date));
+    const these = policies.get(key)!;
+    for (const c of courts) {
+      const on = policyHoursOn(these.get(c.id)!, usual, date);
+      if (!on.closed && on.closeMin > on.openMin) out.get(c.id)!.set(date, { start: on.openMin, end: on.closeMin });
+    }
+  }
+  return out;
 }
 
 /** Each date from `from` to `to`. */
@@ -600,6 +800,46 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
   };
 }
 
+/** Bookings played in the period that are not tests: confirmed, cancelled and no-shows, and what the confirmed came to. */
+async function bookingCounts(venueId: number, from: string, to: string) {
+  return (await getDb()
+    .prepare(`
+      SELECT
+        SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed,
+        SUM(CASE WHEN b.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
+        SUM(CASE WHEN b.no_show = 1 THEN 1 ELSE 0 END) AS "noShows",
+        SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price ELSE 0 END) AS expected
+      FROM bookings b
+      JOIN courts c ON c.id = b.court_id
+      WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ?
+    `)
+    .get(venueId, from, to)) as {
+    confirmed: number | null;
+    cancelled: number | null;
+    noShows: number | null;
+    expected: number | null;
+  };
+}
+
+/**
+ * The four figures at the top of a report for any period, measured as `venueReport` measures them (the same
+ * `bookingMoney`, `measureUse` and counts): for the period before the one shown, to say what changed.
+ */
+export async function headlineFigures(venueId: number, from: string, to: string): Promise<HeadlineFigures | null> {
+  const read = await readUse(venueId, from, to);
+  if (!read) return null;
+  const money = await bookingMoney(venueId, from, to);
+  const counts = await bookingCounts(venueId, from, to);
+  return {
+    from,
+    to,
+    collected: money.collected,
+    outstanding: money.outstanding,
+    howFull: measureUse(read.records, daysOf(from, to)).courts,
+    cancelledNoShows: (counts.cancelled ?? 0) + (counts.noShows ?? 0),
+  };
+}
+
 /**
  * Everything a venue owner asks at the end of a month.
  *
@@ -634,23 +874,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
   // venue added to the platform rather than with this venue's own trade.
 
   // --- bookings and money, one row per booking -----------------------------
-  const counts = await db
-    .prepare(`
-      SELECT
-        SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed,
-        SUM(CASE WHEN b.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
-        SUM(CASE WHEN b.no_show = 1 THEN 1 ELSE 0 END) AS "noShows",
-        SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price ELSE 0 END) AS expected
-      FROM bookings b
-      JOIN courts c ON c.id = b.court_id
-      WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ?
-    `)
-    .get(venueId, from, to) as {
-    confirmed: number | null;
-    cancelled: number | null;
-    noShows: number | null;
-    expected: number | null;
-  };
+  const counts = await bookingCounts(venueId, from, to);
 
   const expected = counts.expected ?? 0;
 
@@ -880,6 +1104,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
     byCourt,
     byMonth,
     byHour,
+    byWeekdayHour: fullnessByWeekdayHour(records, daysOf(from, to)),
     liabilities: {
       passEntriesUnspent,
       passesLive,

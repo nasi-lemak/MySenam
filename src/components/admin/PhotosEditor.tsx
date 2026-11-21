@@ -61,7 +61,8 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
 
   const count = photos?.length ?? 0;
   return (
-    <div className="w-full border-t border-slate-100 pt-2 text-sm">
+    // Where the set-up checklist's photos step lands (SetupChecklist.tsx).
+    <div id={`venue-photos-${venue.id}`} className="w-full border-t border-slate-100 pt-2 text-sm">
       <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("ph.close") : photos === null ? t("ph.toggle") : t("ph.count", { count, max: MAX_PHOTOS })}
       </button>

@@ -13,14 +13,15 @@ import { drainOutbox, enqueue, hourRange, sentences } from "./outbox";
 import type { Channel, Compose } from "./outbox";
 import { icsCalendar } from "./booking-links";
 import { siteName } from "./site";
-import { whatsappFor } from "./whatsapp-credit";
+import { whatsappFor, whatsappReminders } from "./whatsapp-credit";
+import { whatsappText } from "./transports";
 import { createNotice } from "./urgent";
 import { refundCancelled, refundStatusFor, takesPaymentOnline, type RefundStatus } from "./payments";
 import { refundStatusLine } from "./refund-text";
 import { venueBaseUrl } from "./storefront";
 import type { DrainResult, OutboxMessage } from "./outbox";
 import { clockRange, clockTime, money, region, shortDate } from "./region";
-import { localDateOf, slotStartsAt } from "./time";
+import { addDays, localDateOf, slotStartsAt, todayISO } from "./time";
 import { venueZoneOf } from "./zones";
 import { longEnough } from "./phone";
 import { taxIncluded, venueTax } from "./tax";
@@ -120,42 +121,180 @@ export async function notifyBookingConfirmed(
   const group = !seriesCode && bookings.length > 1 && !!first.groupCode && bookings.every((b) => b.groupCode === first.groupCode);
   const names = new Map<number, string>();
   if (group) for (const b of bookings) names.set(b.courtId, (await getCourt(b.courtId))?.name ?? court.name);
-  const series = bookings.length > 1 && !group;
-  const total = bookings.reduce((sum, b) => sum + b.totalPrice, 0);
-  const code = seriesCode ?? (group ? first.groupCode! : first.code);
   // A lesson says who is coaching it, where the court is named.
   const coach = first.coachId ? (await coachNames([first.id])).get(first.id) : undefined;
   const courtNames = group ? [...new Set(bookings.map((b) => names.get(b.courtId)!))].join(", ") : court.name;
+  const message = await confirmedMessage({ bookings, locale, seriesCode, venue, courtName: court.name, names: group ? names : null, coach });
+  await alertVenue(bookings, message.code, courtNames, venue);
+  return await deliver(first, message.compose);
+}
+
+/** What a message to a customer is, before it is addressed: the outbox's `Compose` without its channel and recipient. */
+type Unaddressed = Omit<Compose, "channel" | "recipient">;
+
+/**
+ * A booking's confirmation as it is written (`notifyBookingConfirmed`), and as the staff's preview shows it
+ * (`messagePreviews`): the same words from the same facts. `link` stands in for the booking's own link in a preview.
+ */
+async function confirmedMessage(input: {
+  bookings: Booking[];
+  locale: Locale;
+  seriesCode: string | null;
+  venue: { id: number; name: string; address: string; timeZone?: string };
+  courtName: string;
+  /** Each court's name, for several courts booked as one; null otherwise. */
+  names: Map<number, string> | null;
+  coach?: string;
+  link?: string;
+}): Promise<{ code: string; compose: Unaddressed }> {
+  const { bookings, locale, seriesCode, venue, names, coach } = input;
+  const first = bookings[0];
+  const group = names !== null;
+  const series = bookings.length > 1 && !group;
+  const total = bookings.reduce((sum, b) => sum + b.totalPrice, 0);
+  const code = seriesCode ?? (group ? first.groupCode! : first.code);
+  const courtNames = group ? [...new Set(bookings.map((b) => names.get(b.courtId)!))].join(", ") : input.courtName;
   // A lane given on arrival: the customer is told so, never the lane held for them (lib/lanes.ts); the venue's alert names it.
   const shown = laneHidden(first) ? laneWords(locale) : null;
   const theirCourts = shown ?? courtNames;
   // Who it is for, where it names somebody other than its customer, who is told (lib/participant-bookings.ts).
-  const where = forWhom(locale, coach ? translator(locale)("msg.lesson", { court: shown ?? court.name, coach }) : theirCourts, namesOn(bookings));
-
-  await alertVenue(bookings, code, courtNames, venue);
-  return await deliver(first, {
-    bookingId: first.id,
-    venueId: venue.id,
-    kind: series ? "booking_series_confirmed" : "booking_confirmed",
-    calendar: calendarFor(bookings, shown ?? (group ? (b) => names.get(b.courtId)! : court.name), venue),
-    locale,
-    subject: series ? "msg.seriesSubject" : "msg.confirmedSubject",
-    body: series ? "msg.series" : "msg.confirmed",
-    // A retried request must not confirm the same booking twice.
-    dedupeKey: `confirmed:${code}`,
-    vars: {
-      name: firstName(first.name),
-      // Each court's own code, which is what the desk and /my-booking take.
-      code: group ? bookings.map((b) => `${b.code} (${shown ?? names.get(b.courtId)})`).join(", ") : code,
-      venue: venue.name,
-      weeks: bookings.length,
-      ...slot(locale, where, venue.name, first),
-      total: await totalLine(locale, total, bookings.every((b) => b.paymentStatus === "paid"), venue.id),
-      // Back to the site they booked on (the venue's storefront, if it has one), on the booking itself:
-      // its signed link opens it without the code and phone typed again (lib/booking-access.ts).
-      link: linkIn(`${await venueBaseUrl(venue.id)}${bookingLinkPath(first.code, first.date)}`, locale),
+  const where = forWhom(locale, coach ? translator(locale)("msg.lesson", { court: shown ?? input.courtName, coach }) : theirCourts, namesOn(bookings));
+  return {
+    code,
+    compose: {
+      bookingId: first.id,
+      venueId: venue.id,
+      kind: series ? "booking_series_confirmed" : "booking_confirmed",
+      calendar: calendarFor(bookings, shown ?? (group ? (b) => names.get(b.courtId)! : input.courtName), venue),
+      locale,
+      subject: series ? "msg.seriesSubject" : "msg.confirmedSubject",
+      body: series ? "msg.series" : "msg.confirmed",
+      // A retried request must not confirm the same booking twice.
+      dedupeKey: `confirmed:${code}`,
+      vars: {
+        name: firstName(first.name),
+        // Each court's own code, which is what the desk and /my-booking take.
+        code: group ? bookings.map((b) => `${b.code} (${shown ?? names.get(b.courtId)})`).join(", ") : code,
+        venue: venue.name,
+        weeks: bookings.length,
+        ...slot(locale, where, venue.name, first),
+        total: await totalLine(locale, total, bookings.every((b) => b.paymentStatus === "paid"), venue.id),
+        // Back to the site they booked on (the venue's storefront, if it has one), on the booking itself:
+        // its signed link opens it without the code and phone typed again (lib/booking-access.ts).
+        link: input.link ?? linkIn(`${await venueBaseUrl(venue.id)}${bookingLinkPath(first.code, first.date)}`, locale),
+      },
     },
-  });
+  };
+}
+
+/** A customer's cancellation as it is written (`notifyBookingCancelled`), and as the staff's preview shows it. */
+function cancelledMessage(
+  booking: Booking,
+  locale: Locale,
+  venue: { id: number; name: string },
+  courtName: string,
+  outcome: { kept?: number | null; refunds?: CancelRefund[] }
+): Unaddressed {
+  return {
+    bookingId: booking.id,
+    venueId: venue.id,
+    kind: "booking_cancelled",
+    locale,
+    subject: "msg.cancelledSubject",
+    body: "msg.cancelled",
+    dedupeKey: `cancelled:${booking.code}`,
+    vars: {
+      name: firstName(booking.name),
+      code: booking.code,
+      venue: venue.name,
+      ...slot(locale, customerCourtName(courtName, booking, locale), venue.name, booking),
+      money: cancelMoney(locale, outcome),
+    },
+  };
+}
+
+/** A reminder as it is written (`notifyReminders`), and as the staff's preview shows it. `link` stands in for the booking's own in a preview. */
+async function reminderMessage(
+  r: { id: number; code: string; name: string; date: string; startMin: number; endMin: number; laneOnArrival: boolean; participantName: string | null },
+  locale: Locale,
+  venue: { id: number; name: string },
+  courtName: string,
+  link?: string
+): Promise<Unaddressed> {
+  return {
+    bookingId: r.id,
+    venueId: venue.id,
+    kind: "booking_reminder",
+    locale,
+    subject: "msg.reminderSubject",
+    body: "msg.reminder",
+    dedupeKey: `reminder:${r.code}:${r.date}:${r.startMin}`,
+    vars: {
+      name: firstName(r.name),
+      code: r.code,
+      // A lane given on arrival is not named before it is given (lib/lanes.ts): a reminder comes before check-in.
+      ...slot(locale, forWhom(locale, r.laneOnArrival ? laneWords(locale) : courtName, r.participantName), venue.name, { date: r.date, startHour: hoursOf(r.startMin), endHour: hoursOf(r.endMin) }),
+      link: link ?? linkIn(`${await venueBaseUrl(venue.id)}${bookingLinkPath(r.code, r.date)}`, locale),
+    },
+  };
+}
+
+/** One message a customer receives, as the preview shows it: the email's subject and body, and the WhatsApp text. */
+export interface MessagePreview {
+  kind: "booking_confirmed" | "booking_reminder" | "booking_cancelled";
+  email: { subject: string; body: string };
+  /** The text of the WhatsApp template as filled in; `sent` says whether this venue sends this kind on WhatsApp now. */
+  whatsapp: { text: string; sent: boolean };
+}
+
+/**
+ * The confirmation, reminder and cancellation a customer of this venue would receive, in a language, for a sample
+ * booking that is plainly not a real one (a sample name, the code SAMPLE, a private link standing in for the booking's),
+ * written by the same functions as the real messages. Nothing is written to the outbox and nothing is sent: this is
+ * how the words read, not a check that a message arrives (docs/features/venue-operations.md#previewing-what-customers-receive).
+ */
+export async function messagePreviews(venueId: number, locale: Locale): Promise<{ live: boolean; previews: MessagePreview[] } | null> {
+  const venue = await getVenue(venueId);
+  if (!venue) return null;
+  const t = translator(locale);
+  const row = (await getDb().prepare("SELECT id FROM courts WHERE venue_id = ? ORDER BY id LIMIT 1").get(venueId)) as { id: number } | undefined;
+  const court = row ? await getCourt(row.id) : null;
+  const courtName = court?.name ?? t("pv.msg.court");
+  // A week from today where the venue is, at eight in the evening.
+  const date = addDays(todayISO(venue.timeZone), 7);
+  const link = t("clsa.msg.privateLink");
+  const sample = {
+    id: 0,
+    code: "SAMPLE",
+    name: t("pv.msg.name"),
+    date,
+    startMin: 20 * 60,
+    endMin: 21 * 60,
+    startHour: 20,
+    endHour: 21,
+    courtId: court?.id ?? 0,
+    totalPrice: court?.peakRate ?? 0,
+    paymentStatus: "unpaid",
+    groupCode: null,
+    participantName: null,
+    coachId: null,
+    laneOnArrival: false,
+    checkedInAt: null,
+  } as unknown as Booking;
+  const confirmed = (await confirmedMessage({ bookings: [sample], locale, seriesCode: null, venue, courtName, names: null, link })).compose;
+  const reminder = await reminderMessage({ ...sample, laneOnArrival: false, participantName: null }, locale, venue, courtName, link);
+  const cancelled = cancelledMessage(sample, locale, venue, courtName, {});
+  const previews: MessagePreview[] = [];
+  for (const m of [confirmed, reminder, cancelled]) {
+    const kind = m.kind as MessagePreview["kind"];
+    const sent = (await whatsappFor(venue.id, kind)) && (kind !== "booking_reminder" || (await whatsappReminders(venue.id)));
+    previews.push({
+      kind,
+      email: { subject: m.subject ? t(m.subject, m.vars) : "", body: t(m.body, m.vars) },
+      whatsapp: { text: whatsappText(kind, locale, m.vars), sent },
+    });
+  }
+  return { live: hasBeenLive(venue), previews };
 }
 
 /**
@@ -367,22 +506,7 @@ export async function notifyBookingCancelled(
   // Only customers cancel through here (api/bookings/cancel, api/my/bookings/cancel): the venue hears, if it asked.
   await alertVenueChange("cancelled", [booking], venue, court.name);
 
-  const sent = await deliver(booking, {
-    bookingId: booking.id,
-    venueId: venue.id,
-    kind: "booking_cancelled",
-    locale,
-    subject: "msg.cancelledSubject",
-    body: "msg.cancelled",
-    dedupeKey: `cancelled:${booking.code}`,
-    vars: {
-      name: firstName(booking.name),
-      code: booking.code,
-      venue: venue.name,
-      ...slot(locale, customerCourtName(court.name, booking, locale), venue.name, booking),
-      money: cancelMoney(locale, outcome),
-    },
-  });
+  const sent = await deliver(booking, cancelledMessage(booking, locale, venue, court.name, outcome));
   await markCounterOwedTold(sent, [booking.id]);
   return sent;
 }
@@ -1209,22 +1333,21 @@ export async function notifyReminders(now = new Date()): Promise<number> {
     const booking = { phone: r.phone as string, email: r.email as string | null };
     const message = await deliver(
       booking,
-      {
-        bookingId: r.id as number,
-        venueId: venue.id,
-        kind: "booking_reminder",
-        locale,
-        subject: "msg.reminderSubject",
-        body: "msg.reminder",
-        dedupeKey: `reminder:${r.code as string}:${r.date as string}:${r.start_min as number}`,
-        vars: {
-          name: firstName(r.name as string),
+      await reminderMessage(
+        {
+          id: r.id as number,
           code: r.code as string,
-          // A lane given on arrival is not named before it is given (lib/lanes.ts): a reminder comes before check-in.
-          ...slot(locale, forWhom(locale, r.lane_on_arrival === true ? laneWords(locale) : court.name, (r.participant_name as string | null) ?? null), venue.name, { date: r.date as string, startHour: hoursOf(r.start_min as number), endHour: hoursOf(r.end_min as number) }),
-          link: linkIn(`${await venueBaseUrl(venue.id)}${bookingLinkPath(r.code as string, r.date as string)}`, locale),
+          name: r.name as string,
+          date: r.date as string,
+          startMin: r.start_min as number,
+          endMin: r.end_min as number,
+          laneOnArrival: r.lane_on_arrival === true,
+          participantName: (r.participant_name as string | null) ?? null,
         },
-      },
+        locale,
+        venue,
+        court.name
+      ),
       r.whatsapp_reminders === 1
     );
     if (message) written++;

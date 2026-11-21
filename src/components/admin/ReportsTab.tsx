@@ -2,12 +2,12 @@
 
 import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
-import type { CreditPosition } from "@/lib/reports";
+import type { CreditPosition, HeadlineFigures, SlotFullness } from "@/lib/reports";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountingPanel } from "./AccountingPanel";
 import { CoachPayoutsPanel } from "./CoachPayoutsPanel";
 import { CustomerReportPanel } from "./CustomerReportPanel";
-import { formatHour } from "@/lib/time";
+import { addDays, dayOfWeek, formatHour, todayISO } from "@/lib/time";
 import { PAID_VIA_LABELS } from "@/lib/types";
 import { sportLabel } from "@/lib/i18n";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
@@ -41,13 +41,47 @@ function daysAgo(back: number): string {
  * down to nothing, which reads as "this venue is dead" on the first screen
  * anybody opens.
  */
-const RANGES: [StaffPhrase, () => { from: string; to: string }][] = [
+const RANGES: [StaffPhrase, (today: string) => { from: string; to: string }][] = [
   ["rpt.range.last30", () => ({ from: daysAgo(29), to: todayLocal() })],
+  // Weeks start on Monday, counted from the venue's own today (its time zone).
+  ["mgr.rpt.thisWeek", (today) => thisWeek(today)],
+  ["mgr.rpt.lastWeek", (today) => lastWeek(today)],
   ["rpt.range.thisMonth", () => ({ from: monthStart(0), to: todayLocal() })],
   // The month the accountant asks for at the start of the next (X1-8): its first day to its last.
   ["p8b.rpt.lastMonth", () => lastMonth()],
   ["rpt.range.last3", () => ({ from: monthStart(2), to: todayLocal() })],
 ];
+
+/** The Monday of the week a date is in, as YYYY-MM-DD. */
+function mondayOf(date: string): string {
+  return addDays(date, -((dayOfWeek(date) + 6) % 7));
+}
+
+/** This week so far: its Monday to today. */
+export function thisWeek(today: string): { from: string; to: string } {
+  return { from: mondayOf(today), to: today };
+}
+
+/** Last week, Monday to Sunday. */
+export function lastWeek(today: string): { from: string; to: string } {
+  const monday = addDays(mondayOf(today), -7);
+  return { from: monday, to: addDays(monday, 6) };
+}
+
+/** Today where the venue is, from its own time zone. */
+function venueToday(venues: ManagedVenue[], venueId: number): string {
+  const zone = venues.find((v) => v.id === venueId)?.timeZone;
+  return zone ? todayISO(zone) : todayLocal();
+}
+
+/** A number's change, signed: "+RM 120 (+14%)", "−3", "+2.5 pts"; empty when nothing changed. */
+function changeText(now: number, was: number, show: (n: number) => string, withShare: boolean): string {
+  const diff = Math.round((now - was) * 1000) / 1000;
+  if (diff === 0) return "";
+  const sign = diff > 0 ? "+" : "\u2212";
+  const share = withShare && was > 0 ? ` (${sign}${Math.round((Math.abs(diff) / was) * 100)}%)` : "";
+  return `${sign}${show(Math.abs(diff))}${share}`;
+}
 
 /** Last calendar month as the venue's staff count it (from their today), first day to last, as YYYY-MM-DD. */
 export function lastMonth(today: string = todayLocal()): { from: string; to: string } {
@@ -79,9 +113,11 @@ function around(t: StaffT, phrase: StaffPhrase, name: string): [string, string] 
 export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
-  const [range, setRange] = useState(() => RANGES[0][1]());
+  const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venues[0]?.id ?? 1)));
   const [data, setData] = useState<{
     report: VenueReport;
+    /** The period before, of the same length (lib/reports.ts `headlineFigures`). */
+    previous?: HeadlineFigures | null;
     wallet: CreditPosition | null;
     venueCredit?: CreditPosition | null;
   } | null>(null);
@@ -131,6 +167,15 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
   const hourPeak = report ? Math.max(1, ...report.byHour.map((h) => h.hours)) : 1;
   const perHour = around(t, "rpt.perHour", "amount");
   const sharedFloors = around(t, "rpt.sharedFloors", "pct");
+  const previous = data?.previous ?? null;
+  // What changed since the period before of the same length, under each figure at the top.
+  const before = (now: number, was: number, show: (n: number) => string, withShare = true) =>
+    previous && report ? (
+      <div className="mt-1 text-xs text-slate-500" data-testid="vs-before">
+        {t.plural("mgr.rpt.vsBefore", report.days, { change: changeText(now, was, show, withShare) || t("mgr.rpt.noChange"), was: show(was) })}
+      </div>
+    ) : null;
+  const points = (n: number) => t("mgr.rpt.points", { n: (Math.round(n * 1000) / 10).toLocaleString(intlTag(t.locale)) });
 
   return (
     <div className="space-y-5">
@@ -165,7 +210,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
         {RANGES.map(([label, make]) => (
           <button
             key={label}
-            onClick={() => setRange(make())}
+            onClick={() => setRange(make(venueToday(venues, venueId)))}
             className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
           >
             {t(label)}
@@ -197,6 +242,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.ofBooked", { amount: ringgit(report.revenue.expected) })}
               </div>
+              {previous && before(report.revenue.collected, previous.collected, ringgit)}
               {report.revenue.tax && (
                 <div className="mt-0.5 text-xs text-slate-600">
                   {t("rpt.includingTax", { tax: report.revenue.tax.name, amount: ringgit(report.revenue.tax.amount) })}
@@ -246,6 +292,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.acrossBookings", { n: report.bookings.confirmed })}
               </div>
+              {previous && before(report.revenue.outstanding, previous.outstanding, ringgit)}
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -260,6 +307,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
                   sellable: report.utilisation.courts.sellableHours.toLocaleString(intlTag(t.locale)),
                 })}
               </div>
+              {previous && before(report.utilisation.courts.percent, previous.howFull.percent, points, false)}
               {report.utilisation.courts.sellableHours > 0 && (
                 <div className="mt-1 text-xs text-slate-500">
                   {perHour[0]}
@@ -287,6 +335,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.cancelledBreakdown", { cancelled: report.bookings.cancelled, noShows: report.bookings.noShows })}
               </div>
+              {previous && before(report.bookings.cancelled + report.bookings.noShows, previous.cancelledNoShows, (n) => n.toLocaleString(intlTag(t.locale)), false)}
             </div>
           </div>
 
@@ -469,6 +518,8 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
             </div>
           </div>
 
+          {report.byWeekdayHour?.length > 0 && <WeekGrid cells={report.byWeekdayHour} />}
+
           {/* Per court: a ratio against a limit, so a meter each. */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 className="text-sm font-semibold">{t("rpt.courtWork")}</h3>
@@ -569,6 +620,81 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
       <CoachPayoutsPanel venueId={venueId} from={range.from} to={range.to} />
       <AccountingPanel venueId={venueId} from={range.from} to={range.to} />
       <ActivityPanel venueId={venueId} from={range.from} to={range.to} />
+    </div>
+  );
+}
+
+/** A cell's shade by how full it was: one hue, light to dark, so the empty hours stand out as pale. */
+function shade(fraction: number): string {
+  if (fraction === 0) return "bg-white text-slate-500 ring-1 ring-inset ring-slate-200";
+  if (fraction < 0.25) return "bg-brand-50 text-brand-800";
+  if (fraction < 0.5) return "bg-brand-100 text-brand-900";
+  if (fraction < 0.75) return "bg-brand-300 text-brand-900";
+  return "bg-brand-600 text-white";
+}
+
+/**
+ * How full each hour of each weekday was (lib/reports.ts `fullnessByWeekdayHour`): court-hours booked against
+ * court-hours open, Monday first. Each cell carries its percentage as text, so nothing is read by colour alone.
+ */
+export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
+  const t = useStaffT();
+  const first = Math.min(...cells.map((c) => c.hour));
+  const last = Math.max(...cells.map((c) => c.hour));
+  const hours = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const byKey = new Map(cells.map((c) => [`${c.weekday}:${c.hour}`, c]));
+  // 1 January 2024 was a Monday: the weekdays' short names in the staff language.
+  const days = Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(intlTag(t.locale), { weekday: "short", timeZone: "UTC" })
+  );
+  const round = (n: number) => (Math.round(n * 10) / 10).toLocaleString(intlTag(t.locale));
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h3 className="text-sm font-semibold">{t("mgr.rpt.weekGrid")}</h3>
+      <p className="mt-0.5 text-xs text-slate-500">{t("mgr.rpt.weekGridIntro")}</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="border-separate border-spacing-0.5 text-[11px]" aria-label={t("mgr.rpt.weekGrid")}>
+          <thead>
+            <tr>
+              <th />
+              {hours.map((h) => (
+                <th key={h} scope="col" className="px-0.5 font-medium text-slate-500">
+                  {formatHour(h % 24, t.locale)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day, weekday) => (
+              <tr key={weekday}>
+                <th scope="row" className="pr-1 text-left font-medium text-slate-600">
+                  {day}
+                </th>
+                {hours.map((h) => {
+                  const c = byKey.get(`${weekday}:${h}`);
+                  const hour = formatHour(h % 24, t.locale);
+                  if (!c || c.openHours === 0)
+                    return (
+                      <td key={h} title={t("mgr.rpt.slotClosed", { day, hour })} className="min-w-[2.25rem] rounded bg-slate-50 py-1 text-center text-slate-300">
+                        –
+                      </td>
+                    );
+                  const fraction = Math.min(1, c.bookedHours / c.openHours);
+                  return (
+                    <td
+                      key={h}
+                      title={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}
+                      className={`min-w-[2.25rem] rounded py-1 text-center font-semibold tabular-nums ${shade(fraction)}`}
+                    >
+                      {Math.round(fraction * 100)}%
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
