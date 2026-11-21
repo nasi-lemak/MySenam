@@ -109,7 +109,10 @@ The page opens on an activity and a day given in its address (`?sport=`,
 `?date=` within the fourteen days), which is how search links to it. Enrolled,
 the confirmation says the class, its date, time and venue, and offers a
 calendar entry (a file, or Google Calendar) and the booking's own My Booking
-link; for a whole term, those cover the session chosen.
+link; for a whole term, those cover the session chosen. *Share on WhatsApp*
+sends a friend the class, its date, time and venue and the classes page on
+that day (`/classes?sport=…&date=…`), never whom the place is for nor the
+booking's code (`tests/components/booking-dialogs.test.tsx`).
 
 ### Terms
 

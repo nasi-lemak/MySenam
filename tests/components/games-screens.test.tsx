@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import GamesPage from "../../src/app/games/page";
 import GroupsPage from "../../src/app/games/groups/page";
@@ -320,6 +320,18 @@ describe("one group", () => {
     await settle();
     await settle();
   };
+
+  it("lets anybody share a public group on WhatsApp, for others to ask to join; never a private or closed one", async () => {
+    await open(group(), false);
+    const text = new URL(screen.getByTestId("group-share").getAttribute("href")!).searchParams.get("text")!;
+    expect(text).toBe(`Tuesday Smashers: Badminton, Subang. Ask to join: ${window.location.origin}/games/groups/7`);
+    cleanup();
+    await open(group({ privacy: "private", mine: { memberId: 30, role: "member", status: "member" } }));
+    expect(screen.queryByTestId("group-share")).toBeNull();
+    cleanup();
+    await open(group({ status: "closed" }));
+    expect(screen.queryByTestId("group-share")).toBeNull();
+  });
 
   it("asks a visitor to sign in, coming back to the group", async () => {
     await open(group(), false);

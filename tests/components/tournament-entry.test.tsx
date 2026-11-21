@@ -90,6 +90,29 @@ describe("a division's public page", () => {
   });
 });
 
+describe("sharing a tournament on WhatsApp", () => {
+  const shown = async (over: Record<string, unknown>) => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ tournament: { ...division, ...over }, mine: null, signedIn: false }) })));
+    const view = render(<TournamentPage />);
+    await act(async () => {});
+    const a = screen.queryByTestId("tournament-share");
+    const text = a ? new URL(a.getAttribute("href")!).searchParams.get("text") : null;
+    view.unmount();
+    return text;
+  };
+
+  it("offers the page to enter at while entries are open, the live board once drawn, and nothing once over", async () => {
+    const open = (await shown({}))!;
+    expect(open).toContain(`${division.name} at ${division.venueName}, `);
+    expect(open).toContain(`Entries are open: ${window.location.origin}/tournaments/${division.id}`);
+    expect(await shown({ status: "drawn", format: "knockout" })).toBe(
+      `${division.name} at ${division.venueName} is on. Follow it live: ${window.location.origin}/tournaments/${division.id}/live`
+    );
+    expect(await shown({ status: "cancelled" })).toBeNull();
+    expect(await shown({ status: "finished" })).toBeNull();
+  });
+});
+
 describe("players entering their own results", () => {
   const drawn = {
     ...division,

@@ -902,7 +902,7 @@ function RollCallSummary({ t, g, canShare }: { t: T; g: OpenGame; canShare: bool
 }
 
 /** What a roll call says on WhatsApp, in the host's language: the game, and where to answer (and to join a public group). */
-export function rollCallMessage(t: T, g: OpenGame): string {
+function rollCallMessage(t: T, g: OpenGame): string {
   const rc = g.rollCall!;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const when = `${shortDate(g.date, t.locale, true)}, ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;

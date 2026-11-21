@@ -489,7 +489,10 @@ there is room, of a declared adult the organiser has come across or who opted
 in to being invited; anybody else's link is refused like one that cannot be
 used, and a player under 18 asks to join themselves. A public group is
 listed; a private one is seen only by its members, not by somebody invited
-by email until they accept. Members see each other's
+by email until they accept. A public, open group's page offers anybody *Share
+on WhatsApp*: its name, sport and area and its page, where others ask to join
+(and the organiser still decides); a private group has no such button
+(`tests/components/games-screens.test.tsx`). Members see each other's
 first names only. A group holds 2 to 60 people, an organiser runs at most
 five, and a closed group no longer counts for invitations.
 

@@ -268,6 +268,12 @@ describe("enrolling in a class", () => {
     expect(within(held).getByTestId("hold-notice").textContent).toMatch(/Pay online by .*11:04/);
     expect(screen.queryByText("You're enrolled")).toBeNull();
     expect(within(held).getByText("MS-HELD01")).toBeTruthy();
+    // For a friend to come too: the class, when and where, and the classes page on its day; never whom the place is for.
+    const text = new URL(within(held).getByTestId("class-share").getAttribute("href")!).searchParams.get("text")!;
+    expect(text).toMatch(/^Morning Spin: .*Dialog Hall\. Join me: /);
+    expect(text).toContain(`${window.location.origin}/classes?sport=gym&date=${DAY}`);
+    expect(text).not.toContain("Siti");
+    expect(text).not.toContain("MS-HELD01");
   });
 });
 

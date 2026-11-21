@@ -20,6 +20,18 @@ import { SwissStandings } from "@/components/SwissStandings";
 import { SwissPerformanceStandings } from "@/components/SwissPerformanceStandings";
 import { resultSentence, scoreExample } from "@/lib/result-text";
 import { MessagesLink } from "@/components/MessagesLink";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
+
+/**
+ * A tournament as a WhatsApp message: its name, venue and dates, and the page to enter at while entries are open, or the
+ * live board once the draw is made. Only what the public page already shows.
+ */
+function tournamentMessage(t: T, x: TournamentDetail): string {
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const when = t("tour.when", { from: x.startsOn, to: x.endsOn, start: formatMinute(x.startMin, t.locale), end: formatMinute(x.endMin, t.locale) });
+  if (x.status === "drawn" && x.format !== "performance") return t("tour.shareLive", { name: x.name, venue: x.venueName, link: `${origin}/tournaments/${x.id}/live` });
+  return t(x.status === "open" ? "tour.shareOpen" : "tour.share", { name: x.name, venue: x.venueName, when, link: `${origin}/tournaments/${x.id}` });
+}
 
 /**
  * One tournament, for anybody: what it is, who has entered, and once the
@@ -152,6 +164,11 @@ export default function TournamentPage() {
             <Link href={`/tournaments/${x.id}/live`} className="text-sm font-medium text-brand-700 underline">
               {t("dy1.live.link")}
             </Link>
+          </p>
+        )}
+        {x.status !== "cancelled" && x.status !== "finished" && (
+          <p className="mt-2">
+            <WhatsAppShare testId="tournament-share" label={t("share.whatsapp")} text={tournamentMessage(t, x)} />
           </p>
         )}
       </div>

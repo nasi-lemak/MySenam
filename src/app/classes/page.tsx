@@ -16,6 +16,7 @@ import Dialog from "@/components/Dialog";
 import WaitlistLeaveLink from "@/components/WaitlistLeaveLink";
 import { addDays, formatHour, isValidDateString, todayISO } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { downloadIcs, googleCalendarUrl, type BookingShareInfo } from "@/lib/booking-links";
 import Link from "next/link";
 import { ClassSession, Sport } from "@/lib/types";
@@ -466,6 +467,21 @@ function EnrolModal({
               </p>
             )}
             <ClassCalendar t={t} session={session} code={code} timeZone={mine?.timeZone} total={total} />
+            {/* For a friend to come too: the class and where to find it, never who the place is for. */}
+            <p className="mt-3">
+              <WhatsAppShare
+                testId="class-share"
+                label={t("share.whatsapp")}
+                text={t("classes.shareText", {
+                  name: session.name,
+                  date: dateLabel(t, session.date),
+                  from: formatMinute(session.startMin, t.locale),
+                  to: formatMinute(session.endMin, t.locale),
+                  venue: session.venueName,
+                  link: `${window.location.origin}/classes?sport=${encodeURIComponent(session.sport)}&date=${session.date}`,
+                })}
+              />
+            </p>
             <Link
               href={mine?.link ? `/my-booking?code=${encodeURIComponent(mine.code)}&t=${encodeURIComponent(mine.link)}` : "/my-booking"}
               className="mt-3 block text-sm font-medium text-brand-700 underline"

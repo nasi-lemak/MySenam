@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -62,6 +63,21 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
           {group.area && ` · ${group.area}`} · {t("groups.members", { n: group.members })} · {t("groups.organiser")}: {group.organiserName}
         </p>
         {group.description && <p className="mt-2 text-sm">{group.description}</p>}
+        {group.privacy === "public" && group.status === "active" && (
+          // A public group is listed for anybody to ask to join; a private one is joined only by its organiser's invitation.
+          <p className="mt-2">
+            <WhatsAppShare
+              testId="group-share"
+              label={t("share.whatsapp")}
+              text={t("groups.shareText", {
+                name: group.name,
+                sport: sportLabel(t, group.sport),
+                area: group.area ? `, ${group.area}` : "",
+                link: `${window.location.origin}/games/groups/${group.id}`,
+              })}
+            />
+          </p>
+        )}
       </div>
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
