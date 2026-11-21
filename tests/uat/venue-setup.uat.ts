@@ -73,6 +73,8 @@ describe.skipIf(!marketplace)("a venue's set-up, from sign-up to its first booki
       await checklist.getByText("3 steps to go").waitFor();
       await checklist.getByRole("button", { name: "Courts & rates" }).click();
       const add = page.locator("section").filter({ hasText: "Add courts, lanes, bays or a facility" });
+      // Once the activities have loaded, the select is still named "Activity" alone.
+      await add.locator('option[value="badminton"]').waitFor({ state: "attached" });
       await add.getByLabel("Activity", { exact: true }).selectOption("badminton");
       await add.getByLabel("How many").fill("1");
       await add.getByLabel("Name (optional)").fill("Court A");

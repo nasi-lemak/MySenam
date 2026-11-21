@@ -34,7 +34,10 @@ describe("adding resources from a template", () => {
     const added = vi.fn();
     render(<AddResourcesForm venueId={3} onAdded={added} />);
     await act(async () => {});
-    fireEvent.change(screen.getByRole("combobox", { name: /Activity/ }), { target: { value: "swimming" } });
+    // Named by its label alone, not also by the activity chosen (a label wrapping a select names it by both in a browser).
+    const activity = screen.getByRole("combobox", { name: "Activity" });
+    expect(activity.closest("label")).toBeNull();
+    fireEvent.change(activity, { target: { value: "swimming" } });
     // Swimming's template: lanes with places, priced per swimmer, indoor or outdoor left to say.
     expect((screen.getByRole("combobox", { name: /Each is a/ }) as HTMLSelectElement).value).toBe("lane");
     expect((screen.getByRole("spinbutton", { name: /Places/ }) as HTMLInputElement).value).toBe("4");

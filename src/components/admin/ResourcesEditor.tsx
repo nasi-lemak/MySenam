@@ -74,10 +74,12 @@ function ActivityPicker({
   label?: string;
 }) {
   const t = useStaffT();
+  const id = useId();
+  // The label points at the select rather than wrapping it, so the select is named by the label alone, not also by the activity chosen.
   return (
-    <label className="flex flex-col text-xs font-medium text-slate-500">
-      {label ?? t("res.activity")}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`mt-1 ${input}`}>
+    <div className="flex flex-col text-xs font-medium text-slate-500">
+      <label htmlFor={id}>{label ?? t("res.activity")}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`mt-1 ${input}`}>
         {ACTIVITY_CATEGORIES.map((cat) => {
           const here = activities.filter((a) => a.category === cat);
           if (here.length === 0) return null;
@@ -93,7 +95,7 @@ function ActivityPicker({
           );
         })}
       </select>
-    </label>
+    </div>
   );
 }
 
