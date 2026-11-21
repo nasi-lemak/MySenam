@@ -81,6 +81,8 @@ describe("naming people per court on a booking of several courts", () => {
     await open();
     await tick(/Aisha \(booked by you\)/);
     await tick(/Ben \(booked by you\)/);
+    // The parent plays too: an account that books for others starts unticked itself.
+    await tick(/^Me$/);
     // One court only: nothing to assign.
     expect(screen.queryByTestId("people-per-court")).toBeNull();
     await tick(/^Court 2$/);
@@ -112,7 +114,6 @@ describe("naming people per court on a booking of several courts", () => {
   it("a court dropped from the booking sends its people back to the first court", async () => {
     await open();
     await tick(/Aisha \(booked by you\)/);
-    await tick(/^Me$/);
     await tick(/^Court 2$/);
     await choose("Aisha", 2);
     expect(lines()).toEqual(["Court 1: nobody named, so it is booked for the party as a number of places", "Court 2: Aisha"]);

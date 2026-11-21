@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useManagedPeople, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
+import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -63,8 +63,7 @@ export default function CoachBooking({
   const [series, setSeries] = useState<{ count: number; skipped: { date: string; reason: string }[] } | null>(null);
   // A lesson for somebody the adult manages: the coach teaches them, the adult is told and pays (lib/participant-bookings.ts).
   const people = useManagedPeople(signedIn);
-  const [forIds, setForIds] = useState<number[]>([]);
-  const [meToo, setMeToo] = useState(true);
+  const { forIds, meToo, choose: chooseWho } = useStartingWho(people);
   // Paying from the account's stored credit, as the court booking form does (lib/store.ts payBookingFromWallet):
   // what it holds here, whether to use it, and why it could not be, once booked.
   const [balance, setBalance] = useState<number | null>(null);
@@ -278,10 +277,7 @@ export default function CoachBooking({
             people={people}
             ids={forIds}
             meToo={meToo}
-            onChange={(ids, me) => {
-              setForIds(ids);
-              setMeToo(me);
-            }}
+            onChange={chooseWho}
           />
           {balance !== null && balance > 0 && (
             <label className="flex items-center gap-2 text-xs text-slate-600">

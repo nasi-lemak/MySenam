@@ -44,5 +44,6 @@
 
 - Somebody in the WhatsApp group who is not a member of the group here cannot answer from the posted address until they
   are one: a public group's message says where to ask; a private group's organiser invites them by email.
-- The invitation email is the ordinary one ("… invited you to a game"); it does not name the group.
+- The invitation email is the ordinary one ("… invited you to a game"), saying whose roll call it is and that it stands
+  until the game starts, not the 48 hours an ordinary invitation lasts.
 - Six days suits a weekly game; a fortnightly booking is not a weekly game, so the question does not arise yet.

@@ -30,12 +30,14 @@ const CLASS = { id: 77, venueId: 1, venueName: "Arena", venueArea: "Cheras", cou
 
 let user: unknown;
 let atCounter: boolean;
+let people: { id: number; displayName: string }[] = [];
 let posts: { url: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
   window.localStorage.clear();
   user = null;
   atCounter = false;
+  people = [];
   posts = [];
   vi.stubGlobal(
     "fetch",
@@ -50,7 +52,7 @@ beforeEach(() => {
       if (u.includes("/api/availability")) return answer(200, { availability: [row], closure: null, memberRates: false, atCounter });
       if (u.includes("/api/quote")) return answer(200, { total: 15, court: 15, fees: 0, billedMinutes: 60, allowed: true, others: [] });
       if (u.includes("/api/auth/me")) return answer(200, { user });
-      if (u.includes("/api/my/")) return answer(200, { people: [], accounts: [], passes: [], balance: 0 });
+      if (u.includes("/api/my/")) return answer(200, { people, accounts: [], passes: [], balance: 0 });
       if (u.includes("/api/classes")) return answer(200, { classes: [CLASS] });
       if (u.startsWith("/api/coaching/slots"))
         return answer(200, { starts: [{ minute: 600, maxLength: 120 }], policy: { lengths: [60], minLength: 60, maxLength: 120, step: 30, defaultLength: 60 } });
@@ -123,6 +125,10 @@ describe("the booking form, signed out", () => {
     const form = await openForm();
     expect(within(form).queryByTestId("booking-as")).toBeNull();
     expect([value(form, "Name"), value(form, "Phone")]).toEqual(["", ""]);
+    // A phone's number pad and its own autofill for the customer's details.
+    const phone = within(form).getByLabelText("Phone") as HTMLInputElement;
+    expect([phone.type, phone.inputMode, phone.autocomplete]).toEqual(["tel", "tel", "tel"]);
+    expect((within(form).getByLabelText("Name") as HTMLInputElement).autocomplete).toBe("name");
   });
 
   it("shows the fields for a guest this device remembers, filled in as before", async () => {
@@ -131,6 +137,22 @@ describe("the booking form, signed out", () => {
     expect(within(form).queryByTestId("booking-as")).toBeNull();
     expect([value(form, "Name"), value(form, "Phone")]).toEqual(["Mei Ling", "0198765432"]);
     expect(within(form).getByText("Not Mei Ling? Clear")).toBeTruthy();
+  });
+
+  it("at the counter offers nobody's details from the device, keeps none, and forgets what an earlier booking left", async () => {
+    rememberGuest({ name: "Mei Ling", phone: "0198765432", email: "mei@example.my" });
+    atCounter = true;
+    const form = await openForm();
+    expect([value(form, "Name"), value(form, "Phone"), value(form, "Email (for your code + calendar)")]).toEqual(["", "", ""]);
+    expect(window.localStorage.getItem("mysenam.guest")).toBeNull();
+    // Nor does the browser offer the staff member's own details: a number pad, and no autofill.
+    const phone = within(form).getByLabelText("Phone") as HTMLInputElement;
+    expect([phone.type, phone.inputMode, phone.autocomplete]).toEqual(["tel", "tel", "off"]);
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Walk In" } });
+    fireEvent.change(within(form).getByLabelText("Phone"), { target: { value: "0123334444" } });
+    await book(form);
+    expect(posts[0].body).toMatchObject({ name: "Walk In", phone: "0123334444" });
+    expect(window.localStorage.getItem("mysenam.guest")).toBeNull();
   });
 });
 
@@ -199,6 +221,19 @@ describe("enrolling in a class", () => {
     await settle(0);
     return screen.getByRole("dialog", { name: "Morning Spin" });
   };
+
+  it("for a parent: starts with nobody ticked, and prices every place the enrolment takes", async () => {
+    user = ME;
+    people = [{ id: 11, displayName: "Aina" }, { id: 12, displayName: "Badrul" }];
+    const dialog = await enrol();
+    expect((within(dialog).getByLabelText("Me") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(within(dialog).getByLabelText("Aina (booked by you)"));
+    fireEvent.click(within(dialog).getByLabelText("Badrul (booked by you)"));
+    expect(within(dialog).getByTestId("class-places-total").textContent).toBe(`2 places × RM${CLASS.price.toFixed(2)} = RM${(CLASS.price * 2).toFixed(2)}`);
+    expect(within(dialog).getByRole("button", { name: `Enrol · RM${CLASS.price * 2}` })).toBeTruthy();
+    fireEvent.click(within(dialog).getByLabelText("Me"));
+    expect(within(dialog).getByTestId("class-places-total").textContent).toContain("3 places");
+  });
 
   it("enrols as the account, the focus on Change", async () => {
     user = ME;

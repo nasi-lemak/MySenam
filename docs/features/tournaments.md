@@ -136,7 +136,9 @@ what the public page shows (`tests/components/tournament-entry.test.tsx`).
     the first day, or the event is a team event for under-18s, the entry
     needs a parent or guardian's name and a tick that they agree. Both are
     recorded as the entrant declared them: the app does not verify them, and
-    the organiser's screen says so. The threshold (`GUARDIAN_AGE`, 18) is an
+    the organiser's screen says so. Each entry made clears the form, so a
+    second child is entered from empty fields, never with the first one's date
+    of birth, partner or agreement (`tests/components/tournament-entry.test.tsx`). The threshold (`GUARDIAN_AGE`, 18) is an
     operator policy, not a legal determination. Whether a venue needs a signed
     form as well is for the operator and organiser to settle. No identity
     document is asked for or stored. The guardian's name is in the

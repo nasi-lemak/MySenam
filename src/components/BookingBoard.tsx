@@ -16,7 +16,7 @@ import { gameHold, gamesUpTo, lengthsUpTo, startLengths, startTakes } from "@/li
 import PassAllocation, { passCodesOf } from "@/components/PassAllocation";
 import WaiverTick from "@/components/WaiverTick";
 import { explainGuard } from "@/components/ManagedPeople";
-import { NeedsLabel, PeoplePerCourt, takingParam, useManagedPeople, useTaking, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
+import { NeedsLabel, PeoplePerCourt, takingParam, useManagedPeople, useStartingWho, useTaking, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import { customerAnywhere, groupRequest, namedOn, splitByCourt, type CourtOf } from "@/lib/people-per-court";
 import type { EligibilityLine } from "@/lib/eligibility";
 import { ParticipantPicker, type PickedParticipant } from "@/components/admin/ParticipantPicker";
@@ -24,7 +24,7 @@ import { useT } from "@/components/Language";
 import { errorText, translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
 import type { Phrase, T } from "@/lib/i18n";
-import { downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
+import { directionsUrl, downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
 import { choiceSearch } from "@/lib/booking-address";
 import CheckInQr from "@/components/CheckInQr";
 import PayOnline from "@/components/PayOnline";
@@ -34,6 +34,7 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
 import { SplitCost } from "@/components/SplitCost";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
+import { rememberBooking } from "@/lib/device-bookings";
 import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import Dialog from "@/components/Dialog";
@@ -110,7 +111,7 @@ interface Confirmation {
   skipped: { date: string; reason: string }[];
   seriesCode: string | null;
   court: Court;
-  venue: { name: string; area: string; timeZone?: string };
+  venue: { name: string; area: string; timeZone?: string; address?: string | null; lat?: number | null; lng?: number | null };
   /** Paying from credit or a pass failed: the booking stands unpaid, and why (its code, to say it in the reader's language). */
   walletError?: string | null;
   walletErrorCode?: string | null;
@@ -315,6 +316,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       setMemberRates(data.memberRates === true);
       setMayOverride(data.mayOverride === true);
       setAtCounter(data.atCounter === true);
+      // A counter device may still hold a customer's details from before the counter stopped keeping them: gone.
+      if (data.atCounter === true) forgetGuest();
       setGuestsOfMembers(data.guestsOfMembers === true);
       if (typeof data.timeZone === "string") setZone(data.timeZone);
       if (Number.isInteger(data.seriesWeeks)) setMaxWeeks(data.seriesWeeks);
@@ -870,6 +873,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           minute={waitlistSlot.minute}
           length={waitlistSlot.length}
           onClose={() => setWaitlistSlot(null)}
+          atCounter={atCounter}
         />
       )}
 
@@ -985,8 +989,7 @@ function BookingForm({
   // People the signed-in adult manages, booked for by them (lib/participant-bookings.ts; ADR 0023):
   // each ticked takes a place, and the adult one too where they take part.
   const [people, setPeople] = useState<{ id: number; displayName: string }[]>([]);
-  const [forIds, setForIds] = useState<number[]>([]);
-  const [meToo, setMeToo] = useState(true);
+  const { forIds, meToo, choose: chooseWho } = useStartingWho(people);
   // At the counter: children the venue knows with a guardian on this number, chosen by staff.
   const [counterPeople, setCounterPeople] = useState<PickedParticipant[]>([]);
   const [holderToo, setHolderToo] = useState(false);
@@ -1113,7 +1116,8 @@ function BookingForm({
         if (!data.user) {
           setSignedOut(true);
           setKnown(false);
-          const guest = rememberedGuest();
+          // At the counter the device is the venue's: one customer's details are never offered to the next.
+          const guest = atCounter ? null : rememberedGuest();
           if (guest) {
             setName((v) => v || guest.name);
             setPhone((v) => v || guest.phone);
@@ -1157,7 +1161,7 @@ function BookingForm({
       })
       // Not known after all: the fields, as for a guest.
       .catch(() => setKnown((k) => k ?? false));
-  }, [court.venueId, court.sport]);
+  }, [court.venueId, court.sport, atCounter]);
 
   // A place for each person named, at least (a place is never shared by two people).
   useEffect(() => {
@@ -1285,7 +1289,12 @@ function BookingForm({
       // The price is not the one shown: nothing was booked or charged. The customer reads the new one, and pressing Book again accepts it.
       if (!res.ok && data?.code === "PRICE_CHANGED" && typeof data?.vars?.cents === "number") setAcceptedTotal(data.vars.cents);
       if (!res.ok) throw new Error(translateError(t, data) || t("form.failed"));
-      if (!signedIn) rememberGuest({ name, phone, email });
+      if (!signedIn && !atCounter) {
+        rememberGuest({ name, phone, email });
+        // Listed on My Booking on this device, by its own link, with nothing typed again (lib/device-bookings.ts).
+        if (typeof data.link === "string" && data.booking?.date)
+          rememberBooking({ code: data.booking.code, date: data.booking.date, link: data.link, venue: data.venue?.name });
+      }
       onBooked({ ...data, signedIn });
     } catch (err) {
       onError(err instanceof Error ? err.message : t("form.failed"));
@@ -1379,6 +1388,7 @@ function BookingForm({
             <input
               required
               minLength={2}
+              autoComplete={atCounter ? "off" : "name"}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("auth.namePlaceholder")}
@@ -1389,6 +1399,9 @@ function BookingForm({
             {t("form.phone")}
             <input
               required
+              type="tel"
+              inputMode="tel"
+              autoComplete={atCounter ? "off" : "tel"}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder={t("auth.phonePlaceholder")}
@@ -1399,6 +1412,7 @@ function BookingForm({
             {t("form.emailOptional")}
             <input
               type="email"
+              autoComplete={atCounter ? "off" : "email"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t("auth.emailPlaceholder")}
@@ -1649,10 +1663,7 @@ function BookingForm({
           people={people}
           ids={forIds}
           meToo={meToo}
-          onChange={(ids, me) => {
-            setForIds(ids);
-            setMeToo(me);
-          }}
+          onChange={chooseWho}
         />
       )}
       {atCounter && (
@@ -2015,9 +2026,12 @@ function ConfirmationModal({
     endHour: booking.endHour,
     courtName: court.name,
     venueName: venue.name,
+    ...(venue.address ? { venueAddress: venue.address } : {}),
     timeZone: venue.timeZone,
     totalPrice: isSeries || isGroup ? seriesTotal : booking.totalPrice,
   };
+  // Directions to the venue, by its pin or address, as the other pages a booking is confirmed on offer them.
+  const directions = directionsUrl({ lat: venue.lat ?? null, lng: venue.lng ?? null, address: venue.address ?? null });
   // A weekly booking's calendar file has every session in it, each with its own code and price.
   const calendar: BookingShareInfo[] = isSeries
     ? bookings.map((b) => ({ ...shareInfo, code: b.code, date: b.date, startHour: b.startHour, endHour: b.endHour, totalPrice: b.totalPrice }))
@@ -2183,7 +2197,7 @@ function ConfirmationModal({
         )}
         <ChatLink t={t} number={confirmation.chatNumber} code={seriesCode ?? booking.code} />
         {!isSeries && booking.checkInToken && <CheckInQr token={booking.checkInToken} />}
-        <div className="mt-5 grid grid-cols-3 gap-2 text-xs font-medium">
+        <div className={`mt-5 grid gap-2 text-xs font-medium ${directions ? "grid-cols-2" : "grid-cols-3"}`} data-testid="booking-done-share">
           <a
             href={whatsappShareUrl(shareInfo, t)}
             target="_blank"
@@ -2207,6 +2221,16 @@ function ConfirmationModal({
           >
             ⬇️ {t("done.icsFile")}
           </button>
+          {directions && (
+            <a
+              href={directions}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
+            >
+              🧭 {t("venue.directions")}
+            </a>
+          )}
         </div>
         {/* The booking itself, on My Booking by its own signed link: to change, cancel or pay it later. */}
         {confirmation.link && (
@@ -2245,6 +2269,7 @@ function SlotWaitlistModal({
   minute,
   length,
   onClose,
+  atCounter = false,
 }: {
   t: T;
   court: Court;
@@ -2253,6 +2278,8 @@ function SlotWaitlistModal({
   minute: number;
   length: number;
   onClose: () => void;
+  /** The venue's staff at the counter: nobody's details are offered from this device. */
+  atCounter?: boolean;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -2265,8 +2292,7 @@ function SlotWaitlistModal({
   // Who the place is for: the entry keeps them, and an offer is booked for them (lib/participant-bookings.ts).
   const [signedIn, setSignedIn] = useState(false);
   const people = useManagedPeople(signedIn);
-  const [forIds, setForIds] = useState<number[]>([]);
-  const [meToo, setMeToo] = useState(true);
+  const { forIds, meToo, choose: chooseWho } = useStartingWho(people);
   // Whether the account gives a name and a phone, to join as (components/BookingAs.tsx); null while asked.
   const [known, setKnown] = useState<boolean | null>(null);
 
@@ -2276,7 +2302,7 @@ function SlotWaitlistModal({
       .then((data) => {
         if (!data.user) {
           setKnown(false);
-          const guest = rememberedGuest();
+          const guest = atCounter ? null : rememberedGuest();
           if (guest) {
             setName((v) => v || guest.name);
             setPhone((v) => v || guest.phone);
@@ -2291,7 +2317,7 @@ function SlotWaitlistModal({
         setKnown(accountGives(data.user));
       })
       .catch(() => setKnown(false));
-  }, []);
+  }, [atCounter]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -2377,15 +2403,15 @@ function SlotWaitlistModal({
               <BookingAs t={t} known={known} name={name} phone={phone} email={email} className="space-y-3">
                 <label className="block text-sm font-medium text-slate-700">
                   {t("form.name")}
-                  <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
+                  <input required minLength={2} autoComplete={atCounter ? "off" : "name"} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
                 </label>
                 <label className="block text-sm font-medium text-slate-700">
                   {t("form.phone")}
-                  <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
+                  <input required type="tel" inputMode="tel" autoComplete={atCounter ? "off" : "tel"} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
                 </label>
                 <label className="block text-sm font-medium text-slate-700">
                   {t("form.emailOptional")}
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+                  <input type="email" autoComplete={atCounter ? "off" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
                 </label>
               </BookingAs>
               <WhoTakesPart
@@ -2393,10 +2419,7 @@ function SlotWaitlistModal({
                 people={people}
                 ids={forIds}
                 meToo={meToo}
-                onChange={(ids, me) => {
-                  setForIds(ids);
-                  setMeToo(me);
-                }}
+                onChange={chooseWho}
               />
               {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
               <div className="flex gap-2 pt-1">

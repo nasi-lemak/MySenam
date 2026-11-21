@@ -237,6 +237,20 @@ describe("the confirmation", () => {
     expect(within(dialog).getByRole("link", { name: /Find players or invite your group/ }).getAttribute("href")).toBe("/games?booking=MS-AAAAA1");
   });
 
+  it("shares where to go: the venue's address in the WhatsApp message and the calendar, and directions to it", async () => {
+    bookingAnswer = {
+      status: 201,
+      body: { ...(bookingAnswer.body as object), venue: { name: "Friction Hall", area: "Cheras", address: "1 Jalan Friction, Cheras", lat: 3.1, lng: 101.7 } },
+    };
+    const form = await openForm(0);
+    await fillAndBook(form);
+    const share = within(screen.getByTestId("booking-done-share"));
+    const text = new URL(share.getByRole("link", { name: /Share/ }).getAttribute("href")!).searchParams.get("text")!;
+    expect(text).toContain("📍 1 Jalan Friction, Cheras");
+    expect(new URL(share.getByRole("link", { name: /Google Calendar/ }).getAttribute("href")!).searchParams.get("location")).toBe("1 Jalan Friction, Cheras");
+    expect(share.getByRole("link", { name: /Directions/ }).getAttribute("href")).toBe("https://www.google.com/maps/dir/?api=1&destination=3.1,101.7");
+  });
+
   it("signed out, does not: a guest's booking is not on an account to open as a game", async () => {
     const form = await openForm(0);
     await fillAndBook(form);

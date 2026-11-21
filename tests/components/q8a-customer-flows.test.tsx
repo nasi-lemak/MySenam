@@ -222,6 +222,33 @@ describe("My Booking, signed in", () => {
     expect(screen.getByRole("button", { name: "Find my booking" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/my-booking");
   });
+
+  it("signed out, lists the bookings this phone made or opened by their own links, and fills in its number", async () => {
+    window.localStorage.clear();
+    at("/my-booking");
+    const soonDay = addDays(todayISO(), 2);
+    window.localStorage.setItem(
+      "mysenam.bookings",
+      JSON.stringify([
+        { code: "MS-OLD001", date: addDays(todayISO(), -2), link: "/my-booking?code=MS-OLD001&t=old" },
+        { code: "MS-SOON02", date: soonDay, link: "/my-booking?code=MS-SOON02&t=x.y", venue: "SmashPoint" },
+      ])
+    );
+    window.localStorage.setItem("mysenam.guest", JSON.stringify({ name: "Bala", phone: "0123000111", email: "" }));
+    route = (u) => (u.startsWith("/api/my/bookings") ? json({ error: "Please sign in." }, false, 401) : u.startsWith("/api/bookings?") ? json(found) : undefined);
+    await show(<MyBookingPage />);
+    const list = screen.getByTestId("device-bookings");
+    expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/my-booking?code=MS-SOON02&t=x.y"]);
+    expect(within(list).getByText("MS-SOON02")).toBeTruthy();
+    expect((screen.getByLabelText(/Phone/) as HTMLInputElement).value).toBe("0123000111");
+    // A code typed loosely still finds it; found, it is remembered by its own link.
+    fireEvent.change(screen.getByPlaceholderText("MS-XXXXXX"), { target: { value: "soon01" } });
+    await act(async () => void fireEvent.submit(screen.getByRole("button", { name: "Find my booking" }).closest("form")!));
+    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=SOON01&phone=0123000111");
+    const kept = JSON.parse(window.localStorage.getItem("mysenam.bookings")!) as { code: string; link: string }[];
+    expect(kept[0]).toMatchObject({ code: "MS-SOON01", link: "/my-booking?code=MS-SOON01&t=abc.def" });
+    window.localStorage.clear();
+  });
 });
 
 describe("a waiting-list offer (X2-2)", () => {

@@ -22,6 +22,8 @@ import { resultSentence, scoreExample } from "@/lib/result-text";
 import { MessagesLink } from "@/components/MessagesLink";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
 
+const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
+
 /**
  * A tournament as a WhatsApp message: its name, venue and dates, and the page to enter at while entries are open, or the
  * live board once the draw is made. Only what the public page already shows.
@@ -54,7 +56,7 @@ export default function TournamentPage() {
   const [partner, setPartner] = useState("");
   const [partnerGender, setPartnerGender] = useState<"woman" | "man" | "">("");
   const [who, setWho] = useState<Who>({ id: "", gender: "" });
-  const [team, setTeam] = useState<TeamForm>({ name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false });
+  const [team, setTeam] = useState<TeamForm>(EMPTY_TEAM);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -79,6 +81,14 @@ export default function TournamentPage() {
     const out = await readJson(res);
     if (!res.ok && accountDetour(out)) return;
     if (!res.ok) return setError(translateError(t, out) || out.error);
+    // An entry made: the form starts again empty, so a second child is never entered with the first one's date of
+    // birth, partner or their guardian's agreement.
+    if ((body as { action?: string }).action === "enter") {
+      setPartner("");
+      setPartnerGender("");
+      setWho({ id: "", gender: "" });
+      setTeam(EMPTY_TEAM);
+    }
     if (out.url) {
       window.location.href = out.url;
       return;

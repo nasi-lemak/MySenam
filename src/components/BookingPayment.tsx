@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import PayOnline from "@/components/PayOnline";
 import { SplitCost } from "@/components/SplitCost";
 import { useT } from "@/components/Language";
@@ -37,6 +38,16 @@ export function HoldNotice({ booking, timeZone }: { booking: Pick<Booking, "stat
  * the cost with the others playing. Proof is the booking's phone, or its
  * signed link where no phone is to hand (lib/booking-access.ts).
  */
+/** Where a game's players pay: the game itself. */
+function GameSharesLink({ id }: { id: number }) {
+  const t = useT();
+  return (
+    <Link href={`/games?game=${id}`} className="font-medium text-brand-700 underline">
+      {t("split.onGame")}
+    </Link>
+  );
+}
+
 export function BookingPayment({
   booking: b,
   phone,
@@ -44,6 +55,7 @@ export function BookingPayment({
   payOnline,
   depositPercent = null,
   venueName,
+  openGameId = null,
 }: {
   booking: Booking;
   phone?: string;
@@ -51,6 +63,8 @@ export function BookingPayment({
   payOnline: boolean;
   depositPercent?: number | null;
   venueName: string;
+  /** The open game on the booking: its players pay their own shares there, so the cost is not split here. */
+  openGameId?: number | null;
 }) {
   if (!payOnline || b.status !== "confirmed" || b.paymentStatus !== "unpaid" || b.totalPrice <= 0) return null;
   const due = Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100;
@@ -58,8 +72,13 @@ export function BookingPayment({
     <>
       <PayOnline codes={[b.code]} phone={phone} link={link} amount={due} held={!!b.holdUntil} depositPercent={depositPercent} />
       {/* Held: it is paid whole, now, or let go; splitting asks others to pay later. */}
-      {!b.holdUntil && b.classId === null && phone && (
+      {!b.holdUntil && b.classId === null && phone && openGameId === null && (
         <SplitCost code={b.code} phone={phone} total={due} venueName={venueName} date={b.date} />
+      )}
+      {!b.holdUntil && openGameId !== null && (
+        <p className="mt-2 text-sm text-slate-600" data-testid="split-on-game">
+          <GameSharesLink id={openGameId} />
+        </p>
       )}
     </>
   );
