@@ -972,6 +972,32 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 21 November 2026, commit `decc4cb` (PostgreSQL 19; travel visits at 50 km, members-only hosts and one allowance per business; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`decc4cb4ad7bfdf63551fa7230251602cf196afd`, tree clean, source digest `adbc56baad914931520886179869b07422d4aac29d8e2e0b814067e57b15b98c` (the same before
+and after the run). Started 07:37 UTC (15:37 Malaysian time), 5140 seconds; the disk was 70% used at the start. Report:
+`artifacts/verify/decc4cb4ad7b-1795246631503.json` (not committed). It verifies everything since `6ddd6b1`: the first release verified on PostgreSQL 19
+([ADR 0088](../architecture/decisions/0088-postgresql-19-in-production.md)), with the deploy kit installing 19 on new servers and
+`upgrade-postgres.sh` for an existing one (its database steps rehearsed by hand, not run by this verification); the app image's client tools of 19; the
+off-site drill test counting only its own drill databases; and travel visits as the owner decided on 21 November (50 km, members-only hosts letting
+visitors in, private venues out, one allowance per host business; [ADR 0087](../architecture/decisions/0087-travel-visits-between-venues.md)). No
+migration since `0352`. **This is not CI** (no GitHub Actions job was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 193 of 193 passed |
+| Suite on PGlite | 7293 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7308 |
+| Suite on PostgreSQL 19 | 7309 passed, 0 failed, **0 skipped**, of 7309; the server committed 2576 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
 #### 21 November 2026, commit `6ddd6b1` (search by shape, Your usual, Booking as the signed-in account, travel visits between venues; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
