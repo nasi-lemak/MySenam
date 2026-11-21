@@ -964,6 +964,44 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 21 November 2026, commit `6ddd6b1` (search by shape, Your usual, Booking as the signed-in account, travel visits between venues; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
+16.16 on a throwaway container on a loopback port), of commit `6ddd6b18a98d4624d13af0a88c571e8dcc2d5cd7`, tree clean, source digest
+`2aca5e3f6e9a1e733b76b4c2023053c2d12b0e8151fe2857ce2e155c87cbbd48` (the same before and after the run). Started 01:24 UTC (09:24 Malaysian time), 6690 seconds;
+the disk was 62% used at the start. Report: `artifacts/verify/6ddd6b18a98d-1795224252441.json` (not committed). It verifies everything since `3706e18`: search
+following how an activity is sold (walk in for the day, and how many); Your usual, where a signed-in customer plays, a tap from booking it again; the booking
+forms, waiting list, coaching and classes saying "Booking as" the signed-in account in one line instead of asking for name, phone and email; travel visits
+between venues that opt in (ADR 0087; the distance, the monthly cap and its default are the owner's to confirm), with additive migration
+`0352_travel_visits.sql`; and three fixes to the tests themselves, below. **This is not CI** (no GitHub Actions job was started) **and not production
+readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 192 of 192 passed |
+| Suite on PGlite | 7288 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7303 |
+| Suite on PostgreSQL 16 | 7304 passed, 0 failed, **0 skipped**, of 7304; the server committed 2568 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run |
+
+**Four failed runs came first**, each root-caused and fixed before the next; none was a fault in the app:
+
+- `ff6ab43` passed both suites and failed one acceptance step, *Tournament day 1*, with `read ECONNRESET`: the test server closed an idle connection just
+  as the scenario reused it. The test servers (`tests/e2e/server.ts`, `tests/uat/day-support.ts`, `tests/uat/round5.uat.ts`) now keep idle connections open
+  for two minutes (`IDLE_KEEP_MS`).
+- `ad3e754` failed one test on both suites: the travel visits routes were not yet in `ROUTE_CLASS` in `tests/admin-route-classes.test.ts` (reading the
+  setting is the desk's, changing it a manager's, as `MANAGER_ONLY` says).
+- `2322f61` failed one Postgres test, the pool's JIT test, with `Connection terminated unexpectedly`: the migration-lock test in
+  `tests/db-connection-lost.test.ts`, running at the same moment, ended every connection holding the migration lock on the server, not only in its own
+  database. It now ends only its own database's.
+- `dcd1e65` failed one acceptance step, *Ladders A*: a bare `getByRole("alert")` also matched Next.js's route announcer. The step now waits for the refusal's
+  own words inside the alert.
+
 #### 20 November 2026, commit `3706e18` (waivers once per person, My Booking for signed-in accounts, customer friction fixes, dashboard tabs first, pricing decision recorded; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:16-alpine`, PostgreSQL
