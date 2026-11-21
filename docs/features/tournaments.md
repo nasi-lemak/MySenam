@@ -2567,7 +2567,8 @@ still to be played or settled —
 Each says the competition, the venue and the other side (named as the public sees them), whose it is where the
 account acts for somebody (the child's name, to that account only), the day, time and court where known, and what
 is waiting on it: *confirm or dispute the result by …* (a tournament's report stands after 24 hours, a league's,
-a ladder's and a team fixture's after three days), *answer the challenge by …*, *arrange and play it by …* (a box
+a ladder's and a team fixture's after three days, so the day given is the venue's day three days after the report's
+moment), *answer the challenge by …*, *arrange and play it by …* (a box
 league's season end, a ladder's play-by day), *report the result* (a tournament match whose players enter results,
 on or after its day; a team fixture, to its captain), *waiting for the other side*, *disputed: the venue decides*,
 or *to play*. Each links to the match on its page (`#match-`, `#challenge-`, `#fixture-`), and one with a day and a

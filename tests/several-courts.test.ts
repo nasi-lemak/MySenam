@@ -15,7 +15,7 @@ import { listCourtChanges, setCourtRates } from "../src/lib/dated-changes";
 import { createOutage, createOutages, listOutages } from "../src/lib/outages";
 import { setCourtActivities } from "../src/lib/resources";
 import { createBooking, createCourt, createVenue, getBookingById, getCourt, quoteFor, updateCourt } from "../src/lib/store";
-import { addDays, todayISO } from "../src/lib/time";
+import { addDays, dayOfWeek, todayISO } from "../src/lib/time";
 import * as courtsRoute from "../src/app/api/admin/courts/route";
 import * as courtChangesRoute from "../src/app/api/admin/courts/[id]/changes/route";
 import * as outagesRoute from "../src/app/api/admin/outages/route";
@@ -128,7 +128,9 @@ describe("the same rates for every court of a sport", () => {
 describe("rates from a date for every court of a sport", () => {
   it("sets each court's own change, with other activities' rates where a court offers them", async () => {
     expect((await setCourtActivities(badminton[0], [{ sport: "pickleball", offPeakRate: 10, peakRate: 10 }])).ok).toBe(true);
-    const from = day(20);
+    // A weekday, so 10:00 is off-peak (a weekend is peak all day).
+    let from = day(20);
+    while ([0, 6].includes(dayOfWeek(from))) from = addDays(from, 1);
     const res = await courtChangesRoute.POST(
       req(`http://localhost/api/admin/courts/${badminton[0]}/changes`, "POST", managerCookie, {
         kind: "rates", from, offPeakRate: 26, peakRate: 36, activities: [{ sport: "pickleball", offPeakRate: 12, peakRate: 12 }], alsoCourtIds: badminton.slice(1),

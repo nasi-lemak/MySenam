@@ -101,6 +101,9 @@ describe("your matches", () => {
     expect(await reportLeague(people[1].id, ab.id, { winner: ids[1], score: "21-15, 21-18" })).toMatchObject({ ok: true });
     expect((await myMatches(people[0].id)).find((x) => x.key === `league-${ab.id}`)).toMatchObject({ opponent: "Box Bala", action: { kind: "confirm", by: addDays(today, 3) }, link: `/leagues/${made.value.id}#match-${ab.id}` });
     expect((await myMatches(people[1].id)).find((x) => x.key === `league-${ab.id}`)).toMatchObject({ action: { kind: "waiting" } });
+    // Reported at 01:30 on 2 March in Kuala Lumpur (17:30 on 1 March UTC): it stands on the venue's 5 March, not the 4th.
+    await getDb().prepare("UPDATE league_matches SET reported_at = ? WHERE id = ?").run("2026-03-01 17:30:00", ab.id);
+    expect((await myMatches(people[0].id)).find((x) => x.key === `league-${ab.id}`)).toMatchObject({ action: { kind: "confirm", by: "2026-03-05" } });
   });
 
   it("lists an open ladder challenge: to answer for the one challenged, then to arrange and play by its date", async () => {

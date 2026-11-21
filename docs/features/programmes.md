@@ -338,7 +338,7 @@ co-guardian's wording, the register's label).
 The owner's decision of 21 November 2026, as swim and gym class systems offer
 them: a class may give somebody who told the venue in advance that they cannot
 come one free place in another session of the same class (`src/lib/class-makeups.ts`,
-migration 0358, `src/components/MakeupChooser.tsx`, `src/components/MyMakeups.tsx`).
+migrations 0358 and 0359, `src/components/MakeupChooser.tsx`, `src/components/MyMakeups.tsx`).
 
 - **Offered by the class, off by default.** A manager ticks *Offer a make-up for
   an absence told in advance* in a weekly class's *Edit* dialog, with the days

@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import { ACTS_FOR } from "./participants";
-import { addDays, todayISO } from "./time";
+import { localDateOf, todayISO } from "./time";
 import { venueHours } from "./store";
 
 /**
@@ -59,10 +59,13 @@ async function zoneOf(venueId: number): Promise<string> {
   return zones.get(venueId)!;
 }
 
-/** The day a reported result stands by, the other side saying nothing: the day it was reported (a row's `reported_at`), plus `days`. */
-async function reportedPlus(sql: string, id: number, days: number): Promise<string | null> {
+/** The venue's day on which a result reported at `at` (a stored UTC instant) stands, the other side saying nothing: `days` whole days after it. */
+const standsOn = (at: string, days: number, zone: string) => localDateOf(plusHours(at, days * 24), zone);
+
+/** The day a reported result stands by (a row's `reported_at`; see `standsOn`). */
+async function reportedPlus(sql: string, id: number, days: number, zone: string): Promise<string | null> {
   const row = (await getDb().prepare(sql).get(id)) as { reported_at: string | null } | undefined;
-  return row?.reported_at ? addDays(row.reported_at.slice(0, 10), days) : null;
+  return row?.reported_at ? standsOn(row.reported_at, days, zone) : null;
 }
 
 /** An instant stored as "YYYY-MM-DD HH:MM:SS" (UTC), plus hours, as ISO. */
@@ -163,7 +166,7 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
           : m.status === "reported"
             ? m.reportedBy === side
               ? { kind: "waiting" }
-              : { kind: "confirm", by: m.reportedAt ? addDays(m.reportedAt.slice(0, 10), CONFIRM_DAYS) : null }
+              : { kind: "confirm", by: m.reportedAt ? standsOn(m.reportedAt, CONFIRM_DAYS, zone) : null }
             : { kind: "arrange", by: d.viewing.endsOn };
       const p = mine.get(side)!;
       out.push({
@@ -212,7 +215,7 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
             : c.status === "reported"
               ? c.reportedBy === place.playerId
                 ? { kind: "waiting" }
-                : { kind: "confirm", by: await reportedPlus(`SELECT reported_at FROM ladder_challenges WHERE id = ?`, c.id, CONFIRM_DAYS) }
+                : { kind: "confirm", by: await reportedPlus(`SELECT reported_at FROM ladder_challenges WHERE id = ?`, c.id, CONFIRM_DAYS, zone) }
               : c.status === "pending"
                 ? c.awaiting === mine
                   ? { kind: "respond", by: c.respondBy }
@@ -281,7 +284,7 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
           : f.status === "reported"
             ? f.reportedBy === side || !captain
               ? { kind: "waiting" }
-              : { kind: "confirm", by: await reportedPlus("SELECT reported_at FROM team_fixtures WHERE id = ?", f.id, CONFIRM_DAYS) }
+              : { kind: "confirm", by: await reportedPlus("SELECT reported_at FROM team_fixtures WHERE id = ?", f.id, CONFIRM_DAYS, zone) }
             : captain && f.date <= today
               ? { kind: "report" }
               : { kind: "play" };
