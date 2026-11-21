@@ -301,6 +301,14 @@ function toGame(r: GameRow): OpenGame {
   };
 }
 
+/** The game open on a booking, where one is (not called off): its players pay their shares there, not by a split. */
+export async function openGameOn(bookingId: number): Promise<number | null> {
+  const row = (await getDb().prepare("SELECT id FROM open_games WHERE booking_id = ? AND status <> 'cancelled' ORDER BY id DESC LIMIT 1").get(bookingId)) as
+    | { id: number }
+    | undefined;
+  return row ? Number(row.id) : null;
+}
+
 export async function gameById(id: number): Promise<OpenGame | null> {
   const row = (await getDb().prepare(`${GAME_SELECT} WHERE g.id = ?`).get(id)) as GameRow | undefined;
   return row ? toGame(row) : null;
@@ -908,7 +916,8 @@ export async function invitePlayer(inviterId: number, gameId: number, inviteeId:
         .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, expires_at, roll_call) VALUES (?, ?, 'invited', ?, ?, ?)")
         .run(gameId, inviteeId, inviterId, until, opts.rollCall === true)).lastInsertRowid!;
     const inviter = (await db.prepare("SELECT name FROM users WHERE id = ?").get(inviterId)) as { name: string };
-    await tellPlayer(inviteeId, game, "invited", { by: firstName(inviter.name), dedupeKey: `game-invite:${rowId}:${until}` });
+    const rollCallGroup = opts.rollCall ? (await (await import("./roll-call")).rollCallOf(gameId))?.groupName : undefined;
+    await tellPlayer(inviteeId, game, "invited", { by: firstName(inviter.name), dedupeKey: `game-invite:${rowId}:${until}`, rollCallGroup });
     return null;
   });
   if (refused) return { ok: false, error: refused };
@@ -1606,7 +1615,7 @@ async function tellPlayer(
   userId: number,
   g: OpenGame,
   what: "accepted" | "declined" | "removed" | "cancelled" | "calledOff" | "offered" | "invited" | "moved",
-  opts: { by?: string; dedupeKey?: string } = {}
+  opts: { by?: string; dedupeKey?: string; rollCallGroup?: string } = {}
 ): Promise<void> {
   const at = (tr: T) => ({ venue: g.venueName, when: when(g, tr.locale) });
   const game = (tr: T) => tr("mail.game.where", { court: g.courtName, venue: g.venueName, when: when(g, tr.locale) });
@@ -1635,7 +1644,8 @@ async function tellPlayer(
           tr,
           tr("mail.game.invited.b", { by, host: g.hostName, game: game(tr) }),
           g.share > 0 && tr("mail.game.eachShare", { share }),
-          tr("mail.game.invited.ask", { hours: INVITE_HOURS })
+          // A roll call's invitation stands until the game starts (ADR 0089), and its member is told whose roll call it is.
+          opts.rollCallGroup !== undefined ? tr("mail.game.invited.askRollCall", { group: opts.rollCallGroup }) : tr("mail.game.invited.ask", { hours: INVITE_HOURS })
         ),
     ],
   };

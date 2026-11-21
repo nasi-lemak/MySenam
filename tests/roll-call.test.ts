@@ -5,11 +5,11 @@ process.env.MYSENAM_DB = ":memory:";
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { extendSeries, mySeries, setSeriesGroup, startSeries } from "../src/lib/game-series";
-import { askToJoin, findGames, gamePlayers, invitePlayer, invitesToday, leaveGame, myGames, openGame } from "../src/lib/games";
+import { askToJoin, findGames, gamePlayers, invitePlayer, invitesToday, leaveGame, myGames, openGame, openGameOn } from "../src/lib/games";
 import { closeGroup, createGroup, decideMember, joinGroup, leaveGroup } from "../src/lib/groups";
 import { saveProfile } from "../src/lib/player-profiles";
 import { backIn, NOT_YOUR_GROUP, ROLL_CALL_DAYS, rollCallOf, sendDueRollCalls, sendRollCall } from "../src/lib/roll-call";
-import { createBooking, createBookingSeries, listVenues } from "../src/lib/store";
+import { createBooking, createBookingSeries, listUserBookings, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
 import type { Sport } from "../src/lib/types";
 
@@ -92,6 +92,20 @@ describe("a one-off game with a roll call", () => {
     expect(await gamePlayers(opened.game.id)).toHaveLength(6);
     // Nor does it spend the host's own invitations for the day.
     expect(await invitesToday(host.id)).toBe(0);
+    // Each member's email names the group and says the invitation stands until the start, not the usual 48 hours.
+    const mail = (await getDb().prepare("SELECT body FROM messages WHERE recipient = ? ORDER BY id DESC").get(members[0].email)) as { body: string };
+    expect(mail.body).toContain(`It is ${g.name}'s roll call: say I'm in or I'm out under My games, any time before the game starts.`);
+    expect(mail.body).not.toContain("48 hours");
+  });
+
+  it("marks the host's booking as a game's, so the account page offers the game rather than splitting the cost", async () => {
+    const host = await player();
+    const b = await booking(host);
+    expect((await listUserBookings(host.id)).find((x) => x.code === b.code)?.openGameId).toBeNull();
+    const opened = await openGame(host.id, { bookingCode: b.code, spots: 2, level: null, share: 5, autoAccept: false });
+    if (!opened.ok) throw new Error(opened.error);
+    expect((await listUserBookings(host.id)).find((x) => x.code === b.code)?.openGameId).toBe(opened.game.id);
+    expect(await openGameOn(b.id)).toBe(opened.game.id);
   });
 
   it("goes only to a group the host is in and that is open", async () => {

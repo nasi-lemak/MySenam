@@ -636,7 +636,7 @@ function BookingCard({
       </div>
       <HoldNotice booking={b} timeZone={b.venueTimeZone} />
       {/* Pay online, or split the cost: the same as My Booking offers (components/BookingPayment.tsx). */}
-      <BookingPayment booking={b} phone={b.phone} payOnline={!!b.payOnline} depositPercent={b.depositPercent ?? null} venueName={b.venueName} />
+      <BookingPayment booking={b} phone={b.phone} payOnline={!!b.payOnline} depositPercent={b.depositPercent ?? null} venueName={b.venueName} openGameId={b.openGameId ?? null} />
       {b.checkedInAt ? (
         <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-center text-xs font-medium text-emerald-700">
           {t("mine.checkedIn")}

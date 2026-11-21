@@ -1079,8 +1079,6 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
 
 - **Not checked in a browser scenario:** the library, the routes' pieces and
   the screens are tested; no acceptance scenario plays a week of answers.
-- **The email does not name the group:** a roll call sends the ordinary
-  invitation email from the host.
 - **Posting it on WhatsApp reaches only the group's members here:** somebody in
   the WhatsApp group who is not a member of the group in MySenam cannot answer
   from the posted address until they join it (a private group's organiser

@@ -26,6 +26,7 @@ import {
   requestedSpan,
   setPaymentStatus,
 } from "@/lib/store";
+import { openGameOn } from "@/lib/games";
 import { attachCoach, coachById, coachWorks, discardBooking, type Coach } from "@/lib/coaching";
 import { assignLessonCoach, coachChoice, coachDifferences, lessonRefusal, lessonSports } from "@/lib/lesson-coaches";
 import { openLessonMove } from "@/lib/lesson-venue-moves";
@@ -683,7 +684,8 @@ export async function POST(req: NextRequest) {
       inductionNeeded: await inductionStillNeeded(result.bookings[0]),
       // Courts booked together: each one's name, for the confirmation's list.
       ...(group ? { courtNames: Object.fromEntries(await Promise.all(group.map(async (id) => [id, await shownCourtName((await getCourt(id))?.name ?? "")]))) } : {}),
-      venue: { id: venue.id, name: venue.name, area: venue.area, timeZone: venue.timeZone },
+      // Its address and pin too: what the booking is shared with (WhatsApp, a calendar) says where to go.
+      venue: { id: venue.id, name: venue.name, area: venue.area, timeZone: venue.timeZone, address: venue.address || null, lat: venue.lat ?? null, lng: venue.lng ?? null },
       // A lesson: its coach, named or assigned by the venue, for the confirmation.
       lessonCoach,
       payOnline: !account && (await takesPaymentOnline(venue.id)),
@@ -779,5 +781,7 @@ export async function GET(req: NextRequest) {
       : [],
     // A lesson the venue moved, while its customer may still cancel it with everything back (lib/lesson-venue-moves.ts).
     movedLesson: booking.coachId && booking.status === "confirmed" ? await openLessonMove(booking.id) : null,
+    // The open game on it, where there is one: its players pay their shares there, so the cost is not split here.
+    openGameId: await openGameOn(booking.id),
   });
 }

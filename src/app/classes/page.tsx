@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useManagedPeople, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
+import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import { explainGuard } from "@/components/ManagedPeople";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
@@ -285,8 +285,7 @@ function EnrolModal({
   const [confirmWho, setConfirmWho] = useState(false);
   // Who takes the places: the adult, and people they manage, each a place of their own (lib/participant-bookings.ts).
   const people = useManagedPeople(signedIn);
-  const [forIds, setForIds] = useState<number[]>([]);
-  const [meToo, setMeToo] = useState(true);
+  const { forIds, meToo, choose: chooseWho } = useStartingWho(people);
   // The venue's waiver, where it has one (lib/waivers.ts).
   const [agreeWaiver, setAgreeWaiver] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(null);
@@ -303,7 +302,10 @@ function EnrolModal({
   const [term, setTerm] = useState<{ sessions: number; total: number; offPercent: number } | null>(null);
   const [wholeTerm, setWholeTerm] = useState(false);
   const [termNote, setTermNote] = useState<string | null>(null);
-  const total = wholeTerm && term ? term.total : Math.round((session.price + pickedTotal(offered, picked)) * 100) / 100;
+  // Each person takes a place of their own at the class's price (lib/store.ts enrolPeopleOnce), the extras once.
+  const places = forIds.length > 0 ? forIds.length + (meToo ? 1 : 0) : 1;
+  const each = wholeTerm && term ? term.total : session.price;
+  const total = Math.round((each * places + (wholeTerm && term ? 0 : pickedTotal(offered, picked))) * 100) / 100;
   useEffect(() => {
     if (!session.seriesCode || isFull) return;
     fetch(`/api/classes/term?classId=${session.id}`, { cache: "no-store" })
@@ -530,15 +532,15 @@ function EnrolModal({
               <BookingAs t={t} known={known} name={name} phone={phone} email={email} className="space-y-3">
                 <label className="block text-sm font-medium text-slate-700">
                   {t("form.name")}
-                  <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
+                  <input required minLength={2} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} data-autofocus />
                 </label>
                 <label className="block text-sm font-medium text-slate-700">
                   {t("form.phone")}
-                  <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
+                  <input required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
                 </label>
                 <label className="block text-sm font-medium text-slate-700">
                   {t("form.emailOptional")}
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+                  <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
                 </label>
               </BookingAs>
               <WhoTakesPart
@@ -546,11 +548,13 @@ function EnrolModal({
                 people={people}
                 ids={forIds}
                 meToo={meToo}
-                onChange={(ids, me) => {
-                  setForIds(ids);
-                  setMeToo(me);
-                }}
+                onChange={chooseWho}
               />
+              {places > 1 && (
+                <p className="text-sm font-medium text-slate-700" data-testid="class-places-total">
+                  {t("classes.placesTotal", { n: places, each: each.toFixed(2), total: (each * places).toFixed(2) })}
+                </p>
+              )}
               {/* Shown unless everybody this enrolment is for has agreed already (ADR 0085). */}
               <WaiverTick
                 venueId={session.venueId}

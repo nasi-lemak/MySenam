@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EligibilityLine, EligibilityStatus } from "@/lib/eligibility";
 import type { KindNeeds } from "@/lib/court-activities";
 import type { Phrase, T } from "@/lib/i18n";
@@ -243,6 +243,30 @@ export function useManagedPeople(signedIn: boolean): ManagedChoice[] {
     };
   }, [signedIn]);
   return people;
+}
+
+/**
+ * Who a booking form starts with (docs/features/booking.md#booking-for-somebody-else). An account that books for
+ * nobody else takes the place itself, as ever. One that manages people starts with whoever it chose on the search page
+ * in this tab, else with nobody ticked, so a parent booking a child is never charged a place of their own unless they
+ * tick themselves. Until the person changes it, the start follows the people as they load.
+ */
+export function useStartingWho(people: { id: number }[]) {
+  const [forIds, setForIds] = useState<number[]>([]);
+  const [meToo, setMeToo] = useState(true);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (touched.current || people.length === 0) return;
+    const chosen = storedTaking();
+    setForIds(people.map((p) => p.id).filter((id) => chosen.includes(String(id))));
+    setMeToo(chosen.includes(SELF));
+  }, [people]);
+  const choose = (ids: number[], me: boolean) => {
+    touched.current = true;
+    setForIds(ids);
+    setMeToo(me);
+  };
+  return { forIds, meToo, choose };
 }
 
 /** What a request says about who takes part: nothing for the adult alone. */

@@ -1199,7 +1199,9 @@ A booker who already has their group can split what a booking costs
 (`src/lib/splits.ts`, migration 0062), without anybody needing an account:
 on the booking confirmation and on My Booking, *Split the cost*, 2 to 10 ways
 (the booker included), gives a link to send, with *Copy link* and *Send on
-WhatsApp*.
+WhatsApp*. A court opened as a game is not offered it (the server refuses it
+there): My Booking and the account page point to the game instead, where each
+player pays their own share (`tests/components/booking-payment.test.tsx`).
 
 - **Each friend** opens the link (`/split/<token>`), sees the venue, court,
   time, the booker's first name and their share, and pays it with their name

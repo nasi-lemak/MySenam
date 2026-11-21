@@ -533,7 +533,7 @@ describe("participants: children apart from the account that books for them", ()
       await fits();
     });
 
-    const code = await s.step(parent, "books a lane for Alya with taps: who is taking part is within reach, and the booking says it is hers", async () => {
+    const code = await s.step(parent, "books a lane for Alya: the form starts with Alya, as chosen on the search, who is taking part is within reach, and the booking says it is hers", async () => {
       await page.goto(laneLink(range.venueId, slot.courtId, slot.date, slot.hour));
       const book = page.getByRole("button", { name: /^Book · RM/ });
       await book.waitFor();
@@ -542,8 +542,9 @@ describe("participants: children apart from the account that books for them", ()
         const row = page.locator("fieldset label").filter({ hasText: label === "Me" ? /^Me$/ : label });
         await tappable(page, row);
         await readable(row);
-        await row.tap();
       }
+      // Nobody ticked by hand: Alya from the search page's choice, and the parent not, since they did not choose themself.
+      await expect.poll(() => page.getByLabel("Alya (booked by you)").isChecked()).toBe(true);
       expect(await page.getByLabel("Me", { exact: true }).isChecked()).toBe(false);
       expect(await page.getByLabel("Alya (booked by you)").isChecked()).toBe(true);
       await tappable(page, book);

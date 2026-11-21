@@ -48,6 +48,8 @@ interface Result {
   coachDifferences?: CoachDifferenceItem[];
   /** A lesson the venue moved, while its customer may still cancel it with everything back (lib/lesson-venue-moves.ts). */
   movedLesson?: MovedLessonOffer | null;
+  /** The open game on the booking, where there is one: its players pay their shares there. */
+  openGameId?: number | null;
   /** This booking's own signed link (lib/booking-access.ts): put in the address once it is found. */
   link?: string;
   /** The roles supervising it, where the activity asks for somebody on shift: the role, never the person (lib/rosters.ts). */
@@ -306,6 +308,9 @@ export default function MyBookingPage() {
                 {t("mine.phone")}
                 <input
                   required
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t("auth.phonePlaceholder")}
@@ -343,6 +348,9 @@ export default function MyBookingPage() {
             {t("mine.phone")}
             <input
               required
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder={t("auth.phonePlaceholder")}
@@ -481,6 +489,7 @@ export default function MyBookingPage() {
                 payOnline={!!result.payOnline}
                 depositPercent={result.depositPercent ?? null}
                 venueName={result.venue.name}
+                openGameId={result.openGameId ?? null}
               />
               {(result.coachDifferences ?? []).length > 0 && (
                 <CoachDifference items={result.coachDifferences!} source={{ code, phone }} payOnline={!!result.payOnline} />

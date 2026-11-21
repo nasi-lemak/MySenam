@@ -90,6 +90,25 @@ describe("a division's public page", () => {
   });
 });
 
+describe("entering a second child", () => {
+  it("starts from an empty form, so nothing from the first entry, the guardian's agreement least of all, carries over", async () => {
+    const { container } = render(<TournamentPage />);
+    await act(async () => {});
+    fireEvent.change(container.querySelector("input:not([type])")!, { target: { value: "Mei Ling" } });
+    const dates = container.querySelectorAll('input[type="date"]');
+    fireEvent.change(dates[0], { target: { value: "2012-03-14" } });
+    fireEvent.change(dates[1], { target: { value: "2013-07-01" } });
+    fireEvent.change(screen.getByLabelText("Parent or guardian's name"), { target: { value: "Aunty Lim" } });
+    fireEvent.click(screen.getByLabelText(/A parent or guardian of each entrant under 18 agrees/));
+    fireEvent.click(screen.getByRole("button", { name: /Enter/ }));
+    await act(async () => {});
+    expect(posts.at(-1)).toMatchObject({ action: "enter", birthDate: "2012-03-14" });
+    expect((container.querySelector("input:not([type])") as HTMLInputElement).value).toBe("");
+    expect([...container.querySelectorAll<HTMLInputElement>('input[type="date"]')].map((d) => d.value)).toEqual(["", ""]);
+    expect(screen.queryByLabelText(/A parent or guardian of each entrant under 18 agrees/)).toBeNull();
+  });
+});
+
 describe("sharing a tournament on WhatsApp", () => {
   const shown = async (over: Record<string, unknown>) => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ tournament: { ...division, ...over }, mine: null, signedIn: false }) })));

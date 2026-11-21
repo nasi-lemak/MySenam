@@ -354,7 +354,13 @@ taking part in the same way, and books them through the same engine
   ([guardians without an account](venue-operations.md#guardians-without-an-account)).
 - **Places.** Each person takes a place: a parent booking two children on a
   shared facility takes two, and takes a third only when ticked as taking
-  part; a court booked whole is one booking whoever plays. The same person
+  part; a court booked whole is one booking whoever plays. An account that
+  books for others starts the form (court, class, lesson or waiting list) with
+  whoever it chose on the search page in this tab, else with nobody ticked, its
+  own place included, so nobody is charged a place they did not choose; an
+  account that books for nobody else takes the place itself, as before
+  (`components/WhoTakesPart.tsx` `useStartingWho`;
+  `tests/components/booking-form-discounts.test.tsx`, `tests/components/booking-as.test.tsx`). The same person
   twice is refused (`PBK_TWICE`); up to 12 people on one booking.
 - **Eligibility, each on their own.** Age rules, sign-offs, certifications
   and approvals ([sign-offs](activities.md#sign-offs)), inductions and the
@@ -1689,7 +1695,12 @@ language and never as a parser error
 
 **Who it books as.** The form starts with what is known: a signed-in
 customer's name, phone and email from their account, or else, for a guest,
-this device's last guest booking (with *Not … ? Clear* to forget it). Signed
+this device's last guest booking (with *Not … ? Clear* to forget it). At the
+counter the device is the venue's: the form offers no customer's details from
+it and keeps none, forgets any an earlier booking left there, and asks the
+browser not to fill in the staff member's own (`tests/components/booking-as.test.tsx`).
+The phone field brings up a phone's number pad, and the name, phone and email
+fields take the phone's own autofill for the customer. Signed
 in with an account that gives a name and a phone, the three fields fold into
 one line, *Booking as **Aisyah Rahman** · 0123456789 · aisyah@example.my*,
 with *Change* (named *Change details* for a screen reader), which opens the

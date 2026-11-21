@@ -5200,6 +5200,8 @@ export interface AdminBookingRow extends Booking {
 
 export interface UserBookingRow extends Booking {
   venueId: number;
+  /** The open game on it, where there is one: its players pay their shares there. */
+  openGameId?: number | null;
   courtName: string;
   sport: Sport;
   venueName: string;
@@ -5256,7 +5258,8 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
              CASE WHEN b.cancel_terms->>'v' = '1' THEN (b.cancel_terms->>'giveBack')::boolean ELSE v.late_give_back END AS venue_give_back,
              v.id AS venue_id,
              v.phone AS venue_phone, v.phone_whatsapp AS venue_phone_whatsapp,
-             ci.checked_in_at, ci.checked_out_at
+             ci.checked_in_at, ci.checked_out_at,
+             (SELECT g.id FROM open_games g WHERE g.booking_id = b.id AND g.status <> 'cancelled' ORDER BY g.id DESC LIMIT 1) AS open_game_id
       FROM bookings b
       JOIN courts c ON c.id = b.court_id
       JOIN venues v ON v.id = c.venue_id
@@ -5284,6 +5287,7 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     venue_id: number;
     venue_phone: string | null;
     venue_phone_whatsapp: boolean | null;
+    open_game_id: number | null;
   })[];
   return rows.map((r) => ({
     ...toBooking(r),
@@ -5301,6 +5305,7 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     reviewUrl: mayReviewByDate(r, venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng })) ? reviewPath(r.code) : null,
     mostSpots: mostSpots({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }),
     venueContact: venueContact({ phone: r.venue_phone, phoneWhatsapp: r.venue_phone_whatsapp }),
+    openGameId: r.open_game_id === null ? null : Number(r.open_game_id),
   }));
 }
 

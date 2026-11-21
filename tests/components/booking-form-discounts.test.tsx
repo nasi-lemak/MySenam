@@ -108,13 +108,28 @@ describe("a concession and a code on the booking form", () => {
   });
 });
 
+describe("who the booking form starts with", () => {
+  it("for an account that books for others: whoever it chose on the search page, else nobody, never itself unasked", async () => {
+    signedIn = true;
+    window.sessionStorage.setItem("mysenam.taking", "12");
+    await open();
+    await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+    expect((screen.getByLabelText("Me") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText("Badrul (booked by you)") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Aina (booked by you)") as HTMLInputElement).checked).toBe(false);
+    await submit();
+    expect(posts[0]).toMatchObject({ participantIds: [12], customerTakesPart: false });
+    window.sessionStorage.clear();
+  });
+});
+
 describe("passes on the booking form", () => {
   it("a parent booking two children says which child's pass pays for whom, and exactly those are sent", async () => {
     signedIn = true;
     await open();
     await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
-    // Both children, not the parent.
-    fireEvent.click(screen.getByLabelText("Me"));
+    // Both children, not the parent: an account that books for others starts with nobody ticked, itself included.
+    expect((screen.getByLabelText("Me") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByLabelText("Aina (booked by you)"));
     fireEvent.click(screen.getByLabelText("Badrul (booked by you)"));
     const choice = screen.getByRole("combobox", { name: "Which pass pays for whom" });
