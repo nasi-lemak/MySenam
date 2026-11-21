@@ -209,6 +209,7 @@ const HOLDS_PEOPLE: Record<string, string> = {
   e_invoices: "the buyer's details are the legal record, kept for the statutory period (lib/myinvois.ts), account or not",
   einvoice_settings: "the venue's own details",
   entries: "anonymised on erasure; retention after checkInDays",
+  entry_partners: "hashes only; deleted on erasure (lib/entry-partners.ts forgetPartnersOfUser), and invitations never accepted two days after they run out (partnerHousekeeping)",
   gift_vouchers: "the venue's record of a voucher sold; buyer's details by the venue's own retention",
   guest_invitations: "an invitation by a resident to a guest: lib/guest-invites.ts, short-lived",
   hire_enquiries: "erased with the person; retention after enquiryDays",

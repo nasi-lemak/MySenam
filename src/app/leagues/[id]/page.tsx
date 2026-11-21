@@ -12,6 +12,8 @@ import type { T } from "@/lib/i18n";
 
 import type { LeagueDetail, LeagueMatch, MyLeague } from "@/lib/leagues";
 import { MessagesLink } from "@/components/MessagesLink";
+import { scoreExample } from "@/lib/result-text";
+import { useScrollToHash } from "@/components/useScrollToHash";
 
 /**
  * One league, for anybody: what it is, the boxes and tables of a season, and
@@ -41,6 +43,8 @@ export default function LeaguePage() {
   useEffect(() => {
     void load();
   }, [load]);
+  // An email links to a match on this page (`#match-<id>`): shown once the boxes are in.
+  useScrollToHash(data !== null);
 
   async function post(url: string, body: object) {
     setError(null);
@@ -196,6 +200,7 @@ export default function LeaguePage() {
                           key={m.id}
                           t={t}
                           m={m}
+                          example={scoreExample(x)}
                           names={names}
                           me={isMine ? ourSide(m, ours) : null}
                           post={(body) => post(`/api/leagues/${x.id}/matches/${m.id}`, body)}
@@ -389,12 +394,15 @@ function flip(score: string): string {
 function MatchRow({
   t,
   m,
+  example,
   names,
   me,
   post,
 }: {
   t: T;
   m: LeagueMatch;
+  /** How a score is written in this league's sport (lib/result-text.ts). */
+  example: string;
   names: Map<number, string>;
   /** The viewer's player, when this is their box in the season being played. */
   me: number | null;
@@ -412,7 +420,8 @@ function MatchRow({
   const small = "rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700";
 
   return (
-    <li className="py-1.5">
+    // An email about this match links to it here (`#match-<id>`).
+    <li id={`match-${m.id}`} className="scroll-mt-20 py-1.5">
       <div className="flex flex-wrap items-center gap-x-3">
         <span className="flex-1">
           {side(m.a)} v {side(m.b)}
@@ -472,7 +481,7 @@ function MatchRow({
             required
             value={score}
             onChange={(e) => setScore(e.target.value)}
-            placeholder="21-15, 18-21, 21-10"
+            placeholder={example}
             aria-label={t("leag.scoreMine")}
             className={`${input} w-40`}
           />

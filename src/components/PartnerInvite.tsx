@@ -1,0 +1,97 @@
+"use client";
+
+import { useState } from "react";
+import type { T } from "@/lib/i18n";
+import type { PartnerState } from "@/lib/entry-partners";
+import { shortDate } from "@/lib/region";
+
+/**
+ * A pair's entry of the account's own: its partner invited by email to see it with an account of their own
+ * (lib/entry-partners.ts), the invitation out, or the partner who accepted, never named. Optional: the typed name stays.
+ */
+export function PartnerInvite({ t, state, act }: { t: T; state: PartnerState; act: (body: object) => Promise<void> }) {
+  const [email, setEmail] = useState("");
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
+  const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
+  return (
+    <section data-testid="partner-invite" className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+      <h2 className="font-semibold">{t("ptn.ui.title")}</h2>
+      {state.accepted ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex-1 text-slate-700">{t("ptn.ui.accepted")}</p>
+          <button
+            type="button"
+            className={plain}
+            onClick={() => {
+              if (window.confirm(t("ptn.ui.removeConfirm"))) void act({ action: "end_partner" });
+            }}
+          >
+            {t("ptn.ui.remove")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="text-xs text-slate-500">{t("ptn.ui.intro")}</p>
+          {state.invited && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="status" className="flex-1 text-slate-700">
+                {t("ptn.ui.invited", { date: shortDate(state.invited.expiresAt.slice(0, 10), t.locale, true) })}
+              </p>
+              <button type="button" className={plain} onClick={() => void act({ action: "withdraw_partner_invitation" })}>
+                {t("ptn.ui.withdraw")}
+              </button>
+            </div>
+          )}
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act({ action: "invite_partner", email }).then(() => setEmail(""));
+            }}
+          >
+            <label className="flex flex-col text-xs font-medium text-slate-500">
+              {t("ptn.ui.email")}
+              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${input}`} />
+            </label>
+            <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("ptn.ui.send")}</button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The entries this account is the partner on, having accepted: which, and a way to stop. */
+export function PartneredEntries({
+  t,
+  entries,
+  names,
+  act,
+}: {
+  t: T;
+  entries: { entryId: number; childName: string | null }[];
+  names: Map<number, string>;
+  act: (body: object) => Promise<void>;
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <>
+      {entries.map((p) => (
+        <section key={p.entryId} data-testid="partnered-entry" className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
+          <p className="flex-1 font-medium text-brand-900">
+            {p.childName ? t("ptn.ui.partnerOnFor", { child: p.childName, name: names.get(p.entryId) ?? "" }) : t("ptn.ui.partnerOn", { name: names.get(p.entryId) ?? "" })}
+          </p>
+          <button
+            type="button"
+            className="text-slate-600 underline"
+            onClick={() => {
+              if (window.confirm(t("ptn.ui.leaveConfirm"))) void act({ action: "end_partner", entryId: p.entryId });
+            }}
+          >
+            {t("ptn.ui.leave")}
+          </button>
+        </section>
+      ))}
+    </>
+  );
+}

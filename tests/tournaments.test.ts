@@ -377,10 +377,15 @@ describe("a group result put right after the knockout is filled (B9)", () => {
     const emailOf = (entryId: number) => field.find((f) => f.entryId === entryId)!.user.email;
     sent.length = 0;
     expect((await recordResult(m.id, swap)).ok).toBe(true);
-    expect(sent.filter((e) => e.to === emailOf(third)).map((e) => e.subject)).toEqual([`You're through: ${t.name}`]);
+    // Newly through, and told who they now play (the knockout's new pairing: docs/features/tournaments.md#who-you-play-next).
+    expect(sent.filter((e) => e.to === emailOf(third)).map((e) => e.subject)).toEqual([`You're through: ${t.name}`, `Your next match in ${t.name}`]);
     expect(sent.filter((e) => e.to === emailOf(second)).map((e) => e.subject)).toEqual([`The knockout has changed: ${t.name}`]);
-    // Nobody else's place changed, so nobody else is told.
-    expect(sent).toHaveLength(2);
+    // Nobody else's place changed: only the other side of the one pairing that changed hears of its new opponent.
+    const after = (await tournamentDetail(t.id))!;
+    const changed = after.matches.find((x) => x.stage === "knockout" && x.round === 1 && [x.a, x.b].includes(third))!;
+    const opponent = changed.a === third ? changed.b! : changed.a!;
+    expect(sent.filter((e) => e.to === emailOf(opponent)).map((e) => e.subject)).toEqual([`Your next match in ${t.name}`]);
+    expect(sent).toHaveLength(4);
   });
 
   it("is refused once a knockout match is played, if it would change who is in it; a score put right still goes in", async () => {

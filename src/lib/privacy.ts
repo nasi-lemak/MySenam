@@ -560,6 +560,8 @@ export interface CustomerExport {
   ladders: unknown[];
   /** Teams it is on, or acts for a child who is: its place on each and what it declared for events' age ranges and categories (lib/teams.ts). */
   teams: unknown[];
+  /** Tournament pairs' entries it is, or was, the partner on with its own account, and the partners it invited who accepted (lib/entry-partners.ts). */
+  tournamentPartners: unknown[];
   /** Messages to and from people they play with: their setting, threads they can read, reports they made, suspensions (lib/message-privacy.ts). */
   playerMessages: unknown;
   /** Ratings earned from results at rated events: where it stands at each venue, sport and format, and each result that moved it (lib/ratings.ts). */
@@ -766,6 +768,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
       userId
     ),
     teams: await (await import("./teams")).teamsExport(userId),
+    tournamentPartners: await (await import("./entry-partners")).partnersExport(userId),
     playerMessages: await (await import("./message-privacy")).messagesExport(userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(
@@ -1233,6 +1236,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await (await import("./ladders")).forgetLadderPlayer(userId, ANONYMOUS);
     // Off every team: the captaincy handed on or the team archived, the children they act for taken off, names kept on rosters anonymised.
     await (await import("./teams")).forgetTeamsOfUser(userId, ANONYMOUS);
+    // Nobody's partner any more, and its partner invitations not yet accepted gone (lib/entry-partners.ts).
+    await (await import("./entry-partners")).forgetPartnersOfUser(userId);
     // Their place in the ratings ledger becomes "(removed)", standing at the rating it had then, and the pools they were in are replayed (lib/ratings.ts).
     await (await import("./ratings")).forgetRatingsOfUser(userId);
     // What was marked about their own places at classes and lessons: kept as counts, naming nobody (lib/attendance.ts).

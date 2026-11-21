@@ -45,3 +45,19 @@ export function choiceOnly(query: Record<string, string | string[] | undefined>)
   const text = q.toString();
   return text ? `?${text}` : "";
 }
+
+/**
+ * The venue's booking page for a ladder challenge (`bookingPage`, the page and its `?sport=`), opened on the day the two
+ * agreed and, with a time agreed too, on that start for the match's length on any court, so the board shows that time
+ * picked. Only a choice on the board: nothing is held or booked by following it, and the board checks the time as for
+ * anybody (docs/features/tournaments.md#court-time-and-booking-for-a-challenge).
+ */
+export function challengeBookingHref(bookingPage: string, c: { agreedOn: string | null; agreedMin: number | null }, minutes: number): string {
+  if (!c.agreedOn) return bookingPage;
+  const at = bookingPage.indexOf("?");
+  const path = at === -1 ? bookingPage : bookingPage.slice(0, at);
+  const query = new URLSearchParams(at === -1 ? "" : bookingPage.slice(at + 1));
+  const sport = query.get("sport") ?? "";
+  const timed = c.agreedMin !== null && Number.isInteger(minutes) && minutes > 0;
+  return `${path}${choiceSearch(at === -1 ? "" : bookingPage.slice(at), { sport, date: c.agreedOn, pick: timed ? { courtId: -1, start: c.agreedMin!, minutes } : null })}`;
+}

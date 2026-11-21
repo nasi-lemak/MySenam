@@ -677,7 +677,9 @@ published in full only on a guardian's authorisation. One rule decides it, `src/
   never. An adult is shown as entered. A tournament set to short names (*Names on the public live page*) shows everybody short on
   its public page and live page, whatever a guardian has allowed.
 - **Declared, never verified.** A minor is one with a guardian's agreement recorded at entry, a participant a guardian manages
-  ([ADR 0022](decisions/0022-children-managed-from-an-adults-account.md)), or a date of birth under 18 on the event's first day (today,
+  ([ADR 0022](decisions/0022-children-managed-from-an-adults-account.md)), a tournament pair's partner a guardian accepted for with
+  their own account ([a partner with their own account](../features/tournaments.md#a-partner-with-their-own-account); the pair is then
+  shown short whole, and the guardian's authorisation of the entrant's full name does not lift it), or a date of birth under 18 on the event's first day (today,
   for a list of people with no event). An event with no age range that a child entered by themselves, with no guardian recorded, cannot
   be told from an adult: the app does not guess ages and asks for no identity document.
 - **Public functions take the public audience; staff functions do not call the rule.** The organiser's tabs, check-in, the official's
@@ -723,6 +725,16 @@ An authorised exception is the one thing that can show a child's full name:
 This code does not decide whether publishing a child's name is lawful, with or without a guardian's agreement, in any country: the wording of
 the authorisation and of the privacy notice's paragraph on it awaits the owner's lawyer's review
 ([open questions](#open-questions-for-professional-review-retention-and-documents)).
+
+### A tournament pair's partner with their own account
+
+`entry_partners` (migration 0356) holds an invitation to be a pair's partner and, once accepted, the account that
+accepted (the partner's own, or a guardian's for a child, with the child as the participant), and when. The address it
+was sent to is kept only as a keyed hash, with a keyed hash of the link; the holder is never told who accepted. Erasing
+the partner's account deletes their rows and the invitations they sent that were never accepted; erasing a child's
+record deletes theirs; invitations never accepted are deleted two days after they run out or are withdrawn; the
+partner's export lists the entries they were the partner on (`tournamentPartners`)
+([the feature](../features/tournaments.md#a-partner-with-their-own-account)).
 
 ### Teams
 

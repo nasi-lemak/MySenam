@@ -197,6 +197,15 @@ not stop it, so the answer itself must say nothing:
   `tests/player-invitations.test.ts`). Inviting somebody the inviter already
   knows here, picked from their lists, names an account they have seen and is
   unchanged.
+- **Inviting a tournament pair's partner by email** (`src/lib/entry-partners.ts`):
+  the same way: never looked up, the same reply and the same email queued
+  whoever holds the address, only keyed hashes kept, a single-use link for 14
+  days bound to that entry and to the account signed in with that address, and
+  every link that cannot be used (not an adult, a block, the entry withdrawn)
+  answered `404 PTN_INVITE_INVALID`. The holder sees *invitation sent*, then
+  *accepted*, never a name
+  ([a partner with their own account](../features/tournaments.md#a-partner-with-their-own-account);
+  `tests/entry-partners.test.ts`).
 - **Withdrawing an emailed invitation** (a guest's, a game's or a group's)
   takes no address: it names the invitation, and answers and works the same
   whether or not an account holds the address it went to. The address is

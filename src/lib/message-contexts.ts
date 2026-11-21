@@ -233,10 +233,12 @@ async function tournamentMatchContext(id: number): Promise<Context | null> {
     id: number; user_id: number | null; user_name: string | null; name: string; team_name: string | null; team_id: number | null; participant_id: number | null;
     guardian_name: string | null; birth_date: string | null; partner_birth_date: string | null;
   }[];
+  // A pair whose partner is a child a guardian accepted for (lib/entry-partners.ts) is a declared minor's pair.
+  const childPartners = await (await import("./entry-partners")).entriesWithChildPartner(rows.map((e) => e.id));
   const seats = rows.flatMap((e) => {
     const seat = entrantSeat({
       userId: e.user_id, userName: e.user_name, name: e.name, team: e.team_id !== null || e.team_name ? (e.team_name ?? e.name) : null,
-      participantId: e.participant_id, guardian: !!e.guardian_name, birthDate: e.birth_date, partnerBirthDate: e.partner_birth_date, on: m.starts_on,
+      participantId: e.participant_id, guardian: !!e.guardian_name || childPartners.has(e.id), birthDate: e.birth_date, partnerBirthDate: e.partner_birth_date, on: m.starts_on,
     });
     return seat ? [seat] : [];
   });

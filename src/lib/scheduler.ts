@@ -215,6 +215,8 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
     // Team leagues' unanswered fixture reports stand; teams' left members and old invitations are forgotten (lib/team-leagues.ts, lib/teams.ts).
     await (await import("./team-leagues")).teamLeagueHousekeeping();
     await (await import("./teams")).teamHousekeeping();
+    // Partner invitations never accepted, long past their time (lib/entry-partners.ts).
+    await (await import("./entry-partners")).partnerHousekeeping();
     // Ladders: reports nobody answered stand, ignored challenges forfeit, freezes end, idle players drop (lib/ladders.ts).
     await (await import("./ladders")).ladderHousekeeping();
   } catch (err) {

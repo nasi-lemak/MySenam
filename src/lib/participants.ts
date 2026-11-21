@@ -1011,6 +1011,8 @@ export async function eraseParticipant(id: number, why: string): Promise<void> {
   await (await import("./leagues")).forgetLeagueParticipant(id, ANONYMOUS);
   await (await import("./ladders")).forgetLadderParticipant(id, ANONYMOUS);
   await (await import("./teams")).forgetTeamsOfParticipant(id, ANONYMOUS);
+  // No longer anybody's partner (lib/entry-partners.ts).
+  await (await import("./entry-partners")).forgetPartnersOfParticipant(id);
   await (await import("./ratings")).forgetRatingsOfParticipant(id);
   await db.prepare("DELETE FROM participants WHERE id = ?").run(id);
 }

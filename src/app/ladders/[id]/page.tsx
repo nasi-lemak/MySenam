@@ -14,6 +14,9 @@ import type { RubberKind } from "@/lib/competition-templates";
 import { CONFIRM_DAYS } from "@/lib/ladders-constants";
 import { MessagesLink } from "@/components/MessagesLink";
 import { AgreeAfterLook } from "@/components/HoldAgreement";
+import { scoreExample } from "@/lib/result-text";
+import { useScrollToHash } from "@/components/useScrollToHash";
+import { challengeBookingHref } from "@/lib/booking-address";
 
 const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
 const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
@@ -45,6 +48,8 @@ export default function LadderPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  // "Your matches" links to one challenge here (`#challenge-<id>`): shown once the page is in.
+  useScrollToHash(data !== null);
 
   async function post(url: string, body: object): Promise<boolean> {
     setError(null);
@@ -298,7 +303,7 @@ function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace
   const when = c.proposedOn ? `${c.proposedOn} ${clock(c.proposedMin)}` : "";
   const result = c.winner !== null ? `${c.winner === p.playerId ? t("ldp.iWon") : t("ldp.theyWon", { name: other })} ${c.score ?? ""}`.trim() : "";
   return (
-    <li className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+    <li id={`challenge-${c.id}`} className="scroll-mt-20 space-y-2 rounded-lg border border-slate-200 bg-white p-3">
       <MessagesLink kind="ladder-challenge" id={c.id} what="match" />
       {c.status === "pending" && waitingFor === p.playerId && <p>{t("ldp.pendingMine", { name: other, date: c.respondBy ?? "" })}</p>}
       {c.status === "pending" && when && c.proposedBy !== p.playerId && <p>{t("ldp.counterMine", { name: other, date: c.proposedOn ?? "", time: clock(c.proposedMin) })}</p>}
@@ -405,7 +410,7 @@ function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace
             <option value="me">{t("ldp.iWon")}</option>
             <option value="them">{t("ldp.theyWon", { name: other })}</option>
           </select>
-          <input aria-label={t("ldp.score")} placeholder="21-15, 18-21, 21-10" value={score} onChange={(e) => setScore(e.target.value)} className={`w-44 ${input}`} />
+          <input aria-label={t("ldp.score")} placeholder={scoreExample(x)} value={score} onChange={(e) => setScore(e.target.value)} className={`w-44 ${input}`} />
           <button className={button} disabled={score.trim().length < 3} onClick={() => void act({ action: "report", winner: winner === "me" ? p.playerId : mineIsChallenger ? c.challenged : c.challenger, score })}>
             {t("ldp.send")}
           </button>
@@ -436,7 +441,7 @@ function ChallengeCourt({ t, x, p, c, url, post, other }: { t: T; x: LadderDetai
       {!c.hold && <p className="text-xs text-slate-600">{t("ofc1.lb.none")}</p>}
       {!c.hold && (
       <div className="flex flex-wrap items-end gap-2">
-        <Link href={`${p.bookingPage}${c.agreedOn ? `&date=${c.agreedOn}` : ""}`} className={plain}>
+        <Link href={challengeBookingHref(p.bookingPage, c, x.courtTime.matchMinutes)} className={plain}>
           {t("ofc1.lb.book")}
         </Link>
         <input aria-label={t("ofc1.lb.code")} placeholder={t("ofc1.lb.code")} value={code} onChange={(e) => setCode(e.target.value)} className={`w-40 ${input}`} />
@@ -589,7 +594,7 @@ function TeamMatch({ t, x, p, c, url, post }: { t: T; x: LadderDetail; p: MyPlac
               </select>
               <input
                 aria-label={`${label(k, i)}: ${t("ldp.score")}`}
-                placeholder="21-15, 18-21, 21-10"
+                placeholder={scoreExample(x)}
                 value={games[i]?.score}
                 onChange={(e) => setGames(games.map((g, j) => (j === i ? { ...g, score: e.target.value } : g)))}
                 className={`w-44 ${input}`}

@@ -13,6 +13,8 @@ import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { shortDate } from "@/lib/region";
 import type { FixtureView, TeamLeagueDetail } from "@/lib/team-leagues";
 import { MessagesLink } from "@/components/MessagesLink";
+import { scoreExample } from "@/lib/result-text";
+import { useScrollToHash } from "@/components/useScrollToHash";
 
 type Captained = { id: number; name: string; sport: string; members: number };
 type RosterMember = { id: number; name: string | null; junior: boolean; role: string };
@@ -55,6 +57,8 @@ export default function TeamLeaguePage() {
   useEffect(() => {
     void load();
   }, [load]);
+  // "Your matches" links to one fixture here (`#fixture-<id>`): shown once the league is in.
+  useScrollToHash(league !== null);
 
   async function post(body: object): Promise<boolean> {
     setError(null);
@@ -374,7 +378,7 @@ function FixtureRow({
   }[f.status];
   const score = f.result && f.status !== "void" ? (f.result.winner === "draw" ? `${f.result.score ?? `${f.result.home}-${f.result.away}`}` : (f.result.score ?? `${f.result.home}-${f.result.away}`)) : null;
   return (
-    <li className="py-2 text-sm">
+    <li id={`fixture-${f.id}`} className="scroll-mt-20 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong className={enteredIds.has(f.home.id) ? "" : "text-slate-500"}>{f.home.name}</strong> {t("tml.v")} <strong className={enteredIds.has(f.away.id) ? "" : "text-slate-500"}>{f.away.name}</strong>
@@ -539,7 +543,7 @@ function ReportForm({ t, league, f, post }: { t: T; league: TeamLeagueDetail; f:
             value={rows[i].score}
             disabled={rows[i].walkover}
             onChange={(e) => setRows(rows.map((r, k) => (k === i ? { ...r, score: e.target.value } : r)))}
-            placeholder={league.rules.scoring.kind === "tally" ? "3-2" : "21-15, 18-21, 21-10"}
+            placeholder={scoreExample(league)}
             className={`w-48 ${input}`}
             aria-label={`${gameLabel(t, league.rubbers, i)}: ${t("tml.score")}`}
           />

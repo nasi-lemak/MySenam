@@ -10,6 +10,7 @@ import { answerReport, openReports, reportResult } from "@/lib/match-reports";
 import { guardianEntrant, isEntrantRefusal } from "@/lib/competition-entrants";
 import { listManaged } from "@/lib/managed-people";
 import { namedForThePublic } from "@/lib/public-names";
+import { endPartner, invitePartner, partneredEntries, partnerState, withdrawPartnerInvitation } from "@/lib/entry-partners";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,9 @@ async function visible(req: NextRequest, id: number) {
 
 /**
  * The draw, the groups, the bracket and the times; and, signed in, your entry, the entries you made for people you
- * act for (`managed`), those people (`people`, to enter one), and the results waiting on those matches.
+ * act for (`managed`), those people (`people`, to enter one), and the results waiting on those matches. For a pair's
+ * entry of your own, its partner invitation (`partner`: one out, or accepted; never who); and the entries you are the
+ * partner on, having accepted with your own account (`partnered`: the child's name for one accepted for a child).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const t = await visible(req, Number((await params).id));
@@ -32,11 +35,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const mine = user ? await myEntry(user.id, t.id) : null;
   const managed = user ? await managedEntries(user.id, t.id) : [];
   const people = user ? (await listManaged(user.id)).map((p) => ({ id: p.id, name: p.displayName })) : [];
-  // Reports on the player's own matches (and those of the people they entered) only: who reported, and what.
-  const ours = new Set([...(mine ? [mine.id] : []), ...managed.map((e) => e.id)]);
+  const partnered = user ? (await partneredEntries(user.id, t.id)).map((p) => ({ entryId: p.entryId, childName: p.childName })) : [];
+  const partner = mine && t.teamSize === 2 && t.entryKind !== "team" ? await partnerState(mine.id) : null;
+  // Reports on the player's own matches (and those of the people they entered, and the pairs they partner) only: who reported, and what.
+  const ours = new Set([...(mine ? [mine.id] : []), ...managed.map((e) => e.id), ...partnered.map((p) => p.entryId)]);
   const myMatches = new Set(detail.matches.filter((m) => (m.a !== null && ours.has(m.a)) || (m.b !== null && ours.has(m.b))).map((m) => m.id));
   const reports = ours.size > 0 && t.resultsBy === "players" ? (await openReports(t.id)).filter((r) => myMatches.has(r.matchId)).map((r) => ({ ...r, disputeNote: undefined })) : [];
-  return NextResponse.json({ tournament: detail, mine, managed, people, signedIn: user !== null, reports });
+  return NextResponse.json({ tournament: detail, mine, managed, people, signedIn: user !== null, reports, partner, partnered });
 }
 
 /**
@@ -46,7 +51,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * (their declared `gender` where the event is women's, men's or mixed). `{ action: "withdraw", entryId? }` (before
  * the draw), or `{ action: "pay", entryId? }` — the account's own entry, or one it made for somebody it acts for.
  * Where players enter results: `{ action: "report", matchId, winner, score?, walkover? }` (`winner: null` for a draw),
- * `{ action: "confirm", matchId }` or `{ action: "dispute", matchId, note }` by the other side.
+ * `{ action: "confirm", matchId }` or `{ action: "dispute", matchId, note }` by the other side. A pair's partner with an
+ * account of their own (lib/entry-partners.ts): `{ action: "invite_partner", email }` for your own entry (the same answer
+ * whoever holds the address), `{ action: "withdraw_partner_invitation" }`, and `{ action: "end_partner", entryId? }` by
+ * either side (the holder, or the partner naming the entry).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -71,6 +79,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body.action === "confirm" || body.action === "dispute") {
     const done = await answerReport(user.id, Number(body.matchId), body.action === "confirm" ? { confirm: true } : { dispute: String(body.note ?? "") });
     if (!done.ok) return NextResponse.json({ error: done.error }, { status: 409 });
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "invite_partner" || body.action === "withdraw_partner_invitation") {
+    const limited = await rateLimit(req, "social");
+    if (limited) return limited;
+    const mine = await myEntry(user.id, t.id);
+    if (!mine) return NextResponse.json({ error: "You have not entered." }, { status: 404 });
+    const done = body.action === "invite_partner" ? await invitePartner(user, mine.id, body.email) : await withdrawPartnerInvitation(user.id, mine.id);
+    if (!done.ok) return refusal(done, done.status ?? 409);
+    return NextResponse.json({ partner: done.value });
+  }
+  if (body.action === "end_partner") {
+    const own = await myEntry(user.id, t.id);
+    const entryId = Number.isInteger(body.entryId) ? (body.entryId as number) : own?.id;
+    const done = await endPartner(user.id, entryId);
+    if (!done.ok) return refusal(done, done.status ?? 409);
     return NextResponse.json({ ok: true });
   }
   if (body.action === "pay") {

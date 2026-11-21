@@ -21,6 +21,7 @@ import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
 import { YourUsual } from "@/components/YourUsual";
+import { MyMatches } from "@/components/MyMatches";
 import { MyVenues } from "@/components/MyVenues";
 import { GuestInvites } from "@/components/GuestInvites";
 import ManagedPeople from "@/components/ManagedPeople";
@@ -260,6 +261,9 @@ export default function AccountPage() {
           </div>
         )}
       </section>
+
+      {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
+      <MyMatches />
 
       {/* Where they usually play, with the next free times near their usual one (components/YourUsual.tsx). */}
       <YourUsual />
