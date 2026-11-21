@@ -245,7 +245,7 @@ describe("ladders", () => {
       const row = page.locator("tr").filter({ hasText: "Ravi Tester" });
       await row.getByLabel("Move Ravi Tester to rank").fill("1");
       await row.getByRole("button", { name: "Move", exact: true }).click();
-      await page.getByRole("alert").waitFor();
+      await page.getByRole("alert").getByText("Give a reason of at least three characters.").waitFor();
       await page.getByLabel("Reason for the next change", { exact: false }).fill("Reigning champion back from injury");
       await row.getByRole("button", { name: "Move", exact: true }).click();
       await page.locator("tbody tr").first().getByText("Ravi Tester").waitFor();
