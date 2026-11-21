@@ -267,7 +267,8 @@ export interface UseRecords {
   outages: { court_id: number; starts_on: string; ends_on: string | null }[];
   /**
    * Each court's own hours on each day the venue was open, where its booking policy gives it hours of its own (lib/booking-rules.ts
-   * `policyHoursOn`); a day missing is a day the court was shut. Without it, the venue's (`openOn`). Read by `fullnessByWeekdayHour`.
+   * `policyHoursOn`); a day missing is a day the court was shut. Without it, the venue's (`openOn`). Read by `measureUse` and
+   * `fullnessByWeekdayHour` alike (B77).
    */
   courtOpen?: Map<number, Map<string, { start: number; end: number }>>;
 }
@@ -296,7 +297,8 @@ const splitOf = (sold: number, sellable: number): UseSplit => ({
  *
  * What could be sold is each open day's hours times capacity, less whatever
  * staff took out of service: blocks on a court's own space or on a court
- * sharing its floor, and outages, within the hours it was open.
+ * sharing its floor, and outages, within the hours it was open. A court with
+ * hours of its own (`courtOpen`) is measured by them, not the venue's (B77).
  *
  * The floor is measured once (B11). A court whose own space is all it covers
  * is a piece of floor; a pitch's own space, only ever taken with its courts',
@@ -307,13 +309,27 @@ const splitOf = (sold: number, sellable: number): UseSplit => ({
 export function measureUse(records: UseRecords, dates: Iterable<string>): UseMeasure {
   const on = new Set(dates);
   const open = [...records.openOn].filter(([d]) => on.has(d));
-  const openHours = open.reduce((n, [, w]) => n + (w.end - w.start) / 60, 0);
   const capacityOf = new Map(records.courts.map((c) => [c.id, c.capacity]));
+  // A court sells its own hours where its booking policy gives it some (B77), else the venue's: the same
+  // window the week grid takes (`fullnessByWeekdayHour`), so the two agree.
+  const windowOf = (courtId: number, date: string): { start: number; end: number } | undefined => {
+    if (!on.has(date)) return undefined;
+    const venueOpen = records.openOn.get(date);
+    if (!venueOpen) return undefined;
+    const own = records.courtOpen?.get(courtId);
+    const w = own ? own.get(date) : venueOpen;
+    return w && w.end > w.start ? w : undefined;
+  };
+  const openHoursOf = (courtId: number) =>
+    open.reduce((n, [d]) => {
+      const w = windowOf(courtId, d);
+      return n + (w ? (w.end - w.start) / 60 : 0);
+    }, 0);
 
   // --- what could have been sold ------------------------------------------
   const outOf = new Map<number, number>();
   for (const b of records.blocks) {
-    const w = on.has(b.date) ? records.openOn.get(b.date) : undefined;
+    const w = windowOf(b.court_id, b.date);
     const capacity = capacityOf.get(b.court_id);
     if (!w || capacity === undefined) continue;
     const minutes = Math.max(0, Math.min(b.end_min, w.end) - Math.max(b.start_min, w.start));
@@ -322,8 +338,10 @@ export function measureUse(records: UseRecords, dates: Iterable<string>): UseMea
   for (const o of records.outages) {
     const capacity = capacityOf.get(o.court_id);
     if (capacity === undefined) continue;
-    for (const [d, w] of open) {
+    for (const [d] of open) {
       if (d < o.starts_on || (o.ends_on !== null && d > o.ends_on)) continue;
+      const w = windowOf(o.court_id, d);
+      if (!w) continue;
       outOf.set(o.court_id, (outOf.get(o.court_id) ?? 0) + (capacity * (w.end - w.start)) / 60);
     }
   }
@@ -358,7 +376,7 @@ export function measureUse(records: UseRecords, dates: Iterable<string>): UseMea
     perCourt.set(court.id, {
       soldHours: soldBy.get(court.id) ?? 0,
       inUseHours: inUse,
-      sellableHours: Math.max(0, openHours * court.capacity - (outOf.get(court.id) ?? 0)),
+      sellableHours: Math.max(0, openHoursOf(court.id) * court.capacity - (outOf.get(court.id) ?? 0)),
     });
   }
 

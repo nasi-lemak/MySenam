@@ -749,7 +749,7 @@ function MyGames({
                   {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: g.joined, spots: g.spots })}
                   {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
                 </span>
-                <span aria-hidden="true" className="text-slate-400">›</span>
+                <span aria-hidden="true" className="text-slate-500">›</span>
               </button>
             )
           )}

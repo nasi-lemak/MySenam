@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EligibilityLine, EligibilityStatus } from "@/lib/eligibility";
 import type { KindNeeds } from "@/lib/court-activities";
 import type { Phrase, T } from "@/lib/i18n";
@@ -252,20 +252,16 @@ export function useManagedPeople(signedIn: boolean): ManagedChoice[] {
  * tick themselves. Until the person changes it, the start follows the people as they load.
  */
 export function useStartingWho(people: { id: number }[]) {
-  const [forIds, setForIds] = useState<number[]>([]);
-  const [meToo, setMeToo] = useState(true);
-  const touched = useRef(false);
-  useEffect(() => {
-    if (touched.current || people.length === 0) return;
-    const chosen = storedTaking();
-    setForIds(people.map((p) => p.id).filter((id) => chosen.includes(String(id))));
-    setMeToo(chosen.includes(SELF));
+  // Worked out on each render until the person chooses, never corrected by an effect afterwards: a tick made
+  // between a first render and such a correction would otherwise act on the box as it was and be undone.
+  const [chosen, setChosen] = useState<{ forIds: number[]; meToo: boolean } | null>(null);
+  const start = useMemo(() => {
+    if (people.length === 0) return { forIds: [] as number[], meToo: true };
+    const stored = storedTaking();
+    return { forIds: people.map((p) => p.id).filter((id) => stored.includes(String(id))), meToo: stored.includes(SELF) };
   }, [people]);
-  const choose = (ids: number[], me: boolean) => {
-    touched.current = true;
-    setForIds(ids);
-    setMeToo(me);
-  };
+  const { forIds, meToo } = chosen ?? start;
+  const choose = useCallback((ids: number[], me: boolean) => setChosen({ forIds: ids, meToo: me }), []);
   return { forIds, meToo, choose };
 }
 

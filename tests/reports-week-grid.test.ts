@@ -87,6 +87,15 @@ describe("how full each hour of the week was", () => {
     expect(cell(cells, 1, 7)).toBeUndefined();
   });
 
+  it("measures the figures at the top by each court's own hours too, so the two agree (B77)", () => {
+    // Court B: six open days (Thursday closed) of ten hours, less Friday's two blocked hours.
+    expect(report!.byCourt.find((c) => c.courtId === b)!.sellableHours).toBe(6 * 10 - 2);
+    // Court A, the venue's hours: six days of fourteen, less Wednesday's outage.
+    expect(report!.byCourt.find((c) => c.courtId === a)!.sellableHours).toBe(6 * 14 - 14);
+    const open = report!.byWeekdayHour.reduce((n, c) => n + c.openHours, 0);
+    expect(report!.utilisation.courts.sellableHours).toBe(open);
+  });
+
   it("leaves out a closed day, an outage and a block", () => {
     const cells = report!.byWeekdayHour;
     expect(cells.filter((c) => c.weekday === 3)).toEqual([]);

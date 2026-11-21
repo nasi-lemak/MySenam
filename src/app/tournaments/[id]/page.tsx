@@ -323,7 +323,7 @@ export default function TournamentPage() {
                           ? `${m.score ?? ""} (${t("tour.drawn")})`
                           : m.score}
                   </span>
-                  {/* A match's messages are the entries' accounts' (lib/message-contexts.ts): not a partner's, who reports and answers results only. */}
+                  {/* A match's messages are the entries' accounts' (see the messaging library's match contexts): not a partner's, who reports and answers results only. */}
                   {ourSide(m) !== null && !partnerOnly(m) && m.a !== null && m.b !== null && m.status !== "bye" && <MessagesLink kind="tournament-match" id={m.id} what="match" />}
                   {x.resultsBy === "players" && ourSide(m) !== null && m.status === "scheduled" && m.a !== null && m.b !== null && (
                     <MyResult t={t} x={x} m={m} mine={ourSide(m)!} names={names} report={(data.reports ?? []).find((r) => r.matchId === m.id) ?? null} act={act} />

@@ -146,7 +146,7 @@ export function PriceGridPanel({ courts }: { courts: Court[] }) {
                       {row.cells.map((cell, i) => (
                         <td key={grid.days[i].date} className={`whitespace-nowrap px-2 py-1 ${cell?.peak ? "bg-brand-50" : ""}`} data-peak={cell?.peak ? "" : undefined}>
                           {cell === null ? (
-                            <span className="text-slate-400">{grid.days[i].closed ? t("pg.closed") : "—"}</span>
+                            <span className="text-slate-500">{grid.days[i].closed ? t("pg.closed") : "—"}</span>
                           ) : (
                             <>
                               <span className="font-semibold">{money(cell.public)}</span>

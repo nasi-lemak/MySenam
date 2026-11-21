@@ -160,7 +160,7 @@ describe("the desk's routes", () => {
   it("checks a booking in and takes its payment in one request (In & paid); a method is never assumed", async () => {
     const { zone } = await venueHours(allDay);
     const [h, m] = new Date().toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number);
-    const start = Math.ceil((h * 60 + m + 1) / 30) * 30;
+    const start = Math.ceil((h * 60 + m + 1) / 60) * 60; // bookings here start on the hour
     // Too near midnight for a booking today to fit before the day ends: nothing to check in.
     if (start + 60 > 24 * 60) return;
     const today = todayISO(zone);

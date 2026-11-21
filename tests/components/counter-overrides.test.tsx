@@ -84,7 +84,11 @@ describe("a counter booking refused by the venue's policies", () => {
     expect(posts[0].paidAtCounter).toBeUndefined();
     expect(screen.getByText("Take payment now")).toBeTruthy();
     expect(screen.queryByText("Override for this booking")).toBeNull();
+    // No method is chosen for staff (B78): nothing can be put down as cash by default.
+    expect((screen.getByLabelText(/Paid by/) as HTMLSelectElement).value).toBe("");
+    expect((screen.getByRole("button", { name: "Book, paid now" }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => void fireEvent.change(screen.getByLabelText(/Paid by/), { target: { value: "qr" } }));
+    expect((screen.getByRole("button", { name: "Book, paid now" }) as HTMLButtonElement).disabled).toBe(false);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Book, paid now" })));
     expect(posts).toHaveLength(2);
     expect(posts[1]).toMatchObject({ paidAtCounter: "qr", name: "Walk In" });

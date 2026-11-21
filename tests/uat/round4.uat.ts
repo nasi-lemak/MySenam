@@ -117,7 +117,7 @@ const peopleOf = (page: Page) => page.locator("section#people");
 async function inviteAtCounter(page: Page, range: Range, at: { courtId: number; date: string; hour: number }, adult: Actor, guardianPhone: string, child: string): Promise<string> {
   const adultName = `${adult.name} Tester`;
   await page.goto(laneLink(range.venueId, at.courtId, at.date, at.hour));
-  await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
+  await page.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
   await page.getByLabel("Name", { exact: true }).fill(adultName);
   await page.getByLabel("Phone", { exact: true }).fill(adult.phone);
   await page.getByRole("button", { name: "For somebody on this number (a child)?" }).click();

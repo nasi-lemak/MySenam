@@ -157,13 +157,13 @@ describe("participants: children apart from the account that books for them", ()
     const bilalCode = await s.step(manager, "books a lane for Bilal past the rules at the counter: a manager may, and it is recorded", async () => {
       const mp = manager.page;
       await mp.goto(laneLink(range.venueId, second.courtId, second.date, second.hour));
-      await mp.getByRole("button", { name: /^Book · RM/ }).waitFor();
+      await mp.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
       await mp.getByLabel("Name", { exact: true }).fill(`${parent.name} Tester`);
       await mp.getByLabel("Phone", { exact: true }).fill(parent.phone);
       await mp.getByRole("button", { name: "For somebody on this number (a child)?" }).click();
       await mp.getByRole("checkbox", { name: /^Bilal/ }).check();
       await mp.getByLabel(/^Book outside this court's rules/).check();
-      await mp.getByRole("button", { name: /^Book · RM/ }).click();
+      await mp.getByRole("button", { name: /^Book unpaid · RM/ }).click();
       return confirmedCode(mp);
     });
 
@@ -294,7 +294,7 @@ describe("participants: children apart from the account that books for them", ()
     /** The booking form at the counter, for the guardian in front of the desk, with the people on their number looked up. */
     const atCounter = async () => {
       await page.goto(laneLink(range.venueId, slot.courtId, slot.date, slot.hour));
-      await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
+      await page.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
       await page.getByLabel("Name", { exact: true }).fill(guardian.name);
       await page.getByLabel("Phone", { exact: true }).fill(guardian.phone);
       await page.getByRole("button", { name: "For somebody on this number (a child)?" }).click();
@@ -318,7 +318,7 @@ describe("participants: children apart from the account that books for them", ()
     });
 
     await s.step(desk, "books the lane for Mei and is refused: she has no sign-off of her own, and the guardian's number is not hers", async () => {
-      await page.getByRole("button", { name: /^Book · RM/ }).click();
+      await page.getByRole("button", { name: /^Book unpaid · RM/ }).click();
       await page.getByText(/Mei needs the venue's own sign-off for Archery first/).waitFor();
     });
 
@@ -362,7 +362,7 @@ describe("participants: children apart from the account that books for them", ()
       const mei = page.getByRole("checkbox", { name: /^Mei/ });
       await mei.check();
       expect(await page.getByRole("checkbox", { name: "The number holder takes part too" }).isChecked()).toBe(false);
-      await page.getByRole("button", { name: /^Book · RM/ }).click();
+      await page.getByRole("button", { name: /^Book unpaid · RM/ }).click();
       return confirmedCode(page);
     });
 

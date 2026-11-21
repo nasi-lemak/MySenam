@@ -963,10 +963,10 @@ describe("the venue's policies at the counter, and a manager's override", () => 
     /** At the counter: the venue's page with a staff session, the hour picked, the caller's name and number given, booked. */
     const counterBook = async (a: Actor, at: { courtId: number; date: string; hour: number }, name: string, phone: string) => {
       await a.page.goto(slotLink(club.venueId, "tennis", at.courtId, at.date, at.hour));
-      await a.page.getByRole("button", { name: /^Book · RM/ }).waitFor();
+      await a.page.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
       await a.page.getByLabel("Name", { exact: true }).fill(name);
       await a.page.getByLabel("Phone", { exact: true }).fill(phone);
-      await a.page.getByRole("button", { name: /^Book · RM/ }).click();
+      await a.page.getByRole("button", { name: /^Book unpaid · RM/ }).click();
     };
 
     await s.step(manager, "under Venue details, opens Manager overrides: every one off; turns on the house rules' limits", async () => {

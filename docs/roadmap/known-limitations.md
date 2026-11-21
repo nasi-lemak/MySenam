@@ -227,7 +227,7 @@ and are not counted below.
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
-| [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): the headline utilisation and the occupancy grid measure against the venue's hours where the week grid takes each court's own (B77); a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | B77 below; the rest kept |
+| [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
 | [Can't come to a class session](#cant-come-to-a-class-session): no move to another session of the class; nothing refunded or credited after the cutoff; the place not offered to the waiting list | 2 / 7 | Families and class customers | The owner decides on moving a place and on crediting a notified absence ([roadmap](roadmap.md)) |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
@@ -244,11 +244,10 @@ and are not counted below.
 | [Sign-offs online rest on the account](#activities); [approval applications](#activities): retention periods provisional pending legal review, the off-site erasure ledger unverified against a real bucket | 5 / 7 / 3 | Climbing, archery and hire venues | A lawyer's review of the periods per activity and jurisdiction |
 | [No CSRF token; inline styles](#operations-and-security-s); [refunding to credit](#money-m) by its transaction; [disputes lost in part](#money-m) settled by hand; [negative credit after a chargeback](#accepted) | 5 | — | Kept |
 | [Staff moves not asked the house rules; the class page without override or pay-now buttons; overrides not in the bookings export](#booking-and-availability-b) | 3 / 5 | Venues | Kept for now: the activity log carries overrides; the class page's buttons when a venue needs them |
-| [B78: the counter's *Take payment now* starts on cash](#booking-and-availability-b) | 1 | Front desk, the till | The owner confirms the method is never preselected there either; then the fix and its test |
 | [The front desk](#the-front-desk): a paid booking is not extended; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; dialogs left in the day list; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a paid booking's extension); the scenarios run on the AI VM with the next release check |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
-| [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; a corrected pairing told again; no calendar feed; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders, the feed and the attachment are [roadmap](roadmap.md) rows; the re-telling is the owner's to keep or change |
+| [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; no calendar feed; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders, the feed and the attachment are [roadmap](roadmap.md) rows |
 | [Deliberately unsupported](#deliberately-unsupported): surge pricing, referral credit, one country per install, storefronts not data separation, no turnstiles, signed sets prove origin only, off-site copies need a location | 5 | — | Kept |
 | [Business-process audit, 6 November 2026: open items](#business-process-audit-6-november-2026-open-items): what is still open, partly fixed or waiting for a decision after the 7 November hardening round (counted in its [record](../audits/hardening-2026-11-07.md#2-what-the-round-did-to-each-remaining-finding)), and what the fixes left | 1 / 2 / 5 / 6 / 7 | Venues, customers, the platform | The remediation order is in the [audit's roadmap](../audits/remediation-roadmap-2026-11-06.md); decisions are the owner's, in the [business decisions](../audits/business-decisions-2026-11-06.md) |
 
@@ -483,8 +482,6 @@ code); scripts need the response's nonce (resolved below).
 
 | ID | Defect | Evidence | Test to write first | Priority |
 | -- | ------ | -------- | ------------------- | -------- |
-| B77 | The period report's *how full* figure, each court's line and the occupancy grid measure what could be sold against the **venue's** hours (`measureUse` in `src/lib/reports.ts`), while a court's booking policy may keep shorter hours of its own: such a court reads emptier than it was. The report's grid of [how full each hour of the week was](../features/reporting.md#reporting) takes each court's own hours, so for such a venue the two disagree. Found while building the grid, 21 November 2026; not changed here, since it moves every figure that reads utilisation | `fullnessByWeekdayHour` reads `courtOpen`, `measureUse` reads `openOn` | A court with own hours of 8 AM to 6 PM at a venue open 8 AM to 10 PM: its sellable hours are ten a day, not fourteen | P3 |
-| B78 | At the counter, when a number with strikes is refused, *Take payment now* asks how it was paid with a select that starts on **Cash**: pressing *Book, paid now* without changing it records cash. The documents say a counter form starts with no method chosen, so nothing is put down as cash by default ([how each counter sale was paid](../features/payments-and-credit.md#how-each-counter-sale-was-paid)), and the rule given for the front desk is that staff choose the method. Not changed silently: flagged for the owner to confirm. The counter form's own *Book & paid* buttons ([a walk-in at the counter](../features/venue-operations.md#a-walk-in-at-the-counter)) assume none | `src/components/BookingBoard.tsx` (`payVia` starts as `"cash"`) | `tests/components/counter-overrides.test.tsx`: the select starts with no method and *Book, paid now* is disabled until one is chosen | P2 |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -1065,8 +1062,9 @@ partner ([ratings and rankings](#ratings-and-rankings)); building partner accoun
 alone pays and withdraws the entry, a match's messages stay between the entries' accounts (the partner is not in them),
 and the venue's staff screens do not show whether a partner accepted. In a knockout,
 **a pairing put right by a correction is told again**: the side whose opponent changed hears of the same match a second
-time, with who they now play, rather than keep a name that is no longer true (each match and pairing is told once; whether
-a changed pairing should instead be said in the knockout-changed email alone is the owner's to say). *Your matches* lists
+time, with who they now play, rather than keep a name that is no longer true (each match and pairing is told once). Kept by
+decision (21 November 2026, the owner leaving it to the team's judgement): a player who was told an opponent is told the
+one they now play. *Your matches* lists
 no heats of a performance event, a box league's match has no day until the players arrange it, and its calendar file is a
 download per match, not a feed (a second download replaces the entry by its UID; a personal calendar feed is a
 [roadmap](roadmap.md) row). A ladder challenge's *Book a court* fills in the agreed day, start and length only: the booking
@@ -1164,11 +1162,12 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
 
 - **A share cannot change once anybody has paid theirs** (or is paying): the
   change is refused, so everybody in a game pays the same share and no payment
-  is left at a price the game no longer has. Applying a new share to only those
-  not yet paid, and what a share already paid at the old price then comes to,
-  is a money question for the owner, not decided in code; until then the host
-  keeps the share, or calls the game off (shares refunded by the venue) and
-  opens it again.
+  is left at a price the game no longer has. Kept by decision (21 November
+  2026, the owner leaving it to the team's judgement): a new share for only
+  those not yet paid would have people in one game paying different amounts,
+  and a lower one would owe money back to those who paid; the same rule a split
+  booking keeps (B54). The host keeps the share, or calls the game off (shares
+  refunded by the venue) and opens it again.
 - **Carrying a weekly game on is the host's tap:** a new weekly booking at the
   same court and time is offered first, but nothing carries one on by itself,
   and the booking is made and paid as any weekly booking. A booking series
@@ -1424,8 +1423,7 @@ and a lawyer's approval.
 - **The week's figures** ([reporting](../features/reporting.md#reporting)):
   the comparison with the period before is with the days just before of the same
   length, not with the same period a year earlier; the grid of how full each hour
-  was covers the courts' floor only (shared facilities are in places, apart), and
-  disagrees with the headline figure for a court with hours of its own (B77, above).
+  was covers the courts' floor only (shared facilities are in places, apart).
   *This week* and *last week* count weeks from Monday; a venue cannot start its week
   on another day (by design, 5).
 - **Previewing what customers receive**
@@ -1774,6 +1772,8 @@ IDs are not reused. Each fix came with the test recommended above.
 | B74 | A finished climbing event's dashboard page hid the officials' correction requests, so a manager could not preview, apply or decline one sent in the seven days after the finish | A finished counted event shows the requests, and only them | `tests/components/counted-grid.test.tsx` and the browser scenario *Climbing A* |
 | B75 | Refusing a heat correction that would change a climbing final with results said *arrange a re-swim by hand* | It says *re-climb* for counted events | `tests/counted-performances.test.ts` |
 | B76 | Moving a booking to another resource at the same time (`moveBooking`) did not ask the target resource's launch or tide window, so a booking could be moved onto a resource whose window was closed then, past a hard window too | It asks the target's window and refuses (`LAUNCH_*`); a manager's override is not offered on a move | `tests/advisory-windows.test.ts` |
+| B77 | The period report's *how full* figure, each court's line and the occupancy grid measured what could be sold against the venue's hours, while the week grid took each court's own, so a court with shorter hours of its own read emptier than it was and the two disagreed; `measureUse` now takes each court's own hours as the grid does | `tests/reports-week-grid.test.ts` (*measures the figures at the top by each court's own hours too*) |
+| B78 | At the counter, when a number with strikes was refused, *Take payment now* asked how it was paid with a select that started on **Cash**, so *Book, paid now* pressed without changing it recorded cash; the select now starts with no method chosen and *Book, paid now* waits until staff choose one, as the counter form's *Book & paid* buttons do | `tests/components/counter-overrides.test.tsx` |
 
 #### Business-process audit, 6 November 2026
 

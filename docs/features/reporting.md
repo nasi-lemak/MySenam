@@ -92,7 +92,9 @@ column.
   hall sold as one futsal pitch every evening therefore reads full, not a
   third idle, and the pitch is not a third court's worth of hours to sell.
   Beside it the report gives what the courts took per hour of floor that could
-  have been sold, and each court's line shows its own hours sold and, where a
+  have been sold, and each court's line shows its own hours sold (a court with
+  hours of its own is measured by them, as the week's grid is:
+  `tests/reports-week-grid.test.ts`) and, where a
   court sharing its floor was booked, the hours it was **in use** (not free to
   sell) besides ([B11](../roadmap/known-limitations.md#fixed-since-the-audit);
   `tests/reports-floor.test.ts`).

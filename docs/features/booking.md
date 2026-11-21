@@ -940,7 +940,8 @@ there. The counter form also offers it up front, for any booking: *Book &
 paid* with one button per method, the one pressed sent as `paidAtCounter`,
 beside *Book unpaid*, which sends none
 ([a walk-in at the counter](venue-operations.md#a-walk-in-at-the-counter)).
-The refusal's own *Take payment now* starts on cash (known limitation B78).
+The refusal's own *Take payment now* starts with no method chosen, and books
+only once staff choose one (`tests/components/counter-overrides.test.tsx`).
 
 ### Manager overrides
 

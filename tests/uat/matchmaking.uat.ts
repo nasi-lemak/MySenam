@@ -225,6 +225,8 @@ describe("matchmaking", () => {
     });
     await s.step(host, "invites last week's players to the second week", async () => {
       await games(host);
+      // A later date of a weekly game is one line until opened.
+      await host.page.getByTestId(`hosted-line-${week2}`).click();
       await host.page.getByTestId(`host-tools-${week2}`).getByRole("button", { name: "Invite last week's players" }).click();
       await host.page.getByText("Invitation sent, if they can be invited.").waitFor();
     });
@@ -304,6 +306,10 @@ describe("matchmaking", () => {
     await s.step(host, "calls the game off: the court stays booked, and the player is told", async () => {
       await games(host);
       await host.page.getByTestId(`host-tools-${gameId}`).getByRole("button", { name: "Call it off" }).click();
+      // Asked first, with who will be told; then confirmed.
+      const ask = host.page.getByTestId(`cancel-ask-${gameId}`);
+      await ask.getByText("Call off this game?").waitFor();
+      await ask.getByRole("button", { name: "Call it off" }).click();
       await host.page.getByText("Game called off. Everybody in it has been told.").waitFor();
       const mine = (await host.api("GET", "/api/my/bookings")).body.bookings as { code: string; status: string }[];
       expect(mine.find((b) => b.code === booking.code)?.status).toBe("confirmed");

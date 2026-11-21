@@ -1199,7 +1199,8 @@ function BookingForm({
   // strikes, the guest limit), override it for this booking (a manager, where the venue allows), or ask a manager.
   const [counterOffer, setCounterOffer] = useState<{ payNow: boolean; policy: string | null; overridable: boolean; askManager: boolean; hard?: boolean; reasonMin?: number } | null>(null);
   const [counterExtra, setCounterExtra] = useState<{ paidAtCounter?: CounterMethod; overridePolicies?: string[]; overrideReason?: string; overrideWindow?: boolean; windowReason?: string }>({});
-  const [payVia, setPayVia] = useState<CounterMethod>("cash");
+  // No method chosen until staff choose one: nothing is put down as cash by default (B78).
+  const [payVia, setPayVia] = useState<CounterMethod | "">("");
   const [overrideWhy, setOverrideWhy] = useState("");
   // At the counter, today: checked in as soon as it is booked (a walk-in about to play).
   const [checkInNow, setCheckInNow] = useState(false);
@@ -1521,7 +1522,8 @@ function BookingForm({
               <span className="font-medium">{t("r9.form.payNow")}</span>
               <label className="flex items-center gap-1">
                 {t("r9.form.payVia")}
-                <select value={payVia} onChange={(e) => setPayVia(e.target.value as CounterMethod)} className="rounded-md border border-slate-300 px-1 py-0.5 text-xs">
+                <select value={payVia} onChange={(e) => setPayVia(e.target.value as CounterMethod | "")} className="rounded-md border border-slate-300 px-1 py-0.5 text-xs">
+                  <option value="">{t("einv.choose")}</option>
                   {COUNTER_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {t(`r9.form.via.${m}`)}
@@ -1531,8 +1533,9 @@ function BookingForm({
               </label>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || payVia === ""}
                 onClick={() => {
+                  if (payVia === "") return;
                   const next = { ...counterExtra, paidAtCounter: payVia };
                   setCounterExtra(next);
                   void send(next);

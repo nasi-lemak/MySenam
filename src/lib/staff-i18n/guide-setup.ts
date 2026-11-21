@@ -657,7 +657,7 @@ const rows = [
   ],
   [
     "gs.try.live",
-    "Your venue is live, so customers see it and a booking made now is a real booking. MySenam has no pretend bookings for a live venue, so do not make one. To check prices without booking, see every hour of a week under Courts & rates → What customers pay. The checks below show what has already been tried.",
+    "Your venue is live, so customers see it and a booking made now is a real booking. MySenam has no pretend bookings for a live venue, so do not make pretend bookings here. To check prices without booking, see every hour of a week under Courts & rates → What customers pay. The checks below show what has already been tried.",
     "Pusat anda sudah beroperasi, jadi pelanggan melihatnya dan tempahan yang dibuat sekarang ialah tempahan sebenar. MySenam tidak mempunyai tempahan olok-olok untuk pusat yang sudah beroperasi, jadi jangan buat satu. Untuk menyemak harga tanpa menempah, lihat setiap jam dalam seminggu di bawah Gelanggang & kadar → Harga yang dibayar pelanggan. Semakan di bawah menunjukkan apa yang telah dicuba.",
     "您的场馆已上线，顾客能看到它，现在做的预订就是真实预订。MySenam 不为已上线场馆提供假预订，所以请不要做。要在不预订的情况下核对价格，请在“场地与价格”→“顾客支付的价格”中查看一周每个小时的价格。下面的检查显示已经试过的内容。",
   ],

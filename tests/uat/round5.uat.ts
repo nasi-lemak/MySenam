@@ -1048,7 +1048,7 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
       await s.step(desk, "registers a walk-in's daughter at the counter on her mother's name and number, the mother's declaration made to the desk; the mother has no account", async () => {
         await signIn(desk, centre.desk.email);
         await page.goto(link);
-        await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
+        await page.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
         await page.getByLabel("Name", { exact: true }).fill(guardian.name);
         await page.getByLabel("Phone", { exact: true }).fill(guardian.phone);
         await page.getByRole("button", { name: "For somebody on this number (a child)?" }).click();
@@ -1068,7 +1068,7 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
       const inviteCode = await s.step(desk, "Mei's father, with an account of his own, asks at the counter to become her guardian too: the desk finds Mei by her mother's number and makes a single-use code for his account", async () => {
         const adultName = "Father Tester";
         await page.goto(link);
-        await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
+        await page.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
         await page.getByLabel("Name", { exact: true }).fill(adultName);
         await page.getByLabel("Phone", { exact: true }).fill(father.phone);
         await page.getByRole("button", { name: "For somebody on this number (a child)?" }).click();

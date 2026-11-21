@@ -112,7 +112,7 @@ describe.skipIf(!marketplace)("the venue guide: setup, playbook, help and discov
       await pub.goto(`${url}/venue/${venueId}?date=${slot.date}&sport=badminton&court=${slot.courtId}&hour=${slot.hour}&duration=1`);
       await pub.getByText("Bookings you make here are test bookings.").waitFor();
       await fillContact(pub, { name: "Operator Tester", phone: operator.phone });
-      await pub.getByRole("button", { name: /^Book · RM/ }).click();
+      await pub.getByRole("button", { name: /^Book unpaid · RM/ }).click();
       await pub.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       const made = (await pub.getByText(/MS-[A-Z0-9]{4,}/).first().textContent())!.match(/MS-[A-Z0-9]{4,}/)![0];
       await pub.close();
