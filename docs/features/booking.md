@@ -278,7 +278,9 @@ priced as one is that day, without the discounts already on the booking, and
 added to what is still to pay; a booking anything is paid towards already
 (paid, a deposit or a friend's share, on an account, a payment page open) is
 not changed (`GAMES_ADD_SETTLED`): book the extra games as a booking of their
-own on the lane. In the activity log as *Added games to a booking*.
+own on the lane. In the activity log as *Added games to a booking*. A
+booking by time plays on with *Extend*, 30 or 60 minutes, on the same terms
+([more time on a booking](venue-operations.md#more-time-on-a-booking)).
 
 **Where games are taken.** The booking board (any lane or a named lane),
 the counter, weekly bookings, the quote, `POST /api/v1/bookings` and the MCP
@@ -924,7 +926,11 @@ cash, QR, transfer, card), and the booking (or class place) is marked paid
 then, on the record as any counter payment is (`payment.paid`). Never
 silently: without it, the counter is refused. Only staff send it
 (`R9_PAY_NOW_STAFF` otherwise). The API key takes no money, so it is refused
-there.
+there. The counter form also offers it up front, for any booking: *Book &
+paid* with one button per method, the one pressed sent as `paidAtCounter`,
+beside *Book unpaid*, which sends none
+([a walk-in at the counter](venue-operations.md#a-walk-in-at-the-counter)).
+The refusal's own *Take payment now* starts on cash (known limitation B77).
 
 ### Manager overrides
 

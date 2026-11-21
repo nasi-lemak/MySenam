@@ -702,20 +702,20 @@ describe("suspending a membership", () => {
       await flags.locator("li").filter({ hasText: bookedCode }).getByText(/membership suspended/).waitFor();
     });
 
-    await s.step(desk, "checks her booking today in at the desk: warned her membership is suspended on that date, and does not admit her", async () => {
+    await s.step(desk, "checks her booking today in at the desk: warned in its row that her membership is suspended on that date, and does not admit her", async () => {
       const dp = desk.page;
-      const seen: string[] = [];
-      dp.on("dialog", (d) => {
-        seen.push(d.message());
-        void d.dismiss();
-      });
       await dp.getByRole("button", { name: "Bookings", exact: true }).click();
       await dp.getByLabel("Day to show").fill(already.date);
       const row = dp.locator("tr").filter({ hasText: bookedCode });
+      const ask = dp.locator(`tr[data-row-panel="${bookedCode}"]`);
       await row.getByRole("button", { name: "check in", exact: true }).click();
-      await expect.poll(() => seen.length).toBe(1);
-      expect(seen[0]).toContain("This session is for members. Before you check them in:");
-      expect(seen[0]).toContain(`membership is suspended on ${already.date}.`);
+      // Unpaid, check in offers in & paid or in, pay later (the payment is not this scenario's).
+      const later = row.getByRole("button", { name: "in, pay later", exact: true });
+      await later.or(ask).first().waitFor();
+      if (await later.isVisible()) await later.click();
+      await ask.getByText("This session is for members. Before you check them in:").waitFor();
+      await ask.getByText(`membership is suspended on ${already.date}.`, { exact: false }).waitFor();
+      await ask.getByRole("button", { name: "Don't admit", exact: true }).click();
       await row.getByRole("button", { name: "check in", exact: true }).waitFor();
     });
 

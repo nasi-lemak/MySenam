@@ -8,7 +8,7 @@ import { supervisorsText } from "./RosterPanel";
 import { EnquiriesPanel } from "./EnquiriesPanel";
 import { ChangeTime } from "@/components/ChangeTime";
 import { LessonCoach } from "./LessonCoach";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { addDays, formatHour, todayISO } from "@/lib/time";
 import { COUNTER_METHODS, HIRE_CONDITIONS, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
 import type { BookingStatus, CounterMethod, PaidVia } from "@/lib/types";
@@ -17,7 +17,7 @@ import type { AdminBookingRow, BookingHit } from "@/lib/store";
 import type { DeductionReason, DeductionTreatment } from "@/lib/deposit-deductions";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { todayLocal } from "./shared";
-import { isDay, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
+import { isDay, placeParam, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
 import { clockTime, money, region } from "@/lib/region";
 import { isConcessionPreset } from "@/lib/concessions-shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -26,6 +26,7 @@ import PassAllocation, { passCodesOf, type AllocPass } from "@/components/PassAl
 import type { PlanPlace } from "@/lib/pass-rules";
 import { errorText } from "@/lib/i18n";
 import { lengthLabel } from "@/lib/length-label";
+import { formatMinute } from "@/lib/interval";
 import type { CancelOutcome, CounterPayout, OwedRefund, StaffCancelOption, StaffCancelPreview, StaffSeriesWeek } from "@/lib/counter-refunds";
 import type { OwedEntryFee } from "@/lib/entry-fee-refunds";
 import type { CorrectionScope } from "@/lib/booking-corrections";
@@ -74,6 +75,61 @@ const PRINT_CSS = `@media print {
   #day-sheet { position: absolute; left: 0; top: 0; width: 100%; }
 }`;
 
+/** Somebody on a members' session to admit or not, asked in the booking's row: who and why, and the reason staff give. */
+interface Admitting {
+  code: string;
+  out: boolean;
+  /** One person a booking names, rather than the whole booking. */
+  placeId?: number;
+  lines: string[];
+  note: string;
+  /** *In & paid*: the method, sent again with the admission. */
+  paidVia?: CounterMethod;
+}
+
+/** More time on a booking: the minutes asked, and what they would do (lib/store.ts `extendBooking`, previewed). */
+interface Extending {
+  code: string;
+  minutes: number | null;
+  quote: { until: number; priceChange: number } | null;
+}
+
+/** Typing in a field: the day list's keys ("/", "n") are left alone. */
+function typingIn(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+/**
+ * Each control on a booking says which booking it is for while it runs, so a
+ * refusal it meets is said beside that booking's card or row (audit: errors
+ * beside what was tapped), not in a banner above a long list.
+ */
+function rowActs(acting: { current: string | null }, raw: Act): Act {
+  const wrapped: Record<string, unknown> = { ...raw };
+  for (const [key, fn] of Object.entries(raw)) {
+    if (typeof fn !== "function" || key === "setPaying" || key === "dismissFailure") continue;
+    wrapped[key] = (...args: unknown[]) => {
+      const first = args[0];
+      const code = typeof first === "string" ? first : first && typeof first === "object" && "code" in first ? String((first as { code: unknown }).code) : null;
+      acting.current = code;
+      const done = () => {
+        if (acting.current === code) acting.current = null;
+      };
+      try {
+        const out = (fn as (...a: unknown[]) => unknown)(...args);
+        if (out instanceof Promise) return out.finally(done);
+        done();
+        return out;
+      } catch (err) {
+        done();
+        throw err;
+      }
+    };
+  }
+  return wrapped as unknown as Act;
+}
+
 /** A venue the staff member works at, for the *New booking* link and the filters. */
 export interface DayVenue {
   id: number;
@@ -88,14 +144,33 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   // A customer at the desk asking about a booking: by code, number, email or name.
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<BookingHit[] | null>(null);
-  // The booking a search led to, picked out in the day's list.
-  const [found, setFound] = useState<string | null>(null);
+  // The booking a search led to, or that a schedule cell or the counter form came back to (`&found=` in the
+  // address, as the day is): picked out in the day's list, and scrolled to once it is there.
+  const [found, setFoundState] = useState<string | null>(() => placeParam("found"));
+  const scrolledTo = useRef<string | null>(null);
+  const setFound = useCallback((code: string | null) => {
+    scrolledTo.current = null;
+    setFoundState(code);
+    setPlaceParams({ found: code });
+  }, []);
+  // The search box, for "/", and the day's last search, for Enter on a single result.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const newBookingRef = useRef<HTMLElement | null>(null);
+  const [searched, setSearched] = useState("");
   const [bookings, setBookings] = useState<AdminBookingRow[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The booking being moved, and the courts it could go to.
   const [moving, setMoving] = useState<{ code: string; courts: Court[] } | null>(null);
-  // A lane given on arrival: the lane to check the booking in on (lib/lanes.ts), its own first.
-  const [laneFor, setLaneFor] = useState<{ code: string; own: { id: number; name: string }; courts: Court[] } | null>(null);
+  // A lane given on arrival: the lane to check the booking in on (lib/lanes.ts), its own first; and how it was paid, for *In & paid*.
+  const [laneFor, setLaneFor] = useState<{ code: string; own: { id: number; name: string }; courts: Court[]; via?: CounterMethod } | null>(null);
+  // An unpaid booking whose *check in* was pressed: in and paid (how, as staff say), or in and paid later.
+  const [checkingIn, setCheckingIn] = useState<string | null>(null);
+  // Somebody on a members' session whose membership no longer covers it (`MV6_DESK_WARNING`): asked in the booking's row.
+  const [admitting, setAdmitting] = useState<Admitting | null>(null);
+  // The venue's note on a customer, being written in the booking's row.
+  const [noteEdit, setNoteEdit] = useState<{ code: string; text: string } | null>(null);
+  // More time on a booking by time (lib/store.ts `extendBooking`): the minutes asked, and what that would do.
+  const [extending, setExtending] = useState<Extending | null>(null);
   // The booking (or `series:` code) whose payment method is being asked for.
   const [paying, setPaying] = useState<string | null>(null);
   // The booking being changed to another day or time.
@@ -136,7 +211,10 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   const [revenue, setRevenue] = useState(0);
   const [collected, setCollected] = useState(0);
   const [outstanding, setOutstanding] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  // What went wrong, and on which booking: said beside the card or row whose control was pressed (`actingOn`), else above the list.
+  const [failure, setFailure] = useState<{ message: string; code: string | null } | null>(null);
+  const actingOn = useRef<string | null>(null);
+  const setError = useCallback((message: string | null) => setFailure(message === null ? null : { message, code: actingOn.current }), []);
   const [busy, setBusy] = useState(false);
   // Money handed back at the counter that day (lib/counter-refunds.ts), for the till.
   const [payouts, setPayouts] = useState<CounterPayout[]>([]);
@@ -196,6 +274,31 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     load();
   }, [load]);
 
+  // The booking the address names, scrolled to once the day's list has it: the card on a phone, the row on a screen.
+  useEffect(() => {
+    if (!found || !bookings || scrolledTo.current === found) return;
+    const marked = [...document.querySelectorAll<HTMLElement>('[data-found="true"]')];
+    if (marked.length === 0) return;
+    scrolledTo.current = found;
+    (marked.find((el) => el.getClientRects().length > 0) ?? marked[0]).scrollIntoView?.({ block: "center" });
+  }, [found, bookings]);
+
+  // "/" to the search box, "n" for a new booking: never while something is being typed, nor with a modifier held.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "n" && newBookingRef.current) {
+        e.preventDefault();
+        newBookingRef.current.click();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   /** Ask which courts this booking could move to, then show the picker. */
   async function openMove(code: string) {
     setError(null);
@@ -217,32 +320,34 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   }
 
   /** A lane given on arrival: which lane to check it in on, the one held for it or another free for its time. */
-  async function openLane(b: AdminBookingRow) {
+  async function openLane(b: AdminBookingRow, via?: CounterMethod) {
     setError(null);
     setNotice(null);
+    setCheckingIn(null);
     try {
       const res = await fetch(`/api/admin/bookings/move?code=${encodeURIComponent(b.code)}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.courtsLoadFailed")));
-      setLaneFor({ code: b.code, own: { id: b.courtId, name: b.courtName }, courts: data.courts });
+      setLaneFor({ code: b.code, own: { id: b.courtId, name: b.courtName }, courts: data.courts, ...(via ? { via } : {}) });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.courtsLoadFailed"));
     }
   }
 
-  async function checkInOnLane(code: string, laneId: number) {
+  async function checkInOnLane(code: string, laneId: number, via?: CounterMethod) {
     setError(null);
     setNotice(null);
     try {
       const res = await fetch("/api/admin/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, laneId }),
+        body: JSON.stringify({ code, laneId, ...(via ? { paidVia: via } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.checkInFailed")));
       setLaneFor(null);
       load();
+      if (data.paymentError) setError(t("fd.in.notPaid", { code, reason: t.err(data.paymentError, t("bk.paymentFailed")) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.checkInFailed"));
     }
@@ -619,17 +724,23 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   }
 
   /** The venue's note on this customer (lib/customer-notes.ts): written, changed, or cleared. */
-  async function writeNote(b: AdminBookingRow) {
-    const note = window.prompt(t("bk.notePrompt", { name: b.name, phone: b.phone }), b.staffNote ?? "");
-    if (note === null) return;
+  function writeNote(b: AdminBookingRow) {
+    setError(null);
+    setNoteEdit({ code: b.code, text: b.staffNote ?? "" });
+  }
+
+  /** The note written in the row, saved (or, empty, cleared). */
+  async function saveNote(b: AdminBookingRow) {
+    if (!noteEdit || noteEdit.code !== b.code) return;
     setError(null);
     const res = await fetch("/api/admin/customer-notes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ venueId: b.venueId, phone: b.phone, note }),
+      body: JSON.stringify({ venueId: b.venueId, phone: b.phone, note: noteEdit.text }),
     });
     const data = await readJson(res);
-    if (!res.ok) setError(t.err(data, t("bk.noteFailed")));
+    if (!res.ok) return setError(t.err(data, t("bk.noteFailed")));
+    setNoteEdit(null);
     load();
   }
 
@@ -721,13 +832,13 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
 
   /**
    * Somebody on a members' session whose membership no longer covers it
-   * (`MV6_DESK_WARNING`): staff are told who and why, and decide. Undefined:
-   * not that warning; null: staff did not admit them; else the note to send
-   * with `admit`, recorded with the check-in.
+   * (`MV6_DESK_WARNING`): who and why, said in the booking's row, where staff
+   * decide and, admitting them, say why (sent with `admit`, recorded with the
+   * check-in). Null: not that warning.
    */
-  function decideAdmission(data: { code?: string; warnings?: { name: string; date: string; lapse?: { kind: string; until?: string } }[] }): { note: string } | null | undefined {
-    if (data.code !== "MV6_DESK_WARNING" || !Array.isArray(data.warnings)) return undefined;
-    const lines = data.warnings.map((w) =>
+  function admissionLines(data: { code?: string; warnings?: { name: string; date: string; lapse?: { kind: string; until?: string } }[] }): string[] | null {
+    if (data.code !== "MV6_DESK_WARNING" || !Array.isArray(data.warnings)) return null;
+    return data.warnings.map((w) =>
       w.lapse?.kind === "ended"
         ? t("mv6.bk.warnEnded", { name: w.name, until: w.lapse.until ?? "", date: w.date })
         : w.lapse?.kind === "cancelled"
@@ -736,29 +847,85 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             ? t("ms7.bk.warnSuspended", { name: w.name, date: w.date })
             : t("mv6.bk.warnNone", { name: w.name, date: w.date })
     );
-    if (!window.confirm([t("mv6.bk.warnTitle"), ...lines, "", t("mv6.bk.admitConfirm")].join("\n"))) return null;
-    const note = window.prompt(t("mv6.bk.admitNote"));
-    return note === null ? null : { note };
   }
 
-  async function toggleCheckIn(code: string, out: boolean, admit?: { note: string }) {
+  /** Checked in (or out); with `paidVia`, *In & paid*: checked in and marked paid that way in the same request. */
+  async function toggleCheckIn(code: string, out: boolean, admit?: { note: string }, paidVia?: CounterMethod) {
     setError(null);
+    setCheckingIn(null);
     try {
       const res = await fetch("/api/admin/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, out, ...(admit ? { admit: true, note: admit.note } : {}) }),
+        body: JSON.stringify({ code, out, ...(admit ? { admit: true, note: admit.note } : {}), ...(paidVia ? { paidVia } : {}) }),
       });
       const data = await readJson(res);
-      if (!res.ok && !admit) {
-        const decided = decideAdmission(data);
-        if (decided === null) return;
-        if (decided) return await toggleCheckIn(code, out, decided);
-      }
+      const lines = !res.ok && !admit ? admissionLines(data) : null;
+      if (lines) return setAdmitting({ code, out, lines, note: "", ...(paidVia ? { paidVia } : {}) });
       if (!res.ok) throw new Error(t.err(data, t("bk.checkInFailed")));
+      setAdmitting(null);
       load();
+      if (data.paymentError) setError(t("fd.in.notPaid", { code, reason: t.err(data.paymentError, t("bk.paymentFailed")) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.checkInFailed"));
+    }
+  }
+
+  /** Admitted all the same, with the reason staff gave in the row; or not. */
+  async function decideAdmission(admit: boolean) {
+    const a = admitting;
+    setAdmitting(null);
+    if (!a || !admit) return;
+    if (a.placeId !== undefined) await markPerson(a.code, a.placeId, "arrived", { note: a.note });
+    else await toggleCheckIn(a.code, a.out, { note: a.note }, a.paidVia);
+  }
+
+  /** *In & paid* (how, as staff say) or *In, pay later*; a lane given on arrival is chosen first, as for any check-in. */
+  function checkInFor(b: AdminBookingRow, via?: CounterMethod) {
+    setCheckingIn(null);
+    if (b.laneOnArrival) return openLane(b, via);
+    return toggleCheckIn(b.code, false, undefined, via);
+  }
+
+  /** What 30 or 60 minutes more would do (worked out, nothing kept), shown in the row before staff say how it is paid. */
+  async function quoteExtension(b: AdminBookingRow, minutes: number) {
+    setError(null);
+    setExtending({ code: b.code, minutes, quote: null });
+    try {
+      const res = await fetch(`/api/admin/bookings/extend?code=${encodeURIComponent(b.code)}&minutes=${minutes}`, { cache: "no-store" });
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(t.err(data, t("fd.ext.failed")));
+      setExtending({ code: b.code, minutes, quote: { until: data.until, priceChange: data.priceChange } });
+    } catch (err) {
+      setExtending({ code: b.code, minutes: null, quote: null });
+      setError(err instanceof Error ? err.message : t("fd.ext.failed"));
+    }
+  }
+
+  /** The time added (lib/store.ts `extendBooking`): to what is owed, or paid now the way staff say. */
+  async function extend(b: AdminBookingRow, minutes: number, via?: CounterMethod) {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/bookings/extend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: b.code, minutes, ...(via ? { via } : {}) }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(t.err(data, t("fd.ext.failed")));
+      setExtending(null);
+      const time = formatMinute(data.booking.endMin, t.locale);
+      load();
+      if (data.paymentError) setError(t("fd.ext.notPaid", { code: b.code, time, reason: t.err(data.paymentError, t("bk.paymentFailed")) }));
+      else
+        setNotice(
+          via && data.booking.paymentStatus === "paid"
+            ? t("fd.ext.donePaid", { code: b.code, time, method: t(`c.via.${via}`) })
+            : t("fd.ext.done", { code: b.code, time, amount: money(data.priceChange) })
+        );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("fd.ext.failed"));
     }
   }
 
@@ -812,11 +979,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         body: JSON.stringify({ code, placeId, mark, ...(admit ? { admit: true, note: admit.note } : {}) }),
       });
       const data = await readJson(res);
-      if (!res.ok && !admit) {
-        const decided = decideAdmission(data);
-        if (decided === null) return;
-        if (decided) return await markPerson(code, placeId, mark, decided);
-      }
+      const lines = !res.ok && !admit ? admissionLines(data) : null;
+      if (lines) return setAdmitting({ code, out: false, placeId, lines, note: "" });
       if (!res.ok) throw new Error(t.err(data, t("bk.checkInFailed")));
       load();
     } catch (err) {
@@ -864,9 +1028,29 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     }
   }
 
-  const act: Act = {
+  const act: Act = rowActs(actingOn, {
     paying,
     setPaying,
+    checkingIn,
+    setCheckingIn,
+    checkInFor,
+    admitting,
+    setAdmitNote: (code: string, note: string) => setAdmitting((a) => (a && a.code === code ? { ...a, note } : a)),
+    decideAdmission: (_code: string, admit: boolean) => decideAdmission(admit),
+    noteEdit,
+    setNoteText: (code: string, text: string) => setNoteEdit((n) => (n && n.code === code ? { ...n, text } : n)),
+    saveNote,
+    closeNote: () => setNoteEdit(null),
+    extending,
+    openExtend: (b: AdminBookingRow) => {
+      setError(null);
+      setExtending({ code: b.code, minutes: null, quote: null });
+    },
+    quoteExtension,
+    extend,
+    closeExtend: () => setExtending(null),
+    failure: null,
+    dismissFailure: () => setFailure(null),
     togglePaid,
     toggleCheckIn,
     toggleNoShow,
@@ -896,7 +1080,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     collectCoachDifference,
     openLane,
     addGame,
-  };
+  });
 
   // Through the filters; the venue column only where more than one venue is shown.
   const shown = (bookings ?? []).filter(
@@ -910,6 +1094,15 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   const showVenue = new Set(shown.map((b) => b.venueId)).size > 1;
   const dayCourts = [...new Map((bookings ?? []).filter((b) => venueFilter === "" || String(b.venueId) === venueFilter).map((b) => [b.courtId, showVenue ? `${b.courtName} · ${b.venueName}` : b.courtName])).entries()];
   const filtered = onlyUnpaid || onlyNotIn || courtFilter !== "" || venueFilter !== "";
+  // A refusal on a booking shown is said beside it; anything else (the day not loading, a panel above the list) above the list.
+  act.failure = failure?.code && shown.some((b) => b.code === failure.code) ? { code: failure.code, message: failure.message } : null;
+  const error = failure && !act.failure ? failure.message : null;
+  /** Open what a search found: its day, the booking picked out. */
+  const openHit = (h: BookingHit) => {
+    setDate(h.date);
+    setFound(h.code);
+    setHits(null);
+  };
 
   return (
     <div className="space-y-4">
@@ -921,13 +1114,18 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         className="flex flex-wrap items-center gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
+          // Enter again on a search that found one booking opens it.
+          if (hits && hits.length === 1 && searched === query.trim()) return openHit(hits[0]);
           if (query.trim().length < 3) return setHits(null);
           const res = await fetch(`/api/admin/bookings?q=${encodeURIComponent(query.trim())}`, { cache: "no-store" });
+          setSearched(query.trim());
           setHits(res.ok ? ((await readJson(res)).hits as BookingHit[]) : []);
         }}
       >
         <input
+          ref={searchRef}
           type="search"
+          title={t("fd.keys")}
           aria-label={t("bk.find")}
           placeholder={t("bk.findPlaceholder")}
           value={query}
@@ -951,11 +1149,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                 <li key={h.code}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setDate(h.date);
-                      setFound(h.code);
-                      setHits(null);
-                    }}
+                    onClick={() => openHit(h)}
                     className="flex w-full flex-wrap gap-x-3 px-4 py-2 text-left hover:bg-brand-50"
                   >
                     <span className="font-mono font-semibold">{h.code}</span>
@@ -989,7 +1183,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             className="min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
-        <NewBooking venues={venues} date={date} />
+        <NewBooking venues={venues} date={date} linkRef={newBookingRef} />
         <UpdatedNote at={updatedAt} />
         {bookings && (
           <>
@@ -1100,7 +1294,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
           <p className="mt-0.5 text-xs text-slate-600">{t("bowl.laneHelp")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
-              onClick={() => checkInOnLane(laneFor.code, laneFor.own.id)}
+              onClick={() => checkInOnLane(laneFor.code, laneFor.own.id, laneFor.via)}
               className="rounded-lg border border-brand-500 bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
               {t("bowl.keepLane", { lane: laneFor.own.name })}
@@ -1108,7 +1302,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             {laneFor.courts.map((c) => (
               <button
                 key={c.id}
-                onClick={() => checkInOnLane(laneFor.code, c.id)}
+                onClick={() => checkInOnLane(laneFor.code, c.id, laneFor.via)}
                 className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
               >
                 {c.name}
@@ -1506,6 +1700,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             {shown.map((b) => (
               <li
                 key={b.id}
+                data-found={b.code === found ? "true" : undefined}
                 className={`rounded-xl border bg-white p-4 shadow-sm ${b.code === found ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-200"}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1555,6 +1750,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <RowActions b={b} act={act} />
                 </div>
+                <RowPanel b={b} act={act} />
               </li>
             ))}
           </ul>
@@ -1572,7 +1768,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               </thead>
               <tbody>
                 {shown.map((b) => (
-                  <tr key={b.id} className={`border-b border-slate-100 last:border-0 ${b.code === found ? "bg-brand-50" : ""}`}>
+                  <Fragment key={b.id}>
+                  <tr data-found={b.code === found ? "true" : undefined} className={`border-b border-slate-100 last:border-0 ${b.code === found ? "bg-brand-50" : ""}`}>
                     <td className="px-3 py-2 font-mono font-medium text-brand-700">
                       {b.code}
                       <SeriesChip b={b} act={act} />
@@ -1627,6 +1824,14 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                       <RowMenu b={b} act={act} />
                     </td>
                   </tr>
+                  {hasRowPanel(b, act) && (
+                    <tr className="border-b border-slate-100 print:hidden" data-row-panel={b.code}>
+                      <td colSpan={columns(t, showVenue).length} className="px-3 pb-3">
+                        <RowPanel b={b} act={act} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -1647,6 +1852,25 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
 interface Act {
   paying: string | null;
   setPaying: (key: string | null) => void;
+  /** An unpaid booking whose *check in* was pressed: in and paid, or in and paid later. */
+  checkingIn: string | null;
+  setCheckingIn: (code: string | null) => void;
+  checkInFor: (b: AdminBookingRow, via?: CounterMethod) => void;
+  admitting: Admitting | null;
+  setAdmitNote: (code: string, note: string) => void;
+  decideAdmission: (code: string, admit: boolean) => void;
+  noteEdit: { code: string; text: string } | null;
+  setNoteText: (code: string, text: string) => void;
+  saveNote: (b: AdminBookingRow) => void;
+  closeNote: () => void;
+  extending: Extending | null;
+  openExtend: (b: AdminBookingRow) => void;
+  quoteExtension: (b: AdminBookingRow, minutes: number) => void;
+  extend: (b: AdminBookingRow, minutes: number, via?: CounterMethod) => void;
+  closeExtend: () => void;
+  /** A refusal on a booking shown, said beside it. */
+  failure: { code: string; message: string } | null;
+  dismissFailure: () => void;
   togglePaid: (code: string, paid: boolean, via?: CounterMethod) => void;
   toggleCheckIn: (code: string, out: boolean) => void;
   toggleNoShow: (code: string, noShow: boolean) => void;
@@ -1670,8 +1894,123 @@ interface Act {
   checkPlaceConcession: (b: AdminBookingRow, placeBenefitId: number, outcome: "seen" | "refused", remember?: string) => void;
   payWithPasses: (code: string, passCodes: string[]) => Promise<string | null>;
   collectCoachDifference: (b: AdminBookingRow, changeId: number, via: CounterMethod, closePage?: boolean) => void;
-  openLane: (b: AdminBookingRow) => void;
+  openLane: (b: AdminBookingRow, via?: CounterMethod) => void;
   addGame: (code: string) => void;
+}
+
+/** Is there something to say or ask beside this booking (`RowPanel`)? */
+function hasRowPanel(b: AdminBookingRow, act: Act): boolean {
+  return act.failure?.code === b.code || act.admitting?.code === b.code || act.noteEdit?.code === b.code || act.extending?.code === b.code;
+}
+
+/**
+ * What a booking's own controls asked or met, beside it on its card and under
+ * its row: a refusal, a member to admit or not (with the reason), the venue's
+ * note being written, more time to add. In the row rather than a dialog, so
+ * the rest of the day stays in view and nothing is typed into a browser prompt.
+ */
+function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
+  const t = useStaffT();
+  if (!hasRowPanel(b, act)) return null;
+  const field = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
+  const admitting = act.admitting?.code === b.code ? act.admitting : null;
+  const note = act.noteEdit?.code === b.code ? act.noteEdit : null;
+  const ext = act.extending?.code === b.code ? act.extending : null;
+  return (
+    <div className="mt-2 space-y-2 text-left text-sm" data-testid={`row-panel-${b.code}`}>
+      {act.failure?.code === b.code && (
+        <div role="alert" className="flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+          <span>
+            <span className="font-mono font-semibold">{b.code}</span> · {act.failure.message}
+          </span>
+          <button type="button" onClick={act.dismissFailure} aria-label={t("c.cancel")} className="px-1 text-xs text-red-500 hover:text-red-700">
+            ✕
+          </button>
+        </div>
+      )}
+      {admitting && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+          <p className="font-semibold">
+            <span className="font-mono">{b.code}</span> · {t("mv6.bk.warnTitle")}
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {admitting.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="mt-1">{t("mv6.bk.admitConfirm")}</p>
+          <label className="mt-1 block text-xs font-medium">
+            {t("mv6.bk.admitNote")}
+            <input value={admitting.note} onChange={(e) => act.setAdmitNote(b.code, e.target.value)} maxLength={300} className={field} />
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => act.decideAdmission(b.code, true)} className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700">
+              {t("fd.admit.yes")}
+            </button>
+            <button type="button" onClick={() => act.decideAdmission(b.code, false)} className="rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-800">
+              {t("fd.admit.no")}
+            </button>
+          </div>
+        </div>
+      )}
+      {note && (
+        <form
+          className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            act.saveNote(b);
+          }}
+        >
+          <label className="block text-xs font-medium text-slate-700">
+            {t("bk.notePrompt", { name: b.name, phone: b.phone })}
+            <textarea value={note.text} onChange={(e) => act.setNoteText(b.code, e.target.value)} rows={2} maxLength={500} className={field} />
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="submit" className="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700">
+              {t("fd.note.save")}
+            </button>
+            <button type="button" onClick={act.closeNote} className="rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-800">
+              {t("c.cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+      {ext && (
+        <div className="rounded-lg border border-brand-200 bg-brand-50/60 px-3 py-2" data-testid="extend-panel">
+          <p className="text-xs text-slate-600">{t("fd.ext.title")}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {[30, 60].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => act.quoteExtension(b, n)}
+                aria-pressed={ext.minutes === n}
+                className={`${CHIP} ${ext.minutes === n ? "bg-brand-600 text-white" : "bg-white text-brand-700 ring-1 ring-brand-300 hover:bg-brand-100"}`}
+              >
+                {t("fd.ext.add", { n })}
+              </button>
+            ))}
+            <button type="button" onClick={act.closeExtend} aria-label={t("c.cancel")} className="px-1 text-xs text-slate-500 hover:text-slate-700">
+              ✕
+            </button>
+          </div>
+          {ext.minutes !== null && ext.quote && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="font-medium">{t("fd.ext.quote", { time: formatMinute(ext.quote.until, t.locale), amount: money(ext.quote.priceChange) })}</span>
+              <button
+                type="button"
+                onClick={() => act.extend(b, ext.minutes!)}
+                className={`${CHIP} bg-amber-100 text-amber-800 hover:bg-amber-200`}
+              >
+                {t("fd.ext.owed")}
+              </button>
+              <MethodPicker label={t("fd.ext.paidAs")} onPick={(via) => act.extend(b, ext.minutes!, via)} onCancel={act.closeExtend} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const CHIP = "inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold transition";
@@ -2276,12 +2615,23 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         {b.checkedOutAt ? t("bk.left", { time: clock.time(b.checkedOutAt, b.venueId) }) : t("bk.in", { time: clock.time(b.checkedInAt, b.venueId) })}
       </button>
     );
+  // Unpaid, with something to take at the counter: in and paid (how, as staff say), or in and paid later, in one tap more.
+  const owes = b.paymentStatus !== "paid" && b.totalPrice > 0 && !b.holdUntil && !b.accountName;
+  if (owes && act.checkingIn === b.code)
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1" title={t("fd.in.title")}>
+        <MethodPicker label={t("fd.in.paidAs")} onPick={(via) => act.checkInFor(b, via)} onCancel={() => act.setCheckingIn(null)} />
+        <button onClick={() => act.checkInFor(b)} className={`${CHIP} bg-brand-50 text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100`}>
+          {t("fd.in.payLater")}
+        </button>
+      </span>
+    );
   return (
     <span className="inline-flex gap-1">
       <button
         // A lane given on arrival: staff choose the lane as it is checked in (the one held, or another free).
-        onClick={() => (b.laneOnArrival ? act.openLane(b) : act.toggleCheckIn(b.code, false))}
-        title={b.laneOnArrival ? t("bowl.checkInTitle") : t("bk.checkInTitle")}
+        onClick={() => (owes ? act.setCheckingIn(b.code) : b.laneOnArrival ? act.openLane(b) : act.toggleCheckIn(b.code, false))}
+        title={owes ? t("fd.in.title") : b.laneOnArrival ? t("bowl.checkInTitle") : t("bk.checkInTitle")}
         className={`${CHIP} bg-brand-50 text-brand-700 hover:bg-brand-100`}
       >
         {t("bk.checkIn")}
@@ -2494,6 +2844,16 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
           {t("bowl.add")}
         </button>
       ) : null}
+      {/* By time: 30 or 60 minutes more while the court is free after it, checked in or not (nothing paid towards it yet). */}
+      {!b.games && b.classId === null && !b.coachId && !b.checkedOutAt && b.paymentStatus !== "paid" && !b.accountName && !b.holdUntil && b.sharesPaid <= 0 && (
+        <button
+          onClick={() => act.openExtend(b)}
+          title={t("fd.ext.title")}
+          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+        >
+          {t("fd.ext.action")}
+        </button>
+      )}
       <button
         onClick={() => act.openCorrect(b)}
         className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
@@ -2557,25 +2917,41 @@ function RowMenu({ b, act }: { b: AdminBookingRow; act: Act }) {
   );
 }
 
-/** *New booking*: the venue's own booking page, where the counter books, on the day shown (X1-9). */
-function NewBooking({ venues, date }: { venues: DayVenue[]; date: string }) {
+/**
+ * *New booking*: the venue's own booking page, where the counter books, on the day shown (X1-9), in this tab
+ * (`desk=1`): booked there, the counter comes back to this list with the new booking picked out (components/CounterDesk.tsx).
+ */
+function NewBooking({ venues, date, linkRef }: { venues: DayVenue[]; date: string; linkRef?: { current: HTMLElement | null } }) {
   const t = useStaffT();
   if (venues.length === 0) return null;
   const link = "inline-flex min-h-10 items-center rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700";
   if (venues.length === 1)
     return (
-      <a href={`/venue/${venues[0].id}?date=${date}`} target="_blank" rel="noopener noreferrer" title={t("p8a.day.newBookingTitle")} className={link}>
+      <a
+        ref={(el) => {
+          if (linkRef) linkRef.current = el;
+        }}
+        href={`/venue/${venues[0].id}?date=${date}&desk=1`}
+        title={`${t("p8a.day.newBookingTitle")} (n)`}
+        className={link}
+      >
         {t("p8a.day.newBooking")}
       </a>
     );
   return (
     <details className="relative">
-      <summary className={`${link} cursor-pointer list-none`} title={t("p8a.day.newBookingTitle")}>
+      <summary
+        ref={(el) => {
+          if (linkRef) linkRef.current = el;
+        }}
+        className={`${link} cursor-pointer list-none`}
+        title={`${t("p8a.day.newBookingTitle")} (n)`}
+      >
         {t("p8a.day.newBooking")} ▾
       </summary>
       <div className="absolute z-20 mt-1 flex w-64 flex-col rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
         {venues.map((v) => (
-          <a key={v.id} href={`/venue/${v.id}?date=${date}`} target="_blank" rel="noopener noreferrer" className="rounded px-3 py-2 text-sm hover:bg-brand-50">
+          <a key={v.id} href={`/venue/${v.id}?date=${date}&desk=1`} className="rounded px-3 py-2 text-sm hover:bg-brand-50">
             {t("p8a.day.newBookingAt", { venue: v.name })}
           </a>
         ))}

@@ -18,6 +18,21 @@ desk, so the booking's end time is the backstop that keeps the number honest.
 The venue page renders this as a **Here right now** panel that refreshes every
 30 seconds.
 
+**In & paid in one step.** On a booking with something still to take at the
+counter (unpaid, not held for payment online, not on a company account),
+*check in* offers *in & paid:* cash, QR, transfer or card, and *in, pay
+later*. Pressing a method is the method: none is ever assumed. It is one
+request (`POST /api/admin/check-in` with `paidVia`): checked in first, then
+marked paid that way exactly as *unpaid → method* marks it
+(`src/lib/counter-pay.ts`: `setPaymentStatus`, `payment.paid` in the
+activity log with "on check-in", the paid message). A check-in refused
+(too early, a membership to decide) takes no payment; one checked in whose
+payment is then refused says so beside the booking and stays unpaid. A lane
+given on arrival is chosen first, as for any check-in, and the method goes
+with it. A booking already paid, free or on an account is checked straight
+in. Tests: `tests/booking-extensions.test.ts` (the route),
+`tests/components/front-desk-day.test.tsx`.
+
 Check-in and no-show are mutually exclusive and self-correcting: a customer who
 the desk checked in cannot be flagged a no-show, and checking someone in at the
 desk clears a no-show it had already recorded when they turn up late. **A
@@ -43,12 +58,14 @@ membership still covers the session's date
 ([before taking part](pricing.md#before-taking-part)). Where one was
 cancelled, voided, has ended or is [suspended](pricing.md#suspending-a-membership)
 on that day since it was booked, nobody is checked in
-silently: staff see a warning naming each person and why
-(`MV6_DESK_WARNING`, with `warnings`), and decide. *Admit them all the same*
-(`admit: true`, with a note) checks them in and keeps the decision with the
+silently: staff see a warning in the booking's own row naming each person and why
+(`MV6_DESK_WARNING`, with `warnings`), and decide there: *Admit and check in*
+with the reason typed in the row (`admit: true`, with a note; a method chosen
+with *in & paid* goes with it) checks them in and keeps the decision with the
 booking (`membership_admissions`) and in the activity log
-(`checkin.membership_admitted`); declining leaves the booking as it was, for
-staff to cancel on the venue's terms or keep.
+(`checkin.membership_admitted`); *Don't admit* leaves the booking as it was, for
+staff to cancel on the venue's terms or keep. Nothing of it is asked in a
+browser dialog.
 
 ## Booking at the counter
 
@@ -56,12 +73,18 @@ Staff book on the venue's own booking page while signed in to the dashboard
 (the counter): the customer is whoever stands in front of them, by name and
 number, and sign-offs are checked as the venue's staff see them
 ([sign-offs](activities.md#sign-offs)). *New booking* on the Bookings tab
-opens that page in a new tab on the day being shown (for staff of several
-venues, a choice of venue). On *Court schedule*, a click on a free cell asks
+(or the key *n*) opens that page in the same tab on the day being shown
+(`&desk=1`; for staff of several venues, a choice of venue), and the booking
+made there comes back to the day list ([a walk-in at the counter](#a-walk-in-at-the-counter)).
+On *Court schedule*, a click on a free cell asks
 first: *Book this* opens the venue's page at that court, day and time
-(`/venue/:id?court=&date=&start=&sport=`, which the page already reads),
+(`/venue/:id?court=&date=&start=&sport=&desk=1`, which the page already reads),
 and *Block* takes it off sale as a click did before; a blocked cell is
-released and a booked one queued for, as before. For a child or anybody else taking
+released as before. A click on a cell a booking holds offers *Open in day
+list* (the Bookings tab on that day, the booking picked out and scrolled to:
+`?tab=bookings&date=&found=`) or *Add a caller to its waiting list*; a shared
+resource's cell, which several bookings hold, is queued for as before.
+For a child or anybody else taking
 part other than that person ([booking for somebody else](booking.md#booking-for-somebody-else)):
 
 - Staff type the guardian's number and choose *for somebody on this number*:
@@ -102,6 +125,51 @@ part other than that person ([booking for somebody else](booking.md#booking-for-
   shown; *Unlink* undoes it, and both are in the activity log. On a site
   without phone checks this is the only way residents book online
   ([who a venue is for](booking.md#who-a-venue-is-for-public-members-only-private)).
+
+### A walk-in at the counter
+
+A walk-in is booked, paid and checked in on one screen. At the counter
+(staff signed in on the venue's own booking page) the form differs from a
+customer's in these ways (`src/components/CounterDesk.tsx`):
+
+- **The number first, and the venue's own customer on it.** The phone field
+  comes before the name. From six digits typed, after a pause, the form looks
+  up the people **this venue** knows on a number beginning with them
+  (`GET /api/admin/customer-lookup?venueId=&phone=`, `src/lib/counter-lookup.ts`):
+  a booking at this venue under that number, never the marketplace's customer
+  table ([ADR 0057](../architecture/decisions/0057-staff-lookups-masked-secrets-and-an-audit-trail-for-owner-decisions.md)),
+  test and erased bookings left out, at most five, latest booked first. Each
+  shows the name, number and day last booked, the venue's [note](#notes-on-a-customer)
+  on the number, its strikes here and whether it has agreed to the venue's
+  [waiver](#waivers): what the day list already shows staff. *Use* fills the
+  name, number and email from their latest booking here. Nothing is filled in
+  without that tap, so one customer's details are never put on the next one's
+  booking. Only a venue the member of staff works at; every lookup counts
+  against the staff account (`counterLookup`, 240 an hour; refused `429`
+  past it, and the form says to type the name).
+- **Book & paid, or Book unpaid.** *Book & paid:* has one button per way the
+  counter takes money (cash, QR / e-wallet, bank transfer, card terminal):
+  the button pressed is the method (`paidAtCounter`), so none is ever
+  assumed, and the booking is marked paid as it is made, on the record as any
+  counter payment ([paid as it is booked](booking.md#the-same-policies-on-every-path)).
+  The form's own button is *Book unpaid*, which sends no method even after a
+  method was chosen for an earlier try. A booking on a company account, or
+  one that costs nothing, offers no payment.
+- **Check them in now.** Booking for today, one week, *Check them in now*
+  checks the booking in as soon as it is made, by the desk's own check-in
+  (`POST /api/admin/check-in`, refused as any is: too early, a membership to
+  decide).
+- **Back to the day list.** Opened from the dashboard (`desk=1`), the page goes
+  back to the Bookings tab on the booking's day with the new booking picked
+  out and scrolled to (`/admin?tab=bookings&date=&found=`). Where a check-in
+  asked for did not go, it stays on the confirmation instead, saying why,
+  with *Open in the day list*. Opened any other way, the confirmation offers
+  *Open in the day list*.
+
+The refusal panel's *Take payment now* (a number with strikes) still starts
+on cash: see [known limitations](../roadmap/known-limitations.md#the-front-desk).
+Tests: `tests/components/counter-walk-in.test.tsx`,
+`tests/counter-lookup.test.ts` (the scope, the prefixes, the throttle).
 
 ### Another guardian by invitation
 
@@ -377,9 +445,63 @@ cancelled, each with a button to hand it back or give it as credit
 ([owed back after the venue cancels](payments-and-credit.md#owed-back-after-the-venue-cancels)).
 A weekly series is moved as a whole with *Move the series*
 ([moving a weekly series](booking.md#moving-a-weekly-series)).
+
+- **Finding a booking.** The search box takes a code, an email, part of a
+  name, or a phone number however typed, or five digits or more of one
+  (`searchBookings`: `+60 12…` is read as `012…`), over this venue's bookings
+  from 90 days back to 90 ahead: today's first, then the days to come
+  soonest first, then those gone by. Choosing a result opens its day with it
+  picked out; Enter again on a search that found one booking opens it.
+- **Keys.** */* puts the cursor in the search box and *n* starts a new
+  booking, never while typing in a field or with a modifier key held.
+- **The booking the address names** (`&found=CODE`, from a search, a
+  schedule cell or the counter form) is picked out and scrolled to once the
+  day's list has it, on the card or the row.
+- **Beside the booking.** A refusal met by a booking's own control (check in,
+  paid, move, extend…) is said in that booking's card and under its row, not
+  above the list; anything else (the day not loading, a panel above the list)
+  is said above it. The venue's note is written, and a lapsed member admitted
+  or not, in the row too ([above](#check-in-and-live-crowd-levels)), never in
+  a browser prompt.
+
 Tests: `tests/components/bookings-tab-day.test.tsx`,
-`tests/components/owed-series-move.test.tsx`, and the order in
-`tests/series-moves.test.ts`.
+`tests/components/front-desk-day.test.tsx`,
+`tests/components/owed-series-move.test.tsx`, the order in
+`tests/series-moves.test.ts`, and the search in `tests/counter-lookup.test.ts`.
+
+### More time on a booking
+
+*Extend* on a booking by time offers **+30 min** and **+60 min** while the
+court is free after it, checked in or not (`GET`/`POST
+/api/admin/bookings/extend`, `extendBooking` in `src/lib/store.ts`). Each
+answers first with the new end and the price added, nothing kept; staff then
+choose *Add to what is owed* or *paid now:* by the method they press.
+
+- **Held as any booking is.** The booking is held on from where it ends under
+  the claims, in one transaction with the new price: the next booking, a
+  block, a class, a buffer kept free and the venue's setup and cleaning time
+  refuse it (`EXTEND_TAKEN`) as the database refuses any booking. The court's
+  rules for the new length, its hours, the clocks changing and a launch or
+  tide window refuse it as they refuse a booking (`MAX_HOURS`,
+  `HOURS_OUTSIDE_OPENING`…); nobody overrides them here, the front desk and
+  managers alike. Somebody qualified must be on shift for the longer session
+  where the activity asks for it.
+- **Priced by the booking's own quote**: the whole new span less the span it
+  had, by the court's pricing on its day (peak hours, a member's rate for its
+  number, per player), without the discounts already on the booking, as
+  *Add a game* prices a game; added to what is still to pay. *Paid now* then
+  marks the booking paid by that method, as *unpaid → method* does.
+- **Only a booking nothing is paid towards yet**: paid, part-paid (a deposit
+  or a friend's share), on an account, held for payment online or with a
+  payment page open is refused (`EXTEND_SETTLED`), and the button is not
+  shown: book the extra time as a booking of its own
+  ([known limitations](../roadmap/known-limitations.md#the-front-desk)).
+  A class, a lesson (its coach's time) and a booking whose open game has
+  players are not extended here (`EXTEND_NOT_HERE`); a booking by the game
+  takes *Add a game* ([booking](booking.md#by-the-game-and-a-lane-given-on-arrival)).
+- In the activity log as `booking.extended` (minutes, the new end, the price added).
+
+Tests: `tests/booking-extensions.test.ts`, `tests/components/front-desk-day.test.tsx`.
 
 ### Correcting a booking's details
 
@@ -1114,7 +1236,7 @@ panel and on the confirmation, phrased as what it is rather than as a charge.
 
 Staff remember things about regulars: prefers Court 3, pays by transfer, bring
 the ramp out, the coach's son. 📝 beside a customer on the day's bookings
-writes a note against their phone number, one per number per venue (however
+opens a field in that booking's row to write a note against their phone number, one per number per venue (however
 the number is typed), and it shows on every booking of theirs from then on
 (`src/lib/customer-notes.ts`). Anyone at the desk can write, change or clear
 it; each change is in the activity log, and the note says who last wrote it.

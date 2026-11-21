@@ -12,6 +12,7 @@ import { logAction } from "@/lib/activity";
 import { refusal } from "@/lib/api";
 import { asStaff } from "@/lib/acting-staff";
 import { money } from "@/lib/region";
+import { takeCounterPayment } from "@/lib/counter-pay";
 
 export const dynamic = "force-dynamic";
 
@@ -61,13 +62,19 @@ export async function POST(req: NextRequest) {
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
 
+  // Paid, the way staff said (lib/counter-pay.ts): the same payment as *In & paid* and an extension paid for.
+  if (paid && method) {
+    const taken = await takeCounterPayment(admin, venueId, code, method);
+    if (!taken.ok) return refusal(taken);
+    return NextResponse.json({ booking: taken.booking });
+  }
   const result = await setPaymentStatus(code, paid, method, admin.role, admin);
   if (!result.ok) return refusal(result);
   await logAction(admin, {
     venueId,
     action: paid ? "payment.paid" : "payment.unpaid",
     bookingCode: result.booking.code,
-    detail: `${money(result.booking.totalPrice)}${paid && method ? `, by ${PAID_VIA_LABELS[method]}` : ""}`,
+    detail: `${money(result.booking.totalPrice)}`,
   });
   if (paid) await notifyPaid([result.booking], "counter");
   return NextResponse.json({ booking: result.booking });

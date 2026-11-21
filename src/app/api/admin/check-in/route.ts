@@ -4,6 +4,8 @@ import { checkIn, checkInOnLane, checkOut, getCourt, getVenueIdForBookingCode, m
 import { logAction } from "@/lib/activity";
 import { getDb } from "@/lib/db";
 import { participationLapses, type MemberCover } from "@/lib/entitlements";
+import { takeCounterPayment } from "@/lib/counter-pay";
+import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,11 @@ export const dynamic = "force-dynamic";
  * the lane given to it there (a lane given on arrival, lib/lanes.ts): moved to
  * that lane first, as any booking is moved, and refused (nothing checked in)
  * where the lane is not free for its time; the move is logged as one.
+ * `paidVia` (cash, qr, transfer or card, as staff say: never assumed) is
+ * *In & paid*: once it is checked in, an unpaid booking is marked paid that
+ * way, as `POST /api/admin/payments` marks it (lib/counter-pay.ts), in the
+ * same request. Refused, nothing is paid; checked in but the payment refused,
+ * the answer carries the booking and `paymentError`, and it stays unpaid.
  */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -29,9 +36,11 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { code, out, placeId, mark, admit, note, laneId } = (body ?? {}) as Record<string, unknown>;
+  const { code, out, placeId, mark, admit, note, laneId, paidVia } = (body ?? {}) as Record<string, unknown>;
   if (typeof code !== "string" || code.trim() === "")
     return NextResponse.json({ error: "code is required." }, { status: 400 });
+  if (paidVia !== undefined && paidVia !== null && (!COUNTER_METHODS.includes(paidVia as CounterMethod) || out === true || placeId !== undefined))
+    return NextResponse.json({ error: `paidVia must be one of ${COUNTER_METHODS.join(", ")}, with a check-in.` }, { status: 400 });
 
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -89,6 +98,13 @@ export async function POST(req: NextRequest) {
     await logAction(admin, { venueId, action: "booking.moved", bookingCode: result.booking.code, detail: `${onLane.moved.from.name} to ${onLane.moved.to.name}, given on arrival` });
   if (lapsed.length > 0)
     await logAction(admin, { venueId, action: "checkin.membership_admitted", bookingCode: result.booking.code, detail: `Admitted ${admitted(lapsed)}${why}` });
+  // In & paid: the payment as staff took it, once they are in. Nothing owed (paid already, free) takes nothing.
+  if (typeof paidVia === "string" && result.booking.paymentStatus !== "paid" && result.booking.totalPrice > 0) {
+    const taken = await takeCounterPayment(admin, venueId, result.booking.code, paidVia as CounterMethod, "on check-in");
+    if (!taken.ok)
+      return NextResponse.json({ booking: result.booking, paymentError: { error: taken.error, ...(taken.code ? { code: taken.code } : {}), ...(taken.vars ? { vars: taken.vars } : {}) } });
+    return NextResponse.json({ booking: taken.booking });
+  }
   return NextResponse.json({ booking: result.booking });
 }
 

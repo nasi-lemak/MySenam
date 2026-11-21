@@ -71,6 +71,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "booking.rescheduled": "act.a.bookingRescheduled",
   "booking.no_show": "act.a.bookingNoShow",
   "booking.games_added": "bowl.act.gamesAdded",
+  "booking.extended": "fd.act.extended",
   "entry.admitted": "nbk.act.admitted",
   "entry.checked_out": "nbk.act.checkedOut",
   "booking.concession": "act.a.bookingConcession",

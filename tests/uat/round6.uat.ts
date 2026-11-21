@@ -1,6 +1,6 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
-import type { Dialog, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 
@@ -168,16 +168,6 @@ async function payOnStandIn(page: Page, amount: string, about: RegExp) {
   expect(await page.getByTestId("bill-amount").textContent()).toBe(amount);
   expect(await page.getByTestId("bill-description").textContent()).toMatch(about);
   await page.getByRole("button", { name: "Pay", exact: true }).click();
-}
-
-/** Dialogs a person answers: confirms accepted, prompts answered with `answer`; each message kept. */
-function answerDialogs(page: Page, answer: string): string[] {
-  const seen: string[] = [];
-  page.on("dialog", (d: Dialog) => {
-    seen.push(d.message());
-    void (d.type() === "prompt" ? d.accept(answer) : d.accept());
-  });
-  return seen;
 }
 
 // ------------------------------------------------------------------ Guests T
@@ -645,32 +635,36 @@ describe.skipIf(gateway === null)("membership validity on the session's date", (
     });
 
     const desk = await s.actor("Desk");
-    await s.step(desk, "at the desk, checks Aina's booking in: warned that her membership was cancelled, and does not admit her", async () => {
+    await s.step(desk, "at the desk, checks Aina's booking in: warned in its row that her membership was cancelled, and does not admit her", async () => {
       const dp = desk.page;
-      const seen: string[] = [];
-      dp.on("dialog", (d) => {
-        seen.push(d.message());
-        void d.dismiss();
-      });
       await staffSignIn(desk, club.desk.email);
       await dp.getByLabel("Day to show").fill(soon.date);
       const row = dp.locator("tr").filter({ hasText: todayCode });
+      const ask = dp.locator(`tr[data-row-panel="${todayCode}"]`);
       await row.getByRole("button", { name: "check in", exact: true }).click();
-      await expect.poll(() => seen.length).toBe(1);
-      expect(seen[0]).toContain("This session is for members. Before you check them in:");
-      expect(seen[0]).toContain("Aina's membership was cancelled.");
+      // Unpaid, check in offers in & paid or in, pay later (the payment is not this scenario's).
+      const later = row.getByRole("button", { name: "in, pay later", exact: true });
+      await later.or(ask).first().waitFor();
+      if (await later.isVisible()) await later.click();
+      await ask.getByText("This session is for members. Before you check them in:").waitFor();
+      await ask.getByText("Aina's membership was cancelled.").waitFor();
+      await ask.getByRole("button", { name: "Don't admit", exact: true }).click();
       await row.getByRole("button", { name: "check in", exact: true }).waitFor();
     });
 
-    await s.step(manager, "at the desk, checks her in all the same and says why: checked in, the decision kept", async () => {
+    await s.step(manager, "at the desk, checks her in all the same and says why in the row: checked in, the decision kept", async () => {
       const mp = manager.page;
-      const seen = answerDialogs(mp, "Membership renewal paid at the counter today; receipt to follow.");
       await mp.getByLabel("Day to show").fill(soon.date);
       const row = mp.locator("tr").filter({ hasText: todayCode });
+      const ask = mp.locator(`tr[data-row-panel="${todayCode}"]`);
       await row.getByRole("button", { name: "check in", exact: true }).click();
+      const later = row.getByRole("button", { name: "in, pay later", exact: true });
+      await later.or(ask).first().waitFor();
+      if (await later.isVisible()) await later.click();
+      await ask.getByText("Admit them all the same? Your decision is recorded.").waitFor();
+      await ask.getByLabel("Why are you admitting them? (kept with the check-in)").fill("Membership renewal paid at the counter today; receipt to follow.");
+      await ask.getByRole("button", { name: "Admit and check in", exact: true }).click();
       await row.getByRole("button", { name: /^in / }).waitFor();
-      expect(seen[0]).toContain("Admit them all the same? Your decision is recorded.");
-      expect(seen[1]).toBe("Why are you admitting them? (kept with the check-in)");
       const log = (await mgrApi.api("GET", `/api/admin/activity?venueId=${club.venueId}`)).body as { actions?: { action: string; detail: string }[] };
       expect(JSON.stringify(log)).toContain("Admitted Aina (membership cancelled");
     });
