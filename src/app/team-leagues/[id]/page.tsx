@@ -9,6 +9,8 @@ import { useT } from "@/components/Language";
 import { sportLabel, translateError } from "@/lib/i18n";
 import type { T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
+import { shortDate } from "@/lib/region";
 import type { FixtureView, TeamLeagueDetail } from "@/lib/team-leagues";
 import { MessagesLink } from "@/components/MessagesLink";
 
@@ -415,6 +417,24 @@ function FixtureRow({
         </div>
       )}
       {captainHere && f.mine && f.status !== "void" && <MessagesLink kind="team-fixture" id={f.id} what="match" />}
+      {captainHere && f.mine && f.status === "scheduled" && (
+        // For the captain's own team chat: when and where, and the league's page; no line-up, so no junior's name travels.
+        <WhatsAppShare
+          testId={`fixture-share-${f.id}`}
+          className="ml-3 text-xs text-brand-700 underline"
+          label={t("share.whatsapp")}
+          text={t("tml.shareFixture", {
+            league: league.name,
+            home: f.home.name,
+            away: f.away.name,
+            date: shortDate(f.date, t.locale, true),
+            time: formatMinute(f.startMin, t.locale),
+            court: f.courtName ? `, ${f.courtName}` : "",
+            venue: league.venueName,
+            link: `${window.location.origin}/team-leagues/${league.id}`,
+          })}
+        />
+      )}
       {captainHere && f.mine && (f.status === "scheduled" || (f.status === "reported" && f.reportedBy === f.mine.leagueTeamId)) && (
         <ReportForm t={t} league={league} f={f} post={post} />
       )}

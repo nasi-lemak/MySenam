@@ -273,6 +273,16 @@ describe("a league of teams", () => {
     });
   });
 
+  it("lets the captain share a fixture still to play with the team on WhatsApp: when and where, never who plays", async () => {
+    render(<TeamLeaguePage />);
+    expect(await screen.findByText("Table")).toBeTruthy();
+    const text = new URL(screen.getByTestId("fixture-share-21").getAttribute("href")!).searchParams.get("text")!;
+    expect(text).toContain(`${league.name}: Shuttle Club v Net Gains,`);
+    expect(text).toContain(`, Court 1 at ${league.venueName}.`);
+    expect(text).toContain(`${window.location.origin}/team-leagues/${league.id}`);
+    expect(text).not.toContain("Amir");
+  });
+
   it("offers a captain's own team its roster and the dates it cannot play, and a withdrawal", async () => {
     render(<TeamLeaguePage />);
     expect(await screen.findByText("Your team: Shuttle Club")).toBeTruthy();

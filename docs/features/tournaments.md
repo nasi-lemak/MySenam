@@ -45,6 +45,10 @@ Venues run them from the dashboard's *Tournaments* tab; players find them at
 `/tournaments`. One engine runs every sport, configured by the tournament's
 rules, which start from the sport's template
 ([ADR 0013](../architecture/decisions/0013-competition-framework.md)).
+A tournament's page offers *Share on WhatsApp* until it is finished or called
+off: its name, venue and dates with the page to enter at (saying entries are
+open while they are), or, once the draw is made, the live board to follow; only
+what the public page shows (`tests/components/tournament-entry.test.tsx`).
 
 ### Setting one up
 
@@ -1531,6 +1535,11 @@ with a filter), the results and the table: no player, no roster, no lineup and n
 dates a team cannot play. A member of an entered team also sees its roster and
 lineups; a captain also the dates the team gave; staff see everything, a child
 named as for any entry (to anybody else, never: no public team-league payload carries a player's name). A league at a venue the viewer may not see is not found.
+
+A captain can post a fixture still to be played to their team's chat with *Share
+on WhatsApp*: the league, the two teams, the date, time, court and venue, and the
+league's page. It never carries the lineup or the roster, so no player's name,
+a child's least of all, travels with it (`tests/components/teams-ui.test.tsx`).
 
 ### What team leagues do not do
 
