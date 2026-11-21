@@ -9,6 +9,7 @@ import WaiverTick from "@/components/WaiverTick";
 import { useCallback, useEffect, useState } from "react";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
+import { rememberBooking } from "@/lib/device-bookings";
 import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import PayOnline from "@/components/PayOnline";
@@ -366,6 +367,9 @@ function EnrolModal({
         );
       if (!signedIn) rememberGuest({ name, phone, email });
       const first = (data.bookings ?? [data.booking])[0] as { code?: string } | undefined;
+      // A guest's place, listed on My Booking on this device by its own link (lib/device-bookings.ts).
+      if (!signedIn && !isFull && typeof first?.code === "string" && typeof data.link === "string")
+        rememberBooking({ code: first.code, date: session.date, link: `/my-booking?code=${encodeURIComponent(first.code)}&t=${encodeURIComponent(data.link)}`, venue: session.venueName });
       if (!isFull && typeof first?.code === "string")
         setMine({
           code: first.code,

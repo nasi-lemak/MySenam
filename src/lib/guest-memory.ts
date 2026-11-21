@@ -5,6 +5,8 @@
  * window, blocked site data), so every touch is allowed to fail quietly.
  */
 
+import { forgetBookings } from "./device-bookings";
+
 const KEY = "mysenam.guest";
 
 export interface Guest {
@@ -34,6 +36,8 @@ export function rememberGuest(g: Guest): void {
 }
 
 export function forgetGuest(): void {
+  // Somebody else's device, or the venue's: the bookings it remembers go too (lib/device-bookings.ts).
+  forgetBookings();
   try {
     window.localStorage.removeItem(KEY);
   } catch {

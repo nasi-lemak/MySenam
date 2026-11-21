@@ -34,6 +34,7 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
 import { SplitCost } from "@/components/SplitCost";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
+import { rememberBooking } from "@/lib/device-bookings";
 import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import Dialog from "@/components/Dialog";
@@ -1288,7 +1289,12 @@ function BookingForm({
       // The price is not the one shown: nothing was booked or charged. The customer reads the new one, and pressing Book again accepts it.
       if (!res.ok && data?.code === "PRICE_CHANGED" && typeof data?.vars?.cents === "number") setAcceptedTotal(data.vars.cents);
       if (!res.ok) throw new Error(translateError(t, data) || t("form.failed"));
-      if (!signedIn && !atCounter) rememberGuest({ name, phone, email });
+      if (!signedIn && !atCounter) {
+        rememberGuest({ name, phone, email });
+        // Listed on My Booking on this device, by its own link, with nothing typed again (lib/device-bookings.ts).
+        if (typeof data.link === "string" && data.booking?.date)
+          rememberBooking({ code: data.booking.code, date: data.booking.date, link: data.link, venue: data.venue?.name });
+      }
       onBooked({ ...data, signedIn });
     } catch (err) {
       onError(err instanceof Error ? err.message : t("form.failed"));

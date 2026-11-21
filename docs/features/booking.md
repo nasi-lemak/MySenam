@@ -2082,8 +2082,20 @@ same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
-the code and phone as before and says that signing in lists them
+the code and phone as before and says that signing in lists the bookings made
+with the account or with the email address it confirmed (a booking by phone
+alone is never tied to an account)
 (`src/components/MyBookingsList.tsx`; `tests/components/q8a-customer-flows.test.tsx`).
+
+**On a guest's own phone.** Signed out, *Booked on this phone* lists the
+bookings still to come that this device made (a court, a class place) or opened
+on My Booking, each by its own signed link, and the phone field starts with the
+number this device last booked with (`src/lib/device-bookings.ts`). They are
+kept only in this browser, at most ten, never at the venue's counter, and go
+with the booking form's *Not … ? Clear*. A code is found however it is typed:
+any case, with spaces or without the dash, and a single booking's `MS-` left
+off (`7k2pqx`); a weekly booking's `SR-` is typed (`src/lib/booking-code.ts`;
+`tests/booking-code.test.ts`).
 
 ### Sharing a booking on WhatsApp
 

@@ -3,7 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
-import { formatHour, hoursUntilSlot } from "@/lib/time";
+import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
 import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
 import CheckInQr from "@/components/CheckInQr";
 import { ChangeTime } from "@/components/ChangeTime";
@@ -25,6 +25,8 @@ import type { RefundStatus } from "@/lib/payments";
 import { MyBookingsList } from "@/components/MyBookingsList";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
+import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/device-bookings";
+import { rememberedGuest } from "@/lib/guest-memory";
 
 interface Result {
   booking: Booking;
@@ -67,6 +69,8 @@ export default function MyBookingPage() {
   // Signed in: the account's bookings, listed so nobody types a code (null: not known yet, or signed out).
   const [mine, setMine] = useState<UserBookingRow[] | null>(null);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
+  const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** What the venue kept of a late cancellation just made. */
   const [kept, setKept] = useState<number | null>(null);
@@ -110,7 +114,11 @@ export default function MyBookingPage() {
         const data = await readJson(res);
         if (!res.ok) throw new Error(translateError(t, data) || t("mine.lookupFailed"));
         setResult(data);
+        // The code as it is, whatever was typed (lib/booking-code.ts): every action after uses it.
+        if (typeof data.booking?.code === "string") setCode(data.booking.code);
         if ("link" in by) setPhone(data.booking.phone);
+        if (typeof data.link === "string" && data.booking?.date)
+          rememberBooking({ code: data.booking.code, date: data.booking.date, link: data.link, venue: data.venue?.name });
         if (typeof data.link === "string") {
           try {
             window.history.replaceState(null, "", data.link);
@@ -136,7 +144,13 @@ export default function MyBookingPage() {
         if (!live) return;
         const data = res.ok ? await readJson(res) : null;
         // Signed out, the route answers 401; anything but a list is taken as signed out too.
-        if (!Array.isArray(data?.bookings)) return setSignedIn(false);
+        if (!Array.isArray(data?.bookings)) {
+          // A guest: the bookings this device knows, and the number it last booked with, so nothing is typed twice.
+          setOnDevice(deviceBookings(todayISO()));
+          const guest = rememberedGuest();
+          if (guest) setPhone((v) => v || guest.phone);
+          return setSignedIn(false);
+        }
         setMine(data.bookings);
         setSignedIn(true);
       })
@@ -275,6 +289,24 @@ export default function MyBookingPage() {
       {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
       {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {signedIn === false && !result && onDevice.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="device-bookings">
+          <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {onDevice.map((b) => (
+              <li key={b.code}>
+                <a href={b.link} className="flex min-h-10 items-center justify-between gap-2 py-1.5 text-brand-700 hover:underline">
+                  <span>
+                    {shortDate(b.date, t.locale, true)}
+                    {b.venue ? ` · ${b.venue}` : ""}
+                  </span>
+                  <span className="font-mono text-xs text-slate-600">{b.code}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {signedIn === false && (
         <p className="text-sm text-slate-600" data-testid="my-bookings-sign-in">
           {t("mine.signInPrompt")}{" "}

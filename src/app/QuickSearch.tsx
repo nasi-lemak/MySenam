@@ -3,6 +3,7 @@
 import { ActivityGlyph } from "@/components/Glyph";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
 import { addDays, todayISO } from "@/lib/time";
@@ -30,12 +31,36 @@ export function QuickSearch({ sports }: { sports: Sport[] }) {
   const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [noLocation, setNoLocation] = useState(false);
+  // Where the phone will not say: a place typed here instead, looked up as the search page does (NearPicker).
+  const [place, setPlace] = useState("");
+  const [where, setWhere] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+
+  async function lookUp(e: React.FormEvent) {
+    e.preventDefault();
+    const q = place.trim();
+    if (q.length < 3) return;
+    setNotFound(false);
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const data = (await readJson(res)) as { found?: { lat: number; lng: number } | null };
+      if (!res.ok || !data.found) return setNotFound(true);
+      setNear({ lat: data.found.lat, lng: data.found.lng });
+      setWhere(q);
+      setNoLocation(false);
+    } catch {
+      setNotFound(true);
+    }
+  }
   const later = Array.from({ length: 5 }, (_, i) => addDays(today, i + 2));
   const dayName = (d: string) =>
     new Date(`${d}T00:00:00Z`).toLocaleDateString(intlTag(t.locale), { weekday: "short", day: "numeric", timeZone: "UTC" });
 
   function locate() {
-    if (near) return setNear(null);
+    if (near) {
+      setWhere(null);
+      return setNear(null);
+    }
     if (!navigator.geolocation) return setNoLocation(true);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
@@ -122,10 +147,28 @@ export function QuickSearch({ sports }: { sports: Sport[] }) {
           </button>
         ))}
         <button type="button" aria-pressed={near !== null} onClick={locate} className={chip(near !== null)}>
-          📍 {locating ? t("near.locating") : t("near.me")}
+          📍 {locating ? t("near.locating") : where ? t("near.within", { km: 10, where }) : t("near.me")}
         </button>
       </div>
-      {noLocation && <p className="text-xs text-slate-500">{t("near.locationFailed")}</p>}
+      {noLocation && (
+        <form onSubmit={lookUp} className="space-y-1" data-testid="quick-place">
+          <p className="text-xs text-slate-500">{t("near.locationFailed")}</p>
+          <div className="flex gap-2">
+            <input
+              value={place}
+              onChange={(e) => setPlace(e.target.value)}
+              placeholder={t("near.placeholder")}
+              aria-label={t("near.placeholder")}
+              autoFocus
+              className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+            />
+            <button type="submit" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
+              {t("near.go")}
+            </button>
+          </div>
+          {notFound && <p className="text-xs text-slate-500">{t("near.notFound")}</p>}
+        </form>
+      )}
       <button type="button" onClick={go} className="w-full rounded-xl bg-primary py-3 font-semibold text-white hover:bg-primary-hover">
         🔍 {t("quick.go")}
       </button>

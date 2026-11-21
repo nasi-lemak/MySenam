@@ -188,7 +188,9 @@ grid's label, each language).
 ## Courts near me
 
 On the home page and the search page, *Near me* uses the phone's location,
-or a place typed (Bangsar, KLCC, a postcode) is looked up on the map. The
+or a place typed (Bangsar, KLCC, a postcode) is looked up on the map. Where the
+phone will not say, the home page's quick search offers a place to type right
+there, under the refusal (`tests/components/quick-search-place.test.tsx`). The
 venue list is then nearest first, with how far each is; search finds free
 courts within 5, 10, 25 or 50 km, nearest first at each time. The address can
 be shared: `/?near=3.146,101.67&km=10`, and `/api/venues` and `/api/search`

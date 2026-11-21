@@ -1,4 +1,5 @@
 import { activity, activityName, activityKeys } from "./activity-registry";
+import { normaliseBookingCode } from "./booking-code";
 import { courtFor, courtOffers, courtOn, groupByHeading, mostPerBookingAllowed, mostSpots, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
 import { eligibilityAt, type EligibilityLine, type Taking } from "./eligibility";
 import { signOffHolds, type SignOffChannel } from "./sign-offs";
@@ -3094,7 +3095,7 @@ export async function getBookingById(id: number): Promise<Booking | null> {
 export async function findBookingByCode(code: string): Promise<Booking | null> {
   const row = (await getDb()
     .prepare("SELECT b.*, ci.checked_in_at, ci.checked_out_at FROM bookings b LEFT JOIN check_ins ci ON ci.booking_id = b.id WHERE UPPER(b.code) = UPPER(?)")
-    .get(code)) as BookingRow | undefined;
+    .get(normaliseBookingCode(code))) as BookingRow | undefined;
   return row ? toBooking(row) : null;
 }
 
@@ -3102,7 +3103,7 @@ export async function findBooking(code: string, phone: string): Promise<Booking 
   const db = getDb();
   const row = await db
     .prepare("SELECT b.*, ci.checked_in_at, ci.checked_out_at FROM bookings b LEFT JOIN check_ins ci ON ci.booking_id = b.id WHERE UPPER(b.code) = UPPER(?) AND b.phone_key = phone_key(?)")
-    .get(code.trim(), phone.trim()) as BookingRow | undefined;
+    .get(normaliseBookingCode(code), phone.trim()) as BookingRow | undefined;
   return row ? toBooking(row) : null;
 }
 
