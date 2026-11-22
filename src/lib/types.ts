@@ -686,7 +686,25 @@ export interface MembershipBenefits {
   admitsEntrySport: string | null;
   /** A suspension moves its end by the days suspended (lib/membership-suspensions.ts). */
   extendOnSuspension: boolean;
+  /** The classes its places cost nothing in (lib/class-allowances.ts); none for a term sold before plans could include them. */
+  classesIncluded: ClassesIncluded;
 }
+
+/**
+ * What a membership plan includes of the venue's classes (migration 0371; lib/class-allowances.ts): none (a class place at the
+ * class's price), every one, or `perMonth` places in each calendar month of the session's date, per membership per person;
+ * only classes of `activities` where given, every class otherwise.
+ */
+export interface ClassesIncluded {
+  kind: "none" | "unlimited" | "monthly";
+  /** `monthly` only: 1 to 60. */
+  perMonth: number | null;
+  /** Activity keys whose classes it includes; null: every class. */
+  activities: string[] | null;
+}
+
+export const NO_CLASSES_INCLUDED: ClassesIncluded = { kind: "none", perMonth: null, activities: null };
+export const MAX_CLASSES_PER_MONTH = 60;
 
 /** A suspension of a membership, as its holder and staff see it on the membership (who did it: its history, for staff). */
 export interface MembershipSuspensionSummary {

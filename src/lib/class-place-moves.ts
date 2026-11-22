@@ -1,4 +1,5 @@
 import { bookingCancelTerms } from "./cancel-policy";
+import { movableWith } from "./class-allowances";
 import { getDb, withTransaction } from "./db";
 import { membersOnlyRefusal, refuse } from "./entitlements";
 import { houseRuleRefusal } from "./house-rules";
@@ -22,8 +23,9 @@ import type { Booking, ClassSession, Refusal } from "./types";
  * - **No money moves.** The enrolment keeps its booking, code, price, payment and cancellation terms; only its session changes (its
  *   class, court, date and times, as a class move changes them: lib/class-moves.ts). So a place whose money is tied to its own session
  *   is not moved this way: one paid with a pass entry (spent for that session), one of a term's enrolment (sold as one at the term's
- *   price), one priced with a membership's benefit (judged on that date), one still held for payment, a make-up place (already a free
- *   place in another session), and one whose session the venue moved and offered everything back for (that offer is the venue's).
+ *   price), one still held for payment, a make-up place (already a free place in another session), and one whose session the venue
+ *   moved and offered everything back for (that offer is the venue's). A place a membership included (lib/class-allowances.ts) moves
+ *   only where the same membership includes the new session, on its date, with its month's allowance left; else `PMV_BENEFIT`.
  * - **Once per place.** `class_place_moves` keeps one row per booking; a second move is refused (`PMV_ONCE`). Staff move and cancel
  *   as before.
  * - **Under both classes' row locks**, taken in id order (so two moves crossing between the same two sessions cannot deadlock), then
@@ -84,7 +86,6 @@ async function placeRefusal(booking: Booking, from: ClassSession, now: Date): Pr
   if (await db.prepare("SELECT 1 AS x FROM class_place_moves WHERE booking_id = ?").get(booking.id)) return refuse("PMV_ONCE");
   if (booking.seriesCode) return refuse("PMV_TERM");
   if (await db.prepare("SELECT 1 AS x FROM pass_entries WHERE booking_id = ? AND delta < 0").get(booking.id)) return refuse("PMV_PASS");
-  if (await db.prepare("SELECT 1 AS x FROM place_benefits WHERE booking_id = ? AND kind = 'membership' AND reversed_at IS NULL").get(booking.id)) return refuse("PMV_BENEFIT");
   if (booking.holdUntil && booking.paymentStatus !== "paid") return refuse("PMV_HELD");
   if (await db.prepare("SELECT 1 AS x FROM class_makeups WHERE used_booking_id = ?").get(booking.id)) return refuse("PMV_MAKEUP");
   if (await db.prepare("SELECT 1 AS x FROM class_move_offers WHERE booking_id = ? AND cancelled_at IS NULL AND valid_until > ?::timestamptz").get(booking.id, now.toISOString()))
@@ -97,8 +98,12 @@ async function placeRefusal(booking: Booking, from: ClassSession, now: Date): Pr
   return null;
 }
 
-/** Why the place cannot go to this session, or null: another of the same class, still to start, at the same price, with room. */
-async function sessionRefusal(booking: Booking, who: Who, from: ClassSession, to: ClassSession, now: Date): Promise<Refusal | null> {
+/**
+ * Why the place cannot go to this session, or null: another of the same class, still to start, at the same price, with room; a
+ * place a membership included, only where the same membership includes this session too, with its month's allowance left
+ * (lib/class-allowances.ts `movableWith`, under the membership's row lock when moving).
+ */
+async function sessionRefusal(booking: Booking, who: Who, from: ClassSession, to: ClassSession, now: Date, lock = false): Promise<Refusal | null> {
   if (to.id === from.id || to.seriesCode !== from.seriesCode || to.venueId !== from.venueId) return refuse("PMV_OTHER_CLASS");
   if (to.status !== "scheduled") return refuse("CLASS_CANCELLED");
   const zone = await zoneOf(to.venueId);
@@ -115,6 +120,8 @@ async function sessionRefusal(booking: Booking, who: Who, from: ClassSession, to
   if (already) return refuse("ALREADY_ENROLLED");
   // A place, as an enrolment counts one: those taken and those offered to its waiting list.
   if (to.enrolled + (await classOfferHolds(to.id)) + 1 > to.capacity) return refuse("CLASS_FULL");
+  // Priced at nothing by a membership: it stays so only where that membership includes the new session, with a place of its month left.
+  if (!(await movableWith(booking.id, to, { lock }))) return refuse("PMV_BENEFIT");
   return null;
 }
 
@@ -223,7 +230,7 @@ export async function movePlace(
       const to = await getClass(toClassId);
       if (!from) throw new Refused(refuse("CLASS_NOT_FOUND"));
       if (!to) throw new Refused(refuse("CLASS_NOT_FOUND"));
-      const why = (await placeRefusal(booking, from, now)) ?? (await sessionRefusal(booking, found.who, from, to, now)) ?? (await venueRulesRefusal(booking, found.who, to));
+      const why = (await placeRefusal(booking, from, now)) ?? (await sessionRefusal(booking, found.who, from, to, now, true)) ?? (await venueRulesRefusal(booking, found.who, to));
       if (why) throw new Refused(why);
       const recorded = await db
         .prepare(

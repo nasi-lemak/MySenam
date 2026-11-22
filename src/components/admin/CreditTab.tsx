@@ -9,11 +9,12 @@ import { CounterSalesPanel } from "./CounterSalesPanel";
 import { AccountsPanel } from "./AccountsPanel";
 import { useCallback, useEffect, useState } from "react";
 import { MAX_HOURS_PER_BOOKING, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, MAX_TOP_UP } from "@/lib/types";
-import type { BenefitScope, Membership, Pass, PromoCode, WalletEntry } from "@/lib/types";
+import type { BenefitScope, ClassesIncluded, Membership, Pass, PromoCode, WalletEntry } from "@/lib/types";
 import type { OfferedFor } from "@/lib/membership-plans";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { MembershipCovers } from "./MembershipCovers";
 import { MembershipSuspension } from "./MembershipSuspension";
+import { PlanClassesIncluded } from "./PlanClassesIncluded";
 import { todayLocal } from "./shared";
 import { clockOf, parseClock } from "@/lib/interval";
 import type { ManagedVenue } from "./shared";
@@ -1574,7 +1575,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
 
       {venueId > 0 && (
         <ManagerOnly may="membershipPlans">
-          <MembershipPlans venueId={venueId} />
+          <MembershipPlans venueId={venueId} sports={[...new Set((venues.find((v) => v.id === venueId)?.courts ?? []).map((c) => c.sport))]} />
         </ManagerOnly>
       )}
 
@@ -1701,6 +1702,8 @@ interface Plan {
   /** Its members come in with no booking where a resource takes entries (off by default; lib/entries.ts). */
   admitsEntry?: boolean;
   admitsEntrySport?: string | null;
+  /** The classes its members' places cost nothing in (none by default; lib/class-allowances.ts). */
+  classesIncluded?: ClassesIncluded;
 }
 
 const OFFERED_FOR: OfferedFor[] = ["account", "participant", "individual", "family"];
@@ -1731,7 +1734,7 @@ function tierBenefits(t: StaffT, p: Pick<Plan, "ratePercent" | "aheadDays">): st
 }
 
 /** Membership plans customers can join or renew on online, paid to the venue. */
-function MembershipPlans({ venueId }: { venueId: number }) {
+function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[] }) {
   const t = useStaffT();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [online, setOnline] = useState(true);
@@ -1790,6 +1793,7 @@ function MembershipPlans({ venueId }: { venueId: number }) {
       coverSwaps?: number;
       extendOnSuspension?: boolean;
       admitsEntry?: boolean;
+      classesIncluded?: ClassesIncluded;
     }
   ) {
     setError(null);
@@ -1933,6 +1937,12 @@ function MembershipPlans({ venueId }: { venueId: number }) {
                     <input type="checkbox" checked={p.admitsEntry === true} onChange={(e) => benefits(p, { admitsEntry: e.target.checked })} />
                     {t("nbk.plan.admits")}
                   </label>
+                  <PlanClassesIncluded
+                    t={t}
+                    value={p.classesIncluded ?? { kind: "none", perMonth: null, activities: null }}
+                    sports={sports}
+                    onChange={(classesIncluded) => benefits(p, { classesIncluded })}
+                  />
                 </span>
               </span>
               <button

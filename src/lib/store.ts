@@ -41,6 +41,7 @@ import { errorText, translator } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import { emailRefusal, nameRefusal } from "./contact-fields";
 import { classDates, weekdaysRefusal } from "./class-schedule";
+import { classesFromColumns } from "./classes-included";
 import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
 import {
   addDays,
@@ -3218,6 +3219,8 @@ async function customerCancel(booking: Booking): Promise<CancelResult> {
       await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, share);
       // A make-up place given up before the cutoff gives its make-up back (lib/class-makeups.ts); after it, the make-up is lost.
       if (!late && booking.classId) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
+      // A class place a membership included, given up before the cutoff, goes back to the month; a late one stays used (lib/class-allowances.ts).
+      if (!late && booking.classId) await (await import("./class-allowances")).giveBackIncludedTx(booking.id);
       // Both routes that call this tell the customer; a stop before they do is found again (lib/notices-owed.ts, C17).
       await noticeOwed(booking.id, "booking_cancelled", true);
       return true;
@@ -3820,6 +3823,8 @@ async function adminCancelBookingOnce(
     await plan.settle?.(booking.id);
     // Staff or the venue cancelling a make-up place: the make-up comes back (lib/class-makeups.ts). A test booking is none.
     if (booking.classId && !opts.test) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
+    // A class place a membership included goes back to the month, unless staff recorded it as a late cancellation (lib/class-allowances.ts).
+    if (booking.classId && plan.keptPercent === undefined) await (await import("./class-allowances")).giveBackIncludedTx(booking.id);
     await opts.within?.({ ...booking, status: "cancelled" });
     return true;
   })();
@@ -7641,6 +7646,11 @@ async function enrolPeopleOnce(input: {
    * the class's and marked used with the place, in this transaction; every other check here (capacity, eligibility) as for any enrolment.
    */
   makeup?: { id: number; byUserId: number | null };
+  /**
+   * Whether a membership that includes the class prices a place at nothing (lib/class-allowances.ts): yes unless said. A term
+   * is sold as one at its share off, so it says no (`enrolInTerm`); a make-up place is free already.
+   */
+  membershipIncluded?: boolean;
 }): Promise<EnrolPeopleResult> {
   if (input.people.length === 0) return refuse("PLAYERS_RANGE", { max: 1 });
   if (input.makeup && input.people.length !== 1) return refuse("PLAYERS_RANGE", { max: 1 });
@@ -7696,8 +7706,19 @@ async function enrolPeopleOnce(input: {
       // Its code and values ride along, so a refusal (a member's place, say) is said in the reader's language.
       if (!result.ok) throw new EnrolRefused({ ok: false, error: result.error, ...("code" in result && result.code ? { code: result.code } : {}), ...("vars" in result && result.vars ? { vars: result.vars } : {}) });
 
-      // Price the enrolment at the class rate, not the court's; a make-up place at nothing, and the make-up used by it.
-      const price = input.makeup ? 0 : session.price;
+      // Price the enrolment at the class rate, not the court's; a make-up place at nothing, and the make-up used by it; a place a
+      // membership includes at nothing, its benefit kept for the class's price (lib/class-allowances.ts). Who is booking counts as
+      // for a member's price: online, a number the account has proved or is linked to (`memberNumberTrusted`).
+      const included =
+        !input.makeup &&
+        input.membershipIncluded !== false &&
+        (await (await import("./class-allowances")).takeIncludedPlaceTx({
+          session,
+          bookingId: result.bookings[0].id,
+          participantId: person?.id ?? null,
+          booker: { phone: input.phone, userId: input.userId ?? null, by: input.madeOn ?? "customer" },
+        }));
+      const price = input.makeup || included ? 0 : session.price;
       await getDb()
         .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0 WHERE id = ?")
         .run(price, result.bookings[0].id);
@@ -7771,7 +7792,7 @@ export async function enrolInTerm(input: {
   const { people, ...who } = input;
   for (const session of term.sessions) {
     // Everybody named in each session, or that session is skipped and said: never some of them.
-    const made = await enrolPeople({ ...who, classId: session.id, people: people ?? [null] });
+    const made = await enrolPeople({ ...who, classId: session.id, people: people ?? [null], membershipIncluded: false });
     if (!made.ok) {
       skipped.push({ date: session.date, reason: made.error });
       continue;
@@ -7856,6 +7877,8 @@ export async function cancelClassSession(
       await refundBooking(row.id, 1, undefined, await oweCounter(row.id, cause));
       // A make-up place in the session called off: its make-up comes back (lib/class-makeups.ts).
       await (await import("./class-makeups")).restoreMakeupTx(row.id);
+      // A place a membership included goes back to the month (lib/class-allowances.ts).
+      await (await import("./class-allowances")).giveBackIncludedTx(row.id);
       cancelledIds.push(row.id);
       paymentBefore[row.id] = row.payment_status;
     }
@@ -8417,6 +8440,10 @@ interface MembershipRow {
   benefits_version?: number | null;
   benefits_source?: "sold" | "backfilled" | null;
   tier_version?: number | null;
+  /** Its tier's classes included, read where the term has no snapshot (migration 0371). */
+  tier_classes?: string | null;
+  tier_classes_n?: number | null;
+  tier_classes_acts?: string[] | string | null;
   holder_kind?: "customer" | "participant";
   holder_participant_id?: number | null;
   holder_participant_name?: string | null;
@@ -8433,6 +8460,7 @@ const MEMBERSHIP_SELECT = `
          CASE WHEN m.benefits IS NULL THEN t.ahead_days ELSE (m.benefits->>'aheadDays')::int END AS tier_ahead,
          COALESCE(m.benefits->>'scope', t.scope) AS tier_scope,
          m.benefits, m.benefits_version, m.benefits_source, t.version AS tier_version,
+         t.classes_included AS tier_classes, t.classes_per_month AS tier_classes_n, t.classes_activities AS tier_classes_acts,
          m.holder_kind, m.holder_participant_id, hp.display_name AS holder_participant_name,
          (SELECT json_agg(json_build_object('id', cp.id, 'name', cp.display_name) ORDER BY cp.id)
             FROM membership_participants mp JOIN participants cp ON cp.id = mp.participant_id WHERE mp.membership_id = m.id) AS covers,
@@ -8455,6 +8483,10 @@ function membershipBenefits(r: MembershipRow): Membership["benefits"] {
     admitsEntry: snap?.admitsEntry === true,
     admitsEntrySport: snap?.admitsEntry === true ? (snap.admitsEntrySport ?? null) : null,
     extendOnSuspension: snap?.extendOnSuspension === true,
+    // A snapshot taken before plans could include classes has none, as it was sold (migration 0371).
+    classesIncluded: snap
+      ? classesFromColumns(snap.classesIncluded?.kind, snap.classesIncluded?.perMonth, snap.classesIncluded?.activities)
+      : classesFromColumns(r.tier_classes, r.tier_classes_n, r.tier_classes_acts),
     source: snap ? (r.benefits_source ?? "sold") : "live",
     version: r.benefits_version ?? null,
     tierVersion: r.tier_version ?? null,
@@ -9125,6 +9157,8 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
   if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");
   if (booking.paymentStatus === "paid")
     return refuse("PROMO_TOO_LATE");
+  // A class place a membership included costs nothing: no code goes on it (lib/class-allowances.ts).
+  if (booking.classId && (await (await import("./class-allowances")).includingMembership(booking.id))) return refuse("MCI_INCLUDED");
 
   const court = await getCourt(booking.courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
@@ -9697,6 +9731,8 @@ export async function payBookingWithPasses(
   const booking = toBooking(row);
   if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");
   if (booking.paymentStatus === "paid") return refuse("ALREADY_PAID");
+  // A class place a membership included costs nothing: a pass is not spent on it (lib/class-allowances.ts).
+  if (booking.classId && (await (await import("./class-allowances")).includingMembership(booking.id))) return refuse("MCI_INCLUDED");
 
   // A pass is for court time; rackets and drinks on the booking are paid another way.
   if (await hasAddons(booking.id)) return refuse("PASS_NOT_FOR_EXTRAS");

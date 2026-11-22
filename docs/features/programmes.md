@@ -19,7 +19,8 @@ An enrolment is deliberately just a booking with a `class_id`, so it inherits
 everything bookings already do — a code, a QR check-in, payment tracking,
 cancellation and no-shows — instead of growing a parallel system. The only
 override is price: an enrolment is charged the class's per-person rate rather
-than the court's hourly one.
+than the court's hourly one, or nothing where the person's membership includes
+the class ([classes included in a membership](pricing.md#classes-included-in-a-membership)).
 
 **Paying online to hold a place.** At a venue that asks for payment online to
 hold what is booked ([paying online to hold a booking](payments-and-credit.md#paying-online-to-hold-a-booking)),
@@ -443,11 +444,13 @@ session of the same class instead of cancelling it (`src/lib/class-place-moves.t
   Cancelling it later is on its own terms at its new time. So a place whose money is tied to its own
   session is not moved this way, and the card says why: one paid with a pass entry, spent for that
   session (`PMV_PASS`); one of a term's enrolment, sold as one at the term's share off (`PMV_TERM`);
-  one priced with a membership's benefit (`PMV_BENEFIT`: a safeguard only, as a class is priced at
-  its own rate and a membership decides who may take part, never a class place's price); one still held for
-  payment (`PMV_HELD`); a make-up place, already a free place in another session (`PMV_MAKEUP`); one
+  one still held for payment (`PMV_HELD`); a make-up place, already a free place in another session (`PMV_MAKEUP`); one
   whose session the venue moved and offered everything back for (`PMV_VENUE_MOVED`); and one already
   marked in the register or checked in (`ABS_MARKED`). The venue moves or cancels those as before.
+  A place a membership [included](pricing.md#classes-included-in-a-membership), at nothing, moves only to a
+  session the same membership includes on its date (live, not suspended, still covering the person), with a
+  place of that month's allowance left, the place itself not counted (`PMV_BENEFIT` otherwise, and such a
+  session is not listed); it keeps its benefit and its price of nothing.
 - **Once per place** (`class_place_moves`, one row per booking): a second move is refused (`PMV_ONCE`).
   Staff move and cancel as before.
 - **Under both classes' row locks**, taken in the order of their ids so two moves crossing between the
@@ -470,7 +473,8 @@ freed place offered to the waiting list, erasure, two moves at once, two places 
 both routes with the customer's email and the venue's alert) and
 `tests/components/class-place-moves.test.tsx` (the card's offer beside the cancel, the sessions, asked
 first, the reason a place is not moved, by code and number in Malay, nothing where the class does not
-offer it, the co-guardian's card, the manager's setting).
+offer it, the co-guardian's card, the manager's setting); a place a membership included, moved with and
+without its month's allowance, in `tests/class-allowances.test.ts`.
 
 ### Front-desk moves and approval
 

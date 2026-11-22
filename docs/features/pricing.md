@@ -783,6 +783,69 @@ paid for. Another venue's staff cannot see or change it.
 - **Erasure**: closing the holder's account clears the suspensions' reasons
   with their name; the dates stay with the membership's money.
 
+### Classes included in a membership
+
+A gym sells *unlimited classes* or *8 classes a month* with its membership: a
+plan says which classes its members' places cost nothing in (the team's
+decisions of 22 November 2026, the owner having left them to it;
+`src/lib/class-allowances.ts`, migration 0371).
+
+- **The plan's setting.** *Classes included*, under *Plans and tiers*: none
+  (the default, and every plan before: a class place at the class's price),
+  unlimited, or a number a month (1 to 60), for the activities ticked (only
+  spin and yoga, say) or every class of the venue. A manager's, as the plan's
+  other benefits are; a membership keeps the setting it was sold with
+  ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)),
+  so editing the plan changes the terms sold from then on.
+- **Whose place.** The person the membership covers taking a place
+  themself: its holder's own place, a participant whose own it is, or a
+  dependant a family membership names ([a membership is its holder's](#memberships-and-member-rates)),
+  on the session's date, when it is live and not
+  [suspended](#suspending-a-membership). Online the holder's own number counts
+  only where the account has proved it or is linked to the membership, as for
+  a member's price; at the counter, the number staff take. A membership is a
+  membership of every branch of its business, so its classes are included at
+  each branch, as its member rates are. Every other place on the same
+  enrolment pays the class's price as before.
+- **Costs nothing, on the record.** The enrolment is at nothing and the place
+  keeps a `membership` row of `place_benefits` for the class's price, as a
+  court booking's member price is kept: the receipt shows the class at its
+  price and *Member price* taking it off, the place's share is nothing, and
+  nothing is refunded or kept when it is cancelled. With nothing to pay it is
+  not held for payment, and no credit or pass is taken for it.
+- **A number a month** counts the places that membership has given that
+  person in the calendar month of the session's date (not the day it was
+  booked): each enrolment it priced that still stands or was cancelled late.
+  The next one after the number pays the class's price. The form says so
+  before the customer confirms (*You have 2 of 8 classes left in December*,
+  or that the month's are used and the place is at the class's price;
+  `POST /api/classes/included`, `src/components/ClassIncluded.tsx`), and its
+  total counts only the places that pay. Two enrolments at the same moment
+  are counted under the membership's row lock: one takes the last place.
+- **Cancelling** before the venue's free-cancellation cutoff gives the place
+  back to its month, as does the venue cancelling it or calling the session
+  off (the benefit is reversed, `cancelled`). A late cancellation, or not
+  coming (a no-show), uses it. One included place per person per session.
+- **Not combined.** A pass is not spent on an included place, nor a promo code
+  put on it (`MCI_INCLUDED`). A make-up place is free already. A whole term is
+  sold as one at its share off, so a member joins session by session to use
+  the classes their membership includes; the form says so beside *Every week
+  to the end*.
+- **Moving one's own place** to another session
+  ([programmes](programmes.md#moving-your-own-place-to-another-session)): an
+  included place moves only where the same membership includes the new
+  session, on its date, with a place left in that session's month (the place
+  itself not counted); otherwise `PMV_BENEFIT`.
+
+Tests: `tests/class-allowances.test.ts` (the setting and its version, unlimited,
+a number a month with the next one paying, months by the session's date,
+cancelling before and after the cutoff and by the venue, suspended and ended
+memberships, activities, a family's child beside one it does not name, the
+receipt and shares, a pass and a code refused, a term, two at once, the
+counter, moves with and without the month's place, the form's route) and
+`tests/components/class-included.test.tsx` (the form's line in English and
+Malay, nothing for a guest, the plan's setting).
+
 ### Joining online
 
 A club that takes payment online can list up to six **membership plans** (a

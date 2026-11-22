@@ -5,8 +5,9 @@ import { errorText, translator, type ErrorCode } from "./i18n";
 import { inSameBusiness } from "./branches";
 import { normalisePhone } from "./store";
 import { addDays, todayISO } from "./time";
-import { MAX_MEMBERSHIP_COVERS, type BenefitScope, type MembershipBenefits, type Refusal } from "./types";
+import { MAX_CLASSES_PER_MONTH, MAX_MEMBERSHIP_COVERS, NO_CLASSES_INCLUDED, type BenefitScope, type ClassesIncluded, type MembershipBenefits, type Refusal } from "./types";
 import { isScope, PLAN_SCOPES } from "./entitlements";
+import { classesFromColumns } from "./classes-included";
 import { money, region, isAmount } from "./region";
 
 /**
@@ -66,6 +67,11 @@ export interface MembershipPlan {
   admitsEntry: boolean;
   admitsEntrySport: string | null;
   /**
+   * The classes its members' places cost nothing in (migration 0371; lib/class-allowances.ts): none (the default), every
+   * one, or a number a month, of some activities or all.
+   */
+  classesIncluded: ClassesIncluded;
+  /**
    * The tier's version (migration 0337): 1 until a benefit a membership carries is edited, then one more on each such
    * edit. A membership records the version it was sold at (`MembershipBenefits`), so staff can see which terms it has.
    */
@@ -79,7 +85,9 @@ export interface MembershipPlan {
 export type { MembershipBenefits };
 
 /** The benefits a plan gives, in the shape a membership keeps them. */
-export function benefitsOf(plan: Pick<MembershipPlan, "ratePercent" | "aheadDays" | "scope" | "admitsEntry" | "admitsEntrySport" | "extendOnSuspension">): MembershipBenefits {
+export function benefitsOf(
+  plan: Pick<MembershipPlan, "ratePercent" | "aheadDays" | "scope" | "admitsEntry" | "admitsEntrySport" | "extendOnSuspension"> & { classesIncluded?: ClassesIncluded }
+): MembershipBenefits {
   return {
     ratePercent: plan.ratePercent,
     aheadDays: plan.aheadDays,
@@ -87,6 +95,7 @@ export function benefitsOf(plan: Pick<MembershipPlan, "ratePercent" | "aheadDays
     admitsEntry: plan.admitsEntry,
     admitsEntrySport: plan.admitsEntry ? plan.admitsEntrySport : null,
     extendOnSuspension: plan.extendOnSuspension,
+    classesIncluded: plan.classesIncluded ?? NO_CLASSES_INCLUDED,
   };
 }
 
@@ -98,6 +107,7 @@ export const PLAIN_BENEFITS: MembershipBenefits = {
   admitsEntry: false,
   admitsEntrySport: null,
   extendOnSuspension: false,
+  classesIncluded: NO_CLASSES_INCLUDED,
 };
 
 export const OFFERED_FOR = ["account", "participant", "individual", "family"] as const;
@@ -129,6 +139,9 @@ interface PlanRow {
   extend_on_suspension?: boolean | number | null;
   admits_entry?: boolean | null;
   admits_entry_sport?: string | null;
+  classes_included?: string | null;
+  classes_per_month?: number | null;
+  classes_activities?: string[] | string | null;
   version?: number | null;
 }
 
@@ -147,10 +160,13 @@ const toPlan = (r: PlanRow): MembershipPlan => ({
   extendOnSuspension: r.extend_on_suspension === true || r.extend_on_suspension === 1,
   admitsEntry: r.admits_entry === true,
   admitsEntrySport: r.admits_entry === true ? (r.admits_entry_sport ?? null) : null,
+  classesIncluded: classesFromColumns(r.classes_included, r.classes_per_month, r.classes_activities),
   version: r.version ?? 1,
 });
 
-const PLAN_COLUMNS = "id, venue_id, name, months, price::float AS price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport, version";
+
+const PLAN_COLUMNS =
+  "id, venue_id, name, months, price::float AS price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport, classes_included, classes_per_month, classes_activities, version";
 
 /** The plans a venue has on offer, cheapest first. */
 export async function listPlans(venueId: number): Promise<MembershipPlan[]> {
@@ -274,6 +290,32 @@ async function readAdmits(
 }
 
 /**
+ * The classes a plan includes, as given (`classesIncluded: { kind, perMonth?, activities? }`): left out, as it is (none for a
+ * new plan). `kind` none, unlimited or monthly with `perMonth` 1–60; `activities` the activities whose classes it includes
+ * (each one the install offers), or null or empty for every class.
+ */
+export async function readClasses(raw: unknown, current: ClassesIncluded): Promise<ClassesIncluded | string> {
+  if (raw === undefined) return current;
+  if (raw === null) return NO_CLASSES_INCLUDED;
+  if (typeof raw !== "object" || Array.isArray(raw)) return "Say which classes a plan includes: none, unlimited, or a number a month.";
+  const { kind, perMonth, activities } = raw as Record<string, unknown>;
+  if (kind === "none") return NO_CLASSES_INCLUDED;
+  if (kind !== "unlimited" && kind !== "monthly") return "Say which classes a plan includes: none, unlimited, or a number a month.";
+  if (kind === "monthly" && (!Number.isInteger(perMonth) || (perMonth as number) < 1 || (perMonth as number) > MAX_CLASSES_PER_MONTH))
+    return `A plan includes 1–${MAX_CLASSES_PER_MONTH} classes a month.`;
+  let acts: string[] | null = null;
+  if (activities !== undefined && activities !== null) {
+    if (!Array.isArray(activities) || activities.length > 30 || !activities.every((a) => typeof a === "string")) return "Unknown sport.";
+    for (const a of activities) if (!(await isActivity(a))) return "Unknown sport.";
+    acts = activities.length > 0 ? [...new Set(activities as string[])].sort() : null;
+  }
+  return { kind, perMonth: kind === "monthly" ? (perMonth as number) : null, activities: acts };
+}
+
+/** The columns a plan keeps its classes included in. */
+const classColumns = (c: ClassesIncluded) => [c.kind, c.perMonth, c.activities ? JSON.stringify(c.activities) : null] as const;
+
+/**
  * Change a plan's benefits, for the memberships sold from now on: a term already sold keeps the benefits it was sold with, and a
  * renewal takes the plan as it is when it is made (ADR 0071). The plan's version goes up when a benefit a membership carries
  * changes. A share of the public price above a court's member rate is refused until `confirmAboveMemberRate: true` (D19).
@@ -291,6 +333,7 @@ export async function setPlanBenefits(
     extendOnSuspension?: unknown;
     admitsEntry?: unknown;
     admitsEntrySport?: unknown;
+    classesIncluded?: unknown;
     confirmAboveMemberRate?: unknown;
   }
 ): Promise<PlanResult> {
@@ -307,6 +350,9 @@ export async function setPlanBenefits(
   // Not said: whether its members come in with no booking stays as it is.
   const admits = await readAdmits(input, current);
   if (typeof admits === "string") return { ok: false, error: admits };
+  // Not said: the classes it includes stay as they are.
+  const classes = await readClasses(input.classesIncluded, current.classesIncluded);
+  if (typeof classes === "string") return { ok: false, error: classes };
   // A share above a member rate is asked about only when this edit moves it up or changes it: a plan already so is not nagged.
   if (benefits.ratePercent !== current.ratePercent) {
     const ask = await aboveRefusal(venueId, benefits.ratePercent, input.confirmAboveMemberRate);
@@ -329,6 +375,16 @@ export async function setPlanBenefits(
       planId, venueId
     );
   if (done.changes !== 1) return { ok: false, error: "That plan is not offered here." };
+  // The classes it includes, and the version up where they changed (a benefit a membership carries).
+  const [kind, perMonth, activities] = classColumns(classes);
+  await getDb()
+    .prepare(
+      `UPDATE membership_plans SET classes_included = ?, classes_per_month = ?, classes_activities = ?::jsonb,
+              version = CASE WHEN classes_included IS DISTINCT FROM ?::text OR classes_per_month IS DISTINCT FROM ?::int OR classes_activities IS DISTINCT FROM ?::jsonb
+                             THEN version + CASE WHEN version > ?::int THEN 0 ELSE 1 END ELSE version END
+        WHERE id = ? AND venue_id = ?`
+    )
+    .run(kind, perMonth, activities, kind, perMonth, activities, current.version, planId, venueId);
   return { ok: true, plan: (await planById(planId))! };
 }
 
@@ -366,6 +422,7 @@ export async function createPlan(
     extendOnSuspension?: unknown;
     admitsEntry?: unknown;
     admitsEntrySport?: unknown;
+    classesIncluded?: unknown;
     confirmAboveMemberRate?: unknown;
   }
 ): Promise<PlanResult> {
@@ -385,13 +442,20 @@ export async function createPlan(
   if (typeof extendOnSuspension === "string") return { ok: false, error: extendOnSuspension };
   const admits = await readAdmits(input, { admitsEntry: false, admitsEntrySport: null });
   if (typeof admits === "string") return { ok: false, error: admits };
+  const classes = await readClasses(input.classesIncluded, NO_CLASSES_INCLUDED);
+  if (typeof classes === "string") return { ok: false, error: classes };
   const ask = await aboveRefusal(venueId, benefits.ratePercent, input.confirmAboveMemberRate);
   if (ask) return ask;
   const info = await getDb()
     .prepare(
-      "INSERT INTO membership_plans (venue_id, name, months, price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      `INSERT INTO membership_plans (venue_id, name, months, price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport,
+                                     classes_included, classes_per_month, classes_activities)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)`
     )
-    .run(venueId, name, input.months, input.price, benefits.ratePercent, benefits.aheadDays, benefits.scope, holders.offeredFor, holders.familyLimit, holders.coverSwaps, extendOnSuspension, admits.admitsEntry, admits.admitsEntrySport);
+    .run(
+      venueId, name, input.months, input.price, benefits.ratePercent, benefits.aheadDays, benefits.scope, holders.offeredFor, holders.familyLimit, holders.coverSwaps, extendOnSuspension, admits.admitsEntry, admits.admitsEntrySport,
+      ...classColumns(classes)
+    );
   return { ok: true, plan: (await planById(Number(info.lastInsertRowid)))! };
 }
 

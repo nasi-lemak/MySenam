@@ -217,7 +217,8 @@ export async function POST(req: NextRequest) {
     if (policyOverride) for (const b of made) await logOverride(desk, b.code, { name: name.trim(), phone: phone.trim() }, policyOverride);
     if (payNow)
       for (const b of made) {
-        if (b.paymentStatus === "paid") continue;
+        // A place a membership included costs nothing: nothing to take (lib/class-allowances.ts).
+        if (b.paymentStatus === "paid" || b.totalPrice <= 0) continue;
         const paid = await setPaymentStatus(b.code, true, payNow, desk.role, desk);
         if (!paid.ok) continue;
         b.paymentStatus = "paid";
@@ -306,6 +307,8 @@ export async function POST(req: NextRequest) {
   let walletError: string | null = null;
   if (payFromWallet === true && user) {
     for (const b of [result.booking, ...others]) {
+      // Nothing to pay on a place a membership included.
+      if (b.totalPrice <= 0) continue;
       const paid = await payBookingFromWallet(b.id);
       if (paid.ok) b.paymentStatus = "paid";
       else walletError ??= paid.error;
