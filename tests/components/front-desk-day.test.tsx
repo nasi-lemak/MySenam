@@ -216,8 +216,6 @@ describe("more time on a booking", () => {
       { body: { booking: { ...unpaid, endMin: 1230, totalPrice: 30 }, priceChange: 10 } },
     ];
     await show();
-    // Not offered on a booking already paid (nothing is extended once money is on it).
-    expect(within(rowOf("MS-PAIDUP")).queryByText("Extend")).toBeNull();
     await act(async () => within(rowOf("MS-UNPAID")).getByText("Extend").click());
     await act(async () => within(panelRow("MS-UNPAID")!).getByText("+30 min").click());
     expect(fetchMock.mock.calls.some((c) => String(c[0]) === "/api/admin/bookings/extend?code=MS-UNPAID&minutes=30")).toBe(true);
@@ -233,6 +231,55 @@ describe("more time on a booking", () => {
     await act(async () => within(panelRow("MS-UNPAID")!).getByText("Add to what is owed").click());
     expect(posts().at(-1)).toEqual({ url: "/api/admin/bookings/extend", body: { code: "MS-UNPAID", minutes: 30 } });
     expect(screen.getByText(/MS-UNPAID now runs until .*: RM10 more, added to what is owed\./)).toBeTruthy();
+  });
+
+  it("on a paid booking, takes only the difference, on its own receipt, once a method is pressed", async () => {
+    answers["GET /api/admin/bookings/extend"] = [{ body: { until: 1170, priceChange: 15, total: 20, paid: true } }];
+    answers["POST /api/admin/bookings/extend"] = [{ body: { booking: { ...paid, endMin: 1170 }, priceChange: 15, paid: true, receipt: "R-000042" } }];
+    await show();
+    await act(async () => within(rowOf("MS-PAIDUP")).getByText("Extend").click());
+    await act(async () => within(panelRow("MS-PAIDUP")!).getByText("+30 min").click());
+    const panel = panelRow("MS-PAIDUP")!;
+    expect(panel.textContent).toContain("the time added goes on a receipt of its own");
+    expect(panel.textContent).toContain("RM15 more");
+    // Nothing to put on what is owed: it is paid; and nothing sent until a method is pressed.
+    expect(within(panel).queryByText("Add to what is owed")).toBeNull();
+    expect(posts()).toHaveLength(0);
+    await act(async () => within(panel).getByText("QR").click());
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/bookings/extend", body: { code: "MS-PAIDUP", minutes: 30, via: "qr" } });
+    expect(screen.getByText(/MS-PAIDUP now runs until .*: RM15 taken by .*, on receipt R-000042\./)).toBeTruthy();
+  });
+
+  it("is not offered on a paid booking charged to an account, nor on one part-paid", async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({
+        bookings: [
+          { ...paid, accountName: "Syarikat ABC" },
+          { ...unpaid, sharesPaid: 5 },
+        ],
+        revenue: 40,
+        collected: 20,
+        outstanding: 20,
+      }),
+    }));
+    await show();
+    expect(within(rowOf("MS-PAIDUP")).queryByText("Extend")).toBeNull();
+    expect(within(rowOf("MS-UNPAID")).queryByText("Extend")).toBeNull();
+  });
+
+  it("shows time added after paying, and how it was taken, in the booking's row", async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({
+        bookings: [{ ...paid, endMin: 1170, extensionsPaid: [{ id: 3, minutes: 30, amount: 15, via: "card", receipt: "R-000042" }] }],
+        revenue: 35,
+        collected: 35,
+        outstanding: 0,
+      }),
+    }));
+    await show();
+    expect(within(rowOf("MS-PAIDUP")).getByText(/\+30 min: RM15 by/)).toBeTruthy();
   });
 
   it("says a refusal beside the booking", async () => {

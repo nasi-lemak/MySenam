@@ -174,6 +174,8 @@ async function bookingsOf(source: string, depth = 0): Promise<number[]> {
       return [id];
     case "lesson-coach":
       return ids("SELECT booking_id AS id FROM lesson_coach_changes WHERE id = ?");
+    case "booking-extension":
+      return ids("SELECT booking_id AS id FROM booking_extensions WHERE id = ?");
     case "account-credit":
       return ids("SELECT booking_id AS id FROM account_credits WHERE id = ? AND booking_id IS NOT NULL");
     case "payment":
@@ -208,7 +210,7 @@ async function clearAll(row: Row, customer: boolean): Promise<void> {
   await clearReceipt(row, { all: true, known: await bookingNames(await bookingsOf(row.source)) }, customer);
 }
 
-/** The receipts about these bookings: their own, their credit notes, their deposits' and coach changes', and credit notes of each. */
+/** The receipts about these bookings: their own, their credit notes, their deposits', coach changes' and time added's, and credit notes of each. */
 async function receiptsOfBookings(bookingIds: number[], extra: Row[] = []): Promise<Row[]> {
   const db = getDb();
   const found = new Map<number, Row>(extra.map((r) => [r.id, r]));
@@ -220,10 +222,11 @@ async function receiptsOfBookings(bookingIds: number[], extra: Row[] = []): Prom
              OR source IN (SELECT 'lesson-coach:' || id FROM lesson_coach_changes WHERE booking_id = ?)
              OR EXISTS (SELECT 1 FROM lesson_coach_changes l WHERE l.booking_id = ? AND receipts.source LIKE 'lesson-coach:' || l.id || ':%')
              OR source IN (SELECT 'account-credit:' || id FROM account_credits WHERE booking_id = ?)
+             OR source IN (SELECT 'booking-extension:' || id FROM booking_extensions WHERE booking_id = ?)
              OR source IN (SELECT 'payment:' || p.id FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
                             WHERE pb.booking_id = ? AND p.purpose = 'booking')`
       )
-      .all(`booking:${b}`, `booking:${b}:%`, `booking-paid:${b}:%`, b, b, b, b)) as Row[];
+      .all(`booking:${b}`, `booking:${b}:%`, `booking-paid:${b}:%`, b, b, b, b, b)) as Row[];
     for (const r of rows) found.set(Number(r.id), r);
   }
   return withCreditNotes([...found.values()]);

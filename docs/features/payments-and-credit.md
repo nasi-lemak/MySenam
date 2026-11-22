@@ -606,8 +606,17 @@ and while it is being played, and choose how what was paid is settled:
   rest, at the counter). A share is never kept where the venue's terms keep
   none.
 
+**Time added after it was paid** ([more time on a booking](venue-operations.md#more-time-on-a-booking))
+goes back with it by the same outcome and share: it is in what staff are
+shown (`extensions` on the preview, and in each option's amount), its own
+receipt is credited, and its money is handed back by the method it was taken
+(a payout of its own, `counter_payouts.extension_id`) or given as stored
+credit; a customer's or the venue's cancellation writes it as an owed row of
+its own (`counter_refunds_owed.extension_id`, migration 0360), settled from
+the list as the booking's own row is (`tests/paid-booking-extensions.test.ts`).
+
 **Who gives it back.** The front desk gives back its own counter takings of
-the day; a counter payment marked on an earlier day is a manager's to give
+the day (time added included: taken on an earlier day, it is a manager's); a counter payment marked on an earlier day is a manager's to give
 back, whichever way, as taking one back with *Mark unpaid* is. Bookings
 paid online, with credit or with a pass are cancelled by the desk as before.
 
@@ -1314,6 +1323,8 @@ as cash by default.
 *Credit & passes → Cash-up* (`src/lib/cash-up.ts`, `GET /api/admin/cash-up`)
 is what a shift's till is counted against: for a day on the venue's
 calendar, every receipt and credit note from every source (bookings paid,
+a dearer coach's difference, time added to a paid booking
+([more time on a booking](venue-operations.md#more-time-on-a-booking)),
 counter sales, credit, passes, memberships, vouchers, entry and league fees,
 money kept from deposits, credit notes for cancellations, voids and price
 adjustments), summed by method: taken, given back and in hand, each way.
@@ -1343,7 +1354,9 @@ who counted and who checked it.
   plus the hire deposits' part. The credit note stays in the journal as written (its date, number, tax and the table above are the accountant's, unchanged);
   it is only not counted as cash leaving the till, and the sheet shows the amount put back (`refundNotes`) and the amount handed back (`handedBack`) so it
   adds up. A place staff take off at the counter writes its payout with its credit note ([ADR 0077](../architecture/decisions/0077-staff-taking-a-person-off-at-the-counter-hand-the-money-over-then-and-it-is-written-as-the-payout-it-is.md)),
-  so it is the same movement on the same day. Every other credit note (a sale voided, a price adjusted, a cheaper coach's difference, a *mark unpaid*, a withdrawal from before ADR 0077) is still a till movement.
+  so it is the same movement on the same day. Time added to a paid booking goes back as the booking's own counter payment does: its credit note is
+  the record, and the payout naming it (staff cancelling at the desk) or its own owed row (a customer's cancellation, the venue's) is the movement.
+  Every other credit note (a sale voided, a price adjusted, a cheaper coach's difference, a *mark unpaid*, a withdrawal from before ADR 0077) is still a till movement.
   A refund paid by DuitNow and handed back in cash lowers the cash drawer, not the QR account. A refund settled as stored credit moves no cash. A payout from
   before payouts named their credit note is left to its credit note, so nothing leaves a till twice; an unrecorded method is in no till. A desk's own cash-up
   takes out the payouts it handed over (the customer's credit note names nobody, so none is put back there). Over the days a refund spans the total is unchanged;

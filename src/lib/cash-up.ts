@@ -306,7 +306,8 @@ function expectedFor(part: CashUpPart, byMethod: CashUpDeposits["byMethod"], ref
 /** A stored time as an ISO string, whichever way the driver hands it back. */
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : /^\d{4}-\d{2}-\d{2} \d/.test(String(v)) ? `${String(v).replace(" ", "T")}Z` : String(v));
 const dayIn = (column: string) => `to_char(${column} AT TIME ZONE ?, 'YYYY-MM-DD')`;
-const CUSTOMER_NOTE_SOURCE = `CASE WHEN o.cause = 'customer_cancelled' THEN 'booking:' || o.booking_id WHEN o.cause = 'place_withdrawn' THEN 'booking:' || o.booking_id || ':place:' || o.withdrawal_id END`;
+// Not for time added after a booking was paid: its own receipt's credit note is the record (see `refundsOn`).
+const CUSTOMER_NOTE_SOURCE = `CASE WHEN o.extension_id IS NOT NULL THEN NULL WHEN o.cause = 'customer_cancelled' THEN 'booking:' || o.booking_id WHEN o.cause = 'place_withdrawn' THEN 'booking:' || o.booking_id || ':place:' || o.withdrawal_id END`;
 
 function byMethodOf(rows: { method: string | null; amount: number }[]): { method: string | null; amount: number; count: number }[] {
   const m = new Map<string | null, { method: string | null; amount: number; count: number }>();
@@ -349,9 +350,13 @@ async function refundsOn(venueId: number, date: string, staffId: number | null, 
         `SELECT credit_note_id AS id FROM counter_payouts WHERE credit_note_id IN (${ph}) AND NOT historical_reconciliation
          UNION SELECT credit_note_id FROM counter_fee_refunds_owed WHERE credit_note_id IN (${ph})
          UNION SELECT r.id FROM counter_refunds_owed o JOIN receipts r ON r.kind = 'credit_note' AND r.source = ${CUSTOMER_NOTE_SOURCE}
-                WHERE r.id IN (${ph}) AND o.historical_finding IS NULL`
+                WHERE r.id IN (${ph}) AND o.historical_finding IS NULL
+         -- Time added after a booking was paid, owed back on the list: its receipt's credit note, whatever cancelled it (lib/booking-extensions.ts).
+         UNION SELECT n.id FROM counter_refunds_owed o JOIN receipts x ON x.kind = 'receipt' AND x.source = 'booking-extension:' || o.extension_id
+                 JOIN receipts n ON n.kind = 'credit_note' AND n.credits_id = x.id
+                WHERE n.id IN (${ph}) AND o.extension_id IS NOT NULL`
       )
-      .all(...noteIds, ...noteIds, ...noteIds)) as { id: number }[];
+      .all(...noteIds, ...noteIds, ...noteIds, ...noteIds)) as { id: number }[];
     for (const f of found) linked.add(Number(f.id));
   }
   const notes = new Map<string, number>();

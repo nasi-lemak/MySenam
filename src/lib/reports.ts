@@ -701,7 +701,7 @@ export async function utilisationByDay(
 export async function bookingMoney(venueId: number, from: string, to: string) {
   const rows = (await getDb()
     .prepare(`
-      SELECT b.status, (b.payment_status = 'paid') AS paid, COALESCE(b.paid_via, 'unrecorded') AS via,
+      SELECT b.id, b.status, (b.payment_status = 'paid') AS paid, COALESCE(b.paid_via, 'unrecorded') AS via,
              (COALESCE(b.paid_via, '') = 'pass') AS pass, substr(b.date, 1, 7) AS month, b.sport,
              b.total_price::float AS total, GREATEST(0, b.total_price - b.shares_paid)::float AS owing,
              (CASE WHEN b.payment_status = 'paid' AND COALESCE(b.paid_via, '') <> 'pass' THEN GREATEST(0, ${bookingGross("b")}) ELSE 0 END)::float AS own,
@@ -718,6 +718,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
          AND (b.status = 'confirmed' OR (b.status = 'cancelled' AND b.late_cancelled = 1))
     `)
     .all(venueId, from, to)) as {
+    id: number;
     status: string;
     paid: boolean;
     via: string;
@@ -734,6 +735,8 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
     credited_tax: number;
   }[];
 
+  // Time added after a booking was paid, on receipts of its own by the method each was taken, less their credit notes (lib/booking-extensions.ts).
+  const extended = await (await import("./booking-extensions")).extensionNetFor(rows.map((r) => r.id));
   const round = (n: number) => Math.round(n * 100) / 100;
   const lines = new Map<string, { amount: number; bookings: number }>();
   const bySport = new Map<Sport, number>();
@@ -757,15 +760,26 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
   for (const r of rows) {
     seen = new Set();
     const confirmed = r.status === "confirmed";
+    let taken = 0;
+    // Its tax is the receipt's own, in the documents' tax below, as every receipt of its own is.
+    for (const e of extended.get(r.id) ?? [])
+      if (Math.abs(e.net) > 0.004) {
+        line(e.via, e.net);
+        taken += e.net;
+      }
     if (r.pass) {
       if (confirmed) {
         passPaid.bookings += 1;
         passPaid.value += r.total;
+        confirmedCollected += taken;
+      } else lateKept += taken;
+      if (taken !== 0) {
+        bySport.set(r.sport, (bySport.get(r.sport) ?? 0) + taken);
+        byMonth.set(r.month, (byMonth.get(r.month) ?? 0) + taken);
       }
       continue;
     }
     const ownNet = r.own - r.credited;
-    let taken = 0;
     if (confirmed) {
       if (r.paid) {
         line(r.via, ownNet);
@@ -826,7 +840,8 @@ async function bookingCounts(venueId: number, from: string, to: string) {
         SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed,
         SUM(CASE WHEN b.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
         SUM(CASE WHEN b.no_show = 1 THEN 1 ELSE 0 END) AS "noShows",
-        SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price ELSE 0 END) AS expected
+        -- With time added after it was paid, on receipts of its own (lib/booking-extensions.ts).
+        SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price + (SELECT COALESCE(SUM(e.amount), 0) FROM booking_extensions e WHERE e.booking_id = b.id) ELSE 0 END) AS expected
       FROM bookings b
       JOIN courts c ON c.id = b.court_id
       WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ?

@@ -91,7 +91,8 @@ interface Admitting {
 interface Extending {
   code: string;
   minutes: number | null;
-  quote: { until: number; priceChange: number } | null;
+  /** `paid`: the booking is paid already, so the difference is taken now on a receipt of its own (lib/booking-extensions.ts). */
+  quote: { until: number; priceChange: number; paid: boolean } | null;
 }
 
 /** Typing in a field: the day list's keys ("/", "n") are left alone. */
@@ -895,7 +896,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       const res = await fetch(`/api/admin/bookings/extend?code=${encodeURIComponent(b.code)}&minutes=${minutes}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("fd.ext.failed")));
-      setExtending({ code: b.code, minutes, quote: { until: data.until, priceChange: data.priceChange } });
+      setExtending({ code: b.code, minutes, quote: { until: data.until, priceChange: data.priceChange, paid: data.paid === true } });
     } catch (err) {
       setExtending({ code: b.code, minutes: null, quote: null });
       setError(err instanceof Error ? err.message : t("fd.ext.failed"));
@@ -918,6 +919,12 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       const time = formatMinute(data.booking.endMin, t.locale);
       load();
       if (data.paymentError) setError(t("fd.ext.notPaid", { code: b.code, time, reason: t.err(data.paymentError, t("bk.paymentFailed")) }));
+      else if (data.paid)
+        setNotice(
+          via && data.priceChange > 0
+            ? t("fd.xp.done", { code: b.code, time, amount: money(data.priceChange), method: t(`c.via.${via}`), receipt: data.receipt ?? "—" })
+            : t("fd.xp.doneFree", { code: b.code, time })
+        );
       else
         setNotice(
           via && data.booking.paymentStatus === "paid"
@@ -1994,7 +2001,23 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
               ✕
             </button>
           </div>
-          {ext.minutes !== null && ext.quote && (
+          {ext.minutes !== null && ext.quote?.paid && (
+            <div className="mt-2 space-y-1">
+              <p className="text-xs text-slate-600">{t("fd.xp.paid")}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium">{t("fd.ext.quote", { time: formatMinute(ext.quote.until, t.locale), amount: money(ext.quote.priceChange) })}</span>
+                {ext.quote.priceChange > 0 ? (
+                  // No method chosen for them: the time is added only once staff say how the difference was paid.
+                  <MethodPicker label={t("fd.xp.takeAs")} onPick={(via) => act.extend(b, ext.minutes!, via)} onCancel={act.closeExtend} />
+                ) : (
+                  <button type="button" onClick={() => act.extend(b, ext.minutes!)} className={`${CHIP} bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100`}>
+                    {t("fd.xp.free")}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {ext.minutes !== null && ext.quote && !ext.quote.paid && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="font-medium">{t("fd.ext.quote", { time: formatMinute(ext.quote.until, t.locale), amount: money(ext.quote.priceChange) })}</span>
               <button
@@ -2140,6 +2163,7 @@ function Extras({ b, act }: { b: AdminBookingRow; act: Act }) {
         {b.games ? <div className="mt-1 text-xs text-slate-600">{t.plural("bowl.games", b.games)}</div> : null}
         {(b.players ?? 1) > 1 && <div className="mt-1 text-xs text-slate-600">👥 {t.plural("bk.players", b.players ?? 1)}</div>}
         {b.coachName && <Coach b={b} act={act} />}
+        <ExtensionsPaid b={b} />
         {b.supervisors && <div className="mt-1 text-xs text-slate-600">{supervisorsText(t, b.supervisors)}</div>}
         <ConcessionCheck b={b} act={act} />
       </>
@@ -2147,6 +2171,7 @@ function Extras({ b, act }: { b: AdminBookingRow; act: Act }) {
   return (
     <div className="mt-1 text-xs text-slate-600">
       {b.coachName && <Coach b={b} act={act} />}
+      <ExtensionsPaid b={b} />
       {b.supervisors && <div>{supervisorsText(t, b.supervisors)}</div>}
       {b.games ? <div>{t.plural("bowl.games", b.games)}</div> : null}
       {(b.players ?? 1) > 1 && <div>👥 {t.plural("bk.players", b.players ?? 1)}</div>}
@@ -2266,6 +2291,22 @@ function Coach({ b, act }: { b: AdminBookingRow; act: Act }) {
       {(b.coachPaid ?? []).map((p) => (
         <span key={p.changeId} title={t("cp7.bk.paidTitle")} className="mt-1 block text-emerald-700">
           ✓ {t("cp7.bk.paid", { amount: money(p.amount), coach: p.coach, via: viaName(t, p.via) })}
+        </span>
+      ))}
+
+    </div>
+  );
+}
+
+/** Time added after the booking was paid, each taken at the counter on a receipt of its own (lib/booking-extensions.ts). */
+function ExtensionsPaid({ b }: { b: AdminBookingRow }) {
+  const t = useStaffT();
+  if (!b.extensionsPaid?.length) return null;
+  return (
+    <div className="mt-1 text-xs">
+      {b.extensionsPaid.map((e) => (
+        <span key={e.id} title={t("fd.xp.lineTitle", { receipt: e.receipt ?? "—" })} className="block text-emerald-700" data-testid="extension-paid">
+          ✓ {t("fd.xp.line", { n: e.minutes, amount: money(e.amount), via: viaName(t, e.via) })}
         </span>
       ))}
     </div>
@@ -2844,8 +2885,8 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
           {t("bowl.add")}
         </button>
       ) : null}
-      {/* By time: 30 or 60 minutes more while the court is free after it, checked in or not (nothing paid towards it yet). */}
-      {!b.games && b.classId === null && !b.coachId && !b.checkedOutAt && b.paymentStatus !== "paid" && !b.accountName && !b.holdUntil && b.sharesPaid <= 0 && (
+      {/* By time: 30 or 60 minutes more while the court is free after it, checked in or not: nothing paid towards it yet, or paid in full. */}
+      {!b.games && b.classId === null && !b.coachId && !b.checkedOutAt && !b.accountName && (b.paymentStatus === "paid" || (!b.holdUntil && b.sharesPaid <= 0)) && (
         <button
           onClick={() => act.openExtend(b)}
           title={t("fd.ext.title")}
@@ -2968,7 +3009,7 @@ function optionLabel(t: StaffT, p: StaffCancelPreview, o: StaffCancelOption): st
       ? t("p8a.cx.keep", { kept: money(o.kept), pct: p.keptPercent ?? 0, amount: money(o.refund) })
       : t("p8a.cx.keepAll", { pct: p.keptPercent ?? 0 });
   if (o.refund <= 0) return t("p8a.cx.confirm");
-  if (p.how === "counter" && p.deposit <= 0) return t("p8a.cx.backTill", { amount: money(o.refund), via: p.paidVia ? t(`c.via.${p.paidVia}`) : t("p8a.day.viaUnrecorded") });
+  if (p.how === "counter" && p.deposit <= 0 && !(p.extensions > 0)) return t("p8a.cx.backTill", { amount: money(o.refund), via: p.paidVia ? t(`c.via.${p.paidVia}`) : t("p8a.day.viaUnrecorded") });
   return t("p8a.cx.back", { amount: money(o.refund) });
 }
 
@@ -3018,6 +3059,7 @@ function CancelPanel({
       </p>
       <p className="mt-1 text-slate-700">{paidLine}</p>
       {p.deposit > 0 && <p className="text-slate-700">{t("p8a.cx.deposit", { amount: money(p.deposit) })}</p>}
+      {p.extensions > 0 && <p className="text-slate-700">{t("fd.xp.cancel", { amount: money(p.extensions) })}</p>}
       <p className="text-slate-600">{terms}</p>
       <p className="text-xs text-slate-500">{p.terms === "booked" ? t("hrd.cx.booked") : t("hrd.cx.current")}</p>
       {(p.access === "verified" || p.access === "self_checked_in") && <p className="mt-1 font-medium text-amber-800">{t("hrd.cx.arrived")}</p>}
