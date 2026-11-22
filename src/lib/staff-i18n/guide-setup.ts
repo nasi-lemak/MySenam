@@ -239,6 +239,32 @@ const rows = [
     "Jemputan dihantar melalui e-mel dan orang itu memilih kata laluannya sendiri. Meja depan tidak boleh mengubah tetapan, harga atau bayaran balik; hanya pengurus boleh.",
     "邀请通过电子邮件发送，由本人自己设置密码。前台不能更改设置、价格或退款，只有经理可以。",
   ],
+  // Bringing the customers the venue already has across (lib/customer-import.ts)
+  ["gs.step.bringCustomers.title", "Bring your customers across", "Bawa pelanggan anda masuk", "导入您的顾客"],
+  [
+    "gs.step.bringCustomers.why",
+    "Moving from WhatsApp and a paper book, or another app? Paste your customers, members, pass and credit balances and regulars' weekly slots from a spreadsheet, preview them, then import.",
+    "Berpindah daripada WhatsApp dan buku catatan, atau aplikasi lain? Tampal pelanggan, ahli, baki pas dan kredit serta slot mingguan pelanggan tetap anda daripada hamparan, buat pratonton, kemudian import.",
+    "从 WhatsApp 和纸本登记、或其他应用迁移过来？从电子表格粘贴您的顾客、会员、次卡和储值余额以及常客的每周时段，预览后再导入。",
+  ],
+  [
+    "gs.step.bringCustomers.rule",
+    "Nothing is written until you import, an import is all or nothing, and nobody is messaged or given an account. Balances are brought forward, not sold: no receipt and nothing in the takings.",
+    "Tiada apa-apa ditulis sehingga anda mengimport, import berlaku sepenuhnya atau tidak langsung, dan tiada sesiapa dihantar mesej atau diberi akaun. Baki dibawa ke hadapan, bukan dijual: tiada resit dan tiada apa-apa dalam kutipan.",
+    "在您导入之前不会写入任何内容，导入要么全部完成要么完全不做，也不会给任何人发消息或创建账户。余额为结转，并非出售：没有收据，也不计入收款。",
+  ],
+  [
+    "gs.more.bring-customers",
+    "Under Venues & staff, Bring your customers across takes one kind at a time: customers (found at the counter by number), members, pass and credit balances, and weekly slots booked unpaid at the counter. Children, ages and guardians are not brought across. Ask your adviser to confirm the opening balances.",
+    "Di bawah Pusat & kakitangan, Bawa pelanggan anda masuk mengambil satu jenis pada satu masa: pelanggan (dicari di kaunter mengikut nombor), ahli, baki pas dan kredit, dan slot mingguan yang ditempah belum dibayar di kaunter. Kanak-kanak, umur dan penjaga tidak dibawa masuk. Minta penasihat anda mengesahkan baki pembukaan.",
+    "在“场馆与员工”下，“导入您的顾客”每次处理一种：顾客（在柜台按号码查找）、会员、次卡和储值余额，以及在柜台以未付款方式预订的每周时段。儿童、年龄和监护人不导入。请让您的顾问确认期初余额。",
+  ],
+  [
+    "gs.because.fact.newHere",
+    "Your venue has no bookings on MySenam yet.",
+    "Pusat anda belum mempunyai tempahan di MySenam.",
+    "您的场馆在 MySenam 上还没有预订。",
+  ],
   ["gs.step.counter.title", "Review how staff take payment at the counter", "Semak cara kakitangan menerima bayaran di kaunter", "核对员工在柜台收款的方式"],
   [
     "gs.step.counter.why",

@@ -2336,7 +2336,7 @@ export async function quoteFor(input: {
   return { ok: true, span, quote, allowed: true };
 }
 
-function randomCode(prefix: string): string {
+export function randomCode(prefix: string): string {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let code = prefix;
   // Unpredictable: a code and a phone number together unlock a booking.
@@ -8468,6 +8468,7 @@ interface MembershipRow {
   holder_participant_name?: string | null;
   covers?: { id: number; name: string }[] | string | null;
   suspensions?: MembershipSuspensionSummary[] | string | null;
+  import_id?: number | null;
 }
 
 const MEMBERSHIP_SELECT = `
@@ -8479,7 +8480,7 @@ const MEMBERSHIP_SELECT = `
          CASE WHEN m.benefits IS NULL THEN t.ahead_days ELSE (m.benefits->>'aheadDays')::int END AS tier_ahead,
          COALESCE(m.benefits->>'scope', t.scope) AS tier_scope,
          m.benefits, m.benefits_version, m.benefits_source, t.version AS tier_version,
-         m.holder_kind, m.holder_participant_id, hp.display_name AS holder_participant_name,
+         m.holder_kind, m.holder_participant_id, hp.display_name AS holder_participant_name, m.import_id,
          (SELECT json_agg(json_build_object('id', cp.id, 'name', cp.display_name) ORDER BY cp.id)
             FROM membership_participants mp JOIN participants cp ON cp.id = mp.participant_id WHERE mp.membership_id = m.id) AS covers,
          (SELECT json_agg(json_build_object('id', s.id, 'from', s.starts_on, 'until', s.until_on, 'endsOn', s.ends_on, 'reason', s.reason,
@@ -8535,6 +8536,8 @@ function toMembership(r: MembershipRow): Membership {
       liftedAt: x.liftedAt === null || x.liftedAt === undefined ? null : String(x.liftedAt),
       extendedDays: Number(x.extendedDays),
     })),
+    // Brought across from the venue's old records (lib/customer-import.ts), not sold here.
+    ...(r.import_id ? { broughtAcross: true as const } : {}),
   };
   const reason = membershipBlocked(m);
   return reason ? { ...m, unusableReason: englishOf(reason), unusablePhrase: reason } : m;
@@ -9315,6 +9318,7 @@ interface PassRow {
   online_bill: string | null;
   day_pass?: boolean | null;
   day_used_on?: string | null;
+  import_id?: number | null;
 }
 
 const PASS_SELECT = `
@@ -9325,7 +9329,7 @@ const PASS_SELECT = `
          (SELECT COALESCE(SUM(delta), 0) FROM pass_entries e WHERE e.pass_id = p.id) AS spent,
          (SELECT op.provider FROM online_payments op WHERE op.pass_id = p.id) AS online_provider,
          (SELECT op.bill_id FROM online_payments op WHERE op.pass_id = p.id) AS online_bill,
-         p.day_pass, p.day_used_on::text AS day_used_on
+         p.day_pass, p.day_used_on::text AS day_used_on, p.import_id
   FROM passes p JOIN venues v ON v.id = p.venue_id LEFT JOIN coaches k ON k.id = p.coach_id
   LEFT JOIN participants hp ON hp.id = p.holder_participant_id
 `;
@@ -9360,6 +9364,8 @@ function toPass(r: PassRow): Pass {
     ...(r.online_bill ? { boughtOnline: { gateway: gatewayFor(r.online_provider ?? "")?.name ?? r.online_provider ?? "", reference: r.online_bill } } : {}),
     // A day pass (lib/entries.ts): the day it was first used, when it has been.
     ...(r.day_pass ? { dayPass: true, dayUsedOn: r.day_used_on ?? null } : {}),
+    // Brought across from the venue's old records at no price (lib/customer-import.ts), not sold here.
+    ...(r.import_id ? { broughtAcross: true as const } : {}),
   };
   const reason = passBlocked(pass);
   return reason ? { ...pass, unusableReason: englishOf(reason), unusablePhrase: reason } : pass;

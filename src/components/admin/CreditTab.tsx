@@ -741,6 +741,11 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   {pass.holderName}
+                  {pass.broughtAcross && (
+                    <span title={t("imp.markerTitle")} data-testid="brought-across" className="ml-1 rounded-full bg-sky-100 px-1.5 text-xs font-medium text-sky-800">
+                      {t("imp.marker")}
+                    </span>
+                  )}
                   {pass.holderParticipantName && <span className="block text-xs text-slate-600">{t("ent.cr.forName", { name: pass.holderParticipantName })}</span>}
                   <span className="block text-xs text-slate-500">{pass.holderPhone}</span>
                 </td>
@@ -1607,6 +1612,11 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
               <tr key={m.id} className="border-b border-slate-100 last:border-0">
                 <td className="whitespace-nowrap px-3 py-2 font-mono text-xs font-semibold">
                   {m.code}
+                  {m.broughtAcross && (
+                    <span title={t("imp.markerTitle")} data-testid="brought-across" className="ml-1 rounded-full bg-sky-100 px-1.5 text-xs font-medium text-sky-800">
+                      {t("imp.marker")}
+                    </span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   {m.holderName}

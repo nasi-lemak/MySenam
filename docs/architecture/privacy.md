@@ -90,6 +90,37 @@ own list, blocks, receipts, gift vouchers bought and WhatsApp messages. It reach
 only. It is for managers only (front desk is refused), and each download goes
 in the activity log with the last four digits of the number.
 
+## Customers brought across
+
+A venue moving onto MySenam may bring the customers it already has across from
+its own records: WhatsApp, a paper book, a spreadsheet or another app
+([bringing your customers across](../features/venue-guide.md#bringing-your-customers-across),
+`src/lib/customer-import.ts`, migration 0370). What it brings, and where it comes
+from:
+
+| Data | Source | Held as | Kept |
+| ---- | ------ | ------- | ---- |
+| A customer's name, phone number, and email where given | The venue's own records, pasted by its manager | `venue_customers`, one per number per venue | until an account on that number (or the one it proved) is erased, or 730 days after it was brought across, whichever is first (`importedCustomerDays`); by then a customer who books is known from their bookings |
+| A note on the number | The venue's records | The venue's [note on a customer](../features/venue-operations.md#notes-on-a-customer), with its history | as any note |
+| A membership, a pass, a weekly booking | The venue's records | As sold or booked at the counter, against the number | as each is kept now |
+| An opening credit balance | The venue's records | A line on the credit ledger of the account found by the email given | as any credit (the money is kept) |
+| Who brought them across, and when | MySenam | `customer_imports` (the manager's account and name, the kind, the counts), named by each row made; one line in the activity log | the import record with the venue; the log two years |
+
+**The venue is the controller** of what it brings across: it decided to collect it,
+from its own customers, before MySenam held it, and it decides to bring it here;
+MySenam holds it for the venue, as it holds the venue's bookings
+([where personal data is kept](#where-personal-data-is-kept), with the same open
+question for a lawyer). Bringing a customer across makes **no account**, records
+**no marketing consent** and **sends nothing** to anybody; the customer is told
+nothing until they next book or are booked as usual. Nothing is collected that the
+venue did not already hold, and no ages, guardians, children or identity documents
+are brought across. The number is the venue's own key for its record; as everywhere
+([above](#a-phone-number-is-not-identity)) it is not identity: credit goes to an
+account found by its email, never by the number. What a venue brought across is in
+its *A customer's data* download for that number, and in the data an account
+downloads for its own number; it is erased with that account, as a venue's note on
+the number is.
+
 ## Erasure keeps the books
 
 A booking is also the venue's accounting record, so "forget me" cannot mean
@@ -249,6 +280,7 @@ booker needs it to know whom to settle up with.
 | The bare facts of a deleted application, and who opened its documents | 730 days | deleted |
 | Venue applications never confirmed by email | 7 days | deleted |
 | Private hire enquiries | 365 days | deleted |
+| A customer a venue brought across from its old records: name, number, email ([above](#customers-brought-across)) | 730 days after it was brought across | deleted; what it became (bookings, memberships, passes, credit) kept as each is |
 | Draft venues never live, nobody signed in | 90 days | deleted with everything they set up, found from the database's foreign keys (`src/lib/drafts.ts`), unless they hold a customer's pass, membership, credit or payment, **or a record of money taken at the counter in a test booking** (a receipt or credit note, a refund owed or paid back, a counter sale, a booking marked paid, a hire deposit: a receipt is never deleted, [ADR 0064](decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md)); one that cannot be deleted is left, and the owners are told |
 | Expired sessions | — | deleted |
 

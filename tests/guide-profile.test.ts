@@ -278,11 +278,14 @@ describe("the plan and readiness over real venues", () => {
       "cancellation-terms",
       "communications",
       "staff",
+      // A venue with nothing on MySenam yet may bring the customers it has across (optional).
+      "bring-customers",
       "counter-payments",
       "online-payment",
       "test-booking",
       "launch",
     ]);
+    expect(view.plan.items.find((i) => i.id === "bring-customers")).toMatchObject({ required: false, state: { status: "optional" } });
     expect(view.plan.items.filter((i) => i.required).map((i) => i.id)).toEqual(["details", "courts", "test-booking"]);
     expect(view.readiness.requiredMissing.map((i) => i.id)).toEqual(expect.arrayContaining(["details", "courts", "test-booking", "go-live-0"]));
   });

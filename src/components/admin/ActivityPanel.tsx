@@ -9,6 +9,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 /** Each kind of entry's words in the staff dictionary; a kind not listed shows as lib/activity-labels.ts says it. */
 const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "booking.created": "act.a.bookingCreated",
+  "customers.imported": "imp.act",
   "integration.ai_personal_data": "int.act.aiPersonalData",
   "mcp.tool": "int.act.mcpTool",
   "mcp.staff_tool": "oa.act.staffTool",

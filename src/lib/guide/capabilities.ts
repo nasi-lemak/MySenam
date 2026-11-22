@@ -199,6 +199,8 @@ const AVAILABLE: Capability[] = [
   available("staff-roles", "people", { featureRow: "Manager and front-desk roles", configure: venues, staffAction: "staff" }),
   available("staff-invitations", "people", { featureRow: "Staff invited to set their own password", configure: venues, staffAction: "staff" }),
   available("staff-log", "people", { featureRow: "Staff activity log", configure: { tab: "reports" }, staffAction: "staffLog", requires: [] }),
+  // A venue's customers, members, balances and regulars' weekly slots brought across from its old records (lib/customer-import.ts).
+  available("customer-import", "people", { featureRow: "Bringing customers across from another system", configure: venues, staffAction: "customerImport", requires: [] }),
   // Roles, qualifications and a weekly roster; an activity needing somebody qualified on shift is bookable only where covered (lib/rosters.ts).
   available("range-officer", "people", { featureRow: "Supervisor rosters and supervision rules", configure: courts(), staffAction: "roster", models: ["lanes", "shared"] }),
   // ------------------------------------------------------------ money

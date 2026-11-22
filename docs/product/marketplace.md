@@ -161,7 +161,12 @@ takes money out of the financial records.**
 - **Or keeps one as real** (an advance booking entered while setting up):
   *Keep as real* puts it in the figures like any other booking, on the days
   it was played and paid; not once its receipt's month has gone to LHDN
-  consolidated without it. The log says who said it is real.
+  consolidated without it. The log says who said it is real. A regular's weekly
+  slot [brought across](../features/venue-guide.md#bringing-your-customers-across)
+  while the venue was a draft is a test like any other: the list marks it
+  *Brought across*, the banner says that *Keep as real* includes those slots (and
+  that clearing cancels them too), and *Keep the brought-across slots as real*
+  keeps all of them at once (`TestBooking.broughtAcross`).
 - **Real money after going live is never a test.** When a booking's payment
   becomes *paid* (counter, online confirmation, credit or a pass) at a venue
   that has gone live, the database makes it a real booking at once
