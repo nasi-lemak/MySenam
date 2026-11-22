@@ -4,7 +4,7 @@ import { NO_CLASSES_INCLUDED, type ClassSession, type ClassesIncluded, type Memb
 
 /**
  * Classes included in a membership (the team's decisions of 22 November 2026, the owner having left them to it;
- * docs/features/pricing.md#classes-included-in-a-membership; migration 0371).
+ * docs/features/pricing.md#classes-included-in-a-membership; migration 0370).
  *
  * - **A plan's setting.** *Classes included*: none (the default, a class place at the class's price), unlimited, or N a
  *   month (1–60), of some activities (spin and yoga, say) or every class (lib/membership-plans.ts). A membership carries it

@@ -230,7 +230,6 @@ and are not counted below.
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
-
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -1543,7 +1542,7 @@ Accepted restrictions, decided by the team on 22 November 2026:
   (`gamePlayers` in the catalogue), not set per venue or per operator's own
   activity (those get ten, unless their courts take more per booking). No
   activity's number counts above 30; the database holds splits to 30 ways
-  (migration 0368).
+  (migration 0367).
 - **Equipment for hire** is the venue's own tick of *equipment rental*: it
   says nothing of what kit, for which sport, or its price, and it books
   nothing (rentals on a booking are [extras](../features/payments-and-credit.md#extras-rentals-and-sales-with-a-booking)).

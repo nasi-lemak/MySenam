@@ -21,7 +21,7 @@ import { venueZoneOf } from "./zones";
  *   by the scheduler). Nobody to write to (a series made at the counter with no address) is for staff only.
  * - **The renewal** is a new weekly booking made through the booking route like any other (`renewalRequest` fills its court, weekday,
  *   start, length and people in from the series): availability under the lock, today's prices and rules, the venue's payment rules;
- *   weeks taken meanwhile skipped and named. Its bookings carry `renews_series` (migration 0367), so a renewed series is neither warned
+ *   weeks taken meanwhile skipped and named. Its bookings carry `renews_series` (migration 0366), so a renewed series is neither warned
  *   about nor listed again.
  * - **Staff** see the series ending in the next RENEW_LIST_DAYS (`seriesEnding`) and renew one at the counter the same way. A series a
  *   customer account booked is renewed by the desk as that account's own (decided 22 November 2026), the customer told

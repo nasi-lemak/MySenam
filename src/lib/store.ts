@@ -8486,7 +8486,7 @@ interface MembershipRow {
   benefits_version?: number | null;
   benefits_source?: "sold" | "backfilled" | null;
   tier_version?: number | null;
-  /** Its tier's classes included, read where the term has no snapshot (migration 0371). */
+  /** Its tier's classes included, read where the term has no snapshot (migration 0370). */
   tier_classes?: string | null;
   tier_classes_n?: number | null;
   tier_classes_acts?: string[] | string | null;
@@ -8530,7 +8530,7 @@ function membershipBenefits(r: MembershipRow): Membership["benefits"] {
     admitsEntry: snap?.admitsEntry === true,
     admitsEntrySport: snap?.admitsEntry === true ? (snap.admitsEntrySport ?? null) : null,
     extendOnSuspension: snap?.extendOnSuspension === true,
-    // A snapshot taken before plans could include classes has none, as it was sold (migration 0371).
+    // A snapshot taken before plans could include classes has none, as it was sold (migration 0370).
     classesIncluded: snap
       ? classesFromColumns(snap.classesIncluded?.kind, snap.classesIncluded?.perMonth, snap.classesIncluded?.activities)
       : classesFromColumns(r.tier_classes, r.tier_classes_n, r.tier_classes_acts),

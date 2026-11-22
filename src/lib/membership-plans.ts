@@ -67,12 +67,12 @@ export interface MembershipPlan {
   admitsEntry: boolean;
   admitsEntrySport: string | null;
   /**
-   * The classes its members' places cost nothing in (migration 0371; lib/class-allowances.ts): none (the default), every
+   * The classes its members' places cost nothing in (migration 0370; lib/class-allowances.ts): none (the default), every
    * one, or a number a month, of some activities or all.
    */
   classesIncluded: ClassesIncluded;
   /**
-   * The shortest and longest freeze its members may ask for (migration 0372; lib/membership-freezes.ts); null: 7 and 90 days.
+   * The shortest and longest freeze its members may ask for (migration 0371; lib/membership-freezes.ts); null: 7 and 90 days.
    * Not a benefit a term keeps: read from the plan as it is when a member asks.
    */
   freezeMinDays: number | null;

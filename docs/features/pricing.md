@@ -789,7 +789,7 @@ ask for one from their account, which a manager approves or declines
 
 The member need not phone: they ask from their account, and the venue's
 managers decide (the team's decisions of 22 November 2026, the owner having
-left them to it; `src/lib/membership-freezes.ts`, migration 0372).
+left them to it; `src/lib/membership-freezes.ts`, migration 0371).
 
 - **Who asks.** On the account page (*Freezing a membership*,
   `src/components/MembershipFreeze.tsx`): the account that holds the
@@ -854,7 +854,7 @@ plan's limits).
 A gym sells *unlimited classes* or *8 classes a month* with its membership: a
 plan says which classes its members' places cost nothing in (the team's
 decisions of 22 November 2026, the owner having left them to it;
-`src/lib/class-allowances.ts`, migration 0371).
+`src/lib/class-allowances.ts`, migration 0370).
 
 - **The plan's setting.** *Classes included*, under *Plans and tiers*: none
   (the default, and every plan before: a class place at the class's price),
@@ -1236,7 +1236,7 @@ here they are **brought across, not sold**:
   import screen says so beside the balances).
 
 Each says it was brought across (`import_id`, naming who and when, migration
-0370); a second import of the same row leaves it as it is. Stored credit brought
+0369); a second import of the same row leaves it as it is. Stored credit brought
 forward is in [payments and credit](payments-and-credit.md#opening-balances-brought-forward).
 The tax treatment of opening balances is provisional: the venue's adviser
 confirms it ([known limitations](../roadmap/known-limitations.md#bringing-customers-across)).

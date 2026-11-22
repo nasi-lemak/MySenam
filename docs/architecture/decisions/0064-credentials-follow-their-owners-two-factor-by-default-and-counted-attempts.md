@@ -1,7 +1,7 @@
 # ADR 0064: Credentials follow their owners, staff two-factor is on by default for managers of a production marketplace, second-factor attempts are counted before they are checked, and a refused number is admitted by nobody
 
 - **Status:** current, decided 2026-11-07 in the post-audit hardening round (audit 9 findings A13, A14, A10 with owner decision DEC-05, A15, D24, E2 with DEC-40; A8 and DEC-06 checked and
-  left as they were); built in migrations 0312, 0313 and 0314; Decision 1 amended 2026-11-22 (a rotation keeps the old one for a day, the venue's own ticked by default; migration 0369). What staff see is in [the public API](../../integrations/external-api.md#public-api-and-webhooks),
+  left as they were); built in migrations 0312, 0313 and 0314; Decision 1 amended 2026-11-22 (a rotation keeps the old one for a day, the venue's own ticked by default; migration 0368). What staff see is in [the public API](../../integrations/external-api.md#public-api-and-webhooks),
   [two-factor sign-in](../authentication.md#two-factor-authentication-2fa), [check-in](../../features/venue-operations.md#check-in-and-live-crowd-levels) and
   [notes on a customer](../../features/venue-operations.md#notes-on-a-customer); the routes are in [the HTTP API](../http-api.md); the settings are in
   [configuration](../../development/configuration.md). Builds on [ADR 0030](0030-oauth-sign-in-for-ai-assistants.md) (a delegated sign-in re-reads its person on every use, which is the pattern
@@ -36,7 +36,7 @@
 - Delegated sign-ins from AI assistants (ADR 0030) already re-read the person, their role and the venue on every use, and end the grant (`personNow`); they were checked and not changed.
   Coaches' and officials' links are not staff authority.
 
-### Amendment (22 November 2026, the team's decision; migration 0369): devices keep working
+### Amendment (22 November 2026, the team's decision; migration 0368): devices keep working
 
 A door or lights controller holding a key stopped when the person who set it up left, or at the moment its key was rotated, before anybody could
 change it over. So:

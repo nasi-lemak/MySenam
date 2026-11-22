@@ -10,7 +10,7 @@ import type { Refusal } from "./types";
 
 /**
  * A member asks to freeze their membership (the team's decisions of 22 November 2026, the owner having left them to it;
- * docs/features/pricing.md#a-member-asks-to-freeze-their-membership; migration 0372).
+ * docs/features/pricing.md#a-member-asks-to-freeze-their-membership; migration 0371).
  *
  * - **Who asks.** From their account: the account that holds the membership (or bought it), the holder whose proved number it
  *   is on, or, for a child's own membership, a live guardian of the child. An account that has said it is under 18 does not

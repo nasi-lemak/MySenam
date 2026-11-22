@@ -196,7 +196,7 @@ booking made **as the counter makes one**, by the manager importing:
 
 A slot already brought across for that number (the same court and time on those
 dates) is left as it is. Each booking names its import (`bookings.import_id`,
-migration 0370). Before the venue goes live they are
+migration 0369). Before the venue goes live they are
 [test bookings](../product/marketplace.md#test-bookings-before-going-live), as any
 booking made then is, and a manager keeps them as real.
 
@@ -1576,7 +1576,7 @@ leaving it to the team; `src/lib/series-renewal.ts`):
   shows about what the weeks cost at today's prices before renewing
   (`GET /api/bookings/renew`); the renewal is charged what the booking route
   charges then. The new bookings carry the series they renew
-  (`bookings.renews_series`, migration 0367): a renewed series is not warned
+  (`bookings.renews_series`, migration 0366): a renewed series is not warned
   about, listed or offered again, and the renewal is a weekly booking of its
   own, with its own `SR-` code and its own warning as it ends.
 - **When it is offered:** from 14 days before the last week (and only once the

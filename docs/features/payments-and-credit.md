@@ -1163,7 +1163,7 @@ A venue moving onto MySenam brings the stored credit its customers already hold
 across with [bringing your customers across](venue-guide.md#bringing-your-customers-across)
 (`src/lib/customer-import.ts`). The money was paid before, so it is **brought
 forward, not sold**: one ledger line per customer, *Opening balance brought
-forward*, naming the import (who and when, migration 0370). No receipt is issued
+forward*, naming the import (who and when, migration 0369). No receipt is issued
 and nothing goes in the cash-up, the takings or the tax; it is a liability the
 venue already owed, so it counts in the reports' figure of [stored credit owed](reporting.md#reporting)
 (the venue's own, or the platform's where credit is the install's). Spending it
@@ -1235,7 +1235,7 @@ on the booking confirmation and on My Booking, *Split the cost*, 2 to 10 ways
 (the booker included), or for a team sport as many as its game takes (futsal
 14, football 22; the numbers and the bound of 30 are in
 [how many a game looks for](matchmaking.md#how-many-a-game-looks-for);
-`mostSplitParts` in `src/lib/court-activities.ts`, migration 0368), gives a
+`mostSplitParts` in `src/lib/court-activities.ts`, migration 0367), gives a
 link to send, with *Copy link* and *Send on WhatsApp*. A court opened as a game is not offered it (the server refuses it
 there): My Booking and the account page point to the game instead, where each
 player pays their own share (`tests/components/booking-payment.test.tsx`).

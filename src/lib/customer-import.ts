@@ -34,7 +34,7 @@ import { waiverSigned } from "./waivers";
  * record marketing consent, take or record money, issue a receipt or tax. Memberships, passes and credit are brought
  * across, not sold: no receipt, nothing in the cash-up or the takings. Credit is a liability the venue already owed, so it
  * is written to the credit ledger and counts in what the venue owes. Children, ages and guardians are not brought across.
- * Every row it makes names the import (`import_id`, migration 0370), which names who did it and when; the activity log
+ * Every row it makes names the import (`import_id`, migration 0369), which names who did it and when; the activity log
  * has one line per import with its counts.
  */
 

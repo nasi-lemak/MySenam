@@ -714,7 +714,7 @@ export interface MembershipBenefits {
 }
 
 /**
- * What a membership plan includes of the venue's classes (migration 0371; lib/class-allowances.ts): none (a class place at the
+ * What a membership plan includes of the venue's classes (migration 0370; lib/class-allowances.ts): none (a class place at the
  * class's price), every one, or `perMonth` places in each calendar month of the session's date, per membership per person;
  * only classes of `activities` where given, every class otherwise.
  */

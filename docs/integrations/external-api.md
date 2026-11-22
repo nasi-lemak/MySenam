@@ -18,7 +18,7 @@ revoked at once and for good. The list shows when each was last used. Calls
 are limited to 120 a minute per key.
 
 **Rotating without stopping a device** (the team's decision of 22 November 2026,
-migration 0369, [ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md#amendment-22-november-2026-the-teams-decision-migration-0369-devices-keep-working)).
+migration 0368, [ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md#amendment-22-november-2026-the-teams-decision-migration-0368-devices-keep-working)).
 *Rotate* gives a key a new secret, shown once, keeping its name, reach and id;
 **the old key keeps working for 24 hours**, so a door or lights controller can be
 changed over, and then stops by itself. The list says until when, by the old key's

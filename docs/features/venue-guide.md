@@ -423,7 +423,7 @@ never taken here) and cannot tell whether a message arrived.
 A venue moving onto MySenam from WhatsApp and a paper book, or from another app,
 brings the business it already has across under *Venues & staff → Bring your
 customers across* (`src/components/admin/CustomerImport.tsx`,
-`src/lib/customer-import.ts`, `POST /api/admin/import`, migration 0370). It is a
+`src/lib/customer-import.ts`, `POST /api/admin/import`, migration 0369). It is a
 manager's: front desk is neither shown it nor let through
 ([managers and front desk](../architecture/tenancy.md#managers-and-front-desk)). The setup journey offers it as the
 `bring-customers` step to a venue with no history yet.

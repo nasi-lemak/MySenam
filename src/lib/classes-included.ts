@@ -1,7 +1,7 @@
 import { NO_CLASSES_INCLUDED, type ClassesIncluded } from "./types";
 
 /**
- * What a membership plan includes of the venue's classes, read from where it is kept (migration 0371): a plan's columns, a
+ * What a membership plan includes of the venue's classes, read from where it is kept (migration 0370): a plan's columns, a
  * membership's tier read live, or a term's benefits snapshot. Anything unreadable is none, so nothing is given by mistake.
  * Apart from lib/class-allowances.ts, which uses it, so lib/store.ts can read it without a cycle.
  */
