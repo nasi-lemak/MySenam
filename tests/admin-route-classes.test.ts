@@ -249,6 +249,7 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/memberships/[id]/suspension": "manager",
   "GET /api/admin/membership-freezes": "desk",
   "POST /api/admin/membership-freezes/[id]": "manager",
+  "GET /api/admin/memberships/[id]/void": "manager",
   "POST /api/admin/memberships/[id]/void": "manager",
   "GET /api/admin/memberships/flags": "desk",
   "POST /api/admin/memberships/flags": "desk",

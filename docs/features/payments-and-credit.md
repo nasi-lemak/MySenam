@@ -393,8 +393,11 @@ hold kept until it does; one that cannot close pages keeps the hour.
   settles as above.
 - **Reported twice** (the callback and the customer's return, each
   repeated), it makes one membership, or is owed back once.
-- **Refunded**: a manager cancelling a membership bought online can owe its
-  payment back in the same change, in full; a chargeback lost cancels it
+- **Refunded**: a manager cancelling a membership bought online can owe back
+  in the same change all of its payment or the share for its unused whole
+  months ([cancelling a membership](pricing.md#cancelling-a-membership)),
+  refunded from *Refunds owed* for that amount (Stripe's refund API is asked
+  for the part; `tests/membership-cancel-refund.test.ts`); a chargeback lost cancels it
   ([chargebacks](#paying-online)). A refund made in the gateway's own
   dashboard without either is not seen here.
 
@@ -700,7 +703,8 @@ credit note is written yet.
   `POST /api/admin/bookings/owed` and `kind: "entry_fee"` (handed back the way it was paid, the credit note on the
   entry's receipt written then, who and when kept, `payment.paid_out`), once, the front desk only for a fee taken today.
   Nothing is paid out automatically. A box league's place fee is not covered here yet (known limitations).
-- **A pass or a membership sold at the counter and cancelled with a refund** is on the same list
+- **A pass or a membership sold at the counter and cancelled with a refund** (a pass's unused part; a membership's unused whole
+  months or all of it, [cancelling a membership](pricing.md#cancelling-a-membership)) is on the same list
   ([ADR 0068](../architecture/decisions/0068-money-hardening-credit-notes-are-not-cash-spent-is-money-paid-and-the-till-lists-every-payout.md); `counter_fee_refunds_owed`, migration 0326, with a `pass_id` or `membership_id`
   where an entry fee has a `tournament_entry_id`). The manager's *refund the unused part* writes the credit note as it always
   did (it is the tax document, dated that day and in that day's cash-up as given back), and now also writes the amount as **owed back**:
