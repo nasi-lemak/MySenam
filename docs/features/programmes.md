@@ -443,7 +443,8 @@ session of the same class instead of cancelling it (`src/lib/class-place-moves.t
   Cancelling it later is on its own terms at its new time. So a place whose money is tied to its own
   session is not moved this way, and the card says why: one paid with a pass entry, spent for that
   session (`PMV_PASS`); one of a term's enrolment, sold as one at the term's share off (`PMV_TERM`);
-  one priced with a membership's benefit, judged on that date (`PMV_BENEFIT`); one still held for
+  one priced with a membership's benefit (`PMV_BENEFIT`: a safeguard only, as a class is priced at
+  its own rate and a membership decides who may take part, never a class place's price); one still held for
   payment (`PMV_HELD`); a make-up place, already a free place in another session (`PMV_MAKEUP`); one
   whose session the venue moved and offered everything back for (`PMV_VENUE_MOVED`); and one already
   marked in the register or checked in (`ABS_MARKED`). The venue moves or cancels those as before.

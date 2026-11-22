@@ -228,7 +228,7 @@ and are not counted below.
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
-| [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's, a term's or a membership benefit's; nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided; the owner decides on a membership benefit's place |
+| [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's, a term's or a membership benefit's; nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
 | [Ladders: court time and teams](#ladders-court-time-and-teams): held time shows as unavailable; an agreement or a counter-proposal the other player accepts confirms a hold, an expired or unanswered one is no one's fault and frees the active allowance, only a manager's hold needs confirming (on the ladder screen only); a player's own repeated cancellations pause new holds for 24 hours; no simultaneous courts; lineups do not rate individuals | 5 / 2 | Clubs running ladders | Kept; [roadmap](roadmap.md) proposals |
@@ -1065,7 +1065,8 @@ an event with no age range, and an entrant with no declared age or guardian, sti
 Accepted restrictions: a tournament entry a guardian made for a child cannot invite a partner yet (its partner stays the
 typed name; a [roadmap](roadmap.md) row — a guardian's **league** place for a child can, by the decision of 22 November
 2026). A **junior ladder** invites no partner: its pairs' partners would be children, and a child is never invited as a
-partner; in leagues and ladders the partner who accepts is always a declared adult for themselves (a guardian cannot
+partner (kept by decision, 22 November 2026, the owner leaving it to the team's judgement: junior ladders are mostly
+singles, the typed name serves a junior pair, and two families agreeing by email is a [roadmap](roadmap.md) proposal); in leagues and ladders the partner who accepts is always a declared adult for themselves (a guardian cannot
 accept for a child there, as they can for a tournament pair). **The partner is not rated**: ratings stay as they were, the
 entry's or place's account and never a partner ([ratings and rankings](#ratings-and-rankings)); building partner accounts
 did not change who is rated. The holder alone pays and withdraws the entry or leaves the league or ladder, a match's
@@ -1370,8 +1371,8 @@ Accepted restrictions, each the safe minimum while the owner decides:
     money moves either way, so nothing is charged or given back.
   - Not for a place paid with a pass entry (spent for that session), part of a
     term's enrolment (sold as one at the term's share off), priced with a
-    membership's benefit (judged on that date; the team added this to the owner's
-    list as the same kind of money tied to one date), still held for payment, a
+    membership's benefit (a safeguard only: no class place is priced by a
+    membership today, as a class is priced at its own rate), still held for payment, a
     make-up place, one whose session the venue moved and offered everything back
     for, or one already marked in the register or checked in. Each says why; the
     venue moves or cancels those as before.
@@ -1420,9 +1421,11 @@ Accepted restrictions, each the safe minimum while the owner decides:
   speaks for on that enrolment, and a customer's own notice no longer stands once
   staff mark over it.
 
-**For the owner:** whether a place priced with a membership's benefit may be
-moved by its customer where the membership covers the new date too (refused for
-now). Decided (21 November 2026): a make-up place cancelled by the venue, or by
+Decided (22 November 2026, the owner leaving it to the team's judgement): the
+question whether a place priced with a membership's benefit may be moved does
+not arise, as a membership never prices a class place; if member prices for
+classes are ever built, such a place moves only where the same membership gives
+the same price on the new date. Decided (21 November 2026): a make-up place cancelled by the venue, or by
 the customer before the cutoff, gives the make-up back
 ([make-ups](../features/programmes.md#make-ups)). Decided (22 November 2026): a
 customer moves their own place before the cutoff, once, at the same price only,
