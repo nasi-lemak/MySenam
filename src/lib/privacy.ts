@@ -570,6 +570,8 @@ export interface CustomerExport {
   teams: unknown[];
   /** Tournament pairs' entries it is, or was, the partner on with its own account, and the partners it invited who accepted (lib/entry-partners.ts). */
   tournamentPartners: unknown[];
+  /** League and ladder pairs' places it is, or was, the partner on with its own account, and the partners it invited who accepted (lib/place-partners.ts). */
+  placePartners: unknown[];
   /** Messages to and from people they play with: their setting, threads they can read, reports they made, suspensions (lib/message-privacy.ts). */
   playerMessages: unknown;
   /** Ratings earned from results at rated events: where it stands at each venue, sport and format, and each result that moved it (lib/ratings.ts). */
@@ -779,6 +781,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     ),
     teams: await (await import("./teams")).teamsExport(userId),
     tournamentPartners: await (await import("./entry-partners")).partnersExport(userId),
+    placePartners: await (await import("./place-partners")).placePartnersExport(userId),
     playerMessages: await (await import("./message-privacy")).messagesExport(userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(

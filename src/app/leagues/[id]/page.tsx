@@ -14,11 +14,14 @@ import type { LeagueDetail, LeagueMatch, MyLeague } from "@/lib/leagues";
 import { MessagesLink } from "@/components/MessagesLink";
 import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
+import { PartnerInvite, PartneredPlaces } from "@/components/PartnerInvite";
 
 /**
  * One league, for anybody: what it is, the boxes and tables of a season, and
  * every result. Signed in, a player joins, pays and leaves here; and in their
  * own box sees how to reach the others, reports scores and answers reports.
+ * A pair's partner with an account of their own (lib/place-partners.ts)
+ * reports and answers the pair's results here too.
  */
 export default function LeaguePage() {
   const t = useT();
@@ -30,6 +33,8 @@ export default function LeaguePage() {
     /** Places this account holds for people it acts for, and those people. */
     managed?: MyLeague[];
     people?: { id: number; name: string }[];
+    /** The places this account is the partner on, with its own account. */
+    partnered?: { playerId: number }[];
     signedIn: boolean;
   } | null>(null);
   const [missing, setMissing] = useState(false);
@@ -74,7 +79,9 @@ export default function LeaguePage() {
   const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   // The places this account answers for: its own, and those it holds for people it acts for.
   const held = [...(mine ? [mine] : []), ...managed];
-  const ours = new Set(viewingCurrent ? held.filter((p) => p.place).map((p) => p.playerId) : []);
+  // And the places it is the partner on: it reports and answers their results, and nothing else of the holder's.
+  const partnered = new Set((data.partnered ?? []).map((p) => p.playerId));
+  const ours = new Set(viewingCurrent ? [...held.filter((p) => p.place).map((p) => p.playerId), ...[...partnered].filter((id) => x.places.some((p) => p.playerId === id))] : []);
   const joinable = [...(mine ? [] : [{ id: "", name: t("lg5.myself") }]), ...(data.people ?? []).filter((p) => !managed.some((m) => m.participantId === p.id)).map((p) => ({ id: String(p.id), name: p.name }))];
 
   return (
@@ -113,6 +120,13 @@ export default function LeaguePage() {
       {held.map((p) => (
         <PlaceCard key={p.playerId} t={t} x={x} p={p} own={p === mine} post={(body) => post(`/api/leagues/${x.id}`, body)} />
       ))}
+      <PartneredPlaces
+        t={t}
+        places={[...partnered].map((id) => ({ playerId: id, name: names.get(id) ?? "" }))}
+        act={async (body) => {
+          await post(`/api/leagues/${x.id}`, body);
+        }}
+      />
       {x.status === "running" &&
         (data.signedIn ? (
           joinable.length > 0 && (
@@ -156,7 +170,7 @@ export default function LeaguePage() {
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
             {x.boxes.map((box) => {
-              const isMine = viewingCurrent && held.some((p) => p.place?.boxNo === box.boxNo);
+              const isMine = viewingCurrent && (held.some((p) => p.place?.boxNo === box.boxNo) || x.places.some((p) => partnered.has(p.playerId) && p.boxNo === box.boxNo));
               return (
                 <div key={box.boxNo} className={`rounded-xl border bg-white p-4 shadow-sm ${isMine ? "border-brand-400" : "border-slate-200"}`}>
                   <h3 className="font-semibold">{t("leag.box", { n: box.boxNo })}</h3>
@@ -203,6 +217,7 @@ export default function LeaguePage() {
                           example={scoreExample(x)}
                           names={names}
                           me={isMine ? ourSide(m, ours) : null}
+                          asPartner={isMine && ourSide(m, ours) !== null && partnered.has(ourSide(m, ours)!)}
                           post={(body) => post(`/api/leagues/${x.id}/matches/${m.id}`, body)}
                         />
                       ))}
@@ -275,6 +290,16 @@ function PlaceCard({ t, x, p, own, post }: { t: T; x: LeagueDetail; p: MyLeague;
           </button>
         </span>
       </div>
+      {p.partner && (
+        <PartnerInvite
+          t={t}
+          state={p.partner}
+          words={own ? "place" : "childPlace"}
+          act={async (body) => {
+            await post({ ...body, playerId: p.playerId });
+          }}
+        />
+      )}
       {p.contacts.length > 0 && (
         <div>
           <div className="font-medium text-brand-900">{t("leag.boxMates")}</div>
@@ -397,6 +422,7 @@ function MatchRow({
   example,
   names,
   me,
+  asPartner = false,
   post,
 }: {
   t: T;
@@ -406,6 +432,8 @@ function MatchRow({
   names: Map<number, string>;
   /** The viewer's player, when this is their box in the season being played. */
   me: number | null;
+  /** That place is one the viewer is the partner on: results only, no messages (they are the holder's). */
+  asPartner?: boolean;
   post: (body: object) => Promise<boolean>;
 }) {
   const [mode, setMode] = useState<"idle" | "report" | "dispute">("idle");
@@ -431,7 +459,7 @@ function MatchRow({
       </div>
       {mineMatch && mode === "idle" && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <MessagesLink kind="league-match" id={m.id} what="match" />
+          {!asPartner && <MessagesLink kind="league-match" id={m.id} what="match" />}
           {m.status === "unplayed" && (
             <button onClick={() => setMode("report")} className={small}>
               {t("leag.report")}

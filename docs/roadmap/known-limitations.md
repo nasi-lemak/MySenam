@@ -1054,13 +1054,19 @@ an event with no age range, and an entrant with no declared age or guardian, sti
 ### Doubles partners, your matches and who you play next
 
 ([A partner with their own account](../features/tournaments.md#a-partner-with-their-own-account),
+[in leagues and ladders](../features/tournaments.md#a-partner-with-their-own-account-in-leagues-and-ladders),
 [your matches](../features/tournaments.md#your-matches), [who you play next](../features/tournaments.md#who-you-play-next).)
-Accepted restrictions: a partner with an account of their own is for **tournament pairs only** — box leagues and ladders
-keep a typed partner, and an entry a guardian made for a child cannot invite one (its partner stays the typed name); both
-are [roadmap](roadmap.md) rows. **The partner is not rated**: ratings stay as they were, the entry's account and never a
-partner ([ratings and rankings](#ratings-and-rankings)); building partner accounts did not change who is rated. The holder
-alone pays and withdraws the entry, a match's messages stay between the entries' accounts (the partner is not in them),
-and the venue's staff screens do not show whether a partner accepted. In a knockout,
+Accepted restrictions: a tournament entry a guardian made for a child cannot invite a partner yet (its partner stays the
+typed name; a [roadmap](roadmap.md) row — a guardian's **league** place for a child can, by the decision of 22 November
+2026). A **junior ladder** invites no partner: its pairs' partners would be children, and a child is never invited as a
+partner; in leagues and ladders the partner who accepts is always a declared adult for themselves (a guardian cannot
+accept for a child there, as they can for a tournament pair). **The partner is not rated**: ratings stay as they were, the
+entry's or place's account and never a partner ([ratings and rankings](#ratings-and-rankings)); building partner accounts
+did not change who is rated. The holder alone pays and withdraws the entry or leaves the league or ladder, a match's
+messages stay between the entries' or places' accounts (the partner is not in them), and the venue's staff screens do not
+show whether a partner accepted. In a league or ladder the partner answers results only: they get no box-mate's or
+opponent's number, and on a ladder they cannot challenge, answer a challenge, agree a time, attach a booking or confirm a
+held court (they ask the holder); a partner's report or answer does not email the holder. In a knockout,
 **a pairing put right by a correction is told again**: the side whose opponent changed hears of the same match a second
 time, with who they now play, rather than keep a name that is no longer true (each match and pairing is told once). Kept by
 decision (21 November 2026, the owner leaving it to the team's judgement): a player who was told an opponent is told the

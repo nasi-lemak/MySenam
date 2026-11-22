@@ -6,10 +6,17 @@ import type { PartnerState } from "@/lib/entry-partners";
 import { shortDate } from "@/lib/region";
 
 /**
- * A pair's entry of the account's own: its partner invited by email to see it with an account of their own
- * (lib/entry-partners.ts), the invitation out, or the partner who accepted, never named. Optional: the typed name stays.
+ * What the card is about: a tournament pair's entry (lib/entry-partners.ts), a league's or a ladder's pair's place
+ * (lib/place-partners.ts), or a league place a guardian holds for a child, whose adult partner is named to them.
  */
-export function PartnerInvite({ t, state, act }: { t: T; state: PartnerState; act: (body: object) => Promise<void> }) {
+export type PartnerWords = "entry" | "place" | "childPlace";
+
+/**
+ * A pair's entry or place of the account's own: its partner invited by email to see it with an account of their own, the
+ * invitation out, or the partner who accepted, never named, except to the guardian of a child's place, who sees who
+ * accepted. Optional: the typed name stays.
+ */
+export function PartnerInvite({ t, state, act, words = "entry" }: { t: T; state: PartnerState; act: (body: object) => Promise<void>; words?: PartnerWords }) {
   const [email, setEmail] = useState("");
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
@@ -18,12 +25,14 @@ export function PartnerInvite({ t, state, act }: { t: T; state: PartnerState; ac
       <h2 className="font-semibold">{t("ptn.ui.title")}</h2>
       {state.accepted ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="flex-1 text-slate-700">{t("ptn.ui.accepted")}</p>
+          <p className="flex-1 text-slate-700">
+            {words === "entry" ? t("ptn.ui.accepted") : words === "childPlace" && state.accepted.name ? t("ptp.ui.acceptedBy", { name: state.accepted.name }) : t("ptp.ui.accepted")}
+          </p>
           <button
             type="button"
             className={plain}
             onClick={() => {
-              if (window.confirm(t("ptn.ui.removeConfirm"))) void act({ action: "end_partner" });
+              if (window.confirm(t(words === "entry" ? "ptn.ui.removeConfirm" : "ptp.ui.removeConfirm"))) void act({ action: "end_partner" });
             }}
           >
             {t("ptn.ui.remove")}
@@ -31,7 +40,7 @@ export function PartnerInvite({ t, state, act }: { t: T; state: PartnerState; ac
         </div>
       ) : (
         <>
-          <p className="text-xs text-slate-500">{t("ptn.ui.intro")}</p>
+          <p className="text-xs text-slate-500">{t(words === "entry" ? "ptn.ui.intro" : words === "childPlace" ? "ptp.ui.introChild" : "ptp.ui.intro")}</p>
           {state.invited && (
             <div className="flex flex-wrap items-center gap-3">
               <p role="status" className="flex-1 text-slate-700">
@@ -86,6 +95,29 @@ export function PartneredEntries({
             className="text-slate-600 underline"
             onClick={() => {
               if (window.confirm(t("ptn.ui.leaveConfirm"))) void act({ action: "end_partner", entryId: p.entryId });
+            }}
+          >
+            {t("ptn.ui.leave")}
+          </button>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** The league or ladder places this account is the partner on, having accepted (lib/place-partners.ts): which, by its public name, and a way to stop. */
+export function PartneredPlaces({ t, places, act }: { t: T; places: { playerId: number; name: string }[]; act: (body: object) => Promise<void> }) {
+  if (places.length === 0) return null;
+  return (
+    <>
+      {places.map((p) => (
+        <section key={p.playerId} data-testid="partnered-place" className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
+          <p className="flex-1 font-medium text-brand-900">{t("ptp.ui.partnerOn", { name: p.name })}</p>
+          <button
+            type="button"
+            className="text-slate-600 underline"
+            onClick={() => {
+              if (window.confirm(t("ptp.ui.leaveConfirm"))) void act({ action: "end_partner", playerId: p.playerId });
             }}
           >
             {t("ptn.ui.leave")}

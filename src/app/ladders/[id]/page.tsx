@@ -17,6 +17,7 @@ import { AgreeAfterLook } from "@/components/HoldAgreement";
 import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { challengeBookingHref } from "@/lib/booking-address";
+import { PartnerInvite } from "@/components/PartnerInvite";
 
 const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
 const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
@@ -30,13 +31,22 @@ const clock = (m: number | null) => (m === null ? "" : `${String(Math.floor(m / 
 /**
  * One club ladder, for anybody: the ranks, the decided results (never a challenge that is open or ended any other way), and an archive of earlier seasons. Signed in, a player joins, freezes
  * their place or leaves; sees who they may challenge and why not, challenges, answers, reports a result and confirms the other side's
- * (docs/features/tournaments.md#club-ladders). A guardian does it all for the child they entered.
+ * (docs/features/tournaments.md#club-ladders). A guardian does it all for the child they entered. A pair's partner with an account of
+ * their own (lib/place-partners.ts) sees the pair's challenges and reports, confirms and disputes their results, and nothing else.
  */
 export default function LadderPage() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const [season, setSeason] = useState<number | null>(null);
-  const [data, setData] = useState<{ ladder: LadderDetail; mine: MyPlace[]; people: { id: number; name: string }[]; signedIn: boolean; teams?: { id: number; name: string }[] } | null>(null);
+  const [data, setData] = useState<{
+    ladder: LadderDetail;
+    mine: MyPlace[];
+    /** The places this account is the partner on, with its own account. */
+    partnered?: MyPlace[];
+    people: { id: number; name: string }[];
+    signedIn: boolean;
+    teams?: { id: number; name: string }[];
+  } | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,6 +118,7 @@ export default function LadderPage() {
       )}
 
       {current && data.mine.map((p) => <PlaceCard key={p.playerId} t={t} x={x} p={p} post={post} />)}
+      {current && (data.partnered ?? []).map((p) => <PartnerPlaceCard key={`partner-${p.playerId}`} t={t} x={x} p={p} post={post} />)}
 
       {current && x.status === "open" &&
         (data.signedIn ? (
@@ -269,6 +280,17 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
         </details>
       )}
 
+      {p.partner && (
+        <PartnerInvite
+          t={t}
+          state={p.partner}
+          words="place"
+          act={async (body) => {
+            await post(base, { ...body, playerId: p.playerId });
+          }}
+        />
+      )}
+
       {!p.frozenUntil && (
         <div className="flex flex-wrap items-end gap-2 border-t border-brand-100 pt-3 text-sm">
           <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -287,7 +309,31 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
   );
 }
 
-function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace; c: MyPlace["open"][number]; post: (url: string, body: object) => Promise<boolean> }) {
+/**
+ * A pair's place this account is the partner on (lib/place-partners.ts): its open challenges, whose results it reports, confirms and
+ * disputes as the holder does, and a way to stop. Challenging, answering, the court and the messages stay the holder's.
+ */
+function PartnerPlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post: (url: string, body: object) => Promise<boolean> }) {
+  return (
+    <section data-testid="partnered-place" className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/40 p-4" aria-label={p.name}>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <h2 className="flex-1 font-semibold">{t("ptp.ui.partnerOn", { name: p.name })}</h2>
+        <button className="text-slate-600 underline" onClick={() => window.confirm(t("ptp.ui.leaveConfirm")) && void post(`/api/ladders/${x.id}`, { action: "end_partner", playerId: p.playerId })}>
+          {t("ptn.ui.leave")}
+        </button>
+      </div>
+      {p.open.length > 0 && (
+        <ul className="space-y-3 text-sm">
+          {p.open.map((c) => (
+            <OpenChallenge key={c.id} t={t} x={x} p={p} c={c} post={post} asPartner />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function OpenChallenge({ t, x, p, c, post, asPartner = false }: { t: T; x: LadderDetail; p: MyPlace; c: MyPlace["open"][number]; post: (url: string, body: object) => Promise<boolean>; asPartner?: boolean }) {
   const url = `/api/ladders/${x.id}/challenges/${c.id}`;
   const mineIsChallenger = c.challenger === p.playerId;
   const other = mineIsChallenger ? c.challengedName : c.challengerName;
@@ -304,7 +350,7 @@ function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace
   const result = c.winner !== null ? `${c.winner === p.playerId ? t("ldp.iWon") : t("ldp.theyWon", { name: other })} ${c.score ?? ""}`.trim() : "";
   return (
     <li id={`challenge-${c.id}`} className="scroll-mt-20 space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-      <MessagesLink kind="ladder-challenge" id={c.id} what="match" />
+      {!asPartner && <MessagesLink kind="ladder-challenge" id={c.id} what="match" />}
       {c.status === "pending" && waitingFor === p.playerId && <p>{t("ldp.pendingMine", { name: other, date: c.respondBy ?? "" })}</p>}
       {c.status === "pending" && when && c.proposedBy !== p.playerId && <p>{t("ldp.counterMine", { name: other, date: c.proposedOn ?? "", time: clock(c.proposedMin) })}</p>}
       {c.status === "pending" && waitingFor !== p.playerId && <p>{t("ldp.pendingTheirs", { name: other, date: c.respondBy ?? "" })}</p>}
@@ -324,14 +370,14 @@ function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace
           </a>
         </p>
       )}
-      {c.status === "accepted" && <ChallengeCourt t={t} x={x} p={p} c={c} url={url} post={post} other={other} />}
+      {c.status === "accepted" && !asPartner && <ChallengeCourt t={t} x={x} p={p} c={c} url={url} post={post} other={other} />}
       {x.kind === "teams" && x.team && <TeamMatch t={t} x={x} p={p} c={c} url={url} post={post} />}
       {c.status === "disputed" && <p className="text-amber-800">{t("ldp.disputed")}</p>}
       {c.status === "reported" && c.reportedBy === p.playerId && <p>{t("ldp.waitingConfirm", { result, name: other, days: CONFIRM_DAYS })}</p>}
       {c.status === "reported" && c.reportedBy !== p.playerId && <p>{t("ldp.theyReported", { name: other, result })}</p>}
 
       <div className="flex flex-wrap items-end gap-2">
-        {waitingFor === p.playerId && (
+        {waitingFor === p.playerId && !asPartner && (
           <>
             {x.courtTime.on && c.status === "pending" && c.proposedBy !== null && c.proposedBy !== p.playerId && c.proposedOn && c.proposedMin !== null ? (
               // A time the other side proposed, and the venue holds the court: see the court, the time, what it costs and what it means before agreeing it (ADR 0050).
@@ -378,7 +424,7 @@ function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace
             )}
           </>
         )}
-        {mineIsChallenger && (c.status === "pending" || c.status === "accepted") && (
+        {mineIsChallenger && !asPartner && (c.status === "pending" || c.status === "accepted") && (
           <button className={plain} onClick={() => void act({ action: "withdraw" })}>
             {t("ldp.withdraw")}
           </button>

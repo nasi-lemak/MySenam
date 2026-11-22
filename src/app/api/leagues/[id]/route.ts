@@ -9,6 +9,7 @@ import { listManaged } from "@/lib/managed-people";
 import { mayShowVenue } from "@/lib/listing";
 import { startLeaguePayment } from "@/lib/payments";
 import { rateLimit } from "@/lib/rate-limit";
+import { endPlacePartner, invitePlacePartner, partneredPlaces, withdrawPlaceInvitation } from "@/lib/place-partners";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,9 @@ async function visible(req: NextRequest, id: number) {
 
 /**
  * The boxes, the tables and the results, `?season=` for an earlier one; and, signed in, your place and box-mates,
- * the places you hold for people you act for (`managed`), and those people (`people`, to enter one).
+ * the places you hold for people you act for (`managed`), and those people (`people`, to enter one). A pair's place
+ * carries its partner invitation (`partner`: one out, or accepted; who, only on a child's place); `partnered` are
+ * the places you are the partner on with your own account (lib/place-partners.ts), named by the boxes' public names.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const league = await visible(req, Number((await params).id));
@@ -32,6 +35,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     mine: user ? await myLeague(user.id, league.id) : null,
     managed: user ? await managedLeague(user.id, league.id) : [],
     people: user ? (await listManaged(user.id)).map((p) => ({ id: p.id, name: p.displayName })) : [],
+    partnered: user ? (await partneredPlaces(user.id, "league", league.id)).map((p) => ({ playerId: p.playerId })) : [],
     signedIn: user !== null,
   });
 }
@@ -40,7 +44,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * `{ action: "join", partnerName?, partnerGender? }` (a partner's declared gender in a women's or men's league of
  * pairs); with `participantId`, somebody the account acts for joins (their declared `gender` in a women's or men's
  * league). `{ action: "leave", playerId? }`, or `{ action: "pay", playerId? }` this season's fee: the account's own
- * place, or one it holds for somebody it acts for.
+ * place, or one it holds for somebody it acts for. A pair's partner with an account of their own (lib/place-partners.ts):
+ * `{ action: "invite_partner", playerId?, email }` and `{ action: "withdraw_partner_invitation", playerId? }` for a place
+ * the account holds (the same answer whoever holds the address), and `{ action: "end_partner", playerId }` by either side.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -74,6 +80,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!result.ok)
       return NextResponse.json({ error: result.error, code: result.code, ...(result.vars ? { vars: result.vars } : {}) }, { status: result.code ? 403 : 409 });
     return NextResponse.json({ mine: await myLeague(user.id, league.id), managed: await managedLeague(user.id, league.id) }, { status: 201 });
+  }
+  if (body.action === "invite_partner" || body.action === "withdraw_partner_invitation") {
+    const limited = await rateLimit(req, "social");
+    if (limited) return limited;
+    const held = Number.isInteger(body.playerId)
+      ? [await myLeague(user.id, league.id), ...(await managedLeague(user.id, league.id))].find((p) => p?.playerId === body.playerId) ?? null
+      : await myLeague(user.id, league.id);
+    if (!held) return NextResponse.json({ error: "You are not in this league." }, { status: 404 });
+    const done = body.action === "invite_partner" ? await invitePlacePartner(user, "league", held.playerId, body.email) : await withdrawPlaceInvitation(user.id, "league", held.playerId);
+    if (!done.ok) return refusal(done, done.status ?? 409);
+    return NextResponse.json({ partner: done.value });
+  }
+  if (body.action === "end_partner") {
+    const done = await endPlacePartner(user.id, "league", body.playerId);
+    if (!done.ok) return refusal(done, done.status ?? 409);
+    return NextResponse.json({ ok: true });
   }
   if (body.action === "leave") {
     // The account's own place, or one it holds for somebody it still acts for.

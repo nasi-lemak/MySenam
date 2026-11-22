@@ -9,8 +9,8 @@ import { venueHours } from "./store";
  *
  * - a tournament's scheduled matches, of its own entry, an entry it made for somebody it still acts for, and a pair's
  *   entry it is the partner on (lib/entry-partners.ts);
- * - a box league's unplayed and reported matches in the season being played, of its own place and those it holds for
- *   people it acts for;
+ * - a box league's unplayed and reported matches in the season being played, of its own place, those it holds for
+ *   people it acts for, and a pair's place it is the partner on (lib/place-partners.ts);
  * - a ladder's open challenges, of the same places, and of a team it captains on a ladder of teams;
  * - a team league's fixtures not yet settled, of the teams it is on or has put a child on.
  *
@@ -141,12 +141,16 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
 async function leagueMatches(userId: number): Promise<MyMatch[]> {
   const db = getDb();
   const { leagueDetail, CONFIRM_DAYS } = await import("./leagues");
+  const { partneredPlaces } = await import("./place-partners");
   const held = (await db
     .prepare(
       `SELECT lp.id, lp.league_id, lp.name, lp.participant_id FROM league_players lp LEFT JOIN participants p ON p.id = lp.participant_id
         WHERE lp.user_id = ? AND lp.status = 'active' AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})`
     )
-    .all(userId, userId, userId)) as { id: number; league_id: number; name: string; participant_id: number | null }[];
+    .all(userId, userId, userId)) as { id: number; league_id: number; name: string; participant_id: number | null; asPartner?: boolean }[];
+  // A pair's place it is the partner on: listed as partner, and the child's place of somebody else never by the child's name.
+  for (const p of await partneredPlaces(userId, "league"))
+    if (!held.some((h) => h.id === p.playerId)) held.push({ id: p.playerId, league_id: p.eventId, name: "", participant_id: null, asPartner: true });
   const mine = new Map(held.map((p) => [p.id, p]));
   const out: MyMatch[] = [];
   for (const leagueId of new Set(held.map((p) => p.league_id))) {
@@ -176,7 +180,7 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
         venueName: d.venueName,
         timeZone: zone,
         forName: p.participant_id !== null ? p.name : null,
-        asPartner: false,
+        asPartner: p.asPartner === true,
         opponent: names.get(onA ? m.b : m.a) ?? null,
         date: null,
         startMin: null,
@@ -192,7 +196,8 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
 
 async function ladderChallenges(userId: number): Promise<MyMatch[]> {
   const db = getDb();
-  const { ladderById, myPlaces, CONFIRM_DAYS } = await import("./ladders");
+  const { ladderById, myPlaces, partnerPlaces, CONFIRM_DAYS } = await import("./ladders");
+  const { partneredPlaces } = await import("./place-partners");
   const ids = (await db
     .prepare(
       `SELECT DISTINCT lp.ladder_id FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id LEFT JOIN teams tm ON tm.id = lp.team_id
@@ -200,12 +205,14 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
           AND ((lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})) OR (lp.team_id IS NOT NULL AND tm.captain_user_id = ? AND tm.status = 'active'))`
     )
     .all(userId, userId, userId, userId)) as { ladder_id: number }[];
+  for (const p of await partneredPlaces(userId, "ladder")) if (!ids.some((i) => i.ladder_id === p.eventId)) ids.push({ ladder_id: p.eventId });
   const out: MyMatch[] = [];
   for (const { ladder_id } of ids) {
     const ladder = await ladderById(ladder_id);
     if (!ladder) continue;
     const zone = await zoneOf(ladder.venueId);
-    for (const place of await myPlaces(userId, ladder_id))
+    // Its own places and those it acts for, then a pair's place it is the partner on (which answers no challenge, only results).
+    for (const place of [...(await myPlaces(userId, ladder_id)), ...(await partnerPlaces(userId, ladder_id))])
       for (const c of place.open) {
         const iChallenged = c.challenger === place.playerId;
         const mine = iChallenged ? "challenger" : "challenged";
@@ -217,7 +224,7 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
                 ? { kind: "waiting" }
                 : { kind: "confirm", by: await reportedPlus(`SELECT reported_at FROM ladder_challenges WHERE id = ?`, c.id, CONFIRM_DAYS, zone) }
               : c.status === "pending"
-                ? c.awaiting === mine
+                ? c.awaiting === mine && !place.asPartner
                   ? { kind: "respond", by: c.respondBy }
                   : { kind: "waiting" }
                 : { kind: "arrange", by: c.playBy };
@@ -233,8 +240,8 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
           event: ladder.name,
           venueName: ladder.venueName,
           timeZone: zone,
-          forName: place.participantId !== null ? place.name : null,
-          asPartner: false,
+          forName: place.participantId !== null && !place.asPartner ? place.name : null,
+          asPartner: place.asPartner === true,
           opponent: iChallenged ? c.challengedName : c.challengerName,
           ...when,
           action: action.kind === "arrange" && when.date ? { kind: "play" } : action,
