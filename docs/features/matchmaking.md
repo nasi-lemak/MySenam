@@ -3,10 +3,12 @@
 Authoritative for open games (players recruiting others to a court one of
 them has booked), suggested games and players, invitations and private games,
 waiting lists in a game, weekly games, community groups, emails of suggested
-games, and blocking and reporting players.
+games, a team with a booked pitch finding an opposing team, and blocking and
+reporting players.
 Status: [feature status](../product/feature-status.md#open-games-and-matchmaking).
 Design: [ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md),
-and for moving a game, [ADR 0018](../architecture/decisions/0018-moving-open-games-by-consent.md).
+for moving a game, [ADR 0018](../architecture/decisions/0018-moving-open-games-by-consent.md),
+and for finding an opponent, [ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md).
 
 ## Scope and roles
 
@@ -33,7 +35,8 @@ whether it is public or private. Others find public games by sport, day,
 area, level, who can join, or *Near me* (the next 14 days by default; a full
 game is listed only if it keeps a waiting list), and ask to join; the host
 accepts or declines from the same page, or lets anybody straight in. The
-`/play` page gathers games, tournaments and leagues. Everything needs an
+`/play` page gathers games, tournaments and leagues, and teams
+[looking for an opponent](#finding-an-opponent). Everything needs an
 account; signing in from a game comes back to that game (`/games?game=<id>`,
 which opens a public game by its number alone), and what happens on *Join* is
 said beside that game, not at the top of the page. Joining a game never books a court: the game is the host's booking
@@ -87,6 +90,20 @@ and only that (`src/lib/games.ts`).
   booking owes it again (joining moves no money: the venue refunds), and points
   to the game's own card (`/games?game=ID`) for *Suggested players* or a link
   to share. Somebody leaving because their account is closed is not named.
+
+### A game's note
+
+A host's note on a game (*Note*, up to 300 characters) is refused if it carries
+a phone number or an email address, by the rule messages use (`contactDetail` in
+`src/lib/messages.ts`): on opening a game and on changing its note, and on a
+booking [looking for an opponent](#finding-an-opponent), always in the same
+words (`NOTE_CONTACT`: *Leave phone numbers and email addresses out of the note:
+once you play together, you can talk in the app.*). Decided by the team on 23
+November 2026. A score or a time is not a number to call ("5-3", "8.30"). Notes
+written before the rule are left as they are: changing a game's places, share
+or level leaves its note alone, and only a note changed is checked
+([known limitations](../roadmap/known-limitations.md#finding-an-opponent)).
+Tested in `tests/opponents.test.ts`.
 
 ### How many a game looks for
 
@@ -178,7 +195,8 @@ runs under the game's row lock, as anything that takes or frees a place does:
   place, with what it was, and that they may leave before the start if it no
   longer suits them; it is between zero and the court's price, as when opened.
 - **Level and note** change nothing anybody agreed to pay and are shown on the
-  game; nobody is emailed. The time is changed only by
+  game; nobody is emailed. A note changed to carry a phone number or email is
+  refused ([a game's note](#a-games-note)). The time is changed only by
   [moving the game](#moving-a-game-to-another-time).
 - A weekly game's new dates take the settings of its newest date, so *this and
   later dates* also carries a change into the weeks opened afterwards.
@@ -481,7 +499,8 @@ player chooses (`src/lib/matchmaking.ts`, `src/lib/ratings.ts`):
 ## Blocking and reporting
 
 A player can block, or report to the platform's owners, somebody they have
-come across here (`src/lib/player-safety.ts`). A block is also made from a
+come across here (`src/lib/player-safety.ts`), a captain who asked to play a
+booker's pitch among them ([finding an opponent](#finding-an-opponent)). A block is also made from a
 [message](player-messages.md#blocking-and-reporting) in any context the two share, and
 then stops what each writes reaching the other. A block works both ways and
 says nothing: neither is suggested to the other, neither can invite the
@@ -660,6 +679,120 @@ players](player-messages.md#supervised-youth-groups); [ADR
 It changes nothing about invitations: a player under 18 is still invited to a game only
 through a group both sides agreed to.
 
+## Finding an opponent
+
+A team that has booked a pitch can look for another team to play ("cari
+lawan"), decided by the team on 23 November 2026, the owner having delegated it
+([ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md);
+`src/lib/opponents.ts`, `src/components/Opponents.tsx`). It is built on the open
+games' rules: one row per booking, one row per captain asking, every change under
+the booking's row lock and then the listing's, and nothing books a court: **the
+booking is the booker's in every case.**
+
+- **Who lists.** The booker of a confirmed booking still to come, on a court of a
+  team sport (the catalogue's `team` category: futsal, football, basketball,
+  volleyball, netball, floorball, sepak takraw, cricket), signed in and declared
+  18 or over in their [playing profile](#suggested-games-and-players) (their word,
+  never verified). On their booking's page (*My booking*) they choose *Look for an
+  opponent* and give a **team name** they type (2 to 40 characters), a **level**
+  (the [four levels](#what-each-level-means), or any), an optional **note** (up to
+  300 characters; one carrying a phone number or an email address is refused,
+  as an open game's is: [notes](#a-games-note)), and **who
+  pays** (below). Refused, saying why: a booking for somebody they manage, a class
+  place, another sport, a booking cancelled or started, a booking that is an
+  [open game](#hosting-and-joining) (and an open game cannot be opened on a booking
+  looking for an opponent), and a booking already listed. Five listings a day per
+  account. Listing again after stopping opens the same row afresh.
+- **Who finds it.** Only declared adults, signed in, under *Find an opponent* on
+  the Play page (`/play`), by activity (team sports only), area and date, soonest
+  first; or by the link the booker shares on WhatsApp (*Share on WhatsApp*: the
+  team, the activity, when and where, who pays, and `/play?opponent=ID`). Signed
+  out, the page and the link ask them to sign in and come back; an account
+  declared under 18, or that has not said, is told it is for adults and shown
+  nothing. Never the booker's own, never once the booker says they are under 18,
+  never once the booking has started or gone, and **never across a block either
+  way**: a blocked account does not see it, and asking is refused in the same
+  words as a listing that is not there (`OPP_NOT_FOUND`). Before a match a
+  listing shows the team's name, never the booker's name or booking.
+- **Asking.** Another captain (a declared adult, not the booker) chooses *Ask to
+  play* and types their own team's name. Asking again while waiting changes
+  nothing; after being declined, it is refused (`OPP_DECLINED`); after
+  withdrawing, or being told another team was chosen, they may ask again. Ten
+  requests a day per account. The booker is emailed.
+- **Answering.** The booker sees each team asking, by its name, and **accepts
+  one** or **declines** one. Accepting makes the match: every other request still
+  waiting is set to *taken* and each of those captains is emailed that another
+  team was chosen; one match per booking (a second acceptance is refused,
+  `OPP_REQUEST_GONE`). A captain who has since said they are under 18, or is now
+  across a block, can no longer be accepted.
+- **Withdrawing.** Either side can withdraw before the booking starts
+  (`OPP_STARTED` after). The captain who asked withdraws their request, or the
+  match: the booker is emailed and the booking is listed again. The booker
+  *Stops looking*: anybody waiting is told it is no longer looking, and a matched
+  team that the match is off. The booking cancelled, by anybody, ends the listing
+  the same way, and an account closing withdraws its requests and ends its
+  listings.
+- **Who pays.** The booker chooses when listing:
+  - **Free to join**: no money moves; nothing is asked of the opposing team.
+  - **They pay half the court**: on acceptance, the booking is
+    [split](payments-and-credit.md#splitting-the-cost-with-friends) two ways for
+    them, by the split's own rules and lock: a share of half of what is left to
+    pay, which the opposing captain pays online, to the venue, towards the
+    booker's booking, from *Pay your half* on the Play page (the split's own
+    page). Refused when listing, saying why, wherever the split would refuse: the
+    venue takes no payment online, the booking is paid already, held until paid,
+    costs nothing, or is split with friends already (`OPP_HALF_*`); refused again
+    on accepting if the booking changed meanwhile, and nothing changes. While a
+    listing with this choice is open or matched, the booker's own split of the
+    booking waits (its half is the opposing team's). Withdrawing, by either side,
+    closes that split: a half already paid is owed back by the venue (on its list
+    of refunds) and the booking owes it again; its link takes no more payment.
+    **Another team accepted later gets a share of its own**, with its own link
+    (decided 23 November 2026): a closed share is never opened again, so a payment
+    that still lands on it (a page the team that withdrew had left open) never
+    counts towards the new team's half; it is owed back to its payer at once, by
+    the path every payment landing on a closed share takes.
+  - **The booker cancelling late** (past the venue's cutoff, themselves or by
+    closing their account), decided 23 November 2026: it was the booker's choice,
+    not the opposing team's, so **the opposing captain gets their whole half
+    back**. What the venue keeps under its late-cancellation terms (its share of
+    everything paid towards the booking, the half included) comes out of the
+    booker's own refund, up to what the booker paid; where the booker paid less
+    than that, the venue keeps only what the booker paid. So, of an 80 booking with
+    the half (40) paid and a venue keeping 25%: the venue keeps 20, the booker gets
+    20 of their 40 back, the opposing team all 40; at 50% the booker gets nothing
+    back and the opposing team still 40; a booker who had paid nothing loses
+    nothing and the venue keeps nothing. It goes through the cancellation's own
+    refund, credit-note and counter-owed paths (`lateCancelShares` in
+    `src/lib/opponents.ts`, the shares `refundBooking` in `src/lib/store.ts` gives
+    back). **The venue cancelling** gives both back what its own rules give, as
+    for any booking.
+- **After acceptance** both captains see the other team's name and the other
+  captain's first name and initial (*Aina L.*), never a phone number or email,
+  and a link to their conversation: a context of its own between the two
+  ([messages](player-messages.md#what-a-conversation-is), `opponent_match`), for
+  adults who turned messaging on, as every conversation is. Each can block or
+  report the other from there or from the match. Rosters of players are not part
+  of it: a match is two captains on one booking.
+- **Blocking and reporting** are the players' own ([below](#blocking-and-reporting)):
+  a captain who asked and the booker have come across each other, so either can
+  block or report the other. Blocking turns down a request still waiting,
+  quietly; a match already made stays until either side withdraws, as a player
+  already in a game does.
+
+Tested in `tests/opponents.test.ts` (listing only on team sports' confirmed future
+bookings by adults, contact details refused, the open-game exclusion, the daily
+limits, finding by adults only and never across a block, asking, accepting with
+the others told, declining, withdrawing either side, the booking cancelled, an
+account closing, the conversation's seats, free to join moving no money, half the
+court as a share paid online to the venue and owed back on withdrawal, and half
+refused by the splits' rules, a new team's share of its own with a stale payment
+owed back, and the booker cancelling late against the venue cancelling),
+`tests/opponents-routes.test.ts` (signed out,
+minors, blocked accounts, each route) and `tests/components/opponents.test.tsx`
+(the list, the request, the booker's panel). Limits are in
+[known limitations](../roadmap/known-limitations.md#finding-an-opponent).
+
 ## Emails of suggested games
 
 A player chooses in their preferences whether to hear of games suggested for
@@ -708,6 +841,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |
+| Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0375_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
 | How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/page.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |

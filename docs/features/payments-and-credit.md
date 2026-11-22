@@ -1293,6 +1293,43 @@ player pays their own share (`tests/components/booking-payment.test.tsx`).
   While a friend is paying, or once one has paid, nobody can be taken off on
   their own: a share is a part of the whole price, not anybody's place.
 
+### The opposing team's half
+
+A booking [looking for an opponent](matchmaking.md#finding-an-opponent) whose
+booker chose *They pay half the court* is split two ways when the booker accepts
+a team (`splitForOpponent` in `src/lib/splits.ts`, called from
+`src/lib/opponents.ts`): the same split, rules and lock as above, made for them,
+the share half of what is left to pay. The opposing captain pays it on the split's
+own page (*Pay your half* on the Play page), online, to the venue, towards the
+booker's booking; it has its own receipt and counts in `bookings.shares_paid`. The
+booking stays the booker's, who owes the rest.
+
+- **Refused where the split would be**, and said in this workflow's words when
+  listing and again when accepting: the venue takes no payment online, the booking
+  is paid, held until paid, costs nothing, is an open game, or is already split
+  with friends (`splitBar`, one list of reasons for both). While such a listing is
+  open or matched, the booker's own *Split the cost* waits.
+- **Closed when either side withdraws** (`closeSplit`, `booking_splits.closed_at`,
+  migration 0375): a half already paid is owed back by the venue (its receipt
+  credited, under *Refunds owed*) and the booking owes it again (`unpayShare`, as a
+  game player's share); the link then takes no payment (*no longer asked for*), and
+  a payment arriving afterwards is owed back at once, to its payer (`countSplitShare`).
+  A closed split is never opened again: another team accepted later, or the
+  booker's own split afterwards, is a split of its own with its own link
+  (at most one split of a booking is open: `uq_booking_splits_open`), so a page
+  left open on the old one never counts towards the new.
+- **The booker cancelling late** owes the opposing team all of its half (the
+  team's decision of 23 November 2026): what the venue keeps under its late terms,
+  its share of everything paid towards the booking, comes out of the booker's own
+  refund, up to what the booker paid, and never out of the half
+  (`lateCancelShares` in `src/lib/opponents.ts`, through `refundBooking`'s own
+  credit notes, online refunds owed and counter-owed amounts). Friends' shares of
+  an ordinary split keep the rule above. The venue cancelling gives everybody back
+  what its rules give, as for any booking.
+- **Free to join** moves no money at all: no split, no share.
+
+Tested in `tests/opponents.test.ts`.
+
 ## Extras: rentals and sales with a booking
 
 A venue lists what it hires out and sells — rackets, bibs, mats to hire;

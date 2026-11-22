@@ -6,6 +6,8 @@ import { publicLeagues } from "@/lib/leagues";
 import { serverT } from "@/lib/locale";
 import { currentStorefront } from "@/lib/storefront";
 import { publicTournaments } from "@/lib/tournaments";
+import { sportsOfferedAt } from "@/lib/store";
+import { OpponentFinder } from "@/components/Opponents";
 
 export const dynamic = "force-dynamic";
 
@@ -16,15 +18,20 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Playing with other people, in one place: a game somebody has a court for,
- * a tournament, a league. One menu item instead of three.
+ * a tournament, a league, and a team with a booked pitch looking for an
+ * opponent (`?opponent=ID`, the link a booker shares, opens that one first;
+ * components/Opponents.tsx). One menu item instead of four.
  */
-export default async function PlayPage() {
+export default async function PlayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await serverT();
   const venueIds = (await currentStorefront())?.venueIds;
-  const [games, tournaments, leagues] = await Promise.all([
+  const asked = (await searchParams).opponent;
+  const sharedId = typeof asked === "string" && /^\d{1,9}$/.test(asked) ? Number(asked) : null;
+  const [games, tournaments, leagues, sports] = await Promise.all([
     findGames({ venueIds, limit: 200 }),
     publicTournaments({ venueIds }),
     publicLeagues({ venueIds }),
+    sportsOfferedAt(venueIds),
   ]);
   const upcoming = tournaments.filter((x) => x.status === "open" || x.status === "closed" || x.status === "drawn");
   const cards = [
@@ -52,6 +59,7 @@ export default async function PlayPage() {
           </Link>
         ))}
       </div>
+      <OpponentFinder sharedId={sharedId} sports={sports} />
     </div>
   );
 }

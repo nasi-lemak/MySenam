@@ -2,7 +2,8 @@ import crypto from "crypto";
 import { hoursOf } from "./interval";
 import { getDb, withTransaction } from "./db";
 import { creditReceipt } from "./documents";
-import { findBooking, getCourt, getVenue } from "./store";
+import { findBooking, getBookingById, getCourt, getVenue } from "./store";
+import type { Booking } from "./types";
 import { roundMoney } from "./region";
 import { isPastSlot } from "./time";
 import { venueZoneOf } from "./zones";
@@ -60,7 +61,7 @@ export interface SplitView extends Split {
   /** The booker's first name, as friends see it. */
   host: string;
   /** Why a friend cannot pay now, if they cannot. */
-  closed: "paid" | "cancelled" | "started" | "full" | null;
+  closed: "paid" | "cancelled" | "withdrawn" | "started" | "full" | null;
 }
 
 export function splitPath(token: string): string {
@@ -76,6 +77,48 @@ async function paidShares(splitId: number): Promise<number> {
 
 type Result = { ok: true; split: Split } | { ok: false; error: string; status: number };
 
+/**
+ * Why a booking cannot be split now, if it cannot: the splits' own rules, shared with an opponent who pays half the
+ * court (lib/opponents.ts), which says each in its own words. `opponent`: the booking is looking for, or has, an opposing
+ * team who pays half of it, which is its split (asked only of the booker's own split).
+ */
+export type SplitBar = "cancelled" | "paid" | "held" | "nothing" | "started" | "offline" | "game" | "opponent";
+
+const BAR_TEXT: Record<SplitBar, string> = {
+  cancelled: "That booking was cancelled.",
+  paid: "That booking is paid already.",
+  held: "This venue holds a booking only until it is paid: pay it first, then settle up with your friends.",
+  nothing: "There is nothing to split.",
+  started: "That booking has started.",
+  offline: "This venue does not take payment online, so friends cannot pay their share here.",
+  game: "This booking is an open game: players pay their share there.",
+  opponent: "This booking is looking for an opposing team who pays half: their share is made when you accept them.",
+};
+
+type Splittable = Pick<Booking, "id" | "courtId" | "status" | "paymentStatus" | "holdUntil" | "totalPrice" | "date" | "startHour">;
+
+export async function splitBar(booking: Splittable, opts: { forOpponent?: boolean } = {}): Promise<SplitBar | null> {
+  if (booking.status !== "confirmed") return "cancelled";
+  if (booking.paymentStatus === "paid") return "paid";
+  if (booking.holdUntil) return "held";
+  if (booking.totalPrice <= 0) return "nothing";
+  const db = getDb();
+  const court = (await getCourt(booking.courtId))!;
+  const venueRow = (await db.prepare("SELECT time_zone, lat, lng FROM venues WHERE id = ?").get(court.venueId)) as {
+    time_zone: string | null;
+    lat: number | null;
+    lng: number | null;
+  };
+  if (isPastSlot(booking.date, booking.startHour, venueZoneOf(venueRow))) return "started";
+  const { takesPaymentOnline } = await import("./payments");
+  if (!(await takesPaymentOnline(court.venueId))) return "offline";
+  const game = await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ? AND status <> 'cancelled'").get(booking.id);
+  if (game) return "game";
+  if (!opts.forOpponent && (await db.prepare("SELECT 1 FROM opponent_listings WHERE booking_id = ? AND money = 'half' AND status IN ('open', 'matched')").get(booking.id)))
+    return "opponent";
+  return null;
+}
+
 /** The booker, with their code and number, splitting it `parts` ways. Changing the number is allowed until a friend has paid. */
 export async function splitBooking(code: string, phone: string, parts: unknown): Promise<Result> {
   if (!Number.isInteger(parts) || (parts as number) < 2 || (parts as number) > MAX_PARTS)
@@ -85,36 +128,42 @@ export async function splitBooking(code: string, phone: string, parts: unknown):
   // Ten ways, or as many as the activity's game takes.
   const most = mostSplitParts(booking.sport);
   if ((parts as number) > most) return { ok: false, error: `Split it 2 to ${most} ways, yourself included.`, status: 400 };
-  if (booking.status !== "confirmed") return { ok: false, error: "That booking was cancelled.", status: 409 };
-  if (booking.paymentStatus === "paid") return { ok: false, error: "That booking is paid already.", status: 409 };
-  if (booking.holdUntil) return { ok: false, error: "This venue holds a booking only until it is paid: pay it first, then settle up with your friends.", status: 409 };
-  if (booking.totalPrice <= 0) return { ok: false, error: "There is nothing to split.", status: 409 };
+  return splitOf(booking, parts as number);
+}
+
+/**
+ * The opposing captain's half of a booking whose booker accepted them (lib/opponents.ts): the booking split two ways
+ * through the same rules and the same lock as a booker's own split, the share half of what is left to pay. Its link is
+ * the opposing captain's to pay, online, to the venue.
+ */
+export async function splitForOpponent(bookingId: number): Promise<Result | { ok: false; bar: SplitBar; error: string; status: number }> {
+  const booking = await getBookingById(bookingId);
+  if (!booking) return { ok: false, error: "Booking not found.", status: 404 };
+  return splitOf(booking, 2, { forOpponent: true });
+}
+
+async function splitOf(booking: Booking, parts: number, opts: { forOpponent?: boolean } = {}): Promise<Result | { ok: false; bar: SplitBar; error: string; status: number }> {
+  const bar = await splitBar(booking, opts);
+  if (bar) return { ok: false, bar, error: BAR_TEXT[bar], status: 409 };
   const db = getDb();
-  const court = (await getCourt(booking.courtId))!;
-  const venueRow = (await db.prepare("SELECT time_zone, lat, lng FROM venues WHERE id = ?").get(court.venueId)) as {
-    time_zone: string | null;
-    lat: number | null;
-    lng: number | null;
-  };
-  if (isPastSlot(booking.date, booking.startHour, venueZoneOf(venueRow))) return { ok: false, error: "That booking has started.", status: 409 };
-  const { takesPaymentOnline } = await import("./payments");
-  if (!(await takesPaymentOnline(court.venueId))) return { ok: false, error: "This venue does not take payment online, so friends cannot pay their share here.", status: 409 };
-  const game = await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ? AND status <> 'cancelled'").get(booking.id);
-  if (game) return { ok: false, error: "This booking is an open game: players pay their share there.", status: 409 };
 
   // Decided under the booking's lock, as a friend's share is counted under it (`countSplitShare` writes the
   // booking): two splits at once make one split, and the shares never change once a friend has paid, or while
   // one is paying (the amount on their payment page was worked out from the share as it was).
-  const refused = await withTransaction(async (): Promise<Result | null> => {
+  const refused = await withTransaction(async (): Promise<Result | { ok: false; bar: SplitBar; error: string; status: number } | null> => {
     const b = (await db
       .prepare("SELECT status, payment_status, (total_price - shares_paid)::float AS left FROM bookings WHERE id = ? FOR UPDATE")
       .get(booking.id)) as { status: string; payment_status: string; left: number };
-    if (b.status !== "confirmed") return { ok: false, error: "That booking was cancelled.", status: 409 };
-    if (b.payment_status === "paid") return { ok: false, error: "That booking is paid already.", status: 409 };
+    if (b.status !== "confirmed") return { ok: false, bar: "cancelled", error: BAR_TEXT.cancelled, status: 409 };
+    if (b.payment_status === "paid") return { ok: false, bar: "paid", error: BAR_TEXT.paid, status: 409 };
     // Each friend's share, rounded down to the cent; the booker's part takes the rest.
-    const share = Math.floor((Number(b.left) / (parts as number)) * 100) / 100;
-    if (share <= 0) return { ok: false, error: "There is nothing to split.", status: 409 };
-    const existing = (await db.prepare("SELECT id FROM booking_splits WHERE booking_id = ? FOR UPDATE").get(booking.id)) as { id: number } | undefined;
+    const share = Math.floor((Number(b.left) / parts) * 100) / 100;
+    if (share <= 0) return { ok: false, bar: "nothing", error: BAR_TEXT.nothing, status: 409 };
+    // The split still open, if any: a closed one (an opposing team's half after a withdrawal) is never opened again, so a
+    // payment still to land on it can never count towards a new split's shares (it is owed back, `countSplitShare`).
+    const existing = (await db.prepare("SELECT id FROM booking_splits WHERE booking_id = ? AND closed_at IS NULL FOR UPDATE").get(booking.id)) as
+      | { id: number }
+      | undefined;
     if (existing) {
       if ((await paidShares(existing.id)) > 0) return { ok: false, error: "A friend has paid already, so the split stays as it is.", status: 409 };
       const paying = await db
@@ -126,7 +175,7 @@ export async function splitBooking(code: string, phone: string, parts: unknown):
       await db.prepare("UPDATE booking_splits SET parts = ?, share = ? WHERE id = ?").run(parts, share, existing.id);
     } else {
       await db
-        .prepare("INSERT INTO booking_splits (booking_id, parts, share, token) VALUES (?, ?, ?, ?) ON CONFLICT (booking_id) DO NOTHING")
+        .prepare("INSERT INTO booking_splits (booking_id, parts, share, token) VALUES (?, ?, ?, ?) ON CONFLICT (booking_id) WHERE closed_at IS NULL DO NOTHING")
         .run(booking.id, parts, share, crypto.randomBytes(18).toString("base64url"));
     }
     return null;
@@ -135,8 +184,34 @@ export async function splitBooking(code: string, phone: string, parts: unknown):
   return { ok: true, split: (await splitFor(booking.id))! };
 }
 
+/**
+ * A split no longer asked for (the opposing captain's half, once either side withdrew; lib/opponents.ts): closed, so its
+ * link takes no payment and a share arriving later is owed back; each share already paid is owed back by the venue now
+ * (on its list of refunds, its receipt credited) and the booking owes it again. Returns what is owed back.
+ */
+export async function closeSplit(splitId: number): Promise<number> {
+  const db = getDb();
+  const split = (await db.prepare("UPDATE booking_splits SET closed_at = datetime('now') WHERE id = ? AND closed_at IS NULL RETURNING booking_id").get(splitId)) as
+    | { booking_id: number }
+    | undefined;
+  if (!split) return 0;
+  const repaid = (await db
+    .prepare(
+      `UPDATE online_payments SET refund_due = amount
+        WHERE split_id = ? AND purpose = 'split' AND status = 'paid' AND refund_due = 0 RETURNING id, amount::float AS amount`
+    )
+    .all(splitId)) as { id: number; amount: number }[];
+  const total = Math.round(repaid.reduce((sum, r) => sum + Number(r.amount), 0) * 100) / 100;
+  if (total > 0) {
+    const { unpayShare } = await import("./games");
+    await unpayShare(split.booking_id, total);
+  }
+  for (const p of repaid) await creditReceipt(`payment:${p.id}`, "receipt.why.refunded");
+  return total;
+}
+
 export async function splitFor(bookingId: number): Promise<Split | null> {
-  const r = (await getDb().prepare("SELECT * FROM booking_splits WHERE booking_id = ?").get(bookingId)) as
+  const r = (await getDb().prepare("SELECT * FROM booking_splits WHERE booking_id = ? AND closed_at IS NULL").get(bookingId)) as
     | { id: number; booking_id: number; parts: number; share: number | string; token: string }
     | undefined;
   return r ? { id: r.id, bookingId: r.booking_id, parts: r.parts, share: Number(r.share), token: r.token, paid: await paidShares(r.id) } : null;
@@ -196,6 +271,7 @@ export async function splitByToken(token: string): Promise<SplitView | null> {
         name: string;
         status: string;
         payment_status: string;
+        closed_at: string | null;
         total: number;
         court: string;
         venue_id: number;
@@ -210,7 +286,9 @@ export async function splitByToken(token: string): Promise<SplitView | null> {
   const closed: SplitView["closed"] =
     r.status !== "confirmed"
       ? "cancelled"
-      : r.payment_status === "paid"
+      : r.closed_at
+        ? "withdrawn"
+        : r.payment_status === "paid"
         ? "paid"
         : isPastSlot(r.date, hoursOf(r.start_min), venueZoneOf(r))
           ? "started"
@@ -246,10 +324,10 @@ export async function countSplitShare(paymentId: number, splitId: number, amount
   const db = getDb();
   const s = (await db
     .prepare(
-      `SELECT s.parts, b.id AS booking_id, b.status, b.payment_status, b.total_price::float AS total, b.shares_paid::float AS shares_paid
+      `SELECT s.parts, s.closed_at, b.id AS booking_id, b.status, b.payment_status, b.total_price::float AS total, b.shares_paid::float AS shares_paid
          FROM booking_splits s JOIN bookings b ON b.id = s.booking_id WHERE s.id = ?`
     )
-    .get(splitId)) as { parts: number; booking_id: number; status: string; payment_status: string; total: number; shares_paid: number } | undefined;
+    .get(splitId)) as { parts: number; closed_at: string | null; booking_id: number; status: string; payment_status: string; total: number; shares_paid: number } | undefined;
   const others = s
     ? Number(
         ((await db
@@ -257,7 +335,7 @@ export async function countSplitShare(paymentId: number, splitId: number, amount
           .get(splitId, paymentId)) as { n: number | string }).n
       )
     : 0;
-  if (!s || s.status !== "confirmed" || s.payment_status === "paid" || others >= s.parts - 1) {
+  if (!s || s.closed_at || s.status !== "confirmed" || s.payment_status === "paid" || others >= s.parts - 1) {
     await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(paymentId);
     return false;
   }

@@ -162,6 +162,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0089 A group's games take a roll call: each member invited, answering in or out](architecture/decisions/0089-roll-call-for-a-groups-games.md)
 [0090 A venue's own door asks MySenam who may enter, by the rules the customer already meets](architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)
 
+[0091 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md)
+
 ## Integrations
 
 | Subject | Authoritative document |

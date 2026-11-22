@@ -17,6 +17,7 @@ import { signOffHolds } from "./sign-offs";
 import { NAMES_PARTICIPANTS } from "./participants";
 import { blockedBetween, blockedInGame, related } from "./player-safety";
 import { declaredAdult, type Intensity } from "./player-profiles";
+import { contactDetail } from "./messages";
 import { mostSpots, OPEN_GAME_SPOTS } from "./court-activities";
 import {
   claimInvitation,
@@ -348,6 +349,15 @@ export async function setPlayerLevel(userId: number, sport: Sport, level: Level 
 
 export type GameResult = { ok: true; game: OpenGame } | { ok: false; error: string; status?: number; code?: string; vars?: Record<string, string | number> };
 
+/**
+ * A note that carries a phone number or an email address is refused, as a message is (lib/messages.ts `contactDetail`): on
+ * opening a game and on changing its note, and on a booking looking for an opponent (lib/opponents.ts), in the same words.
+ * Notes written before this rule are left as they are (the team's decision of 23 November 2026).
+ */
+export const NOTE_CONTACT = "Leave phone numbers and email addresses out of the note: once you play together, you can talk in the app.";
+const noteRefusal = (note: string | null | undefined): GameResult | null =>
+  note && contactDetail(note) ? { ok: false, error: NOTE_CONTACT, code: "NOTE_CONTACT", status: 400 } : null;
+
 /** A share that splits the court evenly among everybody playing, to the 50 sen. */
 export function suggestedShare(totalPrice: number, spots: number): number {
   return Math.ceil((totalPrice / (spots + 1)) * 2) / 2;
@@ -406,10 +416,17 @@ export async function openGame(
   if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most)
     return { ok: false, error: `Look for 1 to ${most} players.` };
   if (input.level !== null && !LEVELS.includes(input.level)) return { ok: false, error: "Unknown level." };
+  {
+    const badNote = noteRefusal(input.note);
+    if (badNote) return badNote;
+  }
   if (!Number.isFinite(input.share) || input.share < 0 || input.share > booking.total_price)
     return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(booking.total_price)}.` };
   if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id))
     return { ok: false, error: "That booking is already open to other players." };
+  // A booking looking for an opposing team is a match between two teams, not a game to fill (lib/opponents.ts).
+  if (await db.prepare("SELECT 1 FROM opponent_listings WHERE booking_id = ? AND status IN ('open', 'matched')").get(booking.id))
+    return { ok: false, error: "That booking is looking for an opposing team, so it cannot also be an open game.", code: "OPP_IS_LISTED", status: 409 };
   const who = input.who ?? "anyone";
   if (!isWho(who)) return { ok: false, error: "Anyone, women only or men only." };
   // The host plays too: a women-only game is opened by a woman, so nobody can
@@ -710,6 +727,11 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
   if (!Number.isFinite(share) || share < 0 || share > court.total_price)
     return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(court.total_price)}.` };
   const note = changes.note === undefined ? game.note : changes.note?.trim().slice(0, 300) || null;
+  // A note changed is checked; one left as it was is not, whatever it holds.
+  if (changes.note !== undefined && note !== game.note) {
+    const badNote = noteRefusal(note);
+    if (badNote) return badNote;
+  }
   const shareChanged = share !== game.share;
 
   const refused = await withTransaction(async (): Promise<Omit<Extract<GameResult, { ok: false }>, "ok"> | null> => {

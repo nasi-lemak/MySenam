@@ -9,7 +9,7 @@ type Params = { params: Promise<{ kind: string; id: string }> };
 
 /**
  * One conversation: `/api/messages/game/12`, `team/3`, `group/4`, `tournament-match/5`, `league-match/6`, `ladder-challenge/7`,
- * `team-fixture/8`. `?after=<message id>` for the ones since (polling) and `?read=1` to mark what is shown as read. 404 for anybody who is
+ * `team-fixture/8`, `opponent-match/9`. `?after=<message id>` for the ones since (polling) and `?read=1` to mark what is shown as read. 404 for anybody who is
  * not in the context, the same as for one that does not exist.
  */
 export async function GET(req: NextRequest, { params }: Params) {

@@ -614,8 +614,8 @@ export interface CustomerExport {
   /** Open games they hosted or asked to join, and the levels they gave. */
   games: unknown[];
   levels: unknown[];
-  /** How they like to play, who they blocked, reports they made, and their community groups. */
-  matchmaking: { profile: unknown; blocks: unknown[]; reportsMade: unknown[]; groups: unknown[] };
+  /** How they like to play, who they blocked, reports they made, their community groups, and their bookings looking for an opponent and requests to play (lib/opponents.ts). */
+  matchmaking: { profile: unknown; blocks: unknown[]; reportsMade: unknown[]; groups: unknown[]; opponents: { listings: unknown[]; requests: unknown[] } };
   tournaments: unknown[];
   /** Leagues joined, and each season's box, finish and fee. */
   leagues: unknown[];
@@ -816,6 +816,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
         "SELECT g.name, g.sport, m.role, m.status, m.created_at FROM group_members m JOIN community_groups g ON g.id = m.group_id WHERE m.user_id = ?",
         userId
       ),
+      opponents: await (await import("./opponents")).opponentsExport(userId),
     },
     tournaments: await all(
       `SELECT t.name AS tournament, t.starts_on, v.name AS venue, e.name AS entered_as, e.status, e.paid_at,
@@ -1313,6 +1314,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     // bookings, games and entries still say whose they are (lib/erasure-traces.ts).
     await (await import("./erasure-traces")).eraseTracesOfUser(userId, account.email);
     await forgetPlayer(userId);
+    // Requests to play another team's booking withdrawn (a match ended, its booker told, a half paid owed back), listings ended (lib/opponents.ts).
+    await (await import("./opponents")).forgetOpponentsOfUser(userId);
     // What they wrote to people they play with becomes "message removed"; the other side's stays for them (lib/message-privacy.ts).
     await (await import("./message-privacy")).forgetMessagesOfUser(userId);
     // Off every waiting list. A place they were waiting for, or were offered,

@@ -509,7 +509,7 @@ export async function withdrawPlace(
           await db
             .prepare(
               `UPDATE booking_splits SET share = GREATEST(0.01, FLOOR(GREATEST(0, b.total_price - b.shares_paid) * 100 / booking_splits.parts) / 100)
-                 FROM bookings b WHERE b.id = booking_splits.booking_id AND booking_splits.booking_id = ?`
+                 FROM bookings b WHERE b.id = booking_splits.booking_id AND booking_splits.booking_id = ? AND booking_splits.closed_at IS NULL`
             )
             .run(booking.id);
         }

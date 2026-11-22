@@ -25,6 +25,8 @@ export function contextTitle(t: T, c: ContextTitleInfo): string {
       return t("pmsg.ctx.ladder_challenge", { name });
     case "team_fixture":
       return t("pmsg.ctx.team_fixture", { name });
+    case "opponent_match":
+      return t("pmsg.ctx.opponent_match", { name, date: c.date ? shortDate(c.date, t.locale, true) : "", venue: c.venueName ?? "" });
   }
 }
 
