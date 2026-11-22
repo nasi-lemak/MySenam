@@ -82,6 +82,7 @@ recommendation, not a decision. A decision is recorded by changing the row to
 
 | Limitation | What happens today | Recommendation |
 | ---------- | ------------------ | -------------- |
+| Renewing a weekly booking at the counter needs a manager ([renewing a weekly booking](#renewing-a-weekly-booking)) | A renewal of more than one week is a weekly booking without the customer's own account: the front desk is refused and a manager books it as an assisted booking, with a reason, where the venue allows it | Decide whether a renewal of a series the customer first booked with their own account may be made by the desk as theirs; until then the counter's rule for weekly bookings stands |
 | Email bounces are not read back ([operations and security](#operations-and-security-s)) | *Sent* means the mail server took it; a venue's own cancellations and moves stay under *Needs attention* until staff know the customer heard | Accept; the owner looks at bounces in the provider's dashboard each week |
 
 ### Accepted
@@ -1191,7 +1192,9 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
 - **Carrying a weekly game on is the host's tap:** a new weekly booking at the
   same court and time is offered first, but nothing carries one on by itself,
   and the booking is made and paid as any weekly booking. A booking series
-  never gains weeks: the next weeks are always a new weekly booking.
+  never gains weeks: the next weeks are always a new weekly booking, whether
+  the host books them from the game or renews the weekly booking itself
+  ([renewing a weekly booking](#renewing-a-weekly-booking)).
 - **Book the next weeks opens the venue page with the time chosen, not booked:**
   if that time is taken, the host picks another as for any booking; once more
   courts are added to the booking, the weeks no longer apply (a weekly booking
@@ -1514,6 +1517,40 @@ and a lawyer's approval.
   weeks. *Repeat for next term* is offered for series running or ended in the last
   eight weeks, takes the last session's times and price, and fills in the form only:
   the manager schedules it, and its dates are checked then like any other.
+
+### Renewing a weekly booking
+
+([Booking](../features/booking.md#renewing-a-weekly-booking).)
+
+- **A renewal is a new weekly booking**, with its own `SR-` code, linked to the
+  series it renews (`bookings.renews_series`); the old series never gains weeks.
+  It carries the court, weekday, start, length, activity, players, people named
+  and a lesson's coach, not extras, promo codes, concessions or a pass or credit
+  chosen before: the customer pays as for any new weekly booking.
+- **The price shown before renewing is an estimate** at today's rates, week by
+  week; the booking route charges what it charges when the renewal is made (no
+  `expectedTotal` handshake, as for any weekly booking). Weeks taken meanwhile
+  are skipped and not charged.
+- **At the counter, renewing more than one week needs a manager**: it is a weekly
+  booking for a customer without their own account (`R9_DESK_SERIES`), which the
+  front desk cannot make and a manager books as an assisted booking with a
+  reason only where the venue allows it. The counter's existing rule is kept,
+  not changed for renewals; whether a renewal of a series the customer booked
+  with their own account should count as theirs is for the owner (below).
+- **Signed out** (the email's link), a customer renews one week, or signs in for
+  more: a weekly booking needs the customer's own account.
+- **Once per series, by email only**: no second reminder, no WhatsApp (no
+  approved template), nothing for a series with no address (staff's list says
+  so), a series cut short or a suspended venue. A renewal's own end is warned
+  about as its own series. The email goes through the outbox like other booking
+  mail and is not verified against a real mailbox
+  ([integrations](#integrations-awaiting-live-verification-or-a-partner)).
+- **When it is offered:** from 14 days before the last week, once the next week
+  is inside the days ahead the customer may book (at a venue on the default 14
+  days, from 7 days before), until 28 days after it. A series whose last week
+  is further off cannot be renewed early.
+- **Tested** on PGlite and in jsdom; not on the Postgres run and with no
+  acceptance scenario yet.
 
 ### Money (M)
 

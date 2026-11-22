@@ -63,6 +63,7 @@ import { venueContact } from "@/lib/venue-contact";
 import { owingCustomer } from "@/lib/notices-owed";
 import { customerCourt, customerCourtName, laneHidden } from "@/lib/lanes";
 import { keepChallengeOnBooking, settleChallengeBooking, type ChallengeBookingOutcome } from "@/lib/ladders";
+import { markRenewal, renewalRequest } from "@/lib/series-renewal";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,17 @@ export async function POST(req: NextRequest) {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  // Renewing a weekly booking (`renews`: its series' code, with the number it was booked with; lib/series-renewal.ts): the series'
+  // court, activity, start, length and people filled in from the week after its last, then booked as any weekly booking is below,
+  // weeks taken meanwhile skipped and named. Nothing else of the request's own says where or when.
+  let renewsSeries: string | null = null;
+  const renews = (body as Record<string, unknown> | null)?.renews;
+  if (renews !== undefined && renews !== null) {
+    const filled = await renewalRequest(body as Record<string, unknown>);
+    if (!filled.ok) return refusal(filled, filled.code === "RENEW_NOT_FOUND" ? 404 : 409);
+    body = filled.body;
+    renewsSeries = filled.seriesCode;
   }
 
   const { courtId, venueId, sport, date, name, phone, email, weeks, skipConflicts, payFromWallet, payWithPass, promoCode, addons, coachId, assignCoach, marketing, moreCourts, concessionId, players, chargeTo, agreeWaiver, override, placeConcessions, payWithPasses } =
@@ -596,6 +608,9 @@ export async function POST(req: NextRequest) {
         detail: `${money(booking.totalPrice)}, by ${PAID_VIA_LABELS[payNow]}, as it was booked`,
       });
     }
+
+  // A renewal's bookings are kept as its renewal: the series it renews is not warned about or listed as ending again.
+  if (renewsSeries) await markRenewal(result.bookings.map((b) => b.id), renewsSeries);
 
   const court = (await getCourt(result.bookings[0].courtId))!;
   const venue = (await getVenue(court.venueId))!;

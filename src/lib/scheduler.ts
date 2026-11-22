@@ -378,6 +378,14 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
   }
 
   try {
+    // Customers hear, once per series, that their weekly booking's last week is within seven days, with a link to renew it (lib/series-renewal.ts).
+    await (await import("./series-renewal")).tellSeriesEnding(now);
+  } catch (err) {
+    console.error("[mysenam] telling customers their weekly booking ends failed:", err);
+    await raiseAlert("scheduler:series-ending-failed", failed("srv.work.seriesEnding"), err instanceof Error ? err.stack ?? err.message : String(err));
+  }
+
+  try {
     // One email, the day after a first visit to a venue, asking how it was.
     await askForReviews(now);
   } catch (err) {

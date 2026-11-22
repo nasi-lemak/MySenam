@@ -159,7 +159,8 @@ rescheduling, the public API.
 
 **Weekly bookings** run up to eight weeks by default; *House rules* can allow
 up to 26, for a team's season or a school's term, staff's bookings included.
-It is not a fair-use rule, so on its own it does not put house rules on the
+As it ends, its customer is told and can renew it in one step
+([renewing a weekly booking](#renewing-a-weekly-booking)). It is not a fair-use rule, so on its own it does not put house rules on the
 venue page. Where the venue limits how far ahead people may book, every week
 must still fall in that window. Classes are not held to the booking rules.
 
@@ -1499,6 +1500,67 @@ acknowledge, every week in its calendar file), a lesson's coach one email,
 and the activity log each week (`booking.rescheduled`) and the series
 (`booking.series_moved`) (`tests/series-moves.test.ts`, on PGlite and
 Postgres).
+
+### Renewing a weekly booking
+
+A weekly booking stops after its last week; it is never extended or charged
+by itself. What happens as it ends was decided on 22 November 2026 (the owner
+leaving it to the team; `src/lib/series-renewal.ts`):
+
+- **The warning.** When a customer's weekly series has its last remaining week
+  within 7 days by the venue's clock, the customer is emailed once for that
+  series, through the outbox as other booking messages and in the language the
+  booking was made in (else their account's): *Your weekly booking ends on …*,
+  with a link that opens that last week on My Booking with its renewal unfolded
+  (kind `customer_notice`, run by the scheduler, keyed by the series so a second
+  run writes nothing). It goes to the booking's address, or else the account's;
+  an account that said it is under 18 is not written to, and a series made at
+  the counter with no address is for staff to raise (below). Not for a
+  **cancelled** series: one with no week still booked, or **cut short** (a week
+  after its last booked one was cancelled, by the customer or the venue), nor at
+  a suspended venue, nor for a renewed one.
+- **Renewing** (*Renew it* on My Booking, on any week of the series, and on the
+  account page, on its last week still to come; the email's link opens it on
+  My Booking): books the
+  next N weeks, the series' original length to start with (its first to its
+  last week as made), at most the venue's weekly limit and 26
+  (`MAX_SERIES_WEEKS`), on the same court, weekday, start and length (the same
+  activity, players, the people it names and the lesson's coach, or the venue's
+  choice of coach where it assigns them), continuing the same weekly pattern
+  from the week after its last (or the first such week still to come). It is a
+  new weekly booking made through the booking route, `POST /api/bookings` with
+  `{renews, phone, weeks}`, which fills the rest in from the series and allows
+  nothing else of the request to say where or when: availability under the
+  lock, today's prices and rules, the venue's policies (a weekly booking needs
+  the customer's own account, so a customer signed out is shown the way to sign
+  in) and its payment rules (a pay-to-hold venue holds the weeks and asks for
+  payment as for a new weekly booking). Weeks somebody else has taken are
+  skipped and named, as *skip unavailable weeks* does for a new weekly booking
+  (*Weeks booked: 3 of 8. Already taken, so skipped: 10 Dec, 17 Dec.*). The page
+  shows about what the weeks cost at today's prices before renewing
+  (`GET /api/bookings/renew`); the renewal is charged what the booking route
+  charges then. The new bookings carry the series they renew
+  (`bookings.renews_series`, migration 0367): a renewed series is not warned
+  about, listed or offered again, and the renewal is a weekly booking of its
+  own, with its own `SR-` code and its own warning as it ends.
+- **When it is offered:** from 14 days before the last week (and only once the
+  first new week is within the days ahead this customer may book at the venue,
+  [house rules](#free-courts-and-house-rules)) until 28 days after it.
+  Earlier it answers `RENEW_NOT_YET` with the day it can be; later,
+  `RENEW_TOO_LATE`.
+- **At the counter**, the day list shows *Weekly bookings ending this week or
+  next* (the next 14 days; `GET /api/admin/bookings/series-ending`): each
+  customer's name and number, the court and time, the last week, and whether
+  they are emailed. *Renew* books the same way at the counter (`POST
+  /api/bookings` with the series, the weeks and, where staff take payment then,
+  how), on the counter's existing rules: a weekly booking for a customer
+  without their own account is refused to the front desk (`R9_DESK_SERIES`)
+  and booked by a manager as an assisted booking, with a reason, where the
+  venue allows it ([manager overrides](#manager-overrides)); paying now is the
+  counter's choice, and taken where the venue's rules ask for it.
+
+(`tests/series-renewal.test.ts`, `tests/components/series-renew.test.tsx`;
+limits in [known limitations](../roadmap/known-limitations.md#renewing-a-weekly-booking).)
 
 After a slot has passed, staff can flag it a no-show from the Bookings tab. The
 flag is reversible, never applies to a cancelled booking, and the day list shows

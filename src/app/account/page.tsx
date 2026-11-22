@@ -28,6 +28,7 @@ import ManagedPeople from "@/components/ManagedPeople";
 import GuardianMessaging from "@/components/GuardianMessaging";
 import { useT } from "@/components/Language";
 import { SeriesCancel } from "@/components/SeriesCancel";
+import { SeriesRenew } from "@/components/SeriesRenew";
 import { BookingPayment, HoldNotice, isHeld } from "@/components/BookingPayment";
 import { ChangeTime } from "@/components/ChangeTime";
 import { WithdrawPeople } from "@/components/WithdrawPeople";
@@ -162,6 +163,9 @@ export default function AccountPage() {
   // Soonest first, the next one at the top; past and cancelled ones below, newest first (lib/booking-order.ts).
   const upcoming = upcomingSoonestFirst((bookings ?? []).filter((b) => b.status === "confirmed" && b.date >= today));
   const past = pastNewestFirst((bookings ?? []).filter((b) => b.status !== "confirmed" || b.date < today));
+  // Each weekly series' last week still to come: where renewing it is offered.
+  const lastOfSeries = new Map<string, number>();
+  for (const b of upcoming) if (b.seriesCode) lastOfSeries.set(b.seriesCode, b.id);
   // A notice for a booking still listed is shown on its card; one for a booking gone from the list (cancelled), above the list.
   const noticeOnCard = notice?.bookingId != null && upcoming.some((b) => b.id === notice.bookingId) ? notice.bookingId : null;
 
@@ -257,6 +261,8 @@ export default function AccountPage() {
                 onCancelSeries={
                   b.seriesCode ? () => cancelSeries(b.seriesCode!, b.phone) : undefined
                 }
+                renew={b.seriesCode !== null && b.classId === null && lastOfSeries.get(b.seriesCode) === b.id}
+                onRenewed={load}
                 onChanged={(message) => {
                   say(message, b.id);
                   load();
@@ -571,9 +577,14 @@ function BookingCard({
   onCancel,
   onCancelSeries,
   onChanged,
+  renew,
+  onRenewed,
 }: {
   t: T;
   booking: AccountBooking;
+  /** The last week of a weekly series still to come: its renewal, where it is offered (components/SeriesRenew.tsx). */
+  renew?: boolean;
+  onRenewed?: () => void;
   /** What was just done to this booking (a change of time, somebody taken off), said on it. */
   notice?: string;
   onCancel: () => void;
@@ -756,6 +767,7 @@ function BookingCard({
           </button>
         )}
       </div>
+      {renew && <SeriesRenew code={b.code} phone={b.phone} signedIn={true} timeZone={b.venueTimeZone ?? undefined} onRenewed={onRenewed} />}
     </div>
   );
 }

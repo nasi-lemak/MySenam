@@ -8,6 +8,7 @@ import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-
 import CheckInQr from "@/components/CheckInQr";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
+import { SeriesRenew } from "@/components/SeriesRenew";
 import { YourUsual } from "@/components/YourUsual";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
@@ -87,6 +88,8 @@ export default function MyBookingPage() {
     presentNow: number;
   } | null>(null);
   const [doorError, setDoorError] = useState<string | null>(null);
+  // Opened from the "your weekly booking ends" email (lib/series-renewal.ts): its renewal starts unfolded.
+  const [renewAsked, setRenewAsked] = useState(false);
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState<string | null>(null);
   const optionsUrl = useCallback(
@@ -187,6 +190,7 @@ export default function MyBookingPage() {
     const params = new URLSearchParams(window.location.search);
     const fromLink = params.get("code")?.trim().toUpperCase();
     if (!fromLink) return;
+    setRenewAsked(params.get("renew") === "1");
     setCode(fromLink);
     const link = params.get("t");
     if (link) void open({ code: fromLink, link });
@@ -506,6 +510,10 @@ export default function MyBookingPage() {
             <div className="mt-3">
               <BookAgain code={b.code} phone={phone} />
             </div>
+          )}
+          {/* A weekly booking ending soon: renewed in one step, as a new weekly booking (components/SeriesRenew.tsx). */}
+          {b.seriesCode && b.classId === null && b.status === "confirmed" && (
+            <SeriesRenew key={b.code} code={b.code} phone={phone} signedIn={signedIn} open={renewAsked} timeZone={result.venue.timeZone} />
           )}
           {/* One of the account's own courts still to come: a tap from finding players or inviting a group (lib/roll-call.ts). */}
           {signedIn && b.status === "confirmed" && !b.classId && !b.participantId && (mine ?? []).some((m) => m.code === b.code) && (
