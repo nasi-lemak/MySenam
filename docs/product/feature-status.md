@@ -37,7 +37,7 @@ stands between the two is in [known limitations](../roadmap/known-limitations.md
 
 | Status | Capabilities |
 | ------ | ------------ |
-| IMPLEMENTED_AND_TESTED | 426 |
+| IMPLEMENTED_AND_TESTED | 429 |
 | INTEGRATION_VERIFICATION_REQUIRED | 31 |
 | IMPLEMENTED_UNTESTED | 7 |
 | PARTIALLY_IMPLEMENTED | 3 |
