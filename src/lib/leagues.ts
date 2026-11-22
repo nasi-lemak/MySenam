@@ -18,6 +18,8 @@ import { toWhatsAppNumber } from "./transports";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { type CounterMethod, type Sport } from "./types";
 import { money } from "./region";
+import { endPartnersOfPlace, partnersOfPlaces, placePartnerState } from "./place-partners";
+import type { PartnerState } from "./entry-partners";
 
 /**
  * Box leagues run by venues.
@@ -42,6 +44,10 @@ import { money } from "./region";
  * table points (or points by set score), the ranking order — from the
  * sport's template unless the league chose another (ADR 0013). A league
  * match always has a winner: a level tally is refused.
+ *
+ * A pair's place may have a partner with an account of their own
+ * (lib/place-partners.ts): they are sent the place's emails (`tellPlace`) and
+ * report and answer its results as the holder does (`sideOf`).
  */
 
 /** A reported result stands if the other side says nothing for this long. */
@@ -156,6 +162,8 @@ export interface MyLeague {
   contacts: { playerId: number; name: string; phone: string; whatsapp: string }[];
   /** A place held for somebody the account acts for: the participant. */
   participantId?: number;
+  /** A pair's place: its partner with an account of their own, invited or accepted (lib/place-partners.ts). */
+  partner?: PartnerState | null;
 }
 
 const L_SELECT = `
@@ -515,8 +523,7 @@ export async function closeLeague(leagueId: number): Promise<Result> {
     await db.prepare("UPDATE leagues SET status = 'closed' WHERE id = ?").run(leagueId);
   })();
   for (const p of await activePlayers(leagueId))
-    if (p.user_id)
-      await tellPlayer(p.user_id, league, (tr) => tr("mail.league.stopped.s", { l: league.name }), (tr) => tr("mail.league.stopped.b", { l: league.name, venue: league.venueName }));
+    await tellPlace(p.id, league, () => ({ subject: (tr) => tr("mail.league.stopped.s", { l: league.name }), body: (tr) => tr("mail.league.stopped.b", { l: league.name, venue: league.venueName }) }));
   return { ok: true, value: (await leagueById(leagueId))! };
 }
 
@@ -655,6 +662,8 @@ export async function leave(playerId: number): Promise<Result<LeaguePlayer>> {
     | { id: number; league_id: number; status: string }
     | undefined;
   if (!p || p.status !== "active") return { ok: false, error: "That player is not in the league." };
+  // A partner with their own account stops with the place (lib/place-partners.ts), and is told.
+  await endPartnersOfPlace("league", playerId);
   await db.transaction(async () => {
     await db.prepare("UPDATE league_players SET status = 'left', left_at = datetime('now') WHERE id = ?").run(playerId);
     const season = await currentSeason(p.league_id);
@@ -680,7 +689,7 @@ export async function myLeague(userId: number, leagueId: number): Promise<MyLeag
   const p = (await getDb()
     .prepare("SELECT id, name FROM league_players WHERE league_id = ? AND user_id = ? AND participant_id IS NULL AND status = 'active'")
     .get(leagueId, userId)) as { id: number; name: string } | undefined;
-  return p ? placeOf(leagueId, p) : null;
+  return p ? withPartner(leagueId, await placeOf(leagueId, p)) : null;
 }
 
 /** Places this account holds for people it still acts for (a guardian's), each with its box-mates to arrange matches with. */
@@ -691,7 +700,13 @@ export async function managedLeague(userId: number, leagueId: number): Promise<M
         WHERE lp.league_id = ? AND lp.user_id = ? AND lp.status = 'active' AND ${ACTS_FOR("p")} ORDER BY lp.id`
     )
     .all(leagueId, userId, userId, userId)) as { id: number; name: string; participant_id: number }[];
-  return Promise.all(rows.map(async (r) => ({ ...(await placeOf(leagueId, r)), participantId: r.participant_id })));
+  return Promise.all(rows.map(async (r) => withPartner(leagueId, { ...(await placeOf(leagueId, r)), participantId: r.participant_id })));
+}
+
+/** A pair's place, held by this account: its partner invitation or the partner who accepted (lib/place-partners.ts). */
+async function withPartner(leagueId: number, place: MyLeague): Promise<MyLeague> {
+  const league = await leagueById(leagueId);
+  return { ...place, partner: league?.teamSize === 2 ? await placePartnerState("league", place.playerId) : null };
 }
 
 async function placeOf(leagueId: number, p: { id: number; name: string }): Promise<MyLeague> {
@@ -839,22 +854,20 @@ export async function startSeason(leagueId: number, opts: { startsOn?: string; e
   for (const [i, box] of boxes.entries())
     for (const id of box) {
       const p = players.find((x) => x.id === id)!;
-      if (!p.user_id) continue;
       const others = box.filter((o) => o !== id).map((o) => names.get(o)).join(", ");
-      await tellPlayer(
-        p.user_id,
-        league,
-        (tr) => tr("mail.league.started.s", { n: season.number, box: i + 1 }),
-        (tr) =>
+      await tellPlace(id, league, ({ partner }) => ({
+        subject: (tr) => tr("mail.league.started.s", { n: season.number, box: i + 1 }),
+        body: (tr) =>
           [
-            p.participant_id !== null && tr("lg5.mail.placeFor", { name: p.name }),
+            !partner && p.participant_id !== null && tr("lg5.mail.placeFor", { name: p.name }),
             tr("mail.league.started.b", { n: season.number, l: league.name, from: startsOn, to: endsOn, box: i + 1, others }),
             tr("mail.league.started.how"),
-            league.fee > 0 && tr(league.payOnline ? "mail.league.feeOnline" : "mail.league.feeVenue", { fee: money(league.fee.toFixed(2)) }),
+            // The fee is the holder's to pay.
+            !partner && league.fee > 0 && tr(league.payOnline ? "mail.league.feeOnline" : "mail.league.feeVenue", { fee: money(league.fee.toFixed(2)) }),
           ]
             .filter(Boolean)
-            .join("\n\n")
-      );
+            .join("\n\n"),
+      }));
     }
   return { ok: true, value: (await leagueDetail(leagueId, { forStaff: true }))! };
 }
@@ -902,7 +915,7 @@ export async function endSeason(leagueId: number, today = todayISO()): Promise<R
   const next = (await currentSeason(leagueId)) ?? null;
   for (const place of after.places) {
     const p = after.people.find((x) => x.id === place.playerId);
-    if (!p?.userId || p.status !== "active" || place.finish === null) continue;
+    if (!p || p.status !== "active" || place.finish === null) continue;
     const finish = place.finish;
     const move: Written = (tr) =>
       place.move === "up"
@@ -910,20 +923,18 @@ export async function endSeason(leagueId: number, today = todayISO()): Promise<R
         : place.move === "down"
           ? tr("mail.league.down", { box: place.boxNo + 1 })
           : tr("mail.league.stay", { box: place.boxNo });
-    await tellPlayer(
-      p.userId,
-      league,
-      (tr) => tr("mail.league.over.s", { n: season.number, l: league.name }),
-      (tr) =>
+    await tellPlace(p.id, league, ({ partner }) => ({
+      subject: (tr) => tr("mail.league.over.s", { n: season.number, l: league.name }),
+      body: (tr) =>
         sentences(
           tr,
-          // A place held for somebody the account acts for says whose it is.
-          p.participantId ? tr("lg5.mail.placeFor", { name: p.name }) : null,
+          // A place held for somebody the account acts for says whose it is (to its holder; a partner is told whose by `tellPlace`).
+          !partner && p.participantId ? tr("lg5.mail.placeFor", { name: p.name }) : null,
           // English says "2nd"; the others write the number into their own phrase.
           tr("mail.league.over.b", { n: season.number, l: league.name, place: tr.locale === "en" ? ordinal(finish) : finish, box: place.boxNo, move: move(tr) }),
           next && tr("mail.league.next", { n: next.number, date: next.startsOn })
-        )
-    );
+        ),
+    }));
   }
   return { ok: true, value: after };
 }
@@ -983,6 +994,9 @@ interface MatchRow {
   name_a: string;
   name_b: string;
   version: number;
+  /** The accounts partnering each side with their own (lib/place-partners.ts): that side, as its holder is. */
+  partners_a: number[];
+  partners_b: number[];
 }
 
 /**
@@ -1000,20 +1014,25 @@ async function matchRow(matchId: number, lock = false): Promise<MatchRow | undef
          JOIN league_players pb ON pb.id = m.player_b
         WHERE m.id = ?${lock ? " FOR UPDATE OF m" : ""}`
     )
-    .get(matchId)) as MatchRow | undefined;
-  return row ? { ...row, version: Number(row.version ?? 0) } : undefined;
+    .get(matchId)) as Omit<MatchRow, "partners_a" | "partners_b"> | undefined;
+  if (!row) return undefined;
+  const partners = await partnersOfPlaces("league", [row.player_a, row.player_b]);
+  return { ...row, version: Number(row.version ?? 0), partners_a: partners.get(row.player_a) ?? [], partners_b: partners.get(row.player_b) ?? [] };
 }
 
 /**
- * Which side the account acts for, if either: its own place, or a
- * participant's it entered. An account on both sides (a guardian whose two
- * children play each other) answers for neither: staff enter that result.
+ * Which side the account acts for, if either: its own place, a
+ * participant's it entered, or a place it is the partner on with its own
+ * account (lib/place-partners.ts) — the side, whichever of its accounts
+ * answers, so one side never confirms its own report. An account on both
+ * sides (a guardian whose two children play each other, or a partner on
+ * one and holder of the other) answers for neither: staff enter that result.
  */
-function sideOf(m: MatchRow, userId: number): { me: number; them: number; theirUser: number | null } | null {
-  if (m.user_a === userId && m.user_b === userId) return null;
-  if (m.user_a === userId) return { me: m.player_a, them: m.player_b, theirUser: m.user_b };
-  if (m.user_b === userId) return { me: m.player_b, them: m.player_a, theirUser: m.user_a };
-  return null;
+function sideOf(m: MatchRow, userId: number): { me: number; them: number } | null {
+  const onA = m.user_a === userId || m.partners_a.includes(userId);
+  const onB = m.user_b === userId || m.partners_b.includes(userId);
+  if (onA === onB) return null;
+  return onA ? { me: m.player_a, them: m.player_b } : { me: m.player_b, them: m.player_a };
 }
 
 /** What a stale answer gets: the result changed since it was read. */
@@ -1072,22 +1091,25 @@ export async function reportResult(
   });
   if (!done.ok) return done;
   const { m, side, typed } = done;
-  if (side.theirUser) {
-    const league = (await leagueById(m.league_id))!;
-    const me = side.me === m.player_a ? m.name_a : m.name_b;
-    await tellPlayer(
-      side.theirUser,
-      league,
-      (tr) => tr("mail.league.reported.s", { me }),
-      (tr) =>
-        sentences(
-          tr,
-          tr(input.winner === side.me ? "mail.league.reported.they" : "mail.league.reported.you", { me, l: league.name, score: typed }),
-          tr("mail.league.reported.ask", { days: CONFIRM_DAYS })
-        ),
-      matchId
-    );
-  }
+  const league = (await leagueById(m.league_id))!;
+  // The other side, holder and partner, is asked to answer it.
+  await tellPlace(
+    side.them,
+    league,
+    ({ name }) => {
+      const me = name(side.me);
+      return {
+        subject: (tr) => tr("mail.league.reported.s", { me }),
+        body: (tr) =>
+          sentences(
+            tr,
+            tr(input.winner === side.me ? "mail.league.reported.they" : "mail.league.reported.you", { me, l: league.name, score: typed }),
+            tr("mail.league.reported.ask", { days: CONFIRM_DAYS })
+          ),
+      };
+    },
+    matchId
+  );
   return { ok: true, value: (await matchesOf(m.season_id)).find((x) => x.id === matchId)! };
 }
 
@@ -1222,27 +1244,29 @@ async function tellDecision(
   score: string | null
 ): Promise<void> {
   const league = (await leagueById(m.league_id))!;
-  const vars = { l: league.name, a: m.name_a, b: m.name_b };
-  const said: Written =
-    "void" in input
-      ? (tr) => tr("lg5.mail.void.b", vars)
-      : "clear" in input
-        ? (tr) => tr("lg5.mail.cleared.b", vars)
-        : (tr) =>
-            tr(score ? "lg5.mail.decided.b" : "lg5.mail.walkover.b", {
-              ...vars,
-              winner: input.winner === m.player_a ? m.name_a : m.name_b,
-              score: score ?? "",
-            });
-  for (const userId of new Set([m.user_a, m.user_b]))
-    if (userId !== null)
-      await tellPlayer(
-        userId,
-        league,
-        (tr) => tr("lg5.mail.decided.s", vars),
-        (tr) => sentences(tr, said(tr), tr("lg5.mail.decided.ask")),
-        m.id
-      );
+  const told = new Set<number>();
+  for (const place of [m.player_a, m.player_b])
+    await tellPlace(
+      place,
+      league,
+      ({ name }) => {
+        const vars = { l: league.name, a: name(m.player_a), b: name(m.player_b) };
+        const said: Written =
+          "void" in input
+            ? (tr) => tr("lg5.mail.void.b", vars)
+            : "clear" in input
+              ? (tr) => tr("lg5.mail.cleared.b", vars)
+              : (tr) =>
+                  tr(score ? "lg5.mail.decided.b" : "lg5.mail.walkover.b", {
+                    ...vars,
+                    winner: input.winner === m.player_a ? vars.a : vars.b,
+                    score: score ?? "",
+                  });
+        return { subject: (tr) => tr("lg5.mail.decided.s", vars), body: (tr) => sentences(tr, said(tr), tr("lg5.mail.decided.ask")) };
+      },
+      m.id,
+      told
+    );
 }
 
 // ------------------------------------------------------------ telling people
@@ -1250,6 +1274,38 @@ async function tellDecision(
 /** An email to a player, written in their language (subject and body take the lookup); about one match, it links to that match on the league's page. */
 async function tellPlayer(userId: number, league: League, subject: Written, body: Written, matchId?: number): Promise<void> {
   await emailPlayer({ venueId: league.venueId, userId, subject, body, link: `${baseUrl()}/leagues/${league.id}${matchId ? `#match-${matchId}` : ""}` });
+}
+
+/** What an email about a place says, to whom: its holder (`partner` false), or its partner with their own account. `name`: a place's name for them. */
+type PlaceMail = (to: { partner: boolean; name: (playerId: number) => string }) => { subject: Written; body: Written };
+
+/**
+ * An email about a place, to the account that holds it and to its partner with an account of their own (lib/place-partners.ts),
+ * each once (`told`, shared across the calls about one match). The holder reads the places' names as they always have; the
+ * partner reads every place as the public sees it (lib/public-names.ts), a child's place included, and is told first which place
+ * it is about, by that name: never a child's full name, nor anything for the holder alone, such as the fee.
+ */
+async function tellPlace(playerId: number, league: League, write: PlaceMail, matchId?: number, told: Set<number> = new Set()): Promise<void> {
+  const db = getDb();
+  const place = (await db.prepare("SELECT user_id FROM league_players WHERE id = ?").get(playerId)) as { user_id: number | null } | undefined;
+  if (!place) return;
+  const rows = (await db.prepare("SELECT id, name, participant_id FROM league_players WHERE league_id = ?").all(league.id)) as { id: number; name: string; participant_id: number | null }[];
+  const full = new Map(rows.map((r) => [r.id, r.name]));
+  if (place.user_id !== null && !told.has(place.user_id)) {
+    told.add(place.user_id);
+    const mail = write({ partner: false, name: (id) => full.get(id) ?? "" });
+    await tellPlayer(place.user_id, league, mail.subject, mail.body, matchId);
+  }
+  const partners = (await partnersOfPlaces("league", [playerId])).get(playerId) ?? [];
+  if (partners.every((u) => told.has(u))) return;
+  const shown = await publicLeagueNames(league, rows);
+  const name = (id: number) => shown.get(id) ?? "";
+  const mail = write({ partner: true, name });
+  for (const userId of partners) {
+    if (told.has(userId)) continue;
+    told.add(userId);
+    await tellPlayer(userId, league, mail.subject, (tr) => sentences(tr, tr("ptp.mail.asPartner", { name: name(playerId) }), mail.body(tr)), matchId);
+  }
 }
 
 // ------------------------------------------------------------ their own data

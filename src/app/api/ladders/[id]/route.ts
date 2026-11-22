@@ -3,7 +3,8 @@ import { readJsonObject, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { guardianEntrant, isEntrantRefusal } from "@/lib/competition-entrants";
 import { ladderResponse } from "@/lib/ladder-access";
-import { challenge, freeze, join, joinAs, ladderById, ladderDetail, leave, myPlaces, thaw } from "@/lib/ladders";
+import { challenge, freeze, join, joinAs, ladderById, ladderDetail, leave, myPlaces, partnerPlaces, thaw } from "@/lib/ladders";
+import { endPlacePartner, invitePlacePartner, withdrawPlaceInvitation } from "@/lib/place-partners";
 import { captainedTeams } from "@/lib/teams";
 import { joinTeam } from "@/lib/team-ladders";
 import { mayShowVenue } from "@/lib/listing";
@@ -23,7 +24,8 @@ async function visible(req: NextRequest, id: number) {
  * The ladder for anybody: the ranks and the confirmed results, never a challenge (`?season=` for an earlier season, whose final order is
  * kept); names as the ladder shows them (a junior ladder's by first name and initial). Signed in: your places on it (`mine`,
  * each with who you may challenge now and why not, your open challenges, and your history) and the people you act for (`people`,
- * to enter one on a junior ladder).
+ * to enter one on a junior ladder). A pair's own place carries its partner invitation (`partner`); `partnered` are the places
+ * you are the partner on with your own account (lib/place-partners.ts): their challenges, to report and answer results only.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ladder = await visible(req, Number((await params).id));
@@ -33,6 +35,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return NextResponse.json({
     ladder: await ladderDetail(ladder.id, { season: raw ? Number(raw) : undefined }),
     mine: user ? await myPlaces(user.id, ladder.id) : [],
+    partnered: user ? await partnerPlaces(user.id, ladder.id) : [],
     people: user ? (await listManaged(user.id)).map((p) => ({ id: p.id, name: p.displayName })) : [],
     // A ladder of teams: the teams this account captains for the sport, to enter one.
     teams: user && ladder.kind === "teams" ? await captainedTeams(user.id, ladder.sport) : [],
@@ -46,6 +49,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * `{ action: "join_team", teamId }` on a ladder of teams: the captain of the team enters it (`LAD2_*` refusals). `{ action: "leave", playerId }`
  * (a team's captain takes the team off). `{ action: "challenge", playerId, target, onDate?, minute? }`: the player (one of the account's
  * places) challenges one of the players within reach above. `{ action: "freeze", playerId, until }` and `{ action: "thaw", playerId }`.
+ * A pair's partner with an account of their own (lib/place-partners.ts): `{ action: "invite_partner", playerId, email }` and
+ * `{ action: "withdraw_partner_invitation", playerId }` by the place's holder, and `{ action: "end_partner", playerId }` by either side.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -78,7 +83,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!result.ok) return ladderResponse(result);
     return NextResponse.json({ mine: await myPlaces(user.id, ladder.id) }, { status: 201 });
   }
+  if (body.action === "end_partner") {
+    const done = await endPlacePartner(user.id, "ladder", body.playerId);
+    if (!done.ok) return refusal(done, done.status ?? 409);
+    return NextResponse.json({ ok: true });
+  }
   if (!(await mine(body.playerId))) return NextResponse.json({ error: "That is not your place." }, { status: 404 });
+  if (body.action === "invite_partner" || body.action === "withdraw_partner_invitation") {
+    const social = await rateLimit(req, "social");
+    if (social) return social;
+    const done = body.action === "invite_partner" ? await invitePlacePartner(user, "ladder", Number(body.playerId), body.email) : await withdrawPlaceInvitation(user.id, "ladder", Number(body.playerId));
+    if (!done.ok) return refusal(done, done.status ?? 409);
+    return NextResponse.json({ partner: done.value });
+  }
   const playerId = Number(body.playerId);
   const done =
     body.action === "leave"

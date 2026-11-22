@@ -209,7 +209,11 @@ not stop it, so the answer itself must say nothing:
   answered `404 PTN_INVITE_INVALID`. The holder sees *invitation sent*, then
   *accepted*, never a name
   ([a partner with their own account](../features/tournaments.md#a-partner-with-their-own-account);
-  `tests/entry-partners.test.ts`).
+  `tests/entry-partners.test.ts`). A box league's or a ladder's pair's partner
+  (`src/lib/place-partners.ts`) is invited through the same invitation, page
+  and refusals; only the guardian of a child's league place is told who
+  accepted, since they must know which adult partners their child
+  (`tests/place-partners.test.ts`).
 - **Withdrawing an emailed invitation** (a guest's, a game's or a group's)
   takes no address: it names the invitation, and answers and works the same
   whether or not an account holds the address it went to. The address is

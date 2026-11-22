@@ -754,6 +754,16 @@ it: stopping it deletes the row, a new address replaces it, a lapsed one stays (
 stopped; erasing the account deletes it. The account's export says whether it has one, since and until when
 (`matchCalendarFeed`), never the address.
 
+The same table (migration 0363) holds a box league's or a ladder's pair's partner: each row is for one tournament entry,
+one league player's place or one ladder player's place. There it is always a declared adult accepting for themselves.
+A guardian's league place for a child may have an adult partner, who is shown the child only as the public sees them
+(the place's public name), never the child's full name, date of birth, contact or guardian's details, in the page, their
+matches and their emails; the guardian sees the partner's account name, and the acceptance is on the child's record
+(`participant_events`, `league.partner`). The partner gets no box-mate's or opponent's number. The place leaving ends the
+partner's row; erasure and retention are as above; the partner's export lists the leagues and ladders they were the
+partner in (`placePartners`), without the place's name
+([the feature](../features/tournaments.md#a-partner-with-their-own-account-in-leagues-and-ladders)).
+
 ### Teams
 
 A [team](../features/tournaments.md#teams) is a name, a sport, a captain and its

@@ -183,9 +183,9 @@ describe("accepting", () => {
     await saveProfile(partner.id, { adult: null });
     expect(await previewPartnerInvitation(partner, token)).toMatchObject({ ok: false, code: "PTN_INVITE_INVALID" });
     await saveProfile(partner.id, { adult: true });
-    expect(await previewPartnerInvitation(partner, token)).toMatchObject({ ok: true, value: { tournament: t.name, by: "Aisyah" } });
+    expect(await previewPartnerInvitation(partner, token)).toMatchObject({ ok: true, value: { kind: "tournament", event: t.name, eventId: t.id, by: "Aisyah" } });
     const telling = await lastId();
-    expect(await acceptPartnerInvitation(partner, token)).toMatchObject({ ok: true, value: { tournamentId: t.id } });
+    expect(await acceptPartnerInvitation(partner, token)).toMatchObject({ ok: true, value: { kind: "tournament", eventId: t.id } });
     // Spent: once only. The holder is told, never by name.
     expect(await acceptPartnerInvitation(partner, token)).toMatchObject({ ok: false, code: "PTN_INVITE_INVALID" });
     const told = (await mail(holder.email, telling)).filter((m) => m.subject.startsWith("Your partner accepted"));

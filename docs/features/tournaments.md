@@ -1183,9 +1183,54 @@ told, without a name); withdrawing the entry before the draw ends it, and the pa
 is nobody's partner any more and its invitations go; invitations never accepted are deleted two days after they
 run out; the partner's export lists the entries they were the partner on.
 
-Not built: an entry a guardian made for a child inviting a partner (its partner stays the typed name), and a
-partner with their own account in box leagues and ladders, where the partner is still a typed name
-([roadmap](../roadmap/roadmap.md)).
+Not built: a tournament entry a guardian made for a child inviting a partner (its partner stays the typed name; the
+decision below for leagues applies to it too, and the work is a [roadmap](../roadmap/roadmap.md) row). Box leagues and
+ladders have their own version, [below](#a-partner-with-their-own-account-in-leagues-and-ladders).
+
+### A partner with their own account in leagues and ladders
+
+A doubles **box league's** or **ladder's** pair keeps its typed partner name, which stays the one in the boxes and on the
+ladder; the account that holds the place may also invite the partner by email, from the place's card on the league's or
+ladder's page (*Your partner's own account*; `src/lib/place-partners.ts`, migration 0363). The invitation is the
+tournaments' own, on the same rows, page and rules: the address is never looked up and the same answer and email go whoever
+holds it, only keyed hashes are kept, it lasts 14 days, counts against the holder's daily invitations, a new one replaces
+the last and the holder may withdraw it; a block between the two, a place left or a league or ladder closed refuses it in the
+same words as a link that does not exist. The holder is a declared adult; the place is still in a league running or a ladder
+open.
+
+It is accepted, signed in with the address it went to (`/partner-invitation?token=`), by **a declared adult for themselves
+only**: a child is never invited as a partner here (a child joins a league or ladder only through their guardian's place, as
+before). The holder is told it was accepted, never by whom (but see a child's place, below).
+
+Once accepted, the partner:
+
+- sees the place's matches in their own [Your matches](#your-matches), marked *as partner*, and on the page (*You are the
+  partner on …*, by the name the boxes or the ladder show), with a way to stop;
+- is sent every email the place is sent (a league's `tellPlace`, a ladder's `tellPlayer`), in their own language, told first
+  which place it is about: the boxes, a result to confirm, staff's decision, the season's end; on a ladder the challenges too;
+- **reports, confirms and disputes the place's results** as its holder does. Either account is that side: neither confirms
+  or disputes a report the other made, and an account on both sides of a match answers for neither (staff enter it).
+
+Nothing else changes: the holder pays (a partner's emails leave the fee out), arranges and leaves; on a ladder the holder
+alone challenges, answers a challenge, proposes or agrees a time, attaches a booking and confirms a held court; box-mates'
+numbers and an opponent's number on a ladder, and a match's [messages](player-messages.md), stay the holder's. **Who is
+rated stays as it was** ([ratings and rankings](#ratings-and-rankings)): the place's account, never the partner. Either side
+may take the partner off, each told without a name. **The place leaving** (or staff removing it, or the holder's account
+erased) ends the partner's place and tells them: it is ended rather than kept, so a player who joins again does not bring
+back an old partner. Invitations never accepted are deleted two days after they run out; an account erased is nobody's
+partner any more; the partner's export lists the places they were the partner on (`placePartners`), by league or ladder,
+never the place's name.
+
+**A child's place.** Decided 22 November 2026 (the owner leaving it to the team): a guardian's **league** place for a child
+may invite an **adult** partner, a declared adult accepting for themselves. That partner sees the child **only as the public
+does** — the place by its public name (first name and initial, [names of minors](#names-of-minors-on-public-pages)), unless
+the guardian authorised the full name for the season, as anybody would see it — and never the child's full name, date of
+birth, contact or guardian's details: the invitation does not name the child, every email to the partner names the places as
+the public sees them and says nothing for the guardian alone ("This place is for …" is the guardian's), and box-mates'
+numbers (the guardian's among them) are not shown to the partner. The partner reports and answers the place's results. The
+guardian sees the partner's name on the place's card and is told it by email; the acceptance is on the child's record
+(`league.partner`), for the guardians who act for them. A **junior ladder**'s places are all children's and its pairs'
+partners would be children too, so a junior ladder invites none (`PTP_JUNIORS`): its partner stays the typed name.
 
 Each person enters once: an account for itself, and each participant however
 many guardians act for them (unique indexes, migration 0178). A
@@ -1269,8 +1314,9 @@ Venues run them from the dashboard's *Leagues* tab; players find them at
 only (teams play in [leagues of teams](#team-leagues), with fixed fixture dates;
 in a box league players arrange their matches and book courts themselves); the
 level is shown, not enforced; a doubles
-partner is a name, whose gender is declared, not checked (a partner with an
-[account of their own](#a-partner-with-their-own-account) is for tournaments only so far); there is no
+partner is a name, whose gender is declared, not checked (it may also have an
+[account of its own](#a-partner-with-their-own-account-in-leagues-and-ladders), which sees and answers the
+pair's results); there is no
 table across seasons beyond the box a player carries into the next (a league
 a venue marks as rated feeds [ratings](#ratings-and-rankings), which do carry);
 and somebody added at the counter is not emailed (they have no account).
@@ -2517,7 +2563,8 @@ struck or decided as a walkover, who challenged whom while it was open, a propos
 places are in a challenge, or a booking attached to a challenge; a result does not say which side challenged. The
 `/ladders` list shows no count of challenges and the sitemap lists no ladder. A player sees their own challenges
 (`mine`: those of their places and of the people they act for, with the other side's number on an adult ladder once
-accepted), and a venue's managers and front desk see every challenge, dispute note and the ledger in the dashboard
+accepted; a pair's [partner with their own account](#a-partner-with-their-own-account-in-leagues-and-ladders) sees the
+place's challenges as `partnered`, never the other side's number), and a venue's managers and front desk see every challenge, dispute note and the ledger in the dashboard
 (`ladderDetail` with `forStaff`); the public view is the default of `ladderDetail`, never a field removed afterwards.
 A walkover moves the ranks like any result but is not listed as a public result, because it would say who declined or did
 not turn up.
@@ -2591,9 +2638,11 @@ still to be played or settled —
 
 - a tournament's scheduled matches (group and knockout; not heats), of its own entry, an entry it made for
   somebody it still acts for, and a pair's entry it is the [partner](#a-partner-with-their-own-account) on;
-- a box league's unplayed, reported and disputed matches in the season being played, of its own place and
-  those it holds for people it acts for;
-- a ladder's open challenges, of the same places, and of a team it captains on a ladder of teams;
+- a box league's unplayed, reported and disputed matches in the season being played, of its own place,
+  those it holds for people it acts for, and a pair's place it is the
+  [partner](#a-partner-with-their-own-account-in-leagues-and-ladders) on (never by the child's name);
+- a ladder's open challenges, of the same places (a partner's challenge waiting for an answer is *waiting*:
+  answering is the holder's), and of a team it captains on a ladder of teams;
 - a team league's fixtures not yet settled, of the teams it is on or has put a child on.
 
 Each says the competition, the venue and the other side (named as the public sees them), whose it is where the
@@ -2666,6 +2715,7 @@ whether it has one and until when, never the address ([privacy](../architecture/
 | Results by players and officials | `src/lib/match-reports.ts` | `tests/match-reports.test.ts`, `tests/components/official-page.test.tsx` |
 | Who you play next in a knockout, once per pairing; emails linking to the match; the sport's own score hint | `src/lib/tournaments.ts` (`tellKnownOpponents`, `matchLink`), `src/lib/leagues.ts` (`tellPlayer`), `src/lib/result-text.ts` (`scoreExample`), `src/components/useScrollToHash.ts`, `db/migrations/0355_entry_partners.sql` | `tests/next-opponent-mails.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
+| A league's or ladder's pair's partner with their own account: invited and accepted as above (an adult for themselves), the place's emails, results for the side, a child's league place with an adult partner, ending on leaving, export and erasure | `src/lib/place-partners.ts`, `src/lib/leagues.ts` (`tellPlace`, `sideOf`), `src/lib/ladders.ts` (`tellPlayer`, `partnerPlaces`), `src/lib/my-matches.ts`, `src/components/PartnerInvite.tsx`, `db/migrations/0363_place_partners.sql` | `tests/place-partners.test.ts`, `tests/components/place-partners.test.tsx` |
 | Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |

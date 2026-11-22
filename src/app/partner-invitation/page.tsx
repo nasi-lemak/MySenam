@@ -5,10 +5,19 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 
-type Preview = { tournament: string; tournamentId: number; by: string; canActFor: { participantId: number; name: string }[] };
+type Kind = "tournament" | "league" | "ladder";
+type Preview = { kind: Kind; event: string; eventId: number; by: string; canActFor: { participantId: number; name: string }[] };
+
+/** Where the event is opened, and what the button says. */
+const PAGES: Record<Kind, { path: string; open: "ptn.inv.open" | "ptp.inv.openLeague" | "ptp.inv.openLadder" }> = {
+  tournament: { path: "tournaments", open: "ptn.inv.open" },
+  league: { path: "leagues", open: "ptp.inv.openLeague" },
+  ladder: { path: "ladders", open: "ptp.inv.openLadder" },
+};
 
 /**
- * Where an invitation to be a pair's partner lands (lib/entry-partners.ts). Accepting needs an account that has said it is
+ * Where an invitation to be a pair's partner lands: a tournament's entry (lib/entry-partners.ts), or a league's or a ladder's
+ * place (lib/place-partners.ts), which a declared adult accepts for themselves only. Accepting needs an account that has said it is
  * an adult, signed in with the address it was sent to; somebody signed out is sent to sign in and comes back here. A
  * guardian may accept for somebody they act for instead of themself. Accepting waits for a deliberate tap.
  */
@@ -20,7 +29,7 @@ export default function PartnerInvitationPage() {
   const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ tournamentId: number; tournament: string } | null>(null);
+  const [done, setDone] = useState<{ kind: Kind; eventId: number; event: string } | null>(null);
 
   useEffect(() => {
     const tok = new URLSearchParams(window.location.search).get("token") ?? "";
@@ -69,17 +78,17 @@ export default function PartnerInvitationPage() {
       ) : done ? (
         <div className="space-y-4">
           <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
-            {t("ptn.inv.done", { t: done.tournament })}
+            {t(done.kind === "tournament" ? "ptn.inv.done" : "ptp.inv.done", { t: done.event })}
           </p>
-          <a href={`/tournaments/${done.tournamentId}`} className={link}>
-            {t("ptn.inv.open")}
+          <a href={`/${PAGES[done.kind].path}/${done.eventId}`} className={link}>
+            {t(PAGES[done.kind].open)}
           </a>
         </div>
       ) : signedIn ? (
         <div className="space-y-4">
           {preview && (
             <>
-              <p className="text-sm text-slate-600">{t("ptn.inv.intro", { by: preview.by, t: preview.tournament })}</p>
+              <p className="text-sm text-slate-600">{t("ptn.inv.intro", { by: preview.by, t: preview.event })}</p>
               {preview.canActFor.length > 0 && (
                 <label className="flex flex-col text-xs text-slate-500">
                   {t("ptn.inv.forChild")}
@@ -94,7 +103,7 @@ export default function PartnerInvitationPage() {
                 </label>
               )}
               {who && <p className="text-xs text-slate-500">{t("ptn.inv.childNote")}</p>}
-              <p className="text-xs text-slate-500">{t("ptn.inv.what")}</p>
+              <p className="text-xs text-slate-500">{t(preview.kind === "tournament" ? "ptn.inv.what" : "ptp.inv.what")}</p>
               <button onClick={accept} disabled={busy} className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                 {t("ptn.inv.accept")}
               </button>

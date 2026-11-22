@@ -35,6 +35,10 @@ import type { Refusal } from "./types";
  * partner is not rated: docs/roadmap/known-limitations.md). Either side may take
  * the partner off; withdrawing the entry ends it. A child accepted as a partner
  * makes the pair a declared minor's on every public surface (lib/public-names.ts).
+ *
+ * The same invitations and the same rows (migration 0363) also give a box league's or a ladder's pair a partner with their own
+ * account (lib/place-partners.ts): this file keeps what they share (the link and address hashes, the one daily limit, the one
+ * invitation page and its preview and acceptance, retention and erasure) and hands an invitation for a place over to it.
  */
 
 export const PARTNER_INVITE_DAYS = 14;
@@ -43,15 +47,15 @@ export type PartnerRefusal = Refusal & { status?: number };
 export type PartnerResult<T> = { ok: true; value: T } | PartnerRefusal;
 
 const ENGLISH = translator("en");
-function refuse(code: ErrorCode, status = 409): PartnerRefusal {
+export function refuse(code: ErrorCode, status = 409): PartnerRefusal {
   return { ok: false, error: errorText(ENGLISH, code), code, status };
 }
 /** Every invitation that cannot be used, for whatever reason, is refused in these words. */
-const invitationInvalid = () => refuse("PTN_INVITE_INVALID", 404);
+export const invitationInvalid = () => refuse("PTN_INVITE_INVALID", 404);
 
-const tokenHash = (token: string) => keyedHash("entry-partner", token);
-const emailHash = (email: string) => keyedHash("entry-partner-email", email.trim().toLowerCase());
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+export const tokenHash = (token: string) => keyedHash("entry-partner", token);
+export const emailHash = (email: string) => keyedHash("entry-partner-email", email.trim().toLowerCase());
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /**
  * SQL: the `entry_partners` row `alias` is a partner on its entry now: accepted, not ended, and, for a child, the account that
@@ -62,10 +66,13 @@ export const LIVE_PARTNER = (alias: string) =>
      SELECT 1 FROM participants pp WHERE pp.id = ${alias}.participant_id AND (pp.linked_user_id = ${alias}.user_id OR EXISTS (
        SELECT 1 FROM participant_guardians pg WHERE pg.participant_id = pp.id AND pg.user_id = ${alias}.user_id AND pg.revoked_at IS NULL AND pg.suspended_at IS NULL)))))`;
 
-/** What the entry's holder sees of its partner: an invitation out and until when, or that it was accepted. Never who. */
+/**
+ * What the entry's holder sees of its partner: an invitation out and until when, or that it was accepted. Never who, except
+ * to the guardian who holds a child's league place (`name`, lib/place-partners.ts): they see which adult partners their child.
+ */
 export interface PartnerState {
   invited: { expiresAt: string } | null;
-  accepted: { at: string } | null;
+  accepted: { at: string; name?: string } | null;
 }
 
 export async function partnerState(entryId: number): Promise<PartnerState> {
@@ -145,7 +152,7 @@ async function heldEntry(userId: number, entryId: unknown): Promise<HeldEntry | 
 }
 
 /** Partner invitations count against the one daily limit, with those to games, groups and teams. */
-async function overInviteLimit(userId: number): Promise<boolean> {
+export async function overInviteLimit(userId: number): Promise<boolean> {
   const db = getDb();
   const own = (await db.prepare("SELECT COUNT(*)::int AS n FROM entry_partners WHERE invited_by = ? AND created_at >= datetime('now', '-1 day')").get(userId)) as { n: number };
   const teams = (await db.prepare("SELECT COUNT(*)::int AS n FROM team_invitations WHERE invited_by = ? AND created_at >= datetime('now', '-1 day')").get(userId)) as { n: number };
@@ -205,9 +212,12 @@ export async function withdrawPartnerInvitation(userId: number, entryId: unknown
   return { ok: true, value: await partnerState(e.id) };
 }
 
-interface InvitationRow {
+export interface InvitationRow {
   id: number;
-  tournament_entry_id: number;
+  /** One of the three is set (migration 0363): a tournament entry's, a league player's or a ladder player's place. */
+  tournament_entry_id: number | null;
+  league_player_id: number | null;
+  ladder_player_id: number | null;
   invited_by: number | null;
   email_hash: string;
 }
@@ -217,7 +227,7 @@ async function usableInvitation(user: { id: number; email: string }, token: unkn
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const row = (await getDb()
     .prepare(
-      `SELECT id, tournament_entry_id, invited_by, email_hash FROM entry_partners
+      `SELECT id, tournament_entry_id, league_player_id, ladder_player_id, invited_by, email_hash FROM entry_partners
         WHERE token_hash = ? AND accepted_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')`
     )
     .get(tokenHash(token))) as InvitationRow | undefined;
@@ -229,22 +239,27 @@ async function usableInvitation(user: { id: number; email: string }, token: unkn
 async function acceptable(user: { id: number }, inv: InvitationRow): Promise<HeldEntry | null> {
   if ((await declaredAdult(user.id)) !== true) return null;
   if (await blockedBetween(inv.invited_by!, user.id)) return null;
-  const e = await heldEntry(inv.invited_by!, inv.tournament_entry_id);
+  const e = await heldEntry(inv.invited_by!, inv.tournament_entry_id!);
   if ("ok" in e || e.user_id === user.id) return null;
   return e;
 }
 
+export type PartnerKind = "tournament" | "league" | "ladder";
+
 export interface PartnerInvitationPreview {
-  tournament: string;
-  tournamentId: number;
+  /** What it is a partner's place in: a tournament's entry, or a league's or a ladder's place. */
+  kind: PartnerKind;
+  event: string;
+  eventId: number;
   by: string;
   /** The people this account acts for, who could be the partner instead of the account holder. */
   canActFor: { participantId: number; name: string }[];
 }
 
-/** What an invitation is for, to the account it is for: the tournament, the holder's first name, and the people they manage. */
+/** What an invitation is for, to the account it is for: the event, the holder's first name, and the people they manage. */
 export async function previewPartnerInvitation(user: { id: number; email: string }, token: unknown): Promise<PartnerResult<PartnerInvitationPreview>> {
   const inv = await usableInvitation(user, token);
+  if (inv && inv.tournament_entry_id === null) return (await import("./place-partners")).previewPlaceInvitation(user, inv);
   const e = inv ? await acceptable(user, inv) : null;
   if (!inv || !e) return invitationInvalid();
   const by = (await getDb().prepare("SELECT name FROM users WHERE id = ?").get(inv.invited_by!)) as { name: string };
@@ -252,8 +267,15 @@ export async function previewPartnerInvitation(user: { id: number; email: string
   const kids = await guardianshipsOf(user.id);
   return {
     ok: true,
-    value: { tournament: e.t_name, tournamentId: e.tournament_id, by: firstName(by.name), canActFor: kids.map((k) => ({ participantId: k.participant.id, name: k.participant.displayName })) },
+    value: { kind: "tournament", event: e.t_name, eventId: e.tournament_id, by: firstName(by.name), canActFor: kids.map((k) => ({ participantId: k.participant.id, name: k.participant.displayName })) },
   };
+}
+
+/** What was accepted: the event the partner's place is in, to open it. */
+export interface PartnerAccepted {
+  kind: PartnerKind;
+  eventId: number;
+  event: string;
 }
 
 /**
@@ -264,8 +286,9 @@ export async function acceptPartnerInvitation(
   user: { id: number; email: string; name: string },
   token: unknown,
   input: { participantId?: unknown } = {}
-): Promise<PartnerResult<{ tournamentId: number; tournament: string }>> {
+): Promise<PartnerResult<PartnerAccepted>> {
   const inv = await usableInvitation(user, token);
+  if (inv && inv.tournament_entry_id === null) return (await import("./place-partners")).acceptPlaceInvitation(user, inv, input);
   const e = inv ? await acceptable(user, inv) : null;
   if (!inv || !e) return invitationInvalid();
   let child: { id: number; name: string } | null = null;
@@ -295,7 +318,7 @@ export async function acceptPartnerInvitation(
   const { tellEntrant, tournamentById } = await import("./tournaments");
   const t = await tournamentById(e.tournament_id);
   if (t) await tellEntrant(e.user_id, t, (tr) => tr("ptn.mail.accepted.s", { t: t.name }), (tr) => tr("ptn.mail.accepted.b", { t: t.name }));
-  return { ok: true, value: { tournamentId: e.tournament_id, tournament: e.t_name } };
+  return { ok: true, value: { kind: "tournament", eventId: e.tournament_id, event: e.t_name } };
 }
 
 /**

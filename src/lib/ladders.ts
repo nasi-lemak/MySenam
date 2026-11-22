@@ -40,6 +40,8 @@ import { parseRules, readRules, type CompetitionRules } from "./tournament-rules
 import { isPartnerGender, isWho, type Who } from "./who";
 import { toWhatsAppNumber } from "./transports";
 import type { Refusal, Sport } from "./types";
+import { endPartnersOfPlace, partneredPlaces, partnersOfPlaces, placePartnerAccounts, placePartnerState } from "./place-partners";
+import type { PartnerState } from "./entry-partners";
 
 /**
  * Club ladders (ADR 0033, docs/features/tournaments.md#club-ladders; migration 0272).
@@ -422,6 +424,10 @@ export interface MyPlace {
   history: (ChallengeView & { booking: ChallengeBooking | null })[];
   /** Where a challenge's players book a court: the venue's own booking page for the sport, as anybody does (no court is held for a challenge). */
   bookingPage: string;
+  /** A pair's place this account holds: its partner with an account of their own, invited or accepted (lib/place-partners.ts). */
+  partner?: PartnerState | null;
+  /** A place this account is the partner on, not the holder: it reports, confirms and disputes results only. */
+  asPartner?: boolean;
 }
 
 // ------------------------------------------------------------ reading
@@ -1241,7 +1247,28 @@ export async function myPlaces(userId: number, ladderId: number): Promise<MyPlac
     )
     .all(ladderId, userId, userId, userId, userId)) as { id: number }[];
   const out: MyPlace[] = [];
-  for (const r of rows) out.push(await placeOf(ladder, r.id, userId));
+  for (const r of rows) {
+    const place = await placeOf(ladder, r.id, userId);
+    // A pair's own place (not a team's, not on a junior ladder, which invites no partner): its partner invitation.
+    const pairs = ladder.kind === "players" && ladder.teamSize === 2 && ladder.audience === "adults";
+    out.push({ ...place, partner: pairs ? await placePartnerState("ladder", r.id) : null });
+  }
+  return out;
+}
+
+/**
+ * The places on a ladder this account is the partner on, with an account of its own (lib/place-partners.ts): their open challenges
+ * and history, to report, confirm and dispute results, and nothing of the holder's — no one to challenge, no other side's number.
+ */
+export async function partnerPlaces(userId: number, ladderId: number): Promise<MyPlace[]> {
+  const ladder = await ladderById(ladderId);
+  if (!ladder?.season) return [];
+  const out: MyPlace[] = [];
+  for (const p of await partneredPlaces(userId, "ladder", ladderId)) {
+    if (await myPlayer(userId, p.playerId)) continue;
+    const place = await placeOf(ladder, p.playerId, userId);
+    out.push({ ...place, targets: [], open: place.open.map((o) => ({ ...o, contact: null })), partner: null, asPartner: true });
+  }
   return out;
 }
 
@@ -1333,6 +1360,8 @@ export async function leave(playerId: number, by: { name: string; reason?: strin
     if (now.status !== "active") return ladderRefusal("LD_NOT_ON", {}, 404);
     const today = await venueToday(ladder.venueId);
     await cancelOpenFor(ladder, season, playerId, "left");
+    // A partner with their own account stops with the place (lib/place-partners.ts), and is told.
+    await endPartnersOfPlace("ladder", playerId);
     await db.prepare("UPDATE ladder_players SET status = 'left', left_at = datetime('now') WHERE id = ?").run(playerId);
     await addEvent(ladder.id, season.id, by ? "remove" : "leave", playerId, null, today, by ? { reason: by.reason?.trim(), by: by.name } : {});
     await settle(season.id);
@@ -1446,6 +1475,22 @@ export async function challengeFor(userId: number, challengeId: number): Promise
   // An account on both sides (a guardian whose two children play each other) answers for neither: staff decide that one.
   if (mine === null || ((await myPlayer(userId, ch.challenger)) && (await myPlayer(userId, ch.challenged)))) return null;
   return { ch, myId: mine };
+}
+
+/**
+ * The side of a challenge this account reports and answers results for: a place it holds and acts for, or a pair's place it is the
+ * partner on with its own account (lib/place-partners.ts). Either account is that side, so one side never confirms its own report;
+ * an account on both sides answers for neither.
+ */
+async function resultSideFor(userId: number, challengeId: number): Promise<{ ch: ChallengeRow; myId: number } | null> {
+  const ch = (await getDb().prepare("SELECT * FROM ladder_challenges WHERE id = ?").get(challengeId)) as ChallengeRow | undefined;
+  if (!ch) return null;
+  const partners = await partnersOfPlaces("ladder", [ch.challenger, ch.challenged]);
+  const on = async (id: number) => (await myPlayer(userId, id)) !== null || (partners.get(id) ?? []).includes(userId);
+  const a = await on(ch.challenger);
+  const b = await on(ch.challenged);
+  if (a === b) return null;
+  return { ch, myId: a ? ch.challenger : ch.challenged };
 }
 
 export const stale = (c: ChallengeRow, expected: { version?: number }) => expected.version !== undefined && expected.version !== Number(c.version);
@@ -1757,7 +1802,7 @@ function checkScore(winnerIsFirst: boolean, score: string, scoring: CompetitionR
  * side answers; the other confirms it, or says it is wrong and the venue decides. A result nobody answers in 3 days stands.
  */
 export async function report(userId: number, challengeId: number, input: { winner: number; score: string }, expected: { version?: number } = {}): Promise<LadderResult<ChallengeView>> {
-  const found = await challengeFor(userId, challengeId);
+  const found = await resultSideFor(userId, challengeId);
   if (!found) return ladderRefusal("LD_NO_CHALLENGE", {}, 404);
   return withLadder(found.ch.ladder_id, async (ladder, season) => {
     const ch = await lockedChallenge(challengeId);
@@ -1795,7 +1840,7 @@ export async function report(userId: number, challengeId: number, input: { winne
 
 /** The other side agrees with the result they saw: it becomes the result and moves the ranks. */
 export async function confirm(userId: number, challengeId: number, expected: { version?: number } = {}): Promise<LadderResult<ChallengeView>> {
-  const found = await challengeFor(userId, challengeId);
+  const found = await resultSideFor(userId, challengeId);
   if (!found) return ladderRefusal("LD_NO_CHALLENGE", {}, 404);
   return withLadder(found.ch.ladder_id, async (ladder, season) => {
     const ch = await lockedChallenge(challengeId);
@@ -1817,7 +1862,7 @@ export async function standResult(ladder: Ladder, season: SeasonRow, ch: Challen
 
 /** The other side says it did not go like that: the venue's manager decides. */
 export async function dispute(userId: number, challengeId: number, note: string, expected: { version?: number } = {}): Promise<LadderResult<ChallengeView>> {
-  const found = await challengeFor(userId, challengeId);
+  const found = await resultSideFor(userId, challengeId);
   if (!found) return ladderRefusal("LD_NO_CHALLENGE", {}, 404);
   const why = note.trim().slice(0, 500);
   return withLadder(found.ch.ladder_id, async (ladder, season) => {
@@ -2872,8 +2917,24 @@ async function tellExpiredHolds(): Promise<number> {
 
 // ------------------------------------------------------------ telling people
 
-/** An email to the account that holds a place, in its language; one for somebody the account acts for says whose it is first. */
+/**
+ * An email to the account that holds a place, in its language; one for somebody the account acts for says whose it is first. A pair's
+ * partner with an account of their own (lib/place-partners.ts) is sent the same, told first which place it is about, by the name the
+ * ladder shows.
+ */
 export async function tellPlayer(playerId: number, ladder: Pick<Ladder, "id" | "venueId">, subject: Written, body: Written): Promise<void> {
+  const partners = await placePartnerAccounts("ladder", playerId);
+  if (partners.length > 0) {
+    const name = (await playersOf(ladder.id)).get(playerId)?.shown ?? "";
+    for (const userId of partners)
+      await emailPlayer({
+        venueId: ladder.venueId,
+        userId,
+        subject,
+        body: (tr) => sentences(tr, tr("ptp.mail.asPartner", { name }), body(tr)),
+        link: `${baseUrl()}/ladders/${ladder.id}`,
+      });
+  }
   const p = (await getDb()
     .prepare(
       "SELECT COALESCE(lp.user_id, tm.captain_user_id) AS user_id, lp.participant_id, pa.display_name FROM ladder_players lp LEFT JOIN participants pa ON pa.id = lp.participant_id LEFT JOIN teams tm ON tm.id = lp.team_id WHERE lp.id = ?"
