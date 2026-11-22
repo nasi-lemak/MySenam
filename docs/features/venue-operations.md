@@ -1195,7 +1195,19 @@ desk, handed straight back when the hull is.
 
 A court carries a `deposit`. `0`, the default and the only sensible value for
 anything fixed, means the resource is not handed over at all and no hire
-appears anywhere in the flow. Above zero turns on the counter workflow:
+appears anywhere in the flow. Above zero turns on the counter workflow.
+
+**A deposit for each item hired.** On a resource hired by the item, a fleet
+with places priced per place (kayaks, boards, bikes), the deposit is for each
+item: a booking of two kayaks at RM50 each is expected to leave RM100
+(`hireDeposit` in `src/lib/types.ts`). A resource hired whole, one booking at a
+time or one price for the booking however many places it takes, keeps one
+deposit a booking. The customer reads it so (*RM50 deposit each* on the grid;
+*RM50 deposit for each one hired (RM100 for 2)* in the form and on the
+confirmation), and the desk is offered that figure,
+with what it is made of, when it hands the kit over. It is still one deposit
+and one hire record per booking, however many items:
+
 
 - **Handing over** records the deposit held against that booking and checks the
   customer in, since those are one action at the desk. On a booking for
@@ -1204,7 +1216,8 @@ appears anywhere in the flow. Above zero turns on the counter workflow:
   (`participantName`, from the booking). The check-in window
   applies unchanged, so kit cannot leave an hour before the slot it belongs to.
   Staff may override the amount, including waiving it — the record is worth
-  keeping either way, because the kayak is out. **How the deposit is held** (cash,
+  keeping either way, because the kayak is out — up to the most a resource's
+  deposit may be (RM500) for each item hired. **How the deposit is held** (cash,
   QR, transfer or card) is said then, for any deposit above nothing, and kept with the
   record and who took it (`deposit_via`, migration 0308): it says which till the
   money is in, and what is kept or given back later follows it.
@@ -1221,6 +1234,16 @@ appears anywhere in the flow. Above zero turns on the counter workflow:
   the customer, and the venue cannot switch the deposit off on that resource.
   All three would quietly destroy the only record of what is out and what is
   being held against it.
+- **Kit still out.** The day's bookings show, above the list, everything handed
+  over and not yet back at the staff member's venues, **from any day**, the
+  longest overdue first (`listOpenHires`, with the day in
+  `GET /api/admin/bookings` as `kitOut`): who has it, what and how many, the
+  booking's code, the deposit held and when it is **due back** (the booking's
+  end on the venue's clock). Past that it is marked **Overdue**, there and on
+  the booking's own kit chip. *Take back* opens the same return as the
+  booking's row, whatever day the booking was. Nobody is reminded by the app:
+  the desk calls the customer
+  ([known limitations](../roadmap/known-limitations.md)).
 
 The deposit is deliberately *not* a wallet movement. Stored credit is money the
 venue owes the customer against future bookings; a deposit is a hold at the
@@ -1285,7 +1308,9 @@ chart of accounts. Recording the review is in the
 [launch checklist](../operations/deployment.md#launch-integration-checklist).
 
 Customers see the deposit before they commit: on the grid row, on the booking
-panel and on the confirmation, phrased as what it is rather than as a charge.
+panel and on the confirmation, phrased as what it is rather than as a charge,
+and on a resource hired by the item as a deposit for each one, with what it
+comes to for the number chosen.
 
 ## Notes on a customer
 

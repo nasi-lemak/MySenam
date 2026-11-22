@@ -10,9 +10,9 @@ import { ChangeTime } from "@/components/ChangeTime";
 import { LessonCoach } from "./LessonCoach";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { addDays, formatHour, todayISO } from "@/lib/time";
-import { COUNTER_METHODS, HIRE_CONDITIONS, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
+import { COUNTER_METHODS, HIRE_CONDITIONS, hireOverdue, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
 import type { BookingStatus, CounterMethod, PaidVia } from "@/lib/types";
-import type { Court, HireCondition } from "@/lib/types";
+import type { Court, HireCondition, HireRecord } from "@/lib/types";
 import type { AdminBookingRow, BookingHit } from "@/lib/store";
 import type { DeductionReason, DeductionTreatment } from "@/lib/deposit-deductions";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
@@ -37,6 +37,7 @@ import { SeriesMovePanel } from "./SeriesMovePanel";
 import { EntryDesk } from "./EntryDesk";
 import { RegisterButton } from "./AttendancePanels";
 import { StatusPill } from "@/components/StatusPill";
+import { KitStillOut } from "./KitStillOut";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -194,6 +195,9 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     mode: "take" | "return";
     deposit: number;
     courtName: string;
+    /** Handing over: the items hired and the deposit for each (lib/types.ts `hireDeposit`), where more than one. */
+    items?: number;
+    each?: number;
     /** How the deposit was held at handover, where that was recorded, or stated since for one taken before it was (ADR 0068). */
     via: "cash" | "qr" | "transfer" | "card" | null;
     /** Taken before the method was recorded: the marker stays, whatever staff have said since. */
@@ -227,6 +231,9 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   const [owed, setOwed] = useState<OwedRefund[]>([]);
   // Entry fees taken at the counter and owed back after a tournament was called off (lib/entry-fee-refunds.ts).
   const [feesOwed, setFeesOwed] = useState<OwedEntryFee[]>([]);
+  // Hire kit handed over and not yet back, from any day (lib/store.ts `listOpenHires`), and the moment the list was read, for *Overdue*.
+  const [kitOut, setKitOut] = useState<HireRecord[]>([]);
+  const [readAt, setReadAt] = useState(() => Date.now());
   // The series whose weeks still to be played are being moved together (lib/series-moves.ts).
   const [seriesMove, setSeriesMove] = useState<string | null>(null);
   // A booking's name, number or email being corrected.
@@ -255,6 +262,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       setPayouts(Array.isArray(data.payouts) ? data.payouts : []);
       setOwed(Array.isArray(data.owed) ? data.owed : []);
       setFeesOwed(Array.isArray(data.feesOwed) ? data.feesOwed : []);
+      setKitOut(Array.isArray(data.kitOut) ? data.kitOut : []);
+      setReadAt(Date.now());
       setRevenue(data.revenue);
       setCollected(data.collected);
       setOutstanding(data.outstanding);
@@ -422,27 +431,40 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   }
 
   function openKit(b: AdminBookingRow, mode: "take" | "return") {
+    if (mode === "return") {
+      if (b.hire) openReturn(b.hire);
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    // The deposit for each item hired, on a resource hired by the item (lib/types.ts `hireDeposit`); staff may type another.
+    const expected = b.depositExpected ?? b.courtDeposit;
+    setKit({ code: b.code, mode: "take", deposit: expected, courtName: b.courtName, items: b.hireItems ?? 1, each: b.courtDeposit, via: null });
+    setHeldVia("");
+    setDeposit(String(expected));
+  }
+
+  /** Take kit back, from its booking's row or from *Kit still out*, whatever day it went out. */
+  function openReturn(h: HireRecord) {
     setError(null);
     setNotice(null);
     setKit({
-      code: b.code,
-      mode,
-      deposit: mode === "take" ? b.courtDeposit : (b.hire?.deposit ?? 0),
-      courtName: b.courtName,
-      via: mode === "return" ? (b.hire?.depositVia ?? b.hire?.depositViaStated?.via ?? null) : null,
-      legacy: mode === "return" && !!b.hire && b.hire.deposit > 0 && !b.hire.depositVia,
-      stated: mode === "return" ? (b.hire?.depositViaStated ?? null) : null,
+      code: h.bookingCode,
+      mode: "return",
+      deposit: h.deposit,
+      courtName: h.courtName,
+      via: h.depositVia ?? h.depositViaStated?.via ?? null,
+      legacy: h.deposit > 0 && !h.depositVia,
+      stated: h.depositViaStated ?? null,
     });
     setHeldVia("");
-    setDeposit(String(b.courtDeposit));
     setCondition("ok");
     setDeductions([]);
     setNote("");
-    if (mode === "return")
-      fetch(`/api/admin/hire?venueId=${b.venueId}`, { cache: "no-store" })
-        .then((r) => readJson(r))
-        .then((d) => setTreatments(Array.isArray(d.deductions) ? d.deductions : []))
-        .catch(() => setTreatments([]));
+    fetch(`/api/admin/hire?venueId=${h.venueId}`, { cache: "no-store" })
+      .then((r) => readJson(r))
+      .then((d) => setTreatments(Array.isArray(d.deductions) ? d.deductions : []))
+      .catch(() => setTreatments([]));
   }
 
   /** Say, once, how a deposit taken before the method was recorded was held (lib/store.ts `stateDepositMethod`, ADR 0068). */
@@ -1057,6 +1079,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     extend,
     closeExtend: () => setExtending(null),
     failure: null,
+    readAt,
     dismissFailure: () => setFailure(null),
     togglePaid,
     toggleCheckIn,
@@ -1495,10 +1518,17 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         />
       )}
 
+      <KitStillOut hires={venueFilter === "" ? kitOut : kitOut.filter((h) => String(h.venueId) === venueFilter)} now={readAt} onTakeBack={openReturn} />
+
       {kit && kit.mode === "take" && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bk.handOverTitle", { kit: kit.courtName, code: kit.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bk.handOverHelp")}</p>
+          {(kit.items ?? 1) > 1 && (
+            <p className="mt-0.5 text-xs text-slate-700" data-testid="deposit-per-item">
+              {t("hd.bk.perItem", { each: money(kit.each ?? 0), n: kit.items ?? 1, total: money(kit.deposit) })}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="text-xs font-medium text-slate-600">{t("bk.depositHeld")}</label>
             <select aria-label={t("fx4.bk.depositHeldVia")} value={heldVia} onChange={(e) => setHeldVia(e.target.value as typeof heldVia)} className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none">
@@ -1512,7 +1542,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               type="number"
             step={0.01}
               min={0}
-              max={MAX_DEPOSIT}
+              max={MAX_DEPOSIT * (kit.items ?? 1)}
               value={deposit}
               onChange={(e) => setDeposit(e.target.value)}
               className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
@@ -1877,6 +1907,8 @@ interface Act {
   closeExtend: () => void;
   /** A refusal on a booking shown, said beside it. */
   failure: { code: string; message: string } | null;
+  /** When the day was last read: kit still out past its booking's end by then is *Overdue*. */
+  readAt: number;
   dismissFailure: () => void;
   togglePaid: (code: string, paid: boolean, via?: CounterMethod) => void;
   toggleCheckIn: (code: string, out: boolean) => void;
@@ -2818,22 +2850,29 @@ function KitChip({ b, act }: { b: AdminBookingRow; act: Act }) {
     return (
       <button
         onClick={() => act.openKit(b, "take")}
-        title={t("bk.handOutTitle", { kit: b.courtName, amount: money(b.courtDeposit) })}
+        title={t("bk.handOutTitle", { kit: b.courtName, amount: money(b.depositExpected ?? b.courtDeposit) })}
         className={`${CHIP} bg-amber-50 text-amber-700 hover:bg-amber-100`}
       >
         {t("bk.handOut")}
       </button>
     );
-  if (b.hire.returnedAt === null)
+  if (b.hire.returnedAt === null) {
+    // Still out past the booking's end, on the venue's clock: *Overdue* (also in *Kit still out*).
+    const late = hireOverdue(b.hire, act.readAt);
     return (
       <button
         onClick={() => act.openKit(b, "return")}
-        title={t("bk.outTitle", { time: clock.time(b.hire.takenAt, b.venueId), amount: money(b.hire.deposit) })}
-        className={`${CHIP} bg-amber-100 text-amber-800 hover:bg-amber-200`}
+        title={
+          late
+            ? t("hd.out.overdueTitle", { when: clock.when(b.hire.dueAt!, b.venueId), amount: money(b.hire.deposit) })
+            : t("bk.outTitle", { time: clock.time(b.hire.takenAt, b.venueId), amount: money(b.hire.deposit) })
+        }
+        className={`${CHIP} ${late ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-amber-100 text-amber-800 hover:bg-amber-200"}`}
       >
-        {t("bk.out", { amount: money(b.hire.deposit) })}
+        {t(late ? "hd.out.overdueChip" : "bk.out", { amount: money(b.hire.deposit) })}
       </button>
     );
+  }
   return (
     <span
       title={

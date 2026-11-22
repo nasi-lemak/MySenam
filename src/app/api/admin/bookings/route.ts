@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
-import { getVenueIdForBookingCode, listBookingsForDate, searchBookings } from "@/lib/store";
+import { getVenueIdForBookingCode, listBookingsForDate, listOpenHires, searchBookings } from "@/lib/store";
 import { isValidDateString, todayISO } from "@/lib/time";
 import { roundMoney } from "@/lib/region";
 import { refusal } from "@/lib/api";
@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
     owed: await counterOwed(admin.venueIds ?? null, admin.role),
     // Entry fees taken at the counter and owed back after a tournament was called off or an entrant taken out before the draw (lib/entry-fee-refunds.ts).
     feesOwed: await entryFeesOwed(admin.venueIds ?? null, admin.role),
+    // Hire kit handed over and not yet back, from any day, the longest overdue first: *Kit still out* (lib/store.ts `listOpenHires`).
+    kitOut: await listOpenHires(admin.venueIds ?? null),
   });
 }
 
