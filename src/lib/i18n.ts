@@ -338,8 +338,8 @@ const EN = {
 
   // A venue applying to join the marketplace
   "pricing.title": "Prices for venues",
-  "pricing.intro": "One monthly fee, set by how many courts and rooms you have. Every plan has every feature. No commission on bookings, no setup fee, no contract.",
-  "pricing.introFlat": "One monthly fee, the same for every venue, with every feature. No commission on bookings, no setup fee, no contract.",
+  "pricing.intro": "One monthly fee, set by how many courts and rooms you have. Every plan has every feature. No commission on bookings, no setup fee; month to month, stop any time.",
+  "pricing.introFlat": "One monthly fee, the same for every venue, with every feature. No commission on bookings, no setup fee; month to month, stop any time.",
   "pricing.introFree": "Listing your venue is free while we launch. Prices for venues are not set yet: whatever they become will be published on this page.",
   "pricing.flat": "One fee for every venue: {cur}{fee} a month.",
   "pricing.free": "Free to list while we launch.",
@@ -6025,8 +6025,8 @@ const MS: Record<Phrase, string> = {
 
   // Pusat memohon untuk menyertai pasaran
   "pricing.title": "Harga untuk pusat sukan",
-  "pricing.intro": "Satu yuran bulanan, mengikut bilangan gelanggang dan bilik anda. Setiap pelan mempunyai semua ciri. Tiada komisen atas tempahan, tiada yuran persediaan, tiada kontrak.",
-  "pricing.introFlat": "Satu yuran bulanan, sama untuk setiap pusat, dengan semua ciri. Tiada komisen atas tempahan, tiada yuran persediaan, tiada kontrak.",
+  "pricing.intro": "Satu yuran bulanan, mengikut bilangan gelanggang dan bilik anda. Setiap pelan mempunyai semua ciri. Tiada komisen atas tempahan, tiada yuran persediaan; bulan demi bulan, boleh berhenti bila-bila masa.",
+  "pricing.introFlat": "Satu yuran bulanan, sama untuk setiap pusat, dengan semua ciri. Tiada komisen atas tempahan, tiada yuran persediaan; bulan demi bulan, boleh berhenti bila-bila masa.",
   "pricing.introFree": "Menyenaraikan pusat anda adalah percuma semasa kami melancarkan. Harga untuk pusat belum ditetapkan: apa pun harganya akan diterbitkan di halaman ini.",
   "pricing.flat": "Satu yuran untuk setiap pusat: {cur}{fee} sebulan.",
   "pricing.free": "Percuma untuk disenaraikan semasa pelancaran.",

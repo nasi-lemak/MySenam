@@ -202,16 +202,23 @@ more free; set it back to 1 when the pilot ends). A venue on different terms
 gets its own fee or billing start date under *Billing*. The public `/pricing`
 page then shows the tiers and the free months from those same settings.
 
-## Open decisions
+## Decided on 23 November 2026
 
-Not settled in code or in these documents; each is the owner's to decide.
+The owner left these to the team's judgement (23 November 2026); each can be
+changed by the owner later.
 
-- **The pilot's size and its written terms**: how many venues, and the
-  agreement each signs (the length, three months, and the price after it are
-  decided above).
-- **Claims on the public `/pricing` page that are commercial terms, not
-  software facts:** "no contract" and "no setup fee" (the code charges no
-  setup fee; whether venues sign a contract is not decided in the code or the
-  draft terms).
-- **Whether to run the research's 30-day validation plan** before more
-  building, and with which segment.
+- **The pilot's size and terms**: up to **10 venues**, chosen across the
+  segments the research names (small badminton and futsal halls first, then
+  one gym and one multi-sport centre), so each kind of venue is tried while
+  the team can still help each one by hand. Each signs the pilot agreement:
+  three months free from going live, then the price above, the end date in
+  writing, either side able to stop at the end of any month. The agreement's
+  wording is for the owner's lawyer; nothing in it is treated as settled
+  legal text here.
+- **"No contract" and "no setup fee" on `/pricing`**: "no setup fee" stays (the
+  code charges none). "No contract" becomes **"month to month, stop any
+  time"**, which is what billing does (an invoice a month, nothing owed after a
+  venue stops) and does not deny the pilot agreement a venue signs.
+- **The research's 30-day validation plan**: run it alongside the pilot rather
+  than before more building, with the pilot venues as its segment, since the
+  product now covers what those venues said they needed.
