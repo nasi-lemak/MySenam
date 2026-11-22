@@ -61,7 +61,19 @@ interface Props {
   contact?: VenueContactInfo | null;
   /** The venue's weekend days (its peak rules), marked on the date strip; Saturday and Sunday unless it keeps others. */
   weekend?: number[];
+  /** From a ladder challenge's *Book a court*, for a player in it (lib/ladders.ts `challengeForBookingForm`): whom it is against, as the public sees them. */
+  challenge?: ForChallenge | null;
 }
+
+/** A ladder challenge a booking is made for: its id, the opponent's public name, and the ladder's sport (the line shows on a court of that sport). */
+interface ForChallenge {
+  id: number;
+  opponent: string;
+  sport: Sport;
+}
+
+/** What became of the ladder challenge the booking was made for (lib/ladders.ts `ChallengeBookingOutcome`). */
+type ChallengeOutcome = { state: "attached" } | { state: "pending" } | { state: "refused"; code: string; error: string };
 
 /** A selection on the "Any court" row, rather than on a named court. */
 const ANY_COURT = -1;
@@ -143,6 +155,8 @@ interface Confirmation {
   link?: string | null;
   /** Booked at the counter (set by the form): checked in as it was booked, or why not, and the day list it is on. */
   counter?: { checkedIn: boolean; notIn: string | null; dayList: string };
+  /** Made for a ladder challenge: added to it, to be added once paid, or not added and why. */
+  ladderChallenge?: ChallengeOutcome | null;
 }
 
 /** A concession price the venue offers (lib/concessions.ts). */
@@ -221,7 +235,7 @@ function canQueue(slot: CourtAvailability["slots"][number], date: string, zone: 
   return !isPastSlot(date, slot.minute / 60, zone);
 }
 
-export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend }: Props) {
+export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null }: Props) {
   const t = useT();
   const [sport, setSport] = useState<Sport>(
     initial?.sport && sports.includes(initial.sport) ? initial.sport : sports[0]
@@ -840,6 +854,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           date={date}
           startPlaces={initial?.places}
           startWeeks={initial?.weeks}
+          challenge={challenge}
           selection={selection}
           starts={picked.starts}
           policy={picked.policy}
@@ -902,6 +917,7 @@ function BookingForm({
   date,
   startPlaces,
   startWeeks,
+  challenge = null,
   selection,
   starts,
   policy,
@@ -934,6 +950,8 @@ function BookingForm({
   startPlaces?: number;
   /** Weeks to repeat, from a weekly game carried on (`weeks` in the address): the repeat starts there, held to the venue's most. */
   startWeeks?: number;
+  /** A ladder challenge this booking is for (the venue page's `challenge=`): said in the form, and sent so the booking is attached once confirmed. */
+  challenge?: ForChallenge | null;
   selection: Selection;
   /** Where a booking may start on this court, and the longest from each. */
   starts: StartOption[];
@@ -963,6 +981,8 @@ function BookingForm({
 }) {
   const { start, length } = selection;
   const end = start + length;
+  // Online only, on a court of the ladder's sport.
+  const forChallenge = !atCounter && challenge && court.sport === challenge.sport ? challenge : null;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -1286,6 +1306,8 @@ function BookingForm({
           ...(atCounter ? extra : {}),
           // At the counter: the person is a member's or resident's guest, not a walk-in customer.
           ...(atCounter && guestsOfMembers && asGuest && hostPhone.trim() !== "" ? { guestOf: hostPhone.trim() } : {}),
+          // For a ladder challenge: attached to it once confirmed, through the same checks as its code (lib/ladders.ts `settleChallengeBooking`).
+          ...(forChallenge ? { ladderChallengeId: forChallenge.id } : {}),
         }),
       });
       const data = await readJson(res);
@@ -1383,6 +1405,12 @@ function BookingForm({
               {withExtras === null ? t("quote.loading") : withExtras === 0 ? t("price.free") : `${money(withExtras)}`}
             </span>
           </div>
+          {forChallenge && (
+            <div className="text-xs font-medium text-brand-700" data-testid="for-challenge">
+              {t("ofc2.lb.form.for", { name: forChallenge.opponent })}
+              <span className="block font-normal text-slate-500">{t("ofc2.lb.form.note")}</span>
+            </div>
+          )}
           {quote && quote.fees > 0 && <div className="text-xs text-slate-500">{t("quote.fees", { amount: quote.fees })}</div>}
           {quote && quote.billedMinutes !== length && quote.billedMinutes > 0 && (
             <div className="text-xs text-slate-500">{t("quote.billed", { len: lengthLabel(t, quote.billedMinutes) })}</div>
@@ -2150,6 +2178,20 @@ function ConfirmationModal({
             </div>
           )}
           {forNames && <p className="mt-2 text-sm font-medium text-slate-700">{t("guard.forLine", { name: forNames })}</p>}
+          {/* Made for a ladder challenge: added to it now, once paid, or not, and why; the booking stands either way. */}
+          {confirmation.ladderChallenge && (
+            <p
+              data-testid="challenge-outcome"
+              role={confirmation.ladderChallenge.state === "refused" ? "alert" : undefined}
+              className={`mt-2 rounded-lg px-3 py-2 text-sm ${confirmation.ladderChallenge.state === "refused" ? "border border-amber-200 bg-amber-50 text-amber-900" : "text-slate-700"}`}
+            >
+              {confirmation.ladderChallenge.state === "attached"
+                ? t("ofc2.lb.done.attached")
+                : confirmation.ladderChallenge.state === "pending"
+                  ? t("ofc2.lb.done.pending")
+                  : t("ofc2.lb.done.refused", { why: translateError(t, confirmation.ladderChallenge) })}
+            </p>
+          )}
         </div>
         <dl className="mt-5 space-y-1.5 text-sm">
           {[

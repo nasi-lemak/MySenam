@@ -62,6 +62,7 @@ import { readSelection, recordBookedFor, selectionAtVenue, selectionForAccount, 
 import { venueContact } from "@/lib/venue-contact";
 import { owingCustomer } from "@/lib/notices-owed";
 import { customerCourt, customerCourtName, laneHidden } from "@/lib/lanes";
+import { keepChallengeOnBooking, settleChallengeBooking, type ChallengeBookingOutcome } from "@/lib/ladders";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,10 @@ export async function POST(req: NextRequest) {
   // Each bounded, as every path that books keeps them (lib/contact-fields.ts).
   const unkept = contactRefusal({ name, email });
   if (unkept) return refusal(unkept, 400);
+  // From a ladder challenge's *Book a court*: its id, attached to the booking once it is confirmed (lib/ladders.ts `settleChallengeBooking`).
+  const ladderChallengeId = (body as Record<string, unknown> | null)?.ladderChallengeId;
+  if (ladderChallengeId !== undefined && ladderChallengeId !== null && (!Number.isInteger(ladderChallengeId) || (ladderChallengeId as number) <= 0))
+    return NextResponse.json({ error: "ladderChallengeId must be a challenge's id." }, { status: 400 });
   if (weeks !== undefined &&
       (!Number.isInteger(weeks) || (weeks as number) < 1 || (weeks as number) > MAX_SERIES_WEEKS))
     return NextResponse.json(
@@ -637,6 +642,16 @@ export async function POST(req: NextRequest) {
     : null;
   if (holdUntil) for (const b of result.bookings) if (b.paymentStatus === "unpaid" && b.totalPrice > 0) b.holdUntil = holdUntil;
 
+  // Made for a ladder challenge by one of its players, online (a weekly or several-court booking: its first): the challenge is kept on the
+  // booking and attached once it is confirmed, now unless it is held for payment, as its code would be. Attaching holds nothing and never
+  // changes the booking, so a refusal is said and the booking stands; anybody else's booking carries nothing (ADR 0051).
+  let ladderChallenge: ChallengeBookingOutcome | null = null;
+  if (typeof ladderChallengeId === "number" && user && !byStaff && (await keepChallengeOnBooking(user.id, ladderChallengeId, result.bookings[0].id)))
+    ladderChallenge = await settleChallengeBooking(result.bookings[0].id, { tell: false }).catch((err) => {
+      console.error("[mysenam] attaching a challenge's booking failed:", err);
+      return null;
+    });
+
   // Queued after the money has settled, so the total in the message is the
   // total the customer will actually be asked for at the counter. A held
   // booking is told about once it is paid (lib/payments.ts).
@@ -693,6 +708,8 @@ export async function POST(req: NextRequest) {
       account: account ? { name: account.name } : null,
       // The (first) booking's own link on My Booking, for the confirmation's "View my booking" (lib/booking-access.ts).
       link: bookingLinkPath(result.bookings[0].code, result.bookings[0].date),
+      // Made for a ladder challenge: attached, to be attached once paid, or refused and why (the booking stands).
+      ladderChallenge,
     },
     { status: 201 }
   );

@@ -1067,8 +1067,11 @@ decision (21 November 2026, the owner leaving it to the team's judgement): a pla
 one they now play. *Your matches* lists
 no heats of a performance event, a box league's match has no day until the players arrange it, and its calendar file is a
 download per match, not a feed (a second download replaces the entry by its UID; a personal calendar feed is a
-[roadmap](roadmap.md) row). A ladder challenge's *Book a court* fills in the agreed day, start and length only: the booking
-made does not attach itself to the challenge (its code is still added by hand; a roadmap row). The emails go through the
+[roadmap](roadmap.md) row). A ladder challenge's *Book a court* fills in the agreed day, start and length, and the booking
+made from it attaches itself once confirmed ([a booking made from *Book a court*](../features/tournaments.md#a-booking-made-from-book-a-court)):
+a weekly or several-court booking carries the challenge on its first booking only, a booking made at the counter or
+without the link is still attached by its code, and a booking the venue moves after it was attached shows its new time
+with nothing re-checked (as for a code). The emails go through the
 outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is machine-assisted; tested on PGlite, with no
 browser scenario.
 

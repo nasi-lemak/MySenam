@@ -2264,8 +2264,9 @@ challenge, *Book a court*, goes to `/venue/:id?sport=…`, opened on the agreed 
 that start for the ladder's match length on any court: `date=`, `court=any`, `start=`, `minutes=`;
 `challengeBookingHref` in `src/lib/booking-address.ts`), with every availability, pricing, payment and
 eligibility check of any booking. The link only picks that time on the board: nothing is held by following it,
-and the board checks the time as for anybody. The booking made is attached by its code as below; carrying the
-challenge into the booking so it attaches itself is not built ([roadmap](../roadmap/roadmap.md)). Each score box
+and the board checks the time as for anybody. The link also carries the challenge (`challenge=`, its id and nothing
+else), so a booking made there **attaches itself** once it is confirmed ([below](#a-booking-made-from-book-a-court)); one made
+another way is attached by its code. Each score box
 on a ladder (a challenge's, a team match's games) hints the sport's own way of writing a score (`scoreExample`). Only a confirmed booking reserves the court. Either player may then
 **add that booking's code to the challenge** (`attachBooking`, `{ action: "attach_booking", code }`; migration
 0276) so both see *Court booked: Court 2, 2026-11-20 19:00* on it. The code is checked, and a failure is
@@ -2287,6 +2288,37 @@ player may take it off (`detach_booking`; the booking is untouched). If the book
 players are told that the challenge stands and a court is to be booked again; `ladderBookingCancelled`
 runs where bookings are cancelled and the scheduler sweeps any that a path missed, so running it again
 changes and tells nobody. A booking moved to another time shows its new time; nothing else follows.
+
+#### A booking made from *Book a court*
+
+The venue page opened from *Book a court* reads `challenge=` and, for a viewer who is a player in that challenge (or acts
+for one: a child's guardian on a junior ladder, a team's captain, as for every act on a challenge), when it is accepted
+and the ladder is at that venue, the booking form on a court of the ladder's sport says *For your ladder challenge
+against Aina L.*: the opponent as the ladder shows them to anybody, so a child's short name (`challengeForBookingForm`).
+For anybody else the form says nothing and carries nothing. The form sends the challenge's id with the booking
+(`ladderChallengeId`); the booking route keeps it on the booking only for a signed-in account that is a player in the
+challenge, booking online (not the counter), and on the first booking where a weekly or several-court booking is made
+(`keepChallengeOnBooking`, migration 0361). Everybody else's booking ignores it.
+
+The challenge is attached **when the booking is confirmed**, whichever way that happens, and **through `attachBooking`,
+as its code would be**, with every check in the table above (the challenge still accepted, the booking the players',
+confirmed, at the ladder's venue and sport, today or later, on no other challenge, the challenge with no booking yet):
+
+| The booking | When it is attached |
+| ----------- | ------------------- |
+| free, or paid later at the counter (the venue takes bookings on trust) | at once, as it is booked |
+| held for payment online (the venue asks for payment to hold it) | once the gateway confirms the payment or its deposit (`settleBill`), or, paid at the counter meanwhile, by the scheduler |
+| held and let go unpaid, or cancelled before it was confirmed | never: the challenge is dropped from it |
+
+The scheduler settles any booking a path did not (`settleChallengeBookings` in the ladder's housekeeping), and each
+booking is settled once (`settleChallengeBooking`). Attaching **holds nothing and never blocks, changes or charges the
+booking** ([ADR 0051](../architecture/decisions/0051-a-counter-proposal-is-an-agreement-and-expired-holds-are-no-ones-fault.md)):
+the booking is made, priced, held and paid exactly as one made without the link. If a check fails at confirmation
+the booking stands as an ordinary booking and the booker is told it was not added and why (the refusal's own words):
+in the confirmation when it is decided as they book, or by message (*Your booking was not added to your challenge in …*)
+when it is decided later, after a payment; they can still add a booking by its code. The confirmation says *Added to
+your ladder challenge* or, held for payment, *It is added to your ladder challenge once it is paid*. Tested in
+`tests/ladder-booking-attaches.test.ts` and `tests/components/booking-form-challenge.test.tsx`.
 
 #### Court time held by the venue (an optional setting per ladder)
 
