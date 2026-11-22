@@ -344,6 +344,8 @@ class Refused extends Error {
  * same transaction. Nothing here is used by a move made directly.
  */
 export interface MoveHooks {
+  /** Once the move is planned from the sessions as read, before its transaction: lets a test hold two moves until both have read. */
+  planned?: () => Promise<void>;
   /** Under the classes' row locks, before anything is read again or changed: a refusal undoes everything and is what the move answers. */
   locked?: (planned: Planned) => Promise<Refusal | null>;
   /** In the same transaction, once the sessions are moved and the move recorded: the request is marked approved in the same commit. */
@@ -365,8 +367,8 @@ export type ClassMoveResult =
 /**
  * Move the sessions (see the top of this file): all of them, or none, with a refusal naming what is in the way of each that
  * cannot. Everything is read again under the classes' row locks (the ones every enrolment takes), so an enrolment and a move at
- * the same moment, or two staff moving one class, never leave a session half moved: the second sees what the first did and is
- * refused as changed.
+ * the same moment, or two staff moving one class, never leave a session half moved: when both read the session before either
+ * moved it, the second sees what the first did and is refused as changed (one that reads it after is a move of its own).
  */
 export async function moveClasses(
   admin: { id: number | null; name: string },
@@ -377,6 +379,7 @@ export async function moveClasses(
 ): Promise<ClassMoveResult> {
   const planned = await plan(classId, to, scope);
   if (!("items" in planned)) return planned;
+  if (hooks?.planned) await hooks.planned();
   const blocked = planned.items.filter((i) => i.conflict);
   if (blocked.length > 0) {
     const first = blocked[0].conflict!;

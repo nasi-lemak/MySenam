@@ -545,7 +545,19 @@ describe("two things at once", () => {
     const [session] = classes;
     await enrol(session.id);
     await enrol(session.id);
-    const [one, two] = await Promise.all([move(session.id, { date: day(9), start: 18 * 60 }), move(session.id, { date: day(10), start: 18 * 60 })]);
+    // Both have read the session before either takes its lock (on a loaded machine, one could otherwise finish before the other
+    // has read, and the other would then rightly move the class again from where the first left it).
+    let read = 0;
+    let bothRead!: () => void;
+    const together = new Promise<void>((resolve) => (bothRead = resolve));
+    const planned = async () => {
+      if (++read === 2) bothRead();
+      await together;
+    };
+    const [one, two] = await Promise.all([
+      moveClasses(admin, session.id, { date: day(9), start: 18 * 60 }, undefined, { planned }),
+      moveClasses(admin, session.id, { date: day(10), start: 18 * 60 }, undefined, { planned }),
+    ]);
     expect([one.ok, two.ok].filter(Boolean)).toHaveLength(1);
     const loser = one.ok ? two : one;
     expect(loser).toMatchObject({ ok: false });
