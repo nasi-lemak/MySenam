@@ -260,8 +260,10 @@ describe("a lane given on arrival", () => {
 
   it("is given at check-in: any lane free for its time, refused (and not checked in) where it is not; then it is shown", async () => {
     const { zone } = await venueHours(venueId);
-    const today = todayISO(zone);
-    const start = nextStart(zone);
+    // The next half hour from now, which is 00:00 tomorrow after 23:30: still inside the hour check-in opens before it.
+    const next = nextStart(zone);
+    const today = next >= 24 * 60 ? addDays(todayISO(zone), 1) : todayISO(zone);
+    const start = next % (24 * 60);
     const who = { name: "Arriving", phone: phone() };
     const mine = await createBookingOnAnyCourt({ venueId, sport: "bowling", date: today, start, games: 1, players: 2, ...who });
     if (!mine.ok) throw new Error(mine.error);
