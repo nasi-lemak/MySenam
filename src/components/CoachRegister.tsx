@@ -8,7 +8,8 @@ import { translateError } from "@/lib/i18n";
 /**
  * A coach's roll call for one of their own lessons, or a class they are the instructor of (`classes.coach_id`), at their private link
  * (lib/attendance.ts): the names of who is on it, Present, Late, Absent or Excused for each, and a walk-in by name. Opens on the session's
- * day; a closed register is a manager's to correct. The coach never sees another coach's session, a number, or anything else of the venue.
+ * day; a closed register is a manager's to correct. The coach never sees another coach's session, a booker's number, or anything else of the
+ * venue; a booked child's emergency contact is on their line on the session's day until it ends (lib/emergency-contacts.ts).
  */
 export default function CoachRegister({ token, kind, id }: { token: string; kind: "lesson" | "class"; id: number }) {
   const t = useT();

@@ -26,6 +26,8 @@ import type { Refusal } from "./types";
  *   such correction is kept (`attendance_changes`) and logged.
  * - **Who sees what.** Never public. A customer sees their own marks, and a guardian their child's, on their account page and in the data
  *   export; erasing an account or a participant anonymises their marks, kept as counts; marks go with the venue's retention schedule.
+ * - **An emergency contact.** A child's line carries the one emergency contact a guardian gave (lib/emergency-contacts.ts), to the
+ *   venue's staff and the session's own coach, from the session's day until it ends; never in the report or the spreadsheet.
  */
 
 export const MARKS = ["present", "absent", "late", "excused"] as const;
@@ -168,6 +170,11 @@ export interface RegisterLine {
   makeupFor: string | null;
   /** A make-up the notice on this place earned: its last day, and the date of the session it was used in. */
   makeupEarned: { until: string; usedOn: string | null; status: "available" | "used" | "expired" } | null;
+  /**
+   * The one emergency contact a guardian gave for a participant booked into the session (lib/emergency-contacts.ts): to staff and the
+   * session's own coach, from the session's day until it ends; null otherwise, and always for a place since cancelled.
+   */
+  emergencyContact: { name: string; phone: string; relationship: string } | null;
 }
 
 export interface RegisterChange {
@@ -296,6 +303,12 @@ export async function registerFor(viewer: Viewer, ref: SessionRef, now = new Dat
   const byKey = new Map(marks.map((m) => [m.person_key, m]));
   // Make-up places in this class session, and make-ups earned on it (lib/class-makeups.ts).
   const makeups = ref.kind === "class" ? await (await import("./class-makeups")).makeupsOfSession(ref.id, now) : null;
+  // Emergency contacts of the children booked in, on the session's day until it ends (lib/emergency-contacts.ts); mayOpen has
+  // already kept out anybody but the venue's staff and the session's own coach.
+  const emc = await import("./emergency-contacts");
+  const contacts = emc.contactShownAt(info, now)
+    ? await emc.contactsForRegister(people.filter((p) => !p.cancelled && p.participantId !== null).map((p) => p.participantId!))
+    : new Map<number, { name: string; phone: string; relationship: string }>();
   const lines: RegisterLine[] = [];
   const shown = new Set<string>();
   for (const p of people) {
@@ -306,6 +319,7 @@ export async function registerFor(viewer: Viewer, ref: SessionRef, now = new Dat
     const line = lineOf(p.key, p.name, false, p.bookedFor, p, m, staff);
     line.makeupFor = makeups?.places.get(p.bookingId)?.date ?? null;
     line.makeupEarned = makeups?.earned.get(p.key) ?? null;
+    line.emergencyContact = !p.cancelled && p.participantId !== null ? (contacts.get(p.participantId) ?? null) : null;
     lines.push(line);
   }
   for (const m of marks) {
@@ -354,6 +368,7 @@ function lineOf(key: string, name: string, walkIn: boolean, bookedFor: boolean, 
     toldByCustomer: m?.marked_by_kind === "customer",
     makeupFor: null,
     makeupEarned: null,
+    emergencyContact: null,
   };
 }
 

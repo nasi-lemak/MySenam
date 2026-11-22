@@ -220,7 +220,11 @@
     payments, as before), the guardian (`participant_guardians`), the
     instructor or assessor (`sign_offs.admin_id`, approval reviewers), and
     the staff member acting (the activity log). No separate emergency
-    contact is collected: nothing in the product uses one.
+    contact is collected: nothing in the product uses one (amended
+    23 November 2026: a guardian may give one emergency contact, a name, a
+    number and a relationship, shown on the register of the child's session
+    on its day; nothing medical is collected,
+    [an emergency contact for a child](../../features/programmes.md#an-emergency-contact-for-a-child)).
   - **Privacy.** A participant is never discoverable (no user record: not in
     player search, suggestions, profiles or invitations; a booking naming
     one is never an open game) and is shown to nobody but their guardians,

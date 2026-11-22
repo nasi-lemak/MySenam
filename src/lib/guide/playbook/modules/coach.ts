@@ -72,6 +72,7 @@ export const COACH_MODULES: PlaybookModule[] = [
       heading("gp.coach.privacy.h", "coach-privacy"),
       para("gp.coach.privacy.sees"),
       para("gp.coach.privacy.notSees"),
+      para("gp.coach.privacy.emergency"),
       para("gp.coach.privacy.reviews"),
     ],
   },

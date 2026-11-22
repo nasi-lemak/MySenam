@@ -61,6 +61,8 @@ function heldRows(t: T, policy: RetentionPolicy) {
     },
     // People an adult manages from their account, participants apart from accounts (lib/participants.ts).
     { what: t("guard.privacyWhat"), why: t("guard.privacyWhy"), how: t("ptc.privacyHow", { n: RETENTION.archivedManagedDays }) },
+    // One emergency contact a guardian gives for a child (lib/emergency-contacts.ts): no medical details.
+    { what: t("emc.privacyWhat"), why: t("emc.privacyWhy"), how: t("emc.privacyHow") },
   ];
 }
 

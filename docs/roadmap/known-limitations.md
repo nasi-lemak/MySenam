@@ -231,6 +231,7 @@ and are not counted below.
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
+| [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
 | [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
@@ -1746,6 +1747,31 @@ what this version does not do:
   email integration's, not live-verified.
 - A subscription is still charged while frozen, as for any suspension
   ([suspending a membership](../features/pricing.md#suspending-a-membership)).
+- No acceptance (UAT) scenario covers it yet.
+
+### An emergency contact for a child
+
+([An emergency contact for a child](../features/programmes.md#an-emergency-contact-for-a-child).)
+The team's decision of 23 November 2026, the owner having left it to them, and
+what this version does not do:
+
+- **Nothing medical.** No medical or health details are collected anywhere, and
+  there is no free-text field to type them into; the guardian is told to tell the
+  coach directly. A coach or the desk learns of a condition only from the family.
+- **The guardian's word.** The number is checked only to look like one; nobody
+  calls it, and the person named is **not told by MySenam** that their name and
+  number are held. Whether the guardian's giving them is enough under the PDPA, or
+  the person named must be told, is a legal question for the owner's adviser, not
+  settled by this code.
+- **One per person, shared.** Any guardian who manages the person may change or
+  remove what another gave. When the account that last gave it is erased it is
+  deleted, even if another guardian relied on it; a guardian who only ends their
+  relationship leaves it in place for the others.
+- **Who saw it.** Showing it on a register is not logged (the team's choice: the
+  register itself is the record of who may open it).
+- **When.** From the start of the session's day until the session ends: a session
+  that runs past midnight shows it until its end on the next day; a manager
+  marking a register before its day does not see it.
 - No acceptance (UAT) scenario covers it yet.
 
 ### Money (M)

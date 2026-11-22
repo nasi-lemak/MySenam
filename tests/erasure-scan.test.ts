@@ -221,6 +221,7 @@ const HOLDS_PEOPLE: Record<string, string> = {
   memberships: "holder anonymised on erasure",
   messages: "scrubbed on erasure (lib/erasure-traces.ts); deleted after messageDays",
   online_payments: "payer anonymised on erasure (lib/erasure-traces.ts) and after bookingIdentityDays; the money row stays",
+  participant_emergency_contacts: "deleted with the participant (ON DELETE CASCADE) and with the erased account that gave it (lib/emergency-contacts.ts)",
   participant_guardians: "ended on erasure (lib/managed-people.ts)",
   passes: "holder anonymised on erasure",
   password_reset_requests: "a one-use link, deleted when used or expired",
