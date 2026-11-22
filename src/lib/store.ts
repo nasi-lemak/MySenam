@@ -41,7 +41,7 @@ import { errorText, translator } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import { emailRefusal, nameRefusal } from "./contact-fields";
 import { classDates, weekdaysRefusal } from "./class-schedule";
-import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, LATEST_CLOSE_HOUR, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
+import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
 import {
   addDays,
   formatHour,
@@ -228,8 +228,8 @@ interface VenueRow {
   /** JSON, kept by the database from venue_hours_changes (migration 0252). */
   hours_changes?: string | null;
   time_zone?: string | null;
-  staffed_from: number | null;
-  staffed_to: number | null;
+  staffed_from_min: number | null;
+  staffed_to_min: number | null;
   partly_unstaffed?: "code" | "counter";
   emergency_phone: string | null;
   emergency_info: string | null;
@@ -261,8 +261,8 @@ function toVenue(r: VenueRow): Venue {
     weekHours: hours.weekHours,
     ...(hours.hoursChanges?.length ? { hoursChanges: hours.hoursChanges } : {}),
     timeZone: venueZoneOf(r),
-    staffedFrom: r.staffed_from,
-    staffedTo: r.staffed_to,
+    staffedFromMin: r.staffed_from_min,
+    staffedToMin: r.staffed_to_min,
     partlyUnstaffed: r.partly_unstaffed ?? "code",
     emergencyPhone: r.emergency_phone,
     emergencyInfo: r.emergency_info,
@@ -1824,7 +1824,7 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
            v.address AS v_address, v.phone AS v_phone,
            v.cancel_cutoff_hours AS v_cutoff,
            v.open_min AS v_open, v.close_min AS v_close, v.week_hours AS v_week_hours, v.time_zone AS v_time_zone,
-           v.staffed_from AS v_staffed_from, v.staffed_to AS v_staffed_to, v.partly_unstaffed AS v_partly_unstaffed,
+           v.staffed_from_min AS v_staffed_from_min, v.staffed_to_min AS v_staffed_to_min, v.partly_unstaffed AS v_partly_unstaffed,
            v.emergency_phone AS v_emergency_phone, v.emergency_info AS v_emergency_info,
            v.published_at AS v_published_at, v.lat AS v_lat, v.lng AS v_lng, v.amenities AS v_amenities,
            v.access AS v_access, v.book_ahead_days AS v_ahead
@@ -1862,8 +1862,8 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
     v_close: number;
     v_week_hours: string | null;
     v_time_zone: string | null;
-    v_staffed_from: number | null;
-    v_staffed_to: number | null;
+    v_staffed_from_min: number | null;
+    v_staffed_to_min: number | null;
     v_partly_unstaffed?: "code" | "counter";
     v_emergency_phone: string | null;
     v_emergency_info: string | null;
@@ -1937,8 +1937,8 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
       openHour: hoursOf(day.openMin),
       closeHour: hoursOf(day.closeMin),
       timeZone: zone,
-      staffedFrom: row.v_staffed_from,
-      staffedTo: row.v_staffed_to,
+      staffedFromMin: row.v_staffed_from_min,
+      staffedToMin: row.v_staffed_to_min,
       partlyUnstaffed: row.v_partly_unstaffed ?? "code",
       emergencyPhone: row.v_emergency_phone,
       emergencyInfo: row.v_emergency_info,
@@ -5038,6 +5038,16 @@ function normaliseHours(
 }
 
 /** Minutes from a request that may give minutes, or hours (18.5) the older way. */
+/**
+ * A staffed end as minutes: given in minutes, else in hours (the older form, whole hours times 60), else as it is.
+ * null is "always staffed"; NaN, from hours that are not numbers, is refused by the caller's check.
+ */
+function staffedMinute(min: number | null | undefined, hour: number | null | undefined, current: number | null): number | null {
+  if (min !== undefined) return min;
+  if (hour === undefined) return current;
+  return hour === null ? null : typeof hour === "number" ? hour * 60 : NaN;
+}
+
 function minutesFrom(min: number | undefined, hour: number | undefined): number | undefined {
   if (min !== undefined) return min;
   return hour === undefined ? undefined : minutesOf(hour);
@@ -5127,7 +5137,9 @@ export async function updateVenue(
     closeHour?: number;
     /** Weekdays with hours of their own, or closed (lib/week-hours.ts); null puts every day back on the usual hours. */
     weekHours?: unknown;
-    /** null for both means always staffed; equal values mean never staffed. */
+    /** Staffed times in minutes of the business day (or hours, the older way); null for both means always staffed, equal values never. */
+    staffedFromMin?: number | null;
+    staffedToMin?: number | null;
     staffedFrom?: number | null;
     staffedTo?: number | null;
     /** A booking staffed for only part of its time: the door code, or somebody stays on the desk. */
@@ -5167,14 +5179,13 @@ export async function updateVenue(
   const stranded = await dated.strandedByHours(venueId, before, after, todayISO(current.timeZone));
   if (stranded.length > 0) return dated.strandedRefusal(stranded);
 
-  const staffedFrom =
-    changes.staffedFrom !== undefined ? changes.staffedFrom : current.staffedFrom;
-  const staffedTo = changes.staffedTo !== undefined ? changes.staffedTo : current.staffedTo;
+  const staffedFrom = staffedMinute(changes.staffedFromMin, changes.staffedFrom, current.staffedFromMin);
+  const staffedTo = staffedMinute(changes.staffedToMin, changes.staffedTo, current.staffedToMin);
   if ((staffedFrom === null) !== (staffedTo === null))
     return { ok: false, error: "Give both ends of the staffed window, or neither." };
-  for (const hour of [staffedFrom, staffedTo]) {
-    if (hour !== null && (!Number.isInteger(hour) || hour < 0 || hour > LATEST_CLOSE_HOUR))
-      return { ok: false, error: "A staffed hour must be between midnight and the latest close." };
+  for (const minute of [staffedFrom, staffedTo]) {
+    if (minute !== null && !isMinute(minute))
+      return { ok: false, error: "A staffed time must be a time of day between midnight and the latest close." };
   }
   // Unstaffed hours only mean anything where a resource can be let into, and
   // taking the counter away from kit that is on loan is the one combination
@@ -5187,7 +5198,7 @@ export async function updateVenue(
 
   await db.prepare(
     `UPDATE venues SET name = ?, area = ?, address = ?, phone = ?, cancel_cutoff_hours = ?,
-                       open_min = ?, close_min = ?, week_hours = ?, staffed_from = ?, staffed_to = ?,
+                       open_min = ?, close_min = ?, week_hours = ?, staffed_from_min = ?, staffed_to_min = ?,
                        partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ? WHERE id = ?`
   ).run(
     changes.name?.trim() ?? current.name,

@@ -19,7 +19,7 @@ import {
   updateVenue,
 } from "../src/lib/store";
 import { todayISO } from "../src/lib/time";
-import { ACCESS_CODE_STALE_DAYS, doorFor, isUnstaffedHour, staffingDuring } from "../src/lib/types";
+import { ACCESS_CODE_STALE_DAYS, doorFor, isUnstaffedMinute, staffingDuring } from "../src/lib/types";
 
 const VENUE = async () => (await listVenues())[0];
 
@@ -271,26 +271,26 @@ describe("being let in", () => {
 
 describe("staffed hours", () => {
   it("reads a plain window, a wrapping one, always and never", () => {
-    const always = { staffedFrom: null, staffedTo: null };
-    expect(isUnstaffedHour(always, 3)).toBe(false);
-    expect(isUnstaffedHour(always, 14)).toBe(false);
+    const always = { staffedFromMin: null, staffedToMin: null };
+    expect(isUnstaffedMinute(always, 3 * 60)).toBe(false);
+    expect(isUnstaffedMinute(always, 14 * 60)).toBe(false);
 
-    const never = { staffedFrom: 9, staffedTo: 9 };
-    expect(isUnstaffedHour(never, 9)).toBe(true);
-    expect(isUnstaffedHour(never, 22)).toBe(true);
+    const never = { staffedFromMin: 9 * 60, staffedToMin: 9 * 60 };
+    expect(isUnstaffedMinute(never, 9 * 60)).toBe(true);
+    expect(isUnstaffedMinute(never, 22 * 60)).toBe(true);
 
     // Counter open 9am to 6pm.
-    const daytime = { staffedFrom: 9, staffedTo: 18 };
-    expect(isUnstaffedHour(daytime, 8)).toBe(true);
-    expect(isUnstaffedHour(daytime, 9)).toBe(false);
-    expect(isUnstaffedHour(daytime, 17)).toBe(false);
-    expect(isUnstaffedHour(daytime, 18)).toBe(true);
+    const daytime = { staffedFromMin: 9 * 60, staffedToMin: 18 * 60 };
+    expect(isUnstaffedMinute(daytime, 8 * 60)).toBe(true);
+    expect(isUnstaffedMinute(daytime, 9 * 60)).toBe(false);
+    expect(isUnstaffedMinute(daytime, 17 * 60)).toBe(false);
+    expect(isUnstaffedMinute(daytime, 18 * 60)).toBe(true);
 
     // A counter that opens in the evening and closes after midnight.
-    const overnight = { staffedFrom: 22, staffedTo: 6 };
-    expect(isUnstaffedHour(overnight, 23)).toBe(false);
-    expect(isUnstaffedHour(overnight, 2)).toBe(false);
-    expect(isUnstaffedHour(overnight, 12)).toBe(true);
+    const overnight = { staffedFromMin: 22 * 60, staffedToMin: 6 * 60 };
+    expect(isUnstaffedMinute(overnight, 23 * 60)).toBe(false);
+    expect(isUnstaffedMinute(overnight, 2 * 60)).toBe(false);
+    expect(isUnstaffedMinute(overnight, 12 * 60)).toBe(true);
   });
 
   it("sends the customer to the counter during staffed hours", async () => {
@@ -327,18 +327,18 @@ describe("staffed hours", () => {
 
 describe("a booking across the staffed boundary", () => {
   it("is judged by its whole time, not its start, after midnight too", () => {
-    const day = { staffedFrom: 9, staffedTo: 18 };
+    const day = { staffedFromMin: 9 * 60, staffedToMin: 18 * 60 };
     expect(staffingDuring(day, 10 * 60, 12 * 60)).toBe("staffed");
     expect(staffingDuring(day, 17 * 60, 19 * 60)).toBe("partly");
     expect(staffingDuring(day, 17 * 60 + 30, 18 * 60)).toBe("staffed");
     expect(staffingDuring(day, 18 * 60, 20 * 60)).toBe("unstaffed");
     expect(staffingDuring(day, 8 * 60 + 30, 9 * 60 + 30)).toBe("partly");
     // A desk open until 2 AM (26), and a booking from 11:30 PM to 1:30 AM.
-    expect(staffingDuring({ staffedFrom: 8, staffedTo: 26 }, 23 * 60 + 30, 25 * 60 + 30)).toBe("staffed");
-    expect(staffingDuring({ staffedFrom: 8, staffedTo: 25 }, 23 * 60 + 30, 25 * 60 + 30)).toBe("partly");
+    expect(staffingDuring({ staffedFromMin: 8 * 60, staffedToMin: 26 * 60 }, 23 * 60 + 30, 25 * 60 + 30)).toBe("staffed");
+    expect(staffingDuring({ staffedFromMin: 8 * 60, staffedToMin: 25 * 60 }, 23 * 60 + 30, 25 * 60 + 30)).toBe("partly");
     // A desk staffed overnight, 10 PM to 6 AM.
-    expect(staffingDuring({ staffedFrom: 22, staffedTo: 6 }, 23 * 60, 25 * 60)).toBe("staffed");
-    expect(staffingDuring({ staffedFrom: 22, staffedTo: 6 }, 21 * 60, 23 * 60)).toBe("partly");
+    expect(staffingDuring({ staffedFromMin: 22 * 60, staffedToMin: 6 * 60 }, 23 * 60, 25 * 60)).toBe("staffed");
+    expect(staffingDuring({ staffedFromMin: 22 * 60, staffedToMin: 6 * 60 }, 21 * 60, 23 * 60)).toBe("partly");
     expect(doorFor({ ...day, partlyUnstaffed: "code" }, 17 * 60, 19 * 60)).toEqual({ by: "code", partly: true });
     expect(doorFor({ ...day, partlyUnstaffed: "counter" }, 17 * 60, 19 * 60)).toEqual({ by: "counter", partly: true });
     expect(doorFor(day, 10 * 60, 11 * 60)).toEqual({ by: "counter", partly: false });

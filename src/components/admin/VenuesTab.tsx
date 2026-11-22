@@ -6,8 +6,9 @@ import { formatHour } from "@/lib/time";
 import { MAX_EMERGENCY_INFO } from "@/lib/types";
 import type { VenueClosure } from "@/lib/types";
 import type { Admin } from "@/lib/admin-auth";
-import { HOUR_CHOICES, todayLocal } from "./shared";
+import { todayLocal } from "./shared";
 import { ClockField } from "@/components/ClockField";
+import { PartlyUnstaffedField, StaffedHoursEditor, staffedMode } from "./StaffedHoursEditor";
 import type { DayHours, WeekHours } from "@/lib/week-hours";
 import { MessagesPanel } from "./MessagesPanel";
 import { BlockedPhonesPanel } from "./BlockedPhonesPanel";
@@ -411,8 +412,8 @@ function VenueRow({
     openMin: venue.openMin,
     closeMin: venue.closeMin,
     weekHours: (venue.weekHours ?? null) as WeekHours | null,
-    staffedFrom: venue.staffedFrom,
-    staffedTo: venue.staffedTo,
+    staffedFromMin: venue.staffedFromMin,
+    staffedToMin: venue.staffedToMin,
     partlyUnstaffed: venue.partlyUnstaffed ?? "code",
     emergencyPhone: venue.emergencyPhone ?? "",
     emergencyInfo: venue.emergencyInfo ?? "",
@@ -427,16 +428,17 @@ function VenueRow({
     fields.openMin !== venue.openMin ||
     fields.closeMin !== venue.closeMin ||
     JSON.stringify(fields.weekHours) !== JSON.stringify(venue.weekHours ?? null) ||
-    fields.staffedFrom !== venue.staffedFrom ||
-    fields.staffedTo !== venue.staffedTo ||
+    fields.staffedFromMin !== venue.staffedFromMin ||
+    fields.staffedToMin !== venue.staffedToMin ||
     fields.partlyUnstaffed !== (venue.partlyUnstaffed ?? "code") ||
     fields.emergencyPhone !== (venue.emergencyPhone ?? "") ||
     fields.emergencyInfo !== (venue.emergencyInfo ?? "") ||
     fields.phoneWhatsapp !== (venue.phoneWhatsapp === true);
 
   // null on both ends is the default and means somebody is always here.
-  const alwaysStaffed = fields.staffedFrom === null || fields.staffedTo === null;
-  const neverStaffed = !alwaysStaffed && fields.staffedFrom === fields.staffedTo;
+  const mode = staffedMode(fields);
+  const alwaysStaffed = mode === "always";
+  const neverStaffed = mode === "never";
 
   const inputClass =
     "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
@@ -581,69 +583,21 @@ function VenueRow({
             </p>
             <p className="text-xs text-slate-500">{t("vn.counterIntro")}</p>
           </div>
-          <label className="flex flex-col text-xs font-medium text-slate-500">
-            {t("c.from")}
-            <select
-              value={fields.staffedFrom ?? ""}
-              onChange={(e) =>
-                setFields({
-                  ...fields,
-                  staffedFrom: e.target.value === "" ? null : Number(e.target.value),
-                  staffedTo: e.target.value === "" ? null : (fields.staffedTo ?? Math.min(Math.ceil(fields.closeMin / 60), 28)),
-                })
-              }
-              className={`mt-1 w-28 ${inputClass}`}
-            >
-              <option value="">{t("vn.always")}</option>
-              {HOUR_CHOICES.map((h) => (
-                <option key={h} value={h}>
-                  {formatHour(h, t.locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col text-xs font-medium text-slate-500">
-            {t("vn.toField")}
-            <select
-              value={fields.staffedTo ?? ""}
-              disabled={fields.staffedFrom === null}
-              onChange={(e) =>
-                setFields({
-                  ...fields,
-                  staffedTo: e.target.value === "" ? null : Number(e.target.value),
-                })
-              }
-              className={`mt-1 w-28 ${inputClass} disabled:bg-slate-50`}
-            >
-              <option value="">{t("vn.always")}</option>
-              {HOUR_CHOICES.map((h) => (
-                <option key={h} value={h}>
-                  {formatHour(h, t.locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="pb-1.5 text-xs font-medium text-slate-500">
-            {alwaysStaffed
-              ? t("vn.alwaysStaffed")
-              : neverStaffed
-                ? t("vn.neverStaffed")
-                : t("vn.unstaffedOutside", { from: formatHour(fields.staffedFrom!, t.locale), to: formatHour(fields.staffedTo!, t.locale) })}
-          </span>
+          <StaffedHoursEditor
+            value={{ staffedFromMin: fields.staffedFromMin, staffedToMin: fields.staffedToMin, partlyUnstaffed: fields.partlyUnstaffed }}
+            openMin={fields.openMin}
+            closeMin={fields.closeMin}
+            onChange={(next) => setFields({ ...fields, ...next })}
+            inputClass={inputClass}
+          />
         </div>
 
         {!alwaysStaffed && !neverStaffed && (
-          <label className="mt-3 flex flex-col text-xs font-medium text-slate-500">
-            {t("vn.partly")}
-            <select
-              value={fields.partlyUnstaffed}
-              onChange={(e) => setFields({ ...fields, partlyUnstaffed: e.target.value as "code" | "counter" })}
-              className={`mt-1 w-full max-w-md ${inputClass}`}
-            >
-              <option value="code">{t("vn.partlyCode")}</option>
-              <option value="counter">{t("vn.partlyCounter")}</option>
-            </select>
-          </label>
+          <PartlyUnstaffedField
+            value={fields.partlyUnstaffed}
+            onChange={(partlyUnstaffed) => setFields({ ...fields, partlyUnstaffed })}
+            inputClass={inputClass}
+          />
         )}
 
         {!alwaysStaffed && (

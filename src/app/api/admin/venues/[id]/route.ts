@@ -8,7 +8,7 @@ import { getVenue, setVenueAmenities, setVenuePin, updateVenue } from "@/lib/sto
 import { isAmenity } from "@/lib/facilities";
 import { formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
-import { LATEST_CLOSE_HOUR, MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
+import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
 import { logFromRequest } from "@/lib/activity";
 import { region } from "@/lib/region";
 
@@ -47,8 +47,8 @@ export async function PATCH(
     openMin?: number;
     closeMin?: number;
     weekHours?: unknown;
-    staffedFrom?: number | null;
-    staffedTo?: number | null;
+    staffedFromMin?: number | null;
+    staffedToMin?: number | null;
     partlyUnstaffed?: "code" | "counter";
     emergencyPhone?: string | null;
     emergencyInfo?: string | null;
@@ -83,20 +83,21 @@ export async function PATCH(
   // Weekdays with their own hours, or closed: checked in lib/week-hours.ts.
   if (input.weekHours !== undefined) changes.weekHours = input.weekHours;
 
-  // null on both ends means "always staffed", which is every venue by default.
-  for (const field of ["staffedFrom", "staffedTo"] as const) {
-    const value = input[field];
-    if (value === undefined) continue;
-    if (value === null) {
+  // Staffed times: minutes of the business day or HH:MM (staffedFrom and staffedTo in hours, the older form); null on both
+  // ends means "always staffed", which is every venue by default. Both ends together are checked in the store.
+  for (const [field, older] of [["staffedFromMin", "staffedFrom"], ["staffedToMin", "staffedTo"]] as const) {
+    if (input[field] === undefined && input[older] === undefined) continue;
+    if (input[field] === null || (input[field] === undefined && input[older] === null)) {
       changes[field] = null;
       continue;
     }
-    if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > LATEST_CLOSE_HOUR)
+    const value = readMinute(input, field, older);
+    if (!isMinute(value))
       return NextResponse.json(
-        { error: "A staffed hour must be a whole hour between midnight and the latest close." },
+        { error: "A staffed time must be a time of day between midnight and the latest close." },
         { status: 400 }
       );
-    changes[field] = value as number;
+    changes[field] = value;
   }
 
   // A booking staffed for only part of its time: the door code, or somebody stays on the desk.

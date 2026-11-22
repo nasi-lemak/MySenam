@@ -239,7 +239,7 @@ and are not counted below.
 | [Guardians recorded by name and number](#activities): notices by WhatsApp only | 6 | Families | The prepared `mysenam_guardian_notice` template submitted and approved, once the WhatsApp account exists |
 | [Country names for countries not sold in](#activities); [clock changes](#booking-and-availability-b) (handled, no such country) | 8 | — | When a country is added |
 | [Tournament corrections](#booking-and-availability-b) never rewrite a played match; [performance ties](#booking-and-availability-b) wait for the organiser; [official's links](#booking-and-availability-b) are bearer links; [divisions](#booking-and-availability-b) keep players apart by account; [box leagues](#booking-and-availability-b) always have a winner | 5 | Organisers | Kept: each reason is in its section |
-| [A proposal holds a day](#booking-and-availability-b); [a booking retried where it really collides](#booking-and-availability-b); [staffed hours whole](#booking-and-availability-b); [old tables gone](#booking-and-availability-b) | 5 | Hosts; venues | Kept |
+| [A proposal holds a day](#booking-and-availability-b); [a booking retried where it really collides](#booking-and-availability-b); [old tables gone](#booking-and-availability-b) | 5 | Hosts; venues | Kept |
 | [An operator's own activity](#activities) named in English unless given; [catalogue changes](#activities) take a minute; [`sport` column name](#activities); [integrity check](#activities) window | 5 | Operators | Kept |
 | [Sign-offs online rest on the account](#activities); [approval applications](#activities): retention periods provisional pending legal review, the off-site erasure ledger unverified against a real bucket | 5 / 7 / 3 | Climbing, archery and hire venues | A lawyer's review of the periods per activity and jurisdiction |
 | [No CSRF token; inline styles](#operations-and-security-s); [refunding to credit](#money-m) by its transaction; [disputes lost in part](#money-m) settled by hand; [negative credit after a chargeback](#accepted) | 5 | — | Kept |
@@ -539,12 +539,6 @@ there):
   conflict after ten tries is refused as busy (`BUSY`, 503 with
   `Retry-After`), never half done. Concurrency is measured on one machine,
   not under production load ([booking concurrency](../architecture/booking-concurrency.md)) (P3).
-- **Staffed hours are whole hours** (`staffed_from`/`staffed_to`): a desk that
-  shuts at 9:30 PM is entered as 9 PM or 10 PM. Whether a booking is staffed
-  is judged by its whole time, and one staffed for only part of it gets the
-  door code or the counter as the venue sets (resolved below); only the
-  half-hour granularity remains (P3, deliberate simplicity: a lock code is
-  set for the hour, and no venue has asked for finer).
 - **Where the clocks change, the hour of the change is not sold**: a
   booking touching it is refused, a manager's too, and its starts are not
   offered ([booking time model](../architecture/booking-time-model.md#time)).
@@ -1959,6 +1953,7 @@ was resolved. Kept so the register shows what changed, not only what is left.
 
 | Limitation | Resolved by | Evidence |
 | ---------- | ----------- | -------- |
+| Staffed hours were whole hours: a desk that shuts at 9:30 PM was entered as 9 PM or 10 PM | Staffed times are kept and edited to the minute (`staffed_from_min`/`staffed_to_min`, migration 0365, every venue's whole hours carried over times 60), and a booking is judged over every minute of its span: one with any minute outside them is partly unstaffed, one ending exactly when the desk shuts is staffed ([venue operations](../features/venue-operations.md#resources-nobody-is-standing-next-to)) | `tests/staffed-minutes.test.ts` (the judgement, the API, the door; the same answer as the hour-by-hour check for every whole-hour window), `tests/staffed-minutes-migration.test.ts`, `tests/components/staffed-hours-editor.test.tsx` |
 | A booking that started while the desk was staffed and ran on after it shut got no door code, judged by its start alone | Staffing is judged over the booking's whole time, after midnight too; a booking staffed for part of it gets the code, or the counter where the venue keeps somebody on the desk until such bookings end (`partly_unstaffed`, migration 0110); the booking's page says which beforehand ([venue operations](../features/venue-operations.md)) | `tests/access.test.ts` ("a booking across the staffed boundary") |
 | Cancelling a weekly series asked to confirm cancelling *all* upcoming sessions, then silently kept the weeks inside the cutoff | Each week's terms are previewed (free, late at the venue's share, or staying and why, with what is owed); the customer picks the weeks; late ones go only on terms accepted; a week whose terms changed refuses the lot (`SERIES_CHANGED`) ([booking](../features/booking.md#cancellation-and-no-shows)) | `tests/series-cancel.test.ts` |
 | Two cancellations of a paid booking at once were listed as untested | Already tested; the register was out of date | `tests/refund-recovery.test.ts` |

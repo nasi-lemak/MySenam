@@ -95,7 +95,7 @@ export async function readVenueProfile(venueId: number, opts: { today?: string }
   const row = (await db
     .prepare(
       `SELECT access, access_listed, time_zone, lat, lng, business_id, tax_registered, emergency_phone, emergency_info,
-              staffed_from, staffed_to, pay_to_hold, deposit_percent, book_ahead_days, discount_stacking,
+              staffed_from_min, staffed_to_min, pay_to_hold, deposit_percent, book_ahead_days, discount_stacking,
               limit_upcoming, limit_per_week, limit_per_day, last_minute_hours, alert_email, alert_phone
          FROM venues WHERE id = ?`
     )
@@ -109,8 +109,8 @@ export async function readVenueProfile(venueId: number, opts: { today?: string }
     tax_registered: number | null;
     emergency_phone: string | null;
     emergency_info: string | null;
-    staffed_from: number | null;
-    staffed_to: number | null;
+    staffed_from_min: number | null;
+    staffed_to_min: number | null;
     pay_to_hold: number | null;
     deposit_percent: number | null;
     book_ahead_days: number | null;
@@ -367,7 +367,7 @@ export async function readVenueProfile(venueId: number, opts: { today?: string }
     familyPlans: await count("SELECT COUNT(*)::int AS n FROM membership_plans WHERE venue_id = ? AND retired_at IS NULL AND COALESCE(family_limit, 0) > 0", venueId),
   };
   p.access = {
-    unstaffedHours: row.staffed_from !== null || row.staffed_to !== null,
+    unstaffedHours: row.staffed_from_min !== null || row.staffed_to_min !== null,
     unmannedResources: unmanned,
     emergencyDetails: !!(row.emergency_phone || row.emergency_info),
     supervisedActivities: p.activities.filter((a) => facts.get(a.key)?.supervised).length,

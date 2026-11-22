@@ -240,13 +240,9 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
     ms: "Pengesahan atau pensijilan.",
     zh: "资格确认或证书。",
   },
-  "A staffed hour must be a whole hour between midnight and the latest close.": {
-    ms: "Waktu ada kakitangan mestilah jam penuh antara tengah malam dan waktu tutup paling lewat.",
-    zh: "有人值守时间须为午夜至最晚打烊时间之间的整点。",
-  },
-  "A staffed hour must be between midnight and the latest close.": {
-    ms: "Waktu ada kakitangan mestilah antara tengah malam dan waktu tutup paling lewat.",
-    zh: "有人值守时间须在午夜至最晚打烊时间之间。",
+  "A staffed time must be a time of day between midnight and the latest close.": {
+    ms: "Waktu ada kakitangan mestilah masa dalam hari antara tengah malam dan waktu tutup paling lewat.",
+    zh: "有人值守时间须为午夜至最晚打烊时间之间的某个时刻。",
   },
   "A storefront shows at least one venue.": {
     ms: "Laman web jenama memaparkan sekurang-kurangnya satu pusat.",

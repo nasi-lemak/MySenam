@@ -509,7 +509,7 @@ or a single place in the code if the owner wants it otherwise:
 | Session passes | One entry per 60 minutes or part, for passes already sold (their rule) and new ones unless set; blank is one a booking |
 | Outages | Every minute of each business day, late hours included; migrated ones whole calendar days |
 | Opening hours | To the minute; a venue still opens for at least an hour |
-| Unstaffed hours | Still whole hours ([known limitations](../roadmap/known-limitations.md)) |
+| Unstaffed hours | To the minute, judged over every minute of the booking (migration 0365; [venue operations](../features/venue-operations.md#resources-nobody-is-standing-next-to)) |
 | A booking touching a change of the clocks | Refused, the skipped and the repeated hour alike, even for managers; not offered (rather than taking the first of a repeated hour, which would hold more time than the clock says) |
 
 ## How it is tested

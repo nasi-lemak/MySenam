@@ -33,12 +33,14 @@ export interface Venue {
   /** The venue's time zone (IANA), which its courts' times are in. */
   timeZone: string;
   /**
-   * When somebody is behind the counter. null for both means always staffed;
-   * equal values mean never staffed. Outside the window is an unstaffed hour,
-   * which is when self-entry applies.
+   * When somebody is behind the counter, in minutes of the business day (past
+   * 1440 is after midnight, up to 1680). null for both means always staffed;
+   * equal values mean never staffed; a start after the end is a window across
+   * midnight (22:00–06:00). Outside the window is unstaffed time, which is
+   * when self-entry applies (migration 0365; whole hours before).
    */
-  staffedFrom: number | null;
-  staffedTo: number | null;
+  staffedFromMin: number | null;
+  staffedToMin: number | null;
   /**
    * A booking that is staffed for only part of its time: `code` gives it the
    * door code like an unstaffed one; `counter` means somebody stays on the
@@ -67,38 +69,45 @@ export interface Venue {
   access?: "public" | "members" | "private";
 }
 
-/** True when nobody is behind the counter at this hour. */
-export function isUnstaffedHour(
-  venue: Pick<Venue, "staffedFrom" | "staffedTo">,
-  hour: number
-): boolean {
-  const { staffedFrom: from, staffedTo: to } = venue;
+type Staffed = Pick<Venue, "staffedFromMin" | "staffedToMin">;
+
+/**
+ * True when nobody is behind the counter at this minute of the business day.
+ * The minute is taken as written, past 1440 too (1500 is 1 AM), as staffed
+ * windows are: 08:00–25:00 is staffed at 1 AM; a window across midnight
+ * (22:00–06:00) is unstaffed from its end to its start.
+ */
+export function isUnstaffedMinute(venue: Staffed, minute: number): boolean {
+  const { staffedFromMin: from, staffedToMin: to } = venue;
   if (from === null || to === null) return false; // always staffed
   if (from === to) return true; // never staffed
-  return from < to
-    ? hour < from || hour >= to
-    : // A window that wraps past midnight, such as 22:00–06:00.
-      hour < from && hour >= to;
+  return from < to ? minute < from || minute >= to : minute < from && minute >= to;
+}
+
+/** Minutes of [a, b) inside [c, d). */
+function overlapOf(a: number, b: number, c: number, d: number): number {
+  return Math.max(0, Math.min(b, d) - Math.max(a, c));
 }
 
 /**
  * Whether the counter is staffed for a booking's whole time (minutes from the
  * start of its day, past 1440 for one that runs after midnight), for none of
- * it, or for part of it. Staffed hours are whole hours, so checking each hour
- * the booking touches is exact.
+ * it, or for part of it. Judged to the minute over the booking's whole span,
+ * half-open: a booking that has one minute in unstaffed time is unstaffed for
+ * that minute, and one ending exactly when the desk shuts is staffed
+ * throughout. The same as asking `isUnstaffedMinute` of every minute.
  */
-export function staffingDuring(
-  venue: Pick<Venue, "staffedFrom" | "staffedTo">,
-  startMin: number,
-  endMin: number
-): "staffed" | "unstaffed" | "partly" {
-  let staffed = false;
-  let unstaffed = false;
-  for (let hour = Math.floor(startMin / 60); hour * 60 < endMin; hour++) {
-    // Hours past midnight stay past 24 (25 is 1 AM), as staffed windows are written.
-    if (isUnstaffedHour(venue, hour)) unstaffed = true;
-    else staffed = true;
-  }
+export function staffingDuring(venue: Staffed, startMin: number, endMin: number): "staffed" | "unstaffed" | "partly" {
+  const { staffedFromMin: from, staffedToMin: to } = venue;
+  const length = Math.max(0, endMin - startMin);
+  let staffedMinutes: number;
+  if (from === null || to === null) staffedMinutes = length;
+  else if (from === to) staffedMinutes = 0;
+  else if (from < to) staffedMinutes = overlapOf(startMin, endMin, from, to);
+  // Across midnight: unstaffed only from its end to its start.
+  else staffedMinutes = length - overlapOf(startMin, endMin, to, from);
+  const staffed = staffedMinutes > 0;
+  const unstaffed = staffedMinutes < length;
   return staffed && unstaffed ? "partly" : unstaffed ? "unstaffed" : "staffed";
 }
 
@@ -107,7 +116,7 @@ export function staffingDuring(
  * (`partly` when the counter is open for some of it), or the counter.
  */
 export function doorFor(
-  venue: Pick<Venue, "staffedFrom" | "staffedTo" | "partlyUnstaffed">,
+  venue: Pick<Venue, "staffedFromMin" | "staffedToMin" | "partlyUnstaffed">,
   startMin: number,
   endMin: number
 ): { by: "code" | "counter"; partly: boolean } {

@@ -126,7 +126,7 @@ beforeAll(async () => {
   ok(await createClassSessions({ courtId: studio.court.id, name: "Morning yoga", instructor: "Ina", date: addDays(today, 3), start: 9 * 60, end: 10 * 60, capacity: 15, price: 20 }));
   ok(await savePaymentSettings(configured, { apiKey: "api-key-1234", collectionId: "col123", xSignatureKey: "S-key", sandbox: true, enabled: true }));
   await getDb()
-    .prepare("UPDATE venues SET alert_email = 'boss@guide.my', alert_phone = '0123334444', tax_registered = 1, tax_reg_no = 'W10-SECRET-123', emergency_phone = '0129990000', staffed_from = 540, staffed_to = 1080 WHERE id = ?")
+    .prepare("UPDATE venues SET alert_email = 'boss@guide.my', alert_phone = '0123334444', tax_registered = 1, tax_reg_no = 'W10-SECRET-123', emergency_phone = '0129990000', staffed_from_min = 540, staffed_to_min = 1080 WHERE id = ?")
     .run(configured);
   const desk = ok(await createAdmin({ name: "Dina Desk", email: "dina@guide.my", password: "desk-password-1", venueId: configured, role: "desk" }));
   const branch = ok(await createAdmin({ name: "Bala Branch", email: "bala@guide.my", password: "branch-password-1", venueId: configured }));
@@ -306,7 +306,7 @@ describe("the plan and readiness over real venues", () => {
   });
 
   it("recognises an existing venue's completed set-up as done, and offers it nothing that rewrites it", async () => {
-    await getDb().prepare("UPDATE venues SET staffed_from = NULL, staffed_to = NULL WHERE id = ?").run(trading);
+    await getDb().prepare("UPDATE venues SET staffed_from_min = NULL, staffed_to_min = NULL WHERE id = ?").run(trading);
     const view = await setupView(trading, "manager");
     expect(view.profile.history.bookings).toBe(1);
     const state = (id: string) => view.plan.items.find((i) => i.id === id)?.state.status;

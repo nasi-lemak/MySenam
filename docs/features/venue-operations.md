@@ -794,12 +794,30 @@ credential tied to one identity, cameras, a duress button, and equipment chosen
 for use with nobody watching. MySenam models the parts of that stack that are
 software.
 
-**Two dials, not one.** A **venue** says when somebody is behind the counter
-(`staffed_from`/`staffed_to`; both `NULL` means always, equal values mean
-never). A **resource** says whether it may be used outside that window
-(`unmanned`). The same gym floor is staffed at 10 AM and unstaffed at midnight,
-which is how these places really run, and a centre can leave its courts
-unattended overnight while the kayak counter keeps someone on it.
+**Two dials, not one.** A **venue** says when somebody is behind the counter,
+to the minute (`staffed_from_min`/`staffed_to_min`, minutes of the business
+day, migration 0365; *Venues → Somebody on the counter*: always, never, or from
+one time to another). A **resource** says whether it may be used outside that
+window (`unmanned`). The same gym floor is staffed at 10 AM and unstaffed at
+midnight, which is how these places really run, and a centre can leave its
+courts unattended overnight while the kayak counter keeps someone on it.
+
+**How a time is judged staffed.** Both ends empty is always staffed; equal ends
+is never. Otherwise a window such as 07:30–22:15 is staffed from its first
+minute up to, not including, its last: 07:29 and 22:15 are unstaffed, 07:30 and
+22:14 staffed. Minutes are those of the booking's business day, past midnight
+too (01:30 after a late evening is 1530), and an end past midnight is written
+that way: 08:00–01:30 is staffed until 1:30 AM. A window whose end is before its
+start, such as 22:00–06:00, runs across midnight and is unstaffed only from its
+end to its start. In the editor, an end at or before the start is the next
+morning while that is before 4 AM, and a window across midnight otherwise.
+**A booking is judged over every minute of its span**, half-open: staffed if
+every minute is, unstaffed if none is, and partly unstaffed if any minute is
+outside the staffed times, even one. A booking ending exactly when the desk
+shuts (21:15–22:15 above) is staffed throughout; one running a minute past it is
+partly unstaffed. Venues set in whole hours before migration 0365 were carried
+over times 60, which judges every booking exactly as the hour-by-hour check did
+(`tests/staffed-minutes.test.ts`, `tests/staffed-minutes-migration.test.ts`).
 
 Two combinations are refused outright, whatever a venue asks for:
 
@@ -823,7 +841,7 @@ Who gets the code, and when:
 | Condition | Why |
 | --------- | --- |
 | The resource is unmanned and has a code | Otherwise there is nothing to give, and the customer is told someone will let them in |
-| Some of the booking is **unstaffed**, judged by its whole time, past midnight too | During staffed hours the counter does this, and a code handed out then is a code in circulation for no reason. A booking staffed for only part of its time (it starts before the counter shuts and runs on after) gets the code, so nobody is shut in or out at the end, unless the venue says somebody stays on the desk until such bookings end (`partly_unstaffed`: `code`, the default, or `counter`) |
+| Some of the booking is **unstaffed**, judged over every minute of it, past midnight too ([above](#resources-nobody-is-standing-next-to)) | During staffed hours the counter does this, and a code handed out then is a code in circulation for no reason. A booking staffed for only part of its time (it starts before the counter shuts and runs on after) gets the code, so nobody is shut in or out at the end, unless the venue says somebody stays on the desk until such bookings end (`partly_unstaffed`: `code`, the default, or `counter`) |
 | Everybody taking part has been **inducted** at that venue, each on their own ([inductions](#inductions)) | Nobody is there to show a stranger where the emergency button is, so it has to have happened already, in person. An induction is not an activity [sign-off](activities.md#sign-offs), which clears somebody to book one activity at any hour |
 | Where the booked activity's rules ask for a [sign-off](activities.md#sign-offs) or certification, or the venue takes [approval applications](activities.md#registering-online-for-approval) for it, one is in force that day for everybody taking part: the customer's own (for the number booked), and each participant's own | Nobody is there to check. The rules are the activity booked, on a resource that offers several. Eligibility is never bypassed, whoever made the booking: one made past the rules by a manager, at the counter, through the venue's API key, as a coach's lesson, a session booked for an approval's in-person step, or one whose application is pending, refused, lapsed or revoked gets no code (`approval-needed`) ([ADR 0020](../architecture/decisions/0020-approval-to-booking-payment-and-authority.md); `tests/approval-workflow.test.ts`, "door codes never bypass eligibility") |
 | The booking is not **staff-supervised** | A manager can arrange staff-supervised attendance for somebody not signed off, where the venue's safety procedures allow (*Courts & rates → Staff-supervised attendance*, saying who supervises under which procedure; recorded in the activity log). Staff meet them and let them in (`supervised`); it is never a door code and signs nobody off for later |
