@@ -817,7 +817,9 @@ outside the staffed times, even one. A booking ending exactly when the desk
 shuts (21:15–22:15 above) is staffed throughout; one running a minute past it is
 partly unstaffed. Venues set in whole hours before migration 0365 were carried
 over times 60, which judges every booking exactly as the hour-by-hour check did
-(`tests/staffed-minutes.test.ts`, `tests/staffed-minutes-migration.test.ts`).
+(`tests/staffed-minutes.test.ts`, `tests/staffed-minutes-migration.test.ts`); the
+old whole-hour columns stay in the database, unread and unwritten, until a later
+release drops them ([roadmap](../roadmap/roadmap.md)).
 
 Two combinations are refused outright, whatever a venue asks for:
 

@@ -9,8 +9,9 @@ import { staffingDuring } from "../src/lib/types";
 /**
  * Migration 0365 (staffed times to the minute; docs/features/venue-operations.md, "Resources nobody is standing next
  * to") on venues with whole-hour staffed hours: each is carried over exactly, times 60 (always, never, a daytime window,
- * one past midnight, one across midnight), so every booking is judged as it was; the hour columns are gone; running it
- * again changes nothing; a half window or a time past 4 AM is refused from then on.
+ * one past midnight, one across midnight), so every booking is judged as it was; the hour columns stay, obsolete, for a
+ * release still serving while it migrates (dropped in a later release); running it again changes nothing and never
+ * brings stale hours back over minutes set since; a half window or a time past 4 AM is refused from then on.
  */
 
 const DIR = path.join(__dirname, "..", "db", "migrations");
@@ -71,12 +72,20 @@ describe("migration 0365 on venues with staffed hours in whole hours", () => {
     const columns = (await db.query<{ column_name: string }>(
       "SELECT column_name FROM information_schema.columns WHERE table_name = 'venues' AND column_name LIKE 'staffed%'"
     )).rows.map((r) => r.column_name).sort();
-    expect(columns).toEqual(["staffed_from_min", "staffed_to_min"]);
+    // The old hour columns are still there, as they were, for the release still serving.
+    expect(columns).toEqual(["staffed_from", "staffed_from_min", "staffed_to", "staffed_to_min"]);
+    const daytime = Number(Object.entries(hours).find(([, h]) => h[0] === 9)![0]);
+    expect((await db.query("SELECT staffed_from, staffed_to FROM venues WHERE id = $1", [daytime])).rows[0]).toEqual({ staffed_from: 9, staffed_to: 18 });
 
     // Running it again changes nothing.
     const before = JSON.stringify((await db.query("SELECT * FROM venues ORDER BY id")).rows);
     await run(db, [MIGRATION]);
     expect(JSON.stringify((await db.query("SELECT * FROM venues ORDER BY id")).rows)).toBe(before);
+
+    // Minutes set since (the hours left stale) are not overwritten by running it again.
+    await db.query("UPDATE venues SET staffed_from_min = 545, staffed_to_min = 1075 WHERE id = $1", [daytime]);
+    await run(db, [MIGRATION]);
+    expect((await db.query("SELECT staffed_from_min, staffed_to_min FROM venues WHERE id = $1", [daytime])).rows[0]).toEqual({ staffed_from_min: 545, staffed_to_min: 1075 });
 
     // From now on: both ends or neither, within the business day.
     const id = rows[0].id;
