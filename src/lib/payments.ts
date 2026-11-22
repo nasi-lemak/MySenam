@@ -1131,6 +1131,8 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
         );
       }
     }
+    // Made for a ladder challenge: confirmed now, so attached to it as its code would be, or its booker told why not (lib/ladders.ts).
+    await challengeBookingsConfirmed(holding.map((b) => b.id));
     // A booking made on approval: its application follows (lib/approvals.ts).
     await (await import("./approvals")).approvalPaymentSettled(row.id);
     return { payment: await toPayment(fresh), newlyPaid: [] };
@@ -1161,10 +1163,23 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
     bookings.filter((b) => !b.holdUntil),
     "online"
   );
+  // Made for a ladder challenge and held until paid: confirmed now, so attached to it as its code would be, or its booker told why not (lib/ladders.ts).
+  await challengeBookingsConfirmed(held.map((b) => b.id));
   // A booking made on approval: its application follows, and a payment that came after its hold
   // was let go becomes the booking again where it still can (lib/approvals.ts).
   await (await import("./approvals")).approvalPaymentSettled(row.id);
   return { payment: await reread(row.id), newlyPaid: bookings };
+}
+
+/**
+ * Bookings held for payment that are confirmed now: a ladder challenge kept on any of them is attached (lib/ladders.ts
+ * `settleChallengeBooking`). Never fails the payment: a failure is left to the scheduler's sweep, and the booking stands.
+ */
+async function challengeBookingsConfirmed(bookingIds: number[]): Promise<void> {
+  if (bookingIds.length === 0) return;
+  const { settleChallengeBooking } = await import("./ladders");
+  for (const id of bookingIds)
+    await settleChallengeBooking(id, { tell: true }).catch((err) => console.error("[mysenam] attaching a challenge's booking after its payment failed:", err));
 }
 
 /** Receipt an online payment for something other than court time, as it settles. */

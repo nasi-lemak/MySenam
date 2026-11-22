@@ -50,14 +50,23 @@ export function choiceOnly(query: Record<string, string | string[] | undefined>)
  * The venue's booking page for a ladder challenge (`bookingPage`, the page and its `?sport=`), opened on the day the two
  * agreed and, with a time agreed too, on that start for the match's length on any court, so the board shows that time
  * picked. Only a choice on the board: nothing is held or booked by following it, and the board checks the time as for
- * anybody (docs/features/tournaments.md#court-time-and-booking-for-a-challenge).
+ * anybody. With the challenge's `id`, `challenge=` carries it (its id alone, nothing secret) so the booking made there is
+ * attached to it once confirmed (lib/ladders.ts `settleChallengeBooking`;
+ * docs/features/tournaments.md#court-time-and-booking-for-a-challenge).
  */
-export function challengeBookingHref(bookingPage: string, c: { agreedOn: string | null; agreedMin: number | null }, minutes: number): string {
-  if (!c.agreedOn) return bookingPage;
+export function challengeBookingHref(bookingPage: string, c: { id?: number; agreedOn: string | null; agreedMin: number | null }, minutes: number): string {
   const at = bookingPage.indexOf("?");
   const path = at === -1 ? bookingPage : bookingPage.slice(0, at);
   const query = new URLSearchParams(at === -1 ? "" : bookingPage.slice(at + 1));
+  if (c.id !== undefined) query.set(CHALLENGE_PARAM, String(c.id));
+  if (!c.agreedOn) {
+    const text = query.toString();
+    return `${path}${text ? `?${text}` : ""}`;
+  }
   const sport = query.get("sport") ?? "";
   const timed = c.agreedMin !== null && Number.isInteger(minutes) && minutes > 0;
-  return `${path}${choiceSearch(at === -1 ? "" : bookingPage.slice(at), { sport, date: c.agreedOn, pick: timed ? { courtId: -1, start: c.agreedMin!, minutes } : null })}`;
+  return `${path}${choiceSearch(`?${query.toString()}`, { sport, date: c.agreedOn, pick: timed ? { courtId: -1, start: c.agreedMin!, minutes } : null })}`;
 }
+
+/** The query key that carries a ladder challenge's id from *Book a court* to the booking form. */
+export const CHALLENGE_PARAM = "challenge";

@@ -1065,8 +1065,11 @@ lists only matches still to play or settle (a settled match leaves it, so a cale
 links are on the install's own address, not a venue's own domain; it has no rate limit of its own, as the staff
 calendar's has none (the token is 192 random bits); and it has not been subscribed to from a real calendar app
 (Google Calendar, Outlook, a phone), which fetch it from their own servers and refresh it on their own schedule, so how
-soon a change shows there is theirs. A ladder challenge's *Book a court* fills in the agreed day, start and length only: the booking
-made does not attach itself to the challenge (its code is still added by hand; a roadmap row). The emails go through the
+soon a change shows there is theirs. A ladder challenge's *Book a court* fills in the agreed day, start and length, and the booking
+made from it attaches itself once confirmed ([a booking made from *Book a court*](../features/tournaments.md#a-booking-made-from-book-a-court)):
+a weekly or several-court booking carries the challenge on its first booking only, a booking made at the counter or
+without the link is still attached by its code, and a booking the venue moves after it was attached shows its new time
+with nothing re-checked (as for a code). The emails go through the
 outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is machine-assisted; tested on PGlite, with no
 browser scenario.
 

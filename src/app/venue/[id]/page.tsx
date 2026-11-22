@@ -52,7 +52,8 @@ import HireEnquiry from "@/components/HireEnquiry";
 import ApprovalOffers from "@/components/ApprovalOffers";
 import { currentLocale } from "@/lib/locale";
 import { peakRules } from "@/lib/peak";
-import { ANY_COURT_PARAM, choiceOnly } from "@/lib/booking-address";
+import { ANY_COURT_PARAM, CHALLENGE_PARAM, choiceOnly } from "@/lib/booking-address";
+import { challengeForBookingForm } from "@/lib/ladders";
 
 export const dynamic = "force-dynamic";
 
@@ -226,6 +227,10 @@ export default async function VenuePage({
 
   const rating = await venueRating(venue.id);
   const reviews = await venueReviews(venue.id);
+  // From a ladder challenge's *Book a court* (`challenge=`): the form says whom it is for, and the booking is attached to the challenge once
+  // confirmed, for a player in it only; anybody else's form carries nothing (lib/ladders.ts `challengeForBookingForm`).
+  const challengeId = Number(one(CHALLENGE_PARAM));
+  const challenge = viewer.userId !== null && Number.isInteger(challengeId) && challengeId > 0 ? await challengeForBookingForm(viewer.userId, challengeId, venue.id) : null;
 
   // What the venue is, for search engines, where it is listed at all.
   const jsonLd = (await venueIsListed(venue.id))
@@ -410,7 +415,7 @@ export default async function VenuePage({
       {/* Activities that need the venue's approval first: apply online. */}
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
-      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} />
+      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} />
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (

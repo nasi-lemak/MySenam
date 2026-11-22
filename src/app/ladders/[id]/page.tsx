@@ -421,8 +421,9 @@ function OpenChallenge({ t, x, p, c, post }: { t: T; x: LadderDetail; p: MyPlace
 }
 
 /**
- * The court for an accepted challenge. None is held: the players book through the venue's ordinary booking page, then add that booking's code
- * here so both see it; adding changes nothing about the booking.
+ * The court for an accepted challenge. None is held: the players book through the venue's ordinary booking page. *Book a court* carries the
+ * challenge (its id), so a booking made there is added here once it is confirmed (lib/ladders.ts `settleChallengeBooking`); one made another
+ * way is added by its code. Adding changes nothing about the booking.
  */
 function ChallengeCourt({ t, x, p, c, url, post, other }: { t: T; x: LadderDetail; p: MyPlace; c: MyPlace["open"][number]; url: string; post: (url: string, body: object) => Promise<boolean>; other: string }) {
   const [code, setCode] = useState("");

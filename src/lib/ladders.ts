@@ -1996,6 +1996,8 @@ export async function ladderHousekeeping(): Promise<{ confirmed: number; forfeit
   const db = getDb();
   // A booking cancelled by a path that did not say so: the attachment goes, the players are told (idempotent).
   await dropCancelledBookings();
+  // A booking made for a challenge and confirmed (or cancelled) by a path that did not settle it: attached as its code would be, once.
+  await settleChallengeBookings();
   // A hold nobody confirmed in time is let go, and both sides told once (ADR 0048); the claim path lets it go too whenever it is in the way.
   await tellExpiredHolds();
   // Court time a hold lost (a court taken out of service lets go of the blocks on it): the hold is marked lost, once, and both sides are told.
@@ -2188,6 +2190,8 @@ export async function detachBooking(userId: number, challengeId: number): Promis
  * be booked again. Called where a booking is cancelled (lib/store.ts) and by the scheduler for any path that did not; running it again changes nothing.
  */
 export async function ladderBookingCancelled(bookingId: number): Promise<void> {
+  // Made for a challenge and cancelled before it was confirmed: nothing is attached, ever.
+  await getDb().prepare("UPDATE ladder_booking_challenges SET settled_at = datetime('now'), outcome = 'cancelled' WHERE booking_id = ? AND settled_at IS NULL").run(bookingId);
   const dropped = (await getDb()
     .prepare("UPDATE ladder_challenge_bookings SET dropped_at = datetime('now'), dropped_reason = 'cancelled' WHERE booking_id = ? AND dropped_at IS NULL RETURNING challenge_id")
     .all(bookingId)) as { challenge_id: number }[];
@@ -2205,6 +2209,112 @@ async function dropCancelledBookings(): Promise<void> {
     .prepare("SELECT DISTINCT x.booking_id FROM ladder_challenge_bookings x JOIN bookings b ON b.id = x.booking_id WHERE x.dropped_at IS NULL AND b.status <> 'confirmed'")
     .all()) as { booking_id: number }[];
   for (const r of rows) await ladderBookingCancelled(r.booking_id);
+}
+
+// ------------------------------------------------------------ a challenge's booking that attaches itself
+
+/**
+ * *Book a court* on an accepted challenge carries its id to the venue's booking form (`?challenge=`, lib/booking-address.ts
+ * `challengeBookingHref`). What the form says, "For your ladder challenge against …", is for the viewer only when they are a player in
+ * it (or act for one), it is accepted, and the ladder is at this venue; null otherwise, and the form carries nothing. The opponent is
+ * named as the ladder shows them to anybody (a child's short name on a junior ladder). Nothing is held or checked for a booking here.
+ */
+export async function challengeForBookingForm(userId: number, challengeId: number, venueId: number): Promise<{ id: number; opponent: string; sport: Sport } | null> {
+  if (!Number.isInteger(challengeId) || challengeId <= 0) return null;
+  const found = await challengeFor(userId, challengeId);
+  if (!found || found.ch.status !== "accepted") return null;
+  const ladder = await ladderById(found.ch.ladder_id);
+  if (!ladder || ladder.venueId !== venueId) return null;
+  const other = found.myId === found.ch.challenger ? found.ch.challenged : found.ch.challenger;
+  return { id: found.ch.id, opponent: (await playersOf(ladder.id)).get(other)?.shown ?? "", sport: ladder.sport };
+}
+
+/** What became of the challenge a booking was made for: attached, waiting for the booking to be confirmed (paid), or refused and why. */
+export type ChallengeBookingOutcome = { state: "attached" } | { state: "pending" } | { state: "refused"; code: ErrorCode; error: string };
+
+/**
+ * A booking made from *Book a court* by an account that is a player in that challenge (or acts for one: a child's guardian, a team's
+ * captain), as `challengeFor` decides: the challenge is kept on the booking until it is confirmed (migration 0361). Anybody else's booking,
+ * or one for a challenge that does not exist, keeps nothing (false), and the booking is an ordinary one either way.
+ */
+export async function keepChallengeOnBooking(userId: number, challengeId: number, bookingId: number): Promise<boolean> {
+  if (!Number.isInteger(challengeId) || challengeId <= 0 || !(await challengeFor(userId, challengeId))) return false;
+  const done = await getDb()
+    .prepare("INSERT INTO ladder_booking_challenges (booking_id, challenge_id, user_id) VALUES (?, ?, ?) ON CONFLICT (booking_id) DO NOTHING")
+    .run(bookingId, challengeId, userId);
+  return done.changes === 1;
+}
+
+/**
+ * The booking a challenge was kept on is confirmed (free or to be paid later, at once; held for payment, once it is paid or its deposit is):
+ * the challenge is attached to it **through `attachBooking`, as its code would be**, with every one of its checks; nothing else is done, so
+ * no court is held and nothing about the booking changes (ADR 0051). Settled once: a booking still held for payment waits (`pending`), and
+ * one cancelled before it was confirmed keeps nothing (null). A refusal leaves an ordinary booking; where the booker is not in front of the
+ * answer (`tell`: a payment that landed later, the scheduler) they are told it was not attached and why, and that its code can still be added.
+ */
+export async function settleChallengeBooking(bookingId: number, opts: { tell: boolean }): Promise<ChallengeBookingOutcome | null> {
+  const db = getDb();
+  const claimed = (await db
+    .prepare(
+      `UPDATE ladder_booking_challenges SET settled_at = datetime('now')
+        WHERE booking_id = ? AND settled_at IS NULL
+          AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = ladder_booking_challenges.booking_id
+                       AND (b.status <> 'confirmed' OR b.hold_until IS NULL OR b.payment_status <> 'unpaid'))
+        RETURNING challenge_id, user_id`
+    )
+    .get(bookingId)) as { challenge_id: number; user_id: number } | undefined;
+  if (!claimed) {
+    const waiting = await db.prepare("SELECT 1 FROM ladder_booking_challenges WHERE booking_id = ? AND settled_at IS NULL").get(bookingId);
+    return waiting ? { state: "pending" } : null;
+  }
+  const outcome = async (text: string) => void (await db.prepare("UPDATE ladder_booking_challenges SET outcome = ? WHERE booking_id = ?").run(text, bookingId));
+  const b = (await db
+    .prepare("SELECT b.code, b.status, b.date, b.start_min, c.name AS court FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = ?")
+    .get(bookingId)) as { code: string; status: string; date: string; start_min: number; court: string } | undefined;
+  if (!b || b.status !== "confirmed") {
+    await outcome("cancelled");
+    return null;
+  }
+  let done: LadderResult<ChallengeBooking>;
+  try {
+    done = await attachBooking(claimed.user_id, claimed.challenge_id, b.code);
+  } catch (err) {
+    // Tried again by the scheduler; the booking stands meanwhile, untouched.
+    await db.prepare("UPDATE ladder_booking_challenges SET settled_at = NULL WHERE booking_id = ?").run(bookingId);
+    throw err;
+  }
+  if (done.ok) {
+    await outcome("attached");
+    return { state: "attached" };
+  }
+  const code: ErrorCode = done.code ?? "LD_NO_CHALLENGE";
+  await outcome(code);
+  if (opts.tell) {
+    const found = await challengeFor(claimed.user_id, claimed.challenge_id);
+    const ladder = found ? await ladderById(found.ch.ladder_id) : null;
+    if (found && ladder) {
+      const what = { l: ladder.name, code: b.code, court: b.court, date: b.date, time: fmtMin(b.start_min) };
+      await tellPlayer(
+        found.myId,
+        ladder,
+        (tr) => tr("ofc2.lb.mail.notAttached.s", { l: ladder.name }),
+        (tr) => tr("ofc2.lb.mail.notAttached.b", { ...what, why: errorText(tr, code, done.vars) })
+      );
+    }
+  }
+  return { state: "refused", code, error: done.error };
+}
+
+/** Each booking still carrying a challenge that has since been confirmed, or cancelled, by any path (a counter payment, an account): settled once. */
+async function settleChallengeBookings(): Promise<void> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT x.booking_id FROM ladder_booking_challenges x JOIN bookings b ON b.id = x.booking_id
+        WHERE x.settled_at IS NULL AND (b.status <> 'confirmed' OR b.hold_until IS NULL OR b.payment_status <> 'unpaid') ORDER BY x.booking_id LIMIT 200`
+    )
+    .all()) as { booking_id: number }[];
+  for (const r of rows)
+    await settleChallengeBooking(r.booking_id, { tell: true }).catch((err) => console.error("[mysenam] attaching a challenge's booking failed:", err));
 }
 
 // ------------------------------------------------------------ court time held for an accepted challenge
