@@ -972,6 +972,38 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 22 November 2026, commit `a0b7fed` (the home page's ways in; six roadmap items; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`a0b7fed66fa4a75256b2c7500f4391e3e385d7f7`, tree clean, source digest `b641d29fbdcfc5358739f688838c5e70c0bae0b1e2805ccc23fa34b2fc86cba4` (the same before
+and after the run). Started 11:22 UTC (19:22 Malaysian time), 6681 seconds; the disk was 82% used at the start. Report:
+`artifacts/verify/a0b7fed66fa4-1795346528993.json` (not committed). It verifies everything since `6a5507a`: the home page's *Not booking a court?*
+leading to classes and games ([the front page](../features/discovery.md#finding-a-court-from-the-front-page)); extending a paid booking at the desk on
+a receipt of its own ([more time on a booking](../features/venue-operations.md#more-time-on-a-booking)); a ladder challenge's booking that attaches
+itself once confirmed; a calendar feed of *Your matches*; a doubles partner with their own account in box leagues and adult ladders
+([tournaments](../features/tournaments.md)); a customer moving their own class place to another session
+([programmes](../features/programmes.md#moving-your-own-place-to-another-session)); and staffed hours to the minute
+([venue operations](../features/venue-operations.md)). Migrations `0360_paid_booking_extensions.sql` to `0365_staffed_minutes.sql` (tables and columns
+added; the old staffed-hour columns kept, unread, until a later release drops them; nothing rewritten). Two earlier runs failed and were fixed before
+this one: the run on `5bd03b4` (three PGlite files timed out in their set-up while six branches were being type-checked on the same machine; the
+same files passed on Postgres in that run and by themselves afterwards), and the run on `b8fa471` (an admin route not yet classified, and a test of two
+class moves at once that assumed both had read the session before either committed; it now holds both until both have read). **This is not CI** (no
+GitHub Actions job was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 194 of 194 passed |
+| Suite on PGlite | 7658 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7673 |
+| Suite on PostgreSQL 19 | 7674 passed, 0 failed, **0 skipped**, of 7674; the server committed 2756 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: the paid extension is taken at the counter, a challenge's booking paid online only against the fake gateway, emails to the outbox only, the calendar feed not fetched by a real calendar app |
+
 #### 22 November 2026, commit `6a5507a` (WhatsApp shares, quality-of-life rounds, make-ups; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
