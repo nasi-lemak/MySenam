@@ -19,7 +19,7 @@ import type { T } from "@/lib/i18n";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { DAY_PARTS, dayPartOf, type DayPart } from "@/lib/day-parts";
 import { Highlights } from "@/components/VenueFacilities";
-import { FILTER_ICONS, highlights, type AmenityFilter, type CourtFilter } from "@/lib/facilities";
+import { chipPhrase, FILTER_ICONS, highlights, type AmenityFilter, type CourtFilter } from "@/lib/facilities";
 import { photoAt, type Photo } from "@/lib/photos-shared";
 import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
@@ -97,7 +97,7 @@ export interface SearchStart {
 }
 
 /** The facilities anybody may ask for, whatever the activity; the court ones come from the activity. */
-const AMENITY_CHIPS = ["showers", "parking", "surau", "transit"] as const satisfies readonly AmenityFilter[];
+const AMENITY_CHIPS = ["showers", "parking", "surau", "transit", "equipment_rental"] as const satisfies readonly AmenityFilter[];
 type SearchChip = CourtFilter | (typeof AMENITY_CHIPS)[number];
 const isCourtChip = (f: SearchChip): f is CourtFilter => !(AMENITY_CHIPS as readonly string[]).includes(f);
 
@@ -417,7 +417,7 @@ export default function SearchClient({
                 onClick={() => setHas(on ? has.filter((x) => x !== f) : [...has, f])}
                 className={`rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
               >
-                {FILTER_ICONS[f]} {t(`fac.${f}`)}
+                {FILTER_ICONS[f]} {t(chipPhrase(f))}
               </button>
             );
           })}

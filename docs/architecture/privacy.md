@@ -193,6 +193,23 @@ with whoever holds it. Tested in `tests/erasure-money.test.ts`.
 It also waits while a hold keeps one of the account's applications for a legal,
 safety or dispute reason ([below](#holds)), and says so.
 
+### A split payer's name to the booker
+
+A friend paying a share of somebody's booking through the booker's split
+link types a name and a number (and, if they like, an email) for the venue's
+payment page; they are kept on the payment (`online_payments.payer_name`,
+`payer_phone`) as any payer's are. **The booker sees the name, and only the
+name**, beside the share it paid, on their own booking, fetched with the
+booking's code and number
+([who has paid](../features/payments-and-credit.md#splitting-the-cost-with-friends)).
+The friend's page says so before they pay. The number and email are never
+shown to the booker; the friends' page names nobody who paid; staff see
+payers as they see any online payment. Erasure and retention change the name
+to `(removed)` as above, and the booker then sees the share as paid, by
+nobody named. Decided by the team, 22 November 2026: the friend gives the
+name to pay the booker's own booking, at the booker's invitation, and the
+booker needs it to know whom to settle up with.
+
 ## Retention
 
 | What | Kept | Then |

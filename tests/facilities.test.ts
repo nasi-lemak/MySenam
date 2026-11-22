@@ -5,7 +5,9 @@ process.env.MYSENAM_DB = ":memory:";
 import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, createAdminSession, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import {
+  chipPhrase,
   cleanAmenities,
+  FILTER_CHIPS,
   highlights,
   readFacilityFilters,
   summariseCourts,
@@ -82,6 +84,24 @@ describe("searching by them", () => {
     expect(parking.venues.every((v) => v.amenities.includes("free_parking") || v.amenities.includes("paid_parking"))).toBe(true);
     const both = await listVenuePage({ amenities: ["parking", "surau", "showers"], pageSize: 100 });
     expect(both.venues.map((v) => v.name).sort()).toEqual(["Arena MySenam @ Petaling Jaya", "SmashPoint Sports Centre"]);
+  });
+
+  it("finds venues with equipment for hire, offered as a chip on the home page and search", async () => {
+    expect(FILTER_CHIPS).toContain("equipment_rental");
+    expect(chipPhrase("equipment_rental")).toBe("fac.equipmentHire");
+    expect(chipPhrase("showers")).toBe("fac.showers");
+    expect(readFacilityFilters("equipment_rental,showers")).toEqual({ amenities: ["equipment_rental", "showers"], courts: [] });
+    const all = await listVenuePage({ pageSize: 100 });
+    const [hires, plain] = all.venues;
+    await setVenueAmenities(hires.id, [...hires.amenities.filter((a) => a !== "equipment_rental"), "equipment_rental"]);
+    await setVenueAmenities(plain.id, plain.amenities.filter((a) => a !== "equipment_rental"));
+    const kit = await listVenuePage({ amenities: ["equipment_rental"], pageSize: 100 });
+    expect(kit.venues.every((v) => v.amenities.includes("equipment_rental"))).toBe(true);
+    expect(kit.venues.map((v) => v.id)).toContain(hires.id);
+    expect(kit.venues.map((v) => v.id)).not.toContain(plain.id);
+    expect(kit.total).toBeLessThan(all.total);
+    await setVenueAmenities(hires.id, hires.amenities);
+    await setVenueAmenities(plain.id, plain.amenities);
   });
 
   it("finds courts with the feature asked for, of the sport asked for", async () => {

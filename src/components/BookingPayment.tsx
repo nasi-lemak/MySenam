@@ -73,7 +73,7 @@ export function BookingPayment({
       <PayOnline codes={[b.code]} phone={phone} link={link} amount={due} held={!!b.holdUntil} depositPercent={depositPercent} />
       {/* Held: it is paid whole, now, or let go; splitting asks others to pay later. */}
       {!b.holdUntil && b.classId === null && phone && openGameId === null && (
-        <SplitCost code={b.code} phone={phone} total={due} venueName={venueName} date={b.date} />
+        <SplitCost code={b.code} phone={phone} total={due} venueName={venueName} date={b.date} sport={b.sport} />
       )}
       {!b.holdUntil && openGameId !== null && (
         <p className="mt-2 text-sm text-slate-600" data-testid="split-on-game">

@@ -8,11 +8,12 @@ import { NextRequest } from "next/server";
 import { documentFor } from "../src/lib/documents";
 import { getDb } from "../src/lib/db";
 import { savePaymentSettings, settleBill, startBookingPayment, startSplitPayment } from "../src/lib/payments";
-import { splitBooking, splitByToken } from "../src/lib/splits";
+import { bookerSplit, sharesOf, splitBooking, splitByToken } from "../src/lib/splits";
 import { adminCancelBooking, cancelBooking, createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
 import { setCancelPolicy } from "../src/lib/cancel-policy";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as splitRoute } from "../src/app/api/bookings/split/route";
+import { POST as sharesRoute } from "../src/app/api/bookings/split/shares/route";
 
 /**
  * Splitting a booking with friends: each pays a share to the venue online
@@ -158,5 +159,63 @@ describe("splitting", () => {
     expect(await documentFor(`credit:${receipt.id}`)).toMatchObject({ kind: "credit_note", total: 5, note: "receipt.why.lateCancelled" });
     await setCancelPolicy(venueId, {});
     await getDb().prepare("UPDATE venues SET cancel_cutoff_hours = 2 WHERE id = ?").run(venueId);
+  });
+});
+
+describe("who has paid, as the booker sees it", () => {
+  const ask = (body: unknown) =>
+    sharesRoute(new NextRequest("http://localhost/api/bookings/split/shares", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+
+  it("shows each share paid by the name the friend gave, or not yet paid, and never a payer's number or email", async () => {
+    fakeStripe();
+    const b = await booking(14);
+    expect(await (await ask({ code: b.code, phone: b.phone })).json()).toEqual({ split: null });
+    const made = await splitBooking(b.code, b.phone, 4);
+    if (!made.ok) throw new Error(made.error);
+    expect(await sharesOf(made.split)).toEqual([{ paid: false }, { paid: false }, { paid: false }]);
+    // One pays; one opens the payment page and leaves it: still not paid.
+    const one = await startSplitPayment(made.split.token, { name: "Aina Rahman", phone: "91000021", email: "aina@example.sg" });
+    const two = await startSplitPayment(made.split.token, { name: "Ben Lim", phone: "91000022" });
+    if (!one.ok || !two.ok) throw new Error("start");
+    await settleBill({ billId: billOf(one.url), paid: true, paidAt: null });
+    expect((await bookerSplit(b.code, b.phone))!.shares).toEqual([{ paid: true, name: "Aina Rahman" }, { paid: false }, { paid: false }]);
+    // Only with the booking's code and number; a wrong one is answered as a booking not split, confirming nothing.
+    expect(await (await ask({ code: b.code, phone: "99999999" })).json()).toEqual({ split: null });
+    expect(await (await ask({ code: "MS-NOSUCH", phone: b.phone })).json()).toEqual({ split: null });
+    expect(await bookerSplit(b.code, "99999999")).toBeNull();
+    const res = await ask({ code: b.code, phone: b.phone });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({ split: { parts: 4, paid: 1 }, shares: [{ paid: true, name: "Aina Rahman" }, { paid: false }, { paid: false }] });
+    expect(JSON.parse(text).url).toMatch(/\/split\/[\w-]+$/);
+    expect(text).not.toContain("91000021");
+    expect(text).not.toContain("aina@example.sg");
+    // The friends' page never names who paid.
+    expect(JSON.stringify(await splitByToken(made.split.token))).not.toContain("Aina");
+    // A name erased since reads as paid, by nobody named.
+    await getDb().prepare("UPDATE online_payments SET payer_name = '(removed)', payer_phone = NULL WHERE payer_name = 'Aina Rahman'").run();
+    expect((await bookerSplit(b.code, b.phone))!.shares[0]).toEqual({ paid: true, name: null });
+  });
+
+  it("are given back with the split when it is made", async () => {
+    const b = await booking(15);
+    const res = await splitRoute(
+      new NextRequest("http://localhost/api/bookings/split", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: b.code, phone: b.phone, parts: 3 }) })
+    );
+    expect(await res.json()).toMatchObject({ split: { parts: 3 }, shares: [{ paid: false }, { paid: false }] });
+  });
+});
+
+describe("how many ways", () => {
+  it("ten for a racket sport; as many as the game takes for a team sport (futsal 14), never more than the bound", async () => {
+    const futsal = await createCourt({ venueId, name: "Futsal 1", sport: "futsal", offPeakRate: 140, peakRate: 140 });
+    if (!futsal.ok) throw new Error("court");
+    const racket = await booking(16);
+    expect(await splitBooking(racket.code, racket.phone, 11)).toMatchObject({ ok: false, status: 400, error: "Split it 2 to 10 ways, yourself included." });
+    expect(await splitBooking(racket.code, racket.phone, 10)).toMatchObject({ ok: true, split: { parts: 10, share: 3 } });
+    const team = await booking(16, futsal.court.id);
+    expect(await splitBooking(team.code, team.phone, 15)).toMatchObject({ ok: false, status: 400, error: "Split it 2 to 14 ways, yourself included." });
+    expect(await splitBooking(team.code, team.phone, 31)).toMatchObject({ ok: false, status: 400, error: "Split it 2 to 30 ways, yourself included." });
+    expect(await splitBooking(team.code, team.phone, 14)).toMatchObject({ ok: true, split: { parts: 14, share: 10 } });
   });
 });

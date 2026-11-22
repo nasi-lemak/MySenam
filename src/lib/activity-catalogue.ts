@@ -132,6 +132,15 @@ export interface ActivityDefinition {
    * suggestion: entry is off on every resource until the venue turns it on.
    */
   entrySuited?: boolean;
+  /**
+   * How many play one game of it at most, the host (or the booker) included,
+   * where that is more than the platform's usual eleven: an open game may
+   * look for one fewer (lib/court-activities.ts `mostSpots`) and the cost may
+   * be split this many ways (`mostSplitParts`). Never above
+   * MOST_GAME_PLAYERS. Unset for racket sports and the rest, which keep the
+   * usual ten places and ten ways (docs/features/matchmaking.md#how-many-a-game-looks-for).
+   */
+  gamePlayers?: number;
   country: Partial<Record<string, CountryVariant>>;
 }
 
@@ -272,6 +281,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gamePlayers: 14,
     country: {},
   },
   {
@@ -287,6 +297,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: OUTDOOR,
     support: "full",
     supportNote: null,
+    gamePlayers: 22,
     country: {},
   },
   {
@@ -302,6 +313,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gamePlayers: 15,
     country: {},
   },
   {
@@ -317,6 +329,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gamePlayers: 14,
     country: {},
   },
   {
@@ -332,6 +345,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gamePlayers: 14,
     country: {},
   },
   {
@@ -347,6 +361,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gamePlayers: 14,
     country: {},
   },
   {
@@ -380,6 +395,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: OUTDOOR,
     support: "full",
     supportNote: null,
+    gamePlayers: 22,
     country: {},
   },
   // ------------------------------------------------------------ aquatic
@@ -411,6 +427,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: ["indoor", "outdoor"],
     support: "full",
     supportNote: null,
+    gamePlayers: 14,
     country: {},
   },
   // ------------------------------------------------------------ water (paddle and boats)

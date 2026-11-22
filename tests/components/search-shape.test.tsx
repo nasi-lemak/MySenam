@@ -134,3 +134,28 @@ describe("how many people", () => {
     expect(asked.at(-1)!.get("people")).toBeNull();
   });
 });
+
+describe("equipment for hire", () => {
+  it("is a filter chip like the other facilities, sent to the search and kept in the address", async () => {
+    walkIns = [];
+    counted = false;
+    render(<SearchClient sports={["badminton"]} start={{ sport: "badminton", date: DATE }} />);
+    await settle();
+    const chip = screen.getByRole("button", { name: /Equipment for hire/ });
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => fireEvent.click(chip));
+    await settle();
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    expect(asked.at(-1)!.get("has")).toBe("equipment_rental");
+    expect(new URLSearchParams(window.location.search).get("has")).toBe("equipment_rental");
+  });
+
+  it("starts on when the address asks for it", async () => {
+    walkIns = [];
+    counted = false;
+    render(<SearchClient sports={["badminton"]} start={{ sport: "badminton", date: DATE, has: ["equipment_rental"] }} />);
+    await settle();
+    expect(screen.getByRole("button", { name: /Equipment for hire/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(asked.at(-1)!.get("has")).toBe("equipment_rental");
+  });
+});

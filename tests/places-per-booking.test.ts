@@ -10,7 +10,8 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { createApiKey } from "../src/lib/api-keys";
 import { registerUser } from "../src/lib/auth";
-import { mostPerBookingAllowed, mostSpots, placesPerBooking } from "../src/lib/court-activities";
+import { gamePlayersOf, MOST_GAME_PLAYERS, mostPerBookingAllowed, mostSplitParts, mostSpots, placesPerBooking } from "../src/lib/court-activities";
+import { activity, allActivities, setActivities } from "../src/lib/activity-registry";
 import { openGame } from "../src/lib/games";
 import { createActivity } from "../src/lib/activities";
 import { createResources } from "../src/lib/resources";
@@ -161,5 +162,57 @@ describe("places per booking", () => {
     expect(await openGame(host.user.id, { bookingCode: made.booking.code, spots: 13, level: null, share: 0, autoAccept: true })).toMatchObject({ ok: true });
     // A court that takes one booking whole, whoever plays, still looks for up to ten.
     expect(mostSpots({ capacity: 1, perPlayer: false, maxPlayers: null })).toBe(10);
+  });
+});
+
+describe("how many a game looks for, by activity", () => {
+  const whole = { capacity: 1, perPlayer: false, maxPlayers: null };
+
+  it("ten for racket sports and the rest; as many as a team sport's game takes, less the host", () => {
+    for (const racket of ["badminton", "tennis", "pickleball", "padel", "squash", "table_tennis"]) {
+      expect(gamePlayersOf(racket)).toBeNull();
+      expect(mostSpots(whole, racket)).toBe(10);
+      expect(mostSplitParts(racket)).toBe(10);
+    }
+    expect(mostSpots(whole, "futsal")).toBe(13);
+    expect(mostSplitParts("futsal")).toBe(14);
+    expect(mostSpots(whole, "football")).toBe(21);
+    expect(mostSplitParts("football")).toBe(22);
+    expect(mostSpots(whole, "cricket")).toBe(21);
+    expect(mostSpots(whole, "basketball")).toBe(14);
+    expect(mostSpots(whole, "sepak_takraw")).toBe(10);
+    expect(mostSpots(whole, null)).toBe(10);
+    expect(mostSplitParts(undefined)).toBe(10);
+    // The venue's own most per booking still counts where it is more.
+    expect(mostSpots({ capacity: 1, perPlayer: true, maxPlayers: 40 }, "futsal")).toBe(39);
+  });
+
+  it("never more than the bound, whatever an activity says", () => {
+    const before = allActivities();
+    try {
+      setActivities(before.map((a) => (a.key === "football" ? { ...a, gamePlayers: 99 } : a)));
+      expect(activity("football").gamePlayers).toBe(99);
+      expect(gamePlayersOf("football")).toBe(MOST_GAME_PLAYERS);
+      expect(mostSpots(whole, "football")).toBe(MOST_GAME_PLAYERS - 1);
+      expect(mostSplitParts("football")).toBe(MOST_GAME_PLAYERS);
+    } finally {
+      setActivities(before);
+    }
+  });
+
+  it("lets a football game look for twenty-one, and no more", async () => {
+    const host = await registerUser({ name: "Farid Host", email: "farid@places.my", phone: "0177999002", password: "a long enough password" });
+    if (!host.ok) throw new Error(host.error);
+    const pitch = await createCourt({ venueId, name: "Field F", sport: "football", offPeakRate: 200, peakRate: 200 });
+    if (!pitch.ok) throw new Error("pitch");
+    const made = await createBooking({ courtId: pitch.court.id, ...at(15), name: "Farid Host", phone: "0177999002", userId: host.user.id });
+    if (!made.ok) throw new Error(made.error);
+    const mine = (await listUserBookings(host.user.id)).find((b) => b.code === made.booking.code)!;
+    expect(mine.mostSpots).toBe(21);
+    expect(await openGame(host.user.id, { bookingCode: made.booking.code, spots: 22, level: null, share: 0, autoAccept: true })).toMatchObject({
+      ok: false,
+      error: "Look for 1 to 21 players.",
+    });
+    expect(await openGame(host.user.id, { bookingCode: made.booking.code, spots: 21, level: null, share: 0, autoAccept: true })).toMatchObject({ ok: true });
   });
 });

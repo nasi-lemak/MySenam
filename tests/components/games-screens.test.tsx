@@ -120,6 +120,20 @@ describe("the /games page, signed out", () => {
     expect(calls.filter((c) => c.url.startsWith("/api/games?")).map((c) => c.url).at(-1)).toBe("/api/games?sport=pickleball&level=beginner");
   });
 
+  it("says what the level chosen means, in the words of the sport chosen (docs/features/matchmaking.md#what-each-level-means)", async () => {
+    render(<GamesPage />);
+    await settle();
+    expect(screen.queryByTestId("level-hint")).toBeNull();
+    expect(screen.getByRole("button", { name: "Beginner" }).getAttribute("title")).toBe("First time, or still learning the basics");
+    fireEvent.click(screen.getByRole("button", { name: "Beginner" }));
+    await settle();
+    expect(screen.getByTestId("level-hint").textContent).toBe("First time, or still learning the basics");
+    fireEvent.click(screen.getByRole("button", { name: /Pickleball/ }));
+    await settle();
+    expect(screen.getByTestId("level-hint").textContent).toBe("First time, or still learning to rally and keep score");
+    expect(screen.getByRole("button", { name: "Competitive" }).getAttribute("title")).toBe("Plays in leagues or tournaments");
+  });
+
   it("shows a private game shared by a link on top, the sign-in coming back to that link", async () => {
     window.history.replaceState(null, "", "/games?game=44&link=abc123");
     routes["/api/games/44"] = { body: { game: game({ id: 44, visibility: "private", venueName: "Hall Cheras" }) } };
@@ -263,6 +277,23 @@ describe("the /games page, signed in", () => {
       adultsOnly: true,
     });
     expect(screen.getByText("Your game is open. Players can find it now.")).toBeTruthy();
+  });
+
+  it("looks for as many as a team sport's game takes, and says what the level wanted means for it", async () => {
+    routes["/api/my/bookings"] = {
+      body: {
+        bookings: [
+          { code: "MS-PITCH", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 220, classId: null, courtName: "Pitch 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "football", mostSpots: 21 },
+        ],
+      },
+    };
+    render(<GamesPage />);
+    await settle();
+    expect((screen.getByLabelText("Players wanted") as HTMLInputElement).max).toBe("21");
+    fireEvent.change(screen.getByLabelText("Level"), { target: { value: "advanced" } });
+    await settle();
+    const hints = screen.getAllByTestId("level-hint").map((h) => h.textContent);
+    expect(hints).toContain("Plays regularly, with good fitness and teamwork");
   });
 });
 

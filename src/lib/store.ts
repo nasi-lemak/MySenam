@@ -5488,7 +5488,7 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     venueStrikeLimit: r.venue_strike_limit,
     venueLateGiveBack: r.venue_give_back === true,
     reviewUrl: mayReviewByDate(r, venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng })) ? reviewPath(r.code) : null,
-    mostSpots: mostSpots({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }),
+    mostSpots: mostSpots({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }, r.court_sport),
     venueContact: venueContact({ phone: r.venue_phone, phoneWhatsapp: r.venue_phone_whatsapp }),
     openGameId: r.open_game_id === null ? null : Number(r.open_game_id),
     classTitle: r.class_title ?? null,

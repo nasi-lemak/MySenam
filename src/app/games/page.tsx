@@ -23,6 +23,8 @@ import { HostMove, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
+import { LevelHint } from "@/components/LevelHint";
+import { levelHintPhrase } from "@/lib/level-hints";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -332,11 +334,12 @@ export default function GamesPage() {
             {t("games.anyLevel")}
           </button>
           {LEVELS.map((l) => (
-            <button key={l} onClick={() => setLevel(l)} className={chip(level === l)}>
+            <button key={l} onClick={() => setLevel(l)} className={chip(level === l)} title={t(levelHintPhrase(l, sport || null))}>
               {levelLabel(t, l)}
             </button>
           ))}
         </div>
+        <LevelHint level={level} sport={sport} />
         <div className="flex flex-wrap items-center gap-2">
           {WHO.map((w) => (
             <button key={w} onClick={() => setWho(w)} className={chip(who === w)}>
@@ -355,13 +358,14 @@ export default function GamesPage() {
             >
               <option value="">{t("games.notSet")}</option>
               {LEVELS.map((l) => (
-                <option key={l} value={l}>
+                <option key={l} value={l} title={t(levelHintPhrase(l, sport))}>
                   {levelLabel(t, l)}
                 </option>
               ))}
             </select>
           </label>
         )}
+        {signedIn && sport && <LevelHint level={levels[sport]} sport={sport} />}
       </div>
 
       {games === null ? null : games.length === 0 ? (
@@ -1199,17 +1203,20 @@ function OpenOne({
             {t("games.spots")}
             <input type="number" min={1} max={chosen?.mostSpots ?? 10} value={spots} onChange={(e) => setSpots(Number(e.target.value))} className={`w-20 ${input}`} />
           </label>
-          <label className="flex flex-col text-xs text-slate-500">
-            {t("games.levelWanted")}
-            <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input}>
-              <option value="">{t("games.allLevels")}</option>
-              {LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  {levelLabel(t, l)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex max-w-xs flex-col gap-1">
+            <label className="flex flex-col text-xs text-slate-500">
+              {t("games.levelWanted")}
+              <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input}>
+                <option value="">{t("games.allLevels")}</option>
+                {LEVELS.map((l) => (
+                  <option key={l} value={l} title={t(levelHintPhrase(l, chosen?.sport))}>
+                    {levelLabel(t, l)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <LevelHint level={level} sport={chosen?.sport} />
+          </div>
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.whoCanJoin")}
             <select value={whoCan} onChange={(e) => setWhoCan(e.target.value as Who)} className={input}>

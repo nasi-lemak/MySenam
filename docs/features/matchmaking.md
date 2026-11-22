@@ -25,9 +25,8 @@ and for moving a game, [ADR 0018](../architecture/decisions/0018-moving-open-gam
 ## Hosting and joining
 
 A player who has booked a court can open it to others at `/games` (*Games* in
-the menu): how many players they want (up to ten, or as many as the venue
-lets one booking on that court take, less the host: `mostSpots` in
-`src/lib/court-activities.ts`), at what level, casual or competitive,
+the menu): how many players they want ([how many](#how-many-a-game-looks-for)),
+at what level ([what each level means](#what-each-level-means)), casual or competitive,
 what each pays towards the court (split evenly unless they say otherwise),
 whether a full game keeps a waiting list, whether it is adults only, and
 whether it is public or private. Others find public games by sport, day,
@@ -88,6 +87,76 @@ and only that (`src/lib/games.ts`).
   booking owes it again (joining moves no money: the venue refunds), and points
   to the game's own card (`/games?game=ID`) for *Suggested players* or a link
   to share. Somebody leaving because their account is closed is not named.
+
+### How many a game looks for
+
+A game looks for up to ten players besides the host, or more where its
+activity's game takes more or the venue lets one booking on that court take
+more, less the host, who plays too: whichever is most (`mostSpots` in
+`src/lib/court-activities.ts`). The *Players wanted* box on `/games` stops at
+the booking's own number, and the server refuses more, on opening a game and
+on changing it. The team decided the activities' numbers (22 November 2026);
+each is the most who play one game, the host included, kept in the activity
+catalogue (`gamePlayers` in `src/lib/activity-catalogue.ts`):
+
+| Activity | Players in one game | A game looks for, at most | Why |
+| -------- | ------------------- | ------------------------- | --- |
+| Football | 22 | 21 | eleven a side |
+| Cricket | 22 | 21 | eleven a side |
+| Basketball | 15 | 14 | three teams of five taking turns, as pick-up games are played |
+| Futsal | 14 | 13 | five a side with substitutes |
+| Volleyball | 14 | 13 | six a side with substitutes |
+| Netball | 14 | 13 | seven a side |
+| Floorball | 14 | 13 | six a side with substitutes |
+| Water polo | 14 | 13 | seven a side |
+| Racket sports, sepak takraw and everything else | not set | 10 | as before |
+
+- **A bound on the data:** no activity's number counts above 30
+  (`MOST_GAME_PLAYERS`), whatever the catalogue or an operator's own activity
+  says. A venue that lets one booking take more (a pitch priced per player,
+  up to 50) is its own rule, as before.
+- An operator's own activity has no number, so its games look for ten,
+  unless its courts take more per booking.
+- The same number is how many ways a booking for the activity can be
+  [split](payments-and-credit.md#splitting-the-cost-with-friends).
+- **Suggestions are unchanged:** a game's size enters matching only as
+  singles (two players) or doubles (more) for earned ratings, and a bigger
+  game is doubles as before.
+
+Tested in `tests/places-per-booking.test.ts` (the numbers, the bound, a
+football game refused at 22 and opened at 21) and
+`tests/components/games-screens.test.tsx` (the box stops at the booking's
+number).
+
+### What each level means
+
+A game's level, the level a player says they play at, and the level filter
+on `/games` are one of four: beginner, intermediate, advanced, competitive.
+Wherever a player picks one (the filter, *Your level in …*, *Level* when
+opening a game, and changing it), one line under the choice says what the
+chosen level means, worded for the kind of sport, and each choice carries the
+same line as its tooltip (`src/lib/level-hints.ts`,
+`src/components/LevelHint.tsx`): racket sports by rallies and shots, team
+sports by passing and playing in a side, anything else in general words (the
+activity's category in the catalogue; general where no sport is chosen):
+
+| Level | Racket sports | Team sports | Anything else |
+| ----- | ------------- | ----------- | ------------- |
+| Beginner | First time, or still learning to rally and keep score | First time, or still learning to pass, control the ball and the rules | First time, or still learning the basics |
+| Intermediate | Rallies comfortably and knows the rules; plays now and then | Knows the game and plays casually now and then | Knows the basics and does it now and then |
+| Advanced | Plays often, placing shots and playing tactics | Plays regularly, with good fitness and teamwork | Does it often, and confidently |
+| Competitive | Plays in leagues or tournaments | Plays for a club side, in leagues or tournaments | Trains or competes seriously |
+
+**There is no separate "first time" level, by the team's decision (22
+November 2026): beginner says it includes first-timers.** A fifth level would
+change what is stored (a game's, a player's, a league's, a ladder's and a
+team league's level are each checked against the four in the database) and
+what matching compares: suggestions score a level by how many steps it is
+from the player's, so a first-timer one step below beginner would be matched
+differently from beginners today. The descriptions are words only; the
+stored levels and every rule comparing them are unchanged. Tested in
+`tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx` and
+`tests/components/games-screens.test.tsx`.
 
 ### Changing a game after it opens
 
@@ -639,6 +708,8 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |
+| How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
+| What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/page.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |
 
 Which parts are verified, and how, is in

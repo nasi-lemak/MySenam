@@ -4,17 +4,55 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { money } from "@/lib/region";
-import { MAX_SPLIT_PARTS } from "@/lib/types";
+import { mostSplitParts } from "@/lib/court-activities";
 import { knownContact } from "@/lib/known-contact";
+import type { ShareState } from "@/lib/splits";
+import type { Sport } from "@/lib/types";
 
-/** The booker's side: how many ways, and the link to send (lib/splits.ts). */
-export function SplitCost({ code, phone, total, venueName, date }: { code: string; phone: string; total: number; venueName: string; date: string }) {
+type Made = { url: string; share: number; paid: number; parts: number; shares: ShareState[] };
+
+function made(data: { url: string; split: { share: number; paid: number; parts: number }; shares?: ShareState[] }): Made {
+  return { url: data.url, share: data.split.share, paid: data.split.paid, parts: data.split.parts, shares: data.shares ?? [] };
+}
+
+/**
+ * The booker's side: how many ways (ten, or as many as the activity's game takes: `mostSplitParts`), the link to send,
+ * and, once split, who has paid each share by the name they gave, or not yet (lib/splits.ts `sharesOf`). Only the
+ * booker sees it: it is fetched with the booking's code and number.
+ */
+export function SplitCost({ code, phone, total, venueName, date, sport }: { code: string; phone: string; total: number; venueName: string; date: string; sport?: Sport }) {
   const t = useT();
+  const most = mostSplitParts(sport);
   const [parts, setParts] = useState(2);
-  const [link, setLink] = useState<{ url: string; share: number; paid: number; parts: number } | null>(null);
+  const [link, setLink] = useState<Made | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const share = Math.floor((total / parts) * 100) / 100;
+
+  // A split made before (on the confirmation, another visit): its link and who has paid.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/bookings/split/shares", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, phone }),
+        });
+        if (!res.ok) return;
+        const data = await readJson(res);
+        if (live && data?.split) {
+          setLink(made(data));
+          setParts(data.split.parts);
+        }
+      } catch {
+        // Nothing shown: the booker can still split it.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [code, phone]);
 
   async function make() {
     setBusy(true);
@@ -27,7 +65,7 @@ export function SplitCost({ code, phone, total, venueName, date }: { code: strin
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(data.error);
-      setLink({ url: data.url, share: data.split.share, paid: data.split.paid, parts: data.split.parts });
+      setLink(made(data));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -43,7 +81,7 @@ export function SplitCost({ code, phone, total, venueName, date }: { code: strin
         <label className="flex items-center gap-2">
           {t("split.ways")}
           <select value={parts} onChange={(e) => setParts(Number(e.target.value))} className="rounded-md border border-slate-300 px-2 py-1">
-            {Array.from({ length: MAX_SPLIT_PARTS - 1 }, (_, i) => i + 2).map((n) => (
+            {Array.from({ length: Math.max(most, parts) - 1 }, (_, i) => i + 2).map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
@@ -70,6 +108,19 @@ export function SplitCost({ code, phone, total, venueName, date }: { code: strin
             </a>
           </div>
           <p className="text-xs text-slate-500">{t("split.progress", { paid: link.paid, of: link.parts - 1 })}</p>
+          {link.shares.length > 0 && (
+            <ul className="space-y-0.5 text-xs" data-testid="split-shares" aria-label={t("split.sharesTitle")}>
+              {link.shares.map((s, i) => (
+                <li key={i} className={s.paid ? "text-emerald-800" : "text-slate-500"}>
+                  {s.paid
+                    ? s.name
+                      ? t("split.sharePaidBy", { n: i + 1, name: s.name })
+                      : t("split.sharePaid", { n: i + 1 })
+                    : t("split.shareOpen", { n: i + 1 })}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>
@@ -116,6 +167,7 @@ export function SplitPay({ token }: { token: string }) {
       <input aria-label={t("form.name")} placeholder={t("form.name")} required minLength={2} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} />
       <input aria-label={t("form.phone")} placeholder={t("form.phone")} required type="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={input} />
       <input aria-label={t("form.emailOptional")} placeholder={t("form.emailOptional")} type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
+      <p className="text-xs text-slate-500">{t("split.nameShown")}</p>
       {error && <p className="text-rose-700">{error}</p>}
       <button type="submit" disabled={busy} className="w-full rounded-md bg-brand-600 py-2 font-semibold text-white disabled:opacity-50">
         {busy ? t("split.paying") : t("split.pay")}

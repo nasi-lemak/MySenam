@@ -82,7 +82,7 @@ import {
 
 export const LEVELS = ["beginner", "intermediate", "advanced", "competitive"] as const;
 export type Level = (typeof LEVELS)[number];
-/** Players a game can look for, unless the court lets one booking take more (`mostSpots`). */
+/** Players a game can look for, unless its activity or the court lets one booking take more (`mostSpots`). */
 export const MAX_SPOTS = OPEN_GAME_SPOTS;
 /** Joining stops after this many no-shows in NO_SHOW_DAYS that count where the game is (lib/no-show-marks.ts). */
 export const MAX_NO_SHOWS = 3;
@@ -378,7 +378,7 @@ export async function openGame(
       `SELECT b.id, b.user_id, b.date, b.start_min, b.status, b.class_id, b.total_price::float AS total_price,
               b.hold_until, b.payment_status, v.time_zone, v.lat, v.lng, (${OPEN_TO_CUSTOMERS}) AS open,
               CASE WHEN ${NAMES_PARTICIPANTS("b")} THEN 1 END AS participant_id,
-              c.capacity, c.per_player, c.max_players
+              c.capacity, c.per_player, c.max_players, b.sport
          FROM bookings b JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
         WHERE UPPER(b.code) = UPPER(?)`
     )
@@ -387,7 +387,7 @@ export async function openGame(
         id: number; user_id: number | null; date: string; start_min: number; status: string; class_id: number | null;
         total_price: number; open: boolean; time_zone: string | null; lat: number | null; lng: number | null;
         hold_until: string | null; payment_status: string;
-        capacity: number; per_player: number; max_players: number | null; participant_id: number | null;
+        capacity: number; per_player: number; max_players: number | null; participant_id: number | null; sport: Sport;
       }
     | undefined;
   if (!booking || booking.user_id !== hostId) return { ok: false, error: "That is not one of your bookings.", status: 404 };
@@ -401,8 +401,8 @@ export async function openGame(
   // Held only until paid: players' shares could arrive after it was let go.
   if (booking.hold_until && booking.payment_status === "unpaid")
     return { ok: false, error: "Pay for the court first: this venue holds it only until it is paid." };
-  // Ten, or more where the venue lets one booking here take more.
-  const most = mostSpots({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players });
+  // Ten, or more where the activity's game takes more (futsal, football) or the venue lets one booking here take more.
+  const most = mostSpots({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport);
   if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most)
     return { ok: false, error: `Look for 1 to ${most} players.` };
   if (input.level !== null && !LEVELS.includes(input.level)) return { ok: false, error: "Unknown level." };
@@ -697,12 +697,12 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
   if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
   const court = (await db
     .prepare(
-      `SELECT c.capacity, c.per_player, c.max_players, b.total_price::float AS total_price FROM open_games g
+      `SELECT c.capacity, c.per_player, c.max_players, b.total_price::float AS total_price, b.sport FROM open_games g
          JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id WHERE g.id = ?`
     )
-    .get(game.id)) as { capacity: number; per_player: number; max_players: number | null; total_price: number };
+    .get(game.id)) as { capacity: number; per_player: number; max_players: number | null; total_price: number; sport: Sport };
   const spots = changes.spots ?? game.spots;
-  const most = mostSpots({ capacity: court.capacity, perPlayer: court.per_player === 1, maxPlayers: court.max_players });
+  const most = mostSpots({ capacity: court.capacity, perPlayer: court.per_player === 1, maxPlayers: court.max_players }, court.sport);
   if (!Number.isInteger(spots) || spots < 1 || spots > most) return { ok: false, error: `Look for 1 to ${most} players.` };
   const level = changes.level === undefined ? game.level : changes.level;
   if (level !== null && !LEVELS.includes(level)) return { ok: false, error: "Unknown level." };

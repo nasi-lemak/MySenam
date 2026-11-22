@@ -1,5 +1,5 @@
-import { activityKeys } from "./activity-registry";
-import { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, type Court, type Sport } from "./types";
+import { activity, activityKeys } from "./activity-registry";
+import { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MAX_SPLIT_PARTS, type Court, type Sport } from "./types";
 import { changeOn } from "./week-hours";
 
 /**
@@ -143,13 +143,34 @@ export function headedRows<R extends { court: Pick<Court, "heading"> }>(rows: R[
   );
 }
 
-/** Players an open game looks for, at most, unless the court lets one booking take more. */
+/** Players an open game looks for, at most, unless its activity or the court lets one booking take more. */
 export const OPEN_GAME_SPOTS = 10;
 
 /**
- * The most players an open game on a booking here can look for: ten, or as
- * many more as the venue lets one booking take, less the host, who plays too.
+ * The most players the catalogue may give any activity's game, the host
+ * included (`gamePlayers`): a bound on the data, so an activity's number
+ * never makes a game or a split bigger than this. A venue that lets one
+ * booking take more (`placesPerBooking`) is its own rule, bounded by MAX_PLAYERS.
  */
-export function mostSpots(court: Pick<Court, "capacity" | "perPlayer" | "maxPlayers">): number {
-  return Math.max(OPEN_GAME_SPOTS, placesPerBooking(court) - 1);
+export const MOST_GAME_PLAYERS = 30;
+
+/** How many play one game of this activity at most, the host included, as the catalogue gives it (never above MOST_GAME_PLAYERS); null where it says nothing. */
+export function gamePlayersOf(sport: Sport | null | undefined): number | null {
+  if (!sport) return null;
+  const players = activity(sport).gamePlayers;
+  return typeof players === "number" && Number.isInteger(players) && players > 1 ? Math.min(players, MOST_GAME_PLAYERS) : null;
+}
+
+/**
+ * The most players an open game on a booking here can look for: ten, or as
+ * many more as the activity's game takes (`gamePlayers`: futsal 14, football
+ * 22) or the venue lets one booking take, less the host, who plays too.
+ */
+export function mostSpots(court: Pick<Court, "capacity" | "perPlayer" | "maxPlayers">, sport?: Sport | null): number {
+  return Math.max(OPEN_GAME_SPOTS, (gamePlayersOf(sport) ?? 0) - 1, placesPerBooking(court) - 1);
+}
+
+/** The most ways a booking for this activity can be split, the booker included: ten, or as many as its game takes (`gamePlayers`). */
+export function mostSplitParts(sport?: Sport | null): number {
+  return Math.max(MAX_SPLIT_PARTS, gamePlayersOf(sport) ?? 0);
 }
