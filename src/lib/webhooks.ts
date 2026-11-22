@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import { hoursOf } from "./interval";
 import dns from "dns";
 import https from "https";
 import net from "net";
@@ -7,8 +6,10 @@ import { getDb } from "./db";
 import type { Admin } from "./admin-auth";
 import { OWNER_CURRENT, mayHoldCredentialAt, type Ownership } from "./credential-owners";
 import { tellVenueStaffEach } from "./owner-alerts";
+import { apiBookingsOf } from "./public-api";
 import { seal, unseal } from "./secrets";
 import { siteName } from "./site";
+import { findBookingsByIds } from "./store";
 import { addDays } from "./time";
 
 /**
@@ -19,9 +20,14 @@ import { addDays } from "./time";
  *   the booking as the API gives it. Found by a sweep that compares each
  *   booking with what was last sent (`webhook_seen`), so a change is caught
  *   however it was made: online, at the desk, by a payment arriving.
+ * - **The booking as the API gives it:** the same shape, made by the same function (lib/public-api.ts `apiBookingsOf`): the exact
+ *   moments (`startsAt`, `endsAt`), places, games, who takes part, whether it is only held for payment (`holdUntil`) or a test.
  * - **Signed:** `MySenam-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of
  *   "<t>.<body>">` with the endpoint's secret, shown once when it is added.
  *   A receiver checks it, and that `t` is recent, before trusting the body.
+ *   For a day after the secret is rotated a second `v1=` follows, made with
+ *   the old secret, so a receiver not yet changed over still finds one it can
+ *   check (`signatures`); a manager can stop the old one sooner.
  * - **Retried** with growing waits (1, 2, 4… minutes, at most six hours) up
  *   to eight times; an endpoint failing for a day is turned off and the
  *   venue's staff told. Each event has an `id` to recognise a repeat by.
@@ -79,6 +85,8 @@ export interface Endpoint {
   stoppedReason: string | null;
   /** A person's address whose owner no longer has the authority for it: nothing is sent to it. */
   ownerLost: boolean;
+  /** Rotated: messages also carry a signature with the old secret until then (UTC); null otherwise. */
+  oldSecretUntil: string | null;
   recent: { event: string; status: number | null; deliveredAt: string | null; attempts: number; error: string | null; at: string }[];
 }
 
@@ -188,20 +196,50 @@ export async function reassignEndpoint(id: number, venueId: number, to: "venue" 
   return { ok: true, detail: `Webhook ${e.url} handed from ${e.ownership === "venue" ? "the venue" : (e.owner_name ?? "its owner")} to ${who ?? "the venue"} by ${by.name}` };
 }
 
+/** How long a rotated signing secret still signs (a second signature), so a receiver can be changed over (decision of 22 November 2026). */
+export const SECRET_OVERLAP_HOURS = 24;
+
 /**
- * A new signing secret for an address, the old one dead at once (shown this once): the remedy for a secret somebody who should no longer
- * have it may have seen. The address is the venue's if it was, else belongs to whoever rotates it; where it had stopped because its owner
- * left it is on again.
+ * A new signing secret for an address (shown this once): the remedy for a secret somebody who should no longer have it may have seen, and
+ * the routine change of a receiver's secret. For SECRET_OVERLAP_HOURS each message also carries a signature made with the old secret, so a
+ * receiver still checking with it keeps accepting messages until it is changed over; `stopOldNow` (or `stopOldSecret` later) ends that at
+ * once. An address that had stopped because its owner left gets no overlap: the old secret was theirs. The address is the venue's if it
+ * was, else belongs to whoever rotates it; where it had stopped because its owner left it is on again.
  */
-export async function rotateEndpointSecret(id: number, venueId: number, by: Admin): Promise<EndpointChange> {
+export async function rotateEndpointSecret(id: number, venueId: number, by: Admin, opts: { stopOldNow?: boolean } = {}): Promise<EndpointChange> {
   const db = getDb();
-  const e = (await db.prepare("SELECT url, ownership FROM webhook_endpoints WHERE id = ? AND venue_id = ?").get(id, venueId)) as { url: string; ownership: Ownership } | undefined;
+  const e = (await db
+    .prepare(`SELECT e.url, e.ownership, e.stopped_reason, (e.ownership = 'person' AND NOT ${OWNER_CURRENT("e")}) AS owner_lost FROM webhook_endpoints e WHERE e.id = ? AND e.venue_id = ?`)
+    .get(id, venueId)) as { url: string; ownership: Ownership; stopped_reason: string | null; owner_lost: boolean } | undefined;
   if (!e) return { ok: false, error: "Address not found.", status: 404 };
+  const overlap = !opts.stopOldNow && e.owner_lost !== true && e.stopped_reason === null;
   const secret = `whsec_${crypto.randomBytes(24).toString("base64url")}`;
-  await db
-    .prepare("UPDATE webhook_endpoints SET secret = ?, owner_admin_id = ?, active = 1, failing_since = NULL, stopped_reason = NULL WHERE id = ? AND venue_id = ?")
-    .run(seal(secret), e.ownership === "person" ? by.id : null, id, venueId);
-  return { ok: true, secret, detail: `Webhook ${e.url} rotated by ${by.name}: a new signing secret was made, the old one stopped` };
+  const row = (await db
+    .prepare(
+      `UPDATE webhook_endpoints e SET secret = ?, owner_admin_id = ?, active = 1, failing_since = NULL, stopped_reason = NULL,
+              old_secret = CASE WHEN ? THEN e.secret END, old_secret_until = CASE WHEN ? THEN datetime('now', '+${SECRET_OVERLAP_HOURS} hours') END
+        WHERE e.id = ? AND e.venue_id = ? RETURNING e.old_secret_until`
+    )
+    .get(seal(secret), e.ownership === "person" ? by.id : null, overlap, overlap, id, venueId)) as { old_secret_until: string | null } | undefined;
+  if (!row) return { ok: false, error: "Address not found.", status: 404 };
+  return {
+    ok: true,
+    secret,
+    detail: row.old_secret_until
+      ? `Webhook ${e.url} rotated by ${by.name}: a new signing secret was made; messages also carry a signature with the old one until ${row.old_secret_until} UTC`
+      : `Webhook ${e.url} rotated by ${by.name}: a new signing secret was made, the old one stopped at once`,
+  };
+}
+
+/** "Stop the old one now": messages stop carrying a signature with the secret a rotation replaced. Nothing to stop is `null`. */
+export async function stopOldSecret(id: number, venueId: number, by: Admin): Promise<{ detail: string } | null> {
+  const row = (await getDb()
+    .prepare(
+      `UPDATE webhook_endpoints SET old_secret = NULL, old_secret_until = NULL
+        WHERE id = ? AND venue_id = ? AND old_secret IS NOT NULL AND old_secret_until > datetime('now') RETURNING url`
+    )
+    .get(id, venueId)) as { url: string } | undefined;
+  return row ? { detail: `Webhook ${row.url}: the signing secret it replaced was stopped now by ${by.name}` } : null;
 }
 
 export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
@@ -209,7 +247,8 @@ export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
   const rows = (await db
     .prepare(
       `SELECT e.id, e.url, e.active, e.created_at, e.failing_since, e.ownership, e.owner_admin_id, e.stopped_reason, o.name AS owner_name, m.name AS made_by,
-              (e.ownership = 'person' AND NOT ${OWNER_CURRENT("e")}) AS owner_lost
+              (e.ownership = 'person' AND NOT ${OWNER_CURRENT("e")}) AS owner_lost,
+              CASE WHEN e.old_secret IS NOT NULL AND e.old_secret_until > datetime('now') THEN e.old_secret_until END AS old_until
          FROM webhook_endpoints e LEFT JOIN admins o ON o.id = e.owner_admin_id LEFT JOIN admins m ON m.id = e.admin_id
         WHERE e.venue_id = ? ORDER BY e.id`
     )
@@ -225,6 +264,7 @@ export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
     owner_name: string | null;
     made_by: string | null;
     owner_lost: boolean;
+    old_until: string | null;
   }[];
   const out: Endpoint[] = [];
   for (const r of rows) {
@@ -276,6 +316,7 @@ export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
       madeBy: r.made_by,
       stoppedReason: r.stopped_reason,
       ownerLost: r.owner_lost === true,
+      oldSecretUntil: r.old_until,
       recent: recent.map((d) => ({ event: d.event, status: d.last_status, deliveredAt: d.delivered_at, attempts: d.attempts, error: d.last_error, at: d.created_at })),
     });
   }
@@ -342,54 +383,18 @@ export async function pingEndpoint(id: number, venueId: number): Promise<boolean
 
 interface SeenRow {
   id: number;
-  venue_id: number;
-  code: string;
   status: string;
   payment_status: string;
   date: string;
   start_min: number;
   end_min: number;
   court_id: number;
-  court_name: string;
-  sport: string;
-  name: string;
-  phone: string;
-  email: string | null;
-  total_price: number | string;
-  shares_paid: number | string;
-  deposit_paid: number | string;
-  coach_id: number | null;
-  no_show: number;
   created_at: string;
   seen: string | null;
 }
 
 const stateOf = (r: SeenRow) =>
   JSON.stringify({ s: r.status, p: r.payment_status, d: r.date, m: [r.start_min, r.end_min], c: r.court_id });
-
-const bookingOf = (r: SeenRow) => ({
-  code: r.code,
-  status: r.status,
-  paymentStatus: r.payment_status,
-  date: r.date,
-  // Minutes of the business day, and the same in hours for older receivers.
-  startMin: r.start_min,
-  endMin: r.end_min,
-  startHour: hoursOf(r.start_min),
-  endHour: hoursOf(r.end_min),
-  courtId: r.court_id,
-  courtName: r.court_name,
-  sport: r.sport,
-  name: r.name,
-  phone: r.phone,
-  email: r.email,
-  totalPrice: Number(r.total_price),
-  paidByOthers: Math.round((Number(r.shares_paid) - Number(r.deposit_paid)) * 100) / 100,
-  depositPaid: Number(r.deposit_paid),
-  coachId: r.coach_id,
-  noShow: r.no_show === 1,
-  createdAt: r.created_at,
-});
 
 /**
  * Compare each booking at venues with webhooks, from yesterday to four months
@@ -407,12 +412,12 @@ export async function sweepWebhookEvents(now = new Date()): Promise<number> {
   for (const { venue_id } of venues) {
     const rows = (await db
       .prepare(
-        `SELECT b.id, c.venue_id, b.code, b.status, b.payment_status, b.date, b.start_min, b.end_min, b.court_id, c.name AS court_name,
-                b.sport, b.name, b.phone, b.email, b.total_price, b.shares_paid, b.deposit_paid, b.coach_id, b.no_show, b.created_at, w.state AS seen
+        `SELECT b.id, b.status, b.payment_status, b.date, b.start_min, b.end_min, b.court_id, b.created_at, w.state AS seen
            FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN webhook_seen w ON w.booking_id = b.id
           WHERE c.venue_id = ? AND b.demo = 0 AND b.date BETWEEN ? AND ?`
       )
       .all(venue_id, addDays(today, -1), addDays(today, 120))) as SeenRow[];
+    const changed: { r: SeenRow; state: string; event: WebhookEvent | null }[] = [];
     for (const r of rows) {
       const state = stateOf(r);
       if (r.seen === state) continue;
@@ -425,7 +430,16 @@ export async function sweepWebhookEvents(now = new Date()): Promise<number> {
         else if (was.p !== r.payment_status && r.payment_status === "paid") event = "booking.paid";
         else if (was.d !== r.date || was.m?.[0] !== r.start_min || was.m?.[1] !== r.end_min || was.c !== r.court_id) event = "booking.changed";
       }
-      if (event) queued += await queue(venue_id, event, { booking: bookingOf(r) });
+      changed.push({ r, state, event });
+    }
+    // The bookings to tell of, as the API gives them, read together: one set of queries for the venue's whole sweep.
+    const sending = changed.filter((c) => c.event !== null).map((c) => c.r.id);
+    const found = await findBookingsByIds(sending);
+    const byCode = new Map((await apiBookingsOf(venue_id, found)).map((b) => [b.code, b]));
+    const byId = new Map(found.map((b) => [b.id, byCode.get(b.code)]));
+    for (const { r, state, event } of changed) {
+      const booking = event ? byId.get(r.id) : undefined;
+      if (event && booking) queued += await queue(venue_id, event, { booking });
       await db
         .prepare("INSERT INTO webhook_seen (booking_id, state) VALUES (?, ?) ON CONFLICT (booking_id) DO UPDATE SET state = excluded.state")
         .run(r.id, state);
@@ -435,7 +449,15 @@ export async function sweepWebhookEvents(now = new Date()): Promise<number> {
 }
 
 export function signature(secret: string, body: string, at: number): string {
-  return `t=${at},v1=${crypto.createHmac("sha256", secret).update(`${at}.${body}`).digest("hex")}`;
+  return signatures([secret], body, at);
+}
+
+/**
+ * The signature header with one `v1=` per secret, the current one first: `t=<at>,v1=<new>,v1=<old>` while a rotated secret is still in
+ * its overlap, as Stripe signs during a secret's roll. A receiver accepts the message when any `v1` matches its own secret.
+ */
+export function signatures(secrets: string[], body: string, at: number): string {
+  return [`t=${at}`, ...secrets.map((secret) => `v1=${crypto.createHmac("sha256", secret).update(`${at}.${body}`).digest("hex")}`)].join(",");
 }
 
 const NOT_PUBLIC = "The address does not lead to the public internet.";
@@ -496,12 +518,13 @@ export async function deliverWebhooks(now = new Date()): Promise<{ sent: number;
   const stamp = now.toISOString().replace("T", " ").slice(0, 19);
   const due = (await db
     .prepare(
-      `SELECT d.id, d.payload, d.attempts, e.id AS endpoint_id, e.venue_id, e.url, e.secret, e.failing_since
+      `SELECT d.id, d.payload, d.attempts, e.id AS endpoint_id, e.venue_id, e.url, e.secret, e.failing_since,
+              CASE WHEN e.old_secret_until > ? THEN e.old_secret END AS old_secret
          FROM webhook_deliveries d JOIN webhook_endpoints e ON e.id = d.endpoint_id
         WHERE d.delivered_at IS NULL AND d.attempts < ? AND d.next_at <= ? AND e.active = 1 AND ${OWNER_CURRENT("e")}
         ORDER BY d.id LIMIT 100`
     )
-    .all(MAX_ATTEMPTS, stamp)) as {
+    .all(stamp, MAX_ATTEMPTS, stamp)) as {
     id: number;
     payload: string;
     attempts: number;
@@ -510,6 +533,7 @@ export async function deliverWebhooks(now = new Date()): Promise<{ sent: number;
     url: string;
     secret: string;
     failing_since: string | null;
+    old_secret: string | null;
   }[];
   let sent = 0;
   let failed = 0;
@@ -525,12 +549,14 @@ export async function deliverWebhooks(now = new Date()): Promise<{ sent: number;
     let status: number | null = null;
     let error: string | null = null;
     const secret = unseal(d.secret);
+    // During a rotation's overlap, a second signature with the old secret (one that cannot be read is left out, never fatal).
+    const old = d.old_secret ? unseal(d.old_secret) : null;
     try {
       if (!secret) throw new Error("The signing secret cannot be read on this install. Add the address again.");
       const at = Math.floor(now.getTime() / 1000);
       status = await transport.post(
         new URL(d.url),
-        { "Content-Type": "application/json", "User-Agent": `${siteName()}-Webhooks/1`, "MySenam-Signature": signature(secret, d.payload, at) },
+        { "Content-Type": "application/json", "User-Agent": `${siteName()}-Webhooks/1`, "MySenam-Signature": signatures(old ? [secret, old] : [secret], d.payload, at) },
         d.payload
       );
       if (status < 200 || status >= 300) error = `Answered ${status}`;

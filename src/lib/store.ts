@@ -3103,6 +3103,16 @@ export async function findBookingByCode(code: string): Promise<Booking | null> {
   return row ? toBooking(row) : null;
 }
 
+/** Bookings by id in one query, in the order asked (an id not found is left out): for lists read many at once (the public API, webhooks). */
+export async function findBookingsByIds(ids: number[]): Promise<Booking[]> {
+  if (ids.length === 0) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT b.*, ci.checked_in_at, ci.checked_out_at FROM bookings b LEFT JOIN check_ins ci ON ci.booking_id = b.id WHERE b.id IN (${ids.map(() => "?").join(",")})`)
+    .all(...ids)) as BookingRow[];
+  const byId = new Map(rows.map((r) => [r.id, toBooking(r)]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
 export async function findBooking(code: string, phone: string): Promise<Booking | null> {
   const db = getDb();
   const row = await db

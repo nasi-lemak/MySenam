@@ -28,9 +28,11 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const [notice, setNotice] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
   const [ai, setAi] = useState<AiPersonalData>({ on: false, changedAt: null, changedBy: null });
-  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: false });
+  // The venue's own by default, so a device's key or a receiver's address keeps working when whoever set it up leaves (the team's
+  // decision of 22 November 2026); the manager can untick it.
+  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true });
   const [url, setUrl] = useState("");
-  const [hookVenueOwned, setHookVenueOwned] = useState(false);
+  const [hookVenueOwned, setHookVenueOwned] = useState(true);
   const [me, setMe] = useState(0);
   const [shown, setShown] = useState<{ label: string; value: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +155,20 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                     : t("int.notUsedYet")}
               </span>
               <span className={`block text-xs ${k.ownerLost || k.revokedReason ? "text-amber-700" : "text-slate-500"}`}>{whose(k, k.revokedReason)}</span>
+              {!k.revokedAt && k.oldKeyUntil && (
+                <span className="block text-xs text-amber-700">
+                  {t("sec.oldKeyUntil", { prefix: k.oldPrefix ?? "", date: clock.when(k.oldKeyUntil, venueId) })}{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-rose-700 underline"
+                    onClick={() => {
+                      if (window.confirm(t("sec.stopOldKeyConfirm", { name: k.name }))) void act({ action: "stopOld", kind: "key", id: k.id });
+                    }}
+                  >
+                    {t("sec.stopOldNow")}
+                  </button>
+                </span>
+              )}
             </span>
             {!k.revokedAt && (
               <span className="flex gap-3">
@@ -211,7 +227,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
             const d = await act({ action: "key", name: keyForm.name, scope: keyForm.scope, ownership: keyForm.venueOwned ? "venue" : "person" });
             if (d) {
               setShown({ label: t("int.apiKeyLabel", { name: d.record.name }), value: d.key });
-              setKeyForm({ name: "", scope: "read", venueOwned: false });
+              setKeyForm({ name: "", scope: "read", venueOwned: true });
             }
           }}
         >
@@ -244,6 +260,20 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   {e.active ? (e.failingSince ? t("int.failingSince", { date: clock.when(e.failingSince, venueId) }) : t("int.on")) : t("int.turnedOff")}
                 </span>
                 <span className={`block text-xs ${e.ownerLost || e.stoppedReason ? "text-amber-700" : "text-slate-500"}`}>{whose(e, e.stoppedReason)}</span>
+                {e.oldSecretUntil && (
+                  <span className="block text-xs text-amber-700">
+                    {t("sec.oldSecretUntil", { date: clock.when(e.oldSecretUntil, venueId) })}{" "}
+                    <button
+                      type="button"
+                      className="font-medium text-rose-700 underline"
+                      onClick={() => {
+                        if (window.confirm(t("sec.stopOldHookConfirm", { name: e.url }))) void act({ action: "stopOld", kind: "webhook", id: e.id });
+                      }}
+                    >
+                      {t("sec.stopOldNow")}
+                    </button>
+                  </span>
+                )}
               </span>
               <span className="flex gap-3">
                 {e.active ? (
@@ -357,7 +387,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
             if (d) {
               setShown({ label: t("int.signingSecret"), value: d.secret });
               setUrl("");
-              setHookVenueOwned(false);
+              setHookVenueOwned(true);
             }
           }}
         >

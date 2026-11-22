@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { apiBooking, apiParticipants, type ApiCaller } from "./api-keys";
+import { type ApiCaller } from "./api-keys";
 import { isRefusal } from "./participants";
 import { readSelection, recordBookedFor, selectionAtVenue } from "./participant-bookings";
 import { waiverSigned, waiverSignedFor } from "./waivers";
 import { notifyBookingConfirmed, notifyVenueCancelled } from "./notify";
-import { bookingForVenue } from "./public-api";
+import { apiBookingsOf, bookingForVenue } from "./public-api";
 import { createBooking, findBookingByCode, getCourt, quoteFor } from "./store";
 import { applyAskedDiscounts, priceRefusal, readExpectedTotal } from "./booking-discounts";
 import { discardBooking } from "./coaching";
@@ -215,7 +215,7 @@ export async function bookThroughKey(
     });
   return NextResponse.json(
     {
-      booking: { ...apiBooking({ ...made.booking, courtName: court.name, sport: court.sport }), participants: await apiParticipants(made.booking.id) },
+      booking: (await apiBookingsOf(caller.venueId, [made.booking]))[0],
       ...discounts,
     },
     { status: 201 }
