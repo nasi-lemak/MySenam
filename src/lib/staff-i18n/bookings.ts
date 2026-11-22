@@ -812,6 +812,7 @@ const en = {
   "rnw.done": "{name}: weeks booked {n} of {total}.",
   "rnw.skipped": "Skipped, already taken: {dates}.",
   "rnw.failed": "Renewing failed",
+  "rnw.act.renewed": "Renewed a weekly booking at the counter",
   "rnw.overridePrompt": "{error}\n\nAs a manager you may book it anyway, recorded as your override. Why?",
   // bowl: games and lanes given on arrival at the desk (lib/lanes.ts)
   "bowl.provisional": "lane given on arrival",
@@ -1829,6 +1830,7 @@ const ms: Record<keyof typeof en, string> = {
   "rnw.done": "{name}: minggu ditempah {n} daripada {total}.",
   "rnw.skipped": "Dilangkau kerana sudah diambil: {dates}.",
   "rnw.failed": "Gagal memperbaharui",
+  "rnw.act.renewed": "Memperbaharui tempahan mingguan di kaunter",
   "rnw.overridePrompt": "{error}\n\nSebagai pengurus, anda boleh menempahnya juga, direkodkan sebagai pengecualian anda. Mengapa?",
   // bowl
   "bowl.provisional": "lorong diberi semasa tiba",
@@ -2845,6 +2847,7 @@ const zh: Record<keyof typeof en, string> = {
   "rnw.done": "{name}：已预订 {n} 周，共 {total} 周。",
   "rnw.skipped": "已被预订而跳过：{dates}。",
   "rnw.failed": "续订失败",
+  "rnw.act.renewed": "在柜台续订每周预订",
   "rnw.overridePrompt": "{error}\n\n作为经理，您仍可预订，并记录为您的例外处理。原因？",
   // bowl
   "bowl.provisional": "到场分配球道",

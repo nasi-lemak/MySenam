@@ -82,7 +82,7 @@ recommendation, not a decision. A decision is recorded by changing the row to
 
 | Limitation | What happens today | Recommendation |
 | ---------- | ------------------ | -------------- |
-| Renewing a weekly booking at the counter needs a manager ([renewing a weekly booking](#renewing-a-weekly-booking)) | A renewal of more than one week is a weekly booking without the customer's own account: the front desk is refused and a manager books it as an assisted booking, with a reason, where the venue allows it | Decide whether a renewal of a series the customer first booked with their own account may be made by the desk as theirs; until then the counter's rule for weekly bookings stands |
+| Renewing a weekly booking at the counter ([renewing a weekly booking](#renewing-a-weekly-booking)) | **Decided 22 November 2026** (the owner leaving it to the team): the front desk renews a series a customer account booked as that account's own weekly booking, no manager needed, the customer emailed that the desk renewed it and the activity log naming who did; a walk-in's series keeps the counter's rule (a manager's assisted booking with a reason for more than one week) | Accepted as decided ([booking](../features/booking.md#renewing-a-weekly-booking)) |
 | Email bounces are not read back ([operations and security](#operations-and-security-s)) | *Sent* means the mail server took it; a venue's own cancellations and moves stay under *Needs attention* until staff know the customer heard | Accept; the owner looks at bounces in the provider's dashboard each week |
 
 ### Accepted
@@ -1531,12 +1531,14 @@ and a lawyer's approval.
   week; the booking route charges what it charges when the renewal is made (no
   `expectedTotal` handshake, as for any weekly booking). Weeks taken meanwhile
   are skipped and not charged.
-- **At the counter, renewing more than one week needs a manager**: it is a weekly
-  booking for a customer without their own account (`R9_DESK_SERIES`), which the
-  front desk cannot make and a manager books as an assisted booking with a
-  reason only where the venue allows it. The counter's existing rule is kept,
-  not changed for renewals; whether a renewal of a series the customer booked
-  with their own account should count as theirs is for the owner (below).
+- **At the counter, a walk-in's series needs a manager**: the front desk renews
+  a series booked by a customer account as that account's own (decided 22
+  November 2026), but renewing more than one week of a series with no account
+  behind it is a weekly booking without the customer's own account
+  (`R9_DESK_SERIES`), which a manager books as an assisted booking with a reason
+  only where the venue allows it. The customer told that the desk renewed it is
+  told by email only; a walk-in's renewal is not written about beyond the
+  ordinary confirmation.
 - **Signed out** (the email's link), a customer renews one week, or signs in for
   more: a weekly booking needs the customer's own account.
 - **Once per series, by email only**: no second reminder, no WhatsApp (no

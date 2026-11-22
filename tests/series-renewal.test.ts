@@ -19,6 +19,7 @@ import { setVenueOverrides } from "../src/lib/policy-overrides";
 import { isRenewal, renewalFor, RENEW_NOTICE_DAYS, seriesEnding, tellSeriesEnding } from "../src/lib/series-renewal";
 import { cancelBooking, createBooking, createBookingSeries, createCourt, createVenue, updateCourt } from "../src/lib/store";
 import { addDays, dayOfWeek, todayISO } from "../src/lib/time";
+import { shortDate } from "../src/lib/region";
 import * as bookingsRoute from "../src/app/api/bookings/route";
 import * as renewRoute from "../src/app/api/bookings/renew/route";
 import * as endingRoute from "../src/app/api/admin/bookings/series-ending/route";
@@ -258,7 +259,7 @@ describe("renewing at the counter", () => {
     const listed = await endingRoute.GET(req("http://localhost/api/admin/bookings/series-ending", "GET", desk.cookie));
     expect(((await listed.json()) as { series: { seriesCode: string }[] }).series.map((s) => s.seriesCode)).toContain(made.seriesCode);
 
-    // A weekly booking without the customer's own account: the desk is refused, as for any weekly booking it makes.
+    // A walk-in's series (no account behind it): the desk is refused, as for any weekly booking it makes without the customer's account.
     const byDesk = await post(desk.cookie, { renews: made.seriesCode, phone: made.who, weeks: 2 });
     expect(byDesk.body.code).toBe("R9_DESK_SERIES");
     // A manager, where the venue lets its managers book it as assisted, with a reason; paid in cash as it is booked.
@@ -280,5 +281,44 @@ describe("renewing at the counter", () => {
     expect(made_on).toEqual([{ made_on: "staff" }]);
     const after = await endingRoute.GET(req("http://localhost/api/admin/bookings/series-ending", "GET", desk.cookie));
     expect(((await after.json()) as { series: { seriesCode: string }[] }).series.map((s) => s.seriesCode)).not.toContain(made.seriesCode);
+    // Who did it, in the activity log; a walk-in's series is not written to.
+    const logged = (await getDb().prepare("SELECT admin_id FROM staff_actions WHERE action = 'booking.series_renewed' AND booking_code = ?").all(done.body.bookings![0].code)) as { admin_id: number }[];
+    expect(logged).toEqual([{ admin_id: manager.id }]);
+    expect(await getDb().prepare("SELECT 1 FROM messages WHERE dedupe_key = ?").get(`series-renewed:${done.body.bookings![0].code}`)).toBeUndefined();
+  });
+
+  it("lets the desk renew a series its customer booked with their own account, as that account's, and tells the customer (22 November 2026)", async () => {
+    const regular = await customer("Desk Regular");
+    const courtId = await court();
+    const made = await series(courtId, { weeks: 2, first: 2, email: null, who: regular.phone, userId: regular.id });
+    await getDb().prepare("UPDATE bookings SET locale = 'ms' WHERE series_code = ?").run(made.seriesCode);
+    // A week the renewal would book is taken by somebody else.
+    const other = await createBooking({ courtId, date: day(23), start: at(10), end: at(11), name: "Someone Else", phone: phone() });
+    if (!other.ok) throw new Error(other.error);
+    const desk = await staff("desk");
+    // No manager, no reason: the account's own weekly booking.
+    const res = await post(desk.cookie, { renews: made.seriesCode, phone: regular.phone, weeks: 3, paidAtCounter: "card" });
+    expect(res.body.error ?? null).toBeNull();
+    expect(res.status).toBe(201);
+    const bookings = res.body.bookings!;
+    expect(bookings.map((b) => [b.date, b.paymentStatus])).toEqual([
+      [day(16), "paid"],
+      [day(30), "paid"],
+    ]);
+    const owners = (await getDb().prepare("SELECT DISTINCT user_id, made_on FROM bookings WHERE id IN (?, ?)").all(bookings[0].id, bookings[1].id)) as { user_id: number; made_on: string }[];
+    expect(owners).toEqual([{ user_id: regular.id, made_on: "staff" }]);
+    // The customer is told, in their language, the weeks booked and the one skipped, at the account's address.
+    const told = (await getDb().prepare("SELECT recipient, locale, subject, body FROM messages WHERE dedupe_key = ?").all(`series-renewed:${bookings[0].code}`)) as { recipient: string; locale: string; subject: string; body: string }[];
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ recipient: regular.email, locale: "ms" });
+    expect(told[0].subject).toBe("Tempahan mingguan anda di Renew Hall telah diperbaharui");
+    expect(told[0].body).toContain(`2 minggu ditempah, pada ${shortDate(day(16), "ms")}, ${shortDate(day(30), "ms")}`);
+    expect(told[0].body).toContain(`sudah diambil orang lain: ${shortDate(day(23), "ms")}`);
+    expect(told[0].body).toContain(`/my-booking?code=${bookings[0].code}&t=`);
+    // Which member of staff, in the activity log.
+    const logged = (await getDb().prepare("SELECT admin_id, detail FROM staff_actions WHERE action = 'booking.series_renewed' AND booking_code = ?").all(bookings[0].code)) as { admin_id: number; detail: string }[];
+    expect(logged).toHaveLength(1);
+    expect(logged[0].admin_id).toBe(desk.id);
+    expect(logged[0].detail).toContain("as the customer's own account's");
   });
 });

@@ -23,7 +23,9 @@ import { venueZoneOf } from "./zones";
  *   start, length and people in from the series): availability under the lock, today's prices and rules, the venue's payment rules;
  *   weeks taken meanwhile skipped and named. Its bookings carry `renews_series` (migration 0367), so a renewed series is neither warned
  *   about nor listed again.
- * - **Staff** see the series ending in the next RENEW_LIST_DAYS (`seriesEnding`) and renew one at the counter the same way.
+ * - **Staff** see the series ending in the next RENEW_LIST_DAYS (`seriesEnding`) and renew one at the counter the same way. A series a
+ *   customer account booked is renewed by the desk as that account's own (decided 22 November 2026), the customer told
+ *   (`tellRenewedAtDesk`); a walk-in's series keeps the counter's rule (a manager's assisted booking for more than one week).
  * - Nothing is renewed or charged by itself.
  *
  * A series is *cancelled* when none of its weeks is still booked, or a week after its last booked one was cancelled (cut short): it is
@@ -191,7 +193,9 @@ export const isRenewal = (r: Renewal | Refusal): r is Renewal => !("ok" in r);
  * where not given), weeks taken meanwhile skipped. What only the asker can say is kept from the body (paying at the counter, a manager's
  * override, a waiver ticked); everything else is the series' own, so a renewal cannot be pointed at another court or time.
  */
-export async function renewalRequest(body: Record<string, unknown>): Promise<{ ok: true; body: Record<string, unknown>; seriesCode: string } | Refusal> {
+export async function renewalRequest(
+  body: Record<string, unknown>
+): Promise<{ ok: true; body: Record<string, unknown>; seriesCode: string; account: number | null } | Refusal> {
   const { renews, phone, weeks } = body;
   if (typeof renews !== "string" || renews.trim() === "" || typeof phone !== "string") return refuse("RENEW_NOT_FOUND");
   const plan = await renewalFor(renews, phone);
@@ -204,9 +208,13 @@ export async function renewalRequest(body: Record<string, unknown>): Promise<{ o
     const { coachChoice } = await import("./lesson-coaches");
     coach = (await coachChoice(plan.venueId)) === "venue" ? { assignCoach: true } : { coachId: plan.coachId };
   }
+  // The customer account the series was booked with, where it still exists: the desk renews it as that account's own.
+  const account =
+    plan.userId !== null && (await getDb().prepare("SELECT 1 FROM users WHERE id = ?").get(plan.userId)) !== undefined ? plan.userId : null;
   return {
     ok: true,
     seriesCode: plan.seriesCode,
+    account,
     body: {
       ...kept,
       courtId: plan.courtId,
@@ -374,4 +382,46 @@ export async function tellSeriesEnding(now = new Date(), force = false): Promise
     written++;
   }
   return written;
+}
+
+/**
+ * The desk renewed a weekly series its customer booked with their own account (decided 22 November 2026): the customer is told,
+ * once, by email through the outbox and in their language, the weeks booked and any skipped, with the link to the first of them.
+ * Nothing where there is nobody to write to. Answers whether it was written.
+ */
+export async function tellRenewedAtDesk(seriesCode: string, made: { id: number; code: string; date: string }[], skipped: string[]): Promise<boolean> {
+  if (made.length === 0) return false;
+  const last = (await getDb()
+    .prepare(`${WEEKS} WHERE UPPER(b.series_code) = UPPER(?) AND b.status = 'confirmed' ORDER BY b.date DESC LIMIT 1`)
+    .get(seriesCode)) as WeekRow | undefined;
+  if (!last) return false;
+  const reader = await readerFor(last);
+  if (!reader) return false;
+  const t = translator(reader.locale, siteName());
+  const first = made[0];
+  const day = (d: string) => shortDate(d, reader.locale);
+  const link = linkIn(`${await venueBaseUrl(last.venue_id)}${bookingLinkPath(first.code, first.date)}`, reader.locale);
+  const vars = { venue: last.venue, court: last.court, n: made.length, dates: made.map((b) => day(b.date)).join(", "), code: seriesCode };
+  const text = [
+    t("mail.hi", { name: reader.name }),
+    "",
+    t("renew.desk.b", { ...vars, link }),
+    ...(skipped.length > 0 ? [t("renew.desk.skipped", { dates: skipped.map(day).join(", ") })] : []),
+    "",
+    siteName(),
+  ].join("\n");
+  await enqueue({
+    venueId: last.venue_id,
+    bookingId: first.id,
+    kind: "customer_notice",
+    channel: "email",
+    recipient: reader.email,
+    locale: reader.locale,
+    subject: "msg.programmeSubject",
+    body: "msg.programmeBody",
+    vars: { subject: t("renew.desk.s", vars), text },
+    dedupeKey: `series-renewed:${first.code.toUpperCase()}`,
+    expiresMinutes: EXPIRES_MINUTES,
+  });
+  return true;
 }

@@ -1553,11 +1553,19 @@ leaving it to the team; `src/lib/series-renewal.ts`):
   customer's name and number, the court and time, the last week, and whether
   they are emailed. *Renew* books the same way at the counter (`POST
   /api/bookings` with the series, the weeks and, where staff take payment then,
-  how), on the counter's existing rules: a weekly booking for a customer
-  without their own account is refused to the front desk (`R9_DESK_SERIES`)
-  and booked by a manager as an assisted booking, with a reason, where the
-  venue allows it ([manager overrides](#manager-overrides)); paying now is the
-  counter's choice, and taken where the venue's rules ask for it.
+  how). Decided 22 November 2026 (the owner leaving it to the team): where the
+  series was booked by a customer account, the front desk renews it as **that
+  account's own weekly booking** (the new weeks carry the account), with no
+  manager's assisted booking; the customer is emailed through the outbox, in
+  their language, that the desk renewed it, with the weeks booked and any
+  skipped (`tellRenewedAtDesk`). A series with no account behind it (made at the
+  counter for a walk-in) keeps the counter's rule for a weekly booking without
+  the customer's own account: refused to the front desk (`R9_DESK_SERIES`) and
+  booked by a manager as an assisted booking, with a reason, where the venue
+  allows it ([manager overrides](#manager-overrides)). Every renewal at the
+  counter is in the activity log with who made it (`booking.series_renewed`).
+  Paying now is the counter's choice, and taken where the venue's rules ask for
+  it.
 
 (`tests/series-renewal.test.ts`, `tests/components/series-renew.test.tsx`;
 limits in [known limitations](../roadmap/known-limitations.md#renewing-a-weekly-booking).)

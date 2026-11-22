@@ -15,8 +15,9 @@ const DAY: Record<number, StaffPhrase> = { 0: "rep.day.0", 1: "rep.day.1", 2: "r
 /**
  * Weekly bookings whose last week is this week or next, not renewed or cancelled (lib/series-renewal.ts `seriesEnding`), each
  * renewed at the counter in one step: `POST /api/bookings` with the series, the weeks and, where it is paid there and then, how. The
- * counter's own rules hold as for any booking it makes: a weekly booking without the customer's account is a manager's assisted
- * booking where the venue allows it (asked for a reason here), and paying now is the counter's choice. Nothing shows when none end.
+ * counter's own rules hold as for any booking it makes: a series a customer account booked is renewed as that account's own
+ * (no manager needed), a walk-in's weekly booking is a manager's assisted booking where the venue allows it (asked for a reason
+ * here), and paying now is the counter's choice. Nothing shows when none end.
  */
 export function SeriesEndingPanel({ onDone }: { onDone?: (notice: string) => void }) {
   const t = useStaffT();

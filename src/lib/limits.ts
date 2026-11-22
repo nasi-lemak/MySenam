@@ -158,6 +158,11 @@ export interface PolicyInput {
   canPayOnline?: boolean;
   /** At the counter: paid then and there, the counter's "pay to hold". */
   paidNow?: boolean;
+  /**
+   * At the counter: a weekly series renewed for the customer account that booked it (lib/series-renewal.ts), so the weekly booking
+   * is that account's own and needs no manager's assisted booking (decided 22 November 2026). Set only by the booking route.
+   */
+  renewsForAccount?: boolean;
   /** Policies a manager overrides for this booking, already authorised (lib/policy-overrides.ts `overrideRefusal`). */
   overrides?: OverridePolicy[];
   /**
@@ -249,7 +254,7 @@ export async function policyCheck(path: BookingPath, input: PolicyInput): Promis
       if (tooMany && !passed(tooMany)) return done(tooMany);
     }
   }
-  if ((input.weeks ?? 1) > 1 && !signedIn) {
+  if ((input.weeks ?? 1) > 1 && !signedIn && !(path === "staff" && input.renewsForAccount === true)) {
     const series = refuse("SERIES_NEEDS_ACCOUNT");
     if (!passed(series)) return done(series);
   }
