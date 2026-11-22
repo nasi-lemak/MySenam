@@ -227,6 +227,7 @@ and are not counted below.
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
+| [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
 | [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's, a term's or a membership benefit's; nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
@@ -1523,6 +1524,20 @@ and a lawyer's approval.
   weeks. *Repeat for next term* is offered for series running or ended in the last
   eight weeks, takes the last session's times and price, and fills in the form only:
   the manager schedules it, and its dates are checked then like any other.
+
+### All branches at once
+
+- **What stays per branch** ([all branches at once](../features/reporting.md#all-branches-at-once)):
+  the customer report, coach pay, the accounting connection, the activity log, each
+  court's line, the hours of the day and the trend by month are not shown for all
+  branches together; the manager chooses a branch for them (2).
+- **At most 20 branches** in one report or download: each branch is read on its own,
+  one after another; a bigger business is asked to choose a branch (3).
+- **Only branches grouped into a business** are seen together. On a business's own
+  copy whose venues were never grouped under *Venues & staff → Businesses*, the owner
+  reads them one at a time until they are (5).
+- **The week's grid for all branches** adds each branch's hours in its own local time;
+  for branches in different time zones an hour in the grid is not one moment (5).
 
 ### Money (M)
 

@@ -202,6 +202,13 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
   "You can report only somebody you have played with or been invited by.": { ms: "Anda hanya boleh melaporkan seseorang yang pernah bermain dengan anda atau pernah menjemput anda.", zh: "您只能举报曾与您一起打球或邀请过您的人。" },
   "You cannot remove your own account.": { ms: "Anda tidak boleh membuang akaun anda sendiri.", zh: "您不能删除自己的账户。" },
   "You do not manage that venue.": { ms: "Anda tidak menguruskan pusat itu.", zh: "您不负责管理该场馆。" },
+  // All of a business's branches at once (lib/business-reports.ts).
+  "You do not manage that business.": { ms: "Anda tidak menguruskan perniagaan itu.", zh: "您不负责管理该企业。" },
+  "Only a business's managers see all its branches together.": { ms: "Hanya pengurus perniagaan boleh melihat semua cawangannya sekali gus.", zh: "只有企业的经理才能同时查看其所有分店。" },
+  "Choose a business.": { ms: "Pilih satu perniagaan.", zh: "请选择一个企业。" },
+  "That business has no branches.": { ms: "Perniagaan itu tiada cawangan.", zh: "该企业没有分店。" },
+  "businessId must be a business's id.": { ms: "businessId mestilah id sesebuah perniagaan.", zh: "businessId 必须是企业的编号。" },
+  "A report of all branches covers at most {0} branches. Choose a branch.": { ms: "Laporan semua cawangan merangkumi paling banyak {0} cawangan. Pilih satu cawangan.", zh: "所有分店的报表最多涵盖 {0} 家分店。请选择一家分店。" },
   "You have asked already.": { ms: "Anda sudah meminta.", zh: "您已提出请求。" },
   "You have entered already.": { ms: "Anda sudah menyertai.", zh: "您已报名。" },
   "You have not entered.": { ms: "Anda belum menyertai.", zh: "您尚未报名。" },

@@ -119,9 +119,10 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/tides$/, methods: ["POST"] },
   // A manager's overrides of advisory launch and tide windows, their report and the venue's settings for them (lib/window-overrides.ts, ADR 0046); the desk is never offered one.
   { path: /^\/api\/admin\/window-overrides$/, methods: "all" },
-  { path: /^\/api\/admin\/reports(\/customers)?$/, methods: "all" },
+  // A business's branches side by side (lib/business-reports.ts) are a manager's, as each branch's report is.
+  { path: /^\/api\/admin\/reports(\/customers|\/branches)?$/, methods: "all" },
   { path: /^\/api\/admin\/activity$/, methods: "all" },
-  { path: /^\/api\/admin\/export$/, methods: "all" },
+  { path: /^\/api\/admin\/export(\/branches)?$/, methods: "all" },
   { path: /^\/api\/admin\/venues\/\d+$/, methods: ["PATCH"] },
   { path: /^\/api\/admin\/venues\/\d+\/(closures|blocked-phones)$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/venues\/\d+\/payment-settings$/, methods: "all" },

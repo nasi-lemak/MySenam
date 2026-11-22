@@ -1,5 +1,5 @@
 import { getDb } from "./db";
-import { toCsv } from "./export";
+import { tableCsv, type CsvTable } from "./export";
 import { currencySymbol, roundMoney } from "./region";
 import { taxIncluded, taxName } from "./tax";
 import { venueZoneOf } from "./zones";
@@ -422,11 +422,15 @@ export async function salesJournal(venueId: number, from: string, to: string, op
 const money = (n: number) => n.toFixed(2);
 
 export async function journalCsv(venueId: number, from: string, to: string): Promise<string> {
+  return tableCsv(await journalTable(venueId, from, to));
+}
+
+export async function journalTable(venueId: number, from: string, to: string): Promise<CsvTable> {
   const rows = await salesJournal(venueId, from, to);
   const cur = currencySymbol();
-  return toCsv(
-    ["Date", "Number", "Type", "Customer", "Description", "Category", "Takings", `Net (${cur})`, `${taxName()} (${cur})`, `${taxName()} rate (%)`, `Gross (${cur})`, "Paid by", "Tax basis", "Test booking"],
-    rows.map((r) => [
+  return {
+    header: ["Date", "Number", "Type", "Customer", "Description", "Category", "Takings", `Net (${cur})`, `${taxName()} (${cur})`, `${taxName()} rate (%)`, `Gross (${cur})`, "Paid by", "Tax basis", "Test booking"],
+    rows: rows.map((r) => [
       r.date,
       r.number,
       r.type,
@@ -442,8 +446,8 @@ export async function journalCsv(venueId: number, from: string, to: string): Pro
       r.taxBasis ? BASIS_LABEL[r.taxBasis] : "",
       // Made before the venue went live: not in the cash-up or the consolidated e-invoice (lib/test-bookings.ts).
       r.test ? "Yes, before going live" : "",
-    ])
-  );
+    ]),
+  };
 }
 
 export interface JournalTotals {
@@ -480,15 +484,49 @@ export function totals(rows: JournalRow[]): JournalTotals {
   };
 }
 
+/**
+ * Several venues' journal totals added together, figure by figure: what *Sales summary* says for all of a business's
+ * branches (lib/business-reports.ts), so its total is the branches' own figures added, never a calculation of its own.
+ */
+export function addTotals(list: JournalTotals[]): JournalTotals {
+  const cats = new Map<Category, { revenue: boolean; net: number; tax: number; gross: number }>();
+  const vias = new Map<string, number>();
+  const takings = { net: 0, tax: 0, gross: 0 };
+  for (const t of list) {
+    for (const c of t.byCategory) {
+      const was = cats.get(c.category) ?? { revenue: c.revenue, net: 0, tax: 0, gross: 0 };
+      cats.set(c.category, { revenue: was.revenue, net: was.net + c.net, tax: was.tax + c.tax, gross: was.gross + c.gross });
+    }
+    for (const v of t.byPaidVia) vias.set(v.paidVia, (vias.get(v.paidVia) ?? 0) + v.gross);
+    takings.net += t.takings.net;
+    takings.tax += t.takings.tax;
+    takings.gross += t.takings.gross;
+  }
+  return {
+    byCategory: [...cats.entries()].map(([category, c]) => ({ category, revenue: c.revenue, net: roundMoney(c.net), tax: roundMoney(c.tax), gross: roundMoney(c.gross) })),
+    byPaidVia: [...vias.entries()].map(([paidVia, gross]) => ({ paidVia, gross: roundMoney(gross) })).sort((a, b) => b.gross - a.gross),
+    takings: { net: roundMoney(takings.net), tax: roundMoney(takings.tax), gross: roundMoney(takings.gross) },
+  };
+}
+
+/** A venue's journal totals for the period (`totals` of its `salesJournal`). */
+export async function journalTotals(venueId: number, from: string, to: string): Promise<JournalTotals> {
+  return totals(await salesJournal(venueId, from, to));
+}
+
 export async function summaryCsv(venueId: number, from: string, to: string): Promise<string> {
-  const t = totals(await salesJournal(venueId, from, to));
+  return tableCsv(summaryTable(await journalTotals(venueId, from, to)));
+}
+
+/** *Sales summary*'s columns and rows for one set of totals. */
+export function summaryTable(t: JournalTotals): CsvTable {
   const cur = currencySymbol();
-  return toCsv(
-    ["Group", "Name", "Takings", `Net (${cur})`, `${taxName()} (${cur})`, `Gross (${cur})`],
-    [
+  return {
+    header: ["Group", "Name", "Takings", `Net (${cur})`, `${taxName()} (${cur})`, `Gross (${cur})`],
+    rows: [
       ...t.byCategory.map((c) => ["Category", c.category, c.revenue ? "Yes" : "No", money(c.net), money(c.tax), money(c.gross)]),
       ["Total takings", "", "Yes", money(t.takings.net), money(t.takings.tax), money(t.takings.gross)],
       ...t.byPaidVia.map((v) => ["Received by", v.paidVia, "", "", "", money(v.gross)]),
-    ]
-  );
+    ],
+  };
 }
