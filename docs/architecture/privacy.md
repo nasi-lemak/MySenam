@@ -611,6 +611,7 @@ participant record: their account and its own records are them.
 | Who put a waiting-list entry on the list: online, the venue's staff at the counter (the member of staff, by id and name as it was) or its API key (`waitlist.made_by*`, migration 0180) | So staff see which entries the venue made on its word and may take them off, and the entry is checked and booked the way it was made | With the entry (its queue's retention); the staff name as the activity log keeps it |
 | A participant's own pass or membership, and the participants a family membership names (`passes.holder_participant_id`, `memberships.holder_participant_id`, `membership_participants`, migrations 0155–0156), who it named when and whom its next term names (`membership_cover_changes`, with a manager's reason for a correction; `membership_next_covers`; migrations 0192–0193); a concession's proof seen for them (`participant_concession_proofs`: the fact, who saw it and until when, never a card or a number off it); the benefits redeemed for their place (`place_benefits`) | So a child's pass, concession or membership is theirs and nobody else's ([ADR 0025](decisions/0025-benefits-and-privileges-by-scope.md)) | The pass or membership as the venue's sales records are kept; a proof until the date staff chose, and with the participant; an erased participant's pass or membership covers nobody, and their changes stay, naming nobody |
 | A guardian's choice of a copy of the day-before reminder of a child's sessions somebody else booked (`participant_guardians.reminder_copy`, migration 0357; off by default) | To send that guardian the copy they asked for, and only what they may see ([a family's sessions](../features/booking.md#a-familys-sessions)) | With the relationship |
+| One emergency contact a guardian gave for a person they manage (`participant_emergency_contacts`, migration 0374; [an emergency contact for a child](../features/programmes.md#an-emergency-contact-for-a-child)): a second person's name, phone number as typed and relationship in the guardian's words, which account last gave it and when. **No medical or health details**, and no free-text field (the team's decision of 23 November 2026: sensitive personal data under the PDPA, which a venue's staff should not hold) | So the venue's staff and the session's coach can reach somebody besides the guardian during a session the person is booked into: shown only on that session's register, from the start of its day until it ends; never in lists, reports, exports for the venue or the API | Until a guardian changes or removes it (removing deletes it); deleted with the participant's record and when the account that last gave it is erased. In the guardians' data export (`emergencyContact`) |
 | Who was taken off a booking, its price and what went back (`place_withdrawals`, 0157) | The venue's record of what the booking became and the money it moved | With the booking; the name goes with the booking's names, and with the participant's record |
 | Who came to a class session or a coached lesson, as the instructor or the desk marked it: present, absent, late or excused, a short note, a walk-in's name, who marked it and when (or, for an absence told online, that the customer or a guardian told the venue, which account and its name: `marked_by_kind` `customer`, `marked_by_user_id`, migration 0357; [can't come](../features/programmes.md#cant-come-to-a-class)), each later change and the reason a manager gave for correcting a closed register (`attendance_marks`, `attendance_changes`, `attendance_sessions`, migration 0282). Declared by whoever marked it, never verified; never public; read by nothing but the register, its report and spreadsheet (managers), the instructor of that session and the person's own account page | To keep a class's or lesson's roll, and to show a manager who has stopped coming | 730 days after the session. Part of the account's data export (`attendance`); erasing an account, or a participant's record, anonymises their marks (no account, participant, booking, name or note: kept as a count that someone came or did not) |
 | A make-up an absence told in advance earned (`class_makeups`, migration 0358; [make-ups](../features/programmes.md#make-ups)): the missed session and the booking's place it was earned on (the participant or the account), until when, whether it was withdrawn, the make-up place it was used for and which account used it, and how often and when it was given back after that place was cancelled. No names; the customer's word, never verified | To give the one free place the venue's class offers, once, and show staff which place is a make-up | 730 days after its last day, as the register's marks. Part of the account's data export (`makeups`); erasing an account removes it from the make-up (the place and its booking stay, anonymised as bookings are) |
@@ -619,7 +620,9 @@ participant record: their account and its own records are them.
 
 No email, phone, photo, school or identity number of the participant is
 held: the account-side code refuses those fields, and a venue records only a
-guardian's name and number, to reach them. Ages, relationships and authority
+guardian's name and number, to reach them; a guardian may add one emergency
+contact (another adult's name, number and relationship), and nothing medical is
+held of anybody. Ages, relationships and authority
 are the declaring adult's word, recorded as declared and never as verified;
 no identity documents are collected. Contact details are never identity:
 two children may share a parent's number and email, unrelated customers may
@@ -634,7 +637,9 @@ added them, or one where they have a booking, application, sign-off,
 induction or waiver, a concession proof staff saw there, or a membership or
 pass sold there that they hold or that names them, with the other branches
 of its business, as sign-offs are shared; `KNOWN_TO` in
-`src/lib/participants.ts`, `tests/participants-known-links.test.ts`). Never other customers, opponents, other parents, coaches or
+`src/lib/participants.ts`, `tests/participants-known-links.test.ts`). Their
+emergency contact reaches only the register of a session they are booked
+into, on its day, to that venue's staff and the session's coach. Never other customers, opponents, other parents, coaches or
 venues, and never discovery: a participant has no user record, so player
 search, suggestions, profiles and invitations cannot reach them, and a
 booking that names one is never opened as an open game. A participant later
@@ -654,8 +659,9 @@ is stored ([who is taking part](../features/discovery.md#who-is-taking-part)).
 An account's export holds the participants it manages (`managedPeople`: what
 is held, its relationship, and their sign-offs, inductions, places on
 bookings, waivers, concession proofs, their own passes and memberships and
-those naming them as covered, places they were taken off, and benefits
-redeemed for their places), the relationships it ended
+those naming them as covered, places they were taken off, benefits
+redeemed for their places, and the emergency contact a guardian gave,
+`emergencyContact`), the relationships it ended
 (`guardianshipsEnded`, the relationship alone), those paused for a
 manager's review (`guardianshipsPaused`, the relationship alone: a paused
 guardian sees nothing of the participant meanwhile), and, where it is a

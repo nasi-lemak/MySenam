@@ -944,6 +944,8 @@ const en = {
   "clsb.s.makeupFor": "Make-up for the session of {date}",
   "clsb.s.makeupEarned": "Make-up earned, until {date}",
   "clsb.s.makeupUsed": "Make-up used on {date}",
+  // EMC: a child's emergency contact on the register, on the session's day (lib/emergency-contacts.ts)
+  "clsb.s.emergency": "Emergency contact: {name} ({relationship})",
   "mku.title": "Make-ups",
   "mku.offer": "Offer a make-up for an absence told in advance",
   "mku.days": "Days to use it in, after the missed session",
@@ -1974,6 +1976,8 @@ const ms: Record<keyof typeof en, string> = {
   "clsb.s.makeupFor": "Kelas ganti bagi sesi {date}",
   "clsb.s.makeupEarned": "Kelas ganti diperoleh, sehingga {date}",
   "clsb.s.makeupUsed": "Kelas ganti digunakan pada {date}",
+  // EMC: a child's emergency contact on the register, on the session's day (lib/emergency-contacts.ts)
+  "clsb.s.emergency": "Hubungi ketika kecemasan: {name} ({relationship})",
   "mku.title": "Kelas ganti",
   "mku.offer": "Tawarkan kelas ganti untuk ketidakhadiran yang dimaklumkan lebih awal",
   "mku.days": "Bilangan hari untuk menggunakannya, selepas sesi yang terlepas",
@@ -3003,6 +3007,8 @@ const zh: Record<keyof typeof en, string> = {
   "clsb.s.makeupFor": "补 {date} 的课",
   "clsb.s.makeupEarned": "已获补课，可用至 {date}",
   "clsb.s.makeupUsed": "补课已于 {date} 使用",
+  // EMC: a child's emergency contact on the register, on the session's day (lib/emergency-contacts.ts)
+  "clsb.s.emergency": "紧急联系人：{name}（{relationship}）",
   "mku.title": "补课",
   "mku.offer": "为提前告知的缺席提供补课",
   "mku.days": "缺课后可使用的天数",

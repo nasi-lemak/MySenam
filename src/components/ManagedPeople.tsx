@@ -7,6 +7,7 @@ import type { AccountRequests } from "@/lib/guardian-requests";
 import { hasPhrase, type Phrase, type T } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import PublicNamesPanel from "@/components/PublicNames";
+import EmergencyContactPanel from "@/components/EmergencyContact";
 import FamilyChildLinks from "@/components/FamilyChildLinks";
 import { intlTag } from "@/lib/region";
 
@@ -292,6 +293,7 @@ export default function ManagedPeople() {
             <div className="basis-full">
               <FamilyChildLinks person={p} />
               <PublicNamesPanel person={p} />
+              <EmergencyContactPanel person={p} />
             </div>
           </li>
         ))}

@@ -560,7 +560,8 @@ for the session or its series.
 - **On the coach's schedule.** The coach's private page and calendar feed (`/coach/<token>`,
   `/api/coach-calendar/<token>.ics`) list the classes they teach with how many places are taken, never who
   is in them; on the page, each class has the *Roll call* of its [register](#attendance-registers), which
-  shows the names on it (no numbers) and is marked from the session's day, as for a lesson. The venue's
+  shows the names on it (no booker's numbers; a child's [emergency contact](#an-emergency-contact-for-a-child)
+  on the day) and is marked from the session's day, as for a lesson. The venue's
   staff calendar feed names the coach as the instructor.
 - **Never silently dropped.** A coach retired, on days off over a session, working other hours now, or (should it
   ever happen) not held for it, leaves the class as it is; the dashboard's *Needs attention* list and the
@@ -981,8 +982,10 @@ guardian's other records, and no document beyond what the review route
 already allows. A class the coach teaches reaches their page and calendar as
 its name, court, time and how many places are taken ([a class's instructor as one
 of the venue's coaches](#a-classs-instructor-as-one-of-the-venues-coaches)), but no
-class roster does; the product holds no emergency or
-medical details, and none are collected for coaches. Tests:
+class roster does. The product holds no medical details of anybody; a child's one
+[emergency contact](#an-emergency-contact-for-a-child), where a guardian gave one, is on the
+register of the coach's own session on its day, and nowhere else. None is
+collected for coaches. Tests:
 `tests/coach-scope.test.ts` (own lesson's child named, others not; the
 calendar feed, emails and the one-coach file; reviews and documents at the
 coach's venue only, not to another coach, not once inactive).
@@ -1070,7 +1073,8 @@ class mover to refuse, asking `attendanceTaken`).
   nothing else reads them.
 - **Who marks, and when.** The instructor at their private link (a *Roll call*
   button on each of their lessons and each class they are the instructor of:
-  only sessions of theirs, names and no numbers,
+  only sessions of theirs, names and no booker's number, a child's
+  [emergency contact](#an-emergency-contact-for-a-child) on the day,
   `GET/POST /api/coach/:token/register` with `kind` `lesson` or `class`); the desk or a manager from
   the dashboard (a *Register* button on a class's roster and on a lesson in the
   Bookings tab: a tap list that works on a phone and by keyboard). A register
@@ -1126,6 +1130,59 @@ sessions and link, the dashboard's routes and their roles, a moved session, the
 report and spreadsheet, the customer's and guardian's views, the export, erasure
 and retention, and the proof that no payment, credit, pass, receipt, strike or
 message changes on any mark).
+
+### An emergency contact for a child
+
+**Decided by the team on 23 November 2026, the owner having left it to them:**
+**no medical or health information is collected.** It is sensitive personal
+data under Malaysia's PDPA, and a venue's staff are not the right people to
+hold it. Instead a guardian may give **one emergency contact** for somebody
+they manage (`src/lib/emergency-contacts.ts`, migration 0374): a second person
+to call, since the guardian's own number already reaches the venue through the
+booking.
+
+- **What.** A name (up to 60 characters), a phone number as the guardian would
+  dial it (digits, spaces, dashes, brackets and a leading `+`; enough digits to
+  be a number here, at most 15), and how they are related, in the guardian's
+  words ("Aunt", "Father"; up to 30 characters). Optional. There is **no
+  free-text field**, and anything else sent (a note, a condition, an allergy)
+  is refused, never stored (`EMC_EXTRA_FIELD`).
+- **Who gives it.** A guardian who manages the person now (not revoked, not
+  paused for a review), from *Emergency contact* on the person's row of
+  *People you manage* on their account page (`/api/my/people/emergency-contact`).
+  One per person: any of their guardians may change or remove it; **removing it
+  deletes it**. Never the venue's staff, a coach or the person's own login. The
+  person's history records that it was given, changed or removed, never what it
+  says.
+- **The child's row says plainly:** *"Tell the coach directly about any medical
+  needs; MySenam does not keep medical details."*
+- **Who sees it.** The venue's staff (desk and managers) and the session's own
+  coach, **only on the register** of a class session or coached lesson the
+  person is booked into (a place not cancelled), from the start of the
+  session's day until the session ends, on the venue's clock: the same day the
+  coach's and the desk's register opens ([attendance registers](#attendance-registers)).
+  Before that day, after the session has ended, to another coach, and on a
+  cancelled session or place it is not there. Never in lists, rosters, the
+  attendance report or spreadsheet, exports for the venue, public pages, the
+  venue's API, messages or the calendar feed. Showing it is not logged.
+- **How long.** Until a guardian changes or removes it; deleted with the
+  person's record (erasure, and the retention of a participant nobody manages)
+  and when the account that last gave it is erased. It is in the guardians'
+  data export with the rest of the person's record (`emergencyContact`;
+  [privacy](../architecture/privacy.md#participants)).
+
+The guardian's word, never checked: nobody calls the number to see that it
+works, and the person named is not told by MySenam (see
+[known limitations](../roadmap/known-limitations.md#an-emergency-contact-for-a-child)).
+Tests: `tests/emergency-contacts.test.ts` (set, changed and removed by a
+guardian of that child only; the number, name and relationship checked and a
+medical note refused; the register on the day to the desk, a manager and the
+session's coach, at the coach's link, not before, not after the session, not to
+another coach, not on a cancelled place, not in the report or spreadsheet; the
+export; deletion with the child's record and the giver's erasure),
+`tests/components/emergency-contact.test.tsx` (the guardian's form, its plain
+words in four languages, changing and removing; the register's line for staff
+and a coach).
 
 ## Women-only and men-only
 

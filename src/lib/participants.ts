@@ -954,6 +954,8 @@ export async function eraseGuardian(userId: number): Promise<void> {
   const linked = (await db.prepare("SELECT id FROM participants WHERE linked_user_id = ?").all(userId)) as { id: number }[];
   // What they authorised on public pages goes with them: the children are shown short again at once (lib/public-name-consents.ts).
   await (await import("./public-name-consents")).eraseConsentsOf(userId);
+  // An emergency contact they last gave for a child is their word about somebody else, and goes with them (lib/emergency-contacts.ts).
+  await (await import("./emergency-contacts")).forgetContactsGivenBy(userId);
   await db.prepare("DELETE FROM participant_guardians WHERE user_id = ?").run(userId);
   await db.prepare("UPDATE participant_invites SET cancelled_at = now() WHERE created_by_user_id = ? AND used_at IS NULL AND cancelled_at IS NULL").run(userId);
   // A request they started and nobody has accepted lapses; one they accepted goes with their account (ON DELETE CASCADE).
@@ -1112,6 +1114,8 @@ async function participantRecord(id: number): Promise<Record<string, unknown>> {
       .all(id),
     teams: await (await import("./teams")).participantTeamsExport(id),
     ratings: await (await import("./ratings")).participantRatingsExport(id),
+    // The one emergency contact a guardian gave for them, if any (lib/emergency-contacts.ts).
+    emergencyContact: await (await import("./emergency-contacts")).emergencyContactExport(id),
   };
 }
 

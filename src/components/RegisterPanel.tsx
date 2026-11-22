@@ -33,7 +33,8 @@ export type RegisterKey =
   | "toldByCustomer"
   | "makeupFor"
   | "makeupEarned"
-  | "makeupUsed";
+  | "makeupUsed"
+  | "emergency";
 
 export const REGISTER_MARKS: Mark[] = ["present", "late", "absent", "excused"];
 
@@ -204,6 +205,15 @@ export function RegisterPanel({
               {l.makeupEarned && (
                 <p className="mt-1 text-[11px] text-slate-600" data-testid="makeup-earned">
                   {l.makeupEarned.usedOn ? say("makeupUsed", { date: l.makeupEarned.usedOn }) : say("makeupEarned", { date: l.makeupEarned.until })}
+                </p>
+              )}
+              {/* The emergency contact a guardian gave, on the session's day until it ends (lib/emergency-contacts.ts); the number dials. */}
+              {l.emergencyContact && (
+                <p className="mt-1 text-[11px] font-medium text-rose-800" data-testid="emergency-contact">
+                  {say("emergency", { name: l.emergencyContact.name, relationship: l.emergencyContact.relationship })}{" "}
+                  <a href={`tel:${l.emergencyContact.phone.replace(/[^0-9+]/g, "")}`} className="underline">
+                    {l.emergencyContact.phone}
+                  </a>
                 </p>
               )}
               {l.markedBy && <p className="mt-1 text-[11px] text-slate-500">{say("markedBy", { by: l.markedBy })}</p>}

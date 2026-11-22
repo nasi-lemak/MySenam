@@ -37,9 +37,10 @@ before. A parent booking two children is the account holder, booker and
 payer; the children are the participants, each taking a place, and the
 parent takes one only if booked as taking part. Staff booking at the
 counter act for whoever is in front of them, and are recorded as acting.
-No separate emergency contact is collected for a participant: a guardian is
-reached on their own number, and the emergency number on the door screen
-is the venue's. Every eligibility check is about the person
+A guardian is reached on their own number, and may give one other person
+to call for a participant ([an emergency contact for a child](../features/programmes.md#an-emergency-contact-for-a-child),
+shown on the register on the session's day; nothing medical is collected);
+the emergency number on the door screen is the venue's. Every eligibility check is about the person
 taking part: the account holder's own records when they take part, a
 participant's own when they do, never borrowed through the account, number
 or email used to book ([ADR 0023](../architecture/decisions/0023-participants-apart-from-accounts.md)).
