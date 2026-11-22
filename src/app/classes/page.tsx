@@ -12,6 +12,7 @@ import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory"
 import { rememberBooking } from "@/lib/device-bookings";
 import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
+import ClassIncluded from "@/components/ClassIncluded";
 import PayOnline from "@/components/PayOnline";
 import Dialog from "@/components/Dialog";
 import WaitlistLeaveLink from "@/components/WaitlistLeaveLink";
@@ -305,8 +306,11 @@ function EnrolModal({
   const [termNote, setTermNote] = useState<string | null>(null);
   // Each person takes a place of their own at the class's price (lib/store.ts enrolPeopleOnce), the extras once.
   const places = forIds.length > 0 ? forIds.length + (meToo ? 1 : 0) : 1;
+  // Places a membership includes cost nothing (lib/class-allowances.ts); a whole term is at the term's price.
+  const [free, setFree] = useState(0);
+  const paying = wholeTerm && term ? places : Math.max(0, places - free);
   const each = wholeTerm && term ? term.total : session.price;
-  const total = Math.round((each * places + (wholeTerm && term ? 0 : pickedTotal(offered, picked))) * 100) / 100;
+  const total = Math.round((each * paying + (wholeTerm && term ? 0 : pickedTotal(offered, picked))) * 100) / 100;
   useEffect(() => {
     if (!session.seriesCode || isFull) return;
     fetch(`/api/classes/term?classId=${session.id}`, { cache: "no-store" })
@@ -554,9 +558,10 @@ function EnrolModal({
                 meToo={meToo}
                 onChange={chooseWho}
               />
-              {places > 1 && (
+              {!isFull && <ClassIncluded t={t} classId={session.id} phone={phone} signedIn={signedIn} ids={forIds} meToo={meToo} onFree={setFree} />}
+              {paying > 1 && (
                 <p className="text-sm font-medium text-slate-700" data-testid="class-places-total">
-                  {t("classes.placesTotal", { n: places, each: each.toFixed(2), total: (each * places).toFixed(2) })}
+                  {t("classes.placesTotal", { n: paying, each: each.toFixed(2), total: (each * paying).toFixed(2) })}
                 </p>
               )}
               {/* Shown unless everybody this enrolment is for has agreed already (ADR 0085). */}
@@ -581,6 +586,7 @@ function EnrolModal({
                   <span>
                     {t("classes.termOption", { n: term.sessions, total: term.total.toFixed(2) })}
                     {term.offPercent > 0 && <span className="block text-xs">{t("classes.termOff", { pct: term.offPercent })}</span>}
+                    {free > 0 && <span className="block text-xs">{t("mci.termNote")}</span>}
                   </span>
                 </label>
               )}

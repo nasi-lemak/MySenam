@@ -98,6 +98,8 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "membership.cover_corrected": "mb6.act.coverCorrected",
   "membership.suspended": "ms7.act.suspended",
   "membership.reactivated": "ms7.act.reactivated",
+  "membership.freeze_approved": "frz.act.approved",
+  "membership.freeze_declined": "frz.act.declined",
   "checkin.membership_admitted": "mb6.act.memberAdmitted",
   "membership.flag_resolved": "mb6.act.flagResolved",
   "checkin.confirmed": "fx9.act.checkinConfirmed",

@@ -98,6 +98,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "membership.cover_corrected": "Corrected whom a membership covers",
   "membership.suspended": "Suspended a membership",
   "membership.reactivated": "Reactivated a membership",
+  "membership.freeze_approved": "Approved a member's request to freeze their membership",
+  "membership.freeze_declined": "Declined a member's request to freeze their membership",
   "checkin.membership_admitted": "Admitted somebody whose membership did not cover the session",
   "membership.flag_resolved": "Decided a booking a membership no longer covers",
   "checkin.confirmed": "Confirmed a customer's own check-in as attendance",

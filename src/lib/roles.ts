@@ -106,6 +106,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // Suspending a membership and reactivating it take away and give back what was paid for, as voiding and giving
   // days back do (lib/membership-suspensions.ts). The desk reads the history; it does not suspend.
   { path: /^\/api\/admin\/memberships\/\d+\/(suspension|reactivate)$/, methods: ["POST"] },
+  // Deciding a member's request to freeze their membership applies a suspension, so it is a manager's as suspending is (lib/membership-freezes.ts).
+  { path: /^\/api\/admin\/membership-freezes\/\d+$/, methods: ["POST"] },
   { path: /^\/api\/admin\/promos$/, methods: ["POST"] },
   // Whether a concession price and a promo code go together here (lib/discounts.ts).
   { path: /^\/api\/admin\/promos\/stacking$/, methods: ["POST"] },
@@ -268,6 +270,7 @@ export const STAFF_ACTIONS = {
   membershipExtend: "POST /api/admin/memberships/1/extend",
   membershipPlans: "POST /api/admin/membership-plans",
   membershipSuspend: "POST /api/admin/memberships/1/suspension",
+  membershipFreezeDecide: "POST /api/admin/membership-freezes/1",
   membershipCovers: "POST /api/admin/memberships/1/covers",
   promos: "POST /api/admin/promos",
   promoVoid: "POST /api/admin/promos/1/void",

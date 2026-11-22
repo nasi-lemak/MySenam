@@ -230,8 +230,11 @@ and are not counted below.
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
+
+| [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
+| [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
-| [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's, a term's or a membership benefit's; nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
+| [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
 | [Ladders: court time and teams](#ladders-court-time-and-teams): held time shows as unavailable; an agreement or a counter-proposal the other player accepts confirms a hold, an expired or unanswered one is no one's fault and frees the active allowance, only a manager's hold needs confirming (on the ladder screen only); a player's own repeated cancellations pause new holds for 24 hours; no simultaneous courts; lineups do not rate individuals | 5 / 2 | Clubs running ladders | Kept; [roadmap](roadmap.md) proposals |
@@ -1422,12 +1425,11 @@ Accepted restrictions, each the safe minimum while the owner decides:
   - The same price per place only; a session at another price is not offered. No
     money moves either way, so nothing is charged or given back.
   - Not for a place paid with a pass entry (spent for that session), part of a
-    term's enrolment (sold as one at the term's share off), priced with a
-    membership's benefit (a safeguard only: no class place is priced by a
-    membership today, as a class is priced at its own rate), still held for payment, a
+    term's enrolment (sold as one at the term's share off), still held for payment, a
     make-up place, one whose session the venue moved and offered everything back
     for, or one already marked in the register or checked in. Each says why; the
-    venue moves or cancels those as before.
+    venue moves or cancels those as before. A place a membership includes moves
+    only to a session the same membership includes, with that month's place left.
   - Once per place: a second move is refused, whoever made the first. Staff move
     and cancel as before.
   - The customer's email is the booking's usual "changed, as you asked" message
@@ -1473,11 +1475,11 @@ Accepted restrictions, each the safe minimum while the owner decides:
   speaks for on that enrolment, and a customer's own notice no longer stands once
   staff mark over it.
 
-Decided (22 November 2026, the owner leaving it to the team's judgement): the
-question whether a place priced with a membership's benefit may be moved does
-not arise, as a membership never prices a class place; if member prices for
-classes are ever built, such a place moves only where the same membership gives
-the same price on the new date. Decided (21 November 2026): a make-up place cancelled by the venue, or by
+Decided (22 November 2026, the owner leaving it to the team's judgement): a
+place a membership [includes](../features/pricing.md#classes-included-in-a-membership),
+at no price, moves only to a session the same membership includes on its date,
+with a place of that month's allowance left (the place itself not counted);
+otherwise it is refused (`PMV_BENEFIT`). Decided (21 November 2026): a make-up place cancelled by the venue, or by
 the customer before the cutoff, gives the make-up back
 ([make-ups](../features/programmes.md#make-ups)). Decided (22 November 2026): a
 customer moves their own place before the cutoff, once, at the same price only,
@@ -1688,6 +1690,64 @@ does not do, as decided by the team on 22 November 2026 or found while building 
   all-or-nothing transaction and its savepoints are the same code the booking engine
   uses on both, but the import itself has not been run against Postgres or driven in
   a browser.
+
+### Classes included in a membership
+
+([Classes included in a membership](../features/pricing.md#classes-included-in-a-membership).)
+The team's decisions of 22 November 2026, the owner having left them to it, and
+what this version does not do:
+
+- **Only the person's own place, session by session.** A whole term is sold as one
+  at its share off and takes no membership's classes; a member joins week by week
+  to use them. A make-up place is free already and counts nothing. A pass or a
+  promo code is not used on an included place (`MCI_INCLUDED`).
+- **Online, the account's own number.** As for a member's price, a guest enrolling
+  online is charged the class's price whatever number is typed; at the counter the
+  number staff take counts.
+- **Every branch.** A membership is a membership of every branch of its business,
+  so its classes are included at each, as its member rates are; a plan cannot limit
+  its classes to the branch that sold it (an owner question if a business wants it).
+- **What counts.** A place counts in the calendar month of its session's date while
+  it stands or after a late cancellation; a no-show uses it. Cancelled by the
+  customer before the cutoff, by staff (not recorded as a late cancellation) or by
+  the venue calling the session off, it goes back. Staff cancelling at the
+  customer's request after the cutoff without recording it as late give it back:
+  the dashboard does not record whose reason it was.
+- **Months are calendar months**, not a month from the day the membership began, and
+  an allowance unused in one month does not carry to the next.
+- **A session the venue moves** ([moving a class](../features/programmes.md#moving-a-class))
+  keeps its included places as they are, even into a month whose allowance is used:
+  the move is the venue's, and nothing is charged for it.
+- **Classes priced at nothing** include nothing (there is nothing to take off), and a
+  session at another price is not one an included place may move to, as for every
+  moved place.
+- No acceptance (UAT) scenario covers it yet; concurrency is exercised on PGlite only.
+
+### A member asking to freeze their membership
+
+([A member asks to freeze their membership](../features/pricing.md#a-member-asks-to-freeze-their-membership).)
+The team's decisions of 22 November 2026, the owner having left them to it, and
+what this version does not do:
+
+- **No fee.** Freezing at the member's request costs nothing; a venue that charges
+  for it takes the fee at the counter (a fee asked online is on the
+  [roadmap](roadmap.md) as proposed).
+- **Days fixed when asked.** A request whose first day has passed before a manager
+  decides it is not approved from a later day (`FRZ_PAST`): the manager declines it
+  and suspends by hand. Nothing closes a stale request by itself; it waits in the
+  queue.
+- **The plan's limits as they are.** The shortest and longest freeze are read from the
+  membership's plan when the member asks, not kept with the term as its benefits are
+  (ADR 0071); a membership on no plan has 7 to 90 days.
+- **Dated freezes only.** A member cannot ask for one until further notice, nor change
+  an open request (they withdraw it and ask again).
+- **Who is told.** The venue's alert address only where it asked to hear of customers'
+  changes, by email (not WhatsApp); a manager is not emailed personally. An
+  approved request's holder is told by the suspension's own email; delivery is the
+  email integration's, not live-verified.
+- A subscription is still charged while frozen, as for any suspension
+  ([suspending a membership](../features/pricing.md#suspending-a-membership)).
+- No acceptance (UAT) scenario covers it yet.
 
 ### Money (M)
 

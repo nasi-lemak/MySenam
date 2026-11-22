@@ -1442,7 +1442,9 @@ the venue's messages and needs the `mysenam_venue_booking_change` template
 approved ([templates](../integrations/whatsapp-templates.md)), which is
 prepared and not yet submitted to Meta. What staff do at the desk is never
 announced back to the desk. The setting is a manager's and is in the activity
-log.
+log. A member's request to freeze their membership is announced by email at
+the same address where the venue hears of changes
+([a member asks to freeze](pricing.md#a-member-asks-to-freeze-their-membership)).
 
 ## Previewing what customers receive
 
