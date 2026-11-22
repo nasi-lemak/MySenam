@@ -266,6 +266,14 @@ const RULES: Rule[] = [
     where: "expires_on < ?",
   },
   {
+    // A class place a customer moved to another session (lib/class-place-moves.ts): kept as long as the register of the session it went to.
+    what: said("clsb.ret.attendance"),
+    days: RETENTION.attendanceDays,
+    action: "deleted",
+    table: "class_place_moves",
+    where: "to_date < ?",
+  },
+  {
     // A lesson the venue moved (lib/lesson-venue-moves.ts): where it was and is, the price difference and the member of staff who moved it.
     what: said("clsb.ret.lessonMoves"),
     days: RETENTION.attendanceDays,
@@ -1261,6 +1269,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await (await import("./attendance")).forgetAttendanceOfUser(userId);
     // Make-ups earned on their places, or used by them: kept with the booking's place, no longer naming the account (lib/class-makeups.ts).
     await (await import("./class-makeups")).forgetMakeupsOfUser(userId);
+    // Class places they moved to another session: the move stays with the booking's place, no longer naming the account (lib/class-place-moves.ts).
+    await (await import("./class-place-moves")).forgetPlaceMovesOfUser(userId);
     // Their applications to be approved for an activity: answers, documents and any slot held. A sign-off already given stays the venue's record.
     await (await import("./approvals")).eraseApprovals(userId);
     // Their relationships to participants go; one nobody else acts for goes too, a sign-off or induction in force taken back first.

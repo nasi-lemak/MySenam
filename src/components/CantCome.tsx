@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import type { CantCome as CantComeState } from "@/lib/absence-notices";
 import { MakeupChooser } from "@/components/MakeupChooser";
+import { PlaceMover } from "@/components/PlaceMover";
 
 /**
  * "Can't come" on a class place (lib/absence-notices.ts; docs/features/programmes.md#cant-come-to-a-class). Before the venue's
@@ -14,6 +15,8 @@ import { MakeupChooser } from "@/components/MakeupChooser";
  * register as the customer's word, the place is kept and nothing is refunded, which it says before anything is done. A notice
  * can be taken back until the session starts. By the account (`bookingId`) or by code and number (My Booking). A notice that earned
  * a make-up (lib/class-makeups.ts) says until when, and offers a session to use it in, after the session too (components/MakeupChooser.tsx).
+ * Before the cutoff, where the class lets customers move their own place (lib/class-place-moves.ts), it also offers moving it to another
+ * session of the same class at the same price, or says why this place is not moved that way (components/PlaceMover.tsx).
  */
 export function CantCome({
   source,
@@ -85,7 +88,15 @@ export function CantCome({
         {makeup}
       </div>
     ) : null;
-  if (state.stage === "cancel" && !onCancel) return null;
+  // Moving the place instead, before the cutoff where the class lets customers; not once a notice is given for it.
+  const mover =
+    state.move && !state.noticeGiven ? (
+      <PlaceMover move={state.move} source={source} onDone={(message) => {
+        onDone?.(message);
+        void load();
+      }} />
+    ) : null;
+  if (state.stage === "cancel" && !onCancel && !mover) return null;
   const button = "mt-2 w-full rounded-lg border border-amber-400 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50";
   return (
     <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-slate-700" data-testid="cant-come">
@@ -102,10 +113,15 @@ export function CantCome({
         </>
       ) : state.stage === "cancel" ? (
         <>
-          <p>{t("abs.beforeCutoff")}</p>
-          <button type="button" disabled={busy} onClick={onCancel} className={button}>
-            {t("abs.cantCome")}
-          </button>
+          {onCancel && (
+            <>
+              <p>{t("abs.beforeCutoff")}</p>
+              <button type="button" disabled={busy} onClick={onCancel} className={button}>
+                {t("abs.cantCome")}
+              </button>
+            </>
+          )}
+          {mover}
         </>
       ) : (
         <>
@@ -113,6 +129,7 @@ export function CantCome({
           <button type="button" disabled={busy} onClick={() => void send(false)} className={button}>
             {t("abs.cantCome")}
           </button>
+          {mover}
         </>
       )}
       {error && (

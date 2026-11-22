@@ -319,11 +319,8 @@ place, so it is that person.
   mark and no longer names who gave it.
 - **A make-up**, where the class offers them: see [make-ups](#make-ups). Once its
   make-up is used, the notice is not taken back (`ABS_MAKEUP_USED`).
-- **Not here**: moving one person's paid place to another session of the same
-  class. The class mover moves a whole session with everyone in it, and there is no
-  path that moves one enrolment between sessions; that is on the
-  [roadmap](../roadmap/roadmap.md) and in
-  [known limitations](../roadmap/known-limitations.md#cant-come-to-a-class-session).
+- **Moving the place instead**, before the cutoff, where the class lets customers:
+  see [moving your own place](#moving-your-own-place-to-another-session).
 
 Tests: `tests/absence-notices.test.ts` (the cancel before the cutoff and its
 refusal of a notice, the notice after it moving no money, the register's and the
@@ -417,6 +414,62 @@ using a child's and a stranger refused, both routes) and
 `tests/components/class-makeups.test.tsx` (the card's *available until* and
 *Choose a session*, asked first, after the session and by code and number, an
 expired one, the account's list, the register's labels).
+
+### Moving your own place to another session
+
+The team's decision of 22 November 2026 (the owner left the money terms to it), approved with
+*Can't come* on 21 November 2026: a class may let the booking's customer move one place to another
+session of the same class instead of cancelling it (`src/lib/class-place-moves.ts`, migration 0364,
+`src/components/PlaceMover.tsx`, `src/components/admin/ClassPlaceMoveSetting.tsx`).
+
+- **Offered by the class, off by default.** A manager ticks *Customers may move their own place* in
+  a weekly class's *Edit* dialog (`classes.customer_moves`, `POST /api/admin/classes/:id/place-moves`,
+  logged as `class.place_moves`), kept on every session of its series; a one-off session has no other
+  session to move to (`PMV_NO_SERIES`). Front desk cannot change it (`MANAGER_ONLY`).
+- **Before the venue's free-cancellation cutoff only.** On the can't-come card, beside the cancel,
+  *Move to another session* lists the same class's other sessions still to start **at the same price
+  per place** with a place free (counting the waiting list's live offers, as an enrolment does), that
+  the person is not in already, on a day the venue is open. One tap, asked first, moves the place
+  (`GET/POST /api/my/bookings/move-place`, and by code and number `/api/bookings/move-place`). A
+  session at another price is not offered (`PMV_PRICE`); after the cutoff it is refused
+  (`PMV_CUTOFF`) and the card is the [notice](#cant-come-to-a-class) as before, with a
+  [make-up](#make-ups) where the class offers them. The venue's house rules for the new date and, at a
+  members-only venue, a membership on it are asked as for an enrolment online.
+- **Who.** The booking's own customer (the account that made it, or by its code and number on My
+  Booking), or a live guardian of the child on the place (not revoked, paused or archived), who did
+  not book it; anybody else is told there is no such booking.
+- **No money moves.** The enrolment keeps its booking, code, price, payment and cancellation terms;
+  only its session changes (its class, court, date and times, as a class move changes an enrolment).
+  Cancelling it later is on its own terms at its new time. So a place whose money is tied to its own
+  session is not moved this way, and the card says why: one paid with a pass entry, spent for that
+  session (`PMV_PASS`); one of a term's enrolment, sold as one at the term's share off (`PMV_TERM`);
+  one priced with a membership's benefit, judged on that date (`PMV_BENEFIT`); one still held for
+  payment (`PMV_HELD`); a make-up place, already a free place in another session (`PMV_MAKEUP`); one
+  whose session the venue moved and offered everything back for (`PMV_VENUE_MOVED`); and one already
+  marked in the register or checked in (`ABS_MARKED`). The venue moves or cancels those as before.
+- **Once per place** (`class_place_moves`, one row per booking): a second move is refused (`PMV_ONCE`).
+  Staff move and cancel as before.
+- **Under both classes' row locks**, taken in the order of their ids so two moves crossing between the
+  same sessions cannot deadlock, then the booking's; every check is made again under them, so two moves
+  of one place make one, and two places moved into one last place take it once (`CLASS_FULL` for the
+  other). The place it left is offered to that session's waiting list as a cancellation's is.
+- **Told** as a customer's own change of a booking: the booking's email, "changed, as you asked", with
+  the new calendar invite, and the venue's change alert where it asked to hear of changes
+  (`notifyRescheduled`; delivery is the email integration's, not live-verified). Staff see *Moved here by
+  the customer from* the old date on the class's roster.
+- What is still not done is in
+  [known limitations](../roadmap/known-limitations.md#cant-come-to-a-class-session). No acceptance (UAT)
+  scenario covers it yet.
+
+Tests: `tests/class-place-moves.test.ts` (the setting off by default and a manager's, a one-off
+refused, the move with the places counted and no money moved, once per place, a full session and one
+held by a waiting-list offer, another price, another class, a pass entry's and a term's place, after the
+cutoff, a co-guardian moving a child's place and a stranger refused, a child already in the session, the
+freed place offered to the waiting list, erasure, two moves at once, two places into one last place,
+both routes with the customer's email and the venue's alert) and
+`tests/components/class-place-moves.test.tsx` (the card's offer beside the cancel, the sessions, asked
+first, the reason a place is not moved, by code and number in Malay, nothing where the class does not
+offer it, the co-guardian's card, the manager's setting).
 
 ### Front-desk moves and approval
 

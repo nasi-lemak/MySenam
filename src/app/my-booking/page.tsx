@@ -738,7 +738,18 @@ export default function MyBookingPage() {
                 ))}
               {/* A class place: can't come is the cancel before the cutoff, a notice to the venue after it (components/CantCome.tsx). */}
               {b.classId !== null && b.status === "confirmed" && (
-                <CantCome key={`${code}:${b.status}`} source={{ code, phone }} who={b.participantName ?? null} onCancel={cancel} onDone={(message) => setChanged(message)} />
+                <CantCome
+                  key={`${code}:${b.status}`}
+                  source={{ code, phone }}
+                  who={b.participantName ?? null}
+                  onCancel={cancel}
+                  onDone={async (message) => {
+                    setChanged(message);
+                    // A place moved to another session (components/PlaceMover.tsx): read it back at its new date and time.
+                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`, { cache: "no-store" });
+                    if (res.ok) setResult(await readJson(res));
+                  }}
+                />
               )}
               {/* Several people on it: one can be taken off, the others staying booked (lib/place-withdrawals.ts). */}
               {b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (

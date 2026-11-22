@@ -7268,6 +7268,7 @@ interface ClassRow {
   who: ClassSession["who"];
   term_off_percent?: number | null;
   makeup_days?: number | null;
+  customer_moves?: boolean | null;
   /** The venue's coach teaching it, where its instructor is one (lib/class-coaches.ts); their name is then the instructor's. */
   coach_id?: number | null;
   instructor_name?: string | null;
@@ -7310,6 +7311,7 @@ function toClass(r: ClassRow): ClassSession {
     who: r.who ?? "anyone",
     termOffPercent: r.term_off_percent ?? null,
     makeupDays: r.makeup_days ?? null,
+    customerMoves: r.customer_moves === true,
   };
 }
 
