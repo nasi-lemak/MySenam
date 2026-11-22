@@ -7,6 +7,7 @@ import { sellAtCounter } from "./counter-sales";
 import { courtOffers, needsOf } from "./court-activities";
 import { getDb, withTransaction } from "./db";
 import { refuse } from "./entitlements";
+import { LATEST_MINUTE } from "./interval";
 import { isBlocked, phoneBlocked, venueNotOpen } from "./limits";
 import { venueIsOpen } from "./listing";
 import { suspendedOn } from "./membership-suspensions";
@@ -14,9 +15,10 @@ import { selectionAtVenue } from "./participant-bookings";
 import { PASS_USE_ORDER_SQL } from "./pass-rules";
 import { phoneKey } from "./phone";
 import { signOffHolds } from "./sign-offs";
-import { courtZone, getCourt, memberNumberTrusted } from "./store";
-import { todayISO } from "./time";
-import { busyness, COUNTER_METHODS, type Busyness, type Court, type CounterMethod, type Refusal } from "./types";
+import { customerInducted } from "./participants";
+import { courtZone, getCourt, getVenue, memberNumberTrusted } from "./store";
+import { currentTime, todayISO } from "./time";
+import { busyness, COUNTER_METHODS, isUnstaffedMinute, type Busyness, type Court, type CounterMethod, type Refusal, type Venue } from "./types";
 import { lockTravelVisits, travelLeft, travelOption, travelSetting, type TravelOption } from "./travel-visits";
 import { signWaiver, waiverSigned, waiverSignedFor } from "./waivers";
 import { activityName } from "./activity-registry";
@@ -63,7 +65,9 @@ import type { ErrorCode } from "./i18n";
  *
  * **Who admits.** The desk, always. The customer themself, by the resource's
  * check-in code, only where its rules allow self check-in, only for their own
- * entry, and only on a membership, travel visit, pass or day pass (nobody takes money there).
+ * entry, and only on a membership, travel visit, pass or day pass (nobody takes money there);
+ * while nobody is behind the counter, only with their own induction here, as
+ * the door code asks (decided 23 November 2026; `unstaffedNow`).
  */
 
 export type EntryAdmit = "membership" | "pass" | "day_pass" | "walk_in" | "travel";
@@ -346,6 +350,19 @@ export async function entryOptions(resource: EntryResource, person: EntryPerson,
 }
 
 /**
+ * Is nobody behind the venue's counter at this clock minute (0–1439, the
+ * venue's own time)? The door code's staffed-window judgement
+ * (`isUnstaffedMinute`), asked of both readings of the minute: today's, and
+ * the business day before running on past midnight (01:00 is 1500 of a day
+ * staffed 08:00–25:00), so somebody in before 04:00 under a window that runs
+ * past midnight counts as staffed.
+ */
+export function unstaffedNow(venue: Pick<Venue, "staffedFromMin" | "staffedToMin">, clockMinute: number): boolean {
+  const runOn = clockMinute + 1440;
+  return isUnstaffedMinute(venue, clockMinute) && (runOn > LATEST_MINUTE || isUnstaffedMinute(venue, runOn));
+}
+
+/**
  * What a booking would ask of this person before they take part, asked of an
  * entry (null: nothing stands in the way): the venue open; the number not
  * refused; who the venue is for; a participant let in only under a live
@@ -371,6 +388,12 @@ async function entryRefusal(
     if (person.participantId !== null) return refuse("NBK_SELF_ONLY");
     const notHere = asTraveller ? null : await accessRefusal(court.venueId, person.userId ?? null);
     if (notHere) return notHere;
+    // Nobody at the desk now: only somebody already shown round here lets themself in, by the same induction the door
+    // code asks (lib/store.ts accessCodeFor). The induction is taken in person while the counter is open.
+    const venue = await getVenue(court.venueId);
+    const zone = await courtZone(court.id);
+    if (venue && unstaffedNow(venue, Math.floor(currentTime(zone) * 60 + 1e-6)) && !(await customerInducted(court.venueId, person.phone, person.userId ?? null)))
+      return refuse("NBK_SELF_INDUCTION");
   } else {
     if (person.participantId !== null) {
       const chosen = await selectionAtVenue(court.venueId, person.phone, [person.participantId], false);

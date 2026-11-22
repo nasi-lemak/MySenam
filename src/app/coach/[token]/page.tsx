@@ -12,15 +12,20 @@ import CoachRegister from "@/components/CoachRegister";
 import Link from "next/link";
 import { linkIn } from "@/lib/link-locale";
 import { staffLocale, staffTranslator } from "@/lib/staff-i18n";
+import { coachOwed, coachPastSessions, monthOf } from "@/lib/coach-record";
+import { money } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
 
 /**
  * A coach's own lessons and the classes they teach, at the private link the venue gave them
  * (lib/coach-schedule.ts), in the coach's own language where they chose one,
- * else the one the visitor reads the site in.
+ * else the one the visitor reads the site in. Below them, their own past 60
+ * days with how each register stands, and what they are owed for a month
+ * (`?month=YYYY-MM`, this month by default) from the manager's coach report
+ * (lib/coach-record.ts).
  */
-export default async function CoachSchedulePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function CoachSchedulePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ month?: string | string[] }> }) {
   const { token } = await params;
   const found = await coachForToken(token);
   if (!found) notFound();
@@ -30,6 +35,9 @@ export default async function CoachSchedulePage({ params }: { params: Promise<{ 
   const lessons = await coachLessons(found.coach.id, today, addDays(today, 30));
   const classes = await coachClasses(found.coach.id, today, addDays(today, 30));
   const days = [...new Set([...lessons.map((l) => l.date), ...classes.map((c) => c.date)])].sort();
+  const past = await coachPastSessions(found.coach.id, today);
+  const month = monthOf((await searchParams)?.month) ?? today.slice(0, 7);
+  const owed = await coachOwed(found.coach, month);
   return (
     <LanguageProvider locale={t.locale} site={site}>
     <div className="mx-auto max-w-xl space-y-4">
@@ -93,6 +101,71 @@ export default async function CoachSchedulePage({ params }: { params: Promise<{ 
           </section>
         ))
       )}
+      {/* Their own lessons and classes of the last 60 days, with how each register stands: counts only, no names. */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+        <h2 className="font-semibold">{t("coachpage.pastTitle")}</h2>
+        {past.length === 0 ? (
+          <p className="mt-2 text-slate-600">{t("coachpage.pastNone")}</p>
+        ) : (
+          <ul className="mt-2 space-y-1">
+            {past.map((p) => (
+              <li key={`${p.kind}-${p.id}`} className="flex flex-wrap justify-between gap-2">
+                <span>
+                  <span className="font-medium">{p.date}</span> {clockRange(p.startMin, p.endMin, t.locale)} ·{" "}
+                  {p.kind === "class" ? t("coachpage.pastClass", { name: p.name ?? "", court: p.court }) : t("coachpage.pastLesson", { court: p.court })}
+                </span>
+                <span className="text-slate-600">
+                  {p.marked > 0 ? t("coachpage.pastCame", { came: p.came, marked: p.marked }) : t("coachpage.pastNoRegister")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {/* Their own row and lessons of the manager's coach report for the month: the same calculation, nobody else's. */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+        <h2 className="font-semibold">{t("coachpage.owedTitle")}</h2>
+        <p className="mt-1 text-xs text-slate-500">{t("coachpage.owedIntro")}</p>
+        <form method="get" className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="text-xs text-slate-600">
+            {t("coachpage.owedMonth")}
+            <input type="month" name="month" defaultValue={owed.month} className="ml-2 rounded border border-slate-300 px-2 py-1 text-sm" />
+          </label>
+          <button type="submit" className="rounded bg-brand-600 px-3 py-1 text-sm font-semibold text-white">
+            {t("coachpage.owedShow")}
+          </button>
+        </form>
+        {owed.lines.length === 0 && owed.totals.lateCancels === 0 ? (
+          <p className="mt-2 text-slate-600">{t("coachpage.owedNone")}</p>
+        ) : (
+          <>
+            <ul className="mt-2 space-y-1">
+              <li className="font-medium">{t("coachpage.owedHeld", { n: owed.totals.lessons, hours: owed.totals.hours })}</li>
+              <li className="font-medium">{t("coachpage.owedTotal", { amount: money(owed.totals.paidFees + owed.totals.unpaidFees) })}</li>
+              <li className="text-slate-600">{t("coachpage.owedSplit", { paid: money(owed.totals.paidFees), unpaid: money(owed.totals.unpaidFees) })}</li>
+              {owed.totals.scheduledLessons > 0 && (
+                <li className="text-slate-600">
+                  {t("coachpage.owedScheduled", { n: owed.totals.scheduledLessons, amount: money(owed.totals.scheduledPaidFees + owed.totals.scheduledUnpaidFees) })}
+                </li>
+              )}
+              {owed.totals.noShows > 0 && <li className="text-slate-600">{t("coachpage.owedNoShows", { n: owed.totals.noShows, amount: money(owed.totals.noShowFees) })}</li>}
+              {owed.totals.lateCancels > 0 && <li className="text-slate-600">{t("coachpage.owedLate", { n: owed.totals.lateCancels, amount: money(owed.totals.lateCancelFees) })}</li>}
+            </ul>
+            <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2">
+              {owed.lines.map((l) => (
+                <li key={l.code} className="flex flex-wrap justify-between gap-2">
+                  <span>
+                    <span className="font-medium">{l.date}</span> {clockRange(l.startMin, l.endMin, t.locale)} · {l.court} · {l.code}
+                  </span>
+                  <span className="tabular-nums">
+                    {money(l.fee)} · {l.paid ? t("coachpage.owedPaid") : t("coachpage.unpaid")} · {t(`coachpage.owed.${l.status}`)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </div>
     </LanguageProvider>
   );

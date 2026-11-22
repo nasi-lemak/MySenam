@@ -721,6 +721,23 @@ there, and only the account holder is let in that way: a child is let in at
 the desk. Where the resource does not allow it, the page says to go to the
 desk (`NBK_SELF_OFF`).
 
+**Out of staffed hours, only with an induction** (decided 23 November 2026,
+under the owner's delegation to the team). While nobody is behind the
+counter by the venue's staffed times, judged at the minute of the check-in as
+the door code judges a booking ([how a time is judged
+staffed](#resources-nobody-is-standing-next-to); a minute after midnight
+counts as staffed where a window running past midnight still covers it),
+somebody letting themself in must hold their own current
+[induction](#inductions) at the venue, the same check the door code makes
+for the customer's own place (`customerInducted`). Without one they are
+refused, with nothing spent: *Out of staffed hours you need your induction
+first: ask at the desk during staffed hours* (`NBK_SELF_INDUCTION`). This
+asks the venue's staffed times, whether or not the resource is marked
+unmanned. Staffed hours are unchanged, and so is admission at the desk,
+where staff are present whatever the venue's hours say. MySenam still gives
+no door code for entry with no set time: a 24-hour gym lets members through
+its door some other way ([known limitations](../roadmap/known-limitations.md)).
+
 **Customers see**, on the venue's page, *No booking needed* for each such
 resource: the walk-in price (or that entry is with a membership or pass), the
 plans that admit and the passes and day passes the venue sells for it, and
@@ -751,7 +768,8 @@ membership, pass, day pass and walk-in; capacity with a booking holding
 places now; concurrent admissions for the last places, also on Postgres; the
 longest stay; check-out; waiver, sign-off, refused number, members only,
 guardian; a child as themself; self check-in only where allowed and only on
-the account's own; a day pass bought online and then used; the venue page's
+the account's own; out of staffed hours only with the person's own induction,
+the desk unchanged; a day pass bought online and then used; the venue page's
 level without names; live occupancy and the grid; the activity log; the
 venue API; the guide).
 
@@ -974,7 +992,9 @@ person's upcoming bookings on a resource with a door code, for staff to decide
 asks for the induction of everybody taking part in the booking: the
 customer's own where they take a place (or where the booking names nobody
 else), and each participant's own. A participant linked to their own login
-counts that account's own induction too, and the account theirs.
+counts that account's own induction too, and the account theirs. Letting
+yourself in on a resource with [no set time](#entry-with-no-set-time) asks
+the customer's own induction in the same way outside staffed hours.
 
 **Older inductions on a family's number.** Until migration 0140 an induction
 could only be filed against a number, so a child shown round on a parent's

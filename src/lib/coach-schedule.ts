@@ -515,23 +515,43 @@ export async function coachPayouts(venueId: number, from: string, to: string): P
     .filter((p) => p.lessons > 0 || p.scheduledLessons > 0 || p.noShows > 0 || p.lateCancels > 0);
 }
 
+/** One lesson of the coach report: how it stands for what the coach is owed. */
+export interface CoachPayoutLine {
+  coachId: number;
+  coach: string;
+  bookingId: number;
+  date: string;
+  startMin: number;
+  endMin: number;
+  code: string;
+  student: string;
+  court: string;
+  fee: number;
+  paid: boolean;
+  /** Went ahead (ended, on the venue's clock), still to come, or a no-show: as `coachPayouts` counts it. */
+  status: "held" | "scheduled" | "no_show";
+}
+
 /**
- * The same, one row per lesson: every coach's, for the venue's books; or
- * (`coachId`) one coach's own, to hand to that coach, naming only the
- * students in their own lessons, never another coach's (a child among them).
+ * The lessons `coachPayouts` counts, one row each: every coach's, for the
+ * venue's books; or (`coachId`) one coach's own, to hand to that coach,
+ * naming only the students in their own lessons, never another coach's (a
+ * child among them). The coach's own page reads the same (lib/coach-record.ts).
  */
-export async function coachPayoutsCsv(venueId: number, from: string, to: string, coachId?: number): Promise<string> {
+export async function coachPayoutLines(venueId: number, from: string, to: string, coachId?: number): Promise<CoachPayoutLine[]> {
   const clock = await venueClock(venueId);
   const rows = (await getDb()
     .prepare(
-      `SELECT k.name AS coach, b.date, b.start_min, b.end_min, b.code, COALESCE(b.participant_name, b.name) AS student, c.name AS court,
+      `SELECT k.id AS coach_id, k.name AS coach, b.id, b.date, b.start_min, b.end_min, b.code, COALESCE(b.participant_name, b.name) AS student, c.name AS court,
               b.coach_fee::float AS fee, b.payment_status, b.no_show
          FROM bookings b JOIN coaches k ON k.id = b.coach_id JOIN courts c ON c.id = b.court_id
         WHERE k.venue_id = ? AND b.status = 'confirmed' AND b.demo = 0 AND b.date BETWEEN ? AND ?${coachId !== undefined ? " AND k.id = ?" : ""}
         ORDER BY k.name, b.date, b.start_min`
     )
     .all(venueId, from, to, ...(coachId !== undefined ? [coachId] : []))) as {
+    coach_id: number;
     coach: string;
+    id: number;
     date: string;
     start_min: number;
     end_min: number;
@@ -542,18 +562,37 @@ export async function coachPayoutsCsv(venueId: number, from: string, to: string,
     payment_status: string;
     no_show: number;
   }[];
+  return rows.map((r) => ({
+    coachId: r.coach_id,
+    coach: r.coach,
+    bookingId: r.id,
+    date: r.date,
+    startMin: r.start_min,
+    endMin: r.end_min,
+    code: r.code,
+    student: r.student,
+    court: r.court,
+    fee: roundMoney(Number(r.fee)),
+    paid: r.payment_status === "paid",
+    status: r.no_show === 1 ? "no_show" : r.date < clock[0] || (r.date === clock[0] && r.end_min <= clock[2]) ? "held" : "scheduled",
+  }));
+}
+
+/** `coachPayoutLines` as a spreadsheet. */
+export async function coachPayoutsCsv(venueId: number, from: string, to: string, coachId?: number): Promise<string> {
+  const lines = await coachPayoutLines(venueId, from, to, coachId);
   return toCsv(
     ["Coach", "Date", "Time", "Booking", "Student", "Court", "Coach fee", "Paid", "Status"],
-    rows.map((r) => [
-      r.coach,
-      r.date,
-      `${formatHour(hoursOf(r.start_min))}–${formatHour(hoursOf(r.end_min))}`,
-      r.code,
-      r.student,
-      r.court,
-      money(Number(r.fee)),
-      r.payment_status === "paid" ? "Yes" : "No",
-      r.no_show === 1 ? "No-show" : r.date < clock[0] || (r.date === clock[0] && r.end_min <= clock[2]) ? "Went ahead" : "Scheduled",
+    lines.map((l) => [
+      l.coach,
+      l.date,
+      `${formatHour(hoursOf(l.startMin))}–${formatHour(hoursOf(l.endMin))}`,
+      l.code,
+      l.student,
+      l.court,
+      money(l.fee),
+      l.paid ? "Yes" : "No",
+      l.status === "no_show" ? "No-show" : l.status === "held" ? "Went ahead" : "Scheduled",
     ])
   );
 }

@@ -27,6 +27,7 @@ import { longEnough } from "./phone";
 import { taxIncluded, venueTax } from "./tax";
 import { receiptPath } from "./receipts";
 import { linkIn } from "./link-locale";
+import { choiceSearch } from "./booking-address";
 import type { VenueCancelCause } from "./counter-refunds";
 import { bookingLinkPath } from "./booking-access";
 import { clockValue, said, type ServerPhrase, type StaffText } from "./staff-text";
@@ -61,7 +62,9 @@ async function deliver(
   person: { phone: string; email?: string | null },
   message: Omit<Compose, "channel" | "recipient">,
   /** False: by email only — a receipt, or a reminder the venue keeps off WhatsApp. */
-  whatsapp = true
+  whatsapp = true,
+  /** What the email says otherwise than the WhatsApp template's parameters (a link the approved template has no room for). */
+  emailVars?: Compose["vars"]
 ) {
   const to: { channel: Channel; recipient: string }[] = [];
   const email = person.email?.trim();
@@ -73,6 +76,7 @@ async function deliver(
     const written = await enqueue({
       ...message,
       ...address,
+      ...(emailVars && address.channel === "email" ? { vars: { ...message.vars, ...emailVars } } : {}),
       dedupeKey: message.dedupeKey && i > 0 ? `${message.dedupeKey}:${address.channel}` : message.dedupeKey,
     });
     first ??= written;
@@ -1014,6 +1018,7 @@ export async function notifyVenueCancelled(
   const { where, when } = slot(locale, place, venue.name, booking);
   const reason = why ? ("phrase" in why ? t(why.phrase) : why.text.trim()) : "";
   const owed = settled ? t(settled.phrase, settled.vars) : t(booking.paymentStatus === "paid" ? "msg.refundOwed" : "msg.nothingOwed");
+  const owedLine = reason ? `${t("pre.why", { reason })}\n${owed}` : owed;
   // A run that stopped after the notice and before the message (found again by `tellOwedNotices`) is not given a second notice.
   const earlier = (await getDb()
     .prepare("SELECT id, ack_token FROM urgent_notices WHERE booking_id = ? AND kind = 'cancelled' ORDER BY id DESC LIMIT 1")
@@ -1047,11 +1052,25 @@ export async function notifyVenueCancelled(
       code: booking.code,
       where,
       when,
-      money: reason ? `${t("pre.why", { reason })}\n${owed}` : owed,
+      money: owedLine,
       ack: linkIn(`${await venueBaseUrl(venue.id)}/ack/${notice.token}`, locale),
     },
-  });
+  }, true,
+  // By email, a way to book again: the venue's page for the same activity and day. The WhatsApp template stays as approved.
+  { money: `${owedLine}\n\n${t("msg.findAnotherTime", { link: linkIn(await findAnotherTimeUrl(venue, booking), locale) })}` });
   return notice.id;
+}
+
+/**
+ * Where a customer whose booking the venue called off finds another time: the venue's booking page
+ * (`/venue/<id>`) on the same activity and the same date, by the page's own `sport` and `date` parameters
+ * (lib/booking-address.ts), or the next day where that date has gone by. Only a choice on the board: nothing
+ * is held, and the board checks the time as for anybody.
+ */
+export async function findAnotherTimeUrl(venue: { id: number; timeZone?: string }, booking: Pick<Booking, "sport" | "date">): Promise<string> {
+  const today = todayISO(venue.timeZone);
+  const date = booking.date < today ? addDays(today, 1) : booking.date;
+  return `${await venueBaseUrl(venue.id)}/venue/${venue.id}${choiceSearch("", { sport: booking.sport, date })}`;
 }
 
 /**

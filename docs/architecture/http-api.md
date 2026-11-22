@@ -547,6 +547,7 @@ the same list (`400`).
 | GET/POST | `/api/coach/:token/register` | `?id[&kind=lesson]` → the register of a lesson of the coach's own (the names of who is on it, never a number) / `{id, action: mark\|walkin\|remove, ...}` as at the desk, from the lesson's day, until the venue's days after; a session that is not theirs is `ATTENDANCE_NOT_FOUND` 404; logged under the coach's name. A coach never locks, reads a report or corrects a closed register |
 | POST | `/api/coach/:token/time-off` | `{ from, until?, reason? }`: days off, at the coach's own link. What is already booked then is counted, for the venue to move |
 | DELETE | `/api/coach/:token/time-off` | `?id`: back at work those days |
+| GET | `/api/coach/:token/record` | `?month=YYYY-MM` (this month on the venue's clock if left out) → `{ past, owed }`: the coach's own lessons and classes of the last 60 days with how each register stands (counts, no names), and their own row and lessons of the coach report for the month, by the manager's report's calculation; never a student's name or number, nothing of another coach's ([programmes](../features/programmes.md#a-coachs-own-past-and-what-they-are-owed)) |
 | POST | `/api/coach/:token/language` | `{ locale }`: the coach's own language, at their link (any the install offers; null for none chosen): their page, calendar and emails are written in it. Recorded in the venue's activity log under their name |
 
 ### Payments and providers' webhooks
