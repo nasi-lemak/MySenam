@@ -1388,7 +1388,9 @@ who counted and who checked it.
   already sold moves no money, and is left out of the total.
 - **Hire deposits are in the drawer but are not takings.** Under the table,
   *Hire deposits held for customers* lists, by how each was held (cash, QR,
-  transfer or card; recorded when the kit went out), the deposits taken that day,
+  transfer or card; recorded when the kit went out), the deposits taken that day
+  (one a booking, the resource's figure for each item hired where it is hired by the item,
+  [venue operations](venue-operations.md#equipment-hire-and-deposits)),
   given back and kept, each with who did it, and what is **still held** at the end of
   the day. That figure is the one definition of a deposit held
   (`src/lib/hire-deposits.ts`) that the reports' liabilities use too

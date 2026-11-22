@@ -349,6 +349,49 @@ describe("the instructor, at their own link", () => {
       vi.useRealTimers();
     }
   });
+
+  it("marks a class they are the instructor of at the same link, by name, from its day, and never another coach's class", async () => {
+    const date = day(3);
+    const room = await createCourt({ venueId, name: `Tennis room ${++n}`, sport: "tennis", offPeakRate: 5, peakRate: 8, capacity: 10 });
+    if (!room.ok) throw new Error("room");
+    const made = await createClassSessions({ courtId: room.court.id, name: `Coached tennis ${++n}`, instructor: "", coachId: ana.id, date, start: H(17), end: H(18), capacity: 8, price: 15, weeks: 1 });
+    if (!made.ok) throw new Error(made.error);
+    const theirs = made.classes[0];
+    const room2 = await createCourt({ venueId, name: `Tennis room ${++n}`, sport: "tennis", offPeakRate: 5, peakRate: 8, capacity: 10 });
+    if (!room2.ok) throw new Error("room");
+    const other = await createClassSessions({ courtId: room2.court.id, name: `Ben's tennis ${++n}`, instructor: "", coachId: ben.id, date, start: H(17), end: H(18), capacity: 8, price: 15, weeks: 1 });
+    if (!other.ok) throw new Error(other.error);
+    const b = await enrolled(theirs.id, "Nadia Pupil");
+    const link = await setCoachLink(ana.id, venueId, true);
+    const token = link!.link!.pageUrl.split("/coach/")[1];
+    const params = { params: Promise.resolve({ token }) };
+    const get = (kind: string | null, id: number) =>
+      coachRegisterRoute.GET(req(`http://localhost/api/coach/${token}/register?${kind ? `kind=${kind}&` : ""}id=${id}`, "GET", null), params);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // The day before: the names, read-only.
+      vi.setSystemTime(noonOn(day(2)));
+      const early = (await (await get("class", theirs.id)).json()).register;
+      expect(early).toMatchObject({ phase: "early", canMark: false });
+      expect((await coachRegisterRoute.POST(req(`http://localhost/api/coach/${token}/register`, "POST", null, { kind: "class", id: theirs.id, action: "mark", key: `c:${b.id}`, mark: "present" }), params)).status).toBe(403);
+      vi.setSystemTime(noonOn(date));
+      const got = await get("class", theirs.id);
+      expect(got.status).toBe(200);
+      const register = (await got.json()).register;
+      expect(register.phase).toBe("open");
+      expect(register.lines.map((l: { name: string }) => l.name)).toEqual(["Nadia Pupil"]);
+      expect(register.lines[0]).toMatchObject({ bookingCode: null, phone: null });
+      const posted = await coachRegisterRoute.POST(req(`http://localhost/api/coach/${token}/register`, "POST", null, { kind: "class", id: theirs.id, action: "mark", key: `c:${b.id}`, mark: "present" }), params);
+      expect(posted.status).toBe(200);
+      expect((await posted.json()).line).toMatchObject({ mark: "present", markedBy: "Ana Lim" });
+      // Asked as a lesson, the class's number is no lesson of theirs; another coach's class is not found.
+      expect((await get(null, theirs.id)).status).toBe(404);
+      expect((await get("class", other.classes[0].id)).status).toBe(404);
+      expect((await coachRegisterRoute.POST(req(`http://localhost/api/coach/${token}/register`, "POST", null, { kind: "class", id: other.classes[0].id, action: "walkin", name: "Intruder" }), params)).status).toBe(404);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("the dashboard's routes", () => {

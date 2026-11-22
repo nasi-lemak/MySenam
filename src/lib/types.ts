@@ -223,6 +223,25 @@ export function isHire(court: Pick<Court, "deposit">): boolean {
   return court.deposit > 0;
 }
 
+/**
+ * Hired by the item: a fleet with places (kayaks, boards, bikes) priced per place, each booking taking as many as it hires, so its
+ * deposit is for each item. A resource hired whole (one booking at a time, or one price for the booking however many places it
+ * takes) leaves one deposit per booking.
+ */
+export function hiredByItem(court: Pick<Court, "deposit" | "capacity" | "flatRate">): boolean {
+  return isHire(court) && court.capacity > 1 && !court.flatRate;
+}
+
+/** How many items one booking hires for its deposit: its places on a resource hired by the item, else one. */
+export function itemsHired(court: Pick<Court, "deposit" | "capacity" | "flatRate">, places: number | undefined): number {
+  return hiredByItem(court) ? Math.max(1, Math.floor(places ?? 1)) : 1;
+}
+
+/** The deposit the desk expects for a booking: the resource's deposit for each item hired (lib/store.ts `takeHire`). */
+export function hireDeposit(court: Pick<Court, "deposit" | "capacity" | "flatRate">, places: number | undefined): number {
+  return Math.round(court.deposit * itemsHired(court, places) * 100) / 100;
+}
+
 /** Keeps the emergency note to something readable on a phone at midnight. */
 export const MAX_EMERGENCY_INFO = 300;
 
@@ -755,6 +774,15 @@ export interface HireRecord {
   withheld: number | null;
   condition: HireCondition | null;
   note: string | null;
+  /** How many items the booking hires (`itemsHired`): one record, and one deposit, for them all. */
+  items?: number;
+  /** When the kit is due back: the booking's end, on the venue's clock. Past it while still out, the kit is overdue. */
+  dueAt?: string;
+}
+
+/** Still out past the booking's end (`HireRecord.dueAt`): the desk's *Overdue*. */
+export function hireOverdue(hire: Pick<HireRecord, "returnedAt" | "dueAt">, now: number): boolean {
+  return hire.returnedAt === null && !!hire.dueAt && Date.parse(hire.dueAt) < now;
 }
 
 /** The longest damage note staff may leave, so the column stays readable. */

@@ -41,7 +41,7 @@ import { errorText, translator } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import { emailRefusal, nameRefusal } from "./contact-fields";
 import { classDates, weekdaysRefusal } from "./class-schedule";
-import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
+import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, hireDeposit, itemsHired, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
 import {
   addDays,
   formatHour,
@@ -5334,8 +5334,14 @@ export interface AdminBookingRow extends Booking {
   venueName: string;
   /** Prior no-shows by this phone number, so the desk can spot repeats. */
   priorNoShows: number;
-  /** What this resource is hired out against, 0 when it stays put. */
+  /** What this resource is hired out against, 0 when it stays put: for each item, on a resource hired by the item. */
   courtDeposit: number;
+  /**
+   * The items this booking hires (its places on a resource hired by the item, else 1), and the deposit expected for them
+   * (`hireDeposit`); always set by `listBookingsForDate`, absent read as one item at `courtDeposit`.
+   */
+  hireItems?: number;
+  depositExpected?: number;
   /** The hire against this booking, open or settled. */
   hire: HireRecord | null;
   /** Booked from an account that has proved, by a code, that it holds this number. */
@@ -6339,13 +6345,26 @@ interface HireRow {
   name: string;
   phone: string;
   participant_name: string | null;
+  booking_date: string;
+  booking_end_min: number;
+  booking_players: number | null;
+  court_deposit: number;
+  court_capacity: number;
+  court_flat_rate: boolean | number | null;
+  v_time_zone: string | null;
+  v_lat: number | null;
+  v_lng: number | null;
 }
 
 const HIRE_SELECT = `
-  SELECT h.*, b.code, b.court_id, b.name, b.phone, b.participant_name, c.name AS court_name, c.venue_id
+  SELECT h.*, b.code, b.court_id, b.name, b.phone, b.participant_name, c.name AS court_name, c.venue_id,
+         b.date AS booking_date, b.end_min AS booking_end_min, b.players AS booking_players,
+         c.deposit AS court_deposit, c.capacity AS court_capacity, c.flat_rate AS court_flat_rate,
+         v.time_zone AS v_time_zone, v.lat AS v_lat, v.lng AS v_lng
   FROM hire_records h
   JOIN bookings b ON b.id = h.booking_id
   JOIN courts c ON c.id = b.court_id
+  JOIN venues v ON v.id = c.venue_id
 `;
 
 function toHire(r: HireRow): HireRecord {
@@ -6370,6 +6389,9 @@ function toHire(r: HireRow): HireRecord {
     withheld: r.withheld,
     condition: r.condition,
     note: r.note,
+    items: itemsHired({ deposit: Number(r.court_deposit), capacity: Number(r.court_capacity), flatRate: r.court_flat_rate === true || r.court_flat_rate === 1 }, r.booking_players ?? 1),
+    // Due back when the booking ends, on the venue's clock (a booking past midnight ends the next day).
+    dueAt: slotStartsAt(r.booking_date, Number(r.booking_end_min) / 60, venueZoneOf({ time_zone: r.v_time_zone, lat: r.v_lat, lng: r.v_lng })).toISOString(),
   };
 }
 
@@ -6400,12 +6422,18 @@ async function openHireCountForCourt(courtId: number): Promise<number> {
   return row.n;
 }
 
-/** Everything still out at a venue, oldest first — the desk's chase list. */
-export async function listOpenHires(venueId: number): Promise<HireRecord[]> {
+/**
+ * Everything still out, from any day, the longest overdue first — the desk's chase list (*Kit still out* on the day's bookings): at a
+ * venue, at several (a member of staff's), or everywhere (null).
+ */
+export async function listOpenHires(venueId: number | number[] | null): Promise<HireRecord[]> {
+  const venues = venueId === null ? [] : Array.isArray(venueId) ? venueId : [venueId];
+  if (venueId !== null && venues.length === 0) return [];
+  const where = venueId === null ? "" : ` AND c.venue_id IN (${venues.map(() => "?").join(",")})`;
   const rows = await getDb()
-    .prepare(`${HIRE_SELECT} WHERE c.venue_id = ? AND h.returned_at IS NULL ORDER BY h.taken_at`)
-    .all(venueId) as HireRow[];
-  return rows.map(toHire);
+    .prepare(`${HIRE_SELECT} WHERE h.returned_at IS NULL${where} ORDER BY b.date, b.end_min, h.taken_at, h.id`)
+    .all(...venues) as HireRow[];
+  return rows.map(toHire).sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!));
 }
 
 export type HireResult =
@@ -6417,9 +6445,9 @@ export type HireResult =
  * cash-up can list it under the right till and what is kept or given back later follows the same one. Said for any deposit
  * above nothing; there is no default.
  *
- * The deposit defaults to the court's own figure; staff may override it,
- * including down to nothing, because a waiver still needs the rest of the
- * record — the kayak is out either way. Handing over also checks the customer
+ * The deposit defaults to the court's own figure for each item hired (`hireDeposit`: two kayaks on one booking, twice it; a
+ * resource hired whole, once); staff may override it, including down to nothing, because a waiver still needs the rest of the
+ * record — the kayak is out either way. One hire record per booking, however many items. Handing over also checks the customer
  * in, so the desk does one thing instead of two, and the check-in window
  * applies unchanged: kit does not leave before the slot it belongs to.
  */
@@ -6446,11 +6474,13 @@ export async function takeHire(code: string, deposit?: number, via?: CounterMeth
         : "A deposit is already held on this booking.",
     };
 
-  const held = deposit ?? court.deposit;
+  // The most is the most a resource's deposit can be, for each item hired.
+  const items = itemsHired(court, booking.players);
+  const held = deposit ?? hireDeposit(court, booking.players);
   if (!isAmount(held))
     return { ok: false, error: `A deposit must be ${money(0)} or more, to the ${region().currency.minor}.` };
-  if (held > MAX_DEPOSIT)
-    return { ok: false, error: `A deposit cannot be more than ${money(MAX_DEPOSIT)}.` };
+  if (held > MAX_DEPOSIT * items)
+    return { ok: false, error: `A deposit cannot be more than ${money(MAX_DEPOSIT * items)}.` };
   if (held > 0 && !COUNTER_METHODS.includes(via as CounterMethod))
     return { ok: false, error: "Say how the deposit is held: cash, QR, transfer or card." };
 
@@ -7068,7 +7098,7 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
   const venue = venueCourts("b.court_id", venueId);
   const rows = await db
     .prepare(`
-      SELECT b.*, c.name AS court_name, b.sport AS court_sport, c.deposit AS court_deposit,
+      SELECT b.*, c.name AS court_name, b.sport AS court_sport, c.deposit AS court_deposit, c.capacity AS court_capacity, c.flat_rate AS court_flat_rate,
              v.id AS venue_id, v.name AS venue_name, ci.checked_in_at, ci.checked_out_at,
              ci.source AS check_in_source, ci.confirmed_at AS check_in_confirmed_at,
              u.verified_phone AS user_verified_phone, k.name AS coach_name, ac.name AS account_name
@@ -7087,6 +7117,8 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
     court_name: string;
     court_sport: Sport;
     court_deposit: number;
+    court_capacity: number;
+    court_flat_rate: boolean | number | null;
     venue_id: number;
     venue_name: string;
     user_verified_phone: string | null;
@@ -7219,6 +7251,8 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
     const policy = policies.get(r.venue_id)!;
     const h = history.get(`${r.venue_id}:${phoneKey(booking.phone)}`) ?? { noShows: 0, strikeDates: [] };
     const since = addDays(todayISO(), -policy.strikeDays);
+    // What the resource is hired against, for the deposit this booking's items are expected to leave.
+    const kit = { deposit: Number(r.court_deposit), capacity: Number(r.court_capacity), flatRate: r.court_flat_rate === true || r.court_flat_rate === 1 };
     list.push({
       ...booking,
       courtName: r.court_name,
@@ -7228,6 +7262,8 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
       // Exclude this booking so the count reads as history, not self-reference.
       priorNoShows: h.noShows - (booking.noShow ? 1 : 0),
       courtDeposit: r.court_deposit,
+      hireItems: itemsHired(kit, booking.players),
+      depositExpected: hireDeposit(kit, booking.players),
       hire: hires.get(booking.id) ?? null,
       phoneChecked: r.user_verified_phone !== null && phoneNumber(booking.phone) === r.user_verified_phone,
       addons: extras.get(booking.id) ?? [],

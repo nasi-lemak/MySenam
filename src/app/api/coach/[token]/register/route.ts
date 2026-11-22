@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /**
  * A coach's register of their own sessions, at the private link the venue gave them (lib/coach-schedule.ts, lib/attendance.ts):
  *
- * - `GET ?id[&kind=lesson]` → the register of a lesson of theirs: the names of the people on it (no number), each mark. A session that is
+ * - `GET ?id[&kind=lesson|class]` → the register of a lesson of theirs, or a class they are the instructor of: the names of the people on it (no number), each mark. A session that is
  *   not theirs is answered as not found, whoever's it is.
  * - `POST { id, kind?, action: mark | walkin | remove, ... }` as at the desk (`/api/admin/attendance`), from the session's day, until the
  *   venue's days after; a closed register is a manager's to correct. Each change is in the venue's activity log under their name.

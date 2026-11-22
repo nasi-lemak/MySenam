@@ -2,13 +2,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3000" }),
+  cookies: async () => ({ get: () => undefined }),
+}));
+
+import { NextRequest } from "next/server";
+import { GET as dayRoute } from "../src/app/api/admin/bookings/route";
+import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
+
 import {
   adminCancelBooking,
   cancelBooking,
   createBooking,
   createCourt,
+  createVenue,
   hasOpenHire,
   hireFor,
+  listBookingsForDate,
   listOpenHires,
   listVenues,
   moveBooking,
@@ -16,8 +27,8 @@ import {
   takeHire,
   updateCourt,
 } from "../src/lib/store";
-import { todayISO } from "../src/lib/time";
-import { MAX_DEPOSIT } from "../src/lib/types";
+import { addDays, todayISO } from "../src/lib/time";
+import { hireDeposit, hireOverdue, itemsHired, MAX_DEPOSIT } from "../src/lib/types";
 
 const VENUE = async () => (await listVenues())[0];
 
@@ -38,12 +49,12 @@ async function fleet(deposit: number, capacity = 4) {
 }
 
 /** Book an hour today that is currently running, then freeze the clock in it. */
-async function bookRunningNow(courtId: number, phone: string, hour = 12) {
+async function bookRunningNow(courtId: number, phone: string, hour = 12, players?: number) {
   vi.useRealTimers();
   const date = todayISO();
   vi.useFakeTimers();
   vi.setSystemTime(new Date(`${date}T${String(hour - 1).padStart(2, "0")}:30:00+08:00`));
-  const booking = await createBooking({ courtId, date, hours: [hour], name: "Paddler", phone });
+  const booking = await createBooking({ courtId, date, hours: [hour], name: "Paddler", phone, ...(players ? { players } : {}) });
   vi.setSystemTime(new Date(`${date}T${String(hour).padStart(2, "0")}:15:00+08:00`));
   if (!booking.ok) throw new Error(booking.error);
   return booking.booking;
@@ -468,5 +479,96 @@ describe("money kept back from a deposit", () => {
       .prepare("SELECT COUNT(*)::int AS n FROM counter_sales s JOIN hire_records h ON h.id = s.hire_record_id JOIN bookings b ON b.id = h.booking_id WHERE b.code = ?")
       .get(fine.code)) as { n: number };
     expect(n.n).toBe(0);
+  });
+});
+
+describe("a deposit for each item hired", () => {
+  it("expects the resource's deposit for each item on the booking, as the desk's day says, and holds it by default", async () => {
+    const court = await fleet(50, 8);
+    const booking = await bookRunningNow(court.id, "0150000101", 12, 3);
+    expect(booking.players).toBe(3);
+    const row = (await listBookingsForDate(booking.date, court.venueId)).find((b) => b.code === booking.code)!;
+    expect(row).toMatchObject({ courtDeposit: 50, hireItems: 3, depositExpected: 150 });
+    const out = await takeHire(booking.code, undefined, "cash");
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    // One record, one deposit, for the three.
+    expect(out.hire).toMatchObject({ deposit: 150, items: 3 });
+    // Damage is settled on the booking's one deposit: no more than it held can be kept.
+    const back = await returnHire(booking.code, { condition: "damaged", deductions: [{ reason: "damage", amount: 120 }], note: "Two paddles snapped." });
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.hire.withheld).toBe(120);
+  });
+
+  it("lets staff type another amount, up to the most for each item, never more", async () => {
+    const court = await fleet(50, 8);
+    const typed = await takeHire((await bookRunningNow(court.id, "0150000102", 12, 2)).code, 60, "cash");
+    expect(typed.ok && typed.hire.deposit).toBe(60);
+    const most = await takeHire((await bookRunningNow(court.id, "0150000103", 12, 2)).code, MAX_DEPOSIT * 2, "cash");
+    expect(most.ok).toBe(true);
+    const silly = await takeHire((await bookRunningNow(court.id, "0150000104", 12, 2)).code, MAX_DEPOSIT * 2 + 1, "cash");
+    expect(silly).toEqual({ ok: false, error: `A deposit cannot be more than RM${MAX_DEPOSIT * 2}.` });
+  });
+
+  it("leaves one deposit a booking on a resource hired whole", async () => {
+    // One price for the booking however many places: hired whole.
+    const room = await fleet(80, 10);
+    expect((await updateCourt(room.id, { flatRate: true })).ok).toBe(true);
+    const party = await bookRunningNow(room.id, "0150000105", 12, 6);
+    const held = await takeHire(party.code, undefined, "cash");
+    expect(held.ok && held.hire.deposit).toBe(80);
+    // A resource without places (one booking at a time).
+    const single = await fleet(40, 1);
+    const alone = await takeHire((await bookRunningNow(single.id, "0150000106", 12)).code, undefined, "cash");
+    expect(alone.ok && alone.hire.deposit).toBe(40);
+    // The rule itself.
+    expect(itemsHired({ deposit: 50, capacity: 8, flatRate: false }, 4)).toBe(4);
+    expect(hireDeposit({ deposit: 12.35, capacity: 8, flatRate: false }, 3)).toBe(37.05);
+    expect(hireDeposit({ deposit: 50, capacity: 8, flatRate: true }, 4)).toBe(50);
+    expect(hireDeposit({ deposit: 50, capacity: 1, flatRate: false }, 4)).toBe(50);
+    expect(hireDeposit({ deposit: 0, capacity: 8, flatRate: false }, 4)).toBe(0);
+  });
+});
+
+describe("kit still out, whatever its day", () => {
+  it("lists yesterday's unreturned kit with when it was due back, marked overdue by the venue's clock, until it comes back", async () => {
+    const court = await fleet(50, 8);
+    const booking = await bookRunningNow(court.id, "0150000107", 12, 2);
+    expect((await takeHire(booking.code, undefined, "cash")).ok).toBe(true);
+    // Due back at the booking's end, 13:00 at the venue.
+    const listed = (await listOpenHires(court.venueId)).find((h) => h.bookingCode === booking.code)!;
+    expect(listed.dueAt).toBe(new Date(`${booking.date}T13:00:00+08:00`).toISOString());
+    expect(listed.items).toBe(2);
+    expect(hireOverdue(listed, Date.parse(`${booking.date}T12:59:00+08:00`))).toBe(false);
+    expect(hireOverdue(listed, Date.parse(`${booking.date}T13:01:00+08:00`))).toBe(true);
+    // The next day it is off that day's list but still out: on the chase list, for a member of staff's venues and for everyone.
+    vi.setSystemTime(new Date(`${addDays(booking.date, 1)}T09:00:00+08:00`));
+    expect((await listBookingsForDate(addDays(booking.date, 1), court.venueId)).some((b) => b.code === booking.code)).toBe(false);
+    expect((await listOpenHires([court.venueId])).some((h) => h.bookingCode === booking.code)).toBe(true);
+    expect((await listOpenHires(null)).some((h) => h.bookingCode === booking.code)).toBe(true);
+    expect(await listOpenHires([])).toEqual([]);
+    expect(hireOverdue(listed, Date.now())).toBe(true);
+    // The desk's day, read for today, carries it as *Kit still out*; another venue's desk does not see it.
+    const desk = await createAdmin({ name: "Kit Desk", email: "kit.desk@hire.test", password: "desk-password-1", venueId: court.venueId, role: "desk" });
+    const elsewhere = await createVenue({ name: "Other Lake", area: "Ipoh", address: "y", phone: "0355550199" });
+    if (!desk.ok || !elsewhere.ok) throw new Error("setup");
+    const other = await createAdmin({ name: "Other Desk", email: "other.desk@hire.test", password: "desk-password-2", venueId: elsewhere.venue.id, role: "desk" });
+    if (!other.ok) throw new Error("setup");
+    const read = async (adminId: number) =>
+      (await (
+        await dayRoute(
+          new NextRequest(`http://localhost/api/admin/bookings?date=${addDays(booking.date, 1)}`, {
+            headers: { cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(adminId)).token}` },
+          })
+        )
+      ).json()) as { kitOut: { bookingCode: string; dueAt: string; items: number }[] };
+    expect((await read(desk.admin.id)).kitOut.find((h) => h.bookingCode === booking.code)).toMatchObject({ dueAt: listed.dueAt, items: 2 });
+    expect((await read(other.admin.id)).kitOut.some((h) => h.bookingCode === booking.code)).toBe(false);
+    // Longest overdue first.
+    const all = await listOpenHires(court.venueId);
+    expect(all.map((h) => Date.parse(h.dueAt!))).toEqual([...all.map((h) => Date.parse(h.dueAt!))].sort((a, b) => a - b));
+    expect((await returnHire(booking.code, { condition: "ok" })).ok).toBe(true);
+    expect((await listOpenHires(court.venueId)).some((h) => h.bookingCode === booking.code)).toBe(false);
+    expect(hireOverdue({ returnedAt: "2026-01-01T00:00:00Z", dueAt: listed.dueAt }, Date.now())).toBe(false);
   });
 });

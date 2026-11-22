@@ -614,6 +614,19 @@ What the counter's one-screen tools ([check in & paid](../features/venue-operati
   and the suspension step of round 7) were changed for the question asked
   in the row and *In & paid*, and have not been run since: they run on the
   AI VM with the next release check (kind 4).
+- **Hire kit on a booking of several items is settled per booking, not per
+  item** ([equipment hire](../features/venue-operations.md#equipment-hire-and-deposits)):
+  the deposit is the resource's figure for each item (decided 22 November
+  2026, the owner leaving it to the team), but it is one deposit, one return,
+  one condition and one note for all of them. Damage to one kayak of three is
+  recorded against the booking, with which one said only in the note, and
+  what is kept is limited by the whole deposit; the items cannot come back at
+  different times. The deposit is worked out when the kit is handed over: a
+  place taken off the booking afterwards does not change what is held (P3).
+- **Nobody is reminded that kit is overdue**: *Kit still out* and the
+  booking's kit chip mark it *Overdue* for the desk once the booking's end
+  has passed, and the desk calls; no message goes to the customer or the
+  venue's staff on its own (P3).
 
 ### Activities
 

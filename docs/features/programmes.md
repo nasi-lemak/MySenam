@@ -555,7 +555,9 @@ for the session or its series.
   coach for the new times. A called-off class lets the coach go.
 - **On the coach's schedule.** The coach's private page and calendar feed (`/coach/<token>`,
   `/api/coach-calendar/<token>.ics`) list the classes they teach with how many places are taken, never who
-  is in them; the venue's staff calendar feed names the coach as the instructor.
+  is in them; on the page, each class has the *Roll call* of its [register](#attendance-registers), which
+  shows the names on it (no numbers) and is marked from the session's day, as for a lesson. The venue's
+  staff calendar feed names the coach as the instructor.
 - **Never silently dropped.** A coach retired, on days off over a session, working other hours now, or (should it
   ever happen) not held for it, leaves the class as it is; the dashboard's *Needs attention* list and the
   classes screen say which sessions and why (`classCoachConflicts`), until staff change the instructor or
@@ -1032,8 +1034,9 @@ class mover to refuse, asking `attendanceTaken`).
   venue online that somebody [can't come](#cant-come-to-a-class). Marks are not ratings, results, levels or eligibility, and
   nothing else reads them.
 - **Who marks, and when.** The instructor at their private link (a *Roll call*
-  button on each of their lessons: only sessions of theirs, names and no
-  numbers, `GET/POST /api/coach/:token/register`); the desk or a manager from
+  button on each of their lessons and each class they are the instructor of:
+  only sessions of theirs, names and no numbers,
+  `GET/POST /api/coach/:token/register` with `kind` `lesson` or `class`); the desk or a manager from
   the dashboard (a *Register* button on a class's roster and on a lesson in the
   Bookings tab: a tap list that works on a phone and by keyboard). A register
   opens **on the day of the session**; before that day only a manager marks. It
@@ -1077,7 +1080,8 @@ class mover to refuse, asking `attendanceTaken`).
   [personal data](../architecture/privacy.md#retention)).
 - **Classes taught by a coach.** A class whose instructor is one of the venue's
   coaches (`classes.coach_id`, migration 0281) is marked by that coach at their
-  link as a lesson is (`classCoachId` in `src/lib/attendance.ts` reads the column);
+  link as a lesson is, from the *Roll call* on the class's line of their page
+  (`classCoachId` in `src/lib/attendance.ts` reads the column);
   a class whose instructor is a name only is marked by the desk and managers.
 - **Open games** hosted by the venue's staff have no register: not built.
 

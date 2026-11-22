@@ -5,7 +5,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Booking, busyness, COUNTER_METHODS, Court, CourtAvailability, isHire, isShared, MAX_RECUR_WEEKS, MAX_GROUP_COURTS, Sport, Pass, PublicPolicy, StartOption, VenueClosure, type CounterMethod } from "@/lib/types";
+import { Booking, busyness, COUNTER_METHODS, Court, CourtAvailability, hireDeposit, hiredByItem, isHire, isShared, MAX_RECUR_WEEKS, MAX_GROUP_COURTS, Sport, Pass, PublicPolicy, StartOption, VenueClosure, type CounterMethod } from "@/lib/types";
 import { headedRows, placesPerBooking } from "@/lib/court-activities";
 import { concessionWords } from "@/lib/concessions-shared";
 import { pricedByQuantity } from "@/lib/pricing";
@@ -698,7 +698,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                         ? t("price.free")
                         : t(court.perPlayer ? "board.rateRangePlayer" : "board.rateRange", { from: court.offPeakRate, to: plainAmount(court.peakRate) })}
                       {isShared(court) && ` · ${t("board.places", { n: court.capacity })}`}
-                      {isHire(court) && ` · ${t("board.depositLine", { amount: court.deposit })}`}
+                      {isHire(court) && ` · ${t(hiredByItem(court) ? "board.depositEach" : "board.depositLine", { amount: court.deposit })}`}
                     </div>
                     {/* A launch or tide window narrows the day (ADR 0037): where it is, and by when a hire must be back. */}
                     {launch && (
@@ -1445,7 +1445,10 @@ function BookingForm({
           )}
           {isHire(court) && (
             <div className="text-xs text-amber-700">
-              {t("form.depositNote", { amount: court.deposit })}
+              {/* A deposit for each item hired (lib/types.ts `hireDeposit`): what the counter will hold for the number chosen. */}
+              {hiredByItem(court) && players > 1
+                ? t("form.depositEach", { amount: court.deposit, total: hireDeposit(court, players), n: players })
+                : t("form.depositNote", { amount: court.deposit })}
             </div>
           )}
         </div>
@@ -2223,7 +2226,12 @@ function ConfirmationModal({
             ],
             ...(isHire(court)
               ? ([
-                  [t("done.deposit"), t("done.depositValue", { amount: court.deposit })],
+                  [
+                    t("done.deposit"),
+                    hiredByItem(court) && (booking.players ?? 1) > 1
+                      ? t("done.depositEachValue", { amount: court.deposit, total: hireDeposit(court, booking.players), n: booking.players ?? 1 })
+                      : t("done.depositValue", { amount: court.deposit }),
+                  ],
                 ] as [string, string][])
               : ([] as [string, string][])),
           ].map(([label, value]) => (

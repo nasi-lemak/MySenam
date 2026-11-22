@@ -286,6 +286,49 @@ describe("kinds of kit", () => {
   });
 });
 
+describe("a deposit for each item hired", () => {
+  it("says the deposit is for each one on the board, and what it comes to for the number chosen in the form", async () => {
+    const KAYAKS = { ...COURT, id: 41, name: "Single kayaks", sport: "kayak" as const, capacity: 6, deposit: 50 };
+    availability = [row({ court: KAYAKS, slots: slots(HOURS, true, { capacity: 6, booked: 0 }) })];
+    await act(async () => void board());
+    expect(screen.getByText(/RM50 deposit each/)).toBeTruthy();
+    await tap(0);
+    await priced();
+    // One: the deposit as it always read.
+    expect(screen.getByText(/Plus an RM50 deposit at the counter/)).toBeTruthy();
+    await act(async () => void fireEvent.change(screen.getByLabelText(/^How many/), { target: { value: "2" } }));
+    expect(screen.getByText("Plus a RM50 deposit for each one hired (RM100 for 2) at the counter, back in your hand when the kit is.")).toBeTruthy();
+  });
+
+  it("confirms the deposit for each one and what it comes to for the booking", async () => {
+    const KAYAKS = { ...COURT, id: 43, name: "Single kayaks", sport: "kayak" as const, capacity: 6, deposit: 50 };
+    availability = [row({ court: KAYAKS, slots: slots(HOURS, true, { capacity: 6, booked: 0 }) })];
+    const booking = { id: 10, code: "MS-KAY2", courtId: 43, date: DAY, startHour: 8, endHour: 9, startMin: 480, endMin: 540, name: "Paddler", phone: "0123456789", totalPrice: 30, paymentStatus: "paid", status: "confirmed", players: 2 };
+    const fallback = fetchMock.getMockImplementation() as (url: string) => Promise<unknown>;
+    fetchMock.mockImplementation(async (url: string, init?: { method?: string }) => {
+      if (String(url).includes("/api/bookings") && init?.method === "POST")
+        return { ok: true, status: 201, json: async () => ({ booking, bookings: [booking], skipped: [], seriesCode: null, court: KAYAKS, venue: { name: "Lake", area: "PJ" } }) };
+      return fallback(url);
+    });
+    await act(async () => void board());
+    await tap(0);
+    await priced();
+    await act(async () => void fireEvent.change(screen.getByLabelText(/^How many/), { target: { value: "2" } }));
+    await act(async () => void fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Paddler" } }));
+    await act(async () => void fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: "0123456789" } }));
+    await act(async () => void fireEvent.submit(screen.getByRole("button", { name: /^Book/ }).closest("form")!));
+    expect(await screen.findByText("RM50 each (RM100 for 2), returned with the kit")).toBeTruthy();
+  });
+
+  it("keeps one deposit on a resource hired whole, whatever the number", async () => {
+    const ROOM = { ...COURT, id: 42, name: "Party boat", sport: "kayak" as const, capacity: 6, deposit: 80, flatRate: true };
+    availability = [row({ court: ROOM, slots: slots(HOURS, true, { capacity: 6, booked: 0 }) })];
+    await act(async () => void board());
+    expect(screen.queryByText(/deposit each/)).toBeNull();
+    expect(screen.getByText(/RM80 deposit/)).toBeTruthy();
+  });
+});
+
 describe("kinds of kit under one heading", () => {
   it("shows the heading with its kinds beneath it, together, and offers the other kinds first", async () => {
     const SINGLES = { ...COURT, id: 21, name: "Single kayak", sport: "kayak" as const, capacity: 6, heading: "Kayaks" };

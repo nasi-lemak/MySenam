@@ -6,19 +6,19 @@ import { RegisterPanel, type RegisterKey } from "@/components/RegisterPanel";
 import { translateError } from "@/lib/i18n";
 
 /**
- * A coach's roll call for one of their own lessons, at their private link (lib/attendance.ts): the names of who is on it, Present, Late,
- * Absent or Excused for each, and a walk-in by name. Opens on the lesson's day; a closed register is a manager's to correct. The coach
- * never sees another coach's lesson, a number, or anything else of the venue.
+ * A coach's roll call for one of their own lessons, or a class they are the instructor of (`classes.coach_id`), at their private link
+ * (lib/attendance.ts): the names of who is on it, Present, Late, Absent or Excused for each, and a walk-in by name. Opens on the session's
+ * day; a closed register is a manager's to correct. The coach never sees another coach's session, a number, or anything else of the venue.
  */
-export default function CoachRegister({ token, lessonId }: { token: string; lessonId: number }) {
+export default function CoachRegister({ token, kind, id }: { token: string; kind: "lesson" | "class"; id: number }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const say = useCallback((key: RegisterKey, vars?: Record<string, string | number>) => t(`clsb.c.${key}`, vars), [t]);
-  const load = useCallback(() => fetch(`/api/coach/${token}/register?id=${lessonId}`, { cache: "no-store" }), [token, lessonId]);
+  const load = useCallback(() => fetch(`/api/coach/${token}/register?kind=${kind}&id=${id}`, { cache: "no-store" }), [token, kind, id]);
   const send = useCallback(
     (body: Record<string, unknown>) =>
-      fetch(`/api/coach/${token}/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: lessonId, ...body }) }),
-    [token, lessonId]
+      fetch(`/api/coach/${token}/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, kind, id }) }),
+    [token, kind, id]
   );
   return (
     <div className="mt-2 w-full">
