@@ -103,7 +103,7 @@ describe("the register", () => {
     );
     render(
       <LanguageProvider locale="ms">
-        <CoachRegister token={"x".repeat(30)} lessonId={5} />
+        <CoachRegister token={"x".repeat(30)} kind="lesson" id={5} />
       </LanguageProvider>
     );
     const ms = translator("ms");
@@ -111,6 +111,35 @@ describe("the register", () => {
       fireEvent.click(screen.getByRole("button", { name: ms("clsb.c.rollCall") }));
     });
     expect(screen.getByRole("button", { name: `Amira Binti Ali: ${ms("clsb.c.present")}` })).toBeTruthy();
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe(`/api/coach/${"x".repeat(30)}/register?kind=lesson&id=5`);
+  });
+
+  it("is the roll call of a class the coach teaches, asking for the class's register and marking it as a class", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return { ok: true, json: async () => (init?.method === "POST" ? { line: {} } : { register: register() }) } as unknown as Response;
+      })
+    );
+    render(
+      <LanguageProvider locale="en">
+        <CoachRegister token={"y".repeat(30)} kind="class" id={9} />
+      </LanguageProvider>
+    );
+    const en = translator("en");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: en("clsb.c.rollCall") }));
+    });
+    expect(calls[0].url).toBe(`/api/coach/${"y".repeat(30)}/register?kind=class&id=9`);
+    expect(screen.getByText("Amira Binti Ali")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: `Amira Binti Ali: ${en("clsb.c.late")}` }));
+    });
+    const post = calls.find((c) => c.init?.method === "POST")!;
+    expect(post.url).toBe(`/api/coach/${"y".repeat(30)}/register`);
+    expect(JSON.parse(String(post.init!.body))).toMatchObject({ kind: "class", id: 9, action: "mark", key: "c:1", mark: "late" });
   });
 });
 

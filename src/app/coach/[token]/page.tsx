@@ -16,7 +16,7 @@ import { staffLocale, staffTranslator } from "@/lib/staff-i18n";
 export const dynamic = "force-dynamic";
 
 /**
- * A coach's own lessons, at the private link the venue gave them
+ * A coach's own lessons and the classes they teach, at the private link the venue gave them
  * (lib/coach-schedule.ts), in the coach's own language where they chose one,
  * else the one the visitor reads the site in.
  */
@@ -76,7 +76,7 @@ export default async function CoachSchedulePage({ params }: { params: Promise<{ 
                       {l.phone}
                     </a>
                     {/* The roll call of this lesson (lib/attendance.ts): theirs only, from its day. */}
-                    <CoachRegister token={token} lessonId={l.id} />
+                    <CoachRegister token={token} kind="lesson" id={l.id} />
                   </li>
                 ))}
               {classes
@@ -85,6 +85,8 @@ export default async function CoachSchedulePage({ params }: { params: Promise<{ 
                   <li key={`class-${c.id}`}>
                     <span className="font-medium">{clockRange(c.startMin, c.endMin, t.locale)}</span> ·{" "}
                     {t("clsa.coach.line", { name: c.name, court: c.court, enrolled: c.enrolled, capacity: c.capacity })}
+                    {/* The roll call of a class they teach (lib/attendance.ts `classCoachId`): the names, from the session's day. */}
+                    <CoachRegister token={token} kind="class" id={c.id} />
                   </li>
                 ))}
             </ul>
