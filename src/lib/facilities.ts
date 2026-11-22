@@ -1,3 +1,4 @@
+import type { Phrase } from "./i18n";
 import type { Court, Sport } from "./types";
 
 /**
@@ -106,7 +107,7 @@ export function courtFilterSql(f: CourtFilter): string {
 }
 
 /** Filters searched as one: parking is parking, free or paid. */
-export const AMENITY_FILTERS = ["showers", "parking", "surau", "transit", "changing_rooms", "wheelchair"] as const;
+export const AMENITY_FILTERS = ["showers", "parking", "surau", "transit", "changing_rooms", "wheelchair", "equipment_rental"] as const;
 export type AmenityFilter = (typeof AMENITY_FILTERS)[number];
 
 export function isAmenityFilter(x: unknown): x is AmenityFilter {
@@ -162,8 +163,13 @@ export function summariseCourts(courts: (Pick<Court, "sport" | "offPeakRate"> & 
 }
 
 /** The filters offered as chips, most asked-for first: `?has=aircon,showers`. */
-export const FILTER_CHIPS = ["aircon", "indoor", "showers", "parking", "surau", "transit"] as const;
+export const FILTER_CHIPS = ["aircon", "indoor", "showers", "parking", "surau", "transit", "equipment_rental"] as const;
 export type FilterChip = (typeof FILTER_CHIPS)[number];
+
+/** A chip's label: the amenity's own name, except kit to hire, which a chip asks for as "Equipment for hire". */
+export function chipPhrase(f: FilterChip | CourtFilter): Phrase {
+  return f === "equipment_rental" ? "fac.equipmentHire" : `fac.${f}`;
+}
 
 export const FILTER_ICONS: Record<FilterChip | "outdoor" | "floodlit", string> = {
   aircon: "❄️",
@@ -174,6 +180,7 @@ export const FILTER_ICONS: Record<FilterChip | "outdoor" | "floodlit", string> =
   parking: AMENITY_ICONS.free_parking,
   surau: AMENITY_ICONS.surau,
   transit: AMENITY_ICONS.transit,
+  equipment_rental: AMENITY_ICONS.equipment_rental,
 };
 
 export type Highlight = { kind: "court"; key: "aircon" | "indoor" | "floodlit" } | { kind: "amenity"; key: Amenity };

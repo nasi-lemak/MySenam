@@ -1471,6 +1471,38 @@ not make beyond the reminder. Email delivery is the
   several-courts choices, the grid and the promo code's days and hours are
   tested in jsdom, not in a browser scenario.
 
+### Who has paid, game sizes, equipment for hire and levels
+
+([Splitting the cost](../features/payments-and-credit.md#splitting-the-cost-with-friends),
+[how many a game looks for](../features/matchmaking.md#how-many-a-game-looks-for),
+[facilities](../features/discovery.md),
+[what each level means](../features/matchmaking.md#what-each-level-means).)
+Accepted restrictions, decided by the team on 22 November 2026:
+
+- **Who has paid** is shown to the booker only, on their own booking, by its
+  code and number. The name is whatever the friend typed when paying: their
+  word, never checked. A share whose payment page is open shows *not yet
+  paid* until the gateway settles it, which is the
+  [payments integration](#integrations-awaiting-live-verification-or-a-partner)
+  and is tested against a fake gateway only. Staff screens are unchanged.
+- **Game sizes** are the team's starting numbers, kept in the code
+  (`gamePlayers` in the catalogue), not set per venue or per operator's own
+  activity (those get ten, unless their courts take more per booking). No
+  activity's number counts above 30; the database holds splits to 30 ways
+  (migration 0368).
+- **Equipment for hire** is the venue's own tick of *equipment rental*: it
+  says nothing of what kit, for which sport, or its price, and it books
+  nothing (rentals on a booking are [extras](../features/payments-and-credit.md#extras-rentals-and-sales-with-a-booking)).
+  The home page's chips are checked through the shared list and the venue
+  search, not rendered in a test.
+- **Level descriptions** are guidance for a self-declared level; there is no
+  separate first-time level (beginner includes first-timers), so matching is
+  unchanged. A choice's tooltip may not show on a phone; the line under the
+  choice does. League, ladder, tournament and team-league levels, set by
+  staff, have no descriptions.
+- The Malay, Chinese and Tamil wording of all four is machine-assisted and
+  unreviewed ([languages](#languages)).
+
 ### Live accounting push
 
 ([Xero](../integrations/xero.md),
@@ -1846,6 +1878,7 @@ IDs are not reused. Each fix came with the test recommended above.
 | B78 | At the counter, when a number with strikes was refused, *Take payment now* asked how it was paid with a select that started on **Cash**, so *Book, paid now* pressed without changing it recorded cash; the select now starts with no method chosen and *Book, paid now* waits until staff choose one, as the counter form's *Book & paid* buttons do | `tests/components/counter-overrides.test.tsx` |
 | B79 | *Your matches* gave the day a league's, ladder's or team fixture's reported result stands by as the report's date in UTC plus three days, so a report made between midnight and 8 am in Malaysia showed a day early; it is now the venue's date three days after the report's moment. | `tests/my-matches.test.ts` |
 | B80 | The *Activity* select on *Add courts, lanes, bays or a facility* sat inside its label, so a browser named it by the label and the activity chosen ("Activity Badminton"), and a screen reader read both; the label now points at the select, which is named *Activity* alone | `tests/components/activities-ui.test.tsx`, `tests/uat/venue-setup.uat.ts` |
+| B81 | What the activity catalogue keeps in the code and not in the `activities` table was lost once the table was read (on the server, and in the browser, which is handed the server's list): whether an activity is usually sold as entry (`entrySuited`), so search did not open on walking in for a gym, climbing or bouldering, and the booking-rules editor did not offer entry for them, as [discovery](../features/discovery.md) and [activities](../features/activities.md) describe. Found while adding the activities' game sizes, which would have been lost the same way; a built-in read from the table now keeps both (`src/lib/activities.ts`) | `tests/activities.test.ts` (*holds every built-in*) |
 
 #### Business-process audit, 6 November 2026
 

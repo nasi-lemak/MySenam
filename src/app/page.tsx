@@ -10,7 +10,7 @@ import { showingFor, siteNotice } from "@/lib/notices";
 import { serverT } from "@/lib/locale";
 import { currentStorefront } from "@/lib/storefront";
 import { sportLabel } from "@/lib/i18n";
-import { FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type FilterChip } from "@/lib/facilities";
+import { chipPhrase, FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type FilterChip } from "@/lib/facilities";
 import { Highlights } from "@/components/VenueFacilities";
 import { coversFor } from "@/lib/photos";
 import { photoAt, srcSet } from "@/lib/photos-shared";
@@ -184,7 +184,7 @@ export default async function HomePage({
                 aria-pressed={on}
                 className={`rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
               >
-                {FILTER_ICONS[f]} {t(`fac.${f}`)}
+                {FILTER_ICONS[f]} {t(chipPhrase(f))}
               </Link>
             );
           })}

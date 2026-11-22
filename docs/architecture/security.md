@@ -277,6 +277,7 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | Registration (asking for the emailed link) | 5 per hour per client address (`MYSENAM_SIGNUPS_PER_ADDRESS_PER_HOUR`); and at most 3 emails an hour and 5 a day to one address, with the same answer past them ([signing up](authentication.md#signing-up)) |
 | Checking or using a sign-up link | Same budget as signing in |
 | Booking lookup / cancel by code | 20 per 10 min |
+| The booker's split read, who has paid each share (`/api/bookings/split/shares`) | 60 per 10 min (every unpaid booking on the account page asks as it opens); a wrong code or number is answered as a booking not split |
 | Booking creation | 20 per hour |
 | The MCP server without a key | 60 per minute ([MCP server](../integrations/mcp.md)); with a key, the public API's 120 per minute per key; signed in from an assistant, 120 per minute per connection |
 | Registering an AI assistant's connector (`/api/oauth/register`) | 30 per hour (a provider registers for all its users from few addresses) |

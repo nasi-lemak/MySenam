@@ -72,8 +72,16 @@ describe("the catalogue", () => {
       expect(["full", "basic", "specialised"]).toContain(a!.support);
       // Anything short of full says what is missing.
       if (a!.support !== "full") expect(a!.supportNote, b.key).toBeTruthy();
+      // What the catalogue keeps in the code, not the table, comes through as it gives it (B81).
+      expect(a!.gamePlayers, b.key).toBe(b.gamePlayers);
+      expect(a!.entrySuited, b.key).toBe(b.entrySuited);
     }
     expect(all.length).toBeGreaterThanOrEqual(32);
+    expect(all.find((x) => x.key === "futsal")!.gamePlayers).toBe(14);
+    expect(all.find((x) => x.key === "football")!.gamePlayers).toBe(22);
+    expect(all.find((x) => x.key === "badminton")!.gamePlayers).toBeUndefined();
+    expect(all.find((x) => x.key === "gym")!.entrySuited).toBe(true);
+    expect(activity("gym").entrySuited).toBe(true);
   });
 
   it("is found by any name or alias, in any language", () => {

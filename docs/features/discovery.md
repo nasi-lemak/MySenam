@@ -245,8 +245,11 @@ can compare venues and search by it.
   to four highlights on each card: air-con or indoor, floodlights, then
   showers, parking, surau and LRT/MRT, in that order.
 - **Players filter** by *Must have* chips on the home page and in search:
-  air-con, indoor, showers, parking (free or paid), surau, near LRT/MRT
-  (`?has=aircon,showers`). In search the court chips are the ones that mean
+  air-con, indoor, showers, parking (free or paid), surau, near LRT/MRT,
+  equipment for hire (`?has=aircon,showers,equipment_rental`; the venue's
+  *equipment rental* facility, added by the team on 22 November 2026 and
+  searched like the other facilities; `tests/facilities.test.ts`,
+  `tests/components/search-shape.test.tsx`). In search the court chips are the ones that mean
   something for the chosen activity (outdoor and floodlit for football, none
   for kayaks); amenity chips are always offered. Court features apply to the same court as the
   sport asked for: air-con badminton finds venues with an air-conditioned

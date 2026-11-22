@@ -9,6 +9,8 @@ import type { GamePlayer, Level, OpenGame } from "@/lib/games";
 import type { PlayerSuggestion } from "@/lib/matchmaking";
 import type { Group } from "@/lib/groups";
 import { reasonText } from "./Suggested";
+import { LevelHint } from "@/components/LevelHint";
+import { levelHintPhrase } from "@/lib/level-hints";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
 
@@ -256,17 +258,20 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
         {t("games.shareEach")}
         <input type="number" min={0} step="0.5" value={share} disabled={paid} onChange={(e) => setShare(e.target.value)} className={`w-20 ${input}`} name="share" />
       </label>
-      <label className="flex flex-col text-slate-500">
-        {t("games.levelWanted")}
-        <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input} name="level">
-          <option value="">{t("games.allLevels")}</option>
-          {LEVELS.map((l) => (
-            <option key={l} value={l}>
-              {t(`games.level.${l}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex max-w-xs flex-col gap-1">
+        <label className="flex flex-col text-slate-500">
+          {t("games.levelWanted")}
+          <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input} name="level">
+            <option value="">{t("games.allLevels")}</option>
+            {LEVELS.map((l) => (
+              <option key={l} value={l} title={t(levelHintPhrase(l, g.sport))}>
+                {t(`games.level.${l}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <LevelHint level={level} sport={g.sport} className="text-slate-500" />
+      </div>
       <input placeholder={t("games.note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={`min-w-0 flex-1 ${input}`} name="note" />
       {g.seriesId !== null && (
         <fieldset className="flex gap-3 text-slate-600">

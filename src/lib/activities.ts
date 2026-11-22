@@ -105,6 +105,20 @@ function toActivity(r: Record<string, unknown>): Activity {
     country: parse(r.country, {}),
     position: Number(r.position),
     active: r.active === true,
+    ...codeOnly(String(r.key), r.builtin === true),
+  };
+}
+
+/**
+ * What the catalogue says of a built-in that the table does not hold: whether it is usually sold as entry
+ * (`entrySuited`) and how many play one game of it (`gamePlayers`). Without this they were lost once the
+ * table was read (B81).
+ */
+function codeOnly(key: string, builtin: boolean): Pick<Activity, "entrySuited" | "gamePlayers"> {
+  const a = builtin ? BUILTIN_ACTIVITIES.find((x) => x.key === key) : undefined;
+  return {
+    ...(a?.entrySuited !== undefined ? { entrySuited: a.entrySuited } : {}),
+    ...(a?.gamePlayers !== undefined ? { gamePlayers: a.gamePlayers } : {}),
   };
 }
 

@@ -52,6 +52,12 @@ export const POLICIES = {
   phoneCode: { limit: 10, windowMs: 10 * MINUTE },
   /** Booking codes are short, so lookup/cancel are guessable without this. */
   bookingLookup: { limit: 20, windowMs: 10 * MINUTE },
+  /**
+   * The booker's split read (who has paid each share), asked by every unpaid booking on the account page and My
+   * Booking as they open, so apart from lookups. Its answer is the same for a wrong code or number as for a booking
+   * not split, so it tells a guesser nothing a lookup would not, unless both are right and the booking is split.
+   */
+  splitShares: { limit: 60, windowMs: 10 * MINUTE },
   /** An official's results link: a referee enters a match every few minutes; the secret is too long to guess. */
   official: { limit: 120, windowMs: 10 * MINUTE },
   /** Stops a script filling a venue's day with junk bookings. */

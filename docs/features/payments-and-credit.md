@@ -1207,8 +1207,11 @@ once, and for a year.
 A booker who already has their group can split what a booking costs
 (`src/lib/splits.ts`, migration 0062), without anybody needing an account:
 on the booking confirmation and on My Booking, *Split the cost*, 2 to 10 ways
-(the booker included), gives a link to send, with *Copy link* and *Send on
-WhatsApp*. A court opened as a game is not offered it (the server refuses it
+(the booker included), or for a team sport as many as its game takes (futsal
+14, football 22; the numbers and the bound of 30 are in
+[how many a game looks for](matchmaking.md#how-many-a-game-looks-for);
+`mostSplitParts` in `src/lib/court-activities.ts`, migration 0368), gives a
+link to send, with *Copy link* and *Send on WhatsApp*. A court opened as a game is not offered it (the server refuses it
 there): My Booking and the account page point to the game instead, where each
 player pays their own share (`tests/components/booking-payment.test.tsx`).
 
@@ -1220,6 +1223,20 @@ player pays their own share (`tests/components/booking-payment.test.tsx`).
   and each share has its own receipt. The page says how many shares are paid
   and stops taking payment once all are, or once the booking is paid,
   cancelled or has started.
+- **Who has paid, for the booker only.** Wherever the booker sees *Split the
+  cost* (the confirmation, My Booking, the account page), a split made before
+  comes back with its link, and each friend's share is listed as *paid by
+  <name>* or *not yet paid*, in the order they were paid
+  (`sharesOf`, `POST /api/bookings/split/shares`, with the booking's code and
+  number as proof, as for splitting it). The name is the one the friend typed
+  when paying through the booker's link; the friend's page says the booker
+  sees it, and not their number or email. A payer's number and email are never
+  shown, a share being paid but not settled is *not yet paid*, a share owed
+  back (it came after every share was taken) is not listed, and a name erased
+  since reads *paid*. The friends' page never names who paid. Decided by the
+  team, 22 November 2026; tested in `tests/splits.test.ts` and
+  `tests/components/split-shares.test.tsx`
+  ([privacy](../architecture/privacy.md#a-split-payers-name-to-the-booker)).
 - **The booker** pays the rest: *Pay online* asks only for what is left, or
   nothing once friends have covered it. A share is the total divided by the
   number of ways, rounded down to the cent; the booker's part takes the

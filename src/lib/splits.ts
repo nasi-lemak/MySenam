@@ -6,13 +6,14 @@ import { findBooking, getCourt, getVenue } from "./store";
 import { roundMoney } from "./region";
 import { isPastSlot } from "./time";
 import { venueZoneOf } from "./zones";
-import { MAX_SPLIT_PARTS } from "./types";
+import { MOST_GAME_PLAYERS, mostSplitParts } from "./court-activities";
 
 /**
  * Splitting a booking's cost with friends, without accounts.
  *
- * The booker chooses how many ways (2 to 10, themselves included) and gets a
- * link to send. Each friend who opens it pays one share to the venue online,
+ * The booker chooses how many ways (2 to 10, themselves included, or as many
+ * as the activity's game takes: futsal 14, football 22; `mostSplitParts`)
+ * and gets a link to send. Each friend who opens it pays one share to the venue online,
  * through the venue's own payment page, towards the booking (as players in
  * an open game do: `bookings.shares_paid`). The booker pays what is left, or
  * nothing once the shares cover it all.
@@ -24,9 +25,18 @@ import { MAX_SPLIT_PARTS } from "./types";
  * - A share paid after every share is taken, after the booking was paid in
  *   full or cancelled, is owed back by the venue; so is every share if the
  *   booking is cancelled later. Each share has its own receipt.
+ * - The booker, and only the booker, sees who paid each share: the name the
+ *   friend gave when paying, never their number or email (`sharesOf`).
  */
 
-export const MAX_PARTS = MAX_SPLIT_PARTS;
+/** The most ways any booking can be split; each activity's own limit is `mostSplitParts`. */
+export const MAX_PARTS = MOST_GAME_PLAYERS;
+
+/** What erasure and retention leave of a payer's name (lib/privacy.ts `ANONYMOUS`; not imported, as privacy.ts reaches this module). */
+const ERASED_NAME = "(removed)";
+
+/** One friend's share as the booker sees it: paid, by the name the friend gave (null once erased), or not yet. */
+export type ShareState = { paid: true; name: string | null } | { paid: false };
 
 export interface Split {
   id: number;
@@ -72,6 +82,9 @@ export async function splitBooking(code: string, phone: string, parts: unknown):
     return { ok: false, error: `Split it 2 to ${MAX_PARTS} ways, yourself included.`, status: 400 };
   const booking = await findBooking(code, phone);
   if (!booking) return { ok: false, error: "Booking not found.", status: 404 };
+  // Ten ways, or as many as the activity's game takes.
+  const most = mostSplitParts(booking.sport);
+  if ((parts as number) > most) return { ok: false, error: `Split it 2 to ${most} ways, yourself included.`, status: 400 };
   if (booking.status !== "confirmed") return { ok: false, error: "That booking was cancelled.", status: 409 };
   if (booking.paymentStatus === "paid") return { ok: false, error: "That booking is paid already.", status: 409 };
   if (booking.holdUntil) return { ok: false, error: "This venue holds a booking only until it is paid: pay it first, then settle up with your friends.", status: 409 };
@@ -127,6 +140,35 @@ export async function splitFor(bookingId: number): Promise<Split | null> {
     | { id: number; booking_id: number; parts: number; share: number | string; token: string }
     | undefined;
   return r ? { id: r.id, bookingId: r.booking_id, parts: r.parts, share: Number(r.share), token: r.token, paid: await paidShares(r.id) } : null;
+}
+
+/**
+ * Each friend's share as the booker sees it, those paid first in the order
+ * they were paid: who paid it, by the name they typed on the booker's link,
+ * or not yet paid. Never a payer's number or email. A share owed back (it
+ * came after every share was taken) is not one of them, as it is not counted.
+ */
+export async function sharesOf(split: Pick<Split, "id" | "parts">): Promise<ShareState[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT payer_name FROM online_payments WHERE split_id = ? AND purpose = 'split' AND status = 'paid' AND refund_due = 0
+        ORDER BY paid_at, id`
+    )
+    .all(split.id)) as { payer_name: string | null }[];
+  const friends = Math.max(0, split.parts - 1);
+  const paid: ShareState[] = rows.slice(0, friends).map((r) => {
+    const name = r.payer_name?.trim() ?? "";
+    return { paid: true, name: name === "" || name === ERASED_NAME ? null : name };
+  });
+  return [...paid, ...Array.from({ length: friends - paid.length }, (): ShareState => ({ paid: false }))];
+}
+
+/** The booker's own split, by their code and number (the proof `splitBooking` asks), with who paid each share; null if not split. */
+export async function bookerSplit(code: string, phone: string): Promise<{ split: Split; shares: ShareState[] } | null> {
+  const booking = await findBooking(code, phone);
+  if (!booking) return null;
+  const split = await splitFor(booking.id);
+  return split ? { split, shares: await sharesOf(split) } : null;
 }
 
 /** What a friend sees at the link. */
