@@ -105,6 +105,8 @@ export const POLICIES = {
   quote: { limit: 120, windowMs: 10 * MINUTE },
   /** A venue's own systems on the public API, per key: plenty for a front-desk screen polling, not a scrape. */
   api: { limit: 120, windowMs: MINUTE },
+  /** A venue's door, turnstile or gate on the entry endpoints, per key (ADR 0090): ten a second, a busy gym's doors at opening, not a walk through codes. */
+  apiEntry: { limit: 600, windowMs: MINUTE },
   /** Staff looking a customer's account up by email or number, per staff account (lib/customer-lookup.ts): a counter's worth an hour, not a walk through the numbers. */
   staffLookup: { limit: 30, windowMs: 60 * MINUTE },
   /** The same, per address, so fresh staff accounts from one place do not each get the allowance. */

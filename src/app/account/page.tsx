@@ -15,6 +15,7 @@ import CheckInQr from "@/components/CheckInQr";
 import Wallet from "@/components/Wallet";
 import MyWaitlist from "@/components/MyWaitlist";
 import MyPasses from "@/components/MyPasses";
+import EntryPass from "@/components/EntryPass";
 import MyMemberships from "@/components/MyMemberships";
 import MembershipFreeze from "@/components/MembershipFreeze";
 import MyReceipts from "@/components/MyReceipts";
@@ -274,6 +275,8 @@ export default function AccountPage() {
         )}
       </section>
 
+      {/* Their personal entry code for a venue's door or turnstile, where one takes it (components/EntryPass.tsx, ADR 0090). */}
+      <EntryPass />
       {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
       <MyMatches />
       {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}

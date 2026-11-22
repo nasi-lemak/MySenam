@@ -12,10 +12,14 @@ accounting system (`src/lib/api-keys.ts`, `src/lib/public-api.ts`,
 staff → API and webhooks*, which warns that a key sees customers' names and
 numbers and a write key can book and cancel.
 
-**Keys.** Each key is for one venue, *read only* or *read and write*, and is
-shown once when made; only its SHA-256 is kept. Up to 10 per venue, each
-revoked at once and for good. The list shows when each was last used. Calls
-are limited to 120 a minute per key.
+**Keys.** Each key is for one venue, *availability only*, *read only*, *read and
+write*, or *for a door or turnstile*, and is shown once when made; only its
+SHA-256 is kept. Up to 10 per venue, each revoked at once and for good. The list
+shows when each was last used. Calls are limited to 120 a minute per key. A key
+*for a door or turnstile* (scope `entry`, its secret starting `ms_e_`) calls the
+[entry endpoints](#for-devices) and nothing else, no other key calls them, and it
+has a door's budget: 600 a minute per key
+([ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)).
 
 **Rotating without stopping a device** (the team's decision of 22 November 2026,
 migration 0368, [ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md#amendment-22-november-2026-the-teams-decision-migration-0368-devices-keep-working)).
@@ -58,7 +62,7 @@ tools (`403` on a write); a person's key at a venue moved to another business st
 
 | Call | Scope | What |
 | --- | --- | --- |
-| `GET /venue` | read | The venue, its hours and courts with rates; a court taking entries with no set time also says so (`entry`: its walk-in `price`, `maxStayMinutes`, `selfCheckIn`; [entry](../features/venue-operations.md#entry-with-no-set-time)). Each court says which courts share its floor (`sharesFloorWith`: every court a booking of it takes too, and is taken by; `parts` and `partOf`: [courts that share a floor](../features/booking.md#courts-that-share-a-floor)) and whether it may be used with nobody on the counter (`unmanned`); the venue says when somebody is on the counter (`staffedFromMin`, `staffedToMin`, minutes of the business day as the venue stores them since migration 0365: both null always staffed, equal never, a start after the end across midnight) and whether it has any time outside that (`unstaffedHours`; [unstaffed hours](../features/venue-operations.md#resources-nobody-is-standing-next-to)). Nobody is let in, or checked out, through the API: entries are the desk's and the customer's own |
+| `GET /venue` | read | The venue, its hours and courts with rates; a court taking entries with no set time also says so (`entry`: its walk-in `price`, `maxStayMinutes`, `selfCheckIn`; [entry](../features/venue-operations.md#entry-with-no-set-time)). Each court says which courts share its floor (`sharesFloorWith`: every court a booking of it takes too, and is taken by; `parts` and `partOf`: [courts that share a floor](../features/booking.md#courts-that-share-a-floor)) and whether it may be used with nobody on the counter (`unmanned`); the venue says when somebody is on the counter (`staffedFromMin`, `staffedToMin`, minutes of the business day as the venue stores them since migration 0365: both null always staffed, equal never, a start after the end across midnight) and whether it has any time outside that (`unstaffedHours`; [unstaffed hours](../features/venue-operations.md#resources-nobody-is-standing-next-to)). Read only: letting people in is the entry endpoints' (below), with a door's own key |
 | `GET /availability?date=&sport=` | read | Each court's day: when a booking may start and for how long (`starts`, `policy`; a start lists the `lengths` that fit where not every one up to its longest does, as when joining a session on a facility turned over whole), and the day in columns with price, free, partly held or held (`slots`, `grid`) |
 | `GET /bookings?from=&to=` | read | Bookings in up to 31 days, cancelled ones too, a page at a time (see below): `limit`, `after`, `courtId`, `status` |
 | `GET /bookings/<code>` | read | One booking |
@@ -69,6 +73,8 @@ tools (`403` on a write); a person's key at a venue moved to another business st
 | `GET /waitlist?date=` | read | The venue's waiting lists that day: court time on its resources and its classes, each entry with who made it (`madeBy`); never an offer's token |
 | `POST /waitlist` | write | `{ courtId, date, start, end }` or `{ classId }`, with `name, phone, email?, participantIds?, customerTakesPart?, confirmWho?, locale?`: queues somebody for taken time or a full class, as the counter does (see below) |
 | `DELETE /waitlist` | write | `{ entryId }`: takes off an entry the venue made (at its counter or through its API); one its customer made online is theirs to leave (409) |
+| `POST /entry/check` | entry | `{ credential, door?, record? }`: may this person come in now, at this door? `{ allow, reason, until?, name?, recorded? }` ([for devices](#for-devices)) |
+| `POST /entry/exit` | entry | `{ credential, door? }`: they went out; their open entry closes. Always `{ allow: true, reason }` |
 
 Times of day are minutes from the venue's midnight on the booking's date
 (`1087` is 18:07; past `1440` is after midnight) or `"HH:MM"`. A booking must
@@ -301,9 +307,111 @@ there when an address is added are not sent.
 
 ## For devices
 
-What a lights controller, a door controller or a screen by the court can rely on
-today, through a **read** key (the venue's own, so it outlives whoever set it up)
-and a webhook address:
+What a door or lights controller, a turnstile or a screen by the court can rely on.
+A venue's own door, turnstile or gate may ask MySenam whether a person may enter now,
+and tell it who came and went (the team's decision of 23 November 2026,
+[ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md));
+everything else is read through a **read** key (the venue's own, so it outlives
+whoever set it up) and a webhook address.
+
+### Letting people in: the entry endpoints
+
+With a key made *For a door or turnstile* (scope `entry`; *Venues & staff → API and
+webhooks*). That key calls these two and nothing else: no venue, availability,
+bookings or MCP tool, and no customer's name, number or email is in any answer. A
+read or write key cannot call them (403).
+
+`POST /api/v1/entry/check` with `{ credential, door?, record? }`:
+
+- `credential`: what the device scanned. Either the customer's **personal entry
+  code** (`mse_` and 32 characters, the QR on their account page and My Booking:
+  [doors and turnstiles](../features/venue-operations.md#doors-and-turnstiles)), or a
+  **booking's QR** (its check-in token, 32 hexadecimal characters, or the
+  `…/checkin/<token>` address the QR encodes). A booking's six-character code is not
+  taken: it is printed on receipts and far easier to guess.
+- `door`: the id of the court or resource the device stands at (`GET /venue` as read
+  by a read key, or the venue's staff). Given, the answer is for that resource only;
+  another venue's resource is `wrong_door`. Left out, any of the venue's resources.
+- `record: true`: an allowed person is let in on the record, as the self check-in
+  lets them in: an entry with no set time admitted with the channel `device` (its
+  membership's entry, its pass's entry spent), or a booking's arrival recorded as the
+  customer's own (`check_ins.source = device`, verified only once staff confirm it).
+  The desk and *Here now* see them. Without it the call only asks.
+
+It answers `{ allow, reason, until?, name?, recorded? }`: `until` (ISO 8601, UTC) is
+when the entry's longest stay or the booking ends; `name` is the first name and
+initial as the public sees a name (`Nur A.`), only when allowed; `recorded`, with
+`record`, whether this call let them in (false when they were in already). The
+decision is the one the customer letting themself in already gets, through the same
+functions, never a second set of rules:
+
+- **On a resource taking entries with no set time:** the self check-in's
+  ([letting yourself in](../features/venue-operations.md#entry-with-no-set-time)): their
+  own membership that admits there, a pass or day pass of their own, or a travel
+  visit; room under the resource's places; the venue's waiver agreed; the activity's
+  sign-off; the venue open, the number not refused, who the venue is for; the
+  resource letting customers check themselves in; and, at a time nobody is on the
+  counter, their induction at the venue.
+- **On a booking:** where the door code would be the way in (an unmanned resource, a
+  booking the counter is not there for), exactly the door code's checks: everybody
+  inducted, the sign-off, not staff-supervised, every place still covered by its
+  membership on the date, paid, not flagged, and the check-in window (an hour before
+  the start until the end). Where the counter is there, the QR link's: the window and
+  the membership on the date. A resource that is not unmanned, at a time nobody is on
+  the counter, is the desk's. With the personal entry code, the account's own
+  booking whose window is open on that door.
+- **Never by the door:** a cancelled booking, a number the venue refuses, a booking
+  that names anybody but its customer, a child (no child pass in this version).
+
+| `reason` | Allowed | Means |
+| -------- | ------- | ----- |
+| `membership`, `pass`, `day_pass`, `travel` | yes | What lets them in on an entry with no set time |
+| `booking` | yes | Their booking, now |
+| `already_in` | yes | They are in already (back through the door): nothing new recorded |
+| `unknown_credential` | no | Not a code or QR MySenam knows: made new since, stopped by erasure, another venue's booking, or nothing at all |
+| `wrong_door` | no | Not one of this venue's resources, or the booking is on another |
+| `nothing_admits` | no | No membership, pass or booking that lets them in here now: none, ended, suspended, used up |
+| `full` | no | The resource's places are taken |
+| `waiver_needed` | no | The venue's waiver is not agreed: at the desk or online |
+| `sign_off_needed` | no | The activity's sign-off or certification is not in force |
+| `induction_needed` | no | Nobody is on the counter and they have not been shown round |
+| `unpaid` | no | A booking past the counter's hours not paid: the door is the till |
+| `too_early`, `over` | no | Outside the booking's check-in window |
+| `cancelled`, `blocked`, `flagged`, `membership_lapsed`, `not_member` | no | The booking was cancelled; the number is refused; staff must look first; a place's membership ended; the venue is for members or a list |
+| `desk_only`, `venue_closed`, `refused` | no | Somebody at the desk lets them in (self check-in off, a child, staff-supervised, a resource not unmanned at an unstaffed time); the venue is not open; anything else |
+
+`POST /api/v1/entry/exit` with `{ credential, door? }`: the person went out. Their
+open entries at the venue (on that door, where given) close as left by the door, and a
+booking's arrival is marked out, so occupancy is right without waiting for the longest
+stay. It answers `{ allow: true, reason }` (`checked_out`, `not_in` or
+`unknown_credential`): **MySenam never keeps anybody in**; an exit opens whatever it
+answers.
+
+**Failure modes.** The device must **fail closed**: when MySenam cannot be reached, is
+slow, or answers anything but `allow: true`, it keeps the door shut, or sends people to
+the desk where somebody is on it. **No offline allow-list is offered**: it would put
+members' identities and entitlements on a box in the venue, to be kept in step and
+wiped, and it could not ask the induction, the waiver or the room. A device that must
+work without the internet needs per-person lock credentials, which are
+[on the roadmap](../roadmap/roadmap.md), blocked on a vendor. An exit is never kept shut.
+
+**Fast.** The credential is found by **one indexed lookup** (an entry code by its
+hash, a booking by its check-in token); the rules then ask their own queries, the same
+number however many members, passes or bookings the venue has (about 26 for a member
+at one door, counted by `tests/entry-devices.test.ts`). The answer is `Cache-Control:
+no-store`. A key has 600 calls a minute (429 past it, with `Retry-After`).
+
+**Logged.** Every answer, allowed or not, is kept with the key, the door, the account's
+or booking's id, the reason and whether it recorded an entry (`entry_device_events`),
+nothing personal besides; for 180 days, as door codes shown
+([privacy](../architecture/privacy.md#doors-and-turnstiles)).
+
+**Tried against no real door.** The endpoints are tested against MySenam's own
+functions only; no turnstile, gate or door controller has called them
+([feature status](../product/feature-status.md#integrations)). The wiring, the scanner,
+tailgating and anti-passback are the venue's hardware and its integrator's.
+
+### Reading what is booked
 
 - **When each court is booked, to the minute.** `GET /bookings` (paged, by
   `courtId`) and every webhook give `startsAt` and `endsAt` as instants (UTC), and
@@ -323,21 +431,19 @@ and a webhook address:
 
 What it **cannot** do:
 
-- **Decide who may enter.** No call says whether a person may be let in, opens a
-  door, or gives a door code, and nobody is checked in or out through the API: the
-  door code is shown to the customer only after the induction, sign-off and payment
+- **Open anything, or give a door code.** MySenam answers; the device opens. The door
+  code is still shown to the customer only after the induction, sign-off and payment
   checks ([unstaffed hours and door codes](../features/venue-operations.md#resources-nobody-is-standing-next-to)),
-  and the lock stays the source of truth. A door controller that opened for every
-  booking it sees would skip those checks. Per-person credentials through a
-  smart-lock vendor are [on the roadmap](../roadmap/roadmap.md), blocked on a vendor.
+  and the lock stays the source of truth for it.
 - **Switch anything.** MySenam sends no command to a device; lighting tied to bookings
   is [proposed](../roadmap/roadmap.md), needing a hardware partner. A controller acts
   on what it reads, on its own rules (lights a few minutes before `startsAt`, for
   instance).
-- **Know of arrivals.** Whether somebody checked in, and entries with no set time,
-  are in neither the API's booking nor a webhook.
+- **Tell a read key of arrivals.** Whether somebody checked in, and entries with no set
+  time, are in neither the API's booking nor a webhook.
 - **Run without the internet.** Nothing is pushed to a device on the local network:
-  a webhook goes only to a public HTTPS address, and a device behind a router polls.
+  a webhook goes only to a public HTTPS address, a device behind a router polls, and a
+  door asks each time (above).
 
 ## Reserve with Google (readiness only)
 

@@ -419,7 +419,7 @@ export interface Booking {
    * Present only when the arrival was the customer's own (`self`: the QR code; `door`: a door code revealed) and not the desk's;
    * `checkInConfirmed` once staff confirmed it. Only the staff lists and rosters carry it (ADR 0058).
    */
-  checkInSource?: "self" | "door";
+  checkInSource?: "self" | "door" | "device";
   checkInConfirmed?: boolean;
   /** Secret behind the self check-in QR code. Never shown to other customers. */
   checkInToken: string | null;

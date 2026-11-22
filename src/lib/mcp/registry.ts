@@ -26,7 +26,8 @@ import type { OAuthScope, PersonCaller } from "./oauth";
 
 export type Authority = "public" | ApiScope | "signedIn";
 
-const RANK: Record<ApiScope, number> = { availability: 0, read: 1, write: 2 };
+// An entry key (a door's) is on no rung: it reaches no tool, and `apiCaller` refuses it before a tool is asked.
+const RANK: Record<ApiScope, number> = { availability: 0, read: 1, write: 2, entry: -1 };
 
 /**
  * What a tool call runs with: the request (for its host and address, never

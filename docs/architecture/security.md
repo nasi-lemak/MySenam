@@ -265,6 +265,15 @@ made front desk, or no longer manages the venue, checked on every request) or th
 [the public API](../integrations/external-api.md#public-api-and-webhooks)). A key of a
 suspended venue or business reads and does not write.
 
+A key made *For a door or turnstile* (scope `entry`) calls the entry endpoints and
+nothing else, and no other key calls them: a door's key that leaks lets nobody read a
+booking or a customer, and a desk screen's key that leaks lets nobody in
+([ADR 0090](decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)). Its answers
+carry no number, email or full name. A person's entry code is a random 192-bit token
+found by its hash; a booking's short code is never taken at a door, being printed on
+receipts and far easier to guess, only its 128-bit check-in token. No offline list of
+codes is given to any device.
+
 ## Rate limiting
 
 Password endpoints and anything addressable by a short code are rate limited
@@ -280,6 +289,7 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | The booker's split read, who has paid each share (`/api/bookings/split/shares`) | 60 per 10 min (every unpaid booking on the account page asks as it opens); a wrong code or number is answered as a booking not split |
 | Booking creation | 20 per hour |
 | Reporting a problem to the platform's operator (`/api/support`; [support cases](../operations/pilot-daily-operations.md#support-cases)) | 5 per hour per client address; and 3 per hour for one email address given, from any address, since each case emails that address. A venue's staff (*Contact MySenam*, `/api/admin/support/contact`) are held to the same 3 an hour for their account's address. A form that fills the hidden `website` field is answered as if it went and nothing is kept. *We got your message* never repeats the message, and is held to the day's limit of 8 messages to one address, so the form cannot be used to send a stranger words of one's own |
+| A venue's door or turnstile on the entry endpoints | 600 per minute per key (the other keys: 120), so a busy gym's doors at opening are not turned away; each answer is still one credential looked up by its hash |
 | The MCP server without a key | 60 per minute ([MCP server](../integrations/mcp.md)); with a key, the public API's 120 per minute per key; signed in from an assistant, 120 per minute per connection |
 | Registering an AI assistant's connector (`/api/oauth/register`) | 30 per hour (a provider registers for all its users from few addresses) |
 | Exchanging or revoking an assistant's tokens (`/api/oauth/token`, `/api/oauth/revoke`) | 600 per 10 min (every connection of a provider refreshes from few addresses; the tokens cannot be guessed) |

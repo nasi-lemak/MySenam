@@ -517,7 +517,7 @@ describe("letting yourself in while nobody is at the desk (decided 23 November 2
     const refused = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }));
     expect(refused.status).toBe(409);
     const said = await refused.json();
-    expect(said.code).toBe("NBK_SELF_INDUCTION");
+    expect(said.code).toBe("NBK_INDUCTION");
     expect(said.error).toBe("Out of staffed hours you need your induction first: ask at the desk during staffed hours.");
     expect(await left(mine.id)).toBe(10);
     // Somebody else's induction (another number) does not count.
@@ -533,7 +533,7 @@ describe("letting yourself in while nobody is at the desk (decided 23 November 2
     expect((await checkOutEntry(venueId, entry.id)).ok).toBe(true);
     expect((await revokeInduction(inducted.induction.id)).ok).toBe(true);
     const again = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }));
-    expect((await again.json()).code).toBe("NBK_SELF_INDUCTION");
+    expect((await again.json()).code).toBe("NBK_INDUCTION");
   });
 
   it("the desk admits as before when the venue's hours say unstaffed: staff are there", async () => {

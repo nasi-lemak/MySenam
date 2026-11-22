@@ -1,0 +1,64 @@
+# ADR 0090: A venue's own door asks MySenam who may enter, by the rules the customer already meets
+
+- **Status:** current. The owner delegated the decision to the team, which decided on 2026-11-23 that **a venue's own door,
+  turnstile or gate may ask MySenam whether a person may enter now, and tell it who came and went.** Migration
+  `0373_entry_devices.sql`. How a device calls it is in [for devices](../../integrations/external-api.md#for-devices); what a
+  venue and a customer see is in [doors and turnstiles](../../features/venue-operations.md#doors-and-turnstiles).
+- **Context:** until now no call said whether a person may be let in, and nobody was checked in or out through the API
+  ([known limitations](../../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)). A door controller that
+  read bookings and opened for each would skip the induction, sign-off, waiver and payment checks the door code and the self
+  check-in make; a 24-hour gym had to hand its door code out some other way; and the longest stay was the only thing that
+  ever took somebody out of the count. Turnstiles were deferred as a hardware decision for each venue
+  ([roadmap](../../roadmap/roadmap.md)). Venues buy the hardware; what they need from MySenam is the answer.
+
+## Decision
+
+- **The device asks; MySenam answers; the device opens.** MySenam sends no command and opens nothing. A venue's own device
+  calls `POST /api/v1/entry/check` with what it scanned and, if it wants the person let in on the record, `record: true`;
+  `POST /api/v1/entry/exit` when they leave. The lock or turnstile stays the venue's and its integrator's.
+- **A key that can do nothing else.** A key made *For a door or turnstile* (scope `entry`) calls the two entry endpoints and
+  nothing else: no venue, availability or bookings, no MCP tool. No other key, read or write, calls them. It is the venue's
+  own by default, rotates with a day's overlap as any key does, and has its own budget (600 a minute per key, against 120
+  for the other keys), since a busy gym's doors at opening ask often.
+- **One set of rules.** The answer is exactly the one the customer letting themself in already gets, through the same
+  functions, never a second copy: on a resource taking entries with no set time, the self check-in's (`entryDecision` and
+  `admitEntry` in `src/lib/entries.ts`, the channel `device`): a membership, pass, day pass or travel visit of their own,
+  room, the waiver, the activity's sign-off, the venue open, the number not refused, who the venue is for, and the resource
+  letting customers check themselves in; on a booking, the door code's checks where the door code would be the way in
+  (`unstaffedDoorRefusal`: unmanned, induction, sign-off, supervised, membership on the date, paid, the window) and the QR
+  link's where the counter is (`ownArrivalRefusal`: the window, membership on the date). Somebody already in is let through
+  again; a cancelled booking and a refused number never.
+- **The induction, when nobody is on the counter.** A customer letting themself in on a resource taking entries, by the
+  check-in page or a door, at a time the venue is not staffed, must have been inducted at that venue, as the door code has
+  always asked (`NBK_INDUCTION`). It is in the one shared function, so the page and the door agree; the desk is somebody
+  standing there and is not asked. This settles the question the persona review of 22 November 2026 left for the owner.
+- **What a person shows.** Their **personal entry code**: one random token per account, kept as a hash with a sealed copy so
+  the account can show it again (as the calendar feed's address is), shown on the account page and My Booking as a QR code
+  only where a venue's door takes it (a membership or pass at a venue with a door key, or a booking there today); *Make a
+  new code* stops the old one at once; erasure deletes it. Or a **booking's QR**, the check-in token the confirmation already
+  shows. A booking's six-character code is not a credential: it is printed on receipts and far easier to guess.
+- **Children at the desk.** No child pass in this version: the code is the account holder's own, never offered to the login
+  of somebody an adult acts for, and a booking that names anybody but its customer is the desk's. A child's name is never in
+  an answer.
+- **Nothing personal to the device.** An answer is allowed or not, a reason code, until when, and, when allowed, the
+  first name and initial as the public sees a name. Never a number, an email, a full name or what a refusal was about beyond
+  its code. Every answer is logged with the key, the door, the account's or booking's id and the reason, and nothing else,
+  and kept as long as door codes shown are (180 days).
+- **Fail closed, online only.** There is no offline allow-list: it would put members' identities and entitlements on a box
+  in the venue, to be kept in step and wiped. A device that cannot reach MySenam refuses, or sends people to the desk; an
+  exit is always let out. The answer is one indexed lookup to find the credential, then the rules' own queries, the same
+  however many members the venue has (about 26 for a member at one door, counted by a test).
+
+## Consequences
+
+- A 24-hour gym can let its members in by a turnstile with the induction, waiver and membership checks MySenam already
+  makes, and see them in *Here now*; occupancy drops when they leave by the exit, not only at the longest stay.
+- A door's arrival on a booking is the customer's own (`check_ins.source = device`): counted for the headcount, verified
+  attendance only once staff confirm it, and a reason the customer cannot cancel online while the court is in use
+  ([ADR 0058](0058-safety-and-access-after-a-booking-is-made.md), [ADR 0069](0069-the-terms-a-booking-was-sold-on-govern-it-arrival-goes-to-staff-and-edits-meet-bookings-in-one-transaction.md)).
+- The venue's hardware, its wiring, tailgating and anti-passback are the venue's and its integrator's; no real door or
+  turnstile has been tried against the API ([feature status](../../product/feature-status.md#integrations)).
+- Self check-in on an entry resource now asks the induction when nobody is on the counter; a venue that left its counter
+  hours unset (always staffed) sees no change.
+- Per-person credentials pushed into a smart lock (TTLock, Igloohome) stay a separate, blocked
+  [roadmap](../../roadmap/roadmap.md) row: they work offline, which this deliberately does not.
