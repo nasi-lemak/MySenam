@@ -198,6 +198,8 @@ interface TestBooking {
   name: string;
   /** A counter payment is on it: clearing it asks whether real money was taken. */
   counterPaid?: boolean;
+  /** A regular's weekly slot brought across from the venue's old records (lib/customer-import.ts). */
+  broughtAcross?: boolean;
 }
 
 type MoneyAnswer = "none" | "real" | "";
@@ -236,6 +238,7 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
   const may = useStaffMay();
   const [moneyTaken, setMoneyTaken] = useState<MoneyAnswer>("");
   const asks = bookings.some((b) => b.counterPaid === true);
+  const imported = bookings.filter((b) => b.broughtAcross === true);
 
   async function post(action: "clear" | "keep", codes?: string[]) {
     if (action === "clear" && !window.confirm(t.plural("r9c.test.confirm", bookings.length))) return;
@@ -275,6 +278,7 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
         {tip && <HelpTip place="golive.tests" venueId={venueId} />}
       </p>
       <p className="mt-1">{t("r9c.test.body")}</p>
+      {imported.length > 0 && <p className="mt-1" data-testid="test-brought-across">{t("imp.testNote")}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => setOpen(!open)} className="underline">
           {open ? t("r9c.test.hide") : t("r9c.test.show")}
@@ -288,6 +292,11 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
           >
             {t("r9c.test.clearAll")}
           </button>
+          {imported.length > 0 && (
+            <button type="button" onClick={() => void post("keep", imported.map((b) => b.code))} disabled={busy} className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold hover:bg-white disabled:opacity-50">
+              {t("imp.testKeepAll", { n: imported.length })}
+            </button>
+          )}
         </ManagerOnly>
       </div>
       {may("testBookings") && asks && <div className="mt-2"><MoneyQuestion id="panel" value={moneyTaken} onChange={setMoneyTaken} /></div>}
@@ -300,6 +309,11 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
               <span>
                 {b.date} {formatHour(b.startHour, t.locale)} – {formatHour(b.endHour, t.locale)} · {b.courtName} · {b.name}
               </span>
+              {b.broughtAcross && (
+                <span title={t("imp.markerTitle")} className="rounded-full bg-sky-100 px-1.5 text-xs font-medium text-sky-800">
+                  {t("imp.marker")}
+                </span>
+              )}
               <ManagerOnly may="testBookings" note={false}>
                 <button type="button" onClick={() => void post("keep", [b.code])} disabled={busy} className="text-xs underline">
                   {t("r9c.test.keep")}

@@ -505,6 +505,8 @@ export const MAX_TOP_UP = 1000;
  */
 export interface Pass {
   id: number;
+  /** Brought across from the venue's old records by an import (lib/customer-import.ts), not sold here; absent otherwise. */
+  broughtAcross?: true;
   code: string;
   venueId: number;
   venueName: string;
@@ -627,6 +629,8 @@ export type PromoStatus = "active" | "void";
 /** Membership of one venue, entitling the holder to that venue's member rates. */
 export interface Membership {
   id: number;
+  /** Brought across from the venue's old records by an import (lib/customer-import.ts), not sold here; absent otherwise. */
+  broughtAcross?: true;
   code: string;
   venueId: number;
   venueName: string;

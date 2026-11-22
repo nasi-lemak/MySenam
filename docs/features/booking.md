@@ -174,12 +174,18 @@ booking made **as the counter makes one**, by the manager importing:
 
 - from the first such weekday on or after the date given, never today or before;
 - the venue's [policies](#the-same-policies-on-every-path) asked first as at the
-  counter: a weekly booking needs the customer's account, so a slot for a customer
-  without one is made only where the venue lets its managers make an
-  [assisted booking](#manager-overrides), recorded with each week as any override
-  is (*Weekly slot brought across from the venue's records*); the unpaid-bookings
-  limit and the house rules as ever; the venue's waiver must already be agreed by
-  that number, where it has one;
+  counter. A weekly booking needs the customer's account; a slot brought across for
+  a customer without one is made as the importing manager's
+  [assisted booking](#manager-overrides) whether or not the venue lets its managers
+  override at the counter, since the import is the manager's own deliberate act (the
+  team's decision of 22 November 2026). It is recorded with each week as any override
+  is, its reason the import (*Brought across from the venue's records by* the
+  manager*, import #*its number), so it is listed wherever overrides are. The
+  unpaid-bookings limit and the house rules apply as ever;
+- safety agreements are never brought across: where the venue has a waiver the
+  number has not agreed to, or the activity needs a sign-off or certification the
+  number does not hold, the row is refused, saying the customer must agree (or be
+  signed off) at the desk first;
 - the courts the paste names locked first, each week claimed as any booking is,
   at today's prices; a week something else holds is skipped and listed, as
   *skip unavailable weeks* does;

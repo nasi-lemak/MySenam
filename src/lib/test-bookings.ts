@@ -58,6 +58,8 @@ export interface TestBooking {
   paidVia: string | null;
   /** A counter payment is on it: clearing it asks whether real money was taken. */
   counterPaid: boolean;
+  /** A regular's weekly slot brought across from the venue's old records (lib/customer-import.ts): kept as real, or cleared, like any. */
+  broughtAcross: boolean;
 }
 
 /** Who clears or keeps them: written with every credit note and in the log. */
@@ -79,7 +81,8 @@ export async function standingTestBookings(venueId: number): Promise<TestBooking
   const venue = (await db.prepare("SELECT published_at FROM venues WHERE id = ?").get(venueId)) as { published_at: string | null } | undefined;
   const rows = (await db
     .prepare(
-      `SELECT b.id, b.code, b.date, b.start_min, b.end_min, c.name AS court, b.name, b.total_price::float AS total, b.payment_status, b.paid_via
+      `SELECT b.id, b.code, b.date, b.start_min, b.end_min, c.name AS court, b.name, b.total_price::float AS total, b.payment_status, b.paid_via,
+              b.import_id IS NOT NULL AS brought_across
          FROM bookings b JOIN courts c ON c.id = b.court_id
         WHERE c.venue_id = ? AND b.test AND b.status = 'confirmed'
         ORDER BY b.date, b.start_min, b.id LIMIT 500`
@@ -95,6 +98,7 @@ export async function standingTestBookings(venueId: number): Promise<TestBooking
     total: number;
     payment_status: string;
     paid_via: string | null;
+    brought_across: boolean;
   }[];
   const bookings: TestBooking[] = [];
   for (const r of rows)
@@ -109,6 +113,7 @@ export async function standingTestBookings(venueId: number): Promise<TestBooking
       paymentStatus: r.payment_status,
       paidVia: r.paid_via,
       counterPaid: r.payment_status === "paid" && (await counterPaymentOn(r.id)) !== null,
+      broughtAcross: r.brought_across === true,
     });
   return { live: venue?.published_at !== null && venue?.published_at !== undefined, bookings };
 }

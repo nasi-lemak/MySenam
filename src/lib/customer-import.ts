@@ -11,7 +11,7 @@ import { venueIsOpen } from "./listing";
 import { benefitsOf, listPlans, type MembershipPlan } from "./membership-plans";
 import { listPassProducts, productExpiry, type PassProduct } from "./pass-products";
 import { longEnough, phoneKey } from "./phone";
-import { venueOverrides, type OverriddenPolicy } from "./policy-overrides";
+import type { OverriddenPolicy } from "./policy-overrides";
 import { isAmount, money, region } from "./region";
 import { clockValue, said, englishOf, withPhrase, type StaffText } from "./staff-text";
 import { createBookingSeries, findAccountByEmail, getVenue, randomCode } from "./store";
@@ -191,6 +191,8 @@ export function readAmount(value: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(v)) return null;
   return Number(v);
 }
+
+const SIGN_OFF_CODES = new Set(["SIGN_OFF_NEEDED", "SIGN_OFF_NEEDED_FOR", "CERTIFICATION_NEEDED", "CERTIFICATION_NEEDED_FOR", "SIGN_OFF_EACH"]);
 
 const DAY_PHRASES = ["srv.imp.day.0", "srv.imp.day.1", "srv.imp.day.2", "srv.imp.day.3", "srv.imp.day.4", "srv.imp.day.5", "srv.imp.day.6"] as const;
 
@@ -621,16 +623,20 @@ async function balanceRows(ctx: Context, table: { line: number; cells: string[] 
 /**
  * `phone, name, court, weekday, start, length, from, weeks`: a regular's weekly slot, booked as the counter books a
  * weekly booking (lib/store.ts `createBookingSeries`, by staff): the venue's policies asked first as at the counter
- * (lib/limits.ts `policyCheck`, with the assisted-booking override where the venue lets its managers use it), the
- * courts locked, today's prices, weeks already taken skipped and said, nothing paid (pay at the counter), and no
- * confirmation owed or sent.
+ * (lib/limits.ts `policyCheck`), the courts locked, today's prices, weeks already taken skipped and said, nothing paid
+ * (pay at the counter), and no confirmation owed or sent.
+ *
+ * A weekly booking needs the customer's account, unless a manager makes it as an assisted booking. The manager's import
+ * is that deliberate act (the team's decision of 22 November 2026): a slot brought across for a customer without an
+ * account is made as an assisted booking whether or not the venue lets its managers override at the counter, recorded
+ * with each week with the import as its reason, so it is listed wherever overrides are. Nothing else is gone past: the
+ * venue's waiver and an activity's sign-off are the customer's own, agreed at the desk, never brought across.
  */
 async function weeklyRows(ctx: Context, table: { line: number; cells: string[] }[]): Promise<ImportRow[]> {
   const db = getDb();
   const venue = (await getVenue(ctx.venueId))!;
   const most = await seriesWeeks(ctx.venueId);
   const open = await venueIsOpen(ctx.venueId);
-  const assisted = (await venueOverrides(ctx.venueId)).includes("assisted");
   const courtNamed = (name: string) => venue.courts.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
   // Every court the paste names, locked at once and in one order before any is claimed, as a group booking locks its courts.
   const named = [...new Map(table.map((r) => courtNamed(cell(r.cells, 2))).filter((c) => c !== undefined).map((c) => [c!.id, c!])).values()].sort((a, b) => a.id - b.id);
@@ -699,14 +705,14 @@ async function weeklyRows(ctx: Context, table: { line: number; cells: string[] }
       out.push(problem(line, said("srv.imp.waiver", { name })));
       continue;
     }
-    // The venue's policies, as the counter asks them of a weekly booking (a manager's assisted booking where the venue permits it).
+    // The venue's policies, as the counter asks them of a weekly booking, the import standing as the manager's assisted booking.
     const answer = await policyCheck("staff", {
       venueId: ctx.venueId,
       phone: who.phone,
       weeks,
       dates,
       preview: !open,
-      ...(assisted ? { overrides: ["assisted" as const] } : {}),
+      overrides: ["assisted"],
     });
     if (answer.refusal) {
       const r = saidOn("staff", answer.refusal);
@@ -726,9 +732,14 @@ async function weeklyRows(ctx: Context, table: { line: number; cells: string[] }
       by: "staff",
       addedBy: { adminId: ctx.admin.id },
       ...(overridden.length > 0 && ctx.admin.id !== null
-        ? { policyOverride: { venueId: ctx.venueId, adminId: ctx.admin.id, adminName: ctx.admin.name, reason: englishOf(said("srv.imp.overrideReason")), overridden } }
+        ? { policyOverride: { venueId: ctx.venueId, adminId: ctx.admin.id, adminName: ctx.admin.name, reason: englishOf(said("srv.imp.overrideReason", { name: ctx.admin.name, id: ctx.importId })), overridden } }
         : {}),
     });
+    // An activity's sign-off or certification is given at the desk, in front of the person: never brought across.
+    if (!made.ok && made.code && SIGN_OFF_CODES.has(made.code)) {
+      out.push(problem(line, said("srv.imp.signOff", { name })));
+      continue;
+    }
     if (!made.ok) {
       const r = saidOn("staff", made);
       out.push(row(line, "error", said("srv.imp.refused", { why: r.error }), { refusal: { error: r.error, code: r.code, vars: r.vars } }));

@@ -1103,7 +1103,8 @@ here they are **brought across, not sold**:
 - **A pass** is made from one of the venue's pass products, holding the entries
   (or minutes) left, until the end date given or the product's term from today,
   at a price of nothing. Using it later is the [usual pass rules](#multi-visit-passes);
-  voiding it with a refund gives back nothing, since nothing was paid here.
+  voiding it with a refund gives back nothing, since nothing was paid here (the
+  import screen says so beside the balances).
 
 Each says it was brought across (`import_id`, naming who and when, migration
 0370); a second import of the same row leaves it as it is. Stored credit brought

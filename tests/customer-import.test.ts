@@ -12,10 +12,12 @@ import { parseTable, readDate, readLength, readTime, readWeekday, runImport, MAX
 import { getDb } from "../src/lib/db";
 import { createPlan } from "../src/lib/membership-plans";
 import { createPassProduct } from "../src/lib/pass-products";
-import { setVenueOverrides } from "../src/lib/policy-overrides";
+import { overridesFor, venueOverrides } from "../src/lib/policy-overrides";
+import { setWaiver } from "../src/lib/waivers";
 import { eraseCustomer, exportPhoneData, pruneOldData } from "../src/lib/privacy";
 import { venueReport } from "../src/lib/reports";
-import { createBooking, createCourt, createVenue, getWalletBalance } from "../src/lib/store";
+import { createBooking, createCourt, createVenue, getPassById, getWalletBalance, membershipById } from "../src/lib/store";
+import { standingTestBookings } from "../src/lib/test-bookings";
 import { addDays, dayOfWeek, todayISO } from "../src/lib/time";
 
 /**
@@ -191,6 +193,9 @@ describe("members", () => {
     const m = (await getDb().prepare("SELECT holder_name, price::float AS price, import_id, plan_id, admin_id FROM memberships WHERE phone_key(holder_phone) = '0127001111'").get()) as Record<string, unknown>;
     expect(m).toMatchObject({ holder_name: "Siti Aminah", price: 0, admin_id: adminId });
     expect(m.import_id).not.toBeNull();
+    // Marked in the list staff read: brought across, not sold here.
+    const mid = (await getDb().prepare("SELECT id FROM memberships WHERE phone_key(holder_phone) = '0127001111'").get()) as { id: number };
+    expect((await membershipById(mid.id))?.broughtAcross).toBe(true);
     expect(await count("SELECT COUNT(*) AS n FROM receipts")).toBe(receipts);
     const after = await venueReport(venueId, addDays(today, -30), today);
     expect(after!.revenue).toEqual(before!.revenue);
@@ -241,6 +246,8 @@ describe("pass and credit balances", () => {
     const pass = (await getDb().prepare("SELECT entries, price::float AS price, holder_name, import_id FROM passes WHERE phone_key(holder_phone) = '0127001111'").get()) as Record<string, unknown>;
     expect(pass).toMatchObject({ entries: 4, price: 0, holder_name: "Siti Aminah" });
     expect(pass.import_id).not.toBeNull();
+    const pid = (await getDb().prepare("SELECT id FROM passes WHERE phone_key(holder_phone) = '0127001111'").get()) as { id: number };
+    expect((await getPassById(pid.id))?.broughtAcross).toBe(true);
     expect(await getWalletBalance(accountId, venueId)).toBe(75.5);
     expect(await count("SELECT COUNT(*) AS n FROM receipts")).toBe(receipts);
     const after = await venueReport(venueId, addDays(today, -30), today);
@@ -266,15 +273,7 @@ describe("regulars' weekly slots", () => {
   while (dayOfWeek(first) !== 2) first = addDays(first, 1);
   const slot = `0127003333, Raj Kumar, Court 1, Tuesday, 20:00, 60, ${today}, 4`;
 
-  it("asks the venue's policies as the counter does: a weekly booking without an account needs the manager's assisted booking", async () => {
-    const r = await run("weekly", slot);
-    expect(r.rows[0]).toMatchObject({ status: "error", refusal: { code: "R9_DESK_SERIES" } });
-    expect(await count("SELECT COUNT(*) AS n FROM bookings WHERE import_id IS NOT NULL")).toBe(0);
-  });
-
   it("books each week unpaid at today's prices, skips and says the weeks already taken, sends nothing; again, nothing twice", async () => {
-    const ok = await setVenueOverrides(venueId, ["assisted"], adminId);
-    if (!ok.ok) throw new Error("overrides");
     const taken = await createBooking({ courtId, date: addDays(first, 7), start: 20 * 60, end: 21 * 60, name: "Someone Else", phone: "0161112222" });
     if (!taken.ok) throw new Error(taken.error);
     const messages = await count("SELECT COUNT(*) AS n FROM messages");
@@ -294,8 +293,6 @@ describe("regulars' weekly slots", () => {
       .all()) as { date: string; payment_status: string; price: number; made_on: string; series_code: string | null }[];
     expect(made.map((b) => b.date)).toEqual([first, addDays(first, 14), addDays(first, 21)]);
     expect(made.every((b) => b.payment_status === "unpaid" && b.made_on === "staff" && b.series_code !== null && b.price > 0)).toBe(true);
-    // The manager's assisted booking is on the record with each week, as at the counter.
-    expect(await count("SELECT COUNT(*) AS n FROM booking_policy_overrides WHERE policy = 'assisted' AND admin_name = 'Mira Manager'")).toBe(3);
     expect(await count("SELECT COUNT(*) AS n FROM messages")).toBe(messages);
     expect(await count("SELECT COUNT(*) AS n FROM notices_owed")).toBe(owed);
 
@@ -304,5 +301,42 @@ describe("regulars' weekly slots", () => {
     expect(await count("SELECT COUNT(*) AS n FROM bookings WHERE phone_key = '0127003333'")).toBe(3);
     // The regular now books here: the counter knows them from their bookings.
     expect((await knownCustomers(venueId, "0127003333"))[0]).toMatchObject({ lastDate: addDays(first, 21), broughtAcross: false });
+  });
+
+  it("is made for a customer without an account without the venue's override, as the manager's assisted booking with the import as its reason", async () => {
+    // The venue lets its managers override nothing at the counter: the import is the manager's own deliberate act.
+    expect(await venueOverrides(venueId)).toEqual([]);
+    const done = await run("weekly", `0127002222, Lee Wei, Court 1, Thursday, 19:00, 60, ${today}, 2`, true);
+    expect(done.counts).toEqual({ create: 1, skip: 0, error: 0 });
+    const ids = ((await getDb().prepare("SELECT id, import_id FROM bookings WHERE phone_key = '0127002222' ORDER BY date").all()) as { id: number; import_id: number }[]);
+    expect(ids).toHaveLength(2);
+    // Listed wherever overrides are: an assisted booking, its reason the import, by the manager.
+    const listed = await overridesFor(ids.map((b) => b.id));
+    for (const b of ids)
+      expect(listed.get(b.id)).toEqual([
+        expect.objectContaining({ policy: "assisted", code: "SERIES_NEEDS_ACCOUNT", reason: `Brought across from the venue's records by Mira Manager, import #${b.import_id}`, adminName: "Mira Manager" }),
+      ]);
+  });
+
+  it("is refused where the number has not agreed to the venue's waiver: safety agreements are never brought across", async () => {
+    const w = await setWaiver(venueId, "I take part at my own risk and follow the staff's safety instructions.");
+    if (!w.ok) throw new Error(w.error);
+    const r = await run("weekly", `0127008001, Ana, Court 1, Friday, 18:00, 60, ${today}, 2`, true);
+    expect(r).toMatchObject({ committed: false, counts: { create: 0, error: 1 } });
+    expect(r.rows[0].text).toBe("Ana has not agreed to the venue's waiver: they must agree at the desk first. Safety agreements are never brought across.");
+    expect(await count("SELECT COUNT(*) AS n FROM bookings WHERE phone_key = '0128008001'")).toBe(0);
+    await setWaiver(venueId, "");
+  });
+
+  it("made before the venue goes live, are test bookings marked as brought across, for the go-live screen to keep as real", async () => {
+    const draft = await createVenue({ name: "Draft Hall", area: "KL", address: "3", phone: "0355551111", openHour: 8, closeHour: 23, draft: true });
+    if (!draft.ok) throw new Error("venue");
+    const c = await createCourt({ venueId: draft.venue.id, name: "Court A", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!c.ok) throw new Error("court");
+    const r = await runImport({ venueId: draft.venue.id, kind: "weekly", text: `0127009009, Wan, Court A, Monday, 10:00, 60, ${today}, 2`, admin: admin(), commit: true });
+    expect(r).toMatchObject({ committed: true, counts: { create: 1 } });
+    const tests = await standingTestBookings(draft.venue.id);
+    expect(tests.bookings).toHaveLength(2);
+    expect(tests.bookings.every((b) => b.broughtAcross)).toBe(true);
   });
 });

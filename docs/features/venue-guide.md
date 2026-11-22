@@ -445,7 +445,7 @@ number as the app matches them everywhere (`phone_key`).
 | Customers | phone, name, email, note | The venue's own record of the customer (`venue_customers`), which the counter's [lookup by number](venue-operations.md#a-walk-in-at-the-counter) finds as it finds people who have booked; the note goes on the number where it has none ([notes on a customer](venue-operations.md#notes-on-a-customer)), one it has is kept. **No account is made** |
 | Members | phone, plan, start, end, who it covers | A membership on the venue's plan, [brought across, not sold](pricing.md#passes-and-memberships-brought-across): no receipt, no takings, no tax. The number must be a customer the venue knows (brought across, or booked here) |
 | Pass and credit balances | phone, a pass's name or *credit*, entries left or the amount, end date, account email | A pass holding the entries left, or credit on the customer's account: [opening balances brought forward](payments-and-credit.md#opening-balances-brought-forward), not sold; credit counts in what the venue owes |
-| Regulars' weekly slots | phone, name, court, weekday, start, length, from, weeks | [Weekly bookings made as the counter makes them](booking.md#weekly-slots-brought-across): the venue's policies, the courts locked, today's prices, taken weeks skipped and listed, unpaid |
+| Regulars' weekly slots | phone, name, court, weekday, start, length, from, weeks | [Weekly bookings made as the counter makes them](booking.md#weekly-slots-brought-across): the venue's policies, the courts locked, today's prices, taken weeks skipped and listed, unpaid; for a customer without an account, as the manager's assisted booking with the import as its reason |
 
 **The team's decisions of 22 November 2026** (the owner left them to the team):
 
@@ -457,6 +457,22 @@ number as the app matches them everywhere (`phone_key`).
 - **Each import is in the activity log** (*Brought customers across*, with its kind
   and counts), and every row it creates names its import (`import_id`: who, when).
 - **At most 2,000 rows a paste**, of one kind.
+- **Stored credit needs an existing account**, found by its email: a customer without
+  one is refused in the preview and brought across once they have signed up.
+- **A weekly slot for a customer without an account is allowed** without the venue's
+  *Assisted booking* override: the import is the manager's own deliberate act. It is
+  recorded as an assisted booking whose reason is the import (*Brought across from the
+  venue's records by* the manager*, import #*its number), so it appears wherever
+  overrides are listed. **Safety agreements are never imported**: a row whose number
+  has not agreed to the venue's waiver, or lacks an activity's sign-off, is refused,
+  saying the customer must agree at the desk first.
+- **Slots brought across before the venue goes live are test bookings**, as any booking
+  made then is. The go-live screen marks them *Brought across*, says that *Keep as real*
+  includes them, and offers to keep all of them as real at once.
+- **A pass is brought across at no price**: a refund gives nothing back here; the
+  import screen says so beside the balances.
+- Memberships and passes brought across are marked *Brought across* in the lists
+  under *Credit & passes*.
 
 Who holds this data, and for how long, is in [privacy](../architecture/privacy.md#customers-brought-across):
 the venue is its controller. Previews count against the manager

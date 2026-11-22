@@ -102,6 +102,7 @@ describe("bringing customers across", () => {
     await open();
     await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Pass and credit balances" })));
     expect(screen.getByText(/ask your adviser to confirm the opening balances/)).toBeTruthy();
+    expect(screen.getByText(/A pass is brought across at no price: a refund gives nothing back here\./)).toBeTruthy();
     await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Regulars' weekly slots" })));
     expect(screen.getByText("phone, name, court, weekday, start time, length in minutes, from date, weeks")).toBeTruthy();
     await paste("0127003333, Raj, Court 1, Tue, 20:00, 60, 2026-12-01, 4");
