@@ -518,7 +518,7 @@ describe("letting yourself in while nobody is at the desk (decided 23 November 2
     expect(refused.status).toBe(409);
     const said = await refused.json();
     expect(said.code).toBe("NBK_INDUCTION");
-    expect(said.error).toBe("Out of staffed hours you need your induction first: ask at the desk during staffed hours.");
+    expect(said.error).toBe("Nobody is on the counter now. Before letting yourself in at these hours you need a one-off run-through at the desk: drop in while the counter is open.");
     expect(await left(mine.id)).toBe(10);
     // Somebody else's induction (another number) does not count.
     expect((await recordInduction({ venueId, phone: phone(), name: "Somebody Else", adminId: manager.id })).ok).toBe(true);
