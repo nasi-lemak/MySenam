@@ -972,6 +972,40 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 23 November 2026, commit `cbc902c` (the persona round: coaches, hire, weekly renewal, players, devices, importing, memberships, all branches; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`cbc902c66df0796017d87276dd808a6967956f49`, tree clean, source digest `3bf080048c186de526758509c5d65a50ff31281ed024a7edd1cfc4c6a6649277` (the same before
+and after the run). Started 17:21 UTC on 22 November (01:21 Malaysian time on 23 November), 7078 seconds; the disk was 65% used at the start. Report:
+`artifacts/verify/cbc902c66df0-1795368073771.json` (not committed). It verifies everything since `a0b7fed`, found by the persona review of
+22 November 2026 (an integrator, players of court and team sports, gym, pool, hire and coaches, owners and the platform operator): a coach's register
+for a class at their own link; a hire deposit for each item hired and the desk's *Kit still out*; a weekly booking warned before it ends and renewed
+in one step, by the customer or by the desk for an account's series ([booking](../features/booking.md#renewing-a-weekly-booking)); who has paid each
+share, team sports above ten players, *Equipment for hire* as a filter and levels that explain themselves; the API's and webhooks' booking made by one
+function, held and test bookings marked, paging, device keys the venue's own by default with a day's overlap on rotation, shared floors and staffed
+hours ([external API](../integrations/external-api.md)); *Bring your customers across*
+([venue guide](../features/venue-guide.md#bringing-your-customers-across)); classes included in a membership and a member asking to freeze
+([pricing](../features/pricing.md)); and reports and exports for all branches at once
+([reporting](../features/reporting.md#all-branches-at-once)); fixes B81 to B84 ([known limitations](../roadmap/known-limitations.md)).
+Migrations `0366_series_renewals.sql` to `0371_membership_freeze_requests.sql` (tables and columns added; the split's ceiling raised from 10 to 30;
+nothing rewritten). One earlier run on this round failed and was fixed before this one: on `2f401b8` the feature-status matrix named six migrations by
+their numbers before they were renumbered at the merge, and a bowling check-in test booked "the next half hour today", which after 23:30 is outside the
+day. **This is not CI** (no GitHub Actions job was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 194 of 194 passed |
+| Suite on PGlite | 7805 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7820 |
+| Suite on PostgreSQL 19 | 7821 passed, 0 failed, **0 skipped**, of 7821; the server committed 2825 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: emails to the outbox only, webhooks to a stand-in receiver, a split's shares paid against the fake gateway |
+
 #### 22 November 2026, commit `a0b7fed` (the home page's ways in; six roadmap items; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
