@@ -82,6 +82,11 @@ export const RETENTION = {
   /** A private hire enquiry: answered long since, or never will be. */
   enquiryDays: 365,
   /**
+   * A customer a venue brought across from its old records (lib/customer-import.ts, `venue_customers`): by then they have
+   * booked (and their bookings make them known at the counter) or have not come for two years.
+   */
+  importedCustomerDays: 730,
+  /**
    * A phone check's code or link, used or not: a number, and who claimed it.
    * Only the last day's count matters (the daily caps).
    */
@@ -173,6 +178,13 @@ const RULES: Rule[] = [
     action: "deleted",
     table: "hire_enquiries",
     where: "created_at < ?",
+  },
+  {
+    what: said("srv.imp.retention"),
+    days: RETENTION.importedCustomerDays,
+    action: "deleted",
+    table: "venue_customers",
+    where: "created_at < ?::date",
   },
   {
     what: said("srv.ret.doorCodes"),
@@ -600,6 +612,8 @@ export interface CustomerExport {
   marketing: unknown[];
   /** Concession proof a venue saw at its counter for their number: the fact and until when, no proof itself. */
   concessionProofs: unknown[];
+  /** Venues' records of their number brought across from the venue's old records (lib/customer-import.ts). */
+  broughtAcross: unknown[];
   /** Notes venues' staff keep on their number (lib/customer-notes.ts). */
   staffNotes: unknown[];
   staffNoteHistory: unknown[];
@@ -837,6 +851,13 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
       todayISO(),
       account.phone
     ),
+    // A venue's record of the number, brought across from its old records (lib/customer-import.ts), as its note on it is.
+    broughtAcross: await all(
+      `SELECT v.name AS venue, vc.name, vc.phone, vc.email, vc.created_at, i.admin_name AS brought_across_by
+         FROM venue_customers vc JOIN venues v ON v.id = vc.venue_id LEFT JOIN customer_imports i ON i.id = vc.import_id
+        WHERE vc.phone_key = phone_key(?) ORDER BY v.name`,
+      account.phone
+    ),
     staffNotes: await all(
       `SELECT v.name AS venue, n.note, n.updated_at FROM customer_notes n JOIN venues v ON v.id = n.venue_id
         WHERE n.phone_key = phone_key(?) ORDER BY v.name`,
@@ -940,6 +961,8 @@ export interface PhoneExport {
   concessionProofs: unknown[];
   /** Company or school accounts that list this number as allowed to book on them (lib/accounts.ts). */
   accountBookers: unknown[];
+  /** The venue's record of this number, brought across from its old records (lib/customer-import.ts). */
+  broughtAcross: unknown[];
   /** The venue's staff's note on this customer (lib/customer-notes.ts). */
   staffNotes: unknown[];
   staffNoteHistory: unknown[];
@@ -1078,6 +1101,13 @@ export async function exportPhoneData(venueIds: number[], phone: string): Promis
       `SELECT v.name AS venue, a.name AS account, k.name, k.phone
          FROM account_bookers k JOIN venue_accounts a ON a.id = k.account_id JOIN venues v ON v.id = a.venue_id
         WHERE a.venue_id IN (${marks}) AND k.phone_key = phone_key(?) ORDER BY a.name`,
+      ...venueIds,
+      phone
+    ),
+    broughtAcross: await all(
+      `SELECT v.name AS venue, vc.name, vc.phone, vc.email, vc.created_at, i.admin_name AS brought_across_by
+         FROM venue_customers vc JOIN venues v ON v.id = vc.venue_id LEFT JOIN customer_imports i ON i.id = vc.import_id
+        WHERE vc.venue_id IN (${marks}) AND vc.phone_key = phone_key(?)`,
       ...venueIds,
       phone
     ),
@@ -1281,6 +1311,13 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await db
       .prepare("DELETE FROM hire_enquiries WHERE phone_key = phone_key((SELECT phone FROM users WHERE id = ?)) OR lower(email) = lower(?)")
       .run(userId, account.email);
+    // Nor a venue's record of that number brought across from its old records, or of the one proved (lib/customer-import.ts).
+    await db
+      .prepare(
+        `DELETE FROM venue_customers WHERE phone_key IN (SELECT phone_key(phone) FROM users WHERE id = ?
+                                                         UNION SELECT phone_key(verified_phone) FROM users WHERE id = ? AND verified_phone IS NOT NULL)`
+      )
+      .run(userId, userId);
     // Nor a note staff kept on that number, or the one proved.
     await db
       .prepare(

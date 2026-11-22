@@ -136,10 +136,13 @@ customer's in these ways (`src/components/CounterDesk.tsx`):
   comes before the name. From six digits typed, after a pause, the form looks
   up the people **this venue** knows on a number beginning with them
   (`GET /api/admin/customer-lookup?venueId=&phone=`, `src/lib/counter-lookup.ts`):
-  a booking at this venue under that number, never the marketplace's customer
+  a booking at this venue under that number, or a customer the venue
+  [brought across](venue-guide.md#bringing-your-customers-across) from its old
+  records, never the marketplace's customer
   table ([ADR 0057](../architecture/decisions/0057-staff-lookups-masked-secrets-and-an-audit-trail-for-owner-decisions.md)),
-  test and erased bookings left out, at most five, latest booked first. Each
-  shows the name, number and day last booked, the venue's [note](#notes-on-a-customer)
+  test and erased bookings left out, at most five, latest booked first (those
+  brought across and not booked here since after them). Each
+  shows the name, number and day last booked (or *brought across*), the venue's [note](#notes-on-a-customer)
   on the number, its strikes here and whether it has agreed to the venue's
   [waiver](#waivers): what the day list already shows staff. *Use* fills the
   name, number and email from their latest booking here. Nothing is filled in

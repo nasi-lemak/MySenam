@@ -114,6 +114,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "membership.plan_added": "Added a membership plan",
   "membership.plan_retired": "Retired a membership plan",
   "pass.sold": "Sold a pass",
+  "customers.imported": "Brought customers across from the venue's old records",
   "pass.voided": "Voided a pass",
   "pass.extended": "Extended a pass",
   "pass.restored_after_void": "Handed back a cancelled pass's entry as money",

@@ -240,6 +240,7 @@ const HOLDS_PEOPLE: Record<string, string> = {
   venue_accounts: "a company's account: its contact is the business's, not a customer's",
   venue_applications: "an applicant's, not a customer's; unconfirmed ones go after unconfirmedApplicationDays",
   venue_blocked_phones: "a venue's refusal of a number, with its reason",
+  venue_customers: "a customer a venue brought across: erased with an account on that number; deleted after importedCustomerDays",
   venue_reviews: "erased with the person",
   venues: "the venue's own details",
   waitlist: "off every waiting list on erasure; retention after waitlistDays",

@@ -163,6 +163,36 @@ It is not a fair-use rule, so on its own it does not put house rules on the
 venue page. Where the venue limits how far ahead people may book, every week
 must still fall in that window. Classes are not held to the booking rules.
 
+### Weekly slots brought across
+
+A venue moving onto MySenam brings its regulars' weekly slots across with
+[bringing your customers across](venue-guide.md#bringing-your-customers-across)
+(`src/lib/customer-import.ts`): a row each, with the number and name, the court
+(by its name), the weekday, the start, the length, the date from which and the
+number of weeks (no more than the venue's weekly-booking limit). Each is a weekly
+booking made **as the counter makes one**, by the manager importing:
+
+- from the first such weekday on or after the date given, never today or before;
+- the venue's [policies](#the-same-policies-on-every-path) asked first as at the
+  counter: a weekly booking needs the customer's account, so a slot for a customer
+  without one is made only where the venue lets its managers make an
+  [assisted booking](#manager-overrides), recorded with each week as any override
+  is (*Weekly slot brought across from the venue's records*); the unpaid-bookings
+  limit and the house rules as ever; the venue's waiver must already be agreed by
+  that number, where it has one;
+- the courts the paste names locked first, each week claimed as any booking is,
+  at today's prices; a week something else holds is skipped and listed, as
+  *skip unavailable weeks* does;
+- unpaid, to pay at the counter, made on the counter's path (`made_on` staff);
+- **no confirmation**, owed or sent: the customer is told nothing until they next
+  book or are booked as usual.
+
+A slot already brought across for that number (the same court and time on those
+dates) is left as it is. Each booking names its import (`bookings.import_id`,
+migration 0370). Before the venue goes live they are
+[test bookings](../product/marketplace.md#test-bookings-before-going-live), as any
+booking made then is, and a manager keeps them as real.
+
 ### Staff booking outside the rules
 
 A manager can book, move or reschedule outside a court's rules: a 50-minute

@@ -212,6 +212,7 @@ and are not counted below.
 | [Refunds by hand](#money-m) (every Billplz refund) depend on staff | 6 | Customers owed a refund at Billplz venues | A gateway with a refund API (HitPay is the candidate) |
 | [Reserve with Google, smart locks, Stripe Connect, InvoiceNow, web push, LINE, Zalo](#integrations-awaiting-live-verification-or-a-partner) | 6 / 8 | Venues wanting them | A partner approval or contract each |
 | [Remote staging](#production-readiness) never run; [load](#production-readiness) measured on one machine | 6 | The owner | An agreed spend for a droplet; re-run the benchmark on the production set-up |
+| [Bringing customers across](#bringing-customers-across): no children or guardians; credit only on an existing account; weekly slots under the counter's policies (assisted booking, the waiver) | 2 / 5 | Venues moving onto MySenam | The owner decides whether credit may wait on a number, and whether an import may go past the account and waiver rules |
 | [Terms and privacy notice](#gaps-in-verification-and-documentation) unreviewed; [breach-notification rules](#gaps-in-verification-and-documentation) unconfirmed | 7 | Everyone | A Malaysian lawyer's review |
 | [Operating company and data hosting](#blockers-for-any-launch) undecided | 7 | Everyone | The owner decides |
 | [Off-site backups abroad](#blockers-for-any-launch): allowed by the owner; the transfer steps not yet done | 7 | Everyone | The steps in [privacy](../architecture/privacy.md#backups-held-abroad) recorded and a lawyer's answers, then `OFFSITE_TRANSFER_APPROVED` |
@@ -1514,6 +1515,46 @@ and a lawyer's approval.
   weeks. *Repeat for next term* is offered for series running or ended in the last
   eight weeks, takes the last session's times and price, and fills in the form only:
   the manager schedules it, and its dates are checked then like any other.
+
+### Bringing customers across
+
+What [bringing your customers across](../features/venue-guide.md#bringing-your-customers-across)
+does not do, as decided by the team on 22 November 2026 or found while building it:
+
+- **Children, ages and guardians are not brought across** (decided, 5). A child, their
+  age and their guardian's declaration are added through the existing guardian flows,
+  as at the counter; a family membership can name only people the venue already knows
+  with a guardian on the holder's number, and a plan only for somebody a guardian acts
+  for is refused.
+- **Stored credit needs the customer's own account** (2). Credit is held on an
+  account ([whose credit it is](../features/payments-and-credit.md#whose-credit-it-is)),
+  found by its email as the counter links a sale, never by a number
+  ([a phone number is not identity](../architecture/privacy.md#a-phone-number-is-not-identity)).
+  A customer without an account has their credit refused in the preview; the venue
+  imports it once they have signed up. Holding an opening balance against a number
+  until its customer has an account is not built: a question for the owner, since
+  it would need a way to prove the number before the credit is given.
+- **A weekly slot is booked under the venue's policies as at the counter** (5, a
+  question for the owner). A weekly booking needs the customer's account unless the
+  venue lets its managers make an assisted booking (*Manager overrides*); the import
+  uses that override where it is on, recorded with each week, and otherwise refuses
+  the row. The unpaid-bookings limit (a series counts once) and the house rules apply
+  as at the counter. A slot for a number that has not agreed to the venue's waiver,
+  where it has one, is refused: nobody agrees to it on the customer's behalf. Whether
+  an import should go past either is the owner's decision; until then the rule stands.
+- **Weekly slots brought across before the venue goes live are test bookings** (5), as
+  every booking made then is ([test bookings](../product/marketplace.md#test-bookings-before-going-live)):
+  a manager keeps them as real bookings when the venue goes live.
+- **Opening balances carry no price** (5). A pass brought forward holds the entries
+  left at a price of nothing, since its money was taken before MySenam: voiding it
+  with a refund gives back nothing here, and the venue settles any refund by hand.
+  How opening balances (credit owed, entries owed) are treated in the venue's books
+  is provisional and for the venue's adviser to confirm; nothing here presents it as
+  verified ([pricing](../features/pricing.md#passes-and-memberships-brought-across)).
+- **Not run on Postgres or in a browser** (4). The import's tests run on PGlite; the
+  all-or-nothing transaction and its savepoints are the same code the booking engine
+  uses on both, but the import itself has not been run against Postgres or driven in
+  a browser.
 
 ### Money (M)
 

@@ -1157,6 +1157,31 @@ before the switch stays spendable anywhere. A booking is paid from the venue's
 own credit first and then from that older pot, a ledger line for each, and a
 refund puts each line back where it came from.
 
+### Opening balances brought forward
+
+A venue moving onto MySenam brings the stored credit its customers already hold
+across with [bringing your customers across](venue-guide.md#bringing-your-customers-across)
+(`src/lib/customer-import.ts`). The money was paid before, so it is **brought
+forward, not sold**: one ledger line per customer, *Opening balance brought
+forward*, naming the import (who and when, migration 0370). No receipt is issued
+and nothing goes in the cash-up, the takings or the tax; it is a liability the
+venue already owed, so it counts in the reports' figure of [stored credit owed](reporting.md#reporting)
+(the venue's own, or the platform's where credit is the install's). Spending it
+later is as any credit is spent, and the booking it pays is the sale.
+
+- **Whose it is.** Credit is held on an account: found by the email given on the
+  row (or the customer's brought across), as the counter links a sale, never by a
+  number. A customer without an account is refused in the preview; the venue
+  brings the balance across once they have signed up. Not from a venue that is not
+  live yet on the marketplace (`linkingNotYetOpen`), and the account is shown only
+  by its initials and the email the manager gave.
+- **Once.** An account with an opening balance already brought forward at the venue
+  is left as it is: a second import does not add it again. A correction afterwards
+  is a counter top-up or the usual way of taking credit back.
+- **Provisional.** How opening balances are treated in the venue's books is for its
+  adviser to confirm; MySenam records them and does not present their treatment as
+  verified ([known limitations](../roadmap/known-limitations.md#bringing-customers-across)).
+
 ### Topping up online
 
 A signed-in customer can also buy credit from their account page, through

@@ -12,7 +12,9 @@ import { phoneKey } from "./phone";
  * customer table, ADR 0057); what is shown is what the day list shows staff already: the name,
  * number and email on their latest booking here, the venue's note on the number, its strikes
  * here and whether it has agreed to the venue's waiver. Test bookings and erased ones (no number)
- * are nobody. The route counts every lookup against the staff account (`counterLookup`).
+ * are nobody. A customer the venue brought across from its old records (lib/customer-import.ts,
+ * `venue_customers`) is known too, with the name and email brought across, until they book here.
+ * The route counts every lookup against the staff account (`counterLookup`).
  */
 
 /** At least this many digits before anything is looked up: a prefix any shorter is half the venue. */
@@ -24,8 +26,10 @@ export interface KnownCustomer {
   name: string;
   phone: string;
   email: string | null;
-  /** The day of their latest booking here. */
-  lastDate: string;
+  /** The day of their latest booking here; null for a customer brought across who has not booked here yet. */
+  lastDate: string | null;
+  /** Brought across from the venue's old records, and not booked here since (lib/customer-import.ts). */
+  broughtAcross: boolean;
   /** The venue's note on the number (lib/customer-notes.ts). */
   note: string | null;
   /** Strikes here in the venue's window, and its limit; null where it counts none. */
@@ -50,18 +54,25 @@ export function typedPrefixes(typed: string): string[] {
 export async function knownCustomers(venueId: number, typed: string): Promise<KnownCustomer[]> {
   const prefixes = typedPrefixes(typed);
   if (prefixes.length === 0) return [];
+  const match = (column: string) => prefixes.map(() => `${column} LIKE ?`).join(" OR ");
+  const likes = prefixes.map((p) => `${p}%`);
   const rows = (await getDb()
     .prepare(
       `SELECT * FROM (
-         SELECT DISTINCT ON (b.phone_key) b.phone_key, b.name, b.phone, b.email, b.date
-           FROM bookings b JOIN courts c ON c.id = b.court_id
-          WHERE c.venue_id = ? AND NOT b.test AND b.phone_key <> ''
-            AND (${prefixes.map(() => "b.phone_key LIKE ?").join(" OR ")})
-          ORDER BY b.phone_key, b.date DESC, b.id DESC
+         SELECT DISTINCT ON (k.phone_key) k.phone_key, k.name, k.phone, k.email, k.date FROM (
+           SELECT b.phone_key, b.name, b.phone, b.email, b.date, b.id AS ord
+             FROM bookings b JOIN courts c ON c.id = b.court_id
+            WHERE c.venue_id = ? AND NOT b.test AND b.phone_key <> '' AND (${match("b.phone_key")})
+           UNION ALL
+           SELECT vc.phone_key, vc.name, vc.phone, vc.email, NULL AS date, 0 AS ord
+             FROM venue_customers vc
+            WHERE vc.venue_id = ? AND vc.phone_key <> '' AND (${match("vc.phone_key")})
+         ) AS k
+         ORDER BY k.phone_key, k.date DESC NULLS LAST, k.ord DESC
        ) AS latest
-       ORDER BY latest.date DESC LIMIT ${LOOKUP_MAX}`
+       ORDER BY latest.date DESC NULLS LAST, latest.name LIMIT ${LOOKUP_MAX}`
     )
-    .all(venueId, ...prefixes.map((p) => `${p}%`))) as { phone_key: string; name: string; phone: string; email: string | null; date: string }[];
+    .all(venueId, ...likes, venueId, ...likes)) as { phone_key: string; name: string; phone: string; email: string | null; date: string | null }[];
   if (rows.length === 0) return [];
   const policy = await cancelPolicy(venueId);
   const notes = await notesFor(rows.map((r) => ({ venueId, phone: r.phone })));
@@ -71,7 +82,8 @@ export async function knownCustomers(venueId: number, typed: string): Promise<Kn
       name: r.name,
       phone: r.phone,
       email: r.email ?? null,
-      lastDate: r.date,
+      lastDate: r.date ?? null,
+      broughtAcross: r.date === null,
       note: notes.get(`${venueId}:${phoneKey(r.phone)}`) ?? null,
       strikes: policy.strikeLimit === null ? null : { count: await strikesFor(venueId, r.phone, policy.strikeDays), limit: policy.strikeLimit },
       waiverSigned: await waiverSigned(venueId, r.phone),

@@ -95,7 +95,7 @@ export function CounterLookup({
           <li key={c.phone} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-medium text-slate-900">{c.name}</span>
             <span>{c.phone}</span>
-            <span className="text-slate-500">{t("fd.form.lastBooked", { date: shortDate(c.lastDate, t.locale) })}</span>
+            <span className="text-slate-500">{c.lastDate ? t("fd.form.lastBooked", { date: shortDate(c.lastDate, t.locale) }) : t("fd.form.broughtAcross")}</span>
             {c.strikes && c.strikes.count > 0 && (
               <span className={`rounded-full px-1.5 font-semibold ${c.strikes.count >= c.strikes.limit ? "bg-red-600 text-white" : "bg-amber-100 text-amber-800"}`}>
                 {t("fd.form.strikes", { n: c.strikes.count, limit: c.strikes.limit })}

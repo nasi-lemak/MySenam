@@ -2336,7 +2336,7 @@ export async function quoteFor(input: {
   return { ok: true, span, quote, allowed: true };
 }
 
-function randomCode(prefix: string): string {
+export function randomCode(prefix: string): string {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let code = prefix;
   // Unpredictable: a code and a phone number together unlock a booking.

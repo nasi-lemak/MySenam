@@ -3,7 +3,7 @@ import type { StaffPhrase } from "../staff-i18n";
 import { DEFAULT_PEAK } from "../time";
 import type { AnswerKey } from "./answers";
 import type { Say, SetupStep, StepContext, StepState } from "./plan";
-import { hasProgrammes, takesCounterPayments, usesOnlinePayments } from "./profile-types";
+import { hasHistory, hasProgrammes, takesCounterPayments, usesOnlinePayments } from "./profile-types";
 
 /**
  * The setup steps (docs/features/venue-guide.md#setup-steps).
@@ -479,6 +479,23 @@ export const SETUP_STEPS: readonly SetupStep[] = [
         : done(ctx.profile.people.coachesWithHours >= ctx.profile.people.coaches),
   },
 
+  {
+    // Bringing the customers the venue already has across from WhatsApp, a paper book or another app (lib/customer-import.ts):
+    // offered to a venue with no history yet, and optional; it writes nothing the venue has set.
+    id: "bring-customers",
+    group: "people",
+    capabilities: ["customer-import"],
+    kind: "link",
+    effect: "add",
+    titleKey: "gs.step.bringCustomers.title",
+    whyKey: "gs.step.bringCustomers.why",
+    required: false,
+    configure: { tab: "venues" },
+    staffAction: "customerImport",
+    platformRule: { key: "gs.step.bringCustomers.rule" },
+    applies: (ctx) => (hasHistory(ctx.profile) ? null : becauseFact("gs.because.fact.newHere")),
+    state: () => ({ status: "optional" }),
+  },
   // ---------------------------------------------------------------- payments
   {
     id: "counter-payments",

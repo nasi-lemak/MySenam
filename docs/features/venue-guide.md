@@ -332,6 +332,7 @@ first); none is invented, and none is ever saved by the journey.
 | `communications` | policies | always | Review: email, optional WhatsApp, and what MySenam cannot check |
 | `staff` | people | always, unless the venue is unattended | **Runs** `POST /api/admin/admins` (an emailed invitation, or an account with a typed password where this install cannot email) |
 | `coaches`, `coach-hours` | people | coaching | Links to Classes; the hours step waits for a coach |
+| `bring-customers` | people | a venue with no bookings, payments or receipts yet; optional | Link to Venues & staff, *Bring your customers across* ([below](#bringing-your-customers-across)) |
 | `counter-payments` | payments | counter payments in use or chosen | Review |
 | `online-payment` | payments | online payment chosen, in use, or not yet said | Link to Venue details (credentials are never collected in the journey); *connected, not yet proven* until a payment is taken |
 | `einvoicing` | payments | on, or a tax-registered Malaysian venue | Link; the compliance notice stays in readiness whatever |
@@ -416,6 +417,59 @@ tournaments, coaches, online payment, the guardians settings) opens the screen
 that has it. Weekday-by-weekday hours, holidays and closed days are edited in
 Venue details. The journey does not connect a payment provider (credentials are
 never taken here) and cannot tell whether a message arrived.
+
+## Bringing your customers across
+
+A venue moving onto MySenam from WhatsApp and a paper book, or from another app,
+brings the business it already has across under *Venues & staff → Bring your
+customers across* (`src/components/admin/CustomerImport.tsx`,
+`src/lib/customer-import.ts`, `POST /api/admin/import`, migration 0370). It is a
+manager's: front desk is neither shown it nor let through
+([managers and front desk](../architecture/tenancy.md#managers-and-front-desk)). The setup journey offers it as the
+`bring-customers` step to a venue with no history yet.
+
+**How it works.** One venue, one kind at a time, each a tab: the manager pastes
+rows from a spreadsheet or chooses a CSV file (tabs, commas or semicolons between
+cells, quoted cells, a header line skipped; dates as 2026-12-31 or 31/12/2026), at
+most **2,000 rows a paste**. *Preview* runs the whole import and rolls it back, so
+it shows exactly what each row will make and every row's problem, by line, before
+anything is written. *Import* is offered only for the rows exactly as previewed
+with no problem left, and the server checks them again: an import is **all or
+nothing** (one transaction under the venue's import lock), so a row with a problem
+means none is written. A row already brought across is left as it is and said so,
+so pasting the same rows again adds nothing twice. Customers are matched by phone
+number as the app matches them everywhere (`phone_key`).
+
+| Kind | Columns | What it makes |
+| ---- | ------- | ------------- |
+| Customers | phone, name, email, note | The venue's own record of the customer (`venue_customers`), which the counter's [lookup by number](venue-operations.md#a-walk-in-at-the-counter) finds as it finds people who have booked; the note goes on the number where it has none ([notes on a customer](venue-operations.md#notes-on-a-customer)), one it has is kept. **No account is made** |
+| Members | phone, plan, start, end, who it covers | A membership on the venue's plan, [brought across, not sold](pricing.md#passes-and-memberships-brought-across): no receipt, no takings, no tax. The number must be a customer the venue knows (brought across, or booked here) |
+| Pass and credit balances | phone, a pass's name or *credit*, entries left or the amount, end date, account email | A pass holding the entries left, or credit on the customer's account: [opening balances brought forward](payments-and-credit.md#opening-balances-brought-forward), not sold; credit counts in what the venue owes |
+| Regulars' weekly slots | phone, name, court, weekday, start, length, from, weeks | [Weekly bookings made as the counter makes them](booking.md#weekly-slots-brought-across): the venue's policies, the courts locked, today's prices, taken weeks skipped and listed, unpaid |
+
+**The team's decisions of 22 November 2026** (the owner left them to the team):
+
+- Importing gives **no marketing consent** and sends **no message** to anybody. An
+  imported customer is told nothing until they next book or are booked as usual;
+  the usual booking messages then go only where an email is on the booking.
+- **Ages, guardians and children are not imported** in this version: they are added
+  through the existing guardian flows ([known limitations](../roadmap/known-limitations.md#bringing-customers-across)).
+- **Each import is in the activity log** (*Brought customers across*, with its kind
+  and counts), and every row it creates names its import (`import_id`: who, when).
+- **At most 2,000 rows a paste**, of one kind.
+
+Who holds this data, and for how long, is in [privacy](../architecture/privacy.md#customers-brought-across):
+the venue is its controller. Previews count against the manager
+(`staffImport`, 60 an hour).
+
+Tested in `tests/customer-import.test.ts` (reading the paste; each kind's preview
+and problems, all or nothing, nothing twice; money brought forward and not in the
+takings or receipts, credit in what the venue owes; weekly slots under the
+counter's policies with taken weeks skipped; no message, account or consent; the
+counter's lookup, the venue's data download, erasure and retention),
+`tests/customer-import-route.test.ts` (a manager's alone: front desk, another
+venue and nobody signed in refused) and `tests/components/customer-import.test.tsx`
+(the preview, and import only of the rows as previewed).
 
 ## Launch readiness
 

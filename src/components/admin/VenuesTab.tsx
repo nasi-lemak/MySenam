@@ -31,6 +31,7 @@ import { AddonsEditor } from "./AddonsEditor";
 import { WhatsAppEditor } from "./WhatsAppEditor";
 import { MessagePreviewPanel } from "./MessagePreviewPanel";
 import { AccessEditor } from "./AccessEditor";
+import { CustomerImport } from "./CustomerImport";
 import { HouseRulesEditor } from "./HouseRulesEditor";
 import { PolicyOverridesEditor } from "./PolicyOverridesEditor";
 import { WaiverEditor } from "./WaiverEditor";
@@ -643,6 +644,7 @@ function VenueRow({
       <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />
       <MessagePreviewPanel venueId={venue.id} />
       <AccessEditor venueId={venue.id} />
+      <CustomerImport venueId={venue.id} />
       <HouseRulesEditor venueId={venue.id} />
       <PolicyOverridesEditor venueId={venue.id} />
       <WaiverEditor venueId={venue.id} />

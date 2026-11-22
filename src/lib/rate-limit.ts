@@ -101,6 +101,8 @@ export const POLICIES = {
   staffLookupAddress: { limit: 120, windowMs: 60 * MINUTE },
   /** The counter form's lookup of the venue's own customers by number as it is typed (lib/counter-lookup.ts), per staff account: a busy evening's walk-ins, not a walk through the numbers. */
   counterLookup: { limit: 240, windowMs: 60 * MINUTE },
+  /** A manager bringing customers across (lib/customer-import.ts), per staff account: each preview runs the whole import, so a list fixed and previewed again, not a script. */
+  staffImport: { limit: 60, windowMs: 60 * MINUTE },
   /** An AI assistant on the MCP server without a key, per address: a conversation's worth of searches, not a scrape (a key counts as `api`). */
   mcp: { limit: 60, windowMs: MINUTE },
   /** An AI assistant's connector registering itself (lib/mcp/oauth.ts), per address: one per connector added, not a flood of rows. A provider's servers register for all their users from few addresses, hence not fewer. */

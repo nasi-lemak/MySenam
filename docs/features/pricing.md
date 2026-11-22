@@ -1084,6 +1084,33 @@ the desk sells passes and memberships from the venue's own list, at its price
   `P8B_SELL_FROM_LIST`), so a venue sells passes and memberships at the
   counter only once a manager has put them on the list.
 
+## Passes and memberships brought across
+
+A venue moving onto MySenam brings the memberships and passes its customers
+already hold across with [bringing your customers across](venue-guide.md#bringing-your-customers-across)
+(`src/lib/customer-import.ts`). They were sold before, under another system, so
+here they are **brought across, not sold**:
+
+- **A membership** is made on one of the venue's plans (named as it is on the
+  list), from its start to its end date as the venue's records give them, for a
+  number the venue already knows. Its price is nothing, no receipt is issued, and
+  nothing goes in the cash-up, the takings or the tax: it is the same membership a
+  sale makes in every other way (its tier's benefits taken as the plan stands now,
+  the member rate on bookings, a members-only venue's entry, the overlap rule: a
+  number with a membership running in the same days, here or at a branch, is
+  refused). A family plan may name whom it covers, only people the venue already
+  knows with a guardian on the holder's number; children are not brought across.
+- **A pass** is made from one of the venue's pass products, holding the entries
+  (or minutes) left, until the end date given or the product's term from today,
+  at a price of nothing. Using it later is the [usual pass rules](#multi-visit-passes);
+  voiding it with a refund gives back nothing, since nothing was paid here.
+
+Each says it was brought across (`import_id`, naming who and when, migration
+0370); a second import of the same row leaves it as it is. Stored credit brought
+forward is in [payments and credit](payments-and-credit.md#opening-balances-brought-forward).
+The tax treatment of opening balances is provisional: the venue's adviser
+confirms it ([known limitations](../roadmap/known-limitations.md#bringing-customers-across)).
+
 ## A manager's price adjustment
 
 A manager may change one booking's price, or make it complimentary, with a
