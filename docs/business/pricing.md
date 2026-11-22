@@ -202,7 +202,11 @@ more free; set it back to 1 when the pilot ends). A venue on different terms
 gets its own fee or billing start date under *Billing*. The public `/pricing`
 page then shows the tiers and the free months from those same settings.
 
-## Decided on 23 November 2026
+## Open decisions
+
+None open: the last three were decided on 23 November 2026, below.
+
+### Decided on 23 November 2026
 
 The owner left these to the team's judgement (23 November 2026); each can be
 changed by the owner later.
