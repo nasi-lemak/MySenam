@@ -335,6 +335,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "booking.test_cleared": "r9c.act.testCleared",
   "booking.test_kept": "r9c.act.testKept",
   "booking.series_moved": "r9e.act.seriesMoved",
+  "booking.series_renewed": "rnw.act.renewed",
   "payment.owed_credited": "r9e.act.owedCredited",
   "pass.bought_online": "pso.act.boughtOnline",
   "pass_product.online": "pso.act.online",

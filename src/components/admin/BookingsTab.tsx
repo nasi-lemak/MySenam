@@ -34,6 +34,7 @@ import { AdjustPrice } from "./AdjustPrice";
 import { OwedRefunds } from "./OwedRefunds";
 import { HistoricalRefunds } from "./HistoricalRefunds";
 import { SeriesMovePanel } from "./SeriesMovePanel";
+import { SeriesEndingPanel } from "./SeriesEndingPanel";
 import { EntryDesk } from "./EntryDesk";
 import { RegisterButton } from "./AttendancePanels";
 import { StatusPill } from "@/components/StatusPill";
@@ -1440,6 +1441,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         }}
         onError={setError}
       />
+      {/* Weekly bookings whose last week is this week or next: renewed at the counter in one step (lib/series-renewal.ts). */}
+      <SeriesEndingPanel onDone={() => load()} />
 
       {payouts.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-sm" data-testid="payouts">

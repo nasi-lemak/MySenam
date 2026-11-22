@@ -63,6 +63,7 @@ import { venueContact } from "@/lib/venue-contact";
 import { owingCustomer } from "@/lib/notices-owed";
 import { customerCourt, customerCourtName, laneHidden } from "@/lib/lanes";
 import { keepChallengeOnBooking, settleChallengeBooking, type ChallengeBookingOutcome } from "@/lib/ladders";
+import { markRenewal, renewalRequest, tellRenewedAtDesk } from "@/lib/series-renewal";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,20 @@ export async function POST(req: NextRequest) {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  // Renewing a weekly booking (`renews`: its series' code, with the number it was booked with; lib/series-renewal.ts): the series'
+  // court, activity, start, length and people filled in from the week after its last, then booked as any weekly booking is below,
+  // weeks taken meanwhile skipped and named. Nothing else of the request's own says where or when.
+  let renewsSeries: string | null = null;
+  // The customer account the renewed series was booked with (null for a walk-in's series made at the counter).
+  let renewsAccount: number | null = null;
+  const renews = (body as Record<string, unknown> | null)?.renews;
+  if (renews !== undefined && renews !== null) {
+    const filled = await renewalRequest(body as Record<string, unknown>);
+    if (!filled.ok) return refusal(filled, filled.code === "RENEW_NOT_FOUND" ? 404 : 409);
+    body = filled.body;
+    renewsSeries = filled.seriesCode;
+    renewsAccount = filled.account;
   }
 
   const { courtId, venueId, sport, date, name, phone, email, weeks, skipConflicts, payFromWallet, payWithPass, promoCode, addons, coachId, assignCoach, marketing, moreCourts, concessionId, players, chargeTo, agreeWaiver, override, placeConcessions, payWithPasses } =
@@ -208,6 +223,9 @@ export async function POST(req: NextRequest) {
     const noPhone = await phoneRefusal(user.id);
     if (noPhone) return refusal(noPhone, 403);
   }
+  // The desk renewing a weekly series its customer booked with their own account books it as that account's own weekly booking
+  // (decided 22 November 2026; lib/series-renewal.ts): no manager's assisted booking. A walk-in's series keeps the counter's rule.
+  const deskRenewsFor = renewsSeries !== null && byStaff && renewsAccount !== null ? renewsAccount : null;
 
   // Who takes part, where that is somebody other than (or as well as) the
   // customer (lib/participant-bookings.ts): online, only people this account
@@ -287,6 +305,8 @@ export async function POST(req: NextRequest) {
       weeks: (weeks as number) ?? 1,
       signedIn: user !== null,
       userId: user?.id ?? null,
+      // The desk renewing a series an account booked: that account's own weekly booking (lib/series-renewal.ts).
+      ...(deskRenewsFor !== null ? { renewsForAccount: true } : {}),
       dates: datesBooked,
       preview: (await mayShowVenue(venueOfBooking, req)).preview,
       canPayOnline: await takesPaymentOnline(venueOfBooking),
@@ -376,7 +396,7 @@ export async function POST(req: NextRequest) {
     name: name.trim(),
     phone: phone.trim(),
     email: typeof email === "string" && email !== "" ? email.trim() : undefined,
-    userId: user?.id,
+    userId: deskRenewsFor ?? user?.id,
     skipConflicts: skipConflicts === true,
     // How many play, where the court is priced per player, or how many places on a shared one (checked there).
     ...(players !== undefined ? { players: Number(players) } : {}),
@@ -596,6 +616,23 @@ export async function POST(req: NextRequest) {
         detail: `${money(booking.totalPrice)}, by ${PAID_VIA_LABELS[payNow]}, as it was booked`,
       });
     }
+
+  // A renewal's bookings are kept as its renewal: the series it renews is not warned about or listed as ending again.
+  if (renewsSeries) await markRenewal(result.bookings.map((b) => b.id), renewsSeries);
+  // Renewed at the counter: who did it, in the activity log; and where it is the customer's account's, the customer is told.
+  if (renewsSeries && byStaff && desk) {
+    const weeks = result.bookings.map((b) => b.date);
+    await logAction(desk, {
+      venueId: venueBooked ?? null,
+      action: "booking.series_renewed",
+      bookingCode: result.bookings[0].code,
+      detail: `Renewed ${renewsSeries}${deskRenewsFor !== null ? " as the customer's own account's" : ""}: ${weeks.join(", ")}${
+        result.skipped.length > 0 ? `; skipped ${result.skipped.map((x) => x.date).join(", ")}` : ""
+      }`,
+    });
+    if (deskRenewsFor !== null)
+      await tellRenewedAtDesk(renewsSeries, result.bookings, result.skipped.map((x) => x.date));
+  }
 
   const court = (await getCourt(result.bookings[0].courtId))!;
   const venue = (await getVenue(court.venueId))!;
