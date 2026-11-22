@@ -265,7 +265,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
                 <span className="font-medium">{e.name}</span>
                 <span className="ml-2 text-xs text-slate-500">
                   {e.courtName} · {t(`nbk.desk.by.${e.admittedBy}`)}
-                  {e.channel === "self" ? ` · ${t("nbk.desk.self")}` : ""} · {t("nbk.desk.until", { time: clock.time(e.stayUntil, venueId) })}
+                  {e.channel === "self" ? ` · ${t("nbk.desk.self")}` : e.channel === "device" ? ` · ${t("nbk.desk.device")}` : ""} · {t("nbk.desk.until", { time: clock.time(e.stayUntil, venueId) })}
                 </span>
               </span>
               <button type="button" onClick={() => void checkOut(e)} className={button}>

@@ -70,6 +70,19 @@ afterEach(() => vi.unstubAllGlobals());
 const VENUES = [{ id: 1, name: "Device Arena", courts: [] }] as never;
 
 describe("the integrations screen", () => {
+  it("offers a key For a door or turnstile, says what it can reach, and lists one as such (ADR 0090)", async () => {
+    answer([{ ...KEY, id: 9, name: "Front turnstile", prefix: "ms_e_turnst", scope: "entry", oldPrefix: null, oldKeyUntil: null }], []);
+    render(<IntegrationsPanel venues={VENUES} isOwner={false} />);
+    await act(async () => {});
+    expect(screen.getByText(/Front turnstile/).parentElement!.textContent).toContain("for a door or turnstile");
+    expect(screen.queryByText(/can only ask whether somebody may come in now/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Key scope"), { target: { value: "entry" } });
+    expect(screen.getByText(/can only ask whether somebody may come in now/).textContent).toContain("stay shut or send people to the desk");
+    fireEvent.change(screen.getByLabelText("Key name"), { target: { value: "Side gate" } });
+    await act(async () => fireEvent.click(screen.getByText("Make a key")));
+    expect(posted[0]).toMatchObject({ action: "key", name: "Side gate", scope: "entry", ownership: "venue" });
+  });
+
   it("makes keys and addresses the venue's own unless the manager unticks it", async () => {
     answer([], []);
     render(<IntegrationsPanel venues={VENUES} isOwner={false} />);

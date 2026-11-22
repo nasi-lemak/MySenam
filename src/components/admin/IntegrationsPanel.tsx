@@ -146,7 +146,13 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         {keys.map((k) => (
           <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 p-2 ${k.revokedAt ? "text-slate-500" : ""}`}>
             <span>
-              <span className="font-medium">{k.name}</span> · <code>{k.prefix}…</code> · {k.scope === "write" ? t("int.scopeWrite") : k.scope === "availability" ? t("int.scopeAvailability") : t("int.scopeRead")}
+              <span className="font-medium">{k.name}</span> · <code>{k.prefix}…</code> · {k.scope === "write"
+                ? t("int.scopeWrite")
+                : k.scope === "availability"
+                  ? t("int.scopeAvailability")
+                  : k.scope === "entry"
+                    ? t("int.scopeEntry")
+                    : t("int.scopeRead")}
               <span className="block text-xs text-slate-500">
                 {k.revokedAt
                   ? t("int.revokedOn", { date: clock.day(k.revokedAt, venueId) })
@@ -219,6 +225,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
           <option value="availability">{t("int.optionAvailability")}</option>
           <option value="read">{t("int.optionRead")}</option>
           <option value="write">{t("int.optionWrite")}</option>
+          <option value="entry">{t("int.optionEntry")}</option>
         </select>
         <button
           type="button"
@@ -233,6 +240,8 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         >
           {t("int.makeKey")}
         </button>
+        {/* A door's key reaches the entry endpoints only (ADR 0090): said where it is chosen. */}
+        {keyForm.scope === "entry" && <p className="basis-full text-xs text-slate-600">{t("int.entryNote")}</p>}
         <label className="flex basis-full items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" checked={keyForm.venueOwned} onChange={(e) => setKeyForm({ ...keyForm, venueOwned: e.target.checked })} />
           {t("sec.venueOwnedCheck")}

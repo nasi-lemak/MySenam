@@ -67,7 +67,7 @@ export function keepsOneOffset(zone: string): boolean {
 }
 
 /** Wall-clock parts of a moment in a zone. */
-function wallClock(at: Date, zone: string): { y: number; m: number; d: number; h: number; min: number; s: number } {
+export function wallClock(at: Date, zone: string): { y: number; m: number; d: number; h: number; min: number; s: number } {
   const parts = Object.fromEntries(formatters(zone).clock.formatToParts(at).map((p) => [p.type, p.value]));
   return { y: +parts.year, m: +parts.month, d: +parts.day, h: +parts.hour % 24, min: +parts.minute, s: +parts.second };
 }

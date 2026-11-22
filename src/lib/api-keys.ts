@@ -23,9 +23,16 @@ import type { Booking } from "./types";
  */
 
 export const MAX_KEYS = 10;
-/** What a key may do: see availability and the venue only; also read bookings; also book and cancel. */
-export type ApiScope = "availability" | "read" | "write";
-const RANK: Record<ApiScope, number> = { availability: 0, read: 1, write: 2 };
+/**
+ * What a key may do: see availability and the venue only; also read bookings; also book and cancel. `entry` stands apart: a key for a
+ * venue's own door, turnstile or gate, which can call the entry endpoints (`/api/v1/entry/*`, lib/entry-devices.ts) and nothing else,
+ * and no other key can call them (ADR 0090).
+ */
+export type ApiScope = "availability" | "read" | "write" | "entry";
+/** The ladder of the reading and writing scopes; an entry key is on no rung of it. */
+const RANK: Record<ApiScope, number> = { availability: 0, read: 1, write: 2, entry: -1 };
+/** The letter a key's secret carries after `ms_`, so a key says what it is for. */
+const LETTER: Record<ApiScope, string> = { availability: "a", read: "r", write: "w", entry: "e" };
 
 export interface ApiKey {
   id: number;
@@ -110,12 +117,12 @@ export async function createApiKey(
 ): Promise<{ ok: true; key: string; record: ApiKey } | { ok: false; error: string }> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 60) : "";
   if (name.length < 2) return { ok: false, error: "Name the key after what will use it." };
-  const scope: ApiScope = input.scope === "write" ? "write" : input.scope === "availability" ? "availability" : "read";
+  const scope: ApiScope = input.scope === "write" ? "write" : input.scope === "availability" ? "availability" : input.scope === "entry" ? "entry" : "read";
   const live = (await getDb().prepare("SELECT COUNT(*) AS n FROM venue_api_keys WHERE venue_id = ? AND revoked_at IS NULL").get(venueId)) as {
     n: number | string;
   };
   if (Number(live.n) >= MAX_KEYS) return { ok: false, error: `${MAX_KEYS} keys at most. Revoke one first.` };
-  const key = `ms_${scope === "write" ? "w" : scope === "availability" ? "a" : "r"}_${crypto.randomBytes(24).toString("base64url")}`;
+  const key = `ms_${LETTER[scope]}_${crypto.randomBytes(24).toString("base64url")}`;
   // A person's unless the manager says it is the venue's: a key nobody said anything about stops with the person who made it.
   const ownership: Ownership = input.ownership === "venue" || adminId === null ? "venue" : "person";
   const row = (await getDb()
@@ -181,7 +188,7 @@ export async function rotateApiKey(
   const db = getDb();
   const old = (await db.prepare(`SELECT ${LISTED} FROM ${LISTED_FROM} WHERE k.id = ? AND k.venue_id = ? AND k.revoked_at IS NULL`).get(id, venueId)) as Row | undefined;
   if (!old) return { ok: false, error: "Key not found.", status: 404 };
-  const key = `ms_${old.scope === "write" ? "w" : old.scope === "availability" ? "a" : "r"}_${crypto.randomBytes(24).toString("base64url")}`;
+  const key = `ms_${LETTER[old.scope]}_${crypto.randomBytes(24).toString("base64url")}`;
   const overlap = !opts.stopOldNow && !old.owner_lost;
   const row = (await db
     .prepare(
@@ -227,13 +234,15 @@ export interface ApiCaller {
 
 /**
  * Who is calling, from `Authorization: Bearer <key>`, or the response to send
- * back: 401 without a good key, 403 for a read key asked to write, 429 when
- * it is calling too often.
+ * back: 401 without a good key, 403 for a read key asked to write, 403 for an
+ * entry key asked anything but entry and for any other key asked entry, 429
+ * when it is calling too often (an entry key on its own, larger budget: a door
+ * at a busy gym asks often).
  */
 export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Promise<ApiCaller | NextResponse> {
   const header = req.headers.get("authorization") ?? "";
   const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!/^ms_[arw]_[A-Za-z0-9_-]{20,64}$/.test(key))
+  if (!/^ms_[arwe]_[A-Za-z0-9_-]{20,64}$/.test(key))
     return NextResponse.json({ error: "Give an API key: Authorization: Bearer <key>." }, { status: 401 });
   // Who it belongs to, and the venue and business it is for, are read with the key on every request: a person's key whose owner no longer
   // manages the venue is no key at all, the moment that changed (ADR 0064), and a suspended venue's or business's keys may not write.
@@ -247,12 +256,17 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
   if (!row) return NextResponse.json({ error: "That API key is not valid, or was revoked." }, { status: 401 });
   if (row.suspended && need === "write")
     return NextResponse.json({ error: "This venue is suspended, so nothing new can be booked through its keys. Reading still works." }, { status: 403 });
+  // An entry key reads no booking, venue or customer, and no other key lets anybody in (ADR 0090).
+  if (row.scope === "entry" && need !== "entry")
+    return NextResponse.json({ error: "This key is for a door or turnstile: it can only call the entry endpoints." }, { status: 403 });
+  if (need === "entry" && row.scope !== "entry")
+    return NextResponse.json({ error: "Only a key made For a door or turnstile can call the entry endpoints." }, { status: 403 });
   if (RANK[row.scope] < RANK[need])
     return NextResponse.json(
       { error: row.scope === "availability" ? "This key can only see availability and the venue." : "This key can only read." },
       { status: 403 }
     );
-  const limited = await rateLimit(req, "api", `key${row.id}`);
+  const limited = await rateLimit(req, row.scope === "entry" ? "apiEntry" : "api", `key${row.id}`);
   if (limited) return limited;
   // Written at most once a minute, so a busy integration does not write on every call.
   if (!row.last_used_at || Date.parse(`${row.last_used_at.replace(" ", "T")}Z`) < Date.now() - 60_000)

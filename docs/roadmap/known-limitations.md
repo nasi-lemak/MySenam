@@ -83,6 +83,7 @@ recommendation, not a decision. A decision is recorded by changing the row to
 | Limitation | What happens today | Recommendation |
 | ---------- | ------------------ | -------------- |
 | Renewing a weekly booking at the counter ([renewing a weekly booking](#renewing-a-weekly-booking)) | **Decided 22 November 2026** (the owner leaving it to the team): the front desk renews a series a customer account booked as that account's own weekly booking, no manager needed, the customer emailed that the desk renewed it and the activity log naming who did; a walk-in's series keeps the counter's rule (a manager's assisted booking with a reason for more than one week) | Accepted as decided ([booking](../features/booking.md#renewing-a-weekly-booking)) |
+| An entry resource used when nobody is on the counter need not be *unmanned* ([activities](#activities)) | A member or pass holder lets themself in on a gym floor taking entries outside the staffed times, by the check-in page or the venue's door, once inducted (ADR 0090); a booking's door code also asks that the resource is unmanned | Ask it of entries too, so a venue marks the resources it lets people use alone; the team did not change it unasked |
 | Email bounces are not read back ([operations and security](#operations-and-security-s)) | *Sent* means the mail server took it; a venue's own cancellations and moves stay under *Needs attention* until staff know the customer heard | Accept; the owner looks at bounces in the provider's dashboard each week |
 
 ### Accepted
@@ -253,7 +254,8 @@ and are not counted below.
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
 | [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; the matches' calendar feed unchecked with real calendar apps; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders and the attachment are [roadmap](roadmap.md) rows; the feed checked by subscribing a real calendar to it |
-| [Deliberately unsupported](#deliberately-unsupported): surge pricing, referral credit, one country per install, storefronts not data separation, no turnstiles, signed sets prove origin only, off-site copies need a location | 5 | — | Kept |
+| [Doors and turnstiles](#the-public-api-and-webhooks-for-devices): no real door tried; online only, failing closed (no offline list); a child at the desk; a booking's short code not taken; an entry code does not lapse | 6 / 5 | Venues with a door or turnstile, their members | A pilot venue's own turnstile tried against the entry API; the rest kept as decided (ADR 0090) |
+| [Deliberately unsupported](#deliberately-unsupported): surge pricing, referral credit, one country per install, storefronts not data separation, software cannot stop tailgating, signed sets prove origin only, off-site copies need a location | 5 | — | Kept |
 | [Business-process audit, 6 November 2026: open items](#business-process-audit-6-november-2026-open-items): what is still open, partly fixed or waiting for a decision after the 7 November hardening round (counted in its [record](../audits/hardening-2026-11-07.md#2-what-the-round-did-to-each-remaining-finding)), and what the fixes left | 1 / 2 / 5 / 6 / 7 | Venues, customers, the platform | The remediation order is in the [audit's roadmap](../audits/remediation-roadmap-2026-11-06.md); decisions are the owner's, in the [business decisions](../audits/business-decisions-2026-11-06.md) |
 
 Counted mechanically (each bullet, *Also* paragraph and table row in this
@@ -666,15 +668,19 @@ What the [activity catalogue](../features/activities.md) does not yet do:
   check-in page shows times in the install's zone; a day pass is valid from
   its first use, not a chosen date
   ([entry](../features/venue-operations.md#entry-with-no-set-time)).
-  **For the owner (code and documents disagree in spirit, not changed):** a
-  door code for unstaffed hours needs the person's induction and payment
-  ([resources nobody is standing next to](../features/venue-operations.md)),
-  but entry with no set time (a gym floor) admits a member or pass holder at
-  the desk or by self check-in with no reference to unstaffed hours or an
-  induction (`src/lib/entries.ts`), and such a member is never given a door
-  code by MySenam, so a 24-hour gym hands its door code out some other way.
-  Whether self check-in in unstaffed hours should need an induction is the
-  owner's decision (found by the persona review of 22 November 2026).
+  **Decided (the team's decision of 23 November 2026, [ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)):**
+  the persona review of 22 November 2026 asked whether self check-in in
+  unstaffed hours should need an induction, as a door code does. It does now:
+  a customer letting themself in on an entry resource, by the check-in page or
+  a venue's door, at a time nobody is on the counter, must be inducted at the
+  venue (`NBK_INDUCTION`, one shared function); the desk is not asked
+  (`tests/entry-devices.test.ts`). A 24-hour gym can now let members in by its
+  own turnstile on these rules ([doors and turnstiles](../features/venue-operations.md#doors-and-turnstiles)).
+  **For the owner (not changed):** entry with no set time at a time nobody is
+  on the counter does not ask that the resource is marked *unmanned*, as a
+  booking's door code does; a venue that leaves a gym floor taking entries
+  outside its staffed hours lets inducted members in by themselves. Whether such
+  a resource must be unmanned is the owner's decision.
 - **An operator's own activity** is named in English unless they give the
   other languages, and is *basic* until someone reviews whether its
   workflow fits the models (P3).
@@ -876,19 +882,37 @@ the pages and the venue API. Its limits:
 
 What a lights or door controller can rely on is in [for devices](../integrations/external-api.md#for-devices). Its limits:
 
-- **No entry decisions.** No call says whether a person may be let in, and none
-  opens a door or gives a door code: the door code goes to the customer after the
-  induction, sign-off and payment checks, and a door controller that let in every
-  booking it read would skip them. Per-person lock credentials wait on a vendor
-  ([roadmap](roadmap.md)) (kind 6).
+- **Entry decisions: decided and built.** *Nobody is let in through the API* was the
+  rule until the team's decision of 23 November 2026
+  ([ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)):
+  a venue's own door, turnstile or gate now asks `POST /api/v1/entry/check` with a
+  key that reaches nothing else, and is answered by the self check-in's and the door
+  code's own rules ([for devices](../integrations/external-api.md#for-devices)). What
+  it leaves:
+  - **No real door has been tried.** Tested against MySenam's own functions only;
+    no turnstile, gate, scanner or door controller has called it, and a device's
+    behaviour when MySenam cannot be reached is the integrator's, documented and
+    never observed (kind 6: a pilot venue's hardware).
+  - **Online only, failing closed.** No offline allow-list, on purpose: it would put
+    members' data on the device. A door with no internet refuses or sends people to
+    the desk; per-person lock credentials that work offline wait on a vendor
+    ([roadmap](roadmap.md)) (kind 5 / 6).
+  - **A child at the desk.** No child pass: no entry code for the login of somebody an
+    adult acts for, and a booking naming anybody but its customer is the desk's (kind 5).
+  - **A booking's short code is not a credential** at a door, only its QR (the
+    check-in token): the short code is printed on receipts and easily guessed (kind 5).
+  - **An entry code does not lapse** and a screenshot of it works until the account
+    makes a new one; each answer is still the account's own rules at that moment, and
+    tailgating and anti-passback are the hardware's (kind 5).
 - **Nothing is sent to a device on the local network,** and webhooks are found by
   a sweep each scheduler tick, not at the moment of the change: a controller polls
   `GET /bookings` as well (kind 3).
 - **A hold that ends without a payment** (staff put the booking on a company or
   school account, which makes it firm) sends no event; the booking's `holdUntil`
   reads null when next asked (P3, kind 3).
-- **Arrivals are not in the API:** check-ins and entries with no set time are in
-  neither the booking it gives nor a webhook (kind 2).
+- **Arrivals are not in the API for a read key:** check-ins and entries with no set
+  time are in neither the booking it gives nor a webhook; a door's key records and
+  closes them but reads nothing back (kind 2).
 - **The second signature during a rotation** helps only a receiver that checks
   every `v1`; one that reads only the first must switch to the new secret when the
   key is rotated, or the manager stops the old one before it is changed over. Tested
@@ -2425,6 +2449,7 @@ is relied on ([launch checklist](../operations/deployment.md#before-going-live-w
 | Xero (live accounting push) | Tested against a stand-in only; needs the owner's Xero developer app and a demo company, then `node scripts/verify-xero.mjs`; data abroad needs approval ([Xero](../integrations/xero.md#verifying-against-a-demo-company)) | Only a venue that switches the push on: the export works without it |
 | Reserve with Google | Feeds only; needs Actions Center partner approval and a booking server that is **not built** | None |
 | Smart locks (TTLock, Igloohome) | Not built; blocked on vendor credentials | None |
+| A venue's own door or turnstile on the entry API ([for devices](../integrations/external-api.md#for-devices)) | Built and tested on MySenam's side; no real device has called it | None: a venue chooses to install one |
 | Stripe Connect payouts, Singapore InvoiceNow, web push, LINE, Zalo | Not built; each needs a partner or contract | None |
 
 ## Deliberately unsupported
@@ -2451,9 +2476,11 @@ is relied on ([launch checklist](../operations/deployment.md#before-going-live-w
 - **Storefront domains are not data separation.** A business needing its own
   customers and database gets its own install
   ([ADR 0005](../architecture/decisions/0005-shared-marketplace-and-own-installs.md)).
-- **No turnstile or per-person door credentials**: unstaffed access is one
-  code per lock, and software can attribute an entry but not prevent
-  tailgating ([venue operations](../features/venue-operations.md)).
+- **Software cannot stop tailgating.** A venue's own turnstile may now ask
+  MySenam who may enter ([doors and turnstiles](../features/venue-operations.md#doors-and-turnstiles));
+  a door with a door code is still one code per lock, per-person lock credentials
+  wait on a vendor, and software can attribute an entry but not stop a second body
+  following the first: that is the turnstile's ([venue operations](../features/venue-operations.md)).
 
 ## Gaps in verification and documentation
 

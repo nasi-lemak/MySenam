@@ -12,11 +12,12 @@ import { venueIsOpen } from "./listing";
 import { suspendedOn } from "./membership-suspensions";
 import { selectionAtVenue } from "./participant-bookings";
 import { PASS_USE_ORDER_SQL } from "./pass-rules";
+import { customerInducted } from "./participants";
 import { phoneKey } from "./phone";
 import { signOffHolds } from "./sign-offs";
 import { courtZone, getCourt, memberNumberTrusted } from "./store";
-import { todayISO } from "./time";
-import { busyness, COUNTER_METHODS, type Busyness, type Court, type CounterMethod, type Refusal } from "./types";
+import { todayISO, wallClock } from "./time";
+import { busyness, COUNTER_METHODS, isUnstaffedMinute, type Busyness, type Court, type CounterMethod, type Refusal, type Venue } from "./types";
 import { lockTravelVisits, travelLeft, travelOption, travelSetting, type TravelOption } from "./travel-visits";
 import { signWaiver, waiverSigned, waiverSignedFor } from "./waivers";
 import { activityName } from "./activity-registry";
@@ -64,10 +65,19 @@ import type { ErrorCode } from "./i18n";
  * **Who admits.** The desk, always. The customer themself, by the resource's
  * check-in code, only where its rules allow self check-in, only for their own
  * entry, and only on a membership, travel visit, pass or day pass (nobody takes money there).
+ * A venue's own door, turnstile or gate (`device`, lib/entry-devices.ts, ADR 0090) on the
+ * customer's personal entry code, under exactly the self check-in's rules: it is the customer
+ * letting themself in, by a door rather than a page. When nobody is on the counter, a customer
+ * letting themself in (by the page or a door) must have been inducted at the venue first, as the
+ * door code asks (the team's decision of 23 November 2026).
  */
 
 export type EntryAdmit = "membership" | "pass" | "day_pass" | "walk_in" | "travel";
-export type EntryChannel = "desk" | "self";
+/** Who let them in: the desk, the customer by the check-in page, or a venue's door device on their entry code. */
+export type EntryChannel = "desk" | "self" | "device";
+
+/** The customer letting themself in, by the page or a door: nobody there takes money or looks at them. */
+const own = (channel: EntryChannel): boolean => channel !== "desk";
 
 /** A resource taking entries, as its rules resolve today. */
 export interface EntryResource {
@@ -221,10 +231,13 @@ export async function openEntries(venueId: number, at: Date = new Date()): Promi
 }
 
 /** Is this person in at this resource now? */
+/** SQL: the entry `e` is this person's (one `?`: the participant's id, or the customer's number). */
+const whoIs = (person: Pick<EntryPerson, "participantId">): string =>
+  person.participantId !== null ? "e.participant_id = ?" : "e.takes_part_as = 'customer' AND phone_key(e.phone) = phone_key(?)";
+
 async function alreadyIn(courtId: number, person: EntryPerson, when: string): Promise<boolean> {
-  const who = person.participantId !== null ? "e.participant_id = ?" : "e.takes_part_as = 'customer' AND phone_key(e.phone) = phone_key(?)";
   return !!(await getDb()
-    .prepare(`SELECT 1 FROM entries e WHERE e.court_id = ? AND ${who} AND ${OPEN} LIMIT 1`)
+    .prepare(`SELECT 1 FROM entries e WHERE e.court_id = ? AND ${whoIs(person)} AND ${OPEN} LIMIT 1`)
     .get(courtId, person.participantId ?? person.phone, when, when));
 }
 
@@ -307,7 +320,7 @@ async function admittingPasses(court: Court, person: EntryPerson, channel: Entry
     )
     .all(court.venueId, date, person.phone, date)) as PassRow[];
   const verified =
-    channel === "self" && person.userId
+    own(channel) && person.userId
       ? ((await getDb().prepare("SELECT verified_phone FROM users WHERE id = ?").get(person.userId)) as { verified_phone: string | null } | undefined)?.verified_phone ?? null
       : null;
   const out: EntryOptions["passes"] = [];
@@ -318,7 +331,7 @@ async function admittingPasses(court: Court, person: EntryPerson, channel: Entry
       if (r.holder_kind === "participant" ? r.holder_participant_id !== person.participantId : person.participantId !== null) continue;
     }
     // Online, only the account's own pass.
-    if (channel === "self" && r.user_id !== person.userId && !(verified && phoneKey(verified) === phoneKey(r.holder_phone))) continue;
+    if (own(channel) && r.user_id !== person.userId && !(verified && phoneKey(verified) === phoneKey(r.holder_phone))) continue;
     const remaining = Number(r.entries) + Number(r.spent);
     const usedToday = r.day_pass && r.day_used_on === date;
     if (remaining <= 0 && !usedToday) continue;
@@ -335,7 +348,7 @@ export async function entryOptions(resource: EntryResource, person: EntryPerson,
     membership: await admittingMembership(court, person, channel, date),
     passes: await admittingPasses(court, person, channel, date),
     walkIn: channel === "desk" ? resource.price : null,
-    travel: await travelOption(court, person, channel, date, await courtZone(court.id)).then((o) => {
+    travel: await travelOption(court, person, travelChannel(channel), date, await courtZone(court.id)).then((o) => {
       if (!o) return null;
       const { membershipId: _id, membershipCode: _code, ...shown } = o;
       return shown;
@@ -345,11 +358,27 @@ export async function entryOptions(resource: EntryResource, person: EntryPerson,
   };
 }
 
+/** A travel visit is asked as at the desk or as the customer's own (a door is the customer's own). */
+const travelChannel = (channel: EntryChannel): "desk" | "self" => (channel === "desk" ? "desk" : "self");
+
+/**
+ * Whether nobody is on the venue's counter at this moment. The minute is today's in the venue's zone, and also read as the
+ * day before's past midnight (01:00 is 1500 of yesterday's business day), so a window written past midnight (08:00–25:30) is
+ * staffed at 1 AM; staffed if either reading is.
+ */
+export function unstaffedAt(venue: Pick<Venue, "staffedFromMin" | "staffedToMin" | "timeZone">, at: Date = new Date()): boolean {
+  const w = wallClock(at, venue.timeZone);
+  const minute = w.h * 60 + w.min;
+  return isUnstaffedMinute(venue, minute) && isUnstaffedMinute(venue, minute + 1440);
+}
+
 /**
  * What a booking would ask of this person before they take part, asked of an
  * entry (null: nothing stands in the way): the venue open; the number not
  * refused; who the venue is for; a participant let in only under a live
- * guardian's number; the waiver; the activity's sign-off or certification.
+ * guardian's number; the waiver; the activity's sign-off or certification;
+ * and, for a customer letting themself in when nobody is on the counter, their
+ * induction at the venue, as the door code asks (`NBK_INDUCTION`).
  * On a travel visit a members-only venue's own members check gives way: the
  * visitor is a member of another venue in the arrangement, which
  * `travelOption` checks instead (ADR 0087). A private venue takes no part, so
@@ -367,7 +396,7 @@ async function entryRefusal(
   const asTraveller = travelling && person.participantId === null && (await accessSettings(court.venueId)).access === "members";
   if (!(await venueIsOpen(court.venueId))) return venueNotOpen();
   if (await isBlocked(court.venueId, person.phone)) return phoneBlocked();
-  if (channel === "self") {
+  if (own(channel)) {
     if (person.participantId !== null) return refuse("NBK_SELF_ONLY");
     const notHere = asTraveller ? null : await accessRefusal(court.venueId, person.userId ?? null);
     if (notHere) return notHere;
@@ -410,14 +439,27 @@ async function entryRefusal(
       return person.participantId !== null ? refuse(`${code}_FOR` as ErrorCode, { sport, name: person.name }) : refuse(code, { sport });
     }
   }
+  // Nobody on the counter to show a stranger where the emergency button is: that must have happened already, in person, as the
+  // door code asks (lib/store.ts accessCodeFor). Their own induction, never one recorded for a participant on their number.
+  if (own(channel)) {
+    const staffed = (await getDb().prepare("SELECT staffed_from_min, staffed_to_min FROM venues WHERE id = ?").get(court.venueId)) as
+      | { staffed_from_min: number | null; staffed_to_min: number | null }
+      | undefined;
+    const venue = { staffedFromMin: staffed?.staffed_from_min ?? null, staffedToMin: staffed?.staffed_to_min ?? null, timeZone: await courtZone(court.id) };
+    if (unstaffedAt(venue) && !(await customerInducted(court.venueId, person.phone, person.userId ?? null))) return refuse("NBK_INDUCTION");
+  }
   return null;
 }
 
 export interface AdmitInput {
   courtId: number;
   person: EntryPerson;
-  /** What lets them in: a membership, a pass (or day pass) by its id, or a walk-in entry paid at the counter. */
-  by: { kind: "membership" } | { kind: "travel" } | { kind: "pass"; passId: number } | { kind: "walk_in"; via: unknown };
+  /**
+   * What lets them in: a membership, a pass (or day pass) by its id, or a walk-in entry paid at the counter. `any`, for a door
+   * device only: the first that does, in the order the check-in page offers them (a membership, a pass or day pass, then a
+   * travel visit, ADR 0087).
+   */
+  by: { kind: "membership" } | { kind: "travel" } | { kind: "pass"; passId: number } | { kind: "walk_in"; via: unknown } | { kind: "any" };
   channel: EntryChannel;
   /** The person (or their guardian) agrees to the venue's waiver now: online by ticking it, at the desk on paper. */
   agreeWaiver?: boolean;
@@ -443,14 +485,21 @@ export interface Admission {
 
 export type AdmitResult = ({ ok: true } & Admission) | Refusal;
 
+/** An admission asked, with everything outside the resource's lock already checked. */
+interface Prepared {
+  court: Court;
+  resource: EntryResource;
+  person: EntryPerson;
+  zone: string;
+  date: string;
+}
+
 /**
- * Let somebody in. Everything a booking would ask of them first; then, under
- * the resource's lock, room for them (entries and places held by claims
- * overlapping now, against its places), and what lets them in is used: a
- * pass's entry spent (once a day for a day pass), a walk-in entry sold and
- * receipted. All or nothing.
+ * Everything asked before the resource's lock, the same for the desk, the check-in page and a door: the resource takes entries;
+ * a name and number; the customer's own only where the resource lets customers check themselves in, never paid for there; a
+ * walk-in's price and how it was paid; and everything a booking would ask of the person (`entryRefusal`).
  */
-export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
+async function prepareAdmission(input: AdmitInput): Promise<Prepared | Refusal> {
   const court = await getCourt(input.courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
   const policy = await policyFor(court);
@@ -458,7 +507,8 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
   if (!resource) return refuse("NBK_NOT_ENTRY", { name: court.name });
   const person = { ...input.person, name: input.person.name.trim().slice(0, 80), phone: input.person.phone.trim() };
   if (person.name.length < 2 || phoneKey(person.phone).length < 6) return refuse("NBK_WHO");
-  if (input.channel === "self") {
+  if (input.by.kind === "any" && input.channel !== "device") return refuse("NBK_PASS");
+  if (own(input.channel)) {
     if (!resource.selfCheckIn) return refuse("NBK_SELF_OFF", { name: court.name });
     if (input.by.kind === "walk_in") return refuse("NBK_SELF_PAID");
   }
@@ -470,6 +520,81 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
   const date = todayISO(zone);
   const refusal = await entryRefusal(court, policy, person, input.channel, date, input.agreeWaiver === true, input.by.kind === "travel");
   if (refusal) return refusal;
+  return { court, resource, person, zone, date };
+}
+
+/** What lets them in, found (not yet used): a membership, a travel visit, or a pass by its id; null where nothing of that kind does. */
+type Admitter =
+  | { kind: "membership"; membership: { id: number; code: string } }
+  | { kind: "travel"; travel: TravelOption }
+  | { kind: "pass"; pass: EntryOptions["passes"][number] };
+
+/** The first of the kinds asked that lets this person in now, or the refusal for the kind asked (`any`: for none). */
+async function findAdmitter(p: Prepared, by: Exclude<AdmitInput["by"], { kind: "walk_in" }>, channel: EntryChannel): Promise<Admitter | Refusal> {
+  const kinds = by.kind === "any" ? (["membership", "pass", "travel"] as const) : [by.kind];
+  for (const kind of kinds) {
+    if (kind === "membership") {
+      const membership = await admittingMembership(p.court, p.person, channel, p.date);
+      if (membership) return { kind, membership };
+    } else if (kind === "pass") {
+      const passes = await admittingPasses(p.court, p.person, channel, p.date);
+      const usable = by.kind === "pass" ? passes.find((x) => x.id === by.passId) : passes[0];
+      if (usable) return { kind, pass: usable };
+    } else {
+      const travel = await travelOption(p.court, p.person, travelChannel(channel), p.date, p.zone);
+      // A travel visit with none left this month: said as such where it was asked for, passed over where any will do.
+      if (travel && (travelLeft(travel) || by.kind === "travel")) return { kind, travel };
+    }
+  }
+  if (by.kind === "membership" || by.kind === "any") return refuse("NBK_NO_MEMBERSHIP", { name: p.person.name });
+  if (by.kind === "travel") return refuse("NBK_NO_TRAVEL", { name: p.person.name });
+  return refuse("NBK_PASS");
+}
+
+export type EntryDecision = { ok: true; courtId: number; name: string; stayUntil: string; alreadyIn: boolean; admittedBy: EntryAdmit | null } | Refusal;
+
+/**
+ * Whether this person would be let in here now, by exactly the checks `admitEntry` makes, without letting them in: the door
+ * device's question (lib/entry-devices.ts). Somebody already in is answered yes (they are in: the door opens again), with
+ * nothing new to record. Nothing is locked or spent; `admitEntry` asks it all again under the resource's lock.
+ */
+export async function entryDecision(input: AdmitInput): Promise<EntryDecision> {
+  const p = await prepareAdmission(input);
+  if ("ok" in p) return p;
+  const now = new Date();
+  const open = (await getDb()
+    .prepare(`SELECT e.stay_until FROM entries e WHERE e.court_id = ? AND ${whoIs(p.person)} AND ${OPEN} ORDER BY e.stay_until DESC LIMIT 1`)
+    .get(p.court.id, p.person.participantId ?? p.person.phone, now.toISOString(), now.toISOString())) as { stay_until: unknown } | undefined;
+  if (open) return { ok: true, courtId: p.court.id, name: p.person.name, stayUntil: iso(open.stay_until), alreadyIn: true, admittedBy: null };
+  if ((await entryCount(p.resource, now)).free <= 0) return refuse("NBK_FULL", { name: p.court.name });
+  let admittedBy: EntryAdmit = "walk_in";
+  if (input.by.kind !== "walk_in") {
+    const found = await findAdmitter(p, input.by, input.channel);
+    if ("ok" in found) return found;
+    if (found.kind === "travel" && !travelLeft(found.travel)) return refuse("NBK_TRAVEL_USED", { name: p.person.name, count: found.travel.perMonth });
+    admittedBy = found.kind === "pass" ? (found.pass.dayPass ? "day_pass" : "pass") : found.kind;
+  }
+  return { ok: true, courtId: p.court.id, name: p.person.name, stayUntil: new Date(now.getTime() + p.resource.maxStay * 60_000).toISOString(), alreadyIn: false, admittedBy };
+}
+
+/**
+ * Let somebody in. Everything a booking would ask of them first; then, under
+ * the resource's lock, room for them (entries and places held by claims
+ * overlapping now, against its places), and what lets them in is used: a
+ * pass's entry spent (once a day for a day pass), a walk-in entry sold and
+ * receipted. All or nothing.
+ */
+export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
+  const prepared = await prepareAdmission(input);
+  if ("ok" in prepared) return prepared;
+  const { court, resource, person, date } = prepared;
+  // A door's `any`: the kind that lets them in now, asked again (and used) under the lock below as any kind asked is.
+  let by = input.by;
+  if (by.kind === "any") {
+    const found = await findAdmitter(prepared, by, input.channel);
+    if ("ok" in found) return found;
+    by = found.kind === "pass" ? { kind: "pass", passId: found.pass.id } : { kind: found.kind };
+  }
 
   return withTransaction(async (): Promise<AdmitResult> => {
     const db = getDb();
@@ -488,34 +613,38 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
     let pass: { id: number; code: string; remaining: number; dayPass: boolean; spend: boolean } | null = null;
     let saleId: number | null = null;
     let receipt: { number: string; path: string } | null = null;
-    if (input.by.kind === "membership") {
-      membership = await admittingMembership(court, person, input.channel, date);
-      if (!membership) return refuse("NBK_NO_MEMBERSHIP", { name: person.name });
+    if (by.kind === "membership") {
+      const found = await findAdmitter(prepared, by, input.channel);
+      if ("ok" in found) return found;
+      membership = found.kind === "membership" ? found.membership : null;
       admittedBy = "membership";
-    } else if (input.by.kind === "travel") {
+    } else if (by.kind === "travel") {
       // Their visits here held still, so two admissions at once never both take the last.
       await lockTravelVisits(court, person.phone);
-      travel = await travelOption(court, person, input.channel, date, zone);
+      const found = await findAdmitter(prepared, by, input.channel);
+      if ("ok" in found) return found;
+      travel = found.kind === "travel" ? found.travel : null;
       if (!travel) return refuse("NBK_NO_TRAVEL", { name: person.name });
       if (!travelLeft(travel)) return refuse("NBK_TRAVEL_USED", { name: person.name, count: travel.perMonth });
       membership = { id: travel.membershipId, code: travel.membershipCode };
       admittedBy = "travel";
-    } else if (input.by.kind === "pass") {
-      const passId = input.by.passId;
+    } else if (by.kind === "pass") {
       // The pass's row first, so two admissions on it at once spend it one after the other.
-      await db.prepare("SELECT id FROM passes WHERE id = ? FOR UPDATE").get(passId);
-      const usable = (await admittingPasses(court, person, input.channel, date)).find((p) => p.id === passId);
-      if (!usable) return refuse("NBK_PASS");
+      await db.prepare("SELECT id FROM passes WHERE id = ? FOR UPDATE").get(by.passId);
+      const found = await findAdmitter(prepared, by, input.channel);
+      if ("ok" in found) return found;
+      if (found.kind !== "pass") return refuse("NBK_PASS");
+      const usable = found.pass;
       pass = { id: usable.id, code: usable.code, remaining: usable.remaining, dayPass: usable.dayPass, spend: !usable.usedToday };
       admittedBy = usable.dayPass ? "day_pass" : "pass";
-    } else {
+    } else if (by.kind === "walk_in") {
       admittedBy = "walk_in";
       if (resource.price !== null && resource.price > 0) {
         const sold = await sellAtCounter({
           venueId: court.venueId,
           adminId: input.staff?.id ?? null,
           items: [{ name: `Entry: ${court.name}`.slice(0, 60), price: resource.price, quantity: 1 }],
-          via: input.by.via,
+          via: by.via,
           customerName: person.name,
           customerPhone: person.phone,
         });
@@ -523,7 +652,7 @@ export async function admitEntry(input: AdmitInput): Promise<AdmitResult> {
         saleId = sold.sale.id;
         receipt = sold.sale.receipt;
       }
-    }
+    } else return refuse("NBK_PASS");
 
     const row = (await db
       .prepare(

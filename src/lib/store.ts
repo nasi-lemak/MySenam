@@ -708,7 +708,7 @@ function toBooking(r: BookingRow): Booking {
     checkedInAt: r.checked_in_at ?? null,
     checkedOutAt: r.checked_out_at ?? null,
     ...(r.check_in_source && r.check_in_source !== "desk"
-      ? { checkInSource: r.check_in_source as "self" | "door", checkInConfirmed: r.check_in_confirmed_at != null }
+      ? { checkInSource: r.check_in_source as "self" | "door" | "device", checkInConfirmed: r.check_in_confirmed_at != null }
       : {}),
     checkInToken: r.check_in_token,
     classId: r.class_id,
@@ -5675,15 +5675,33 @@ async function bookingByCode(code: string): Promise<Booking | null> {
  * Check-in is only open from shortly before the slot until it ends, so an
  * early arrival cannot inflate the live headcount for the rest of the day.
  */
+/**
+ * Where now falls against a booking's check-in window: from CHECK_IN_OPENS_MINUTES_BEFORE before its start until it ends.
+ * One window for the desk, the QR link, the door code and a door device.
+ */
+export function checkInWindow(booking: Pick<Booking, "date" | "startHour" | "endHour">, zone: string, now: number = Date.now()): "too-early" | "over" | null {
+  if (now < slotStartsAt(booking.date, booking.startHour, zone).getTime() - CHECK_IN_OPENS_MINUTES_BEFORE * 60_000) return "too-early";
+  if (now >= slotStartsAt(booking.date, booking.endHour, zone).getTime()) return "over";
+  return null;
+}
+
 function checkInWindowError(booking: Booking, zone: string): string | null {
-  const now = Date.now();
-  const opens =
-    slotStartsAt(booking.date, booking.startHour, zone).getTime() -
-    CHECK_IN_OPENS_MINUTES_BEFORE * 60_000;
-  if (now < opens)
-    return `Check-in opens ${CHECK_IN_OPENS_MINUTES_BEFORE} minutes before your slot.`;
-  if (now >= slotStartsAt(booking.date, booking.endHour, zone).getTime())
-    return "This booking has already ended.";
+  const where = checkInWindow(booking, zone);
+  if (where === "too-early") return `Check-in opens ${CHECK_IN_OPENS_MINUTES_BEFORE} minutes before your slot.`;
+  if (where === "over") return "This booking has already ended.";
+  return null;
+}
+
+/**
+ * What stands in the way of a customer's own arrival on a booking while the counter is staffed: the QR link's checks, which a
+ * venue's door device asks too (lib/entry-devices.ts). Inside the check-in window, and a place on a members' session still
+ * covered by its person's membership on the date (the owner's decision of 27 October 2026). Null: nothing.
+ */
+export async function ownArrivalRefusal(booking: Booking): Promise<Refusal | null> {
+  const windowError = checkInWindowError(booking, await courtZone(booking.courtId));
+  if (windowError) return { ok: false, error: windowError };
+  const lapses = await participationLapses(booking.id);
+  if (lapses.length > 0) return lapseRefusal("CHECKIN", lapses[0]);
   return null;
 }
 
@@ -5743,7 +5761,8 @@ export async function accessGivenTo(bookingId: number): Promise<AccessGiven> {
     .get(bookingId)) as { source: string | null; confirmed_at: string | null; revealed: boolean } | undefined;
   if (!row) return "none";
   if (row.source === "desk" || (row.source !== null && row.confirmed_at !== null)) return "verified";
-  if (row.source === "self") return "self_checked_in";
+  // A door device letting them in on their booking is their arrival, as their own tap on the QR link is (ADR 0090).
+  if (row.source === "self" || row.source === "device") return "self_checked_in";
   return row.revealed || row.source === "door" ? "code_viewed" : "none";
 }
 
@@ -5768,12 +5787,15 @@ async function checkInBooking(booking: Booking, how: { desk: boolean; admit?: Me
       return { ok: true, booking: (await bookingByCode(booking.code))! };
     return { ok: false, error: "Already checked in." };
   }
+  // The customer's own: the window, and (revalidated before taking part, the owner's decision of 27 October 2026) a
+  // membership cancelled, voided or ended for this date since it was booked. Nobody admits them unattended.
+  if (!how.desk) {
+    const own = await ownArrivalRefusal(booking);
+    if (own) return own;
+  }
   const windowError = checkInWindowError(booking, await courtZone(booking.courtId));
   if (windowError) return { ok: false, error: windowError };
-  // Revalidated before taking part (the owner's decision of 27 October 2026): a membership cancelled,
-  // voided or ended for this date since it was booked. Nobody admits them unattended.
-  const lapses = await participationLapses(booking.id);
-  if (lapses.length > 0 && !how.desk) return lapseRefusal("CHECKIN", lapses[0]);
+  const lapses = how.desk ? await participationLapses(booking.id) : [];
   if (lapses.length > 0 && !how.admit) return { ok: false, error: deskWarning(lapses), code: "MV6_DESK_WARNING", warnings: lapses };
 
   const db = getDb();
@@ -6107,57 +6129,14 @@ export async function openEligibilityFlag(bookingId: number): Promise<boolean> {
 }
 
 /**
- * Give the customer the code for their booking, and write down that we did.
- *
- * Every refusal here is a thing the customer can act on, so each carries its
- * own reason rather than a flat no. The window is the check-in window, because
- * they are the same event: on an unmanned court, opening the door *is*
- * arriving, so this also checks them in and the live headcount stays honest
- * without anybody at a desk to press a button.
+ * The door code's checks of a booking once the counter is not there to make them (ADR 0058, ADR 0020): staff look first at a
+ * booking flagged since it was booked; everybody taking part inducted, each by their own; never staff-supervised attendance;
+ * every place on a members' session still covered; the activity's sign-off or certification in force for each; paid (the
+ * door is the till); and inside the check-in window. The one set of rules for the door code (`accessCodeFor`) and a venue's
+ * door device (lib/entry-devices.ts). Null: nothing stands in the way.
  */
-export async function accessCodeFor(code: string, phone: string): Promise<AccessResult | null> {
+export async function unstaffedDoorRefusal(booking: Booking, court: Court, venue: Venue): Promise<Extract<AccessResult, { ok: false }> | null> {
   const db = getDb();
-  const booking = await findBooking(code, phone);
-  if (!booking) return null;
-
-  const court = await getCourt(booking.courtId);
-  if (!court) return null;
-  const access = await courtAccess(court.id);
-
-  if (!court.unmanned || access.code === null)
-    return {
-      ok: false,
-      reason: "not-unmanned",
-      message: `Someone will let you in at ${court.name}. There is no door code for it.`,
-    };
-  if (booking.status === "cancelled")
-    return { ok: false, reason: "cancelled", message: "This booking was cancelled." };
-
-  const venue = await getVenue(court.venueId);
-  if (!venue) return null;
-
-  // A number the venue has refused, even after it booked and paid, is given no code (ADR 0058): the code is the only
-  // control at a door nobody watches. The venue decides what becomes of the booking (needs-attention list).
-  if (await numberRefusedAt(court.id, booking.phone)) {
-    const said = refuse("FX9_DOOR_BLOCKED");
-    return { ok: false, reason: "blocked", message: said.error, code: "FX9_DOOR_BLOCKED" };
-  }
-
-  // During staffed hours the counter does this, and a code handed out then is
-  // a code in circulation for no reason. The booking's whole time decides,
-  // not its start: one that runs on after the counter shuts gets the code
-  // (so nobody is shut out, or in, at the end) unless the venue keeps
-  // somebody on the desk until such bookings end.
-  const door = doorFor(venue, Math.round(booking.startHour * 60), Math.round(booking.endHour * 60));
-  if (door.by === "counter")
-    return {
-      ok: false,
-      reason: "staffed-now",
-      message: door.partly
-        ? `Someone stays on the desk until your booking ends. Ask at the counter and they will let you in.`
-        : `Someone is on the desk at that hour. Ask at the counter and they will let you in.`,
-    };
-
   // A sign-off, certification, induction or waiver taken back since this was booked: staff look at it first (ADR 0058).
   if (await openEligibilityFlag(booking.id)) {
     const said = refuse("FX9_DOOR_FLAGGED");
@@ -6242,19 +6221,71 @@ export async function accessCodeFor(code: string, phone: string): Promise<Access
         "This booking is not paid yet. Nobody is on site to take payment, so the code appears once it is.",
     };
 
-  const now = Date.now();
-  const opens =
-    slotStartsAt(booking.date, booking.startHour, venue.timeZone).getTime() -
-    CHECK_IN_OPENS_MINUTES_BEFORE * 60_000;
-  const ends = slotStartsAt(booking.date, booking.endHour, venue.timeZone).getTime();
-  if (now < opens)
+  const where = checkInWindow(booking, venue.timeZone);
+  if (where === "too-early")
     return {
       ok: false,
       reason: "too-early",
       message: `Your code appears ${CHECK_IN_OPENS_MINUTES_BEFORE} minutes before your slot.`,
     };
-  if (now >= ends)
-    return { ok: false, reason: "over", message: "This booking has already ended." };
+  if (where === "over") return { ok: false, reason: "over", message: "This booking has already ended." };
+  return null;
+}
+
+/**
+ * Give the customer the code for their booking, and write down that we did.
+ *
+ * Every refusal here is a thing the customer can act on, so each carries its
+ * own reason rather than a flat no. The window is the check-in window, because
+ * they are the same event: on an unmanned court, opening the door *is*
+ * arriving, so this also checks them in and the live headcount stays honest
+ * without anybody at a desk to press a button.
+ */
+export async function accessCodeFor(code: string, phone: string): Promise<AccessResult | null> {
+  const db = getDb();
+  const booking = await findBooking(code, phone);
+  if (!booking) return null;
+
+  const court = await getCourt(booking.courtId);
+  if (!court) return null;
+  const access = await courtAccess(court.id);
+
+  if (!court.unmanned || access.code === null)
+    return {
+      ok: false,
+      reason: "not-unmanned",
+      message: `Someone will let you in at ${court.name}. There is no door code for it.`,
+    };
+  if (booking.status === "cancelled")
+    return { ok: false, reason: "cancelled", message: "This booking was cancelled." };
+
+  const venue = await getVenue(court.venueId);
+  if (!venue) return null;
+
+  // A number the venue has refused, even after it booked and paid, is given no code (ADR 0058): the code is the only
+  // control at a door nobody watches. The venue decides what becomes of the booking (needs-attention list).
+  if (await numberRefusedAt(court.id, booking.phone)) {
+    const said = refuse("FX9_DOOR_BLOCKED");
+    return { ok: false, reason: "blocked", message: said.error, code: "FX9_DOOR_BLOCKED" };
+  }
+
+  // During staffed hours the counter does this, and a code handed out then is
+  // a code in circulation for no reason. The booking's whole time decides,
+  // not its start: one that runs on after the counter shuts gets the code
+  // (so nobody is shut out, or in, at the end) unless the venue keeps
+  // somebody on the desk until such bookings end.
+  const door = doorFor(venue, Math.round(booking.startHour * 60), Math.round(booking.endHour * 60));
+  if (door.by === "counter")
+    return {
+      ok: false,
+      reason: "staffed-now",
+      message: door.partly
+        ? `Someone stays on the desk until your booking ends. Ask at the counter and they will let you in.`
+        : `Someone is on the desk at that hour. Ask at the counter and they will let you in.`,
+    };
+
+  const refused = await unstaffedDoorRefusal(booking, court, venue);
+  if (refused) return refused;
 
   const cancelledMeanwhile = await db.transaction(async () => {
     // Asked again in this transaction: a customer cancelling at the same moment either sees this reveal (and goes to staff,
@@ -6281,6 +6312,49 @@ export async function accessCodeFor(code: string, phone: string): Promise<Access
     // Counted after the check-in above, so it includes them.
     presentNow: await presentAtVenue(venue.id),
   };
+}
+
+/** Why a venue's door device refuses a booking (lib/entry-devices.ts), beside the door code's own reasons. */
+export type DeviceBookingDenial = Extract<AccessResult, { ok: false }>["reason"] | "ask-desk" | "someone-else";
+
+/**
+ * Whether a venue's door device may let a booking's customer in now, by the rules the customer's own arrival already meets
+ * (ADR 0090), never a second set: a cancelled booking and a number the venue refuses never; a booking for somebody other than
+ * its customer (a child most often) only at the desk; then, where the door code would be the way in (an unmanned resource,
+ * a booking the counter is not there for, `doorFor`), exactly the door code's checks (`unstaffedDoorRefusal`: induction,
+ * sign-off, supervised, membership, paid, window); where the counter is, the QR link's (`ownArrivalRefusal`: window,
+ * membership); and a resource that is not unmanned, at a time nobody is on the counter, is the desk's, as its door code is.
+ * Already checked in is not refused: the door opens again for somebody coming back in.
+ */
+export async function deviceBookingRefusal(booking: Booking, court: Court, venue: Venue): Promise<{ reason: DeviceBookingDenial; refusal?: Refusal } | null> {
+  if (booking.status === "cancelled") return { reason: "cancelled" };
+  if (await numberRefusedAt(court.id, booking.phone)) return { reason: "blocked" };
+  if ((await bookingPlaces(booking.id)).some((p) => !p.customer)) return { reason: "someone-else" };
+  const door = doorFor(venue, Math.round(booking.startHour * 60), Math.round(booking.endHour * 60));
+  if (door.by === "code") {
+    if (!court.unmanned) return { reason: "ask-desk" };
+    const refused = await unstaffedDoorRefusal(booking, court, venue);
+    return refused ? { reason: refused.reason } : null;
+  }
+  const own = await ownArrivalRefusal(booking);
+  if (!own) return null;
+  const where = checkInWindow(booking, venue.timeZone);
+  return { reason: where ?? "membership", refusal: own };
+}
+
+/**
+ * A venue's door device let a booking's customer in: their arrival, recorded as the customer's own (`source = device`),
+ * counted for the headcount and verified attendance only once staff confirm it (ADR 0058). Asked again in its transaction, so
+ * a cancellation at the same moment is seen. False where it was cancelled meanwhile; true otherwise, already checked in too.
+ */
+export async function recordDeviceArrival(bookingId: number): Promise<boolean> {
+  const db = getDb();
+  return db.transaction(async () => {
+    const live = (await db.prepare("SELECT status FROM bookings WHERE id = ?").get(bookingId)) as { status: string } | undefined;
+    if (!live || live.status === "cancelled") return false;
+    await db.prepare("INSERT INTO check_ins (booking_id, source) VALUES (?, 'device') ON CONFLICT (booking_id) DO NOTHING").run(bookingId);
+    return true;
+  })();
 }
 
 export interface AccessReveal {

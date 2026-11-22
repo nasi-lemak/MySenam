@@ -2662,7 +2662,7 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
           title={t("fx9.bk.confirmTitle")}
           className={`${CHIP} bg-amber-100 text-amber-800 hover:bg-amber-200`}
         >
-          {t(b.checkInSource === "door" ? "fx9.bk.door" : "fx9.bk.self", { time: clock.time(b.checkedInAt, b.venueId) })} · {t("fx9.bk.confirm")}
+          {t(b.checkInSource === "door" ? "fx9.bk.door" : b.checkInSource === "device" ? "fx9.bk.device" : "fx9.bk.self", { time: clock.time(b.checkedInAt, b.venueId) })} · {t("fx9.bk.confirm")}
         </button>
         <button
           onClick={() => act.toggleNoShow(b.code, !b.noShow)}

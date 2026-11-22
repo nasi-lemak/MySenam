@@ -45,7 +45,7 @@ Only the `Authorization` header says who is calling. At `/api/mcp`:
 - **`Authorization: Bearer <key>`**: one of the venue's [API keys](external-api.md#public-api-and-webhooks),
   checked exactly as `/api/v1` checks it (`apiCaller` in `src/lib/api-keys.ts`:
   only the key's SHA-256 is looked up, a revoked key is refused at once, *last
-  used* is updated). Any key's scope may connect; each tool asks for its own.
+  used* is updated). Any key's scope may connect but a door's (`entry`, which reaches the [entry endpoints](external-api.md#for-devices) only and is refused with 403); each tool asks for its own.
   A person's key whose owner no longer manages the venue is refused like a revoked
   one, and the tools that write are not offered to a key of a suspended venue or
   business ([ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md)).

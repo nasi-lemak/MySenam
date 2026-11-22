@@ -246,6 +246,7 @@ booker needs it to know whom to settle up with.
 | What | Kept | Then |
 | ---- | ---- | ---- |
 | Door codes shown | 180 days | deleted |
+| What a venue's door or turnstile was answered: the key, the door, allowed or not and why, the account's or booking's id ([below](#doors-and-turnstiles)) | 180 days | deleted |
 | Arrivals at the desk | 365 days | deleted |
 | Entries with no set time: who came in, where, on what and when ([entry](../features/venue-operations.md#entry-with-no-set-time)) | 365 days | deleted (a pass's ledger line, a counter sale and its receipt kept) |
 | Phone check codes and links | 1 day | deleted |
@@ -271,6 +272,7 @@ booker needs it to know whom to settle up with.
 | A member who left a team or was taken off it (their place, what they declared, when) | 365 days after leaving | deleted; what they played stays in the events' records under the name it carried ([teams](#teams)) |
 | A team's invitations (keyed hashes of the link and the address) | 2 days after they run out | deleted |
 | An account's calendar feed address of its matches (the token's hash, a sealed copy, made and lapsing; [above](#a-calendar-feed-of-an-accounts-matches)) | until the account stops or replaces it, or is erased; it answers nothing a year after it was made | deleted |
+| An account's personal entry code for venues' doors (the token's hash, a sealed copy, when it was made; [below](#doors-and-turnstiles)) | until the account makes a new one, or is erased | deleted |
 | A participant nobody acts for any more (every account's relationship ended or archived, no linked login), or one a venue added that nobody has used, once no application, sign-off or induction in force, or booking in the last 365 days or to come, rests on them | 365 days after the last relationship ended, or after the venue added them | deleted |
 | Documents sent with an application to be approved for an activity | the review window (30 days) after a refusal, withdrawal, lapse or the approval ending; at most 90 days after the decision (the install's periods: [below](#applications-to-be-approved-for-an-activity)) | deleted; what was seen stays on the sign-off it wrote |
 | What is left of a document the malware scan refused (the fact; its bytes were wiped at once) or a working scanner could not scan (its quarantined bytes) | 7 days after the scan settled (the install's quarantine period) | deleted; the application's history says a document was refused or could not be checked |
@@ -815,6 +817,34 @@ matches and their emails; the guardian sees the partner's account name, and the 
 partner's row; erasure and retention are as above; the partner's export lists the leagues and ladders they were the
 partner in (`placePartners`), without the place's name
 ([the feature](../features/tournaments.md#a-partner-with-their-own-account-in-leagues-and-ladders)).
+
+### Doors and turnstiles
+
+A venue's own door, turnstile or gate may ask MySenam whether a person may enter now
+([ADR 0090](decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md),
+[doors and turnstiles](../features/venue-operations.md#doors-and-turnstiles)).
+
+- **The entry code** (`entry_codes`, migration 0373) is for one purpose: to let a
+  venue's door ask about this account. It holds the SHA-256 hash of the code, a copy
+  sealed with the install's secret (so the account can show it again; a database copy
+  or backup cannot open it) and when it was made: nothing else. It names nobody to
+  whoever holds it; a door that reads it learns only MySenam's answer. It is kept
+  until the account makes a new one (the old stops at once) or is erased, when it is
+  deleted. The account's export says it has one and since when (`entryCode`), never
+  the code. It is offered only where a venue's door takes it, and never to the login of
+  somebody an adult acts for: a child is let in at the desk.
+- **What a door is told** is allowed or not, a reason code, until when and, when
+  allowed, the first name and initial as the public sees a name. Never a number, an
+  email, a full name, or what a refusal was about beyond its code. A door's key reads
+  nothing else: no bookings, no customers.
+- **Device events** (`entry_device_events`): every answer, with the key, the door, the
+  account's or booking's id, the reason, and whether it let somebody in on the record.
+  No name, number or credential. A door log ties a person to a time and a building, so
+  it is kept as door codes shown are, 180 days, then deleted; erasing the account
+  removes its id from them. The account's export lists them (`doorEvents`). Somebody let
+  in on the record is an entry or a check-in, kept as those are (above).
+- **Nothing on the device.** No list of members or codes is given to a device to work
+  offline: the door asks each time, and fails closed when it cannot.
 
 ### Teams
 

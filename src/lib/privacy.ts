@@ -199,6 +199,15 @@ const RULES: Rule[] = [
     where: "revealed_at < ?",
   },
   {
+    // What a venue's door device was answered (lib/entry-devices.ts): which door, allowed or not, the account's or booking's id.
+    // A door log ties a person to a time and a building, so it goes with the door codes shown.
+    what: said("srv.ret.deviceEvents"),
+    days: RETENTION.accessRevealDays,
+    action: "deleted",
+    table: "entry_device_events",
+    where: "at < ?::timestamptz",
+  },
+  {
     what: said("srv.ret.arrivals"),
     days: RETENTION.checkInDays,
     action: "deleted",
@@ -669,6 +678,10 @@ export interface CustomerExport {
   makeups: unknown[];
   /** Its calendar feed of *Your matches*, where it has one: since and until when, and whether it lapsed; never the address (lib/match-feed.ts). */
   matchCalendarFeed: unknown | null;
+  /** Its personal entry code for venues' doors, where it has one: since when; never the code (lib/entry-codes.ts). */
+  entryCode: unknown | null;
+  /** What venues' doors were answered for it: when, where, allowed or not and why (lib/entry-devices.ts). */
+  doorEvents: unknown[];
   /** Why this file is not quite everything, in the person's own terms. */
   heldAtACounter: string;
 }
@@ -934,6 +947,13 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     attendance: await (await import("./attendance")).attendanceExport(userId),
     makeups: await (await import("./class-makeups")).makeupsForAccount(userId, new Date(), true),
     matchCalendarFeed: await (await import("./match-feed")).matchFeedExport(userId),
+    entryCode: await (await import("./entry-codes")).entryCodeExport(userId),
+    doorEvents: await all(
+      `SELECT v.name AS venue, c.name AS door, d.action, d.allowed, d.reason, d.recorded, d.at
+         FROM entry_device_events d JOIN venues v ON v.id = d.venue_id LEFT JOIN courts c ON c.id = d.court_id
+        WHERE d.user_id = ? ORDER BY d.id`,
+      userId
+    ),
     placeWithdrawals: await all(
       `SELECT b.code AS booking, v.name AS venue, b.date, w.takes_part_as, w.name, w.places, w.price, w.paid, w.refunded, w.kept, w.late,
               w.units_returned, w.by_kind AS withdrawn_by, w.reason, w.created_at
@@ -1384,6 +1404,9 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
     // Its calendar feed of its matches stops: the address answers nothing more (lib/match-feed.ts).
     await (await import("./match-feed")).stopMatchFeed(userId);
+    // Its entry code stops (doors refuse it from now), and what doors were answered no longer names the account.
+    await (await import("./entry-codes")).stopEntryCode(userId);
+    await db.prepare("UPDATE entry_device_events SET user_id = NULL WHERE user_id = ?").run(userId);
     // Spent passes and lapsed memberships keep their money but lose the name.
     await db.prepare(
       "UPDATE passes SET holder_name = ?, holder_phone = '', user_id = NULL WHERE user_id = ?"

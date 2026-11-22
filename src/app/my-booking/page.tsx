@@ -10,6 +10,7 @@ import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
 import { YourUsual } from "@/components/YourUsual";
+import EntryPass from "@/components/EntryPass";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
 import { WithdrawPeople } from "@/components/WithdrawPeople";
@@ -292,6 +293,8 @@ export default function MyBookingPage() {
       )}
       {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
       {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
+      {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
+      {signedIn && !result && <EntryPass />}
       {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn === false && !result && onDevice.length > 0 && (

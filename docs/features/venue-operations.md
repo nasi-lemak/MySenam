@@ -606,8 +606,9 @@ taken", so a tap on a link on a phone cleared a no-show the desk had recorded,
 froze a class move and made a lesson count as held for the coach's pay
 ([ADR 0058](../architecture/decisions/0058-safety-and-access-after-a-booking-is-made.md)).
 The row now says who recorded the arrival (`check_ins.source`): `desk` (the
-default, and every row from before: verified), `self` (the QR link) or `door`
-(a door code revealed). A `self` or `door` arrival counts for **the headcount**
+default, and every row from before: verified), `self` (the QR link), `door`
+(a door code revealed) or `device` (the venue's own door or turnstile let them in,
+[below](#doors-and-turnstiles)). A `self`, `door` or `device` arrival counts for **the headcount**
 and is **visible to staff** (the Attendance chip reads *Self check-in 10:05 ·
 Confirm*; the class roster *self check-in · confirm*), and is **verified
 attendance only once staff confirm it**, by one tap: the same *Check in* call
@@ -719,7 +720,14 @@ a QR code like any link) lets a signed-in customer check themself in on their
 own membership (on their proved number), pass or day pass. Nothing is paid
 there, and only the account holder is let in that way: a child is let in at
 the desk. Where the resource does not allow it, the page says to go to the
-desk (`NBK_SELF_OFF`).
+desk (`NBK_SELF_OFF`). At a time nobody is on the counter (the venue's
+[staffed times](#resources-nobody-is-standing-next-to)), the customer must also
+have been [inducted](#inductions) at the venue, as the door code asks
+(`NBK_INDUCTION`; the team's decision of 23 November 2026,
+[ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)):
+nobody is there to show a stranger round. The desk is somebody standing there and is
+not asked. A venue's own door or turnstile lets them in by exactly these rules
+([doors and turnstiles](#doors-and-turnstiles)).
 
 **Customers see**, on the venue's page, *No booking needed* for each such
 resource: the walk-in price (or that entry is with a membership or pass), the
@@ -738,9 +746,11 @@ cash-up, the sales journal and MyInvois consolidation as counter sales are.
 Day passes and passes are sold, refunded and accounted as passes are. An
 entry on a membership or a pass moves no money.
 
-**Not through the API or MCP.** `GET /api/v1/venue` and the MCP server's
-`my_venue` say which courts take entries (read only); nobody is let in or
-checked out through them.
+**Through the API, only by a door.** `GET /api/v1/venue` and the MCP server's
+`my_venue` say which courts take entries (read only). A venue's own door or
+turnstile, with a key of its own, lets people in and out by the self check-in's
+rules ([doors and turnstiles](#doors-and-turnstiles)); no other key or MCP tool
+admits anybody.
 
 Entries are kept as long as arrivals at the desk
 ([privacy](../architecture/privacy.md)), included in a venue's export of a
@@ -753,7 +763,8 @@ longest stay; check-out; waiver, sign-off, refused number, members only,
 guardian; a child as themself; self check-in only where allowed and only on
 the account's own; a day pass bought online and then used; the venue page's
 level without names; live occupancy and the grid; the activity log; the
-venue API; the guide).
+venue API; the guide) and `tests/entry-devices.test.ts` (the induction when
+nobody is on the counter, asked by the page and a door alike, not by the desk).
 
 ### Travel visits
 
@@ -1023,6 +1034,69 @@ why, for staff to decide ([ADR 0058](../architecture/decisions/0058-safety-and-a
 
 A customer who revealed the door code or checked in can still cancel on the
 venue's late terms; that is a known limitation, not a rule.
+
+## Doors and turnstiles
+
+A venue's own door, turnstile or gate may ask MySenam whether a person may enter
+now, and tell it who came and went (the team's decision of 23 November 2026,
+[ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md);
+`src/lib/entry-devices.ts`, `src/lib/entry-codes.ts`, migration 0373). MySenam
+answers; the device opens. The calls, the answers and what the device must do when
+MySenam cannot be reached are in [for devices](../integrations/external-api.md#for-devices).
+
+**Setting it up.** A manager makes a key *For a door or turnstile* under *Venues &
+staff → API and webhooks*. It is the venue's own by default and can call the entry
+endpoints and nothing else: it reads no booking and no customer's details. The
+venue's integrator programs the device with it and with the id of the resource it
+stands at. The hardware, its wiring, tailgating and anti-passback are the venue's.
+
+**What a customer shows.** *Your entry code* on the account page and on My Booking
+(signed in): a QR code of a random code that is the account's alone, offered where it
+can be used: a membership or pass at a venue with a door key (in its business), or a
+booking there today. It is shown on asking, never put in an address; *Make a new code*
+replaces it and the old one stops at once. A booking's own QR (on the confirmation and
+the booking's page) also opens the door for that booking. A child is let in at the
+desk: no code is offered to the login of somebody an adult acts for, and a booking
+that names anybody but its customer is the desk's (no child pass in this version).
+
+**Who is let in: the rules the customer already meets.** Never a second set: the door
+asks the same functions the customer letting themself in asks.
+
+- On a resource taking [entries with no set time](#entry-with-no-set-time): the self
+  check-in's rules (their own membership, pass, day pass or travel visit, room, the
+  waiver, the activity's sign-off, the venue open, the number not refused, who the
+  venue is for, the resource letting customers check themselves in), and the
+  induction at a time nobody is on the counter. Let in on the record, the entry's
+  channel is `device`: the desk's *Entry without booking* lists them as *came in by
+  the door*, and their pass's entry is spent as at the desk.
+- On a booking: where the door code would be the way in, the door code's checks
+  ([who gets the code](#resources-nobody-is-standing-next-to): induction, sign-off,
+  not supervised, membership on the date, paid, the window); where the counter is
+  staffed, the QR link's (the window, membership on the date). A resource that is not
+  unmanned is the desk's at a time nobody is on the counter. The arrival is the
+  customer's own (`device`): *Came in by the turnstile* on the day list, counted for
+  the headcount, verified once staff confirm it ([above](#self-check-in-is-not-verified-attendance)).
+- Somebody already in is let through again; nobody is ever kept in: the exit closes
+  their entry, so *Here now* and the occupancy are right without waiting for the
+  longest stay, which stays the backstop for anybody leaving another way.
+
+**What the door is told** is allowed or not, a reason, until when and, when allowed,
+the first name and initial: never a number, an email or a full name. Every answer is
+logged without personal data beyond the account's or booking's id, and kept as door
+codes shown are ([privacy](../architecture/privacy.md#doors-and-turnstiles)).
+
+**Not tried with a real door.** Tested against MySenam's own functions only
+([known limitations](../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)).
+
+Tested: `tests/entry-devices.test.ts` (the key reaches nothing else and no other key
+calls it; 600 a minute; a member in by the code with a short name only and logged; on
+the record as `device`, through again, out by the exit; no membership, an ended one, a
+suspended one; the waiver; another venue's door; the induction when nobody is on the
+counter, for the door and the self check-in alike; a code made new and erasure; the
+same queries however many members; a booking while staffed and while not: unmanned,
+induction, paid, the window; the account's code finding its booking; another venue's
+booking and a short code refused; the account's route), `tests/components/entry-pass.test.tsx`
+and `tests/components/integrations-panel.test.tsx`.
 
 ## People needing attention
 
