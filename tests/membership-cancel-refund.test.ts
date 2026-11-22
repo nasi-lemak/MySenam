@@ -311,8 +311,8 @@ describe("a membership bought online", () => {
   });
 });
 
-describe("the term as sold, for memberships sold before it was kept (migration 0377)", () => {
-  const sql = fs.readFileSync(path.join(__dirname, "../db/migrations/0377_membership_sold_until.sql"), "utf8");
+describe("the term as sold, for memberships sold before it was kept (migration 0376)", () => {
+  const sql = fs.readFileSync(path.join(__dirname, "../db/migrations/0376_membership_sold_until.sql"), "utf8");
 
   it("takes the end its receipt names, else its end less its suspensions' extension; a term already kept is left", async () => {
     const plan = await createPlan(venueId, { name: "Flexi again", months: 6, price: 300, extendOnSuspension: true });

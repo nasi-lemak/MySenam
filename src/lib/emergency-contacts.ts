@@ -6,7 +6,7 @@ import { localDateOf } from "./time";
 
 /**
  * One emergency contact for somebody a guardian manages (the team's decision of 23 November 2026, the owner having left it to the
- * team; docs/features/programmes.md#an-emergency-contact-for-a-child; docs/architecture/privacy.md#participants; migration 0374).
+ * team; docs/features/programmes.md#an-emergency-contact-for-a-child; docs/architecture/privacy.md#participants; migration 0373).
  *
  * - **What.** A second person to call (the guardian's own number already reaches the venue through the booking): a name, a phone
  *   number and how they are related ("Aunt", "Father"). Optional. Nothing else: **no medical or health information is collected**

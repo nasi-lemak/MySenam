@@ -1310,7 +1310,7 @@ booking stays the booker's, who owes the rest.
   with friends (`splitBar`, one list of reasons for both). While such a listing is
   open or matched, the booker's own *Split the cost* waits.
 - **Closed when either side withdraws** (`closeSplit`, `booking_splits.closed_at`,
-  migration 0375): a half already paid is owed back by the venue (its receipt
+  migration 0374): a half already paid is owed back by the venue (its receipt
   credited, under *Refunds owed*) and the booking owes it again (`unpayShare`, as a
   game player's share); the link then takes no payment (*no longer asked for*), and
   a payment arriving afterwards is owed back at once, to its payer (`countSplitShare`).

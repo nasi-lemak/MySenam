@@ -1137,7 +1137,7 @@ message changes on any mark).
 **no medical or health information is collected.** It is sensitive personal
 data under Malaysia's PDPA, and a venue's staff are not the right people to
 hold it. Instead a guardian may give **one emergency contact** for somebody
-they manage (`src/lib/emergency-contacts.ts`, migration 0374): a second person
+they manage (`src/lib/emergency-contacts.ts`, migration 0373): a second person
 to call, since the guardian's own number already reaches the venue through the
 booking.
 

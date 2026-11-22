@@ -675,7 +675,7 @@ A manager cancels a membership (*Credit & passes → Memberships → Cancel*;
 front desk cannot: `POST /api/admin/memberships/:id/void`, manager only, as is
 the amount shown first, `GET`) and chooses what goes back (the team's
 decision of 23 November 2026, the owner having left it to them;
-`src/lib/membership-refunds.ts`, migration 0377):
+`src/lib/membership-refunds.ts`, migration 0376):
 
 - **Nothing**, the default and what cancelling always did: voiding is not a
   refund, the sale stays sold, with no credit note.
@@ -719,7 +719,7 @@ begun kept, rounding, a suspension's extension and days given back, the cap at
 what was paid less refunded, a free one, the credit note, the counter's owed
 back and the cash-up, the journal and report, the online part refunded through
 a Stripe stand-in, the email, the route as manager only, the term as sold for
-memberships sold before migration 0377) and
+memberships sold before migration 0376) and
 `tests/components/membership-cancel.test.tsx` (the choice and the preview
 line, in English and Malay). The gateway's partial refund is not checked
 against the real Stripe ([payments integration row](../product/feature-status.md#integrations)).

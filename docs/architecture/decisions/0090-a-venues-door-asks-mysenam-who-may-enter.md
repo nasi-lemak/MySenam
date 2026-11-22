@@ -2,7 +2,7 @@
 
 - **Status:** current. The owner delegated the decision to the team, which decided on 2026-11-23 that **a venue's own door,
   turnstile or gate may ask MySenam whether a person may enter now, and tell it who came and went.** Migration
-  `0373_entry_devices.sql`. How a device calls it is in [for devices](../../integrations/external-api.md#for-devices); what a
+  `0372_entry_devices.sql`. How a device calls it is in [for devices](../../integrations/external-api.md#for-devices); what a
   venue and a customer see is in [doors and turnstiles](../../features/venue-operations.md#doors-and-turnstiles).
 - **Context:** until now no call said whether a person may be let in, and nobody was checked in or out through the API
   ([known limitations](../../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)). A door controller that

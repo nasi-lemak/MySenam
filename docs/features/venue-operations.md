@@ -1062,7 +1062,7 @@ venue's late terms; that is a known limitation, not a rule.
 A venue's own door, turnstile or gate may ask MySenam whether a person may enter
 now, and tell it who came and went (the team's decision of 23 November 2026,
 [ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md);
-`src/lib/entry-devices.ts`, `src/lib/entry-codes.ts`, migration 0373). MySenam
+`src/lib/entry-devices.ts`, `src/lib/entry-codes.ts`, migration 0372). MySenam
 answers; the device opens. The calls, the answers and what the device must do when
 MySenam cannot be reached are in [for devices](../integrations/external-api.md#for-devices).
 

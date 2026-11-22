@@ -43,7 +43,7 @@
     turns down a request still waiting; listing is limited to five bookings a day per account and asking to ten teams a day,
     besides the address limit on the routes.
 - **Consequences:** no new money path, no new engine and no team accounts: a match is two captains on one booking. The
-  split gains a closed state (`booking_splits.closed_at`, migration 0375) so a half no longer asked for takes no payment,
+  split gains a closed state (`booking_splits.closed_at`, migration 0374) so a half no longer asked for takes no payment,
   and a booking may hold several splits over time, at most one open.
   The level is a word, not enforced. Emails go through the outbox like every player notice; their live delivery is the email
   integration's. Persistent [teams](../../features/tournaments.md#teams) are not chosen here: a captain types a name. What
