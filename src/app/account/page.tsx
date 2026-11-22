@@ -16,6 +16,7 @@ import Wallet from "@/components/Wallet";
 import MyWaitlist from "@/components/MyWaitlist";
 import MyPasses from "@/components/MyPasses";
 import MyMemberships from "@/components/MyMemberships";
+import MembershipFreeze from "@/components/MembershipFreeze";
 import MyReceipts from "@/components/MyReceipts";
 import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
@@ -292,6 +293,7 @@ export default function AccountPage() {
       <MyPasses />
 
       <MyMemberships />
+      <MembershipFreeze />
 
       <MyReceipts />
 

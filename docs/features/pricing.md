@@ -674,7 +674,9 @@ owner's decision of 28 October 2026; `src/lib/membership-suspensions.ts`),
 under *Credit & passes → Memberships → Suspend or reactivate* on the
 membership. The desk reads its history but cannot suspend or reactivate,
 like voiding it or giving days back: both take away or give back what was
-paid for. Another venue's staff cannot see or change it.
+paid for. Another venue's staff cannot see or change it. A member may also
+ask for one from their account, which a manager approves or declines
+([below](#a-member-asks-to-freeze-their-membership)).
 
 - **What is asked.** A reason, the first day (today or later, and on or
   before the day it ends), and the last day, or none: suspended until it is
@@ -782,6 +784,70 @@ paid for. Another venue's staff cannot see or change it.
   nothing more: the first email gave the date.
 - **Erasure**: closing the holder's account clears the suspensions' reasons
   with their name; the dates stay with the membership's money.
+
+#### A member asks to freeze their membership
+
+The member need not phone: they ask from their account, and the venue's
+managers decide (the team's decisions of 22 November 2026, the owner having
+left them to it; `src/lib/membership-freezes.ts`, migration 0372).
+
+- **Who asks.** On the account page (*Freezing a membership*,
+  `src/components/MembershipFreeze.tsx`): the account that holds the
+  membership or bought it, or whose proved number a membership sold at the
+  counter is on; for a child's own membership, a live guardian of the child
+  (one who did not buy it too). An account that has said it is under 18 does
+  not ask (`FRZ_ADULT`): a guardian asks for a child. Anybody else is told
+  there is no such membership.
+- **What is asked.** The first and last day, the first tomorrow or later and
+  on or before the membership's end, from 7 to 90 days long, or the plan's
+  own limits where a manager set them (*a member may ask to freeze it for*,
+  under *Plans and tiers*; `membership_plans.freeze_min_days`,
+  `freeze_max_days`, as the plan is when the member asks); not over days it is
+  already suspended; and, if they wish, a reason (300 characters at most).
+  Each refusal says why (`FRZ_FROM_FUTURE`, `FRZ_LENGTH`, `FRZ_AFTER_END`,
+  `FRZ_OVERLAP`). **One open request per membership** (`FRZ_OPEN`, held by
+  the database); the member **withdraws** it while it waits, and may then ask
+  again. There is **no fee** in this version.
+- **The venue decides.** The request waits in a queue under *Credit &
+  passes → Memberships* (*Requests to freeze a membership*,
+  `src/components/admin/MembershipFreezeQueue.tsx`), with whose membership it
+  is, who asked (the holder, or a guardian), the dates and the reason. The
+  venue's alert address hears of it by email where the venue asked to hear of
+  customers' changes (its [change alerts](venue-operations.md#booking-alerts), by email only); otherwise
+  only the queue shows it. A **manager** approves or declines; front desk
+  reads the queue and cannot do either, as it cannot suspend
+  (`MANAGER_ONLY`). Another venue's staff do not see it.
+- **Approving applies the suspension** for the days asked, through the same
+  *Suspend* as a manager's own ([above](#suspending-a-membership)), in the
+  same transaction: its checks, bookings flagged and never cancelled, its end
+  moved where its plan says, the holder's email, the activity log
+  (*Approved a member's request to freeze their membership*,
+  `membership.freeze_approved`). Its reason reads *Asked for by the member*:
+  the member's own words stay on the request. A request whose first day has
+  passed is not approved (`FRZ_PAST`): the manager declines it, and suspends
+  from today by hand if it should be.
+- **Declining** needs a reason, which the member is told
+  (`membership.freeze_declined`).
+- **The member is told either way**, by email through the outbox, in the
+  language their account last used: declined, with the reason; approved, by
+  the suspension's own email where they hold it, and by an email of its own
+  where the account that asked is another (a co-guardian, or a holder whose
+  membership was sold at the counter). Delivery is the email integration's,
+  not live-verified.
+- **The member's reason** is for the venue's decision: shown to its staff,
+  never copied into the suspension, cleared 90 days after the request closed
+  and when the account that asked is erased
+  ([privacy](../architecture/privacy.md#retention)).
+
+Tests: `tests/membership-freezes.test.ts` (the dates and lengths, the plan's
+limits, one open request, withdrawing, somebody else's or an ended membership,
+the venue's alert only where it asked, approving applies the suspension,
+declining with a reason told in the member's language, a first day passed,
+the routes with the desk and another venue refused, a guardian and a
+co-guardian for a child's own, an under-18 account, the export, retention and
+erasure) and `tests/components/membership-freeze.test.tsx` (the member's form,
+withdrawing, a refusal in Malay, the manager's queue, the desk's view, a
+plan's limits).
 
 ### Classes included in a membership
 

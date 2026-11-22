@@ -116,6 +116,11 @@ export const RETENTION = {
   approvalManagerHoldTotalDays: 180,
   /** A hold placed by the platform owner lasts at most a year at a time. */
   approvalOwnerHoldDays: 365,
+  /**
+   * A member's own reason for asking to freeze their membership (lib/membership-freezes.ts), after the request was decided
+   * or withdrawn: long enough to answer a question about the decision. The request's dates and outcome stay with the membership.
+   */
+  freezeReasonDays: 90,
 } as const;
 
 export interface RetentionLine {
@@ -272,6 +277,15 @@ const RULES: Rule[] = [
     action: "deleted",
     table: "class_place_moves",
     where: "to_date < ?",
+  },
+  {
+    // A member's reason for asking to freeze their membership (lib/membership-freezes.ts): cleared once the request has been closed this long.
+    what: said("frz.ret.reasons"),
+    days: RETENTION.freezeReasonDays,
+    action: "anonymised",
+    table: "membership_freeze_requests",
+    where: "reason IS NOT NULL AND status <> 'open' AND closed_at < ?::timestamptz",
+    set: "reason = NULL",
   },
   {
     // A lesson the venue moved (lib/lesson-venue-moves.ts): where it was and is, the price difference and the member of staff who moved it.
@@ -559,6 +573,8 @@ export interface CustomerExport {
    * or corrected, when, and whether by the account or the venue's staff.
    */
   membershipCoverChanges: unknown[];
+  /** Requests to freeze a membership the account made (lib/membership-freezes.ts): the dates, its own reason, and how each ended. */
+  membershipFreezeRequests: unknown[];
   doorCodesShown: unknown[];
   /** Online payments that are theirs (their bookings, top-ups, membership, pass, game or entry), with the payer's name and number as typed when paying (lib/erasure-traces.ts). */
   onlinePayments: unknown[];
@@ -724,6 +740,8 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     ),
     membershipPurchases: await (await import("./membership-purchases")).purchasesExport(userId),
     membershipCoverChanges: await (await import("./membership-purchases")).coverChangesExport(userId),
+    // Asking to freeze a membership (lib/membership-freezes.ts): the dates, the account's own reason, and how each ended.
+    membershipFreezeRequests: await (await import("./membership-freezes")).freezeRequestsExport(userId),
     doorCodesShown: await all(
       `SELECT r.revealed_at, b.code AS booking, c.name AS court
        FROM access_reveals r
@@ -1271,6 +1289,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await (await import("./class-makeups")).forgetMakeupsOfUser(userId);
     // Class places they moved to another session: the move stays with the booking's place, no longer naming the account (lib/class-place-moves.ts).
     await (await import("./class-place-moves")).forgetPlaceMovesOfUser(userId);
+    // Its requests to freeze a membership: an open one withdrawn, its reasons cleared, the requests no longer naming it.
+    await (await import("./membership-freezes")).forgetFreezeRequestsOfUser(userId);
     // Their applications to be approved for an activity: answers, documents and any slot held. A sign-off already given stays the venue's record.
     await (await import("./approvals")).eraseApprovals(userId);
     // Their relationships to participants go; one nobody else acts for goes too, a sign-off or induction in force taken back first.

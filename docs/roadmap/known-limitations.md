@@ -227,6 +227,7 @@ and are not counted below.
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
+| [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
 | [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
@@ -1539,10 +1540,39 @@ what this version does not do:
   the dashboard does not record whose reason it was.
 - **Months are calendar months**, not a month from the day the membership began, and
   an allowance unused in one month does not carry to the next.
+- **A session the venue moves** ([moving a class](../features/programmes.md#moving-a-class))
+  keeps its included places as they are, even into a month whose allowance is used:
+  the move is the venue's, and nothing is charged for it.
 - **Classes priced at nothing** include nothing (there is nothing to take off), and a
   session at another price is not one an included place may move to, as for every
   moved place.
 - No acceptance (UAT) scenario covers it yet; concurrency is exercised on PGlite only.
+
+### A member asking to freeze their membership
+
+([A member asks to freeze their membership](../features/pricing.md#a-member-asks-to-freeze-their-membership).)
+The team's decisions of 22 November 2026, the owner having left them to it, and
+what this version does not do:
+
+- **No fee.** Freezing at the member's request costs nothing; a venue that charges
+  for it takes the fee at the counter (a fee asked online is on the
+  [roadmap](roadmap.md) as proposed).
+- **Days fixed when asked.** A request whose first day has passed before a manager
+  decides it is not approved from a later day (`FRZ_PAST`): the manager declines it
+  and suspends by hand. Nothing closes a stale request by itself; it waits in the
+  queue.
+- **The plan's limits as they are.** The shortest and longest freeze are read from the
+  membership's plan when the member asks, not kept with the term as its benefits are
+  (ADR 0071); a membership on no plan has 7 to 90 days.
+- **Dated freezes only.** A member cannot ask for one until further notice, nor change
+  an open request (they withdraw it and ask again).
+- **Who is told.** The venue's alert address only where it asked to hear of customers'
+  changes, by email (not WhatsApp); a manager is not emailed personally. An
+  approved request's holder is told by the suspension's own email; delivery is the
+  email integration's, not live-verified.
+- A subscription is still charged while frozen, as for any suspension
+  ([suspending a membership](../features/pricing.md#suspending-a-membership)).
+- No acceptance (UAT) scenario covers it yet.
 
 ### Money (M)
 

@@ -72,6 +72,12 @@ export interface MembershipPlan {
    */
   classesIncluded: ClassesIncluded;
   /**
+   * The shortest and longest freeze its members may ask for (migration 0372; lib/membership-freezes.ts); null: 7 and 90 days.
+   * Not a benefit a term keeps: read from the plan as it is when a member asks.
+   */
+  freezeMinDays: number | null;
+  freezeMaxDays: number | null;
+  /**
    * The tier's version (migration 0337): 1 until a benefit a membership carries is edited, then one more on each such
    * edit. A membership records the version it was sold at (`MembershipBenefits`), so staff can see which terms it has.
    */
@@ -142,6 +148,8 @@ interface PlanRow {
   classes_included?: string | null;
   classes_per_month?: number | null;
   classes_activities?: string[] | string | null;
+  freeze_min_days?: number | null;
+  freeze_max_days?: number | null;
   version?: number | null;
 }
 
@@ -161,12 +169,14 @@ const toPlan = (r: PlanRow): MembershipPlan => ({
   admitsEntry: r.admits_entry === true,
   admitsEntrySport: r.admits_entry === true ? (r.admits_entry_sport ?? null) : null,
   classesIncluded: classesFromColumns(r.classes_included, r.classes_per_month, r.classes_activities),
+  freezeMinDays: r.freeze_min_days ?? null,
+  freezeMaxDays: r.freeze_max_days ?? null,
   version: r.version ?? 1,
 });
 
 
 const PLAN_COLUMNS =
-  "id, venue_id, name, months, price::float AS price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport, classes_included, classes_per_month, classes_activities, version";
+  "id, venue_id, name, months, price::float AS price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport, classes_included, classes_per_month, classes_activities, freeze_min_days, freeze_max_days, version";
 
 /** The plans a venue has on offer, cheapest first. */
 export async function listPlans(venueId: number): Promise<MembershipPlan[]> {
@@ -312,6 +322,23 @@ export async function readClasses(raw: unknown, current: ClassesIncluded): Promi
   return { kind, perMonth: kind === "monthly" ? (perMonth as number) : null, activities: acts };
 }
 
+/**
+ * The shortest and longest freeze a member may ask for on a plan, as given (`freezeDays: { min, max }`, each 1–365 or null
+ * for 7 and 90 days; null for both): left out, as it is.
+ */
+export function readFreezeDays(raw: unknown, current: { min: number | null; max: number | null }): { min: number | null; max: number | null } | string {
+  if (raw === undefined) return current;
+  if (raw === null) return { min: null, max: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) return "A freeze a member may ask for is 1–365 days, the shortest no longer than the longest.";
+  const { min, max } = raw as Record<string, unknown>;
+  const ok = (v: unknown) => v === null || v === undefined || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 365);
+  if (!ok(min) || !ok(max)) return "A freeze a member may ask for is 1–365 days, the shortest no longer than the longest.";
+  const lo = (min ?? null) as number | null;
+  const hi = (max ?? null) as number | null;
+  if ((lo ?? 7) > (hi ?? 90)) return "A freeze a member may ask for is 1–365 days, the shortest no longer than the longest.";
+  return { min: lo, max: hi };
+}
+
 /** The columns a plan keeps its classes included in. */
 const classColumns = (c: ClassesIncluded) => [c.kind, c.perMonth, c.activities ? JSON.stringify(c.activities) : null] as const;
 
@@ -334,6 +361,7 @@ export async function setPlanBenefits(
     admitsEntry?: unknown;
     admitsEntrySport?: unknown;
     classesIncluded?: unknown;
+    freezeDays?: unknown;
     confirmAboveMemberRate?: unknown;
   }
 ): Promise<PlanResult> {
@@ -353,6 +381,9 @@ export async function setPlanBenefits(
   // Not said: the classes it includes stay as they are.
   const classes = await readClasses(input.classesIncluded, current.classesIncluded);
   if (typeof classes === "string") return { ok: false, error: classes };
+  // Not said: the freeze a member may ask for stays as it is.
+  const freeze = readFreezeDays(input.freezeDays, { min: current.freezeMinDays, max: current.freezeMaxDays });
+  if (typeof freeze === "string") return { ok: false, error: freeze };
   // A share above a member rate is asked about only when this edit moves it up or changes it: a plan already so is not nagged.
   if (benefits.ratePercent !== current.ratePercent) {
     const ask = await aboveRefusal(venueId, benefits.ratePercent, input.confirmAboveMemberRate);
@@ -385,6 +416,8 @@ export async function setPlanBenefits(
         WHERE id = ? AND venue_id = ?`
     )
     .run(kind, perMonth, activities, kind, perMonth, activities, current.version, planId, venueId);
+  // The freeze a member may ask for is not a benefit a term keeps: no new version.
+  await getDb().prepare("UPDATE membership_plans SET freeze_min_days = ?, freeze_max_days = ? WHERE id = ? AND venue_id = ?").run(freeze.min, freeze.max, planId, venueId);
   return { ok: true, plan: (await planById(planId))! };
 }
 
@@ -423,6 +456,7 @@ export async function createPlan(
     admitsEntry?: unknown;
     admitsEntrySport?: unknown;
     classesIncluded?: unknown;
+    freezeDays?: unknown;
     confirmAboveMemberRate?: unknown;
   }
 ): Promise<PlanResult> {
@@ -444,17 +478,19 @@ export async function createPlan(
   if (typeof admits === "string") return { ok: false, error: admits };
   const classes = await readClasses(input.classesIncluded, NO_CLASSES_INCLUDED);
   if (typeof classes === "string") return { ok: false, error: classes };
+  const freeze = readFreezeDays(input.freezeDays, { min: null, max: null });
+  if (typeof freeze === "string") return { ok: false, error: freeze };
   const ask = await aboveRefusal(venueId, benefits.ratePercent, input.confirmAboveMemberRate);
   if (ask) return ask;
   const info = await getDb()
     .prepare(
       `INSERT INTO membership_plans (venue_id, name, months, price, rate_percent, ahead_days, scope, offered_for, family_limit, cover_swaps, extend_on_suspension, admits_entry, admits_entry_sport,
-                                     classes_included, classes_per_month, classes_activities)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)`
+                                     classes_included, classes_per_month, classes_activities, freeze_min_days, freeze_max_days)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)`
     )
     .run(
       venueId, name, input.months, input.price, benefits.ratePercent, benefits.aheadDays, benefits.scope, holders.offeredFor, holders.familyLimit, holders.coverSwaps, extendOnSuspension, admits.admitsEntry, admits.admitsEntrySport,
-      ...classColumns(classes)
+      ...classColumns(classes), freeze.min, freeze.max
     );
   return { ok: true, plan: (await planById(Number(info.lastInsertRowid)))! };
 }

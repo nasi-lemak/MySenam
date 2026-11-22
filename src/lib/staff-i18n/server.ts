@@ -416,6 +416,7 @@ const en = {
   "srv.round.consolationThird": "Consolation third-place match",
   "clsb.ret.attendance": "Attendance marks and their corrections",
   "clsb.ret.lessonMoves": "Records of lessons the venue moved",
+  "frz.ret.reasons": "Members' reasons for asking to freeze a membership",
   "msg4.ret.evidence": "Closed safeguarding cases in youth groups, with their case records, once dealt with (only where this install sets a period)",
   "fx7.ret.payers": "Payer names and numbers on old online payments",
   // Audit 9 (FX6): messages that kept failing, a step of the outbox that failed, resending what failed, the platform's invoice notices
@@ -902,6 +903,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.round.consolationThird": "Perlawanan tempat ketiga saguhati",
   "clsb.ret.attendance": "Tanda kehadiran dan pembetulannya",
   "clsb.ret.lessonMoves": "Rekod pelajaran yang diubah masanya oleh pusat",
+  "frz.ret.reasons": "Sebab ahli meminta keahlian dibekukan",
   "msg4.ret.evidence": "Kes keselamatan kumpulan belia yang ditutup, dengan rekod kesnya, setelah diselesaikan (hanya jika pemasangan ini menetapkan tempoh)",
   "fx7.ret.payers": "Nama dan nombor pembayar pada bayaran dalam talian yang lama",
   // Audit 9 (FX6): messages that kept failing, a step of the outbox that failed, resending what failed, the platform's invoice notices
@@ -1388,6 +1390,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.round.consolationThird": "安慰赛季军赛",
   "clsb.ret.attendance": "出勤标记及其更正记录",
   "clsb.ret.lessonMoves": "场馆更改课程时间的记录",
+  "frz.ret.reasons": "会员申请冻结会员资格时填写的原因",
   "msg4.ret.evidence": "青少年小组中已结的安全保障案件及其案件记录（处理完毕之后；仅当本系统设置了期限时）",
   "fx7.ret.payers": "旧网上付款上的付款人姓名和号码",
   // Audit 9 (FX6): messages that kept failing, a step of the outbox that failed, resending what failed, the platform's invoice notices

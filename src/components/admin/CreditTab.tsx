@@ -15,6 +15,8 @@ import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { MembershipCovers } from "./MembershipCovers";
 import { MembershipSuspension } from "./MembershipSuspension";
 import { PlanClassesIncluded } from "./PlanClassesIncluded";
+import { PlanFreezeDays } from "./PlanFreezeDays";
+import { MembershipFreezeQueue } from "./MembershipFreezeQueue";
 import { todayLocal } from "./shared";
 import { clockOf, parseClock } from "@/lib/interval";
 import type { ManagedVenue } from "./shared";
@@ -1399,6 +1401,9 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
         </div>
       )}
 
+      {/* Members' requests to freeze their membership (lib/membership-freezes.ts): a manager decides. */}
+      {venueId > 0 && <MembershipFreezeQueue venueId={venueId} onDecided={load} />}
+
       <form onSubmit={sell} className="mt-4 flex flex-wrap items-end gap-2">
         {venues.length > 1 && (
           <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -1704,6 +1709,9 @@ interface Plan {
   admitsEntrySport?: string | null;
   /** The classes its members' places cost nothing in (none by default; lib/class-allowances.ts). */
   classesIncluded?: ClassesIncluded;
+  /** The shortest and longest freeze its members may ask for (null: 7 and 90 days; lib/membership-freezes.ts). */
+  freezeMinDays?: number | null;
+  freezeMaxDays?: number | null;
 }
 
 const OFFERED_FOR: OfferedFor[] = ["account", "participant", "individual", "family"];
@@ -1794,6 +1802,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
       extendOnSuspension?: boolean;
       admitsEntry?: boolean;
       classesIncluded?: ClassesIncluded;
+      freezeDays?: { min: number | null; max: number | null };
     }
   ) {
     setError(null);
@@ -1943,6 +1952,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
                     sports={sports}
                     onChange={(classesIncluded) => benefits(p, { classesIncluded })}
                   />
+                  <PlanFreezeDays t={t} min={p.freezeMinDays ?? null} max={p.freezeMaxDays ?? null} onChange={(freezeDays) => benefits(p, { freezeDays })} />
                 </span>
               </span>
               <button

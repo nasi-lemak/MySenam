@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
  * default) or for the members' own places only (`participant`; lib/entitlements.ts). `offeredFor`: whom customers
  * buy it for online (`account`, the default; `participant`, `individual`, or `family` with its `familyLimit`;
  * lib/membership-purchases.ts). `classesIncluded`: `{ kind: none | unlimited | monthly, perMonth?, activities? }`, the classes its
- * members' places cost nothing in (lib/class-allowances.ts; none by default).
+ * members' places cost nothing in (lib/class-allowances.ts; none by default). `freezeDays`: `{ min, max }`, the shortest and longest
+ * freeze its members may ask for (each 1–365, null for 7 and 90 days; lib/membership-freezes.ts).
  */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -55,6 +56,7 @@ export async function POST(req: NextRequest) {
     admitsEntry: body.admitsEntry,
     admitsEntrySport: body.admitsEntrySport,
     classesIncluded: body.classesIncluded,
+    freezeDays: body.freezeDays,
     confirmAboveMemberRate: body.confirmAboveMemberRate,
   });
   if (!made.ok) return NextResponse.json({ error: made.error, ...(made.needsConfirm ? { needsConfirm: made.needsConfirm } : {}) }, { status: made.needsConfirm ? 409 : 400 });
@@ -83,7 +85,7 @@ export async function DELETE(req: NextRequest) {
 
 /**
  * `{ venueId, id, ratePercent, aheadDays, scope?, offeredFor?, familyLimit?, coverSwaps?, extendOnSuspension?, admitsEntry?,
- * admitsEntrySport?, classesIncluded?, confirmAboveMemberRate? }`: a plan's benefits, each
+ * admitsEntrySport?, classesIncluded?, freezeDays?, confirmAboveMemberRate? }`: a plan's benefits, each
  * null for the venue's; `scope` left out keeps what the price covers, `offeredFor` whom it is sold to online,
  * `extendOnSuspension` whether a suspension moves its memberships' end (off unless set; lib/membership-suspensions.ts).
  * The benefits are those of memberships sold from now on (a renewal included): a term already sold keeps the benefits it was
@@ -111,6 +113,7 @@ export async function PATCH(req: NextRequest) {
     admitsEntry: body.admitsEntry,
     admitsEntrySport: body.admitsEntrySport,
     classesIncluded: body.classesIncluded,
+    freezeDays: body.freezeDays,
     confirmAboveMemberRate: body.confirmAboveMemberRate,
   });
   if (!set.ok) return NextResponse.json({ error: set.error, ...(set.needsConfirm ? { needsConfirm: set.needsConfirm } : {}) }, { status: set.needsConfirm ? 409 : 400 });
@@ -131,7 +134,7 @@ export async function PATCH(req: NextRequest) {
         : `, classes included: ${set.plan.classesIncluded.kind === "unlimited" ? "unlimited" : `${set.plan.classesIncluded.perMonth} a month`}${
             set.plan.classesIncluded.activities ? ` (${set.plan.classesIncluded.activities.join(", ")} only)` : ""
           }`
-    }`,
+    }${set.plan.freezeMinDays !== null || set.plan.freezeMaxDays !== null ? `, a freeze asked for of ${set.plan.freezeMinDays ?? 7}–${set.plan.freezeMaxDays ?? 90} days` : ""}`,
   });
   return NextResponse.json({ plan: set.plan });
 }
