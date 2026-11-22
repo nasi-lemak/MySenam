@@ -237,6 +237,7 @@ and are not counted below.
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
+| [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
 | [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
@@ -1776,6 +1777,34 @@ what this version does not do:
   that runs past midnight shows it until its end on the next day; a manager
   marking a register before its day does not see it.
 - No acceptance (UAT) scenario covers it yet.
+
+### Support cases and the platform overview
+
+([Support cases](../operations/pilot-daily-operations.md#support-cases), [platform overview](../operations/pilot-daily-operations.md#platform-overview).)
+The team's decisions of 23 November 2026, the owner having delegated them, and what this version does not do:
+
+- **The owner's action: the support mailbox is not set up.** Answers to a case's emails go to `MYSENAM_SUPPORT_EMAIL`
+  ([configuration](../development/configuration.md)). **hello@mysenam.com is not set up** as a mailbox anybody
+  reads, and the variable is set nowhere. Until both are done the emails ask people to use the form again with their case
+  number rather than to reply, since a reply would reach the sending address (`MAIL_FROM`). The owner creates the mailbox,
+  names who reads it, and sets the variable.
+- **Answers come to the mailbox, not the app.** Nothing reads mail back into a case: whoever reads the mailbox reopens the
+  case by hand and adds what was said as a note. Reading answers into the case is
+  [proposed](roadmap.md) and not decided.
+- **No attachments**, as decided: people describe what they see.
+- **Delivery is the email integration's.** *We got your message* and the operator's replies go through the outbox like any
+  email; tested against the stand-in transport only, the real provider being the unverified email row in
+  [feature status](../product/feature-status.md#integrations). *We got your message* is held to the day's limit per address
+  (8); a reply is not.
+- **A booking code links a case to whichever booking has it.** Nothing checks the person is that booking's customer: only
+  the platform owner sees the link, and nothing goes back to the person.
+- **Staff last seen** is written at most once a day per account (it was built to clear away abandoned drafts), so the
+  overview's 14-day flag is to a day; it is not a sign-in log. Bookings are counted by when they were made.
+- **Nothing measures the response target** (one working day, proposed, not confirmed by the owner), and cases do not
+  escalate or remind anybody by themselves.
+- Customer wording in Malay, Chinese and Tamil and the staff wording in Malay and Chinese are machine-assisted
+  ([languages](#languages)).
+- No acceptance (UAT) scenario covers them yet.
 
 ### Money (M)
 

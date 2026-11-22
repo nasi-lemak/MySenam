@@ -31,6 +31,9 @@ import { GuideTab } from "@/components/admin/guide/GuideTab";
 import type { ManagedVenue } from "@/components/admin/shared";
 import { TwoFactorPanel } from "@/components/admin/TwoFactorPanel";
 import { AssistantsPanel } from "@/components/admin/AssistantsPanel";
+import { ContactMySenam } from "@/components/admin/ContactMySenam";
+import { PlatformOverview } from "@/components/admin/PlatformOverview";
+import { SupportQueue } from "@/components/admin/SupportQueue";
 import { safePath } from "@/lib/safe-path";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
@@ -312,6 +315,11 @@ export default function AdminPage() {
       <AssistantsPanel />
 
       {isOwner && <SystemHealth />}
+      {/* Every venue in counts, and the support cases customers and venues' staff sent (lib/platform-overview.ts, lib/support.ts). */}
+      {isOwner && <PlatformOverview />}
+      {isOwner && <SupportQueue />}
+      {/* A venue's staff, front desk included, telling the platform's operator about a problem (lib/support.ts). */}
+      {!isOwner && venues.length > 0 && <ContactMySenam venues={venues} email={admin.email} />}
       {isOwner && <ErrorsPanel />}
       {/* The owner for every venue; a manager for their own (front desk is refused). */}
       {!desk && <IntegrityCheck venues={venues} own={!isOwner} />}

@@ -63,6 +63,8 @@ function heldRows(t: T, policy: RetentionPolicy) {
     { what: t("guard.privacyWhat"), why: t("guard.privacyWhy"), how: t("ptc.privacyHow", { n: RETENTION.archivedManagedDays }) },
     // One emergency contact a guardian gives for a child (lib/emergency-contacts.ts): no medical details.
     { what: t("emc.privacyWhat"), why: t("emc.privacyWhy"), how: t("emc.privacyHow") },
+    // A problem reported to the platform's operator (lib/support.ts): kept two years after the case is closed.
+    { what: t("sup.privacyWhat"), why: t("sup.privacyWhy"), how: t("sup.privacyHow", { n: Math.round(RETENTION.supportCaseDays / 365) }) },
   ];
 }
 

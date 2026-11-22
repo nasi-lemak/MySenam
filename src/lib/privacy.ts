@@ -81,6 +81,8 @@ export const RETENTION = {
   unconfirmedApplicationDays: 7,
   /** A private hire enquiry: answered long since, or never will be. */
   enquiryDays: 365,
+  /** A support case to the platform's operator (lib/support.ts), after it was closed: the team's decision of 23 November 2026. */
+  supportCaseDays: 730,
   /**
    * A customer a venue brought across from its old records (lib/customer-import.ts, `venue_customers`): by then they have
    * booked (and their bookings make them known at the counter) or have not come for two years.
@@ -183,6 +185,14 @@ const RULES: Rule[] = [
     action: "deleted",
     table: "hire_enquiries",
     where: "created_at < ?",
+  },
+  {
+    // A support case and its replies and notes (lib/support.ts), two years after it was closed; reopening it starts again.
+    what: said("spt.ret.cases"),
+    days: RETENTION.supportCaseDays,
+    action: "deleted",
+    table: "support_cases",
+    where: "status = 'closed' AND closed_at < ?::timestamptz",
   },
   {
     what: said("srv.imp.retention"),
@@ -635,6 +645,8 @@ export interface CustomerExport {
   staffNoteHistory: unknown[];
   /** Private hire enquiries they sent from their number or address (lib/enquiries.ts). */
   enquiries: unknown[];
+  /** Problems they reported to the platform's operator, signed in or from their address, with the replies and notes on each (lib/support.ts). */
+  supportCases: unknown[];
   /** Venues' waivers agreed to from their number: kept, as each venue's record of consent (lib/waivers.ts). */
   waivers: unknown[];
   /** Emails and WhatsApp messages about their bookings, or to their address, still kept. */
@@ -894,6 +906,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
       account.phone,
       account.email
     ),
+    supportCases: await (await import("./support")).supportCasesExport(userId, account.email),
     waivers: await all(
       `SELECT v.name AS venue, s.name, s.participant_name AS on_behalf_of, s.signed_at, w.text
          FROM waiver_signatures s JOIN venue_waivers w ON w.id = s.waiver_id JOIN venues v ON v.id = w.venue_id
@@ -1327,6 +1340,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await (await import("./managed-people")).eraseManaged(userId);
     // Nor a concession proof remembered against the account's number.
     await db.prepare("DELETE FROM concession_proofs WHERE phone_key = phone_key((SELECT phone FROM users WHERE id = ?))").run(userId);
+    // What they reported to the platform's operator: the cases stay, saying nothing of them (lib/support.ts).
+    await (await import("./support")).forgetSupportCasesOfUser(userId, account.email);
     // Nor their enquiries about private hire.
     await db
       .prepare("DELETE FROM hire_enquiries WHERE phone_key = phone_key((SELECT phone FROM users WHERE id = ?)) OR lower(email) = lower(?)")

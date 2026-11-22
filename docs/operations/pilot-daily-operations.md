@@ -51,6 +51,9 @@ The first real run should correct this document.
 | **Cash-up** (counts, variance, *Print the cash-up*) | *Credit & passes* tab | Front desk its own shift; manager anybody's |
 | Period report, including **Held for customers, in ringgit**, unspent pass hours and lapsing memberships; **Staff activity** | *Reports* tab | Managers and the owner |
 | **Reviews** | *Venues & staff* | Venue staff |
+| **Platform overview** (every venue: status, bookings made in 7 and 30 days, staff last seen, open support cases, the two 14-day flags; sortable) | Top of the admin dashboard | Owner only ([platform overview](#platform-overview)) |
+| **Support cases** (*Open*, *Waiting for them*, *Closed*; reply, internal note, close, reopen) | Top of the admin dashboard | Owner only ([support cases](#support-cases)) |
+| **Contact MySenam** (the site's name on another install) | Top of the admin dashboard | Venue staff, front desk included |
 
 The email numbers are the **Email** section under **System health** (owner only; what each word means is in
 [monitoring](monitoring.md#email-on-system-health)). *Accepted by provider* is the provider taking the message, **not** proof it
@@ -117,7 +120,10 @@ Do this at the start of the day and again at the end (the one-page sheet below).
 9. **Backup status.** *Venues & staff → Backups* (owner): the state at the top
    ([backup health](backups.md#backup-health)): **Backups: active** is the good state. Anything else, or a red line (the
    newest snapshot over two days old, a failed or paused off-site copy), is [a backup fails](#a-backup-fails).
-10. **Unresolved operator alerts.** **System health** lists each outstanding alert with its count and latest detail; the
+10. **Support cases.** **Support cases** (owner): every *Open* case answered, or noted with what is being done; a case whose
+    person wrote back to the support mailbox reopened. *Waiting for them* is the person's turn; close a case once it is done
+    ([support cases](#support-cases)).
+11. **Unresolved operator alerts.** **System health** lists each outstanding alert with its count and latest detail; the
     same alert went by email to every platform owner, once, and again after six hours if it persists. Deal with each (the
     incident procedures below, or [incident response](incident-response.md)), and press **Dealt with** only after it is dealt
     with. An alert that comes back is told again. Also glance at **Errors** (a new kind of error is an alert of its own).
@@ -146,13 +152,68 @@ Do this at the start of the day and again at the end (the one-page sheet below).
    ([a restore drill](backups.md#a-restore-drill); a drill on a test machine does not prove production can be recovered).
 7. **Support incidents.** Read the incident record: every open incident, what is owed to whom, and any defect to add to
    [known limitations](../roadmap/known-limitations.md) with its test.
-8. **Venue feedback.** Ask each venue manager what went wrong this week (counter, cash, customers, the app); read **Reviews**.
-   Write it down; there is no screen that collects venue feedback.
+8. **Venue feedback.** Ask each venue manager what went wrong this week (counter, cash, customers, the app); read **Reviews**
+   and the week's **Support cases** from venues' staff (*Contact MySenam*). Write the rest down: a problem a venue reports
+   arrives as a case, but there is no screen that collects general feedback.
 9. **Performance.** *Reports* and *Occupancy* tabs for the week; **Errors** (counts and new kinds); press **Booking integrity
    check** (the scheduler runs it daily; this asks again now). No performance threshold is set in the repository:
    **what we watch and its limit: ____**.
 10. **Email reputation.** Bounces and complaints are **not read back by the app**: look at the SES reputation dashboard
     weekly ([SES checklist](email-ses-checklist.md), item 10).
+11. **Venues in use.** **Platform overview** (owner): sort by *Flags*. A venue **live with no bookings in 14 days**, or with
+    **no staff sign-in in 14 days**, gets a call to its manager this week; a draft that has stood for weeks, a question
+    about whether it is still coming ([platform overview](#platform-overview)).
+
+## Support cases
+
+*Decided by the team on 23 November 2026, the owner having delegated it.* Where somebody with a problem goes, and what the
+operator does with it ([`src/lib/support.ts`](../../src/lib/support.ts)):
+
+1. **Customers go to the venue first.** On **My Booking** and on the booking confirmation, *Need help with this booking?*
+   gives the venue's number (and its WhatsApp chat where the venue said the number takes WhatsApp) and its cancellation
+   terms: most questions about a booking (a change, a refund, the court, a class) are the venue's to answer.
+2. **Report a problem** (`/support`, linked from that box with the booking's code, and from every page's footer): what it is
+   about (*a booking*, *a payment*, *my account*, *the app isn't working*, *something else*), an optional booking code, a
+   message and an email to reply to; no attachments. Signed in or not. It makes a support case and emails the person *We
+   got your message* with the case number (`S-` and a number), never repeating what they wrote. A code a booking has links
+   the case to it and to its venue. Limited per address and per email address given, with the hidden field that catches
+   scripts ([security](../architecture/security.md#rate-limiting)).
+3. **Contact MySenam** (the install's own name on another install), for a venue's staff in the dashboard, front desk
+   included: the same case, marked as from that venue and that member of staff; replies go to the staff account's address.
+   Somebody at several venues says which one.
+4. **The queue, for the platform owner only.** **Support cases** lists cases by status: *Open* (the operator's turn, oldest
+   first), *Waiting for them* (answered), *Closed*. Each shows what it is about, who sent it (a customer signed in or not, or
+   a named member of staff at a venue), where replies go, when it arrived, the message, the booking it names with a link to
+   that booking on its venue's day list, and every reply and internal note. **Email the reply** sends it through the outbox
+   in the language the case was made in and marks the case *Waiting for them* (or **Email the reply and close**); an
+   **internal note** is never sent; **Close**, **Reopen** and **Mark waiting** email nobody. Who did each is in the activity
+   log, never what was written.
+5. **Answers come to a mailbox, not the app.** The case emails answer to the address in `MYSENAM_SUPPORT_EMAIL`
+   ([configuration](../development/configuration.md)). With it set they say *reply to this email*; without it they
+   ask the person to use the form again with their case number, since an answer would go to the sending address. Somebody
+   reads that mailbox and **reopens the case** a person wrote back on. **hello@mysenam.com is not set up**: the owner's action
+   ([known limitations](../roadmap/known-limitations.md#support-cases-and-the-platform-overview)).
+6. **Kept two years after closing, then deleted** with its replies and notes; reopening one starts the period again. An
+   account's erasure clears its cases (the message, the address, the booking code, replies and notes) and keeps that they
+   existed; its data export carries them ([privacy](../architecture/privacy.md#support-cases)).
+
+How quickly a case is acknowledged is the proposed target in [the table below](#proposed-starting-targets-proposals-not-guarantees-owner-to-confirm);
+nothing in the app measures it.
+
+## Platform overview
+
+*Decided by the team on 23 November 2026.* **Platform overview** (owner only; [`src/lib/platform-overview.ts`](../../src/lib/platform-overview.ts))
+lists every venue on one screen, in counts only, no customer named:
+
+| Column | What it counts |
+| ------ | -------------- |
+| Status | *Draft* until it first went live, *Suspended* while taken off (by the owner, for an unpaid invoice, or with its business), else *Live* |
+| Bookings, 7 days / 30 days | Bookings **made** in that time, whatever became of them since; test bookings made while it was a draft and the demo's left out |
+| Staff last seen | The latest time any of its staff (its branch staff, or a manager of its business) signed in or used the dashboard. The app writes this at most once a day, so it is a day's precision; *Never* for nobody |
+| Open cases | [Support cases](#support-cases) not closed that concern it: from its staff, or naming one of its bookings |
+| Flags | **Live, no bookings in 14 days** (live and none made in 14 days, however long it has been live); **No staff sign-in in 14 days** (or ever) |
+
+Every column sorts, each way (counts the most first), and *Flagged only* hides the rest; it opens sorted by flags.
 
 ## Incident procedures
 
@@ -323,6 +384,7 @@ Date: ____ Venue: ____ Operator: ____ (one sheet per venue per day; tick and wri
 | **System health**: any alert? scheduler line? **Email** section amber? | [ ] | | |
 | **Backups**: state *active*; newest snapshot age | [ ] | | |
 | **Needs attention**: open every block; red lines called | [ ] | | |
+| **Support cases**: *Open* ____; oldest ____ | [ ] | | |
 | **Payments to check**: count ____ | [ ] | | |
 | **Refunds owed**: count ____, overdue ____ | [ ] | | |
 | **Owed back at the counter**: count ____ | [ ] | | |
@@ -395,7 +457,7 @@ day on which the operator is on duty (days and hours: ____).*
 | Failed backup response | The alert, or a red line on *Backups* | Acknowledged at the next check, the same working day; *Back up now* pressed; the cause found or escalated within 1 working day | High is "same working day"; **critical** if no good backup can be restored ([a backup fails](#a-backup-fails)) | |
 | Failed email response | The alert, a *Retrying* or *Given up* count rising, or a customer who cannot get a link | Acknowledged within 4 working hours; customers who must not miss news rung the same day; the cause (provider, credential, quota, sandbox) identified the same working day | Medium is "within two working days"; this is tighter because sign-up and password-reset are refused while email cannot deliver ([email delivery fails](#email-delivery-fails)) | |
 | Venue-closure escalation | The venue manager says it is closed, or the operator finds it | The venue manager rung at once; the owner told the same day; the closure written first and the follow-up lists cleared the same working day; the lawyer contacted within 2 working days if customers' stored value is stranded | [A venue closes unexpectedly](#a-venue-closes-unexpectedly) and the escalation table | |
-| Customer-support acknowledgement | A customer's message, call or email reaches anyone | Acknowledged within 1 working day, even if the answer takes longer | Where customers reach support (a mailbox, a number) is **not decided** in the repository: ____ | |
+| Customer-support acknowledgement | A customer's message, call or email reaches anyone | Acknowledged within 1 working day, even if the answer takes longer | Decided (23 November 2026): customers go to the venue first, and reach the operator by *Report a problem*, which makes a support case and emails them that it arrived ([support cases](#support-cases)); the reply mailbox is not set up yet ([known limitations](../roadmap/known-limitations.md#support-cases-and-the-platform-overview)) | |
 
 ## Daily handover record
 

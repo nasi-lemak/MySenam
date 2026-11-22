@@ -21,6 +21,7 @@ import { translateError } from "@/lib/i18n";
 import { refundLines, refundStatusLine } from "@/lib/refund-text";
 import { money, region, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
+import BookingHelp from "@/components/BookingHelp";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import { concessionWords } from "@/lib/concessions-shared";
 import type { RefundStatus } from "@/lib/payments";
@@ -494,8 +495,19 @@ export default function MyBookingPage() {
               </div>
             ))}
           </dl>
-          {/* Its number, for whatever here says to call the venue (audit R8 X2-10). */}
-          <VenueContact t={t} venue={result.venue.name} contact={result.venue.contact} code={b.code} />
+          {/* Need help? The venue first: its number, for whatever here says to call it (audit R8 X2-10), and its cancellation terms;
+              then reporting a problem to the platform's operator (components/BookingHelp.tsx, lib/support.ts). */}
+          <BookingHelp
+            t={t}
+            venue={result.venue.name}
+            contact={result.venue.contact}
+            code={b.code}
+            terms={
+              b.status === "confirmed"
+                ? { cutoffHours: result.venue.cancelCutoffHours, lateKeep: result.venue.lateCancelKeep ?? null, giveBack: !!result.venue.lateGiveBack }
+                : null
+            }
+          />
           {result.receiptUrl && (
             <a href={result.receiptUrl} target="_blank" rel="noopener" className="mt-3 inline-block text-sm font-semibold text-brand-700 underline">
               {t("mine.receipt")}
@@ -562,15 +574,6 @@ export default function MyBookingPage() {
                     amount: b.depositPaid!.toFixed(2),
                     rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
                   })}
-                </p>
-              )}
-              {result.venue.cancelCutoffHours > 0 && (
-                <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                  {t.plural("mine.freeCancel", result.venue.cancelCutoffHours)}
-                  {result.venue.lateCancelKeep != null && result.venue.lateCancelKeep > 0 && (
-                    <> {t("mine.lateCancelNote", { pct: result.venue.lateCancelKeep })}</>
-                  )}
-                  {result.venue.lateCancelKeep == null && result.venue.lateGiveBack && <> {t("q8a.terms.giveBack")}</>}
                 </p>
               )}
               {result.court.unmanned && result.door?.by === "counter" ? (

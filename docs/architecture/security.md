@@ -251,7 +251,7 @@ does not yet hold for customers is in
   lists, exports, calendar feeds and message templates, whose providers cap
   each value (`tests/contact-lengths.test.ts`).
 - **Other free text** reachable without an account is cut to a bound where it
-  is kept: an enquiry's name, email and message, a gift voucher's names, email
+  is kept: an enquiry's name, email and message, a support case's message (at most 2000 characters) and email, a gift voucher's names, email
   and message, an application to list a venue, the e-invoice details a
   customer gives, a browser error report, a review, a coach's note on their
   days off. A score is read only in the form a result takes.
@@ -279,6 +279,7 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | Booking lookup / cancel by code | 20 per 10 min |
 | The booker's split read, who has paid each share (`/api/bookings/split/shares`) | 60 per 10 min (every unpaid booking on the account page asks as it opens); a wrong code or number is answered as a booking not split |
 | Booking creation | 20 per hour |
+| Reporting a problem to the platform's operator (`/api/support`; [support cases](../operations/pilot-daily-operations.md#support-cases)) | 5 per hour per client address; and 3 per hour for one email address given, from any address, since each case emails that address. A venue's staff (*Contact MySenam*, `/api/admin/support/contact`) are held to the same 3 an hour for their account's address. A form that fills the hidden `website` field is answered as if it went and nothing is kept. *We got your message* never repeats the message, and is held to the day's limit of 8 messages to one address, so the form cannot be used to send a stranger words of one's own |
 | The MCP server without a key | 60 per minute ([MCP server](../integrations/mcp.md)); with a key, the public API's 120 per minute per key; signed in from an assistant, 120 per minute per connection |
 | Registering an AI assistant's connector (`/api/oauth/register`) | 30 per hour (a provider registers for all its users from few addresses) |
 | Exchanging or revoking an assistant's tokens (`/api/oauth/token`, `/api/oauth/revoke`) | 600 per 10 min (every connection of a provider refreshes from few addresses; the tokens cannot be guessed) |

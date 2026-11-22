@@ -290,6 +290,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/peak-rules": "desk",
   "POST /api/admin/peak-rules": "manager",
   "GET /api/admin/photos": "desk",
+  // The platform overview: every venue in counts (lib/platform-overview.ts).
+  "GET /api/admin/platform-overview": "owner",
   "GET /api/admin/player-reports": "owner",
   "POST /api/admin/player-reports": "owner",
   "GET /api/admin/policy-overrides": "desk",
@@ -333,6 +335,10 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/storefronts": "owner",
   "POST /api/admin/storefronts": "owner",
   "POST /api/admin/strikes": "manager",
+  // The support queue (lib/support.ts); Contact MySenam is any venue staff's, the desk's too, refused to the owner.
+  "GET /api/admin/support": "owner",
+  "POST /api/admin/support": "owner",
+  "POST /api/admin/support/contact": "desk",
   "POST /api/admin/suspensions": "owner",
   "GET /api/admin/system": "owner",
   "POST /api/admin/system": "owner",
