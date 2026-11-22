@@ -14,6 +14,7 @@ import type { OfferedFor } from "@/lib/membership-plans";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { MembershipCovers } from "./MembershipCovers";
 import { MembershipSuspension } from "./MembershipSuspension";
+import { MembershipCancel } from "./MembershipCancel";
 import { PlanClassesIncluded } from "./PlanClassesIncluded";
 import { PlanFreezeDays } from "./PlanFreezeDays";
 import { MembershipFreezeQueue } from "./MembershipFreezeQueue";
@@ -1252,6 +1253,8 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [members, setMembers] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The membership a manager is cancelling: what goes back is chosen there, with its amount shown first (MembershipCancel).
+  const [cancelling, setCancelling] = useState<number | null>(null);
   const [form, setForm] = useState({
     holderName: "",
     holderPhone: "",
@@ -1352,31 +1355,6 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
     if (!res.ok) return setError(t.err(data, t("cr.extendFailed")));
     setNotice(t("cr.extended", { code: m.code, date: data.membership.expiresOn }));
     await load();
-  }
-
-  async function cancel(m: Membership) {
-    if (!window.confirm(t("cr.memberCancelConfirm", { name: m.holderName, code: m.code }))) return;
-    // Bought online: the money goes back only where staff say so (lib/payments.ts oweBackMembership).
-    const refund = m.online && window.confirm(t("mb6.cr.refundConfirm", { code: m.code }));
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch(`/api/admin/memberships/${m.id}/void`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refund }),
-      });
-      const data = await readJson(res);
-      if (!res.ok) throw new Error(t.err(data, t("cr.memberCancelFailed")));
-      setNotice(
-        typeof data.owedBack === "number"
-          ? `${t("cr.memberCancelled", { code: m.code })} ${t("mb6.cr.owedBack", { amount: money(data.owedBack) })}`
-          : t("cr.memberCancelled", { code: m.code })
-      );
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("cr.memberCancelFailed"));
-    }
   }
 
   const intro = t("cr.membershipsIntro").split("{section}");
@@ -1672,11 +1650,26 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
                       )}
                       {may("membershipVoid") && (
                       <button
-                        onClick={() => cancel(m)}
+                        onClick={() => {
+                          setError(null);
+                          setNotice(null);
+                          setCancelling(m.id);
+                        }}
                         className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                       >
                         {t("c.cancel")}
                       </button>
+                      )}
+                      {may("membershipVoid") && cancelling === m.id && (
+                        <MembershipCancel
+                          membership={m}
+                          onClose={() => setCancelling(null)}
+                          onDone={(said) => {
+                            setCancelling(null);
+                            setNotice(said);
+                            void load();
+                          }}
+                        />
                       )}
                     </>
                   )}

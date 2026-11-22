@@ -8802,15 +8802,17 @@ export async function sellMembership(input: {
       .prepare(`
         INSERT INTO memberships (code, venue_id, holder_name, holder_phone, user_id,
                                  starts_on, expires_on, price, admin_id, plan_id, tier_id, holder_kind, holder_participant_id,
-                                 benefits, benefits_version, benefits_source)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, 'sold')
+                                 benefits, benefits_version, benefits_source, sold_until)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, 'sold', ?)
       `)
       .run(
         randomCode("MB-"), input.venueId, holderName, holderPhone, input.userId ?? null,
         input.startsOn, input.expiresOn, input.price, input.adminId ?? null, input.planId ?? null,
         tierId,
         participantHolder === null ? "customer" : "participant", participantHolder,
-        JSON.stringify(tier ? benefitsOf(tier) : PLAIN_BENEFITS), tier?.version ?? null
+        JSON.stringify(tier ? benefitsOf(tier) : PLAIN_BENEFITS), tier?.version ?? null,
+        // The term as sold: days given back or a suspension's extension move `expires_on`, never the months it was sold for (lib/membership-refunds.ts).
+        input.expiresOn
       );
     // The dependants a family membership covers, named as it is sold.
     for (const participantId of covers) {
@@ -8858,23 +8860,53 @@ export async function sellMembership(input: {
  * Cancel a membership. Bookings already made keep the price they were given;
  * those from today on at a members-only venue that it no longer covers are
  * flagged for staff, never cancelled (lib/membership-flags.ts): `flagged`
- * says how many. Voiding is not a refund: only with `refund` (the money
- * going back, in full) is its receipt credited; without, the sale stays sold.
+ * says how many. Voiding is not a refund: what goes back is the manager's
+ * choice (lib/membership-refunds.ts): `nothing` (the default; the sale stays
+ * sold, no credit note), its `unused` whole months, or `all` of it (`refund:
+ * true` is `all`). Its receipt is credited for that much (`refunded`), and
+ * money taken at the counter is written as owed back there; the caller owes
+ * back what an online payment took (lib/payments.ts `oweBackMembership`).
+ * What it already gave (member prices on bookings made, classes included) is
+ * not taken back.
  */
-export async function voidMembership(id: number, opts: { refund?: boolean } = {}): Promise<MembershipResult & { flagged?: number }> {
+export async function voidMembership(
+  id: number,
+  opts: { refund?: boolean; giveBack?: "nothing" | "unused" | "all" } = {}
+): Promise<MembershipResult & { flagged?: number; refunded?: number; months?: number; unusedMonths?: number }> {
   return withTransaction(async () => {
     const m = await membershipById(id);
     if (!m) return { ok: false as const, error: "Membership not found." };
     if (m.status === "void") return { ok: false as const, error: "This membership is already cancelled." };
+    const giveBack = opts.giveBack ?? (opts.refund ? "all" : "nothing");
+    // Worked out before it is voided, on the day it is cancelled.
+    const { membershipRefundQuote } = await import("./membership-refunds");
+    const quote = giveBack === "nothing" ? null : await membershipRefundQuote(id);
     await getDb().prepare("UPDATE memberships SET status = 'void' WHERE id = ?").run(id);
-    if (opts.refund) {
-      const note = await creditReceipt(`membership:${id}`, "receipt.why.voided");
+    let refunded: number | undefined;
+    if (quote) {
+      const amount = quote.amounts[giveBack];
+      const note =
+        amount <= 0
+          ? null
+          : giveBack === "all" || amount >= quote.paid
+            ? await creditReceipt(`membership:${id}`, "receipt.why.voided")
+            : await creditReceipt(`membership:${id}`, "receipt.why.voided", 1, {
+                key: "unused",
+                amount,
+                text: `${quote.unusedMonths} of ${quote.months} months unused`,
+              });
+      refunded = note?.total ?? 0;
       // Not cash paid until somebody hands it back: written as owed back at the counter (lib/entry-fee-refunds.ts, ADR 0068).
       if (note) await (await import("./entry-fee-refunds")).oweCounterRefund(note, { membershipId: id });
     }
     const { flagAfterMembershipLoss } = await import("./membership-flags");
     const flagged = await flagAfterMembershipLoss(id, "cancelled");
-    return { ok: true as const, membership: (await membershipById(id))!, flagged };
+    return {
+      ok: true as const,
+      membership: (await membershipById(id))!,
+      flagged,
+      ...(refunded !== undefined ? { refunded, months: quote!.months, unusedMonths: quote!.unusedMonths } : {}),
+    };
   });
 }
 

@@ -97,6 +97,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // Calling a fixture to its court, deciding what happens when nobody comes, the day's settings: the organiser's; the desk checks in and enters results.
   { path: /^\/api\/admin\/tournaments\/\d+\/day$/, methods: ["POST"] },
   { path: /^\/api\/admin\/(memberships|passes|promos|vouchers|counter-sales)\/\d+\/void$/, methods: ["POST"] },
+  // What cancelling a membership would give back (its unused months; lib/membership-refunds.ts) is read by the manager who cancels it.
+  { path: /^\/api\/admin\/memberships\/\d+\/void$/, methods: ["GET"] },
   { path: /^\/api\/admin\/memberships\/\d+\/extend$/, methods: ["POST"] },
   // Extending a pass's end, with a reason, and the days an ended pass is extended by when entries are given back to it (lib/pass-validity.ts).
   { path: /^\/api\/admin\/passes\/\d+\/extend$/, methods: ["POST"] },

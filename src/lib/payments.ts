@@ -2466,22 +2466,26 @@ export function membershipPageMinutes(gateway: Pick<PaymentGateway, "pageExpiry"
 }
 
 /**
- * Staff cancelling a membership bought online and giving the money back:
- * what its payment took is owed back (`refund_due`), listed under *Refunds
- * owed* and refunded the usual way (through Stripe in one click, or in
- * Billplz's dashboard and marked done), once. Nothing is prorated: the whole
- * amount, or nothing (the default, as before). Call it in the transaction
- * that voids it. The amount owed back, or null when no online payment made it.
+ * Staff cancelling a membership bought online and giving money back
+ * (lib/membership-refunds.ts): what goes back is owed back on the payment
+ * that bought it (`refund_due`), listed under *Refunds owed* and refunded the
+ * usual way (through the gateway's refund API in one click where it has one,
+ * which takes the amount, so a part goes back as a part; else in its
+ * dashboard and marked done), once. All of it: the whole payment, as before.
+ * Its unused months (`amount`): that much more, never past what it took.
+ * Call it in the transaction that voids it. The amount owed back, or null
+ * when no online payment made it.
  */
-export async function oweBackMembership(membershipId: number): Promise<number | null> {
+export async function oweBackMembership(membershipId: number, amount?: number): Promise<number | null> {
+  if (amount !== undefined && !(amount > 0)) return null;
   const row = (await getDb()
     .prepare(
-      `UPDATE online_payments SET refund_due = amount
+      `UPDATE online_payments SET refund_due = ${amount === undefined ? "amount" : "LEAST(amount, refund_due + ?)"}
         WHERE id = (SELECT id FROM online_payments WHERE membership_id = ? AND purpose = 'membership' AND status = 'paid' ORDER BY id LIMIT 1)
           AND refund_due < amount
-        RETURNING (amount - refunded)::float AS owed`
+        RETURNING (${amount === undefined ? "amount" : "refund_due"} - refunded)::float AS owed`
     )
-    .get(membershipId)) as { owed: number } | undefined;
+    .get(...(amount === undefined ? [membershipId] : [roundMoney(amount), membershipId]))) as { owed: number } | undefined;
   return row ? Number(row.owed) : null;
 }
 

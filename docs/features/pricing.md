@@ -536,6 +536,8 @@ with a 20% code pays RM16.
 Cancelling a membership stops future discounts; bookings already made keep the
 price they were given. Those at a members-only venue it no longer covers are
 flagged for staff, never cancelled ([when a membership stops](#when-a-membership-stops)).
+What goes back is the manager's choice: nothing, its unused whole months, or
+all of it ([cancelling a membership](#cancelling-a-membership)).
 
 **A membership is its holder's**, and of the people it names
 ([ADR 0025](../architecture/decisions/0025-benefits-and-privileges-by-scope.md)):
@@ -666,6 +668,61 @@ then, and only then), admit them at the desk, or keep it, and say which
 (`POST`, a note required; in the activity log). A flag says why: cancelled,
 voided on a chargeback, taken off a family membership, or *membership
 suspended*.
+
+#### Cancelling a membership
+
+A manager cancels a membership (*Credit & passes → Memberships → Cancel*;
+front desk cannot: `POST /api/admin/memberships/:id/void`, manager only, as is
+the amount shown first, `GET`) and chooses what goes back (the team's
+decision of 23 November 2026, the owner having left it to them;
+`src/lib/membership-refunds.ts`, migration 0377):
+
+- **Nothing**, the default and what cancelling always did: voiding is not a
+  refund, the sale stays sold, with no credit note.
+- **The unused whole months**: the price times the whole months not yet
+  begun on the day of cancelling, over the months it was sold for, rounded
+  down to the sen. A month begins on the same date as the first day (on the
+  month's last day where it is shorter, as the term is worked out when it is
+  sold); one already begun is kept. The months are those of the term as sold
+  (`memberships.sold_until`), so neither a suspension's extension nor days
+  given back add months. A term sold for less than a whole month has none to
+  give back; days past its last whole month belong to that month.
+- **All of it**, as a full refund always was.
+
+Neither is ever more than was paid less what was already given back on it
+(its receipt's credit notes). The screen shows the amount and how it is worked
+out before the manager confirms (*4 of 6 months unused: RM200 of RM300*), and
+says how it goes back. The money goes back as a full refund does: a credit note
+for that much (*Part of R-…, 4 of 6 months unused*, at the tax it was sold at;
+the whole receipt for all of it); sold at the counter, written as owed back at
+the counter until a named member of staff says it was handed over, then in the
+day's payouts and the [cash-up](payments-and-credit.md#cash-up)
+([owed back](payments-and-credit.md#owed-back-after-the-venue-cancels), ADR 0068);
+bought online, owed back on its payment, listed under *Refunds owed* and
+refunded from there (Stripe's refund API takes the amount, so a part goes back
+as a part; Billplz's is made in its dashboard and marked refunded). The credit
+note is in the sales journal, the reports and the accounting export like any
+other.
+
+What the membership already gave is **not taken back**: member prices on
+bookings already made, classes it included, a members' booking window used.
+Bookings it no longer covers are flagged as [when a membership stops](#when-a-membership-stops).
+The holder's account (the one that holds or bought it, not a child it covers,
+nor an account that said it is under 18) is told by email in its language that
+it was cancelled and what goes back: the amount and the months, and whether it
+is refunded to the way they paid online or collected at the counter, or that
+nothing does. One sold at the counter with no account is told by the venue.
+The activity log says what was given back (`membership.voided`).
+
+Tests: `tests/membership-cancel-refund.test.ts` (the three choices, months
+begun kept, rounding, a suspension's extension and days given back, the cap at
+what was paid less refunded, a free one, the credit note, the counter's owed
+back and the cash-up, the journal and report, the online part refunded through
+a Stripe stand-in, the email, the route as manager only, the term as sold for
+memberships sold before migration 0377) and
+`tests/components/membership-cancel.test.tsx` (the choice and the preview
+line, in English and Malay). The gateway's partial refund is not checked
+against the real Stripe ([payments integration row](../product/feature-status.md#integrations)).
 
 #### Suspending a membership
 
@@ -1009,15 +1066,10 @@ under *Plans and tiers*; `membership_plans.offered_for`, migration 0167;
   keep their price, and their places on members' sessions it no longer covers
   are flagged for staff ([when a membership stops](#when-a-membership-stops)).
 - **Cancelling** is as for any membership: the customer can stop it renewing;
-  a manager cancels it (*Void*), which also stops its renewal. Voiding is not
-  a refund: the sale stays sold, with no credit note. For one bought online
-  the manager is asked whether the money goes back too: if so, its receipt is
-  credited and what its payment took is owed back in the same change, in full
-  (nothing is prorated), and refunded from *Refunds owed*
-  ([refunds](payments-and-credit.md#paying-online)); if not, nothing is owed
-  back and nothing credited (`tests/void-credit-notes.test.ts`). A membership sold at the counter and voided with a refund
-  writes its credit note as before, which is the tax document and not cash paid, and the amount is also written as owed back at the
-  counter until a named member of staff says it was handed over ([owed back](payments-and-credit.md#owed-back-after-the-venue-cancels), ADR 0068).
+  a manager cancels it (*Cancel*), which also stops its renewal, and chooses
+  what goes back: nothing, its unused whole months, or all of it, owed back on
+  its payment and refunded from *Refunds owed* ([cancelling a membership](#cancelling-a-membership);
+  `tests/void-credit-notes.test.ts`, `tests/membership-cancel-refund.test.ts`).
 
 #### Changing whom a family membership covers
 
