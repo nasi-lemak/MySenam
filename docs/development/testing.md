@@ -972,6 +972,38 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 22 November 2026, commit `6a5507a` (WhatsApp shares, quality-of-life rounds, make-ups; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`6a5507abe0f3d1d11daa0f1f6187c14e90810fde`, tree clean, source digest `4c681c20596d444195515b15e100895f9372b77bca833f7fb51fcc12521d4807` (the same before
+and after the run). Started 22:30 UTC on 21 November (06:30 Malaysian time on 22 November), 6054 seconds; the disk was 70% used at the start. Report:
+`artifacts/verify/6a5507abe0f3-1795300253607.json` (not committed). It verifies everything since `93d66bf`: sharing on WhatsApp (a roll call, game
+links, public games, classes, tournaments, a captain's fixture, public groups, bookings in the customer's language); seven fixes for customers and the
+counter; My Booking remembering a guest's bookings; managers' pricing (several courts at once, a week's prices, off-peak promo codes) and reports
+(this week and last, how full each hour was); competitions (the sport's score hints, links to the match, *Your matches*, a partner's own account);
+a regular group's organiser; the front desk (check in and paid in one step, a walk-in in one screen, regulars found by number, more time on a
+booking); *can't come* for a class place, a family's sessions, each child's ratings and attendance; make-ups for an absence told in advance
+([programmes](../features/programmes.md#make-ups)); and the fixes B77, B78, B79 and B80
+([known limitations](../roadmap/known-limitations.md)). Migrations `0354_promo_windows.sql` to `0359_class_makeups_checked_at_commit.sql`
+(tables and columns added, two constraints made deferred, nothing rewritten). Three earlier runs on this round failed and were fixed before this one:
+the first, before `fded04e` fixed what it found (4 unit tests, 10 acceptance scenarios), on `ed34b59` (3 unit tests: B79, make-ups' references to bookings checked as
+written, a test priced on a weekend) and on `c3246f1` (Venue 1: B80). **This is not CI** (no GitHub Actions job was started) **and not production
+readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 194 of 194 passed |
+| Suite on PGlite | 7562 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7577 |
+| Suite on PostgreSQL 19 | 7578 passed, 0 failed, **0 skipped**, of 7578; the server committed 2717 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 12 of 12 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: WhatsApp shares open WhatsApp's own share link and send nothing through a provider; make-ups' enrolment email went to the outbox only |
+
 #### 21 November 2026, commit `93d66bf` (roll call for a group's games; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
