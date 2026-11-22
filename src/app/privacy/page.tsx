@@ -61,6 +61,8 @@ function heldRows(t: T, policy: RetentionPolicy) {
     },
     // People an adult manages from their account, participants apart from accounts (lib/participants.ts).
     { what: t("guard.privacyWhat"), why: t("guard.privacyWhy"), how: t("ptc.privacyHow", { n: RETENTION.archivedManagedDays }) },
+    // A problem reported to the platform's operator (lib/support.ts): kept two years after the case is closed.
+    { what: t("sup.privacyWhat"), why: t("sup.privacyWhy"), how: t("sup.privacyHow", { n: Math.round(RETENTION.supportCaseDays / 365) }) },
   ];
 }
 

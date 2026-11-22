@@ -97,6 +97,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Link>
               )}
               <Link
+                href="/support"
+                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+              >
+                {t("sup.footer")}
+              </Link>
+              <Link
                 href="/admin"
                 className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >

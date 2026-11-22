@@ -7,6 +7,7 @@ import { internationalNumber } from "./phone";
 import { sendRawEmail, sesConfigFromEnv } from "./ses";
 import type { SesConfig } from "./ses";
 import { PermanentSendError } from "./send-errors";
+import { supportEmail } from "./support-shared";
 
 /**
  * The real ways a message leaves the machine: WhatsApp and email.
@@ -229,6 +230,8 @@ export function unsubscribeHeaders(link: unknown): { headers?: Record<string, st
   return { headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
 }
 
+const SUPPORT_KINDS: readonly string[] = ["support_received", "support_reply"];
+
 /** The message as nodemailer is given it, the same whichever way it leaves. */
 function mailFor(from: string, message: OutboxMessage) {
   return {
@@ -241,6 +244,8 @@ function mailFor(from: string, message: OutboxMessage) {
     ...(message.calendar ? { icalEvent: { filename: "booking.ics", method: "PUBLISH", content: message.calendar } } : {}),
     // A venue's news: the mail app's own unsubscribe button, one click (RFC 8058).
     ...(message.kind === "campaign" ? unsubscribeHeaders(message.params?.link) : {}),
+    // A support case's mail: answered to the support mailbox (MYSENAM_SUPPORT_EMAIL) where one is set (lib/support.ts).
+    ...(SUPPORT_KINDS.includes(message.kind) && supportEmail() ? { replyTo: supportEmail()! } : {}),
   };
 }
 

@@ -64,6 +64,10 @@ export const POLICIES = {
   booking: { limit: 20, windowMs: 60 * MINUTE },
   /** Private hire enquiries from venue pages: a person sends one or two. */
   enquiry: { limit: 5, windowMs: 60 * MINUTE },
+  /** Reporting a problem to the platform's operator (lib/support.ts), per address: a person sends one or two. */
+  supportCase: { limit: 5, windowMs: 60 * MINUTE },
+  /** The same, per email address given, from anywhere: each case emails that address, so it is no way to flood somebody's inbox. */
+  supportCaseEmail: { limit: 3, windowMs: 60 * MINUTE },
   /**
    * A door code plus a booking code is the door, so this is tighter than an
    * ordinary lookup: enough for a customer who reopens the page a few times,

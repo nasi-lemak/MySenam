@@ -40,6 +40,7 @@ import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import Dialog from "@/components/Dialog";
 import VenueContact from "@/components/VenueContact";
+import BookingHelp from "@/components/BookingHelp";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import LeaveLink from "@/components/WaitlistLeaveLink";
 import MembershipEligibility, { type MemberLine } from "@/components/MembershipEligibility";
@@ -900,7 +901,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       )}
 
       {confirmation && (
-        <ConfirmationModal t={t} confirmation={confirmation} onClose={() => setConfirmation(null)} />
+        <ConfirmationModal t={t} confirmation={confirmation} contact={contact} onClose={() => setConfirmation(null)} />
       )}
     </div>
   );
@@ -2105,10 +2106,13 @@ function TimePicker({
 function ConfirmationModal({
   t,
   confirmation,
+  contact = null,
   onClose,
 }: {
   t: T;
   confirmation: Confirmation;
+  /** The venue's number and WhatsApp, for *Need help with this booking?* (components/BookingHelp.tsx). */
+  contact?: VenueContactInfo | null;
   onClose: () => void;
 }) {
   const { booking, bookings, skipped, seriesCode, court, venue } = confirmation;
@@ -2374,6 +2378,10 @@ function ConfirmationModal({
           >
             {t("bf1.done.view")}
           </a>
+        )}
+        {/* Need help? The venue first, with its cancellation terms; then reporting a problem to the platform (lib/support.ts). Not at the counter. */}
+        {!confirmation.counter && (
+          <BookingHelp t={t} venue={venue.name} contact={contact} code={booking.code} venueId={court.venueId} sport={court.sport} />
         )}
         <button
           onClick={onClose}

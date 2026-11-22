@@ -414,6 +414,8 @@ twice:
 | An application approved, refused, or asked for more | `applicant` | the platform | after seven days of failing (`MYSENAM_MESSAGE_MAX_AGE_DAYS`), or at once for an address that is not one |
 | Alerts to the platform's owners (system alerts such as a failed backup, courts or classes piling up, an application, a reported review, a dispute on the platform's account) | `staff_alert` | the platform | after seven days |
 | Alerts to a venue's staff (a suspension or payment hold, a review hidden, a league or dispute matter, WhatsApp credit low) | `staff_alert` | that venue | after seven days |
+| A support case arrived: *We got your message* with its number, never the message ([support cases](../operations/pilot-daily-operations.md#support-cases)) | `support_received` | the platform | after seven days; held to the daily limit per recipient |
+| The platform owner's reply on a support case, in the case's language; its `Reply-To` is `MYSENAM_SUPPORT_EMAIL` where set | `support_reply` | the platform | after seven days; not held to the daily limit (the operator's own deliberate message) |
 
 - **A link that has run out is not sent.** A reset email still queued when
   its link stops working is given up ("Not sent: it ran out before it could

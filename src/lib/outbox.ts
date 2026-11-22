@@ -146,7 +146,17 @@ export type MessageKind =
    * hold was let go, was less than the page asked for, or could not be matched to it): their money is owed back and the booking is not
    * confirmed by it (lib/notify.ts `notifyPaymentNotApplied`, ADR 0065). Urgent news: not held to the daily limit.
    */
-  | "payment_not_applied";
+  | "payment_not_applied"
+  /**
+   * By email only, to somebody who reported a problem to the platform's operator (a customer's form, or a venue's staff): that
+   * the case arrived, with its number, never the words they wrote (lib/support.ts). Held to the day's limit per recipient.
+   */
+  | "support_received"
+  /**
+   * By email only, the operator's answer on a support case, written by a platform owner on the case (lib/support.ts). The
+   * operator's own deliberate message, so not held to the day's limit per recipient, as a staff alert is not.
+   */
+  | "support_reply";
 
 /**
  * Messages to the venue's own staff, which they asked for: not held to the
@@ -156,7 +166,7 @@ export type MessageKind =
  * wrote a backlog off for good) and a player's no-show notices (the venue's
  * decision about a person), ADR 0072.
  */
-const UNCAPPED_KINDS: MessageKind[] = ["venue_new_booking", "venue_booking_change", "hire_enquiry", "staff_alert", "tournament_day", "team_decision", "safeguarding_notice", "booking_safety_notice", "no_show_notice", "coach_lesson"];
+const UNCAPPED_KINDS: MessageKind[] = ["venue_new_booking", "venue_booking_change", "hire_enquiry", "staff_alert", "tournament_day", "team_decision", "safeguarding_notice", "booking_safety_notice", "no_show_notice", "coach_lesson", "support_reply"];
 
 /**
  * The urgent news a customer must not miss, in one place: what the venue does to their booking (cancelled, moved, changed), the

@@ -177,6 +177,8 @@ A booking is also the venue's accounting record, so "forget me" cannot mean
   behind counts for anybody; their places on bookings, sign-offs, inductions
   and waivers signed on their behalf stay as the venue's records, linked to
   nobody;
+- clears what it reported to the platform's operator ([support cases](#support-cases)): each case it made signed in or
+  from its address keeps only that it existed, its topic, venue and dates;
 - also removes, by the account's numbers, staff notes and their history, places on company
   accounts' booker lists, concession proofs, private hire enquiries and
   marketing consent; and keeps signed waivers, as the venue's record of
@@ -241,6 +243,27 @@ nobody named. Decided by the team, 22 November 2026: the friend gives the
 name to pay the booker's own booking, at the booker's invitation, and the
 booker needs it to know whom to settle up with.
 
+### Support cases
+
+A customer's *Report a problem* and a venue's staff member's *Contact MySenam* each make a support case
+(`support_cases`, `support_case_entries`, migration 0376; [support cases](../operations/pilot-daily-operations.md#support-cases)):
+what it is about, an optional booking code (and the booking that has it), the message, the email to reply to, the
+language, the account when signed in, or the venue and the staff member's name. The operator's replies and internal
+notes are kept on it. **Only the platform owner reads cases**; nobody else, a venue's staff included, is shown one. The
+emails it sends (*We got your message*, each reply) are ordinary outbox messages, kept and erased as messages are; *We got
+your message* never repeats what was written, so the form cannot carry somebody's words to a stranger's inbox.
+
+- **Kept two years after closing**, then deleted with its replies and notes (`supportCaseDays`, decided by the team on
+  23 November 2026). A case still open or waiting is never deleted; reopening one starts the period again.
+- **Erasure** of an account clears every case it made signed in or from its address (not a venue staff member's case
+  sent with the same address): the message becomes `(removed)`, the address, the booking code and the link to the booking
+  go, every reply and note is deleted, and the case is closed. That a case existed, its topic, its venue and its dates
+  stay until it is deleted. Re-applied after a restore, as the rest of an erasure is.
+- **Export**: an account's data export carries the same cases (`supportCases`), with what it wrote, the replies and the
+  internal notes, as notes venues keep on a customer are carried.
+- A staff member's case is the venue's dealing with the platform: it keeps the name the staff member had then, and is
+  deleted on the same period after closing.
+
 ## Retention
 
 | What | Kept | Then |
@@ -281,6 +304,7 @@ booker needs it to know whom to settle up with.
 | The bare facts of a deleted application, and who opened its documents | 730 days | deleted |
 | Venue applications never confirmed by email | 7 days | deleted |
 | Private hire enquiries | 365 days | deleted |
+| Support cases to the platform's operator, with replies and internal notes ([above](#support-cases)) | 730 days after closing | deleted |
 | A customer a venue brought across from its old records: name, number, email ([above](#customers-brought-across)) | 730 days after it was brought across | deleted; what it became (bookings, memberships, passes, credit) kept as each is |
 | Draft venues never live, nobody signed in | 90 days | deleted with everything they set up, found from the database's foreign keys (`src/lib/drafts.ts`), unless they hold a customer's pass, membership, credit or payment, **or a record of money taken at the counter in a test booking** (a receipt or credit note, a refund owed or paid back, a counter sale, a booking marked paid, a hire deposit: a receipt is never deleted, [ADR 0064](decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md)); one that cannot be deleted is left, and the owners are told |
 | Expired sessions | — | deleted |

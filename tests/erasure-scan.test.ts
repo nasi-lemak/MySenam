@@ -231,6 +231,7 @@ const HOLDS_PEOPLE: Record<string, string> = {
   sign_offs: "a venue's record against a number; revoked ones go after revokedInductionDays",
   staff_invitations: "a member of staff's invitation, not a customer's",
   strike_forgiveness: "keyed by a phone key only, no name; goes with the venue",
+  support_cases: "a customer's cases cleared on erasure (lib/support.ts forgetSupportCasesOfUser); deleted supportCaseDays after closing",
   team_invitations: "an invitation to a team, expires (lib/teams.ts)",
   tournament_entries: "off every draw by name on erasure",
   urgent_notices: "anonymised on erasure (lib/erasure-traces.ts)",

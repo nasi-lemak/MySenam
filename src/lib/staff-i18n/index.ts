@@ -27,6 +27,7 @@ import guideHelp from "./guide-help";
 import playerMessages from "./player-messages";
 import money from "./money";
 import people from "./people";
+import support from "./support";
 import { REFUSALS as REFUSALS_1 } from "./refusals-1";
 import { REFUSALS as REFUSALS_2 } from "./refusals-2";
 import { sayWith, type StaffText } from "../staff-text";
@@ -44,7 +45,7 @@ import { sayWith, type StaffText } from "../staff-text";
  */
 export { STAFF_LOCALES, staffLocale, staffLocales, type StaffLocale };
 
-export const STAFF_AREAS = { common, approvals, server, bookings, competitions, teams, ratings, ladders, accounting, rosters, courts, credit, platform, reports, settings, shell, venues, alerts, guide, guideSetup, guidePlaybook, guideHelp, playerMessages, money, people };
+export const STAFF_AREAS = { common, approvals, server, bookings, competitions, teams, ratings, ladders, accounting, rosters, courts, credit, platform, reports, settings, shell, venues, alerts, guide, guideSetup, guidePlaybook, guideHelp, playerMessages, money, people, support };
 
 const EN = {
   ...common.en,
@@ -72,6 +73,7 @@ const EN = {
   ...playerMessages.en,
   ...money.en,
   ...people.en,
+  ...support.en,
 };
 
 export type StaffPhrase = keyof typeof EN;
@@ -102,6 +104,7 @@ const merged = (l: "ms" | "zh"): Record<StaffPhrase, string> => ({
   ...playerMessages[l],
   ...money[l],
   ...people[l],
+  ...support[l],
 });
 
 export const STAFF_DICTIONARIES: Record<StaffLocale, Record<StaffPhrase, string>> = { en: EN, ms: merged("ms"), zh: merged("zh") };
