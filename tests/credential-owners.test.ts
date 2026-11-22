@@ -200,23 +200,29 @@ describe("handing a credential over, and rotating it", () => {
     expect(await reassignApiKey(id, v1, "venue", owner)).toMatchObject({ ok: false, status: 404 });
   });
 
-  it("never revives a key whose owner has lost the authority: it is rotated, and the old one stays dead", async () => {
+  it("never revives a key whose owner has lost the authority: it is rotated, and the old one stays dead, with no overlap", async () => {
     const mgr = await staff({ name: "Lena Lost", venueId: v2, role: "manager" });
     const key = await keyOf(v2, mgr, "write", "person");
     const id = (await listApiKeys(v2)).find((k) => k.prefix === key.slice(0, 10))!.id;
     await getDb().prepare("UPDATE admins SET role = 'desk' WHERE id = ?").run(mgr.id);
     expect(await reassignApiKey(id, v2, "venue", owner)).toMatchObject({ ok: false, status: 409 });
     expect(await use(key)).toBe(401);
-    // Rotating a working key: the new one works, the old one is dead at once, nothing else changed.
+    // Rotating the lost owner's key gives it a new secret and owner; the old secret gets no overlap, even asked for one: it was theirs.
+    const revived = await rotateApiKey(id, v2, owner);
+    if (!revived.ok) throw new Error(revived.error);
+    expect(revived.oldUntil).toBeNull();
+    expect(await use(key)).toBe(401);
+    expect(await use(revived.key, "write")).toBe(200);
+    expect(revived.record).toMatchObject({ id, ownerName: owner.name, oldKeyUntil: null });
+    // Rotating a working key and stopping the old one at once (a leaked key): the new one works, the old one is dead, nothing else changed.
     const working = await staff({ name: "Wanda Working", venueId: v2, role: "manager" });
     const wk = await keyOf(v2, working, "read", "person");
     const wid = (await listApiKeys(v2)).find((k) => k.prefix === wk.slice(0, 10))!.id;
-    const rotated = await rotateApiKey(wid, v2, owner);
+    const rotated = await rotateApiKey(wid, v2, owner, { stopOldNow: true });
     if (!rotated.ok) throw new Error(rotated.error);
     expect(await use(wk)).toBe(401);
     expect(await use(rotated.key)).toBe(200);
-    expect(rotated.record).toMatchObject({ scope: "read", ownership: "person", ownerName: owner.name });
-    expect(await rotateApiKey(wid, v2, owner)).toMatchObject({ ok: false, status: 404 });
+    expect(rotated.record).toMatchObject({ id: wid, scope: "read", ownership: "person", ownerName: owner.name, oldKeyUntil: null });
     // A key already revoked cannot be handed on or rotated.
     const gone = await keyOf(v2, null, "read");
     const gid = (await listApiKeys(v2)).find((k) => k.prefix === gone.slice(0, 10))!.id;

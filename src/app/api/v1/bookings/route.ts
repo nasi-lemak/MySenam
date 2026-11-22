@@ -1,21 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiCaller } from "@/lib/api-keys";
 import { bookThroughKey } from "@/lib/key-bookings";
-import { bookingsBetween, MAX_RANGE_DAYS, spanDays } from "@/lib/public-api";
+import { bookingsPage, MAX_PAGE, MAX_RANGE_DAYS, readCursor, spanDays } from "@/lib/public-api";
+import { getCourt } from "@/lib/store";
 import { isValidDateString } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
-/** `?from=&to=` (at most 31 days) → the venue's bookings, cancelled ones included. */
+/**
+ * `?from=&to=` (at most 31 days) → the venue's bookings, cancelled ones included, a page at a time: `limit` (1 to 1000, 1000 when not
+ * given, as before paging), `after` (the `next` of the page before), and only one court's (`courtId`) or one status's (`status`:
+ * `confirmed` or `cancelled`). `next` is null on the last page (lib/public-api.ts `bookingsPage`).
+ */
 export async function GET(req: NextRequest) {
   const caller = await apiCaller(req);
   if (caller instanceof NextResponse) return caller;
-  const from = req.nextUrl.searchParams.get("from") ?? "";
-  const to = req.nextUrl.searchParams.get("to") ?? from;
+  const q = req.nextUrl.searchParams;
+  const from = q.get("from") ?? "";
+  const to = q.get("to") ?? from;
   if (!isValidDateString(from) || !isValidDateString(to) || to < from)
     return NextResponse.json({ error: "from and to (YYYY-MM-DD) are required, to not before from." }, { status: 400 });
   if (spanDays(from, to) > MAX_RANGE_DAYS) return NextResponse.json({ error: `At most ${MAX_RANGE_DAYS} days at a time.` }, { status: 400 });
-  return NextResponse.json({ bookings: await bookingsBetween(caller.venueId, from, to) });
+  const limitRaw = q.get("limit");
+  const limit = limitRaw === null ? MAX_PAGE : Number(limitRaw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE) return NextResponse.json({ error: `limit is a whole number from 1 to ${MAX_PAGE}.` }, { status: 400 });
+  const after = q.get("after");
+  if (after !== null && !readCursor(after)) return NextResponse.json({ error: "after must be the next value of an earlier page." }, { status: 400 });
+  const status = q.get("status");
+  if (status !== null && status !== "confirmed" && status !== "cancelled")
+    return NextResponse.json({ error: "status is confirmed or cancelled." }, { status: 400 });
+  const courtRaw = q.get("courtId");
+  const courtId = courtRaw === null ? null : Number(courtRaw);
+  if (courtId !== null) {
+    const court = Number.isInteger(courtId) && courtId > 0 ? await getCourt(courtId) : null;
+    if (!court || court.venueId !== caller.venueId) return NextResponse.json({ error: "That court is not at this key's venue." }, { status: 404 });
+  }
+  return NextResponse.json(await bookingsPage(caller.venueId, { from, to, limit, after, courtId, status }));
 }
 
 /**

@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { aiPersonalData, setAiPersonalData } from "@/lib/ai-personal-data";
-import { createApiKey, listApiKeys, reassignApiKey, revokeApiKey, rotateApiKey } from "@/lib/api-keys";
+import { createApiKey, listApiKeys, reassignApiKey, revokeApiKey, rotateApiKey, stopOldApiKey } from "@/lib/api-keys";
 import { googleReserveOn, setGoogleReserve } from "@/lib/google-feeds";
 import { RETENTION } from "@/lib/privacy";
-import { MAX_ATTEMPTS, REDELIVER_AT_MOST, addEndpoint, listEndpoints, pingEndpoint, reassignEndpoint, redeliverFailed, removeEndpoint, resumeEndpoint, rotateEndpointSecret } from "@/lib/webhooks";
+import { MAX_ATTEMPTS, REDELIVER_AT_MOST, addEndpoint, listEndpoints, pingEndpoint, reassignEndpoint, redeliverFailed, removeEndpoint, resumeEndpoint, rotateEndpointSecret, stopOldSecret } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,10 @@ export async function GET(req: NextRequest) {
  * (docs/integrations/external-api.md#public-api-and-webhooks); `handOver` with
  * `kind` (`key` or `webhook`), `id` and `to` (`venue`, or a manager's account
  * id); `rotate` with `kind` and `id` (a new key, or a new signing secret, in
- * the answer this once, the old one dead at once: ADR 0064); `google`
+ * the answer this once: the old one keeps working, or still signs, for 24
+ * hours, unless `now: true` stops it at once; ADR 0064); `stopOld` with `kind`
+ * and `id` ("Stop the old one now": the key or secret a rotation replaced
+ * stops before its 24 hours are up); `google`
  * with `on`; `aiPersonalData` with `on` (true or false): whether AI assistants
  * using the venue's keys through the MCP server see customers' names, phone
  * numbers and emails, recorded with who and when (managers only, as all of
@@ -107,16 +110,24 @@ export async function POST(req: NextRequest) {
     }
     case "rotate": {
       if ((body.kind !== "key" && body.kind !== "webhook") || !Number.isInteger(id)) return NextResponse.json({ error: "Say kind (key or webhook) and id." }, { status: 400 });
+      const stopOldNow = body.now === true;
       if (body.kind === "key") {
-        const done = await rotateApiKey(id, venueId, admin);
+        const done = await rotateApiKey(id, venueId, admin, { stopOldNow });
         if (!done.ok) return NextResponse.json({ error: done.error }, { status: done.status });
         await log(done.detail);
         return NextResponse.json({ key: done.key, record: done.record, keys: await listApiKeys(venueId) });
       }
-      const done = await rotateEndpointSecret(id, venueId, admin);
+      const done = await rotateEndpointSecret(id, venueId, admin, { stopOldNow });
       if (!done.ok) return NextResponse.json({ error: done.error }, { status: done.status });
       await log(done.detail);
       return NextResponse.json({ secret: done.secret, endpoints: await listEndpoints(venueId) });
+    }
+    case "stopOld": {
+      if ((body.kind !== "key" && body.kind !== "webhook") || !Number.isInteger(id)) return NextResponse.json({ error: "Say kind (key or webhook) and id." }, { status: 400 });
+      const done = body.kind === "key" ? await stopOldApiKey(id, venueId, admin) : await stopOldSecret(id, venueId, admin);
+      if (!done) return NextResponse.json({ error: "Nothing to stop: there is no old key or secret still working." }, { status: 404 });
+      await log(done.detail);
+      return NextResponse.json({ keys: await listApiKeys(venueId), endpoints: await listEndpoints(venueId) });
     }
     case "google":
       await setGoogleReserve(venueId, body.on === true);

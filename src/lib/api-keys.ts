@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import type { Admin } from "./admin-auth";
 import { OWNER_CURRENT, mayHoldCredentialAt, type Ownership } from "./credential-owners";
 import { rateLimit } from "./rate-limit";
@@ -46,6 +46,9 @@ export interface ApiKey {
   revokedReason: string | null;
   /** A person's key whose owner no longer has the authority for it: it does not work, whether or not it was marked. */
   ownerLost: boolean;
+  /** Rotated: the key it replaced, by its first characters, still works until `oldKeyUntil` (UTC); both null otherwise. */
+  oldPrefix: string | null;
+  oldKeyUntil: string | null;
 }
 
 const hash = (key: string) => crypto.createHash("sha256").update(key, "utf8").digest("hex");
@@ -65,6 +68,8 @@ interface Row {
   made_by?: string | null;
   revoked_reason?: string | null;
   owner_lost?: boolean;
+  old_prefix?: string | null;
+  old_until_live?: string | null;
 }
 
 const toKey = (r: Row): ApiKey => ({
@@ -81,10 +86,13 @@ const toKey = (r: Row): ApiKey => ({
   madeBy: r.made_by ?? null,
   revokedReason: r.revoked_reason ?? null,
   ownerLost: r.owner_lost === true,
+  oldPrefix: r.old_until_live ? (r.old_prefix ?? null) : null,
+  oldKeyUntil: r.old_until_live ?? null,
 });
 
 /** The columns a key is listed with: who owns it, who made it, and whether its owner still has the authority. */
-const LISTED = `k.*, o.name AS owner_name, m.name AS made_by, (k.ownership = 'person' AND NOT ${OWNER_CURRENT("k")}) AS owner_lost`;
+const LISTED = `k.*, o.name AS owner_name, m.name AS made_by, (k.ownership = 'person' AND NOT ${OWNER_CURRENT("k")}) AS owner_lost,
+  CASE WHEN k.old_key_hash IS NOT NULL AND k.old_key_until > datetime('now') THEN k.old_key_until END AS old_until_live`;
 const LISTED_FROM = "venue_api_keys k LEFT JOIN admins o ON o.id = k.owner_admin_id LEFT JOIN admins m ON m.id = k.admin_id";
 
 export async function listApiKeys(venueId: number): Promise<ApiKey[]> {
@@ -150,36 +158,63 @@ export async function reassignApiKey(id: number, venueId: number, to: "venue" | 
   return { ok: true, detail: `API key ${key.name} handed from ${was} to ${who ?? "the venue"} by ${by.name}` };
 }
 
-class NotRotated extends Error {}
+/** How long the key or signing secret a rotation replaced keeps working, so a device holding it can be changed over (decision of 22 November 2026). */
+export const ROTATION_OVERLAP_HOURS = 24;
 
 /**
- * Replace a key with a new one of the same name and reach and end the old at once, in one step: the remedy for a key that may have been
- * seen by somebody who should no longer have it. The new key is the venue's if the old one was, else belongs to whoever rotates it.
+ * Give a key a new secret, keeping its name, reach, id and history: the remedy for a key that may have been seen by somebody who should
+ * no longer have it, and the routine change of a device's key. The new key is shown this once.
+ *
+ * The old key keeps working for ROTATION_OVERLAP_HOURS (only its hash is kept, as for any key), so a door or lights controller holding
+ * it does not stop before it is changed over; after that it stops by itself. `stopOldNow` ends it at once instead (a leaked key), as does
+ * `stopOldApiKey` later. A key whose owner no longer has the authority for it never gets an overlap: its secret was theirs, so the old
+ * one stops at once whatever is asked. Only one old key is kept: rotating again within the overlap ends the first one.
+ *
+ * The key is the venue's if it was, else belongs to whoever rotates it.
  */
 export async function rotateApiKey(
   id: number,
   venueId: number,
-  by: Admin
-): Promise<{ ok: true; key: string; record: ApiKey; detail: string } | { ok: false; error: string; status: number }> {
+  by: Admin,
+  opts: { stopOldNow?: boolean } = {}
+): Promise<{ ok: true; key: string; record: ApiKey; detail: string; oldUntil: string | null } | { ok: false; error: string; status: number }> {
   const db = getDb();
-  const old = (await db.prepare("SELECT name, scope, ownership FROM venue_api_keys WHERE id = ? AND venue_id = ? AND revoked_at IS NULL").get(id, venueId)) as
-    | { name: string; scope: ApiScope; ownership: Ownership }
-    | undefined;
+  const old = (await db.prepare(`SELECT ${LISTED} FROM ${LISTED_FROM} WHERE k.id = ? AND k.venue_id = ? AND k.revoked_at IS NULL`).get(id, venueId)) as Row | undefined;
   if (!old) return { ok: false, error: "Key not found.", status: 404 };
-  try {
-    return await withTransaction(async () => {
-      const ended = await getDb()
-        .prepare("UPDATE venue_api_keys SET revoked_at = datetime('now'), revoked_reason = ? WHERE id = ? AND venue_id = ? AND revoked_at IS NULL")
-        .run("rotated", id, venueId);
-      if (ended.changes !== 1) throw new NotRotated("Key not found.");
-      const made = await createApiKey(venueId, { name: old.name, scope: old.scope, ownership: old.ownership }, by.id);
-      if (!made.ok) throw new NotRotated(made.error);
-      return { ok: true as const, key: made.key, record: made.record, detail: `API key ${old.name} rotated by ${by.name}: the old key stopped and a new one was made` };
-    });
-  } catch (err) {
-    if (err instanceof NotRotated) return { ok: false, error: err.message, status: 404 };
-    throw err;
-  }
+  const key = `ms_${old.scope === "write" ? "w" : old.scope === "availability" ? "a" : "r"}_${crypto.randomBytes(24).toString("base64url")}`;
+  const overlap = !opts.stopOldNow && !old.owner_lost;
+  const row = (await db
+    .prepare(
+      `UPDATE venue_api_keys k SET key_hash = ?, prefix = ?, owner_admin_id = ?, revoked_reason = NULL,
+              old_key_hash = CASE WHEN ? THEN k.key_hash END, old_prefix = CASE WHEN ? THEN k.prefix END,
+              old_key_until = CASE WHEN ? THEN datetime('now', '+${ROTATION_OVERLAP_HOURS} hours') END
+        WHERE k.id = ? AND k.venue_id = ? AND k.revoked_at IS NULL RETURNING k.old_key_until`
+    )
+    .get(hash(key), key.slice(0, 10), old.ownership === "person" ? by.id : null, overlap, overlap, overlap, id, venueId)) as { old_key_until: string | null } | undefined;
+  if (!row) return { ok: false, error: "Key not found.", status: 404 };
+  const record = (await listApiKeys(venueId)).find((k) => k.id === id)!;
+  const oldUntil = row.old_key_until;
+  return {
+    ok: true,
+    key,
+    record,
+    oldUntil,
+    detail: oldUntil
+      ? `API key ${old.name} rotated by ${by.name}: a new key was made; the old one (${old.prefix}…) keeps working until ${oldUntil} UTC`
+      : `API key ${old.name} rotated by ${by.name}: a new key was made and the old one (${old.prefix}…) stopped at once`,
+  };
+}
+
+/** "Stop the old one now": the key a rotation replaced stops at once, before its overlap ends. Nothing to stop is `null`. */
+export async function stopOldApiKey(id: number, venueId: number, by: Admin): Promise<{ detail: string } | null> {
+  const row = (await getDb()
+    .prepare(
+      `UPDATE venue_api_keys SET old_key_hash = NULL, old_prefix = NULL, old_key_until = NULL
+        WHERE id = ? AND venue_id = ? AND revoked_at IS NULL AND old_key_hash IS NOT NULL AND old_key_until > datetime('now')
+        RETURNING name`
+    )
+    .get(id, venueId)) as { name: string } | undefined;
+  return row ? { detail: `API key ${row.name}: the key it replaced was stopped now by ${by.name}` } : null;
 }
 
 export interface ApiCaller {
@@ -206,9 +241,9 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
     .prepare(
       `SELECT k.id, k.venue_id, k.scope, k.last_used_at, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
          FROM venue_api_keys k JOIN venues v ON v.id = k.venue_id LEFT JOIN businesses b ON b.id = v.business_id
-        WHERE k.key_hash = ? AND k.revoked_at IS NULL AND ${OWNER_CURRENT("k")}`
+        WHERE (k.key_hash = ? OR (k.old_key_hash = ? AND k.old_key_until > datetime('now'))) AND k.revoked_at IS NULL AND ${OWNER_CURRENT("k")}`
     )
-    .get(hash(key))) as { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; suspended: boolean } | undefined;
+    .get(hash(key), hash(key))) as { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; suspended: boolean } | undefined;
   if (!row) return NextResponse.json({ error: "That API key is not valid, or was revoked." }, { status: 401 });
   if (row.suspended && need === "write")
     return NextResponse.json({ error: "This venue is suspended, so nothing new can be booked through its keys. Reading still works." }, { status: 403 });
@@ -225,21 +260,46 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
   return { keyId: row.id, venueId: row.venue_id, scope: row.scope, suspended: row.suspended === true };
 }
 
+/** One person taking a place on a booking, as the API gives it. */
+export type ApiParticipant = { participantId: number | null; name: string | null; customer: boolean };
+
 /**
  * Who takes part in a booking, as the API gives it (lib/participant-bookings.ts):
  * each participant by id and name, and the customer where they take a place
  * alongside them. Empty for a booking its customer takes alone, as every
  * booking before participants was.
  */
-export async function apiParticipants(bookingId: number): Promise<{ participantId: number | null; name: string | null; customer: boolean }[]> {
-  const rows = (await getDb()
-    .prepare("SELECT takes_part_as, participant_id, name FROM booking_participants WHERE booking_id = ? ORDER BY id")
-    .all(bookingId)) as { takes_part_as: "customer" | "participant"; participant_id: number | null; name: string | null }[];
-  if (!rows.some((r) => r.takes_part_as === "participant")) return [];
-  return rows.map((r) => ({ participantId: r.participant_id, name: r.name, customer: r.takes_part_as === "customer" }));
+export async function apiParticipants(bookingId: number): Promise<ApiParticipant[]> {
+  return (await apiParticipantsOf([bookingId])).get(bookingId) ?? [];
 }
 
-/** A booking as the API and webhooks give it. */
+/** The same for many bookings in one query (a page of `GET /bookings`, a sweep of webhooks): each booking's id to its people. */
+export async function apiParticipantsOf(bookingIds: number[]): Promise<Map<number, ApiParticipant[]>> {
+  const out = new Map<number, ApiParticipant[]>();
+  if (bookingIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(`SELECT booking_id, takes_part_as, participant_id, name FROM booking_participants WHERE booking_id IN (${bookingIds.map(() => "?").join(",")}) ORDER BY id`)
+    .all(...bookingIds)) as { booking_id: number; takes_part_as: "customer" | "participant"; participant_id: number | null; name: string | null }[];
+  const byBooking = new Map<number, typeof rows>();
+  for (const r of rows) byBooking.set(r.booking_id, [...(byBooking.get(r.booking_id) ?? []), r]);
+  for (const id of bookingIds) {
+    const mine = byBooking.get(id) ?? [];
+    out.set(id, mine.some((r) => r.takes_part_as === "participant") ? mine.map((r) => ({ participantId: r.participant_id, name: r.name, customer: r.takes_part_as === "customer" })) : []);
+  }
+  return out;
+}
+
+/** A stored UTC timestamp ('YYYY-MM-DD HH:MM:SS') as ISO 8601; null for none or one that cannot be read. */
+function isoOfStamp(stamp: string | null | undefined): string | null {
+  if (!stamp) return null;
+  const at = Date.parse(stamp.includes("T") ? stamp : `${stamp.replace(" ", "T")}Z`);
+  return Number.isNaN(at) ? null : new Date(at).toISOString();
+}
+
+/**
+ * A booking as the API and webhooks give it (lib/public-api.ts `apiBookingsOf` adds its court and who takes part). Fields are only ever
+ * added, never renamed or removed, so a receiver written against an older shape keeps working.
+ */
 export function apiBooking(b: Booking & { courtName?: string; sport?: string }): Record<string, unknown> {
   return {
     code: b.code,
@@ -268,6 +328,12 @@ export function apiBooking(b: Booking & { courtName?: string; sport?: string }):
     createdAt: b.createdAt,
     // Places it takes (or players, on a court priced per player); 1 for a court booked whole.
     players: b.players ?? 1,
+    // Held, not yet firm: a booking made online at a venue that asks for payment to hold it, let go at this moment if it is still
+    // unpaid (it then reads, and is sent, as cancelled). Null for a firm booking: paid, made at the counter or through a key, or
+    // at a venue that takes bookings on trust (lib/holds.ts).
+    holdUntil: b.status === "confirmed" && b.paymentStatus === "unpaid" ? isoOfStamp(b.holdUntil) : null,
+    // A test booking, made while the venue was not yet live: it holds its court, but it is not the venue's trade (lib/test-bookings.ts).
+    test: b.test === true,
     // Sold by the game: how many games; and a lane given on arrival, its lane still provisional until check-in (lib/lanes.ts).
     ...(b.games ? { games: b.games } : {}),
     ...(b.laneOnArrival ? { laneOnArrival: true, laneProvisional: !b.checkedInAt } : {}),

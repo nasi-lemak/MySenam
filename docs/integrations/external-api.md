@@ -17,9 +17,26 @@ shown once when made; only its SHA-256 is kept. Up to 10 per venue, each
 revoked at once and for good. The list shows when each was last used. Calls
 are limited to 120 a minute per key.
 
+**Rotating without stopping a device** (the team's decision of 22 November 2026,
+migration 0369, [ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md#amendment-22-november-2026-the-teams-decision-migration-0369-devices-keep-working)).
+*Rotate* gives a key a new secret, shown once, keeping its name, reach and id;
+**the old key keeps working for 24 hours**, so a door or lights controller can be
+changed over, and then stops by itself. The list says until when, by the old key's
+first characters, beside **Stop the old one now**, which ends it at once (a leaked
+key: rotate, then stop the old one; the route also takes `now: true` to do both in
+one step). A webhook address's signing secret rotates the same way: for 24 hours
+each message carries a second signature made with the old secret (below), until
+stopped. Only one old key or secret is kept: rotating again within the day ends the
+first. A key or address whose owner no longer manages the venue gets no overlap,
+since its secret was theirs; a revoked key's old key stops with it. Each rotation and
+each early stop is in the activity log (`integration.changed`).
+
 **Whose a key or an address is** ([ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md),
 migration 0312, `src/lib/credential-owners.ts`). Made by a manager, a key or a webhook
-address is **that person's** unless they tick *The venue's own*. A person's works only
+address is **that person's** unless *The venue's own* is ticked, which the screen
+does by default (the team's decision of 22 November 2026; the manager unticks it to
+make it their own; a request to the integrations route without `ownership` is still
+the maker's). A person's works only
 while its owner is the platform owner, a manager of the venue's business or a manager
 (not front desk) of that branch, **read again on every request**: remove the person,
 make them front desk, move them to another venue or take the venue out of their
@@ -28,7 +45,7 @@ which stopped and why (`integration.changed`, and the account's removal says how
 A **venue's** key or address does not depend on whoever made it: it keeps working
 when they leave, is listed as the venue's with who made it, and a manager can *Take it
 over*, *Make it the venue's* or **Rotate** it (a new key, or a new signing secret, shown
-once, the old one dead at once), each on the record. A stopped one is never brought
+once, the old one kept for 24 hours as above), each on the record. A stopped one is never brought
 back by handing it over, since its secret was the owner's: it is rotated. Keys and
 addresses from before ownership was recorded are the venue's, so nothing in use
 stopped when this was built; the removal of a person says how many the venue's keys and
@@ -41,9 +58,9 @@ tools (`403` on a write); a person's key at a venue moved to another business st
 
 | Call | Scope | What |
 | --- | --- | --- |
-| `GET /venue` | read | The venue, its hours and courts with rates; a court taking entries with no set time also says so (`entry`: its walk-in `price`, `maxStayMinutes`, `selfCheckIn`; [entry](../features/venue-operations.md#entry-with-no-set-time)). Nobody is let in, or checked out, through the API: entries are the desk's and the customer's own |
+| `GET /venue` | read | The venue, its hours and courts with rates; a court taking entries with no set time also says so (`entry`: its walk-in `price`, `maxStayMinutes`, `selfCheckIn`; [entry](../features/venue-operations.md#entry-with-no-set-time)). Each court says which courts share its floor (`sharesFloorWith`: every court a booking of it takes too, and is taken by; `parts` and `partOf`: [courts that share a floor](../features/booking.md#courts-that-share-a-floor)) and whether it may be used with nobody on the counter (`unmanned`); the venue says when somebody is on the counter (`staffedFromMin`, `staffedToMin`, minutes of the business day as the venue stores them since migration 0365: both null always staffed, equal never, a start after the end across midnight) and whether it has any time outside that (`unstaffedHours`; [unstaffed hours](../features/venue-operations.md#resources-nobody-is-standing-next-to)). Nobody is let in, or checked out, through the API: entries are the desk's and the customer's own |
 | `GET /availability?date=&sport=` | read | Each court's day: when a booking may start and for how long (`starts`, `policy`; a start lists the `lengths` that fit where not every one up to its longest does, as when joining a session on a facility turned over whole), and the day in columns with price, free, partly held or held (`slots`, `grid`) |
-| `GET /bookings?from=&to=` | read | Bookings in up to 31 days, cancelled ones too |
+| `GET /bookings?from=&to=` | read | Bookings in up to 31 days, cancelled ones too, a page at a time (see below): `limit`, `after`, `courtId`, `status` |
 | `GET /bookings/<code>` | read | One booking |
 | `POST /bookings` | write | `{ courtId, date, start, end, name, phone, email?, players?, participantIds?, customerTakesPart?, concessionId?, placeConcessions?, promoCode? }` (or `minutes` for `end`; or `hours`, the board's column starts, as before; on a court sold by the game, `games` for `end`, held for the venue's estimate of them and the `players`, `GAMES_NEEDED` for a time there, `GAMES_NOT_HERE` for games elsewhere: [by the game](../features/booking.md#by-the-game-and-a-lane-given-on-arrival)): books it unpaid; the booking answers `games`, and where its lane is given on arrival `laneOnArrival: true` with `laneProvisional` until it is checked in (the venue's own system sees the lane held, `courtId`; the customer is not told it); the customer gets the usual confirmation. `players` is how many places it takes on a resource with places (or how many play on a court priced per player), up to the most the venue lets one booking take (`PLAYERS_RANGE` past it). `participantIds`: for people other than the customer (see below). Discounts and the number's checks: see below |
 | `POST /bookings/<code>/cancel` | write | Cancels as staff would; the customer is told |
@@ -63,6 +80,35 @@ depositPaid, coachId, noShow, createdAt, players }`: `startsAt` and `endsAt` are
 moments themselves (ISO 8601, UTC); `startHour` and `endHour` are the same
 times in hours, kept for clients written before minutes. A key only ever
 sees its own venue: another venue's court or booking is *not found*.
+
+Every booking also reads `holdUntil` and `test` (added 2026-11-22; additive).
+`holdUntil` (ISO 8601, UTC) is set while the booking is **only held**: made online
+at a venue that asks for payment to hold it and not yet paid. A held booking **may
+lapse**: if it is still unpaid at that moment it is let go, and then reads, and is
+sent by webhook, as `cancelled` (`booking.cancelled`); paid, it arrives as
+`booking.paid` and `holdUntil` is null. Null means firm: paid, made at the counter or
+through a key, or at a venue that takes bookings on trust
+([paying online to hold](../features/payments-and-credit.md#paying-online-to-hold-a-booking)).
+`test` is true for a test booking, made while the venue was not yet live: it holds
+its court, but it is not the venue's trade
+([test bookings](../product/marketplace.md#test-bookings-before-going-live)).
+`sport` is what was booked: on a court offering several activities, the one this
+booking is for (before 22 November 2026 the API gave the court's first activity
+there, while webhooks gave the booked one; both now give the booked one).
+
+**Bookings a page at a time** (added 2026-11-22; additive: a request without the
+new parameters answers as before, the same `bookings` array, up to 1000). `GET
+/bookings` answers `{ bookings, next }`, in date, start and booking order.
+`limit` is 1 to 1000 (1000 when not given); where more bookings remain, `next` is
+a string to send back as `after` for the page after, and on the last page it is
+`null`, so a caller never misses a booking silently past the thousandth. The page
+goes on after the booking `next` names, so a booking made or moved between two
+pages makes the next page neither skip nor repeat one that stayed where it was.
+`courtId` (one of the venue's; another venue's is *not found*) and `status`
+(`confirmed` or `cancelled`) narrow it. A bad `limit`, `after` or `status` is
+refused (400). A page is read in the same few queries however many it holds
+(`bookingsPage` in `src/lib/public-api.ts`). The MCP server's `my_bookings` still
+reads the first 1000 ([known limitations](../roadmap/known-limitations.md)).
 
 **Booking for somebody else** (added 2026-10-26; additive, nothing existing
 changed, so not versioned). `participantIds` books for people other than the
@@ -156,7 +202,7 @@ now also carries `participants`: `[{ participantId, name, customer }]`, each
 person taking a place where the booking names somebody other than its
 customer (with `customer: true` for the customer taking a place alongside
 them), and `[]` for a booking its customer takes alone. Webhooks carry the
-booking as before.
+same booking, made by the same function (`apiBookingsOf` in `src/lib/public-api.ts`).
 
 **Waiting lists** (added 2026-10-27; additive). A write key queues somebody
 who asked the venue's own system for taken court time or a full class, as
@@ -210,14 +256,22 @@ places are taken off again by each request: send a key with those.
 **Webhooks.** Up to 5 HTTPS addresses per venue. Each gets a signing secret,
 shown once. `booking.created`, `booking.paid`, `booking.changed` (date, time
 or court) and `booking.cancelled` are POSTed as `{ id, type, created, data: {
-booking } }`, found by a sweep each scheduler tick that compares every
+booking } }`, the booking **exactly as the API gives it** (`GET /bookings/<code>`:
+the exact moments `startsAt` and `endsAt`, `players`, `games`, `participants`,
+`holdUntil`, `test`; before 22 November 2026 a webhook's booking lacked these, and
+every field it had is still there), found by a sweep each scheduler tick that compares every
 booking from yesterday to four months ahead with what was last sent
 (`webhook_seen`), so a change is caught however it was made. Bookings already
 there when an address is added are not sent.
 
 - **Signature:** `MySenam-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of
   "<t>.<body>" with the secret>`. Check it, and that `t` is recent, before
-  trusting a message; use `id` to recognise a repeat.
+  trusting a message; use `id` to recognise a repeat. For 24 hours after the
+  secret is rotated (unless the old one is stopped) the header carries two:
+  `t=<t>,v1=<with the new secret>,v1=<with the old one>`, as Stripe signs while a
+  secret rolls. **Accept the message if any `v1` matches your secret**, so a
+  receiver keeps working whichever secret it holds during the change; one that
+  reads only the first `v1` must change to the new secret at the rotation.
 - **Retries:** 1, 2, 4… minutes, at most six hours apart, eight tries. An
   address failing for a day is turned off and the venue's staff are emailed;
   *Turn back on* resumes it. *Send a test* sends a `ping`.
@@ -244,6 +298,46 @@ there when an address is added are not sent.
   connection goes to an address that passed it (`pinnedLookup` in
   `src/lib/webhooks.ts`), so a name that answers differently a moment later
   (DNS rebinding) cannot get past it. Redirects are not followed.
+
+## For devices
+
+What a lights controller, a door controller or a screen by the court can rely on
+today, through a **read** key (the venue's own, so it outlives whoever set it up)
+and a webhook address:
+
+- **When each court is booked, to the minute.** `GET /bookings` (paged, by
+  `courtId`) and every webhook give `startsAt` and `endsAt` as instants (UTC), and
+  `status`; `booking.created`, `booking.changed`, `booking.cancelled` and
+  `booking.paid` arrive within a scheduler tick or so of the change (found by a sweep,
+  not pushed at the moment). Poll `GET /bookings` as well: a webhook can be late,
+  retried, or missed while its address was off.
+- **Whether a booking is firm.** `holdUntil` set means only held for payment and
+  may lapse (then cancelled); `test` marks a test booking; `noShow` is staff's mark
+  after the slot.
+- **Which courts share a floor.** `GET /venue`: `sharesFloorWith`, `parts` and
+  `partOf`, so the lights over a hall booked whole come on for the courts under it.
+- **When the venue is staffed.** `GET /venue`: `staffedFromMin`, `staffedToMin`,
+  `unstaffedHours`, and each court's `unmanned`.
+- **Keys that do not stop under it.** The venue's own key keeps working when staff
+  change; a rotation keeps the old key for 24 hours to change the device over.
+
+What it **cannot** do:
+
+- **Decide who may enter.** No call says whether a person may be let in, opens a
+  door, or gives a door code, and nobody is checked in or out through the API: the
+  door code is shown to the customer only after the induction, sign-off and payment
+  checks ([unstaffed hours and door codes](../features/venue-operations.md#resources-nobody-is-standing-next-to)),
+  and the lock stays the source of truth. A door controller that opened for every
+  booking it sees would skip those checks. Per-person credentials through a
+  smart-lock vendor are [on the roadmap](../roadmap/roadmap.md), blocked on a vendor.
+- **Switch anything.** MySenam sends no command to a device; lighting tied to bookings
+  is [proposed](../roadmap/roadmap.md), needing a hardware partner. A controller acts
+  on what it reads, on its own rules (lights a few minutes before `startsAt`, for
+  instance).
+- **Know of arrivals.** Whether somebody checked in, and entries with no set time,
+  are in neither the API's booking nor a webhook.
+- **Run without the internet.** Nothing is pushed to a device on the local network:
+  a webhook goes only to a public HTTPS address, and a device behind a router polls.
 
 ## Reserve with Google (readiness only)
 

@@ -7,6 +7,7 @@ import type { Say } from "../guide/plan";
 import { blockText, say as sayWords, type Speaker } from "../guide/playbook/render";
 import { playbookFor } from "../guide/playbook/server";
 import type { ReadinessItem } from "../guide/readiness";
+import { courtLinks } from "../court-links";
 import { bookThroughKey, cancelThroughKey } from "../key-bookings";
 import { apiCourtDays, apiVenue, bookingForVenue, bookingsBetween, MAX_RANGE_DAYS, spanDays } from "../public-api";
 import { staffTranslator, type StaffT } from "../staff-i18n";
@@ -66,7 +67,7 @@ const myVenue: McpTool = {
   async run(_args, ctx) {
     const v = (await getVenue(caller(ctx).venueId))!;
     const pd = await aiPersonalData(v.id);
-    return answer(`${v.name}: the venue this key belongs to.`, { ...apiVenue(v, await entryResources(v.id)), personalDataShownToAssistants: pd.on });
+    return answer(`${v.name}: the venue this key belongs to.`, { ...apiVenue(v, await entryResources(v.id), await courtLinks(v.id)), personalDataShownToAssistants: pd.on });
   },
 };
 

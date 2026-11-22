@@ -1,7 +1,7 @@
 # ADR 0064: Credentials follow their owners, staff two-factor is on by default for managers of a production marketplace, second-factor attempts are counted before they are checked, and a refused number is admitted by nobody
 
 - **Status:** current, decided 2026-11-07 in the post-audit hardening round (audit 9 findings A13, A14, A10 with owner decision DEC-05, A15, D24, E2 with DEC-40; A8 and DEC-06 checked and
-  left as they were); built in migrations 0312, 0313 and 0314. What staff see is in [the public API](../../integrations/external-api.md#public-api-and-webhooks),
+  left as they were); built in migrations 0312, 0313 and 0314; Decision 1 amended 2026-11-22 (a rotation keeps the old one for a day, the venue's own ticked by default; migration 0369). What staff see is in [the public API](../../integrations/external-api.md#public-api-and-webhooks),
   [two-factor sign-in](../authentication.md#two-factor-authentication-2fa), [check-in](../../features/venue-operations.md#check-in-and-live-crowd-levels) and
   [notes on a customer](../../features/venue-operations.md#notes-on-a-customer); the routes are in [the HTTP API](../http-api.md); the settings are in
   [configuration](../../development/configuration.md). Builds on [ADR 0030](0030-oauth-sign-in-for-ai-assistants.md) (a delegated sign-in re-reads its person on every use, which is the pattern
@@ -22,8 +22,8 @@
   forgot to sweep still cannot leave one working. The sweep (`endOwnedCredentials`, on removal and on a demotion to front desk) exists to **write down** what stopped (`integration.changed`, one
   row each, no secret in it) and to mark the row so the list says why (`revoked_reason` / `stopped_reason`: `owner_removed`, `owner_demoted`, `rotated`).
 - A **venue's** credential does not depend on whoever made it. It is kept when they leave, listed as the venue's with who made it, and a manager can **take it over**, **make a person's the venue's**, or
-  **rotate** it (a new key or signing secret, shown once; the old one dead at once; one transaction), each logged with who. A stopped credential is **never revived by handing it over**: its
-  secret was the departed person's, so it is rotated (a `409` says so). Handing over to someone who does not manage the venue is refused.
+  **rotate** it (a new key or signing secret, shown once; the old one dead at once as first built, kept for 24 hours since the amendment below), each logged with who. A stopped credential is
+  **never revived by handing it over**: its secret was the departed person's, so it is rotated (a `409` says so). Handing over to someone who does not manage the venue is refused.
 - Removing a person returns what stopped and **how many of the venue's own keys and addresses they made** (and whether the venue's calendar feed is on), so the manager is told what to review. The
   calendar feed is one address per venue shared by its managers, not any one person's, so it is counted for review and not stopped.
 - **Rows from before migration 0312 are the venue's** (the default). *Fallback for historical rows, chosen to protect the venue:* an integration already in use does not stop at the next staff change,
@@ -35,6 +35,22 @@
   businesses (`lib/branches.ts` refuses one already in another); were it done, a person's key made by a manager of the old business stops, and a venue's key stays the venue's.
 - Delegated sign-ins from AI assistants (ADR 0030) already re-read the person, their role and the venue on every use, and end the grant (`personNow`); they were checked and not changed.
   Coaches' and officials' links are not staff authority.
+
+### Amendment (22 November 2026, the team's decision; migration 0369): devices keep working
+
+A door or lights controller holding a key stopped when the person who set it up left, or at the moment its key was rotated, before anybody could
+change it over. So:
+
+- **The screen ticks *The venue's own* by default** for a new key or webhook address; the manager can untick it to make it their own. A request that
+  says nothing (`ownership` left out of the integrations route) is still the maker's, as above: only the screen's default changed.
+- **A rotation keeps the old one working for 24 hours** (`ROTATION_OVERLAP_HOURS`, `SECRET_OVERLAP_HOURS`). A key keeps its id, name and reach and
+  gets a new secret; the old key's hash (never the key) is accepted until then (`old_key_hash`, `old_key_until`), and then stops by itself. A
+  webhook address gets a new signing secret, and each message carries a second `v1=` signature made with the old one until then
+  (`MySenam-Signature: t=…,v1=<new>,v1=<old>`, as Stripe signs while a secret rolls). **"Stop the old one now"** ends the old one at once, and
+  `now: true` rotates with no overlap: the remedy for a leaked key. Only one old one is kept; rotating again ends the first.
+- **A credential whose owner lost the authority gets no overlap**, whatever is asked: its secret was the departed person's, so its old key or secret
+  stops at the rotation. A revoked key's old key stops with it.
+- Each rotation, and each early stop, is in the activity log (`integration.changed`), saying until when the old one works or that it stopped.
 
 ## Decision 2 (A14): an attempt is counted before it is checked, per ticket, per account and address, and per account
 

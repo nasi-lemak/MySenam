@@ -835,12 +835,37 @@ the pages and the venue API. Its limits:
   by the court's rules at that moment; only the confirmed call can.
 - **Waiting lists and taking one person off a booking** are in the venue API
   but not offered as tools.
+- **`my_bookings` reads the first 1000 bookings** of the dates asked, where
+  `GET /api/v1/bookings` pages (`limit`, `after`, `next`); a venue with more in
+  31 days is asked for fewer days at a time (P3).
 - **Every call through a key is logged,** reads included, so an assistant
   that reads availability often fills the staff log.
 - **Customers' details sent to an AI provider** may be processed outside the
   country. They are off by default; a manager who turns them on records the
   venue's choice, which the app does not judge lawful
   ([privacy](../architecture/privacy.md#ai-assistants)).
+
+### The public API and webhooks for devices
+
+What a lights or door controller can rely on is in [for devices](../integrations/external-api.md#for-devices). Its limits:
+
+- **No entry decisions.** No call says whether a person may be let in, and none
+  opens a door or gives a door code: the door code goes to the customer after the
+  induction, sign-off and payment checks, and a door controller that let in every
+  booking it read would skip them. Per-person lock credentials wait on a vendor
+  ([roadmap](roadmap.md)) (kind 6).
+- **Nothing is sent to a device on the local network,** and webhooks are found by
+  a sweep each scheduler tick, not at the moment of the change: a controller polls
+  `GET /bookings` as well (kind 3).
+- **A hold that ends without a payment** (staff put the booking on a company or
+  school account, which makes it firm) sends no event; the booking's `holdUntil`
+  reads null when next asked (P3, kind 3).
+- **Arrivals are not in the API:** check-ins and entries with no set time are in
+  neither the booking it gives nor a webhook (kind 2).
+- **The second signature during a rotation** helps only a receiver that checks
+  every `v1`; one that reads only the first must switch to the new secret when the
+  key is rotated, or the manager stops the old one before it is changed over. Tested
+  against a stand-in receiver only (kind 4).
 
 ### Browser scenarios and notices
 
@@ -1846,6 +1871,9 @@ IDs are not reused. Each fix came with the test recommended above.
 | B78 | At the counter, when a number with strikes was refused, *Take payment now* asked how it was paid with a select that started on **Cash**, so *Book, paid now* pressed without changing it recorded cash; the select now starts with no method chosen and *Book, paid now* waits until staff choose one, as the counter form's *Book & paid* buttons do | `tests/components/counter-overrides.test.tsx` |
 | B79 | *Your matches* gave the day a league's, ladder's or team fixture's reported result stands by as the report's date in UTC plus three days, so a report made between midnight and 8 am in Malaysia showed a day early; it is now the venue's date three days after the report's moment. | `tests/my-matches.test.ts` |
 | B80 | The *Activity* select on *Add courts, lanes, bays or a facility* sat inside its label, so a browser named it by the label and the activity chosen ("Activity Badminton"), and a screen reader read both; the label now points at the select, which is named *Activity* alone | `tests/components/activities-ui.test.tsx`, `tests/uat/venue-setup.uat.ts` |
+| B81 | A webhook's booking was not the booking as the API gives it, though `src/lib/webhooks.ts` said it was: it lacked `startsAt`, `endsAt`, `players`, `games` and `participants`, so a receiver worked out the instants itself | Webhooks send the booking made by the API's own function (`apiBookingsOf`), every earlier field kept | `tests/api-devices.test.ts` |
+| B82 | `GET /api/v1/bookings` stopped at 1000 bookings with nothing to say so, and read each booking in several queries of its own | Pages with `limit`, `after` and `next`, by court and status, in the same few queries per page | `tests/api-devices.test.ts` |
+| B83 | On a court offering several activities the API gave a booking's `sport` as the court's first activity, while webhooks gave the one booked | Both give the activity booked | `tests/api-devices.test.ts` |
 
 #### Business-process audit, 6 November 2026
 
