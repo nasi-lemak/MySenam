@@ -8,7 +8,8 @@ import { lockYouthSeat, youthGroupOf, youthSeats } from "./youth-messages";
  * The contexts a message can be written in, and who is in each (docs/features/player-messages.md; ADR 0039).
  *
  * A thread begins only inside something people already share and the app already knows: the same open game, team, community group, or
- * a fixture they are both in (a tournament match, a box-league match, a ladder challenge, a team-league fixture). Nothing here looks a
+ * a fixture they are both in (a tournament match, a box-league match, a ladder challenge, a team-league fixture, two captains matched
+ * on a booked pitch). Nothing here looks a
  * person up: the one question is "who is in this context, now?", answered from the live tables every time (nothing is copied, so a
  * player who leaves, is withdrawn or has their entry removed stops being in it at once).
  *
@@ -19,7 +20,7 @@ import { lockYouthSeat, youthGroupOf, youthSeats } from "./youth-messages";
  * seat in a fixture they play in.
  */
 
-export const CONTEXT_KINDS = ["game", "team", "group", "tournament_match", "league_match", "ladder_challenge", "team_fixture"] as const;
+export const CONTEXT_KINDS = ["game", "team", "group", "tournament_match", "league_match", "ladder_challenge", "team_fixture", "opponent_match"] as const;
 export type ContextKind = (typeof CONTEXT_KINDS)[number];
 
 /** The kind as it is written in an address: `/messages/tournament-match/12`. */
@@ -326,6 +327,53 @@ async function teamFixtureContext(id: number): Promise<Context | null> {
   };
 }
 
+/**
+ * Two captains matched on a booked pitch (lib/opponents.ts; ADR 0090): the booker and the captain whose request they accepted,
+ * each shown by their team's name. A request never accepted is no context. It ends once the booking has been played or
+ * cancelled, or when either side withdrew: read-only then, as a game called off is. Both are declared adults: a child is never
+ * matched, and messaging's own rules (adults who turned it on) apply as everywhere.
+ */
+async function opponentMatchContext(id: number): Promise<Context | null> {
+  const db = getDb();
+  const m = (await db
+    .prepare(
+      `SELECT q.id, q.status, q.requester_id, q.team_name AS their_team, q.matched_at, q.updated_at, l.booker_id, l.team_name AS booker_team,
+              b.status AS b_status, b.sport, b.date, b.start_min, b.end_min, v.id AS venue_id, v.name AS venue_name, v.time_zone, v.lat, v.lng
+         FROM opponent_requests q JOIN opponent_listings l ON l.id = q.listing_id JOIN bookings b ON b.id = l.booking_id
+         JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
+        WHERE q.id = ?`
+    )
+    .get(id)) as
+    | {
+        id: number; status: string; requester_id: number; their_team: string; matched_at: string | null; updated_at: string; booker_id: number; booker_team: string;
+        b_status: string; sport: string; date: string; start_min: number; end_min: number; venue_id: number; venue_name: string; time_zone: string | null;
+        lat: number | null; lng: number | null;
+      }
+    | undefined;
+  if (!m || m.matched_at === null) return null;
+  const endsAt = slotStartsAt(m.date, m.end_min / 60, venueZoneOf(m));
+  const played = endsAt.getTime() <= Date.now();
+  const over = m.status !== "accepted" || m.b_status !== "confirmed" || played;
+  return {
+    info: {
+      kind: "opponent_match",
+      id,
+      venueId: m.venue_id,
+      venueName: m.venue_name,
+      name: m.booker_team,
+      sport: m.sport,
+      date: m.date,
+      startMin: m.start_min,
+      ended: over,
+      endedAt: m.status !== "accepted" ? m.updated_at : played ? stamp(endsAt) : null,
+    },
+    seats: [
+      { userId: m.booker_id, from: { c: m.booker_team } },
+      { userId: m.requester_id, from: { c: m.their_team } },
+    ],
+  };
+}
+
 /** The context and who is in it, now; null when there is no such thing. */
 export async function contextOf(kind: ContextKind, id: number): Promise<Context | null> {
   if (!Number.isInteger(id) || id <= 0) return null;
@@ -344,6 +392,8 @@ export async function contextOf(kind: ContextKind, id: number): Promise<Context 
       return ladderChallengeContext(id);
     case "team_fixture":
       return teamFixtureContext(id);
+    case "opponent_match":
+      return opponentMatchContext(id);
   }
 }
 
@@ -360,6 +410,9 @@ export async function lockSeat(kind: ContextKind, id: number, userId: number): P
     await db.prepare("SELECT 1 FROM open_game_players WHERE game_id = ? AND user_id = ? FOR SHARE").get(id, userId);
   } else if (kind === "team") {
     await db.prepare("SELECT 1 FROM team_members WHERE team_id = ? AND (user_id = ? OR acting_user_id = ?) AND status = 'member' FOR SHARE").all(id, userId, userId);
+  } else if (kind === "opponent_match") {
+    // Withdrawing ends a match under this row's lock: a message being written waits for it, or it for the message.
+    await db.prepare("SELECT 1 FROM opponent_requests WHERE id = ? FOR SHARE").get(id);
   } else if (kind === "group") {
     await db.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? FOR SHARE").get(id, userId);
     // A minor's opt-in, consents and guardians' relationships, so a revocation waits for a message being written or is seen by it.
@@ -439,6 +492,15 @@ export async function candidateContexts(userId: number): Promise<{ kind: Context
           WHERE COALESCE(t.captain_user_id, x.entered_by) = ? AND (f.status IN ('scheduled', 'reported', 'disputed') OR f.updated_at >= ?)`
       )
       .all(userId, stampSince)
+  );
+  add(
+    "opponent_match",
+    await db
+      .prepare(
+        `SELECT q.id FROM opponent_requests q JOIN opponent_listings l ON l.id = q.listing_id JOIN bookings b ON b.id = l.booking_id
+          WHERE q.matched_at IS NOT NULL AND (q.requester_id = ? OR l.booker_id = ?) AND b.date >= ?`
+      )
+      .all(userId, userId, since)
   );
   // Threads they have written in or read, whatever the list above says: an ended context still being read.
   for (const r of (await db

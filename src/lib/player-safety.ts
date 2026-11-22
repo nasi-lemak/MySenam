@@ -15,8 +15,9 @@ import { getDb, withTransaction } from "./db";
  *
  * Somebody can block or report only a person they have come across here:
  * a host and a player in their game, two players in the same game, an
- * invitation either way, or the same community group. Nobody can walk
- * account numbers to learn names.
+ * invitation either way, the same community group, or a captain who asked to
+ * play a booker's booking (lib/opponents.ts). Nobody can walk account numbers
+ * to learn names.
  */
 
 export const REASONS = ["no_show", "abuse", "spam", "safety", "other"] as const;
@@ -65,9 +66,12 @@ export async function related(a: number, b: number): Promise<boolean> {
          SELECT 1 FROM group_members m1 JOIN group_members m2 ON m2.group_id = m1.group_id
            JOIN community_groups cg ON cg.id = m1.group_id AND cg.status = 'active'
           WHERE m1.user_id = ? AND m2.user_id = ? AND m1.status = 'member' AND m2.status = 'member'
+         UNION ALL
+         SELECT 1 FROM opponent_requests q JOIN opponent_listings l ON l.id = q.listing_id
+          WHERE (l.booker_id = ? AND q.requester_id = ?) OR (l.booker_id = ? AND q.requester_id = ?)
           LIMIT 1`
       )
-      .get(a, b, b, a, a, b, b, a, a, b, a, b)
+      .get(a, b, b, a, a, b, b, a, a, b, a, b, a, b, b, a)
   );
 }
 
@@ -101,6 +105,20 @@ export async function blockPlayer(blockerId: number, blockedId: number, opts: { 
             AND group_id IN (SELECT id FROM community_groups WHERE organiser_id = ?)`
       )
       .run(blockedId, blockerId);
+    // A request to play the blocker's booking, still waiting, is turned down, quietly; a match already made stays until
+    // either side withdraws, as a player already in a game does (lib/opponents.ts).
+    await db
+      .prepare(
+        `UPDATE opponent_requests SET status = 'declined', updated_at = datetime('now') WHERE requester_id = ? AND status = 'requested'
+            AND listing_id IN (SELECT id FROM opponent_listings WHERE booker_id = ?)`
+      )
+      .run(blockedId, blockerId);
+    await db
+      .prepare(
+        `UPDATE opponent_requests SET status = 'withdrawn', withdrawn_by = 'requester', updated_at = datetime('now') WHERE requester_id = ? AND status = 'requested'
+            AND listing_id IN (SELECT id FROM opponent_listings WHERE booker_id = ?)`
+      )
+      .run(blockerId, blockedId);
   });
   return { ok: true };
 }

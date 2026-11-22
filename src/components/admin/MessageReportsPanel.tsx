@@ -10,7 +10,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { AppealsSection, CaseRestriction } from "./YouthSafeguardingExtras";
 
 type Show = "open" | "reviewed" | "all";
-type Kind = "game" | "team" | "group" | "tournament-match" | "league-match" | "ladder-challenge" | "team-fixture";
+type Kind = "game" | "team" | "group" | "tournament-match" | "league-match" | "ladder-challenge" | "team-fixture" | "opponent-match";
 type Reason = "abuse" | "spam" | "contact" | "safety" | "other";
 
 /** The route's page size (lib/message-moderation.ts, listMessageReports): a full page may have more behind it. */

@@ -410,6 +410,9 @@ export async function openGame(
     return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(booking.total_price)}.` };
   if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id))
     return { ok: false, error: "That booking is already open to other players." };
+  // A booking looking for an opposing team is a match between two teams, not a game to fill (lib/opponents.ts).
+  if (await db.prepare("SELECT 1 FROM opponent_listings WHERE booking_id = ? AND status IN ('open', 'matched')").get(booking.id))
+    return { ok: false, error: "That booking is looking for an opposing team, so it cannot also be an open game.", code: "OPP_IS_LISTED", status: 409 };
   const who = input.who ?? "anyone";
   if (!isWho(who)) return { ok: false, error: "Anyone, women only or men only." };
   // The host plays too: a women-only game is opened by a woman, so nobody can

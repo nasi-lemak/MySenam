@@ -31,6 +31,7 @@ together in MySenam (`src/lib/message-contexts.ts`):
 | A **box-league match** | The two players | The match is confirmed, walked over or voided, or the season finished; a player who left is out |
 | A **ladder challenge** | The challenger and the challenged | The challenge is decided, declined, cancelled, lapsed or voided, or the season ended |
 | A **team-league fixture** | The two teams' captains | The fixture is confirmed, forfeited or voided |
+| A **match between two teams on a booked pitch** ([finding an opponent](matchmaking.md#finding-an-opponent)) | The booker and the captain whose request they accepted, each shown by their team's name | The booking has been played or cancelled, or either side withdrew |
 
 There is **no other way to start one**: no search for a person, no lookup by name,
 phone, email or account number, no new conversation "to an address", no list of people

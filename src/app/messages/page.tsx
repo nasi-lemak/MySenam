@@ -14,7 +14,7 @@ const FAMILIES = [
   ["game", ["game"]],
   ["team", ["team", "team_fixture"]],
   ["group", ["group"]],
-  ["match", ["tournament_match", "league_match", "ladder_challenge"]],
+  ["match", ["tournament_match", "league_match", "ladder_challenge", "opponent_match"]],
 ] as const;
 
 /**

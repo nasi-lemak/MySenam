@@ -71,7 +71,7 @@ each [suspension](../features/pricing.md#suspending-a-membership) of it with
 its dates and reasons, and memberships bought online as chosen and what
 became of each), places on
 venues' lists linked to it, games (with any no-show mark made about them: its reason, status, scope, the player's own answer and the review's note; [open games](../features/matchmaking.md#no-show-marks)), the playing profile, people blocked, reports made and community
-groups, teams, leagues, tournaments, receipts and credit notes, the e-invoices made
+groups, its bookings listed as looking for an opponent and its requests to play ([below](#finding-an-opponent)), teams, leagues, tournaments, receipts and credit notes, the e-invoices made
 for its receipts with the buyer details given ([below](#e-invoice-records)), each authorisation it gave for a child's full name on public pages
 ([below](#minors-names-on-public-pages)), waiting-list places,
 gift vouchers used, applications to be approved for an activity (answers,
@@ -154,6 +154,10 @@ A booking is also the venue's accounting record, so "forget me" cannot mean
   deletes with the account its playing profile, blocks either way, reports
   about it, community memberships and the groups it organised; reports it
   made stay with the reporter's name removed;
+- withdraws its requests to play another team's booking still to come (a
+  match ended, its booker told, a half paid owed back by the venue) and ends its
+  listings, then deletes both with the account (`forgetOpponentsOfUser`;
+  [below](#finding-an-opponent));
 - **online payments** it made (for its bookings, its top-ups, its membership or pass, its place in an open game or a tournament): the
   payer's name and number typed when paying become `(removed)` and nothing; the payment (amount, refunds, gateway bill, who it was
   for in the books) stays. A payment that is not provably theirs is never touched on the strength of a number
@@ -851,6 +855,34 @@ members; it holds no court and no money (`teams`, `team_members`,
   an invitation 2 days after it ran out (`teamHousekeeping`, the scheduler).
 - **Nothing leaves the country:** no team data goes anywhere but the install's own
   database and backups ([backups held abroad](#backups-held-abroad)).
+
+### Finding an opponent
+
+A booker looking for an opposing team, and the captains who ask
+([finding an opponent](../features/matchmaking.md#finding-an-opponent);
+`opponent_listings`, `opponent_requests`, migration 0375).
+
+- **What is held:** the booking it is on, the team name each captain typed, a
+  level, an optional note (refused if it carries a phone number or an email),
+  who pays, each request's status and when. No roster of players, no ages but
+  the playing profile's own declaration, no contact detail.
+- **Who sees what:** only declared adults, signed in, see a listing, and never
+  across a block either way; nobody declared under 18, or who has not said, nor
+  anybody signed out (a shared link asks them to sign in). Before a match a
+  listing shows the team's name, never the booker's name, number or booking. The
+  booker sees each asking team's name. After acceptance, and only then, the two
+  captains see each other's team name and first name and initial (`shortName`),
+  and talk in the app ([messages](#messages-between-players)); a phone number or
+  email is never shown. A captain's account number is given to the other side
+  only to block or report them through the players' own tools.
+- **Export:** an account's listings (booking, date, team name, level, note, who
+  pays, status) and requests (date, venue, team name, status) are in
+  *Download my data* (`matchmaking.opponents`); nothing about the other side.
+- **Erasure:** above; the rows go with the account.
+- **Retention:** a listing and its requests stay with the booking they belong to
+  and go with it, or with either account.
+- **Nothing leaves the country:** no listing or request goes anywhere but the
+  install's own database and backups ([backups held abroad](#backups-held-abroad)).
 
 ### Ratings
 

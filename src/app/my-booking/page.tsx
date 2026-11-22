@@ -25,6 +25,7 @@ import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import { concessionWords } from "@/lib/concessions-shared";
 import type { RefundStatus } from "@/lib/payments";
 import { MyBookingsList } from "@/components/MyBookingsList";
+import { OpponentPanel } from "@/components/Opponents";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
 import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/device-bookings";
@@ -520,6 +521,10 @@ export default function MyBookingPage() {
             <Link href={`/games?booking=${encodeURIComponent(b.code)}`} className="mt-3 inline-block text-sm font-semibold text-brand-700 underline" data-testid="find-players">
               👥 {t("done.findPlayers")}
             </Link>
+          )}
+          {/* One of the account's own team-sport pitches still to come: look for an opposing team (components/Opponents.tsx). */}
+          {signedIn && b.status === "confirmed" && !b.classId && !b.participantId && (mine ?? []).some((m) => m.code === b.code) && (
+            <OpponentPanel key={`opp-${b.code}`} code={b.code} sport={b.sport} />
           )}
           {b.status === "confirmed" && (
             <>

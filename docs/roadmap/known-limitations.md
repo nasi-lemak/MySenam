@@ -226,6 +226,7 @@ and are not counted below.
 | [Ways some activities are sold](#activities): cycling heats, choosing a kind within one fleet | 5 | Venues selling them | [Roadmap](roadmap.md) rows; built when such a venue signs |
 | [Rosters and supervision](#rosters-and-supervision): court time that is not a booking is not asked; no end date on a pattern; no messages; a legally required qualification is the venue's declaration, never verified | 2 / 5 | Venues with supervised activities | Kept; the owner decides the open question in the section |
 | [Launch and tide windows](#launch-and-tide-windows): a venue's own table, never a forecast; a manager may override an advisory window with a reason, never a hard one; no owner emergency override | 5 | Venues hiring on water | Kept; the owner decides whether the worklist should message customers |
+| [Finding an opponent](#finding-an-opponent): a late cancellation by the booker owes the opposing team's half back only in the split's proportion; open games' notes not checked for contact details; a typed team name, no roster; the level not enforced; no browser scenario | 2 / 5 / 7 | Captains of team sports | The owner decides whether a late cancellation owes the opposing team all of its half, and whether open games' notes should refuse contact details; the [email and payment integrations](#integrations-awaiting-live-verification-or-a-partner) checked live |
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
@@ -1226,6 +1227,47 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   once a game, and the reminder goes as any email does (its live delivery is
   the email [integration](#integrations-awaiting-live-verification-or-a-partner));
   there is no WhatsApp or push reminder, and no reminder by itself.
+
+### Finding an opponent
+
+([Finding an opponent](../features/matchmaking.md#finding-an-opponent),
+[ADR 0090](../architecture/decisions/0090-finding-an-opponent-for-a-booked-pitch.md).)
+
+- **A late cancellation by the booker owes the opposing team's half back only in
+  the split's proportion:** the half is a share of the booker's split, so when the
+  booker cancels past the venue's cutoff, the venue keeps its late fee on the
+  whole booking and the opposing captain is owed back what the booker is (the
+  split's own rule for friends' shares). Withdrawing by either side before then owes
+  it back in full. Whether an opposing team should get all of its half back when
+  the booker cancels late is the owner's money decision; until then the split's
+  rule stands and the page says the booking is the booker's.
+- **The open games' own notes are not checked for contact details:** a listing's
+  note refuses a phone number or email by the messages' rule (`contactDetail`), as
+  the decision asked ("reuse the open games' rule"); open games have no such rule
+  of their own, so a game's note is not checked. Whether it should be is for the
+  owner; nothing about open games was changed.
+- **A typed team name, not a persistent team; no roster:** a captain types a name
+  each time (2 to 40 characters), not checked against [teams](../features/tournaments.md#teams)
+  or for being unique; who plays for either side is not recorded. A rude name is
+  reported as any player is.
+- **The level is a word:** shown and filtered by nothing but the activity, area and
+  date; never enforced, never ranked, and no opponent is suggested.
+- **Half, or nothing:** the opposing team pays half of what is left to pay or
+  nothing; no other proportion, and no share for each of its players.
+- **The booking moving is not told by this workflow:** a listing follows its
+  booking's time and court; a matched opposing captain sees the new time on the
+  Play page but is not emailed about the move by it.
+- **A half started before a withdrawal and paid long after:** a payment page the
+  previous opposing captain opened stays payable at the gateway; paid after the
+  split closed it is owed back at once, but paid after another team's acceptance
+  opened the split again (and more than a day after it was opened, when the split
+  stops waiting for it) it counts towards the new team's half.
+- **Fixed limits:** five listings and ten requests a day per account, besides the
+  address limit on the routes; constants, not a venue's setting.
+- **Not checked in a browser scenario, nor in parallel on Postgres:** the library,
+  the routes and the screens are tested on PGlite; the emails' live delivery is
+  the email [integration](#integrations-awaiting-live-verification-or-a-partner)
+  and paying the half is the payments one.
 
 ### A group organiser's week
 
