@@ -45,6 +45,8 @@ interface Row {
   bookings7: number;
   bookings30: number;
   bookings_quiet: number;
+  /** Live for at least QUIET_DAYS, so a quiet fortnight is the venue's, not a new venue's first days. */
+  live_long: boolean;
   last_booking_at: string | null;
   staff_last_seen: string | null;
   staff_recent: number;
@@ -74,6 +76,7 @@ export async function platformOverview(): Promise<OverviewVenue[]> {
          SELECT venue_id, COUNT(*)::int AS open_cases FROM support_cases WHERE status <> 'closed' AND venue_id IS NOT NULL GROUP BY venue_id
        )
        SELECT v.id, v.name, v.area, bz.name AS business_name, v.published_at, v.suspended_at,
+              (v.published_at IS NOT NULL AND v.published_at <= datetime('now', '-${QUIET_DAYS} days')) AS live_long,
               COALESCE(m.bookings7, 0) AS bookings7, COALESCE(m.bookings30, 0) AS bookings30, COALESCE(m.bookings_quiet, 0) AS bookings_quiet,
               m.last_booking_at, s.staff_last_seen, COALESCE(s.staff_recent, 0) AS staff_recent, COALESCE(k.open_cases, 0) AS open_cases
          FROM venues v
@@ -97,7 +100,7 @@ export async function platformOverview(): Promise<OverviewVenue[]> {
       lastBookingAt: r.last_booking_at,
       staffLastSeen: r.staff_last_seen,
       openCases: Number(r.open_cases),
-      quietLive: status === "live" && Number(r.bookings_quiet) === 0,
+      quietLive: status === "live" && Boolean(r.live_long) && Number(r.bookings_quiet) === 0,
       staffAway: Number(r.staff_recent) === 0,
     };
   });

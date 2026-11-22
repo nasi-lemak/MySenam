@@ -115,6 +115,14 @@ describe("the platform overview", () => {
     expect(row(all, draft)).toMatchObject({ quietLive: false, staffAway: true, staffLastSeen: null });
   });
 
+  it("does not call a venue quiet in its first 14 days live", async () => {
+    const db = getDb();
+    await db.prepare("UPDATE venues SET published_at = datetime('now', '-3 days') WHERE id = ?").run(quiet);
+    expect(row(await platformOverview(), quiet)).toMatchObject({ status: "live", quietLive: false });
+    await db.prepare("UPDATE venues SET published_at = datetime('now', '-60 days') WHERE id = ?").run(quiet);
+    expect(row(await platformOverview(), quiet)).toMatchObject({ quietLive: true });
+  });
+
   it("counts a business manager as the venue's staff", async () => {
     const biz = (await getDb().prepare("INSERT INTO businesses (name) VALUES ('Away Group') RETURNING id").get()) as { id: number };
     await getDb().prepare("UPDATE venues SET business_id = ? WHERE id = ?").run(biz.id, suspended);
