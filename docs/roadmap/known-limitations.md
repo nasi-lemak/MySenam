@@ -247,7 +247,7 @@ and are not counted below.
 | [The front desk](#the-front-desk): a paid booking is not extended; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; dialogs left in the day list; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a paid booking's extension); the scenarios run on the AI VM with the next release check |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
-| [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; no calendar feed; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders, the feed and the attachment are [roadmap](roadmap.md) rows |
+| [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; the matches' calendar feed unchecked with real calendar apps; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders and the attachment are [roadmap](roadmap.md) rows; the feed checked by subscribing a real calendar to it |
 | [Deliberately unsupported](#deliberately-unsupported): surge pricing, referral credit, one country per install, storefronts not data separation, no turnstiles, signed sets prove origin only, off-site copies need a location | 5 | — | Kept |
 | [Business-process audit, 6 November 2026: open items](#business-process-audit-6-november-2026-open-items): what is still open, partly fixed or waiting for a decision after the 7 November hardening round (counted in its [record](../audits/hardening-2026-11-07.md#2-what-the-round-did-to-each-remaining-finding)), and what the fixes left | 1 / 2 / 5 / 6 / 7 | Venues, customers, the platform | The remediation order is in the [audit's roadmap](../audits/remediation-roadmap-2026-11-06.md); decisions are the owner's, in the [business decisions](../audits/business-decisions-2026-11-06.md) |
 
@@ -1059,9 +1059,13 @@ and the venue's staff screens do not show whether a partner accepted. In a knock
 time, with who they now play, rather than keep a name that is no longer true (each match and pairing is told once). Kept by
 decision (21 November 2026, the owner leaving it to the team's judgement): a player who was told an opponent is told the
 one they now play. *Your matches* lists
-no heats of a performance event, a box league's match has no day until the players arrange it, and its calendar file is a
-download per match, not a feed (a second download replaces the entry by its UID; a personal calendar feed is a
-[roadmap](roadmap.md) row). A ladder challenge's *Book a court* fills in the agreed day, start and length only: the booking
+no heats of a performance event, and a box league's match has no day until the players arrange it, so it is in neither
+a calendar file nor the account's [calendar feed](../features/tournaments.md#a-calendar-feed-of-your-matches). The feed
+lists only matches still to play or settle (a settled match leaves it, so a calendar keeps no history of them); its
+links are on the install's own address, not a venue's own domain; it has no rate limit of its own, as the staff
+calendar's has none (the token is 192 random bits); and it has not been subscribed to from a real calendar app
+(Google Calendar, Outlook, a phone), which fetch it from their own servers and refresh it on their own schedule, so how
+soon a change shows there is theirs. A ladder challenge's *Book a court* fills in the agreed day, start and length only: the booking
 made does not attach itself to the challenge (its code is still added by hand; a roadmap row). The emails go through the
 outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is machine-assisted; tested on PGlite, with no
 browser scenario.
