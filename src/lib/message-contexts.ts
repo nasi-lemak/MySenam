@@ -328,7 +328,7 @@ async function teamFixtureContext(id: number): Promise<Context | null> {
 }
 
 /**
- * Two captains matched on a booked pitch (lib/opponents.ts; ADR 0090): the booker and the captain whose request they accepted,
+ * Two captains matched on a booked pitch (lib/opponents.ts; ADR 0091): the booker and the captain whose request they accepted,
  * each shown by their team's name. A request never accepted is no context. It ends once the booking has been played or
  * cancelled, or when either side withdrew: read-only then, as a game called off is. Both are declared adults: a child is never
  * matched, and messaging's own rules (adults who turned it on) apply as everywhere.

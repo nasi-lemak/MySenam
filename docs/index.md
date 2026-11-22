@@ -160,7 +160,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0087 Travel visits between venues, opt-in, capped, with no money between them](architecture/decisions/0087-travel-visits-between-venues.md)
 [0088 PostgreSQL 19 in production, from the PostgreSQL project's repository](architecture/decisions/0088-postgresql-19-in-production.md)
 [0089 A group's games take a roll call: each member invited, answering in or out](architecture/decisions/0089-roll-call-for-a-groups-games.md)
-[0090 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0090-finding-an-opponent-for-a-booked-pitch.md)
+[0091 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md)
 
 ## Integrations
 

@@ -8,7 +8,7 @@ import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { money } from "./region";
 import type { T } from "./i18n";
 import type { Booking, Sport } from "./types";
-import { LEVELS, type Level } from "./games";
+import { LEVELS, NOTE_CONTACT, type Level } from "./games";
 import { contactDetail } from "./messages";
 import { blockedBetween } from "./player-safety";
 import { declaredAdult } from "./player-profiles";
@@ -17,7 +17,7 @@ import { NAMES_PARTICIPANTS } from "./participants";
 import { closeSplit, splitForOpponent, splitPath, type SplitBar } from "./splits";
 
 /**
- * Finding an opposing team for a booked pitch ("cari lawan"; ADR 0090, docs/features/matchmaking.md#finding-an-opponent).
+ * Finding an opposing team for a booked pitch ("cari lawan"; ADR 0091, docs/features/matchmaking.md#finding-an-opponent).
  *
  * The booker of a confirmed booking still to come, on a court of a team sport (the catalogue's `team` category: futsal,
  * football and the rest), marks it *Looking for an opponent*, under a team name they type, a level and an optional note
@@ -61,7 +61,8 @@ const REFUSALS = {
   OPP_TEAM_NAME: ["Give your team a name of 2 to 40 characters.", 400],
   OPP_LEVEL: ["Unknown level.", 400],
   OPP_MONEY: ["Choose whether they pay half the court or join free.", 400],
-  OPP_NOTE_CONTACT: ["Leave phone numbers and email addresses out of the note: you can talk in the app once you are matched.", 400],
+  /** The same refusal as an open game's note (lib/games.ts `NOTE_CONTACT`). */
+  NOTE_CONTACT: [NOTE_CONTACT, 400],
   OPP_LIST_LIMIT: ["You have listed a lot of bookings today. Please try again tomorrow.", 429],
   OPP_HALF_PAID: ["This booking is paid already, so there is no half for them to pay. Choose free to join.", 409],
   OPP_HALF_HELD: ["This venue holds a booking only until it is paid, so they cannot pay half. Pay it first, then choose free to join.", 409],
@@ -246,7 +247,7 @@ export async function listForOpponent(
   if (!(OPPONENT_MONEY as readonly unknown[]).includes(input.money)) return refuse("OPP_MONEY");
   const moneyChoice = input.money as OpponentMoney;
   const note = typeof input.note === "string" ? input.note.replace(/\r\n?/g, "\n").trim().slice(0, NOTE_MAX) || null : null;
-  if (note && contactDetail(note)) return refuse("OPP_NOTE_CONTACT");
+  if (note && contactDetail(note)) return refuse("NOTE_CONTACT");
   if (typeof input.bookingCode !== "string" || !input.bookingCode.trim()) return refuse("OPP_NOT_YOURS");
 
   const db = getDb();
@@ -738,6 +739,39 @@ export async function opponentsExport(userId: number): Promise<{ listings: unkno
       )
       .all(userId),
   };
+}
+
+/**
+ * The booker cancelling past the venue's cutoff (lib/store.ts, their own cancellation or their account closing), on a booking
+ * matched with an opposing team who pay half (the team's decision of 23 November 2026): it was the booker's choice, so the
+ * opposing captain gets their whole half back, and what the venue keeps under its late terms (its share of everything paid
+ * towards the booking, as it would keep of friends' shares) comes out of the booker's own refund, up to what the booker paid;
+ * where the booker paid less, the venue keeps only that. `booker`: the share of the booker's own payments given back;
+ * `split`: of the split's. Anything else (no match, no half, cancelled in time) is `share` for both, as before; the venue
+ * cancelling never asks this.
+ */
+export async function lateCancelShares(bookingId: number, share: number): Promise<{ booker: number; split: number }> {
+  const same = { booker: share, split: share };
+  if (share >= 1) return same;
+  const db = getDb();
+  const m = (await db
+    .prepare(
+      `SELECT s.id AS split_id, b.payment_status, b.total_price::float AS total, b.shares_paid::float AS shares_paid, b.deposit_paid::float AS deposit_paid
+         FROM opponent_listings l JOIN booking_splits s ON s.id = l.split_id AND s.closed_at IS NULL JOIN bookings b ON b.id = l.booking_id
+        WHERE l.booking_id = ? AND l.status = 'matched' AND l.money = 'half'`
+    )
+    .get(bookingId)) as { split_id: number; payment_status: string; total: number; shares_paid: number; deposit_paid: number } | undefined;
+  if (!m) return same;
+  const theirs = (await db
+    .prepare("SELECT COALESCE(SUM(amount), 0)::float AS paid FROM online_payments WHERE split_id = ? AND purpose = 'split' AND status = 'paid' AND refund_due = 0")
+    .get(m.split_id)) as { paid: number };
+  // What the booker paid towards the booking, as a cancellation measures what it keeps (lib/store.ts `customerCancel`).
+  const { paidPartLeft } = await import("./store");
+  const mine =
+    m.payment_status === "paid" ? Math.max(0, Number(m.total) - Number(m.shares_paid)) * (await paidPartLeft(bookingId)) : Number(m.deposit_paid ?? 0);
+  if (mine <= 0) return { booker: share, split: 1 };
+  const keep = (1 - share) * (mine + Number(theirs.paid));
+  return { booker: Math.max(0, (mine - keep) / mine), split: 1 };
 }
 
 // ------------------------------------------------------------------ notices

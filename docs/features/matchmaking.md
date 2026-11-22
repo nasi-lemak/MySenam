@@ -8,7 +8,7 @@ reporting players.
 Status: [feature status](../product/feature-status.md#open-games-and-matchmaking).
 Design: [ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md),
 for moving a game, [ADR 0018](../architecture/decisions/0018-moving-open-games-by-consent.md),
-and for finding an opponent, [ADR 0090](../architecture/decisions/0090-finding-an-opponent-for-a-booked-pitch.md).
+and for finding an opponent, [ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md).
 
 ## Scope and roles
 
@@ -90,6 +90,20 @@ and only that (`src/lib/games.ts`).
   booking owes it again (joining moves no money: the venue refunds), and points
   to the game's own card (`/games?game=ID`) for *Suggested players* or a link
   to share. Somebody leaving because their account is closed is not named.
+
+### A game's note
+
+A host's note on a game (*Note*, up to 300 characters) is refused if it carries
+a phone number or an email address, by the rule messages use (`contactDetail` in
+`src/lib/messages.ts`): on opening a game and on changing its note, and on a
+booking [looking for an opponent](#finding-an-opponent), always in the same
+words (`NOTE_CONTACT`: *Leave phone numbers and email addresses out of the note:
+once you play together, you can talk in the app.*). Decided by the team on 23
+November 2026. A score or a time is not a number to call ("5-3", "8.30"). Notes
+written before the rule are left as they are: changing a game's places, share
+or level leaves its note alone, and only a note changed is checked
+([known limitations](../roadmap/known-limitations.md#finding-an-opponent)).
+Tested in `tests/opponents.test.ts`.
 
 ### How many a game looks for
 
@@ -181,7 +195,8 @@ runs under the game's row lock, as anything that takes or frees a place does:
   place, with what it was, and that they may leave before the start if it no
   longer suits them; it is between zero and the court's price, as when opened.
 - **Level and note** change nothing anybody agreed to pay and are shown on the
-  game; nobody is emailed. The time is changed only by
+  game; nobody is emailed. A note changed to carry a phone number or email is
+  refused ([a game's note](#a-games-note)). The time is changed only by
   [moving the game](#moving-a-game-to-another-time).
 - A weekly game's new dates take the settings of its newest date, so *this and
   later dates* also carries a change into the weeks opened afterwards.
@@ -668,7 +683,7 @@ through a group both sides agreed to.
 
 A team that has booked a pitch can look for another team to play ("cari
 lawan"), decided by the team on 23 November 2026, the owner having delegated it
-([ADR 0090](../architecture/decisions/0090-finding-an-opponent-for-a-booked-pitch.md);
+([ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md);
 `src/lib/opponents.ts`, `src/components/Opponents.tsx`). It is built on the open
 games' rules: one row per booking, one row per captain asking, every change under
 the booking's row lock and then the listing's, and nothing books a court: **the
@@ -681,8 +696,8 @@ booking is the booker's in every case.**
   never verified). On their booking's page (*My booking*) they choose *Look for an
   opponent* and give a **team name** they type (2 to 40 characters), a **level**
   (the [four levels](#what-each-level-means), or any), an optional **note** (up to
-  300 characters; one carrying a phone number or an email address is refused, by
-  the rule messages use, `contactDetail` in `src/lib/messages.ts`), and **who
+  300 characters; one carrying a phone number or an email address is refused,
+  as an open game's is: [notes](#a-games-note)), and **who
   pays** (below). Refused, saying why: a booking for somebody they manage, a class
   place, another sport, a booking cancelled or started, a booking that is an
   [open game](#hosting-and-joining) (and an open game cannot be opened on a booking
@@ -732,7 +747,26 @@ booking is the booker's in every case.**
     booking waits (its half is the opposing team's). Withdrawing, by either side,
     closes that split: a half already paid is owed back by the venue (on its list
     of refunds) and the booking owes it again; its link takes no more payment.
-    Another team accepted later gets the same split opened afresh.
+    **Another team accepted later gets a share of its own**, with its own link
+    (decided 23 November 2026): a closed share is never opened again, so a payment
+    that still lands on it (a page the team that withdrew had left open) never
+    counts towards the new team's half; it is owed back to its payer at once, by
+    the path every payment landing on a closed share takes.
+  - **The booker cancelling late** (past the venue's cutoff, themselves or by
+    closing their account), decided 23 November 2026: it was the booker's choice,
+    not the opposing team's, so **the opposing captain gets their whole half
+    back**. What the venue keeps under its late-cancellation terms (its share of
+    everything paid towards the booking, the half included) comes out of the
+    booker's own refund, up to what the booker paid; where the booker paid less
+    than that, the venue keeps only what the booker paid. So, of an 80 booking with
+    the half (40) paid and a venue keeping 25%: the venue keeps 20, the booker gets
+    20 of their 40 back, the opposing team all 40; at 50% the booker gets nothing
+    back and the opposing team still 40; a booker who had paid nothing loses
+    nothing and the venue keeps nothing. It goes through the cancellation's own
+    refund, credit-note and counter-owed paths (`lateCancelShares` in
+    `src/lib/opponents.ts`, the shares `refundBooking` in `src/lib/store.ts` gives
+    back). **The venue cancelling** gives both back what its own rules give, as
+    for any booking.
 - **After acceptance** both captains see the other team's name and the other
   captain's first name and initial (*Aina L.*), never a phone number or email,
   and a link to their conversation: a context of its own between the two
@@ -752,7 +786,9 @@ limits, finding by adults only and never across a block, asking, accepting with
 the others told, declining, withdrawing either side, the booking cancelled, an
 account closing, the conversation's seats, free to join moving no money, half the
 court as a share paid online to the venue and owed back on withdrawal, and half
-refused by the splits' rules), `tests/opponents-routes.test.ts` (signed out,
+refused by the splits' rules, a new team's share of its own with a stale payment
+owed back, and the booker cancelling late against the venue cancelling),
+`tests/opponents-routes.test.ts` (signed out,
 minors, blocked accounts, each route) and `tests/components/opponents.test.tsx`
 (the list, the request, the booker's panel). Limits are in
 [known limitations](../roadmap/known-limitations.md#finding-an-opponent).

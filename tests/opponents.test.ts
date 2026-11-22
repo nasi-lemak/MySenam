@@ -6,7 +6,9 @@ process.env.MYSENAM_COUNTRY = "SG";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { openGame } from "../src/lib/games";
+import { editGame, NOTE_CONTACT, openGame } from "../src/lib/games";
+import { setCancelPolicy } from "../src/lib/cancel-policy";
+import { documentFor } from "../src/lib/documents";
 import { contextOf } from "../src/lib/message-contexts";
 import {
   answerRequest,
@@ -23,15 +25,15 @@ import {
   withdrawListing,
   withdrawRequest,
 } from "../src/lib/opponents";
-import { savePaymentSettings, settleBill, startSplitPayment } from "../src/lib/payments";
+import { savePaymentSettings, settleBill, startBookingPayment, startSplitPayment } from "../src/lib/payments";
 import { blockPlayer, reportPlayer } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
 import { splitBooking, splitByToken } from "../src/lib/splits";
-import { cancelBooking, createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
+import { adminCancelBooking, cancelBooking, createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 
 /**
- * Finding an opposing team for a booked pitch (ADR 0090; docs/features/matchmaking.md#finding-an-opponent; lib/opponents.ts):
+ * Finding an opposing team for a booked pitch (ADR 0091; docs/features/matchmaking.md#finding-an-opponent; lib/opponents.ts):
  * listed only on a team sport's confirmed booking still to come, by its booker, a declared adult; found only by declared
  * adults, never across a block; asked, accepted (the others told it was taken), declined and withdrawn under the booking's
  * lock; half the court made a share through the split and paid online to the venue, or free to join with no money; notes
@@ -39,6 +41,7 @@ import { addDays, todayISO } from "../src/lib/time";
  */
 
 let n = 0;
+let venueId: number;
 let futsal: number;
 let badminton: number;
 let cashFutsal: number;
@@ -109,6 +112,7 @@ beforeAll(async () => {
   const court = await createCourt({ venueId: made.venue.id, name: "Court 1", sport: "badminton", offPeakRate: 30, peakRate: 30 });
   const cash = await createCourt({ venueId: plain.venue.id, name: "Pitch C", sport: "futsal", offPeakRate: 60, peakRate: 60 });
   if (!pitch.ok || !court.ok || !cash.ok) throw new Error("court");
+  venueId = made.venue.id;
   futsal = pitch.court.id;
   badminton = court.court.id;
   cashFutsal = cash.court.id;
@@ -157,7 +161,7 @@ describe("listing a booking as looking for an opponent", () => {
     const booker = await player();
     const b = await booking(booker);
     for (const note of ["WhatsApp me 012-345 6789", "call +65 9123 4567", "email cap@example.com"])
-      expect(await listForOpponent(booker.id, { bookingCode: b.code, teamName: "Harimau FC", note, money: "free" })).toMatchObject({ ok: false, code: "OPP_NOTE_CONTACT" });
+      expect(await listForOpponent(booker.id, { bookingCode: b.code, teamName: "Harimau FC", note, money: "free" })).toMatchObject({ ok: false, code: "NOTE_CONTACT" });
     // A score or a time is not a number to call.
     expect(await listForOpponent(booker.id, { bookingCode: b.code, teamName: "Harimau FC", note: "Last time 5-3, kick off 8.30", money: "free" })).toMatchObject({ ok: true });
   });
@@ -408,12 +412,51 @@ describe("money", () => {
     expect(await startSplitPayment(token, { name: "Ravi", phone: "93001234" })).toMatchObject({ ok: false, status: 409 });
     expect((await mails(a)).some((m) => m.body.includes("refunded by the venue"))).toBe(true);
 
-    // Another team accepted later gets the same split opened afresh.
+    // Another team accepted later gets a share of its own, with its own link; the old one stays closed.
     const c = await player();
     const rc = await asked(c, listing.id);
     const again = await answerRequest(booker.id, rc.id, "accept");
     expect(again).toMatchObject({ ok: true, listing: { share: { amount: 40, paid: false } } });
-    expect(await splitByToken(token)).toMatchObject({ closed: null, paid: 0 });
+    const cToken = (await myRequests(c.id)).find((r) => r.id === rc.id)!.share!.path.split("/").pop()!;
+    expect(cToken).not.toBe(token);
+    expect(await splitByToken(token)).toMatchObject({ closed: "withdrawn" });
+    expect(await splitByToken(cToken)).toMatchObject({ closed: null, paid: 0, share: 40 });
+  });
+
+  it("a payment page left open by a team that withdrew never counts towards the next team's half: it is owed back to its payer", async () => {
+    fakeStripe();
+    const booker = await player();
+    const { b, listing } = await listed(booker, "half");
+    const [first, second] = [await player(), await player()];
+    const r1 = await asked(first, listing.id);
+    await answerRequest(booker.id, r1.id, "accept");
+    const oldToken = (await myRequests(first.id)).find((r) => r.id === r1.id)!.share!.path.split("/").pop()!;
+    // The first captain opens the payment page, then withdraws before paying.
+    const stale = await startSplitPayment(oldToken, { name: "Stale Payer", phone: "93005555" });
+    if (!stale.ok) throw new Error(stale.error);
+    expect(await withdrawRequest(first.id, r1.id)).toEqual({ ok: true });
+    // The next team is accepted at once, the old page still open: a split of its own, not held up by the old page.
+    const r2 = await asked(second, listing.id);
+    expect(await answerRequest(booker.id, r2.id, "accept")).toMatchObject({ ok: true, listing: { share: { amount: 40, paid: false } } });
+    const newToken = (await myRequests(second.id)).find((r) => r.id === r2.id)!.share!.path.split("/").pop()!;
+    expect(newToken).not.toBe(oldToken);
+    // The old page is paid after all: owed back to its payer at once, counting towards nothing.
+    await settleBill({ billId: billOf(stale.url), paid: true, paidAt: null });
+    const late = (await getDb().prepare("SELECT status, amount, refund_due FROM online_payments WHERE payer_name = 'Stale Payer'").get()) as {
+      status: string;
+      amount: string;
+      refund_due: string;
+    };
+    expect(late.status).toBe("paid");
+    expect(Number(late.refund_due)).toBe(Number(late.amount));
+    expect((await findBooking(b.code, b.phone))!).toMatchObject({ sharesPaid: 0, paymentStatus: "unpaid" });
+    expect(await splitByToken(newToken)).toMatchObject({ paid: 0, closed: null });
+    expect((await bookerListingOf(booker.id, b.code))!.share).toMatchObject({ amount: 40, paid: false });
+    // The new team's own payment counts.
+    const theirs = await startSplitPayment(newToken, { name: "Second Captain", phone: "93006666" });
+    if (!theirs.ok) throw new Error(theirs.error);
+    await settleBill({ billId: billOf(theirs.url), paid: true, paidAt: null });
+    expect((await findBooking(b.code, b.phone))!.sharesPaid).toBe(40);
   });
 
   it("they pay half is refused, saying why, where the splits' own rules do not allow it", async () => {
@@ -437,5 +480,105 @@ describe("money", () => {
     await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(later.b.id);
     expect(await answerRequest(booker.id, ra.id, "accept")).toMatchObject({ ok: false, code: "OPP_HALF_PAID" });
     expect((await bookerListingOf(booker.id, later.b.code))!).toMatchObject({ status: "open", requests: [{ status: "requested" }] });
+  });
+});
+
+describe("the booker cancelling late, with an opposing team paying half", () => {
+  let cutoff: number;
+  /** Late from now on: the venue's cutoff thirty days ahead, and the share of what was paid it keeps past it. */
+  async function lateTerms(keep: number) {
+    cutoff = ((await getDb().prepare("SELECT cancel_cutoff_hours FROM venues WHERE id = ?").get(venueId)) as { cancel_cutoff_hours: number }).cancel_cutoff_hours;
+    await getDb().prepare("UPDATE venues SET cancel_cutoff_hours = 720 WHERE id = ?").run(venueId);
+    await setCancelPolicy(venueId, { lateKeep: keep });
+  }
+  afterEach(async () => {
+    await setCancelPolicy(venueId, {});
+    if (cutoff !== undefined) await getDb().prepare("UPDATE venues SET cancel_cutoff_hours = ? WHERE id = ?").run(cutoff, venueId);
+  });
+
+  /** A booking of 80 matched with a team who paid their half of 40 online; the booker pays the rest online if asked. */
+  async function matchedAndPaid(keep: number, bookerPays: boolean) {
+    fakeStripe();
+    await lateTerms(keep);
+    const booker = await player();
+    const { b, listing } = await listed(booker, "half");
+    const a = await player();
+    const r = await asked(a, listing.id);
+    await answerRequest(booker.id, r.id, "accept");
+    const token = (await myRequests(a.id)).find((x) => x.id === r.id)!.share!.path.split("/").pop()!;
+    const payer = `Half ${n}`;
+    const half = await startSplitPayment(token, { name: payer, phone: "93007777" });
+    if (!half.ok) throw new Error(half.error);
+    await settleBill({ billId: billOf(half.url), paid: true, paidAt: null });
+    if (bookerPays) {
+      const rest = await startBookingPayment({ codes: [b.code], phone: b.phone });
+      if (!rest.ok) throw new Error(rest.error);
+      expect(rest.amount).toBe(40);
+      await settleBill({ billId: billOf(rest.url), paid: true, paidAt: null });
+      expect((await findBooking(b.code, b.phone))!.paymentStatus).toBe("paid");
+    }
+    return { b, payer };
+  }
+  const half = async (payer: string) =>
+    (await getDb().prepare("SELECT id, refund_due::float AS due FROM online_payments WHERE payer_name = ?").get(payer)) as { id: number; due: number };
+  const bookersOwn = async (bookingId: number) =>
+    (await getDb()
+      .prepare(
+        `SELECT COALESCE(SUM(p.refund_due), 0)::float AS due FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
+          WHERE pb.booking_id = ? AND p.purpose = 'booking' AND p.status = 'paid'`
+      )
+      .get(bookingId)) as { due: number };
+
+  it("gives the opposing team all of its half back; the booker who paid nothing loses nothing, and the venue keeps nothing", async () => {
+    const { b, payer } = await matchedAndPaid(50, false);
+    const cancelled = await cancelBooking(b.code, b.phone);
+    expect(cancelled).toMatchObject({ ok: true, kept: 0 });
+    const theirs = await half(payer);
+    expect(theirs.due).toBe(40);
+    // Its receipt credited in full, through the split's own path.
+    const receipt = (await documentFor(`payment:${theirs.id}`))!;
+    expect(await documentFor(`credit:${receipt.id}`)).toMatchObject({ kind: "credit_note", total: 40 });
+  });
+
+  it("takes what the venue keeps of everything paid out of the booker's own refund, up to what the booker paid", async () => {
+    // Half kept of the 80 paid is 40: all of the booker's 40, none of the opposing team's.
+    const all = await matchedAndPaid(50, true);
+    expect(await cancelBooking(all.b.code, all.b.phone)).toMatchObject({ ok: true, kept: 40 });
+    expect((await half(all.payer)).due).toBe(40);
+    expect((await bookersOwn(all.b.id)).due).toBe(0);
+  });
+
+  it("a quarter kept of 80 is 20, from the booker's 40; the opposing team still gets all 40 back", async () => {
+    const some = await matchedAndPaid(25, true);
+    expect(await cancelBooking(some.b.code, some.b.phone)).toMatchObject({ ok: true, kept: 20 });
+    expect((await half(some.payer)).due).toBe(40);
+    expect((await bookersOwn(some.b.id)).due).toBe(20);
+  });
+
+  it("the venue cancelling gives both back what its own rules give, as before", async () => {
+    const venue = await matchedAndPaid(50, true);
+    expect(await adminCancelBooking(venue.b.code)).toMatchObject({ ok: true });
+    expect((await half(venue.payer)).due).toBe(40);
+    expect((await bookersOwn(venue.b.id)).due).toBe(40);
+  });
+});
+
+describe("an open game's note", () => {
+  it("refuses a phone number or an email when a game is opened or its note changed, in the listing's words; an older note stands", async () => {
+    const host = await player();
+    const b = await booking(host);
+    const opened = await openGame(host.id, { bookingCode: b.code, spots: 2, level: null, share: 0, autoAccept: true, note: "WhatsApp 012-345 6789" });
+    expect(opened).toMatchObject({ ok: false, code: "NOTE_CONTACT", status: 400, error: NOTE_CONTACT });
+    const fine = await openGame(host.id, { bookingCode: b.code, spots: 2, level: null, share: 0, autoAccept: true, note: "Kick off 8.30, score 5-3 last week" });
+    if (!fine.ok) throw new Error(fine.error);
+    expect(await editGame(host.id, fine.game.id, { note: "mail me: host@example.com" })).toMatchObject({ ok: false, code: "NOTE_CONTACT" });
+    expect(await editGame(host.id, fine.game.id, { note: "Bring a dark shirt" })).toMatchObject({ ok: true, game: { note: "Bring a dark shirt" } });
+    // A note written before the rule is left alone: other changes still go through, and it stays as it was.
+    await getDb().prepare("UPDATE open_games SET note = ? WHERE id = ?").run("old: 012-345 6789", fine.game.id);
+    expect(await editGame(host.id, fine.game.id, { spots: 3 })).toMatchObject({ ok: true, game: { spots: 3, note: "old: 012-345 6789" } });
+    expect(await editGame(host.id, fine.game.id, { spots: 4, note: "old: 012-345 6789" })).toMatchObject({ ok: true });
+    // The listing's note is refused in the same words.
+    const listedNote = await listForOpponent(host.id, { bookingCode: (await booking(host)).code, teamName: "Harimau FC", note: "012-345 6789", money: "free" });
+    expect(listedNote).toMatchObject({ ok: false, code: "NOTE_CONTACT", error: NOTE_CONTACT });
   });
 });

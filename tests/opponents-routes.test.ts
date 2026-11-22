@@ -68,7 +68,7 @@ describe("the opponents routes", () => {
     expect(await again.json()).toMatchObject({ code: "OPP_LISTED" });
     const contact = await list.POST(req("/api/opponents", "POST", booker.cookie, { bookingCode: (await booking(booker)).code, teamName: "Harimau FC", money: "free", note: "text me at 012 345 6789" }));
     expect(contact.status).toBe(400);
-    expect(await contact.json()).toMatchObject({ code: "OPP_NOTE_CONTACT" });
+    expect(await contact.json()).toMatchObject({ code: "NOTE_CONTACT" });
 
     // A minor, or somebody who has not said, is refused the list and the shared link.
     const minor = await player(false);

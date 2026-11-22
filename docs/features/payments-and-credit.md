@@ -1309,9 +1309,19 @@ booking stays the booker's, who owes the rest.
   migration 0375): a half already paid is owed back by the venue (its receipt
   credited, under *Refunds owed*) and the booking owes it again (`unpayShare`, as a
   game player's share); the link then takes no payment (*no longer asked for*), and
-  a payment arriving afterwards is owed back at once. Another team accepted later
-  gets the same split opened afresh. The booking cancelled owes it back as any
-  split share above.
+  a payment arriving afterwards is owed back at once, to its payer (`countSplitShare`).
+  A closed split is never opened again: another team accepted later, or the
+  booker's own split afterwards, is a split of its own with its own link
+  (at most one split of a booking is open: `uq_booking_splits_open`), so a page
+  left open on the old one never counts towards the new.
+- **The booker cancelling late** owes the opposing team all of its half (the
+  team's decision of 23 November 2026): what the venue keeps under its late terms,
+  its share of everything paid towards the booking, comes out of the booker's own
+  refund, up to what the booker paid, and never out of the half
+  (`lateCancelShares` in `src/lib/opponents.ts`, through `refundBooking`'s own
+  credit notes, online refunds owed and counter-owed amounts). Friends' shares of
+  an ordinary split keep the rule above. The venue cancelling gives everybody back
+  what its rules give, as for any booking.
 - **Free to join** moves no money at all: no split, no share.
 
 Tested in `tests/opponents.test.ts`.

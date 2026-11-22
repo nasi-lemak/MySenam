@@ -1639,7 +1639,7 @@ export const ZH: Record<Phrase, string> = {
   "err.OPP_TEAM_NAME": "请为球队取一个2到40个字符的名称。",
   "err.OPP_LEVEL": "未知的水平。",
   "err.OPP_MONEY": "请选择对方支付一半场地费或免费参加。",
-  "err.OPP_NOTE_CONTACT": "备注中请勿填写电话号码和电邮地址：配对成功后可在应用内交流。",
+  "err.NOTE_CONTACT": "备注中请勿填写电话号码和电邮地址：一起打球后，您可以在应用内交流。",
   "err.OPP_LIST_LIMIT": "您今天已发布了很多预订，请明天再试。",
   "err.OPP_HALF_PAID": "此预订已付清，没有一半可让对方支付。请选择免费参加。",
   "err.OPP_HALF_HELD": "此场馆只在付款前保留预订，因此对方无法支付一半。请先付款，再选择免费参加。",

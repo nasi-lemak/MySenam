@@ -159,7 +159,11 @@ async function splitOf(booking: Booking, parts: number, opts: { forOpponent?: bo
     // Each friend's share, rounded down to the cent; the booker's part takes the rest.
     const share = Math.floor((Number(b.left) / parts) * 100) / 100;
     if (share <= 0) return { ok: false, bar: "nothing", error: BAR_TEXT.nothing, status: 409 };
-    const existing = (await db.prepare("SELECT id FROM booking_splits WHERE booking_id = ? FOR UPDATE").get(booking.id)) as { id: number } | undefined;
+    // The split still open, if any: a closed one (an opposing team's half after a withdrawal) is never opened again, so a
+    // payment still to land on it can never count towards a new split's shares (it is owed back, `countSplitShare`).
+    const existing = (await db.prepare("SELECT id FROM booking_splits WHERE booking_id = ? AND closed_at IS NULL FOR UPDATE").get(booking.id)) as
+      | { id: number }
+      | undefined;
     if (existing) {
       if ((await paidShares(existing.id)) > 0) return { ok: false, error: "A friend has paid already, so the split stays as it is.", status: 409 };
       const paying = await db
@@ -168,11 +172,10 @@ async function splitOf(booking: Booking, parts: number, opts: { forOpponent?: bo
         )
         .get(existing.id);
       if (paying) return { ok: false, error: "A friend is paying their share now, so the split stays as it is until that payment is settled.", status: 409 };
-      // A split closed when an opposing team withdrew opens afresh.
-      await db.prepare("UPDATE booking_splits SET parts = ?, share = ?, closed_at = NULL WHERE id = ?").run(parts, share, existing.id);
+      await db.prepare("UPDATE booking_splits SET parts = ?, share = ? WHERE id = ?").run(parts, share, existing.id);
     } else {
       await db
-        .prepare("INSERT INTO booking_splits (booking_id, parts, share, token) VALUES (?, ?, ?, ?) ON CONFLICT (booking_id) DO NOTHING")
+        .prepare("INSERT INTO booking_splits (booking_id, parts, share, token) VALUES (?, ?, ?, ?) ON CONFLICT (booking_id) WHERE closed_at IS NULL DO NOTHING")
         .run(booking.id, parts, share, crypto.randomBytes(18).toString("base64url"));
     }
     return null;
@@ -208,7 +211,7 @@ export async function closeSplit(splitId: number): Promise<number> {
 }
 
 export async function splitFor(bookingId: number): Promise<Split | null> {
-  const r = (await getDb().prepare("SELECT * FROM booking_splits WHERE booking_id = ?").get(bookingId)) as
+  const r = (await getDb().prepare("SELECT * FROM booking_splits WHERE booking_id = ? AND closed_at IS NULL").get(bookingId)) as
     | { id: number; booking_id: number; parts: number; share: number | string; token: string }
     | undefined;
   return r ? { id: r.id, bookingId: r.booking_id, parts: r.parts, share: Number(r.share), token: r.token, paid: await paidShares(r.id) } : null;

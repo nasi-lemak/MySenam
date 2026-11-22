@@ -1,5 +1,5 @@
 -- Finding an opposing team for a booked pitch ("cari lawan"): the team's decision of 23 November 2026, the owner having
--- delegated it (ADR 0090; docs/features/matchmaking.md#finding-an-opponent; lib/opponents.ts).
+-- delegated it (ADR 0091; docs/features/matchmaking.md#finding-an-opponent; lib/opponents.ts).
 --
 -- opponent_listings: one row per booking (UNIQUE booking_id): its booker, a declared adult with an account, marked their
 -- confirmed booking of a team-sport court as looking for an opponent, under a team name they typed, a level (the open games'
@@ -48,9 +48,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_opponent_request_accepted ON opponent_reque
 CREATE INDEX IF NOT EXISTS idx_opponent_requests_requester ON opponent_requests (requester_id, created_at);
 
 -- booking_splits.closed_at: a split no longer asked for (the opposing captain's half after either side withdrew): its link
--- takes no payment, a share arriving later is owed back, and a share already paid was put on the venue's refunds when it
--- closed. Splitting the booking again opens it afresh (lib/splits.ts).
+-- takes no payment, a share arriving later is owed back to its payer, and a share already paid was put on the venue's
+-- refunds when it closed. A closed split is never opened again: splitting the booking again (another opposing team accepted,
+-- or the booker's own split) makes a split of its own, with its own link, so nothing paid on the old one counts towards the
+-- new one. So a booking has at most one split not closed, rather than one split in all (lib/splits.ts).
 ALTER TABLE booking_splits ADD COLUMN IF NOT EXISTS closed_at TEXT;
+ALTER TABLE booking_splits DROP CONSTRAINT IF EXISTS booking_splits_booking_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_splits_open ON booking_splits (booking_id) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_booking_splits_booking ON booking_splits (booking_id);
 
 -- The two captains of a match talk in a conversation of its own (docs/features/player-messages.md).
 ALTER TABLE player_message_threads DROP CONSTRAINT IF EXISTS player_message_threads_context_kind_check;

@@ -3211,6 +3211,9 @@ async function customerCancel(booking: Booking): Promise<CancelResult> {
   }
 
   const db = getDb();
+  // What goes back of the booker's own payments and of a split's (lib/opponents.ts `lateCancelShares`): the same share, unless an
+  // opposing team pays half, who then get all of it back and the venue's keep comes out of the booker's refund.
+  let shares = { booker: share, split: share };
   // Claimed in one statement: of two cancels at the same moment, only one refunds.
   // Refunded in the same transaction (M15): cancelled means refunded, even if the server stops a moment later.
   let claimed: boolean;
@@ -3224,9 +3227,10 @@ async function customerCancel(booking: Booking): Promise<CancelResult> {
       if (arrived === "verified" || arrived === "self_checked_in") throw new ArrivedWhileCancelling();
       await releaseBooking(booking.id);
       if (late) await db.prepare("UPDATE bookings SET late_cancelled = 1, late_kept_percent = ? WHERE id = ?").run(keptPercent, booking.id);
-      await refundBooking(booking.id, share);
+      if (late) shares = await (await import("./opponents")).lateCancelShares(booking.id, share);
+      await refundBooking(booking.id, shares.booker, undefined, false, shares.split);
       // Paid at the counter: the credit note is not the refund. The venue owes it back there, less the late share kept (ADR 0074).
-      await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, share);
+      await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, shares.booker);
       // A make-up place given up before the cutoff gives its make-up back (lib/class-makeups.ts); after it, the make-up is lost.
       if (!late && booking.classId) await (await import("./class-makeups")).restoreMakeupTx(booking.id);
       // A class place a membership included, given up before the cutoff, goes back to the month; a late one stays used (lib/class-allowances.ts).
@@ -3245,8 +3249,8 @@ async function customerCancel(booking: Booking): Promise<CancelResult> {
   else await offerSlotPlace(booking.courtId, booking.date);
   const kept =
     booking.paymentStatus === "paid"
-      ? roundMoney((booking.totalPrice - (booking.sharesPaid ?? 0)) * (await paidPartLeft(booking.id)) * (1 - share))
-      : roundMoney((booking.depositPaid ?? 0) * (1 - share));
+      ? roundMoney((booking.totalPrice - (booking.sharesPaid ?? 0)) * (await paidPartLeft(booking.id)) * (1 - shares.booker))
+      : roundMoney((booking.depositPaid ?? 0) * (1 - shares.booker));
   return { ok: true, booking: { ...booking, status: "cancelled" }, ...(late ? { kept } : {}) };
 }
 
@@ -8309,9 +8313,11 @@ export async function cancelForErasure(bookingId: number): Promise<ErasedBooking
   if (done.changes !== 1) return null;
   await releaseBooking(booking.id);
   if (late) await db.prepare("UPDATE bookings SET late_cancelled = 1, late_kept_percent = ? WHERE id = ?").run(keep, booking.id);
-  await refundBooking(booking.id, (100 - keep) / 100);
+  // As the customer's own cancellation: an opposing team paying half gets all of it back (lib/opponents.ts `lateCancelShares`).
+  const shares = late ? await (await import("./opponents")).lateCancelShares(booking.id, (100 - keep) / 100) : { booker: 1, split: 1 };
+  await refundBooking(booking.id, shares.booker, undefined, false, shares.split);
   // A counter payment is owed back at the counter, as for any cancellation by the customer (ADR 0074).
-  await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, (100 - keep) / 100);
+  await (await import("./counter-refunds")).oweCounterToCustomer(booking.id, shares.booker);
   return { bookingId: booking.id, courtId: booking.courtId, date: booking.date, classId: booking.classId ?? null };
 }
 
@@ -8375,7 +8381,9 @@ async function refundBooking(
   /** How a counter payment went back where not as it was paid: as stored credit (lib/counter-refunds.ts). */
   backAs?: string,
   /** A counter payment owed back, not yet handed back (lib/counter-refunds.ts `venueCancel`): its credit note is written when staff settle it. */
-  counterOwed = false
+  counterOwed = false,
+  /** What goes back of friends' or an opposing team's split shares: `share`, unless the booker cancelled late on an opposing team's half. */
+  splitShare = share
 ): Promise<void> {
   // Places already taken off it while paid were settled then: only what is left goes back now.
   const left = await paidPartLeft(bookingId);
@@ -8405,7 +8413,7 @@ async function refundBooking(
   await (await import("./ladders")).ladderBookingCancelled(bookingId);
   // Friends who paid a share of it are owed it back.
   const { splitCancelled } = await import("./splits");
-  await splitCancelled(bookingId, share);
+  await splitCancelled(bookingId, splitShare);
 }
 
 /**
