@@ -1001,6 +1001,8 @@ to hand to the coach, naming no other coach's students.
 Lessons cancelled late are listed apart, with the coach's fee times the share
 the venue kept, for the venue to decide whether the coach is paid for them.
 The report says what is owed; paying the coach happens outside MySenam.
+A coach reads their own row and lessons of it at their own link
+([below](#a-coachs-own-past-and-what-they-are-owed)).
 
 
 ### A coach's own week and time off
@@ -1015,6 +1017,35 @@ off beside the coach. The link is the coach's key: the venue replaces or
 withdraws it as before, and a withdrawn or lapsed link changes nothing. Each
 change made at the link is written to the venue's activity log under the
 coach's name (no staff account), so staff can see who changed the hours.
+
+### A coach's own past and what they are owed
+
+Decided 23 November 2026, under the owner's delegation to the team. Below
+their schedule (today and the 30 days after), the coach's private page
+(`/coach/<token>`; `src/lib/coach-record.ts`; the same as JSON at
+`GET /api/coach/:token/record?month=YYYY-MM`) shows:
+
+- **Past 60 days**: their own lessons and the classes they are the instructor
+  of in the 60 days before today, newest first: the date, the time, the class's
+  name or *Lesson*, the court, and how the
+  [register](#attendance-registers) stands: how many were marked and how many
+  of them came (present or late), or that it was not taken. Counts only: no
+  names and no numbers.
+- **What you are owed** for a month they choose (this month on the venue's
+  clock unless they pick another): their own row of the manager's
+  [coach report](#what-coaches-are-owed), by the same calculation
+  (`coachPayouts`, `coachPayoutLines` in `src/lib/coach-schedule.ts`), never a
+  second one: lessons that went ahead and their hours, the fees on them (paid
+  for and not paid for yet), lessons still to come, no-shows and late
+  cancellations for the venue to decide; then each of their lessons in the
+  month with its date, time, court, booking reference, fee, whether it is
+  paid and how it stands. Lessons only, as the report: a class's pay is not
+  in it. No student's number or name is shown there.
+
+Everything is keyed by the coach the link was made for: another coach's link
+sees nothing of theirs, and a withdrawn or lapsed link is not found
+(`tests/coach-record.test.ts`, which also checks the figures equal the
+manager's report for that coach).
 
 ## Attendance registers
 

@@ -6,7 +6,7 @@ import { getDb } from "../src/lib/db";
 import { rainOut } from "../src/lib/rain-outs";
 import { createBooking, createClassSessions, createCourt, createVenue, enrolInClass, findBooking, getAvailability, getClass, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
-import { rememberLocale } from "../src/lib/notify";
+import { findAnotherTimeUrl, rememberLocale } from "../src/lib/notify";
 
 /**
  * Rained off: every booking and class on the chosen courts in those hours
@@ -138,5 +138,42 @@ describe("the reason each customer is told", () => {
     await bookWith(16, "0123000104", "hana.ms@example.test", "ms");
     expect(await rainOut({ venueId, courtIds: [outdoor], date: day, fromHour: 16, untilHour: 17 })).toMatchObject({ ok: true });
     expect((await toldTo("hana.ms@example.test"))?.body).toContain("Sebab: Dibatalkan kerana hujan");
+  });
+});
+
+describe("a way to book again", () => {
+  const day = addDays(todayISO(), 4);
+  const rows = async (bookingId: number) =>
+    (await getDb()
+      .prepare("SELECT channel, body, params FROM messages WHERE booking_id = ? AND kind = 'booking_cancelled_by_venue' ORDER BY id")
+      .all(bookingId)) as { channel: string; body: string; params: string }[];
+
+  it("the email links to the venue's page for the same activity on the same day, in the customer's language; the WhatsApp template is unchanged", async () => {
+    const was = process.env.MYSENAM_SEND;
+    process.env.MYSENAM_SEND = "log";
+    try {
+      const made = await createBooking({ courtId: outdoor, date: day, hours: [9], name: "Rahim", phone: "0123000201", email: "rahim.ms@example.test" });
+      if (!made.ok) throw new Error(made.error);
+      await rememberLocale([made.booking.id], "ms");
+      expect(await rainOut({ venueId, courtIds: [outdoor], date: day, fromHour: 9, untilHour: 10 })).toMatchObject({ ok: true });
+      const told = await rows(made.booking.id);
+      const email = told.find((r) => r.channel === "email")!;
+      expect(email.body).toContain(`Cari masa lain: http://localhost:3000/venue/${venueId}?sport=tennis&date=${day}&lang=ms`);
+      const whatsapp = told.find((r) => r.channel === "whatsapp")!;
+      expect(whatsapp).toBeDefined();
+      expect(Object.keys(JSON.parse(whatsapp.params)).sort()).toEqual(["ack", "code", "money", "name", "venue", "when", "where"]);
+      expect(whatsapp.body).not.toContain("/venue/");
+    } finally {
+      if (was === undefined) delete process.env.MYSENAM_SEND;
+      else process.env.MYSENAM_SEND = was;
+    }
+  });
+
+  it("is the venue's page for the booking's activity and day, or the next day where that day has gone by", async () => {
+    const venue = { id: venueId, timeZone: "Asia/Kuala_Lumpur" };
+    expect(await findAnotherTimeUrl(venue, { sport: "badminton", date: day })).toBe(`http://localhost:3000/venue/${venueId}?sport=badminton&date=${day}`);
+    const today = todayISO("Asia/Kuala_Lumpur");
+    expect(await findAnotherTimeUrl(venue, { sport: "tennis", date: addDays(today, -2) })).toBe(`http://localhost:3000/venue/${venueId}?sport=tennis&date=${addDays(today, 1)}`);
+    expect(await findAnotherTimeUrl(venue, { sport: "tennis", date: today })).toContain(`date=${today}`);
   });
 });

@@ -21,7 +21,7 @@ import { createApiKey } from "../src/lib/api-keys";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { policyFor, updatePolicy, validateSettings } from "../src/lib/booking-policy";
 import { getDb } from "../src/lib/db";
-import { admitEntry, closeEndedEntries, entryCount, entryOptions, entryResource, openEntries, publicEntries, type AdmitInput } from "../src/lib/entries";
+import { admitEntry, checkOutEntry, closeEndedEntries, entryCount, entryOptions, entryResource, openEntries, publicEntries, unstaffedNow, type AdmitInput } from "../src/lib/entries";
 import { availableCapabilities, requireCapability } from "../src/lib/guide/capabilities";
 import { playbookFor } from "../src/lib/guide/playbook/server";
 import { blockPhone } from "../src/lib/limits";
@@ -32,7 +32,7 @@ import { savePaymentSettings, settleBill, startPassPayment } from "../src/lib/pa
 import { resetRateLimits } from "../src/lib/rate-limit";
 import { createResources } from "../src/lib/resources";
 import { addSignOff } from "../src/lib/sign-offs";
-import { createBooking, createVenue, getLiveOccupancy, getOccupancy, issuePass, listPassesFor, payBookingWithPass, sellMembership, voidPass } from "../src/lib/store";
+import { createBooking, createVenue, getLiveOccupancy, getOccupancy, issuePass, listPassesFor, payBookingWithPass, recordInduction, revokeInduction, sellMembership, voidPass } from "../src/lib/store";
 import { suspendMembership } from "../src/lib/membership-suspensions";
 import { addDays, todayISO } from "../src/lib/time";
 import { setWaiver } from "../src/lib/waivers";
@@ -474,6 +474,73 @@ describe("letting yourself in", () => {
     const done = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: bought.id } }));
     expect(done.status).toBe(201);
     expect((await done.json()).admission.admittedBy).toBe("day_pass");
+  });
+});
+
+describe("letting yourself in while nobody is at the desk (decided 23 November 2026)", () => {
+  // Staffed: null both ends (always); never staffed: equal ends, so "now" is unstaffed whatever the clock says.
+  const staff = (from: number | null, to: number | null) =>
+    getDb().prepare("UPDATE venues SET staffed_from_min = ?, staffed_to_min = ? WHERE id = ?").run(from, to, venueId);
+  afterEach(async () => {
+    await staff(null, null);
+  });
+
+  it("judges now as the door code does, by either reading of a minute after midnight", () => {
+    expect(unstaffedNow({ staffedFromMin: null, staffedToMin: null }, 3 * 60)).toBe(false);
+    expect(unstaffedNow({ staffedFromMin: 0, staffedToMin: 0 }, 12 * 60)).toBe(true);
+    const day = { staffedFromMin: 8 * 60, staffedToMin: 22 * 60 };
+    expect(unstaffedNow(day, 12 * 60)).toBe(false);
+    expect(unstaffedNow(day, 22 * 60)).toBe(true);
+    expect(unstaffedNow(day, 60)).toBe(true);
+    // 08:00–25:00: 00:30 is still the evening's desk.
+    const late = { staffedFromMin: 8 * 60, staffedToMin: 25 * 60 };
+    expect(unstaffedNow(late, 30)).toBe(false);
+    expect(unstaffedNow(late, 90)).toBe(true);
+    // 22:00–06:00 across midnight: unstaffed through the day.
+    const night = { staffedFromMin: 22 * 60, staffedToMin: 6 * 60 };
+    expect(unstaffedNow(night, 60)).toBe(false);
+    expect(unstaffedNow(night, 10 * 60)).toBe(true);
+  });
+
+  it("in staffed hours self check-in is as before: no induction asked", async () => {
+    await staff(null, null);
+    const me = await customer("Staffed Sara");
+    const mine = await pass(venueId, { name: me.name, phone: me.phone, userId: me.id });
+    const done = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }));
+    expect(done.status).toBe(201);
+  });
+
+  it("unstaffed, refuses somebody never shown round, and admits them once inducted; a withdrawn induction refuses again", async () => {
+    await staff(0, 0);
+    const me = await customer("Night Nadia");
+    const mine = await pass(venueId, { name: me.name, phone: me.phone, userId: me.id });
+    const refused = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }));
+    expect(refused.status).toBe(409);
+    const said = await refused.json();
+    expect(said.code).toBe("NBK_SELF_INDUCTION");
+    expect(said.error).toBe("Out of staffed hours you need your induction first: ask at the desk during staffed hours.");
+    expect(await left(mine.id)).toBe(10);
+    // Somebody else's induction (another number) does not count.
+    expect((await recordInduction({ venueId, phone: phone(), name: "Somebody Else", adminId: manager.id })).ok).toBe(true);
+    expect((await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }))).status).toBe(409);
+    const inducted = await recordInduction({ venueId, phone: me.phone, name: me.name, adminId: manager.id });
+    if (!inducted.ok) throw new Error(inducted.error);
+    const done = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }));
+    expect(done.status).toBe(201);
+    expect(await left(mine.id)).toBe(9);
+    // Out again, the induction withdrawn: refused.
+    const entry = (await getDb().prepare("SELECT id FROM entries WHERE pass_id = ? ORDER BY id DESC LIMIT 1").get(mine.id)) as { id: number };
+    expect((await checkOutEntry(venueId, entry.id)).ok).toBe(true);
+    expect((await revokeInduction(inducted.induction.id)).ok).toBe(true);
+    const again = await selfRoute.POST(req("/api/entries", { method: "POST", cookie: me.cookie, body: { courtId: gym, by: "pass", passId: mine.id } }));
+    expect((await again.json()).code).toBe("NBK_SELF_INDUCTION");
+  });
+
+  it("the desk admits as before when the venue's hours say unstaffed: staff are there", async () => {
+    await staff(0, 0);
+    const who = { name: "Desk Daud", phone: phone() };
+    const theirs = await pass(venueId, who);
+    expect(await desk(gym, who, { kind: "pass", passId: theirs.id })).toMatchObject({ ok: true, admittedBy: "pass" });
   });
 });
 

@@ -646,7 +646,10 @@ each customer reads it in their own language, the language their booking was
 made in. Anything staff type instead goes to everybody as typed. The blocks
 carry what the panel showed, for the schedule. On WhatsApp the reason travels
 in the same parameter as what is owed, so the approved template is unchanged
-([WhatsApp templates](../integrations/whatsapp-templates.md)).
+([WhatsApp templates](../integrations/whatsapp-templates.md)). The email, as
+for any booking the venue calls off, ends with *Find another time*: the
+venue's page on the same activity and date, or the next day where that date
+has gone by ([messaging](../integrations/messaging.md)).
 
 ### Every week
 

@@ -174,8 +174,13 @@ desk keeping registration, attendance, payments, officials and results
 WhatsApp optional once a provider and template exist; an e-invoice submission
 interrupted with its outcome unknown shown as needing verification, never
 resent blindly, reconciled against LHDN first with its history kept
-([MyInvois](../integrations/myinvois.md)); and giving a court back late
-without a refund off by default.
+([MyInvois](../integrations/myinvois.md)); giving a court back late
+without a refund off by default; the *Find another time* link when the
+venue calls a booking off by email only, the WhatsApp template unchanged
+([messaging](../integrations/messaging.md)); and a coach's own figures at
+their link for lessons only, as the manager's coach report, a class's pay not
+calculated ([programmes](../features/programmes.md#a-coachs-own-past-and-what-they-are-owed))
+(both decided 23 November 2026).
 
 ### Not affecting the first launch
 
@@ -666,15 +671,13 @@ What the [activity catalogue](../features/activities.md) does not yet do:
   check-in page shows times in the install's zone; a day pass is valid from
   its first use, not a chosen date
   ([entry](../features/venue-operations.md#entry-with-no-set-time)).
-  **For the owner (code and documents disagree in spirit, not changed):** a
-  door code for unstaffed hours needs the person's induction and payment
-  ([resources nobody is standing next to](../features/venue-operations.md)),
-  but entry with no set time (a gym floor) admits a member or pass holder at
-  the desk or by self check-in with no reference to unstaffed hours or an
-  induction (`src/lib/entries.ts`), and such a member is never given a door
-  code by MySenam, so a 24-hour gym hands its door code out some other way.
-  Whether self check-in in unstaffed hours should need an induction is the
-  owner's decision (found by the persona review of 22 November 2026).
+  **Decided (23 November 2026, under the owner's delegation to the team):**
+  self check-in while the venue's counter is unstaffed needs the person's own
+  induction, as a door code does; the desk admits as before
+  ([entry](../features/venue-operations.md#entry-with-no-set-time);
+  `tests/entries.test.ts`). Found by the persona review of 22 November 2026.
+  Still true: such a member is never given a door code by MySenam, so a
+  24-hour gym lets them through its door some other way.
 - **An operator's own activity** is named in English unless they give the
   other languages, and is *basic* until someone reviews whether its
   workflow fits the models (P3).
