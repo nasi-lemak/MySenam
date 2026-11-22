@@ -386,7 +386,13 @@ export default function AdminPage() {
           {tab === "bookings" && <BookingsTab venues={venues} />}
           {tab === "schedule" && <ScheduleTab venues={venues} />}
           {tab === "occupancy" && <OccupancyTab venues={venues} />}
-          {tab === "reports" && <ReportsTab venues={venues} />}
+          {tab === "reports" && (
+            <ReportsTab
+              venues={venues}
+              business={isManager && admin.businessId !== null ? { id: admin.businessId, name: admin.businessName ?? "" } : null}
+              owner={isOwner}
+            />
+          )}
           {tab === "courts" && <CourtsTab venues={venues} onVenuesChange={refreshVenues} />}
           {tab === "classes" && <ClassesTab venues={venues} />}
           {tab === "tournaments" && <TournamentsTab venues={venues} />}

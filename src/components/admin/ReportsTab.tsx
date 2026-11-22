@@ -16,6 +16,7 @@ import type { VenueReport } from "@/lib/reports";
 import { percent, todayLocal } from "./shared";
 import { placeParam } from "./place";
 import { ActivityPanel } from "./ActivityPanel";
+import { AllBranchesReport } from "./AllBranchesReport";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag } from "@/lib/region";
 
@@ -110,9 +111,45 @@ function around(t: StaffT, phrase: StaffPhrase, name: string): [string, string] 
  * hand, amber is money still owed. Both are direct-labelled and carry a legend,
  * so nothing here is readable only by colour.
  */
-export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
+export function ReportsTab({
+  venues,
+  business = null,
+  owner = false,
+}: {
+  venues: ManagedVenue[];
+  /** A business manager's own business: its branches can be seen together (lib/business-reports.ts). */
+  business?: { id: number; name: string } | null;
+  /** The platform owner, who may see any one business's branches together. */
+  owner?: boolean;
+}) {
   const t = useStaffT();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  // A business whose branches are shown together (*All branches*), instead of one venue.
+  const [allOf, setAllOf] = useState<number | null>(null);
+  const [owned, setOwned] = useState<{ id: number; name: string }[]>([]);
+  // The platform owner chooses among the businesses with more than one branch; a business manager has their own.
+  useEffect(() => {
+    if (!owner) return;
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/businesses", { cache: "no-store" });
+        const body = await readJson(res);
+        if (live && res.ok && Array.isArray(body.businesses))
+          setOwned(
+            (body.businesses as { id: number; name: string; branches: unknown[] }[])
+              .filter((b) => b.branches.length > 1)
+              .map((b) => ({ id: b.id, name: b.name }))
+          );
+      } catch {
+        // Without the list, the owner still has every venue on its own.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [owner]);
+  const together = owner ? owned : business && venues.length > 1 ? [business] : [];
   const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venues[0]?.id ?? 1)));
   const [data, setData] = useState<{
     report: VenueReport;
@@ -135,6 +172,11 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
   const asked = useRef(0);
   const load = useCallback(async () => {
     const mine = ++asked.current;
+    if (allOf !== null) {
+      setBusy(false);
+      setError(null);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -153,7 +195,7 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
     } finally {
       if (mine === asked.current) setBusy(false);
     }
-  }, [venueId, range, t]);
+  }, [venueId, range, t, allOf]);
 
   useEffect(() => {
     load();
@@ -182,13 +224,25 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
       {/* Filters, one row, above everything they change. */}
       <div className="flex flex-wrap items-end gap-2">
         <select aria-label={t("q8b.l.venue")}
-          value={venueId}
-          onChange={(e) => setVenueId(Number(e.target.value))}
+          value={allOf !== null ? `all:${allOf}` : venueId}
+          onChange={(e) => {
+            const chosen = e.target.value;
+            if (chosen.startsWith("all:")) setAllOf(Number(chosen.slice(4)));
+            else {
+              setAllOf(null);
+              setVenueId(Number(chosen));
+            }
+          }}
           className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         >
           {venues.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
+            </option>
+          ))}
+          {together.map((b) => (
+            <option key={`all:${b.id}`} value={`all:${b.id}`}>
+              {t("brx.option", { business: b.name })}
             </option>
           ))}
         </select>
@@ -218,13 +272,15 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
         ))}
       </div>
 
-      {error && (
+      {allOf === null && error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      {busy && !report ? (
+      {allOf !== null ? (
+        <AllBranchesReport businessId={allOf} from={range.from} to={range.to} grid={(cells) => <WeekGrid cells={cells} />} />
+      ) : busy && !report ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("rpt.working")}
         </div>
@@ -603,23 +659,34 @@ export function ReportsTab({ venues }: { venues: ManagedVenue[] }) {
           </div>
         </>
       ) : null}
-      {/* For the accountant: every booking, and every payment taken online, as a spreadsheet. */}
+      {/* For the accountant: every booking, and every payment taken online, as a spreadsheet; for all branches, one file of each with a Branch column. */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
-        <span className="font-semibold">{t("rpt.download", { from: range.from, to: range.to })}</span>
+        <span className="font-semibold">
+          {allOf !== null ? t("brx.download", { from: range.from, to: range.to }) : t("rpt.download", { from: range.from, to: range.to })}
+        </span>
         {(["bookings", "payments", "journal", "summary"] as const).map((kind) => (
           <a
             key={kind}
-            href={`/api/admin/export?venueId=${venueId}&from=${range.from}&to=${range.to}&kind=${kind}`}
+            href={
+              allOf !== null
+                ? `/api/admin/export/branches?businessId=${allOf}&from=${range.from}&to=${range.to}&kind=${kind}`
+                : `/api/admin/export?venueId=${venueId}&from=${range.from}&to=${range.to}&kind=${kind}`
+            }
             className="rounded-md border border-slate-300 px-3 py-1 font-medium text-brand-700 hover:border-brand-500"
           >
             {t(`rpt.export.${kind}`)}
           </a>
         ))}
       </div>
-      <CustomerReportPanel venueId={venueId} from={range.from} to={range.to} />
-      <CoachPayoutsPanel venueId={venueId} from={range.from} to={range.to} />
-      <AccountingPanel venueId={venueId} from={range.from} to={range.to} />
-      <ActivityPanel venueId={venueId} from={range.from} to={range.to} />
+      {/* Customers, coach pay, accounting and the activity log stay per branch (AllBranchesReport says so). */}
+      {allOf === null && (
+        <>
+          <CustomerReportPanel venueId={venueId} from={range.from} to={range.to} />
+          <CoachPayoutsPanel venueId={venueId} from={range.from} to={range.to} />
+          <AccountingPanel venueId={venueId} from={range.from} to={range.to} />
+          <ActivityPanel venueId={venueId} from={range.from} to={range.to} />
+        </>
+      )}
     </div>
   );
 }

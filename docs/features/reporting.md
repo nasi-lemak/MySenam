@@ -170,6 +170,59 @@ the teal they replaced; [ADR 0081](../architecture/decisions/0081-the-brand-sky-
 every figure is also available as a number, so nothing is readable by colour
 alone.
 
+### All branches at once
+
+A business of several branches (a badminton hall, a futsal centre and a gym,
+say) reads its month in one place: under *Reports*, the venue list also offers
+**All branches of** the business (`src/lib/business-reports.ts`,
+`src/components/admin/AllBranchesReport.tsx`). It shows the period report of
+each branch side by side, a column each, and a column for **all branches**:
+booked, collected and by how it was paid, still owed, given back, kept from late
+cancellations, paid with a pass, tax, counter sales, paid test bookings; bookings,
+hours sold, how full (the courts' floor and the shared facilities apart, as
+above), takings per hour of floor, cancellations and no-shows; what is still
+owed to customers; and the four figures at the top for the period before.
+
+- **Each branch's column is that branch's own report** (`venueReport`), exactly
+  what choosing the branch alone shows, and **the total is those columns
+  added**, figure by figure (`addBranches`), never a calculation of its own
+  that could disagree. A share (how full) is worked out from the added hours,
+  not by averaging the branches' percentages.
+- **Stored credit is counted once.** Credit bought at one branch is spendable at
+  every branch ([tenancy](../architecture/tenancy.md#businesses-with-several-branches)),
+  so each branch's own report shows the business's whole credit. Here it is shown
+  once, in the total, and each branch's *held for customers* is without it; the
+  total is those added, plus the credit once. Passes, memberships, vouchers,
+  deposits and refunds are each sold or held at one branch and add as they are.
+- **One currency.** Venues have no currency of their own: every amount in an
+  install is in its region's (`src/lib/region.ts`), so adding branches never adds
+  ringgit to dollars. The report names it, and a test fails if a venue ever gains
+  a currency column (`tests/business-reports.test.ts`).
+- **The week's grid** is the branches' cells added: every branch's courts
+  together, each hour in that branch's own time. **By activity** is added the
+  same way. Each court, the hours of the day, the trend by month, customers,
+  coach pay, accounting and the activity log stay **per branch**, and the screen
+  says to choose a branch for them.
+- **The downloads** become one file of each kind (*Bookings*, *Online
+  payments*, *Sales journal*, *Sales summary*) for all branches, each branch's
+  rows as its own export has them under its name in a first `Branch` column; the
+  summary adds *All branches* rows, the branches' summaries added
+  (`addTotals` in `src/lib/accounting.ts`). One file with a column rather than a
+  zip: the exports are already rows written by `toCsv`, the install has no zip
+  library, and one file filters and pivots in Excel as it is. Each download is
+  logged as an export in every branch's own activity log.
+- **Who may:** a business's managers, for their business, and the platform owner,
+  choosing any one business of more than one branch. A branch's own manager or
+  front desk is refused (`403`), whichever business they name: they see their own
+  branch and nothing else.
+- **Up to 20 branches** (`MAX_BRANCHES`). Each branch's report is read on its
+  own, one after another, which is quick for a business of a few branches; a
+  business of more is asked to choose a branch.
+
+Tested in `tests/business-reports.test.ts` (the total is the branches added, the
+credit once, the currency, who is refused, the cap, the exports and the routes)
+and `tests/components/reports-all-branches.test.tsx`.
+
 ### Customers
 
 Below the money, *Reports* says who the customers were in the period
@@ -200,7 +253,8 @@ They open straight in Excel (byte-order mark, quoted cells, and text that
 would start a formula is kept as text; an amount is a number, so a credit
 note's `-40.00` sums, pivots and imports: `toCsv` guards text columns only,
 `tests/export-credit-note-numbers.test.ts`). Managers only, and each download is
-in the activity log, since customers' names and numbers leave with it.
+in the activity log, since customers' names and numbers leave with it. For
+every branch of a business in one file, see [all branches at once](#all-branches-at-once).
 
 **The sales journal** (`src/lib/accounting.ts`) is what the accountant keys
 into SQL Accounting, AutoCount, Xero or QuickBooks. It has one row for every

@@ -29,6 +29,15 @@ export function toCsv(header: string[], rows: unknown[][]): string {
   return "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
+/** A spreadsheet before it is written out: what each export builds, so all of a business's branches can share one file. */
+export interface CsvTable {
+  header: string[];
+  rows: unknown[][];
+}
+
+export const tableCsv = (table: CsvTable): string => toCsv(table.header, table.rows);
+const asTable = (header: string[], rows: unknown[][]): CsvTable => ({ header, rows });
+
 /** 24-hour clock for a spreadsheet, half hours included: 10.5 → "10:30". */
 const hour = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
 
@@ -38,6 +47,10 @@ const hour = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ?
  * record for the accountant whatever the booking was called.
  */
 export async function bookingsCsv(venueId: number, from: string, to: string): Promise<string> {
+  return tableCsv(await bookingsTable(venueId, from, to));
+}
+
+export async function bookingsTable(venueId: number, from: string, to: string): Promise<CsvTable> {
   const rows = (await getDb()
     .prepare(
       `SELECT b.code, b.series_code, b.date, b.start_min, b.end_min, c.name AS court, b.sport,
@@ -52,7 +65,7 @@ export async function bookingsCsv(venueId: number, from: string, to: string): Pr
         ORDER BY b.date, b.start_min, b.id`
     )
     .all(venueId, from, to)) as Record<string, unknown>[];
-  return toCsv(
+  return asTable(
     [
       "Code", "Series", "Date", "Start", "End", "Court", "Sport", "Customer", "Phone", "Email", "Status",
       `Price (${currencySymbol()})`, `${taxName()} rate (%)`, `${taxName()} included (${currencySymbol()})`, "Payment", "Paid by", "Paid at", `Promo discount (${currencySymbol()})`, "Extras", "Checked in", "No-show", "Class", "Booked at",
@@ -93,6 +106,10 @@ export async function bookingsCsv(venueId: number, from: string, to: string): Pr
 
 /** Money taken online into the venue's own account in the period, and what is owed back. */
 export async function paymentsCsv(venueId: number, from: string, to: string): Promise<string> {
+  return tableCsv(await paymentsTable(venueId, from, to));
+}
+
+export async function paymentsTable(venueId: number, from: string, to: string): Promise<CsvTable> {
   const rows = (await getDb()
     .prepare(
       `SELECT p.bill_id, p.purpose, p.status, p.amount, p.refund_due, p.refunded, p.payer_name, p.payer_phone, p.created_at, p.paid_at,
@@ -102,7 +119,7 @@ export async function paymentsCsv(venueId: number, from: string, to: string): Pr
         ORDER BY p.id`
     )
     .all(venueId, `${from} 00:00:00`, `${to} 23:59:59`)) as Record<string, unknown>[];
-  return toCsv(
+  return asTable(
     ["Bill", "For", "Bookings", "Status", `Amount (${currencySymbol()})`, `Owed back (${currencySymbol()})`, `Refunded (${currencySymbol()})`, "Payer", "Phone", "Opened at", "Paid at"],
     rows.map((r) => [
       r.bill_id,

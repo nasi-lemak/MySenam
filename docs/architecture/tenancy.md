@@ -185,7 +185,10 @@ that venue as its first branch and the applicant as its manager.
 
 - **Managers** sign in once for every branch. The day list, schedule,
   reports, classes, credit, messages and invoices cover all their branches,
-  with a branch picker wherever a screen is about one. They add and remove
+  with a branch picker wherever a screen is about one; *Reports* can also show
+  every branch side by side with their total, which the platform owner can do for
+  any one business and a branch's own staff never can
+  ([all branches at once](../features/reporting.md#all-branches-at-once)). They add and remove
   their business's staff, and add branches under *Branches & staff → Add a
   branch*. A branch's own manager runs that branch's front desk
   ([who manages staff accounts](#who-manages-staff-accounts)).

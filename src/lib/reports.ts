@@ -167,6 +167,8 @@ export interface VenueReport {
     shared: UseSplit;
     /** Takings expected from the courts above, per hour of floor that could have been sold. */
     revenuePerHour: number;
+    /** What those takings came to (the price of confirmed bookings on courts that take one booking at a time): `revenuePerHour` times the sellable hours, before rounding. */
+    floorTakings: number;
   };
   bySport: SportLine[];
   byCourt: CourtLine[];
@@ -1132,6 +1134,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
       courts: use.courts,
       shared: use.shared,
       revenuePerHour: use.courts.sellableHours === 0 ? 0 : Math.round((floorTakings / use.courts.sellableHours) * 100) / 100,
+      floorTakings: Math.round(floorTakings * 100) / 100,
     },
     bySport,
     byCourt,
