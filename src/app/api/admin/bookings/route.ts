@@ -30,9 +30,11 @@ export async function GET(req: NextRequest) {
   // A dearer coach's difference on a paid lesson (lib/lesson-coaches.ts) is expected once owed, and collected once paid.
   const owedForCoach = (b: (typeof bookings)[number]) => (b.coachOwed ?? []).reduce((sum, o) => sum + o.amount, 0);
   const paidForCoach = (b: (typeof bookings)[number]) => (b.coachPaid ?? []).reduce((sum, o) => sum + o.amount, 0);
-  const revenue = roundMoney(confirmed.reduce((sum, b) => sum + b.totalPrice + owedForCoach(b) + paidForCoach(b), 0));
+  // Time added after a booking was paid, on receipts of their own (lib/booking-extensions.ts): expected and collected once taken.
+  const paidForTime = (b: (typeof bookings)[number]) => (b.extensionsPaid ?? []).reduce((sum, e) => sum + e.amount, 0);
+  const revenue = roundMoney(confirmed.reduce((sum, b) => sum + b.totalPrice + owedForCoach(b) + paidForCoach(b) + paidForTime(b), 0));
   const collected = roundMoney(
-    confirmed.reduce((sum, b) => sum + (b.paymentStatus === "paid" ? b.totalPrice : 0) + paidForCoach(b), 0)
+    confirmed.reduce((sum, b) => sum + (b.paymentStatus === "paid" ? b.totalPrice : 0) + paidForCoach(b) + paidForTime(b), 0)
   );
   return NextResponse.json({
     date,

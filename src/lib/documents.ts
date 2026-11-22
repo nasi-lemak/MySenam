@@ -390,7 +390,9 @@ export async function creditReceipt(
    * the part is said on it (the key where not given), with `{who}` where
    * `who`, the people it was for, go (`Line.who`).
    */
-  part?: { key: string; amount: number; text?: string; who?: string[] }
+  part?: { key: string; amount: number; text?: string; who?: string[] },
+  /** How it went back, where not the way it was paid: given as stored credit at the counter (lib/counter-refunds.ts). */
+  via?: string
 ): Promise<Document | null> {
   const full = await documentFor(source);
   if (!full || full.kind !== "receipt" || share <= 0) return null;
@@ -436,7 +438,7 @@ export async function creditReceipt(
     tax_rate: receipt.tax?.rate ?? null,
     tax_amount: receipt.tax?.amount ?? 0,
     tax_reg_no: receipt.tax?.regNo ?? null,
-    paid_via: receipt.paidVia,
+    paid_via: via ?? receipt.paidVia,
     // Given back over the same counter it was taken at.
     counter_venue_id: receipt.counterVenueId,
     note: why,
@@ -502,6 +504,8 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
     b.coach_fee = Number(sold.fee);
     b.coach_name = sold.name;
   }
+  // Time added after it was paid is a sale of its own (lib/booking-extensions.ts): this receipt keeps the time it was sold for.
+  b.end_min -= await (await import("./booking-extensions")).minutesAddedAfterPaying(bookingId);
 
   const extrasTotal = extras.reduce((sum, e) => sum + e.quantity * e.unit_price, 0);
   // A concession price stands as a line of its own; charged in full when no proof was shown.

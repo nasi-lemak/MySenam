@@ -474,8 +474,9 @@ Tests: `tests/components/bookings-tab-day.test.tsx`,
 *Extend* on a booking by time offers **+30 min** and **+60 min** while the
 court is free after it, checked in or not (`GET`/`POST
 /api/admin/bookings/extend`, `extendBooking` in `src/lib/store.ts`). Each
-answers first with the new end and the price added, nothing kept; staff then
-choose *Add to what is owed* or *paid now:* by the method they press.
+answers first with the new end, the price added and whether the booking is
+paid, nothing kept; staff then say how it is settled. Front desk and
+managers alike; customers cannot extend a booking themselves.
 
 - **Held as any booking is.** The booking is held on from where it ends under
   the claims, in one transaction with the new price: the next booking, a
@@ -485,23 +486,57 @@ choose *Add to what is owed* or *paid now:* by the method they press.
   tide window refuse it as they refuse a booking (`MAX_HOURS`,
   `HOURS_OUTSIDE_OPENING`…); nobody overrides them here, the front desk and
   managers alike. Somebody qualified must be on shift for the longer session
-  where the activity asks for it.
+  where the activity asks for it. A paid booking passes every one of these
+  checks too.
 - **Priced by the booking's own quote**: the whole new span less the span it
-  had, by the court's pricing on its day (peak hours, a member's rate for its
-  number, per player), without the discounts already on the booking, as
-  *Add a game* prices a game; added to what is still to pay. *Paid now* then
-  marks the booking paid by that method, as *unpaid → method* does.
-- **Only a booking nothing is paid towards yet**: paid, part-paid (a deposit
-  or a friend's share), on an account, held for payment online or with a
-  payment page open is refused (`EXTEND_SETTLED`), and the button is not
-  shown: book the extra time as a booking of its own
+  had, by the court's pricing on its day as it is now (peak hours, a member's
+  rate for its number, per player), without the discounts already on the
+  booking, as *Add a game* prices a game.
+- **Nothing paid towards it yet**: the price is added to what is still to
+  pay (*Add to what is owed*), or *paid now:* marks the booking paid by the
+  method pressed, as *unpaid → method* does.
+- **Paid in full** (at the counter, online, with credit or a pass; decided
+  22 November 2026): the booking's own price and receipt stay as they were
+  sold (its receipt keeps the time it was sold for), and the time added is a
+  sale of its own. Staff take the difference by the counter method they
+  press (*take the difference by:* cash, QR, transfer or card; none is
+  preselected, and the time is added only once one is pressed:
+  `EXTEND_PAID_METHOD` without one). It is recorded with who took it
+  (`booking_extensions`, migration 0360; `src/lib/booking-extensions.ts`) and
+  sold on a receipt of its own (`booking-extension:<id>`, by that method and
+  the member of staff), as a dearer coach's difference is
+  ([payments](payments-and-credit.md#refunds-for-a-cheaper-coach)). Time
+  added at no extra price is added with nothing to take and no receipt.
+- **In the figures as the money it is**: the day list shows *+30 min: RM15
+  by QR* beside the booking, and the day's expected and collected figures
+  count it (`GET /api/admin/bookings`); the receipt is in the sales journal
+  under the booking's heading (*Court hire*), so in the cash-up by its own
+  method, the accounting export and the push to Xero, and in the period
+  report's collected figure by that method
+  ([reporting](reporting.md)).
+- **Cancelled later**, it goes back with the booking by the rules of the
+  booking's own counter payment ([cancelling a booking paid at the counter](payments-and-credit.md#cancelling-a-booking-paid-at-the-counter)):
+  its receipt credited by the same share (all of it, or what is left after
+  the venue's late share), on a credit note of its own. Staff cancelling at
+  the desk see it in what goes back and hand it back by the method it was
+  taken (a payout naming it, in that day's cash-up), or as stored credit
+  where they chose so; a customer's own cancellation or the venue's (a closed
+  day, an outage, a rain-out, the API) writes it on the list of counter money
+  owed back, a row of its own by its method, settled there as the booking's
+  own row is.
+- **Refused**: part-paid (a deposit or a friend's share; `EXTEND_PART_PAID`),
+  charged to a company or school account (`EXTEND_ACCOUNT`), held for payment
+  online or with a payment page open (`EXTEND_SETTLED`); the button is not
+  shown for the first two. Book the extra time as a booking of its own
   ([known limitations](../roadmap/known-limitations.md#the-front-desk)).
   A class, a lesson (its coach's time) and a booking whose open game has
   players are not extended here (`EXTEND_NOT_HERE`); a booking by the game
   takes *Add a game* ([booking](booking.md#by-the-game-and-a-lane-given-on-arrival)).
-- In the activity log as `booking.extended` (minutes, the new end, the price added).
+- In the activity log as `booking.extended` (minutes, the new end, the price
+  added, and for a paid booking the method and the receipt).
 
-Tests: `tests/booking-extensions.test.ts`, `tests/components/front-desk-day.test.tsx`.
+Tests: `tests/booking-extensions.test.ts`, `tests/paid-booking-extensions.test.ts`,
+`tests/components/front-desk-day.test.tsx`.
 
 ### Correcting a booking's details
 

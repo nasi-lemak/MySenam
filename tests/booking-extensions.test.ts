@@ -133,10 +133,11 @@ describe("extending a booking by time", () => {
     expect(await extendBooking(late.code, 45)).toMatchObject({ ok: false, code: "EXTEND_MINUTES" });
   });
 
-  it("is refused once anything is paid towards the booking, as adding a game is", async () => {
+  it("is refused on a paid booking until staff say how the difference is paid, a method never assumed", async () => {
     const b = await book(courts[1], SIX, SIX + 60, addDays(date, 3));
     expect((await setPaymentStatus(b.code, true, "cash", "manager", null)).ok).toBe(true);
-    expect(await extendBooking(b.code, 30)).toMatchObject({ ok: false, code: "EXTEND_SETTLED" });
+    expect(await extendBooking(b.code, 30)).toMatchObject({ ok: false, code: "EXTEND_PAID_METHOD" });
+    expect(await findBookingByCode(b.code)).toMatchObject({ endMin: SIX + 60 });
   });
 });
 

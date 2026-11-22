@@ -133,6 +133,11 @@ async function categoryOf(source: string): Promise<Category> {
     // The difference for a dearer coach, taken on its own receipt (lib/lesson-coaches.ts).
     case "lesson-coach":
       return "Coaching";
+    // Time added to a paid booking, on its own receipt (lib/booking-extensions.ts): under the booking's heading.
+    case "booking-extension": {
+      const e = (await db.prepare("SELECT booking_id FROM booking_extensions WHERE id = ?").get(id)) as { booking_id: number } | undefined;
+      return e ? await categoryOf(`booking:${e.booking_id}`) : "Court hire";
+    }
     case "membership":
       return "Memberships";
     case "pass": {
@@ -241,6 +246,7 @@ export const bookingSideNet = (b: string) =>
 /**
  * The booking a stored document was written for, where it was one's: its receipt kept or credit notes
  * (`booking:<id>…`, `booking-part:<id>…`, `booking-paid:<id>…`), a dearer coach's difference (`lesson-coach:<change>`),
+ * time added after it was paid (`booking-extension:<extension>`),
  * its credit on a company account (`account-credit:<id>`), its deposit paid online (`payment:<id>`), or a credit note
  * reversing any of those (`credit:<receipt>`). Null for anything else.
  */
@@ -257,6 +263,8 @@ export async function bookingOfSource(source: string): Promise<number | null> {
       return id;
     case "lesson-coach":
       return one("SELECT booking_id AS id FROM lesson_coach_changes WHERE id = ?");
+    case "booking-extension":
+      return one("SELECT booking_id AS id FROM booking_extensions WHERE id = ?");
     case "account-credit":
       return one("SELECT booking_id AS id FROM account_credits WHERE id = ?");
     case "payment":

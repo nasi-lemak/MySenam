@@ -244,7 +244,7 @@ and are not counted below.
 | [Sign-offs online rest on the account](#activities); [approval applications](#activities): retention periods provisional pending legal review, the off-site erasure ledger unverified against a real bucket | 5 / 7 / 3 | Climbing, archery and hire venues | A lawyer's review of the periods per activity and jurisdiction |
 | [No CSRF token; inline styles](#operations-and-security-s); [refunding to credit](#money-m) by its transaction; [disputes lost in part](#money-m) settled by hand; [negative credit after a chargeback](#accepted) | 5 | — | Kept |
 | [Staff moves not asked the house rules; the class page without override or pay-now buttons; overrides not in the bookings export](#booking-and-availability-b) | 3 / 5 | Venues | Kept for now: the activity log carries overrides; the class page's buttons when a venue needs them |
-| [The front desk](#the-front-desk): a paid booking is not extended; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; dialogs left in the day list; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a paid booking's extension); the scenarios run on the AI VM with the next release check |
+| [The front desk](#the-front-desk): a part-paid or account booking is not extended, and a paid one's extension has limits; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; dialogs left in the day list; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a part-paid or account booking's extension); the scenarios run on the AI VM with the next release check |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
 | [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; the matches' calendar feed unchecked with real calendar apps; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders and the attachment are [roadmap](roadmap.md) rows; the feed checked by subscribing a real calendar to it |
@@ -571,15 +571,27 @@ What the counter's one-screen tools ([check in & paid](../features/venue-operati
 [the day list](../features/venue-operations.md#the-day-list),
 [more time on a booking](../features/venue-operations.md#more-time-on-a-booking)) do not do:
 
-- **A paid booking is not extended** (a workflow not finished): *Extend*
-  works only on a booking nothing is paid towards yet, as *Add a game* does;
-  one paid, part-paid, on an account or held for payment online is refused
-  (`EXTEND_SETTLED`): the extra time is booked as a booking of its own, which
-  the court's buffer may not allow straight after it. Taking the difference
-  on a receipt of its own (refunded with the booking if it is cancelled) is
-  [planned](roadmap.md). The time added is priced without the booking's
-  discounts; a lesson or class is not extended; no manager goes past the
-  court's rules with it (P2).
+- **A part-paid or account booking is not extended** (a workflow not
+  finished): *Extend* works on a booking nothing is paid towards yet and, at
+  the desk, on one paid in full (the difference taken on a receipt of its
+  own, decided 22 November 2026); one part-paid (a deposit or a friend's
+  share; `EXTEND_PART_PAID`), charged to a company or school account
+  (`EXTEND_ACCOUNT`) or held for payment online (`EXTEND_SETTLED`) is
+  refused: the extra time is booked as a booking of its own, which the
+  court's buffer may not allow straight after it. Owing the difference on
+  the booking or on the account's next invoice is [planned](roadmap.md).
+  The time added is priced without the booking's discounts; a lesson or
+  class is not extended; no manager goes past the court's rules with it; a
+  customer cannot extend a booking themselves online (P2).
+- **A paid booking's extension is taken at the counter only**: by cash, QR,
+  transfer or card, never online, and its receipt carries the venue's tax as
+  it is when the time is added, not the rate the booking was sold at. Moved
+  to another time or court afterwards, the booking moves with its extra time
+  and a cheaper move's difference goes back on the booking's own payment
+  ([a paid booking moved to a cheaper time](../features/payments-and-credit.md#a-paid-booking-moved-to-a-cheaper-time)),
+  not on the extension's method. The cancellation dialog's *give back* button
+  names the booking's own method; time added by another method goes back by
+  its own, as the line above the buttons says (P3).
 - **In & paid is two steps on the server**, in one request: checked in, then
   marked paid. A payment refused after the check-in (the booking paid
   meanwhile, say) leaves it checked in and unpaid, said beside the booking

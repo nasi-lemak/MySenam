@@ -4842,7 +4842,22 @@ async function addGamesOnce(code: string, extra: number): Promise<AddGamesResult
 export const EXTEND_MINUTES = [30, 60] as const;
 
 export type ExtendResult =
-  | { ok: true; booking: Booking; added: number; priceChange: number; until: number; preview: boolean }
+  | {
+      ok: true;
+      booking: Booking;
+      added: number;
+      priceChange: number;
+      until: number;
+      preview: boolean;
+      /**
+       * The booking was paid in full: its price and receipt stay as sold, and the time added is sold on a receipt of
+       * its own, taken by the method staff said (lib/booking-extensions.ts). False: added to what is still to pay.
+       */
+      paid: boolean;
+      /** Paid: the extension recorded, and its receipt's number (null where the time added was free). */
+      extensionId?: number;
+      receipt?: string | null;
+    }
   | Refusal;
 
 /** Thrown to undo a preview's transaction: nothing it did is kept. */
@@ -4859,14 +4874,27 @@ class ExtendPreview extends Error {}
  * nothing outside the rules; nobody overrides them here). The time added is
  * priced by the booking's own quote (`quoteBooking`, member rates for its
  * number, peak rules) as the whole new span less the span it had, without the
- * discounts already on it, and added to what is still to pay. Only a booking
- * nothing is paid towards yet: one paid, part-paid, on an account, held for
- * payment online or with a payment page open is refused (`EXTEND_SETTLED`),
- * as *Add a game* is; a class, a lesson (its coach's time), an open game with
- * players and a booking by the game (*Add a game*) are not extended here.
- * `preview` works it out and undoes it: the price and the new end, nothing kept.
+ * discounts already on it.
+ *
+ * Nothing paid towards it yet, that is added to what is still to pay. Paid in
+ * full (at the counter, online, with credit or a pass; decided 22 November
+ * 2026), the booking's price and receipt stay as sold and the time added is
+ * taken now by the counter method staff say (`via`, never assumed:
+ * `EXTEND_PAID_METHOD` without one), recorded with who took it
+ * (`booking_extensions`, migration 0360) and sold on a receipt of its own
+ * (`booking-extension:<id>`; lib/booking-extensions.ts). Part-paid (a deposit
+ * or a friend's share; `EXTEND_PART_PAID`), charged to an account
+ * (`EXTEND_ACCOUNT`), held for payment online or with a payment page open
+ * (`EXTEND_SETTLED`) is refused; a class, a lesson (its coach's time), an
+ * open game with players and a booking by the game (*Add a game*) are not
+ * extended here. `preview` works it out and undoes it: the price and the new
+ * end, nothing kept.
  */
-async function extendBookingOnce(code: string, minutes: number, opts: { preview?: boolean } = {}): Promise<ExtendResult> {
+async function extendBookingOnce(
+  code: string,
+  minutes: number,
+  opts: { preview?: boolean; via?: CounterMethod | null; staff?: { id: number | null; name: string } } = {}
+): Promise<ExtendResult> {
   if (!(EXTEND_MINUTES as readonly number[]).includes(minutes)) return refuse("EXTEND_MINUTES");
   const booking = await bookingByCode(code);
   if (!booking) return refuse("BOOKING_NOT_FOUND");
@@ -4881,8 +4909,11 @@ async function extendBookingOnce(code: string, minutes: number, opts: { preview?
   if (booking.checkedOutAt || minutesUntil(booking.date, booking.endMin, zone) <= 0) return { ok: false, error: "That booking has already finished." };
   const game = await gameUnder(booking.id);
   if (game && game.status !== "cancelled" && game.players > 0) return refuse("EXTEND_NOT_HERE");
-  // Money already on it is settled on its price as it stands.
-  if (booking.paymentStatus === "paid" || booking.sharesPaid > 0.005 || booking.accountId || booking.holdUntil || (await paymentPageOpen(booking.id))) return refuse("EXTEND_SETTLED");
+  // On an account, what it owes is the account's to settle (its next invoice); part-paid, the rest is owed on it: neither here yet.
+  if (booking.accountId) return refuse("EXTEND_ACCOUNT");
+  const paid = booking.paymentStatus === "paid";
+  if (!paid && (booking.sharesPaid > 0.005 || (booking.depositPaid ?? 0) > 0.005)) return refuse("EXTEND_PART_PAID");
+  if (!paid && (booking.holdUntil || (await paymentPageOpen(booking.id)))) return refuse("EXTEND_SETTLED");
   const span = { start: booking.startMin, end: booking.endMin + minutes };
   // The court's rules for the longer booking; its start is the one it had, and the notice was given when it was made.
   const breaches = policyBreaches(policy, span, day, Infinity).filter((b) => b !== "START" && b !== "NOTICE");
@@ -4893,7 +4924,11 @@ async function extendBookingOnce(code: string, minutes: number, opts: { preview?
   const before = quoteBooking(court, policy, booking.date, { start: booking.startMin, end: booking.endMin }, member, rules, undefined, players).total;
   const after = quoteBooking(court, policy, booking.date, span, member, rules, undefined, players).total;
   const priceChange = roundMoney(Math.max(0, after - before));
+  // Paid: the difference is taken now, the way staff say; it is never assumed.
+  const via = opts.via && (COUNTER_METHODS as readonly string[]).includes(opts.via) ? opts.via : null;
+  if (paid && !opts.preview && priceChange > 0 && !via) return refuse("EXTEND_PAID_METHOD");
   const db = getDb();
+  let extensionId: number | undefined;
   try {
     await withTransaction(async () => {
       const now = (await db
@@ -4907,18 +4942,48 @@ async function extendBookingOnce(code: string, minutes: number, opts: { preview?
       // The claims decide: the next time on the court booked, blocked, kept free as a buffer or for cleaning refuses it.
       await reclaimBooking(booking, court, booking.date, span, zone, policy);
       await recordSupervisors({ session: { kind: "booking", id: booking.id }, venueId: court.venueId, courtId: court.id, sport: booking.sport, date: booking.date, span, zone });
-      await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
       if (opts.preview) throw new ExtendPreview();
+      if (paid)
+        // Paid: the booking's price and receipt stay as sold; the time added is its own sale (lib/booking-extensions.ts).
+        extensionId = await (await import("./booking-extensions")).recordExtension({
+          bookingId: booking.id,
+          venueId: court.venueId,
+          minutes,
+          fromEnd: booking.endMin,
+          amount: priceChange,
+          via,
+          staff: opts.staff ?? { id: null, name: "Staff" },
+        });
+      else await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
     });
   } catch (err) {
     if (err instanceof ExtendPreview)
-      return { ok: true, booking: { ...booking, endMin: span.end, endHour: hoursOf(span.end), totalPrice: roundMoney(booking.totalPrice + priceChange) }, added: minutes, priceChange, until: span.end, preview: true };
+      return {
+        ok: true,
+        booking: { ...booking, endMin: span.end, endHour: hoursOf(span.end), totalPrice: paid ? booking.totalPrice : roundMoney(booking.totalPrice + priceChange) },
+        added: minutes,
+        priceChange,
+        until: span.end,
+        preview: true,
+        paid,
+      };
     if (err instanceof SupervisorMissing) return err.refusal;
     if (err instanceof BookingChanged) return refuse("RESCHEDULE_CHANGED");
     if (isConflict(err)) return refuse("EXTEND_TAKEN", { court: court.name });
     throw err;
   }
-  return { ok: true, booking: (await bookingByCode(code))!, added: minutes, priceChange, until: span.end, preview: false };
+  // Its receipt, as a dearer coach's difference is receipted once the transaction that took it is done.
+  const receipt = extensionId !== undefined ? await (await import("./booking-extensions")).receiptExtension(extensionId) : null;
+  return {
+    ok: true,
+    booking: (await bookingByCode(code))!,
+    added: minutes,
+    priceChange,
+    until: span.end,
+    preview: false,
+    paid,
+    ...(extensionId !== undefined ? { extensionId, receipt: receipt?.number ?? null } : {}),
+  };
 }
 
 /** Courts a booking could move to right now, for the staff picker. */
@@ -5293,6 +5358,8 @@ export interface AdminBookingRow extends Booking {
   coachOwed?: { changeId: number; amount: number; coach: string; pageOpenUntil?: string; zone?: string }[];
   /** Each such difference paid, and how (a counter method, or `online`): in the day's figures. */
   coachPaid?: { changeId: number; amount: number; coach: string; via: string }[];
+  /** Time added after it was paid, each taken by a counter method on a receipt of its own (lib/booking-extensions.ts): in the day's figures. */
+  extensionsPaid?: import("./booking-extensions").ExtensionPaid[];
   /** A manager's overrides of the venue's policies that let it through: which, why, by whom (lib/policy-overrides.ts). */
   policyOverrides?: BookingOverride[];
   /** A manager's overrides of an advisory launch or tide window that let it be made or moved: why, by whom, which window (lib/window-overrides.ts). */
@@ -7031,6 +7098,8 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
   const lessons = await import("./lesson-coaches");
   const coachOwed = await lessons.owedForCoachChanges(rows.filter((r) => r.coach_id).map((r) => r.id));
   const coachPaid = await lessons.paidForCoachChanges(rows.filter((r) => r.coach_id).map((r) => r.id));
+  // Time added after a booking was paid, each on a receipt of its own (lib/booking-extensions.ts): collected once taken.
+  const extended = await (await import("./booking-extensions")).extensionsPaidFor(rows.map((r) => r.id));
   // Each person taking part: the customer's own agreement, or each participant's (lib/participants.ts).
   const places = new Map<number, (number | null)[]>();
   // And who of them arrived, for the counter to say person by person (`markPlace`).
@@ -7165,6 +7234,7 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
       ...(placeConcessions.has(booking.id) ? { placeConcessions: placeConcessions.get(booking.id)! } : {}),
       ...(coachOwed.has(booking.id) ? { coachOwed: coachOwed.get(booking.id)! } : {}),
       ...(coachPaid.has(booking.id) ? { coachPaid: coachPaid.get(booking.id)! } : {}),
+      ...(extended.has(booking.id) ? { extensionsPaid: extended.get(booking.id)! } : {}),
       ...(overridden.has(booking.id) ? { policyOverrides: overridden.get(booking.id)! } : {}),
       ...(windowOverridden.has(booking.id) ? { windowOverrides: windowOverridden.get(booking.id)! } : {}),
       ...(supervisorLines(supervised.get(booking.id)) ? { supervisors: supervisorLines(supervised.get(booking.id))! } : {}),
@@ -8250,6 +8320,8 @@ async function refundBooking(
   await noteOnlineRefundDue(bookingId, share, left);
   // A difference collected for a dearer coach is credited as the lesson is; one still owed no longer is.
   await (await import("./lesson-coaches")).coachChangesCancelled(bookingId, share);
+  // Time added after it was paid, on receipts of their own: credited by the same share (lib/booking-extensions.ts).
+  await (await import("./booking-extensions")).extensionsCancelled(bookingId, share, backAs);
   // The customer never had the benefit, so a limited code is not poorer for it.
   await releasePromoUse(bookingId);
   // An open game on it goes too, and its players' shares are owed back.
