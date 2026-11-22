@@ -141,6 +141,10 @@ staff can copy it again to subscribe another calendar, the copy they are shown
 is sealed with the install's secret as payment keys are (`src/lib/secrets.ts`),
 which a database copy or backup does not carry
 ([staff calendars](../integrations/messaging.md#bookings-in-staffs-own-calendar)).
+A customer account's calendar feed of its own matches (`/api/match-calendar/<token>.ics`) is kept the same way, one
+address per account, which the account copies again or stops itself; it shows what *Your matches* shows that
+account, a child's name included for the guardian, so whoever holds a guardian's address sees it (the page says so)
+([a calendar feed of your matches](../features/tournaments.md#a-calendar-feed-of-your-matches)).
 
 ## No account enumeration
 

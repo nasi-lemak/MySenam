@@ -627,6 +627,8 @@ export interface CustomerExport {
   placeBenefits: unknown[];
   /** Make-ups an absence told in advance earned on its places and its children's: the class, the session missed, until when, whether used (lib/class-makeups.ts). */
   makeups: unknown[];
+  /** Its calendar feed of *Your matches*, where it has one: since and until when, and whether it lapsed; never the address (lib/match-feed.ts). */
+  matchCalendarFeed: unknown | null;
   /** Why this file is not quite everything, in the person's own terms. */
   heldAtACounter: string;
 }
@@ -881,6 +883,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     })()),
     attendance: await (await import("./attendance")).attendanceExport(userId),
     makeups: await (await import("./class-makeups")).makeupsForAccount(userId, new Date(), true),
+    matchCalendarFeed: await (await import("./match-feed")).matchFeedExport(userId),
     placeWithdrawals: await all(
       `SELECT b.code AS booking, v.name AS venue, b.date, w.takes_part_as, w.name, w.places, w.price, w.paid, w.refunded, w.kept, w.late,
               w.units_returned, w.by_kind AS withdrawn_by, w.reason, w.created_at
@@ -1309,6 +1312,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     bookingsAnonymised = result.changes;
 
     await db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+    // Its calendar feed of its matches stops: the address answers nothing more (lib/match-feed.ts).
+    await (await import("./match-feed")).stopMatchFeed(userId);
     // Spent passes and lapsed memberships keep their money but lose the name.
     await db.prepare(
       "UPDATE passes SET holder_name = ?, holder_phone = '', user_id = NULL WHERE user_id = ?"

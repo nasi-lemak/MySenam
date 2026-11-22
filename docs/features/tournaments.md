@@ -2575,8 +2575,31 @@ or *to play*. Each links to the match on its page (`#match-`, `#challenge-`, `#f
 time has a calendar file (*Add to calendar (.ics)*, `src/lib/match-calendar.ts`, in the style of a booking's: the
 venue's time as UTC, the match's own UID so a second download updates it, a reminder an hour before). A match
 between two entries the account answers for (two children of one guardian) is listed for neither, as it reports
-for neither. Nothing is listed when there is nothing to play. A personal calendar feed of these matches is not
-built ([roadmap](../roadmap/roadmap.md)).
+for neither. Nothing is listed when there is nothing to play and no calendar address to stop.
+
+### A calendar feed of your matches
+
+Below the list, *Subscribe in your calendar* (`src/lib/match-feed.ts`, `GET`/`POST`/`DELETE /api/my/matches/feed`)
+gives the account its own address for Google Calendar, Outlook or a phone's calendar, which the calendar app checks
+for changes (every half hour where it honours the hint): `/api/match-calendar/<token>.ics`. It lists each match in the
+list above that has a day: at its time with the hour's reminder, or for the whole day while only the day is known (a
+box league's match, which has no day, is not in it). Each event is the one the match's own calendar file has (the
+same UID, title, place and link, `src/lib/match-calendar.ts`); a match played for somebody the account acts for says
+whom it is for (*for Aina Lee*), in the feed and the file alike, since both are that account's own. A match leaves the
+feed once it is settled, as it leaves the list. Its words are in the language the account last used the site in.
+
+The address is kept as the [staff calendar's](../integrations/messaging.md#bookings-in-staffs-own-calendar) is: a long random token, found
+by its hash, with a copy sealed with the install's secret so the account can copy it again; it works for a year from
+when it was made (as the staff calendar's: showing it again does not extend it), then answers nothing until the account
+makes a new one. One address per account: asking again shows the same one; a lapsed one, or one whose copy cannot be
+unsealed (an install restored without its secret), is replaced by a new one. The account page says that anybody with
+the address sees these matches, with the names of the people the account acts for, and offers *Copy* and *Stop this
+address*; stopping it ends it at once, and a new one can be made. An unknown, stopped or lapsed token gets the same
+404 and nothing else; the feed is never kept by a shared cache (`Cache-Control: private, no-store`). Like the staff
+calendar's, the route has no rate limit of its own: the token is 192 random bits. It shows nothing that *Your matches*
+does not show that account: the other side as the public sees them (a child on the other side shortened), the name of
+a child the account acts for to that account alone. Erasing the account removes its address; the data export says
+whether it has one and until when, never the address ([privacy](../architecture/privacy.md#a-calendar-feed-of-an-accounts-matches)).
 
 ## Related capabilities
 

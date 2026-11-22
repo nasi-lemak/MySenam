@@ -221,6 +221,7 @@ safety or dispute reason ([below](#holds)), and says so.
 | A lesson the venue moved: where it was and is, what the new time cost against the price agreed, the member of staff who moved it and the customer's window to cancel (`lesson_moves`, migration 0282) | 730 days after the move | deleted |
 | A member who left a team or was taken off it (their place, what they declared, when) | 365 days after leaving | deleted; what they played stays in the events' records under the name it carried ([teams](#teams)) |
 | A team's invitations (keyed hashes of the link and the address) | 2 days after they run out | deleted |
+| An account's calendar feed address of its matches (the token's hash, a sealed copy, made and lapsing; [above](#a-calendar-feed-of-an-accounts-matches)) | until the account stops or replaces it, or is erased; it answers nothing a year after it was made | deleted |
 | A participant nobody acts for any more (every account's relationship ended or archived, no linked login), or one a venue added that nobody has used, once no application, sign-off or induction in force, or booking in the last 365 days or to come, rests on them | 365 days after the last relationship ended, or after the venue added them | deleted |
 | Documents sent with an application to be approved for an activity | the review window (30 days) after a refusal, withdrawal, lapse or the approval ending; at most 90 days after the decision (the install's periods: [below](#applications-to-be-approved-for-an-activity)) | deleted; what was seen stays on the sign-off it wrote |
 | What is left of a document the malware scan refused (the fact; its bytes were wiped at once) or a working scanner could not scan (its quarantined bytes) | 7 days after the scan settled (the install's quarantine period) | deleted; the application's history says a document was refused or could not be checked |
@@ -740,6 +741,18 @@ the partner's account deletes their rows and the invitations they sent that were
 record deletes theirs; invitations never accepted are deleted two days after they run out or are withdrawn; the
 partner's export lists the entries they were the partner on (`tournamentPartners`)
 ([the feature](../features/tournaments.md#a-partner-with-their-own-account)).
+
+### A calendar feed of an account's matches
+
+`match_calendar_feeds` (migration 0362) holds, for an account that asked for one, its
+[calendar feed of *Your matches*](../features/tournaments.md#a-calendar-feed-of-your-matches): the SHA-256 hash of
+the address's token, a copy of the token sealed with the install's secret (so the account can copy it again; a
+database copy or backup cannot open it), when it was made and when it lapses (a year later). Nothing else: the feed
+itself is worked out from the account's matches whenever it is asked for, and shows what *Your matches* shows the
+account, a child's name included for the guardian, to whoever holds the address. It is kept while the account keeps
+it: stopping it deletes the row, a new address replaces it, a lapsed one stays (answering nothing) until replaced or
+stopped; erasing the account deletes it. The account's export says whether it has one, since and until when
+(`matchCalendarFeed`), never the address.
 
 ### Teams
 
