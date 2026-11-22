@@ -97,6 +97,16 @@ describe("every page", () => {
 });
 
 describe("a customer", () => {
+  it("is offered a game or a tournament from the home page, beside the court search, and is taken there", async () => {
+    const { page } = await watchedPage();
+    await page.goto(`${url}/`);
+    const play = page.getByRole("link", { name: "Find a game or a tournament" });
+    expect(await play.getAttribute("href")).toBe("/play");
+    await play.click();
+    await page.getByRole("heading", { name: "Play with others" }).waitFor();
+    await page.close();
+  });
+
   it("books a court from the venue page and is given a booking code", async () => {
     const { venueId, courtId, date, hour } = await freeBadmintonHour();
     const { page, blocked } = await watchedPage();

@@ -5,6 +5,12 @@ Status: [feature status](../product/feature-status.md#marketplace-and-discovery)
 
 ## Finding a court from the front page
 
+Above the search, **Not booking a court?** leads to *Join a class* (`/classes`,
+shown while a venue in view has a class in the next 14 days) and *Find a game or
+a tournament* (`/play`), so a parent or somebody looking for players finds the
+way in on a phone, where the menu hides them. Somebody signed in who has played
+sees [Your usual](booking.md#your-usual) above all of it.
+
 The home page starts the search: tap an activity (the eight most venues
 offer are buttons, the rest a list), a day (today, tomorrow, or
 another), a time of day (morning, afternoon, evening) and, if wanted, *Near

@@ -1,8 +1,8 @@
 import { sportsOf } from "@/lib/court-activities";
-import { ActivityGlyph } from "@/components/Glyph";
+import { ActivityGlyph, Glyph } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { listAreaCounts, listVenuePage, readNear, activitiesByPopularity } from "@/lib/store";
+import { listAreaCounts, listVenuePage, readNear, activitiesByPopularity, hasUpcomingClasses } from "@/lib/store";
 import { HomeNear } from "./HomeNear";
 import { QuickSearch } from "./QuickSearch";
 import { NoticeBar } from "@/components/NoticeBar";
@@ -78,6 +78,9 @@ export default async function HomePage({
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
   // Somebody signed in sees where they usually play first; nobody else is asked for it.
   const signedIn = !!(await cookies()).get(SESSION_COOKIE)?.value;
+  // What else people come for, beside a court: a class (when there is one to join) and a game or a competition. On a phone
+  // the menu hides them, so a parent or somebody looking for players is shown the way in here.
+  const classes = await hasUpcomingClasses(venueIds).catch(() => true);
 
   return (
     <div className="space-y-10">
@@ -95,6 +98,18 @@ export default async function HomePage({
             ))}
           </div>
         )}
+        {/* Not every visitor wants a court: a parent or somebody looking for players is shown the way in, above the fold. */}
+        <nav className="mt-4 flex flex-wrap items-center gap-2 text-sm" aria-label={t("home.intent.or")}>
+          <span className="font-medium">{t("home.intent.or")}</span>
+          {classes && (
+            <Link href="/classes" className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-brand-700 hover:border-brand-500">
+              {t("home.intent.classes")}
+            </Link>
+          )}
+          <Link href="/play" className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-brand-700 hover:border-brand-500">
+            <Glyph name="feature/games" /> {t("home.intent.play")}
+          </Link>
+        </nav>
         {/* The search starts here: tap a sport, a day, a time — straight to what is free. */}
         <QuickSearch sports={sportsOffered} />
       </section>
