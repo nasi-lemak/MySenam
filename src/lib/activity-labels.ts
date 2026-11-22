@@ -212,6 +212,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "class.scheduled": "Scheduled a class",
   "class.changed": "Changed a class",
   "class.makeups": "Offered make-ups on a class, or turned them off",
+  "class.place_moves": "Let customers move their own class place, or stopped it",
   "class.cancelled": "Cancelled a class",
   "class.moved": "Moved a class to another date, time or court",
   "class.move_requested": "Asked for a manager's approval to move a class",

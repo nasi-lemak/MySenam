@@ -32,6 +32,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/class-move-settings$/, methods: ["POST"] },
   // Offering make-ups for an absence told in advance on a class (lib/class-makeups.ts): a manager's; the desk sees the make-up places.
   { path: /^\/api\/admin\/classes\/\d+\/makeups$/, methods: ["POST"] },
+  // Letting customers move their own class place to another session (lib/class-place-moves.ts): a manager's.
+  { path: /^\/api\/admin\/classes\/\d+\/place-moves$/, methods: ["POST"] },
   { path: /^\/api\/admin\/go-live$/, methods: ["POST"] },
   { path: /^\/api\/admin\/(hold-policy|house-rules|venue-access|venue-tax|booking-alerts|peak-rules|booking-policies|venue-time-zone|cancel-policy|calendar-feed|court-links|sport-rules)$/, methods: ["POST"] },
   { path: /^\/api\/admin\/holidays$/, methods: ["POST", "DELETE"] },
@@ -245,6 +247,7 @@ export const STAFF_ACTIONS = {
   classMoveDecide: "POST /api/admin/class-move-requests/1",
   classMoveSettings: "POST /api/admin/class-move-settings",
   classMakeups: "POST /api/admin/classes/1/makeups",
+  classPlaceMoves: "POST /api/admin/classes/1/place-moves",
   coaches: "POST /api/admin/coaches",
   // Registers: closing one, the report and the spreadsheet, and the days of the moved-lesson refund window and the register's open days. The desk marks.
   attendanceLock: "POST /api/admin/attendance/lock",

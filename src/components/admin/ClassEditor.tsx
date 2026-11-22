@@ -7,6 +7,7 @@ import { currencySymbol } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { ClassMakeupSetting } from "./ClassMakeupSetting";
+import { ClassPlaceMoveSetting } from "./ClassPlaceMoveSetting";
 
 /**
  * Change a class that has not started (PATCH /api/admin/classes/:id;
@@ -134,6 +135,10 @@ export function ClassEditor({
         {/* Make-ups for an absence told in advance, for the whole weekly class: a manager's (lib/class-makeups.ts). */}
         <ManagerOnly may="classMakeups">
           <ClassMakeupSetting session={session} />
+        </ManagerOnly>
+        {/* Customers moving their own place to another session at the same price, before the cutoff (lib/class-place-moves.ts). */}
+        <ManagerOnly may="classPlaceMoves">
+          <ClassPlaceMoveSetting session={session} />
         </ManagerOnly>
         {error && <p className="text-sm font-medium text-red-700">{error}</p>}
         <div className="flex gap-2 pt-1">

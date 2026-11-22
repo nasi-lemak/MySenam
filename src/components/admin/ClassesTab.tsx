@@ -42,6 +42,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     waitlist?: WaitlistEntry[];
     /** Make-up places, by booking id: the date of the session each makes up for (lib/class-makeups.ts). */
     makeups?: Record<number, string>;
+    /** Places a customer moved into this session, by booking id: the date of the session each left (lib/class-place-moves.ts). */
+    moved?: Record<number, string>;
   } | null>(null);
   const [waiting, setWaiting] = useState<Record<number, number>>({});
   const [editing, setEditing] = useState<ClassSession | null>(null);
@@ -661,6 +663,11 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       {roster.makeups?.[b.id] && (
                         <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800" data-testid="makeup-place">
                           {t("clsb.s.makeupFor", { date: roster.makeups[b.id] })}
+                        </span>
+                      )}
+                      {roster.moved?.[b.id] && (
+                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800" data-testid="moved-place">
+                          {t("clsb.s.movedFrom", { date: roster.moved[b.id] })}
                         </span>
                       )}
                     </span>

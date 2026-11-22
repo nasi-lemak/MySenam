@@ -6,6 +6,7 @@ import { accountHasBooking, courtZone, getBookingById } from "./store";
 import { slotStartsAt } from "./time";
 import type { Booking, Refusal } from "./types";
 import { makeupOnBooking, type Makeup } from "./class-makeups";
+import { placeMoveState, type PlaceMoveState } from "./class-place-moves";
 
 /**
  * "Can't come" for a class place (docs/features/programmes.md#cant-come-to-a-class): what a customer, or a child's guardian, does
@@ -26,6 +27,9 @@ import { makeupOnBooking, type Makeup } from "./class-makeups";
  * - **A make-up** (lib/class-makeups.ts): a notice given after the cutoff and before the start, on a class that offers make-ups, earns
  *   one place in another session of the same class, at no price, until the missed date plus the class's days. Taking the notice back
  *   withdraws it while unused, and is refused once it is used (`ABS_MAKEUP_USED`). A co-guardian's notice before the cutoff earns none.
+ * - **Moving the place instead** (lib/class-place-moves.ts): before the cutoff, on a class that lets customers move their own place,
+ *   the booking's customer or a live guardian of the child may move it once to another session of the same class at the same price;
+ *   `move` says whether this place can be, or why not.
  *
  * A notice records what the customer said, never verified, and changes nothing else: no money, pass entry, membership benefit, strike
  * or waiting list.
@@ -47,6 +51,8 @@ export interface CantCome {
   cutoffHours: number;
   /** The make-up this notice earned, where the class offers them: until when, and whether it is used or expired. */
   makeup: Makeup | null;
+  /** Moving the place to another session instead, where the class lets customers and it is before the cutoff: open, or why not. */
+  move: PlaceMoveState;
 }
 
 interface Standing {
@@ -110,6 +116,7 @@ export async function cantComeFor(bookingId: number, actor: AbsenceActor, now = 
     booker: s.booker,
     cutoffHours,
     makeup: await makeupOnBooking(bookingId, s.keys, now),
+    move: stage === "closed" ? null : await placeMoveState(bookingId, actor.kind === "account" ? { kind: "account", userId: actor.userId } : { kind: "guest" }, now),
   };
 }
 

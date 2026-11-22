@@ -8,6 +8,7 @@ import {
 import { logAction, logClassCancelled } from "@/lib/activity";
 import { changeClass, classChangeDetail } from "@/lib/class-changes";
 import { makeupsOfSession } from "@/lib/class-makeups";
+import { placesMovedInto } from "@/lib/class-place-moves";
 import { refusal } from "@/lib/api";
 
 import { cancelClassAndTell, tickOutbox } from "@/lib/notify";
@@ -32,7 +33,10 @@ async function resolve(req: NextRequest, params: Promise<{ id: string }>) {
   return { admin, session };
 }
 
-/** The roster for a class, with its make-up places: by booking id, the date of the session each makes up for (lib/class-makeups.ts). */
+/**
+ * The roster for a class, with its make-up places (by booking id, the date of the session each makes up for; lib/class-makeups.ts)
+ * and the places customers moved into it (by booking id, the date of the session each left; lib/class-place-moves.ts).
+ */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { error, session } = await resolve(req, params);
   if (error) return error;
@@ -42,6 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     roster: await getClassRoster(session.id),
     waitlist: await listClassWaitlist(session.id),
     makeups: Object.fromEntries([...places].map(([bookingId, of]) => [bookingId, of.date])),
+    moved: Object.fromEntries(await placesMovedInto(session.id)),
   });
 }
 
