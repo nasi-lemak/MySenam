@@ -648,6 +648,15 @@ What the [activity catalogue](../features/activities.md) does not yet do:
   check-in page shows times in the install's zone; a day pass is valid from
   its first use, not a chosen date
   ([entry](../features/venue-operations.md#entry-with-no-set-time)).
+  **For the owner (code and documents disagree in spirit, not changed):** a
+  door code for unstaffed hours needs the person's induction and payment
+  ([resources nobody is standing next to](../features/venue-operations.md)),
+  but entry with no set time (a gym floor) admits a member or pass holder at
+  the desk or by self check-in with no reference to unstaffed hours or an
+  induction (`src/lib/entries.ts`), and such a member is never given a door
+  code by MySenam, so a 24-hour gym hands its door code out some other way.
+  Whether self check-in in unstaffed hours should need an induction is the
+  owner's decision (found by the persona review of 22 November 2026).
 - **An operator's own activity** is named in English unless they give the
   other languages, and is *basic* until someone reviews whether its
   workflow fits the models (P3).
