@@ -972,6 +972,37 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 23 November 2026, commit `abc4d14` (the owner's delegated decisions: doors, induction, opponents, support, refunds, emergency contacts, coaches; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`abc4d147fbd7dd614381812146c923b0a7f4c30a`, tree clean, source digest `bdda32b7f02f4254d66c584546099b55f291a32f93b571563c9d887fd77577f4` (the same before
+and after the run). Started 01:18 UTC (09:18 Malaysian time), 6941 seconds; the disk was 63% used at the start. Report:
+`artifacts/verify/abc4d147fbd7-1795396694330.json` (not committed). It verifies everything since `cbc902c`, decided by the team on 23 November 2026
+under the owner's delegation: self check-in in unstaffed hours needs the induction, and a venue's door asks MySenam who may enter on a personal entry
+code ([ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)); one emergency contact for a child, no medical details;
+a booked pitch looking for an opposing team, adults only ([ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md)); support cases and the
+platform overview; a manager choosing what goes back when a membership is cancelled; a coach's past sessions and what they are owed; *Find another
+time* after a venue cancels; open games' notes refusing contact details; the pilot's size and the pricing page's claims
+([pricing](../business/pricing.md#open-decisions)). Migrations `0372_entry_devices.sql` to `0377_new_booking_references_checked_at_commit.sql`
+(tables and columns added; three new references to bookings checked at commit; a booking's splits one open at a time; nothing rewritten). One earlier
+run failed and was fixed before this one: on `844f37c` three new references to bookings were checked as written, an activity had no label, a privacy
+test listed the public API's routes without the door's, and a scenario cancelled a membership with the old confirm. **This is not CI** (no GitHub
+Actions job was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 196 of 196 passed |
+| Suite on PGlite | 7946 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 7961 |
+| Suite on PostgreSQL 19 | 7962 passed, 0 failed, **0 skipped**, of 7962; the server committed 2860 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 27 files; 95 of 95 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: no real door or turnstile, emails to the outbox only, partial refunds and the opponents' half against the fake gateway |
+
 #### 23 November 2026, commit `cbc902c` (the persona round: coaches, hire, weekly renewal, players, devices, importing, memberships, all branches; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
