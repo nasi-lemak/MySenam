@@ -613,8 +613,11 @@ describe.skipIf(gateway === null)("membership validity on the session's date", (
       const mp = manager.page;
       await staffSignIn(manager, club.manager.email);
       await mp.getByRole("button", { name: "Credit & passes", exact: true }).click();
-      mp.once("dialog", (d) => void d.accept());
       await mp.locator("tr").filter({ hasText: counterCode }).getByRole("button", { name: "Cancel", exact: true }).click();
+      // What goes back is chosen first: nothing, the default, as before the choice was offered.
+      const choose = mp.getByRole("dialog", { name: "What goes back" });
+      await choose.getByRole("radio", { name: "Nothing" }).waitFor();
+      await choose.getByRole("button", { name: "Cancel the membership", exact: true }).click();
       await mp.getByText(`${counterCode} cancelled.`, { exact: false }).waitFor();
       await mp.getByRole("button", { name: "Bookings", exact: true }).click();
       const flags = mp.locator("section").filter({ has: mp.getByRole("heading", { name: "Bookings to decide: a membership no longer covers them" }) });

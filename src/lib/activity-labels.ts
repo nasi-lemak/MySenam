@@ -357,6 +357,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "booking.series_moved": "Moved the weeks of a weekly series in one step",
   // A weekly booking renewed at the counter (lib/series-renewal.ts)
   "booking.series_renewed": "Renewed a weekly booking at the counter",
+  // A staff member's message to the platform's operator (lib/support.ts)
+  "support.contacted": "Contacted MySenam's support",
   "payment.owed_credited": "Gave money owed back after the venue cancelled as stored credit",
   // Passes sold online (lib/pass-purchases.ts): a customer's purchase as its payment settled, and a manager offering one online
   "pass.bought_online": "Bought a pass online",
