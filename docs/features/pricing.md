@@ -142,6 +142,54 @@ booking keeps the price it was made at. The columns are on `venues`
 before.
 
 
+### A court's own peak hours
+
+Decided by the team on 23 November 2026 (the owner delegated it). A court may
+keep its own peak windows over the venue's, in **Courts & rates → Peak hours
+and lights, court by court** (a manager's setting; migration 0382): the
+weekday's from and until, and the weekend's, each pair given together or left
+empty to keep the venue's (and a [sport's own window](#peak-hours-and-holidays)
+over it). The weekend's days and the holidays stay the venue's. A court with
+weekday peak from 17:00 charges 16:00–18:00 as an hour of each rate while the
+court beside it, on the venue's 18:00, charges two off-peak hours. Its own
+windows price everything the venue's do — the grid, the quote, bookings, weekly
+series, moves, the price grid, and a concession that is off-peak only — through
+`forCourt` (`src/lib/time.ts`). Bookings already made keep their price.
+
+### Lights
+
+Decided by the team on 23 November 2026. A court may have a **lights fee**: so
+much an hour for the part of a booking at or after a time of day (RM10 an hour
+from 19:00), set beside its peak hours (`courts.lights_fee`,
+`lights_from_min`, migration 0382). It is priced to the minute by
+`priceBooking` (`src/lib/pricing.ts`): a booking 18:00–20:00 pays an hour of
+lights, RM10; 19:00–20:30 pays RM15; one ending by 19:00 pays none.
+
+- **Its own line** in the quote (`lights`, and a `lights` line), on the booking
+  form (*Includes RM10.00 for the lights*), on the receipt (*Lights from 7:00
+  PM*, in the reader's language) and in the period report (*Lights*), kept with
+  the booking as it was sold (`bookings.lights_fee`).
+- **For the booking**, whatever the number of players or places it takes.
+- **Taxed as the court time is**: it is inside the booking's price, at its
+  rate.
+- **Not discounted.** Promo codes, concessions, member prices (and a tier's
+  share) and last-minute prices apply to the court rate, not to the lights
+  fee, as they do not to setup and cleanup fees
+  ([what a benefit applies to](#what-a-benefit-applies-to)).
+- **Refunded with the booking**: it is part of the price, credited and given
+  back by the booking's cancellation rules.
+- **Moved with the booking**: a booking moved before it is paid is priced at
+  the new time, its lights with it; one paid keeps its price, lights included.
+  Time added at the desk to an unpaid booking adds its lights; time added to a
+  paid one is sold on its own receipt with the lights inside that amount.
+- A class's price is the class's: no lights fee on enrolments.
+
+Tested in `tests/court-peak-lights.test.ts` and
+`tests/components/court-peak-lights.test.tsx`. Not yet carried by
+[prices from a date](#prices-from-a-date): a change of lights fee or of a court's
+own peak hours applies from when it is saved
+([known limitations](../roadmap/known-limitations.md#peak-hours-per-court-and-lights)).
+
 ### Last-minute prices
 
 A venue can fill time that would otherwise go empty (*Courts & rates → When peak
@@ -242,7 +290,7 @@ exactly what it did.
 - **One person's place** has a price only where the booking is priced by
   the place: places on a shared facility, players on a court priced per
   player. Its share is the booking's court time as charged, split between
-  its places in whole sen (fees, a coach's fee and extras stay with the
+  its places in whole sen (fees, lights, a coach's fee and extras stay with the
   booking; a booking-wide code is shared between the places as
   [discounts together](#discounts-together) says). A guardian booking
   three children on a pool at RM10 a place, one of them on a 50% child's
@@ -447,7 +495,7 @@ before it, with `concessionError` or `promoError` saying why.
 A manager's [price adjustment](#a-managers-price-adjustment) comes after all
 of these, as a difference of its own, and no discount is added after it.
 
-Fees, a coach's fee and extras are never discounted, and no price goes below
+Fees, lights, a coach's fee and extras are never discounted, and no price goes below
 nothing. Three children at RM10 a place, one on a 50% child's price, with a
 10% code the venue allows with it: RM30, less RM5 for the child, is RM25; 10%
 of that is RM2.50, shared RM1, RM1 and RM0.50; RM22.50 to pay. The receipt

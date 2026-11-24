@@ -197,6 +197,24 @@ export function forSport(rules: PeakRules, sport: string): PeakRules {
   return own ? { ...rules, ...own, bySport: undefined } : rules;
 }
 
+/**
+ * The rules as they apply to one court: its sport's own window (`forSport`), then the court's own windows over that
+ * (migration 0382), where it has them. Holidays and the weekend's days stay the venue's.
+ */
+export function forCourt(
+  rules: PeakRules,
+  court: { sport: string; ownPeak?: { weekday: { from: number; until: number } | null; weekend: { from: number; until: number } | null } | null }
+): PeakRules {
+  const sport = forSport(rules, court.sport);
+  const own = court.ownPeak;
+  if (!own || (!own.weekday && !own.weekend)) return sport;
+  return {
+    ...sport,
+    ...(own.weekday ? { weekdayFrom: own.weekday.from, weekdayUntil: own.weekday.until } : {}),
+    ...(own.weekend ? { weekendFrom: own.weekend.from, weekendUntil: own.weekend.until } : {}),
+  };
+}
+
 export interface LastMinute {
   hours: number;
   percent: number;

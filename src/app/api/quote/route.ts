@@ -170,6 +170,7 @@ export async function GET(req: NextRequest) {
     total: priced.quote.total,
     court: priced.quote.court,
     fees: priced.quote.fees,
+    lights: priced.quote.lights,
     billedMinutes: priced.quote.billedMinutes,
     lines: priced.quote.lines,
     allowed: priced.allowed,

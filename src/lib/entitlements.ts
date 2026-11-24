@@ -171,7 +171,7 @@ export async function placeShares(bookingId: number): Promise<{ players: number;
   const db = getDb();
   const b = (await db
     .prepare(
-      `SELECT b.total_price::float AS total, b.fee_amount::float AS fees, b.coach_fee::float AS coach, b.players,
+      `SELECT b.total_price::float AS total, b.fee_amount::float AS fees, b.lights_fee::float AS lights, b.coach_fee::float AS coach, b.players,
               (SELECT COALESCE(SUM(w.price), 0)::float FROM place_withdrawals w WHERE w.booking_id = b.id AND w.paid) AS withdrawn,
               (SELECT COALESCE(SUM(w.promo_share), 0)::float FROM place_withdrawals w WHERE w.booking_id = b.id AND w.paid) AS withdrawn_promo,
               (SELECT COALESCE(SUM(a.quantity * a.unit_price), 0)::float FROM booking_addons a WHERE a.booking_id = b.id) AS extras,
@@ -179,7 +179,7 @@ export async function placeShares(bookingId: number): Promise<{ players: number;
          FROM bookings b WHERE b.id = ?`
     )
     .get(bookingId)) as
-    | { total: number; fees: number | null; coach: number | null; players: number; withdrawn: number; withdrawn_promo: number; extras: number; promo: number }
+    | { total: number; fees: number | null; lights: number | null; coach: number | null; players: number; withdrawn: number; withdrawn_promo: number; extras: number; promo: number }
     | undefined;
   if (!b) return { players: 0, lines: [] };
   const benefits = (await db
@@ -197,7 +197,8 @@ export async function placeShares(bookingId: number): Promise<{ players: number;
   const benefitsAll = benefits.reduce((s, r) => s + Number(r.amount), 0);
   // The code's discount on the places there now: a place taken off a paid booking took its share with it.
   const promo = roundMoney(Number(b.promo) - Number(b.withdrawn_promo));
-  const court = Number(b.total) - Number(b.fees ?? 0) - Number(b.coach ?? 0) - Number(b.extras) - Number(b.withdrawn);
+  // The court's time alone: not its fees, its lights (never discounted: lib/pricing.ts), a coach's fee or extras.
+  const court = Number(b.total) - Number(b.fees ?? 0) - Number(b.lights ?? 0) - Number(b.coach ?? 0) - Number(b.extras) - Number(b.withdrawn);
   const gross = splitEvenly(roundMoney(court + benefitsAll + promo), players);
   const own = (place: number | null, kind: string) =>
     place === -1 ? 0 : benefits.filter((r) => r.place === (place ?? 0) && r.kind === kind).reduce((s, r) => s + Number(r.amount), 0);

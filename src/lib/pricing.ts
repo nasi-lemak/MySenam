@@ -1,7 +1,7 @@
 import type { PricingPolicy } from "./booking-policy";
 import { instantOf, type Span } from "./interval";
 import { region } from "./region";
-import { DEFAULT_PEAK, forSport, peakWindow, type PeakRules } from "./time";
+import { DEFAULT_PEAK, forCourt, peakWindow, type PeakRules } from "./time";
 import type { Court } from "./types";
 import { changeOn } from "./week-hours";
 
@@ -23,7 +23,7 @@ import { changeOn } from "./week-hours";
 /** How a number pays: not a member (false), at the courts' member rates (true), or a tier's percent of the public price. */
 export type MemberPricing = boolean | number;
 
-export type CourtRates = Pick<Court, "sport" | "offPeakRate" | "peakRate" | "memberOffPeakRate" | "memberPeakRate" | "perPlayer" | "rateChanges"> & {
+export type CourtRates = Pick<Court, "sport" | "offPeakRate" | "peakRate" | "memberOffPeakRate" | "memberPeakRate" | "perPlayer" | "rateChanges" | "ownPeak" | "lights"> & {
   /** Over one: a shared facility, whose rates are per place, as many as are booked (unless `flatRate`). */
   capacity?: number;
   /** A facility with places whose rates are for the whole booking, however many it takes. */
@@ -82,7 +82,7 @@ export const NO_PRICING_RULES: PricingPolicy = {
 };
 
 export interface PriceLine {
-  kind: "time" | "fixed" | "games" | "quantity" | "minimum" | "setup" | "cleanup";
+  kind: "time" | "fixed" | "games" | "quantity" | "minimum" | "setup" | "cleanup" | "lights";
   /** Games this line is for (games), at `rate` each. */
   games?: number;
   /** Minutes this line is for (time), from `start`. */
@@ -99,6 +99,11 @@ export interface Quote {
   court: number;
   /** Setup and cleanup fees. */
   fees: number;
+  /**
+   * The court's lights fee for the part of the booking at or after its time (migration 0382): for the booking, whatever
+   * the number of players; never a member's price, a last-minute price, a concession or a code, which are the court's.
+   */
+  lights: number;
   total: number;
   /** The minutes billed: as booked, or rounded up by the billing step and minimum. */
   billedMinutes: number;
@@ -155,6 +160,7 @@ export function ratesOn(court: CourtRates, date: string): CourtRates {
 
 /** Does any of this time fall at peak? */
 export function touchesPeak(date: string, span: Span, rules: PeakRules = DEFAULT_PEAK): boolean {
+  // `rules` as they apply to the court (lib/time.ts `forCourt`), where the caller has one.
   const w = peakWindow(date, rules);
   return w.from < w.until && span.start < w.until && w.from < span.end;
 }
@@ -178,7 +184,8 @@ export function priceBooking(input: {
 }): Quote {
   const court = ratesOn(input.court, input.date);
   const member = input.member ?? false;
-  const rules = forSport(input.rules ?? DEFAULT_PEAK, court.sport);
+  // The venue's windows, its sport's own over them, and this court's own over those (lib/time.ts `forCourt`).
+  const rules = forCourt(input.rules ?? DEFAULT_PEAK, court);
   const pricing = input.pricing ?? NO_PRICING_RULES;
   // Per player on a court priced so; per place on a shared facility (people on
   // a floor, kayaks from a fleet) unless its rates are for the whole booking.
@@ -262,10 +269,15 @@ export function priceBooking(input: {
   const cleanup = toMinor(pricing.cleanupFee ?? 0);
   if (setup > 0) lines.push({ kind: "setup", amount: fromMinor(setup) });
   if (cleanup > 0) lines.push({ kind: "cleanup", amount: fromMinor(cleanup) });
+  // Lights: the court's fee an hour for the minutes booked at or after its time, to the minute, rounded once.
+  const lit = input.court.lights ? Math.max(0, input.span.end - Math.max(input.span.start, input.court.lights.fromMin)) : 0;
+  const lights = lit > 0 ? Math.round((toMinor(input.court.lights!.perHour) * lit) / 60) : 0;
+  if (lights > 0) lines.push({ kind: "lights", start: Math.max(input.span.start, input.court.lights!.fromMin), minutes: lit, rate: input.court.lights!.perHour, amount: fromMinor(lights) });
   return {
     court: fromMinor(courtMinor),
     fees: fromMinor(setup + cleanup),
-    total: fromMinor(courtMinor + setup + cleanup),
+    lights: fromMinor(lights),
+    total: fromMinor(courtMinor + setup + cleanup + lights),
     billedMinutes,
     lines,
   };

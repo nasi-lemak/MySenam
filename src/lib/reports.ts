@@ -148,6 +148,11 @@ export interface VenueReport {
    */
   extrasAdded: { purchases: number; collected: number };
   /**
+   * The courts' lights fees (migration 0382; lib/pricing.ts) on confirmed bookings in the period, at the price booked:
+   * how many bookings had them and what they came to. Inside `revenue.expected`, shown as a line of their own.
+   */
+  lights: { bookings: number; amount: number };
+  /**
    * Test bookings from before the venue went live (lib/test-bookings.ts) that are still standing and were paid: left
    * out of every figure here, and shown on their own so money taken on one is never out of sight.
    */
@@ -865,6 +870,17 @@ async function bookingCounts(venueId: number, from: string, to: string) {
  * The four figures at the top of a report for any period, measured as `venueReport` measures them (the same
  * `bookingMoney`, `measureUse` and counts): for the period before the one shown, to say what changed.
  */
+/** The lights fees on confirmed bookings played in the period, at the price booked (not test bookings). */
+async function lightsIn(venueId: number, from: string, to: string): Promise<{ bookings: number; amount: number }> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT COUNT(*)::int AS n, COALESCE(SUM(b.lights_fee), 0)::float AS amount FROM bookings b JOIN courts c ON c.id = b.court_id
+        WHERE c.venue_id = ? AND b.date BETWEEN ? AND ? AND b.status = 'confirmed' AND b.lights_fee > 0 AND NOT b.test`
+    )
+    .get(venueId, from, to)) as { n: number; amount: number };
+  return { bookings: Number(row.n), amount: Math.round(Number(row.amount) * 100) / 100 };
+}
+
 export async function headlineFigures(venueId: number, from: string, to: string): Promise<HeadlineFigures | null> {
   const read = await readUse(venueId, from, to);
   if (!read) return null;
@@ -1135,6 +1151,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
     collectedBy,
     counterSales: { sales: Number(counter.n), total: Math.round(Number(counter.total) * 100) / 100 },
     extrasAdded: await (await import("./addon-purchases")).addonPurchaseTakings(venueId, from, to),
+    lights: await lightsIn(venueId, from, to),
     testTakings: { bookings: Number(testPaid.n), collected: Math.round(Number(testPaid.total) * 100) / 100 },
     utilisation: {
       courts: use.courts,

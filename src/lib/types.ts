@@ -192,8 +192,27 @@ export interface Court extends CourtFeatures {
   unmanned: boolean;
   /** Rates set from a later date, soonest first (migration 0253, ADR 0027); the date booked decides (`courtOn`). */
   rateChanges?: CourtRateChange[];
+  /**
+   * Its own peak windows over the venue's (migration 0382; lib/time.ts `forCourt`): the weekday's and the weekend's,
+   * each in minutes of the business day; null for either keeps the venue's (and a sport's own window over it).
+   */
+  ownPeak?: CourtPeak | null;
+  /** A lights fee: so much an hour for the part of a booking at or after `fromMin` (migration 0382; lib/pricing.ts). Null: none. */
+  lights?: LightsFee | null;
   /** Its own hours set from a later date, soonest first (migration 0253, ADR 0027). */
   hoursChanges?: CourtHoursChange[];
+}
+
+/** A court's own peak windows: each pair in minutes of the business day; null keeps the venue's. */
+export interface CourtPeak {
+  weekday: { from: number; until: number } | null;
+  weekend: { from: number; until: number } | null;
+}
+
+/** A court's lights fee: `perHour` for each hour of a booking at or after `fromMin`. */
+export interface LightsFee {
+  perHour: number;
+  fromMin: number;
 }
 
 /** A court's rates from a date (lib/dated-changes.ts): the four rates and its other activities' own, as a whole. */

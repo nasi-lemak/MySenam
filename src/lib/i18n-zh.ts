@@ -501,6 +501,8 @@ export const ZH: Record<Phrase, string> = {
   "len.hm": "{h}小时{m}分钟",
   "quote.loading": "正在计算价格…",
   "quote.fees": "含{cur}{amount}准备及清洁费",
+  "lt.quote.lights": "含灯光费 {amount}",
+  "lt.rcpt.lights": "灯光（{time}起）",
   "quote.billed": "按{len}计费",
   "form.override": "在此场地规则之外预订（仅限经理；记入操作日志）",
   "form.passOptionTime": "{name} · 剩余{len}",

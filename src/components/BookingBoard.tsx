@@ -103,6 +103,8 @@ interface Quote {
   total: number;
   court: number;
   fees: number;
+  /** The court's lights for the part of the booking at or after their time (lib/pricing.ts): never discounted. */
+  lights?: number;
   billedMinutes: number;
   allowed: boolean;
   error?: string;
@@ -1099,7 +1101,7 @@ function BookingForm({
     : 0;
   // A concession is off the court time, not a setup or cleanup fee.
   const totalPrice = quote
-    ? Math.round((quote.court * (1 - off) - placeOff + quote.fees + othersTotal * (1 - off) - promoOff) * 100) / 100
+    ? Math.round((quote.court * (1 - off) - placeOff + quote.fees + (quote.lights ?? 0) + othersTotal * (1 - off) - promoOff) * 100) / 100
     : null;
   const optionAt = starts.find((s) => s.minute === start);
   const lengths = optionAt ? startLengths(policy, optionAt) : lengthsUpTo(policy, length);
@@ -1413,6 +1415,12 @@ function BookingForm({
             </div>
           )}
           {quote && quote.fees > 0 && <div className="text-xs text-slate-500">{t("quote.fees", { amount: quote.fees })}</div>}
+          {/* The court's lights, a line of their own: no code, concession or member's price takes anything off them. */}
+          {quote && (quote.lights ?? 0) > 0 && (
+            <div className="text-xs text-slate-500" data-testid="quote-lights">
+              {t("lt.quote.lights", { amount: money(quote.lights!) })}
+            </div>
+          )}
           {quote && quote.billedMinutes !== length && quote.billedMinutes > 0 && (
             <div className="text-xs text-slate-500">{t("quote.billed", { len: lengthLabel(t, quote.billedMinutes) })}</div>
           )}
