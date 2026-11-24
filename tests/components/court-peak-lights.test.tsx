@@ -76,6 +76,53 @@ describe("the lights on the booking form's price", () => {
   });
 });
 
+describe("several courts, a concession and lights after the start", () => {
+  it("shows the total the server will charge: the concession off each court's time, never off its lights", async () => {
+    const B = { ...COURT, id: 3, name: "Court B" };
+    const rowB = { ...row, court: B };
+    const CONCESSION = { id: 7, name: "Student", percent: 50, proof: "a student card", sport: null, offPeakOnly: false, preset: null, scope: "booking" };
+    const fetcher = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      const u = String(url);
+      calls.push({ url: u, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body) : null });
+      if (u.includes("/api/availability")) return { ok: true, json: async () => ({ availability: [row, rowB], closure: null, memberRates: false, concessions: [CONCESSION] }) };
+      // As the server quotes 18:00–20:00 on each court with lights from 19:00: RM80 of court time and RM10 of lights.
+      if (u.includes("/api/quote"))
+        return {
+          ok: true,
+          json: async () => ({
+            total: 90,
+            court: 80,
+            fees: 0,
+            lights: 10,
+            billedMinutes: 120,
+            allowed: true,
+            others: u.includes("also=") ? [{ courtId: 3, total: 90, court: 80, allowed: true }] : [],
+          }),
+        };
+      if (u.includes("/api/auth/me")) return { ok: true, json: async () => ({ user: null }) };
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <BookingBoard venueId={1} sports={["badminton"]} dates={[addDays(todayISO(), 1)]} />
+        </LanguageProvider>
+      )
+    );
+    // The first row is "any court"; Court A's first hour follows it.
+    await act(async () => within(screen.getByRole("table")).getAllByRole("button")[HOURS.length].click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
+    await act(async () => void fireEvent.click(screen.getByLabelText(/Court B/)));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
+    fireEvent.change(screen.getByRole("combobox", { name: /Price/ }), { target: { value: "7" } });
+    // What the server charges: on each court RM80 less half (RM40) plus RM10 of lights, RM50; RM100 for both.
+    const charged = 2 * (80 - 40 + 10);
+    expect(screen.getAllByText(money(charged)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(money(95))).toBeNull();
+  });
+});
+
 describe("a court's peak hours and lights in Courts & rates", () => {
   const court = { ...COURT, ownPeak: null, lights: null } as unknown as Court;
 

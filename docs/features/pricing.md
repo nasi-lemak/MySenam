@@ -176,6 +176,12 @@ lights, RM10; 19:00–20:30 pays RM15; one ending by 19:00 pays none.
   share) and last-minute prices apply to the court rate, not to the lights
   fee, as they do not to setup and cleanup fees
   ([what a benefit applies to](#what-a-benefit-applies-to)).
+- **Paid with a pass** as part of the booking, as a pass pays setup and cleanup
+  fees (decided 23 November 2026).
+- **On the booking form**, each court's price, with several courts and a
+  concession, is worked out by the server's own function
+  (`priceWithConcession`): the concession off the court time alone, rounded as
+  charged, so the total shown is the total charged.
 - **Refunded with the booking**: it is part of the price, credited and given
   back by the booking's cancellation rules.
 - **Moved with the booking**: a booking moved before it is paid is priced at

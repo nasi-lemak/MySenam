@@ -8,7 +8,7 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 import { Booking, busyness, COUNTER_METHODS, Court, CourtAvailability, hireDeposit, hiredByItem, isHire, isShared, MAX_RECUR_WEEKS, MAX_GROUP_COURTS, Sport, Pass, PublicPolicy, StartOption, VenueClosure, type CounterMethod } from "@/lib/types";
 import { headedRows, placesPerBooking } from "@/lib/court-activities";
 import { concessionWords } from "@/lib/concessions-shared";
-import { pricedByQuantity } from "@/lib/pricing";
+import { concessionOff, priceWithConcession, pricedByQuantity } from "@/lib/pricing";
 import { formatMinute, parseClock } from "@/lib/interval";
 import { LAUNCH_REASON_PHRASE } from "@/lib/launch-day";
 import { isPastSlot, todayISO } from "@/lib/time";
@@ -1072,7 +1072,6 @@ function BookingForm({
       clearTimeout(timer);
     };
   }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked]);
-  const othersTotal = (quote?.others ?? []).filter((o) => more.includes(o.courtId)).reduce((sum, o) => sum + o.total, 0);
   // A concession for one person's place (lib/entitlements.ts): whose, among those taking part; off their place's share alone.
   const onePlace = concession?.scope === "participant";
   const whoCanHave: { id: number | null; name: string }[] = [
@@ -1081,7 +1080,7 @@ function BookingForm({
   ];
   const [concessionFor, setConcessionFor] = useState<number | null | undefined>(undefined);
   const concessionPerson = whoCanHave.some((w) => w.id === concessionFor) ? concessionFor! : (whoCanHave[0]?.id ?? null);
-  const off = onePlace ? 0 : (concession?.percent ?? 0) / 100;
+  const percentOff = onePlace ? 0 : (concession?.percent ?? 0);
   const placeOff = onePlace && quote && pricedByQuantity(court) ? ((quote.court / Math.max(1, players)) * (concession?.percent ?? 0)) / 100 : 0;
   // A code is off each court's time after its concession (lib/discounts.ts), by the booking's own arithmetic; one that
   // does not go with the concession chosen is refused here as the booking would refuse it.
@@ -1094,14 +1093,22 @@ function BookingForm({
         ? t("err.STK_NOT_COMBINABLE")
         : null;
   const promoOff = codeOk && quote
-    ? [quote.court * (1 - off) - placeOff, ...quote.others.filter((o) => more.includes(o.courtId)).map((o) => (o.court ?? o.total) * (1 - off))].reduce(
+    ? [
+        quote.court - concessionOff(quote.court, percentOff) - placeOff,
+        ...quote.others.filter((o) => more.includes(o.courtId)).map((o) => (o.court ?? o.total) - concessionOff(o.court ?? o.total, percentOff)),
+      ].reduce(
         (sum, base) => sum + promoDiscount(codeOk, base),
         0
       )
     : 0;
-  // A concession is off the court time, not a setup or cleanup fee.
+  // A concession is off each court's time, not its setup and cleanup fees or its lights, rounded as the booking is charged
+  // (lib/pricing.ts `priceWithConcession`, which the server's concession uses too); another court's fees and lights are
+  // what its total holds beyond its court time.
+  const othersPriced = (quote?.others ?? [])
+    .filter((o) => more.includes(o.courtId))
+    .reduce((sum, o) => sum + priceWithConcession({ court: o.court ?? o.total, fees: o.total - (o.court ?? o.total), lights: 0 }, percentOff), 0);
   const totalPrice = quote
-    ? Math.round((quote.court * (1 - off) - placeOff + quote.fees + (quote.lights ?? 0) + othersTotal * (1 - off) - promoOff) * 100) / 100
+    ? Math.round((priceWithConcession({ court: quote.court, fees: quote.fees, lights: quote.lights ?? 0 }, percentOff) - placeOff + othersPriced - promoOff) * 100) / 100
     : null;
   const optionAt = starts.find((s) => s.minute === start);
   const lengths = optionAt ? startLengths(policy, optionAt) : lengthsUpTo(policy, length);

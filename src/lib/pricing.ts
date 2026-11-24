@@ -1,6 +1,6 @@
 import type { PricingPolicy } from "./booking-policy";
 import { instantOf, type Span } from "./interval";
-import { region } from "./region";
+import { region, roundMoney } from "./region";
 import { DEFAULT_PEAK, forCourt, peakWindow, type PeakRules } from "./time";
 import type { Court } from "./types";
 import { changeOn } from "./week-hours";
@@ -281,6 +281,22 @@ export function priceBooking(input: {
     billedMinutes,
     lines,
   };
+}
+
+/**
+ * What a whole-booking concession of `percent` takes off: off the court time alone, rounded once, as the booking is
+ * charged (lib/concessions.ts `applyConcession`). Its fees and its lights are never discounted.
+ */
+export function concessionOff(court: number, percent: number): number {
+  return percent > 0 ? roundMoney((court * percent) / 100) : 0;
+}
+
+/**
+ * A quote's price with a whole-booking concession: the court time less `concessionOff`, the fees and lights in full.
+ * The booking form shows each court's price by this, so it shows what the booking will be charged.
+ */
+export function priceWithConcession(q: Pick<Quote, "court" | "fees" | "lights">, percent: number): number {
+  return roundMoney(q.court - concessionOff(q.court, percent) + q.fees + q.lights);
 }
 
 /** Does this court charge members less, at any time? */

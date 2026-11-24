@@ -6,7 +6,7 @@ import { phoneKey } from "./phone";
 import { roundMoney } from "./region";
 import { getBookingById as bookingById, getCourt } from "./store";
 import { addDays, forCourt, forSport, isValidDateString, todayISO } from "./time";
-import { touchesPeak } from "./pricing";
+import { concessionOff, touchesPeak } from "./pricing";
 import { type Booking, type Refusal, type Sport } from "./types";
 import { errorText, translator, type ErrorCode, type Phrase } from "./i18n";
 import { isConcessionPreset, type ConcessionPreset } from "./concessions-shared";
@@ -197,7 +197,7 @@ export async function applyConcession(
       const stacked = await stackRefusal(bookingId, { kind: "concession" });
       if (stacked) throw new ConcessionRefused(stacked);
       // Off the court time only, after member prices and before any code: not a coach's fee, nor a setup or cleanup fee, nor extras.
-      const amount = roundMoney(((await courtBeforePromo(bookingId)) * concession.percent) / 100);
+      const amount = concessionOff(await courtBeforePromo(bookingId), concession.percent);
       const done = await db
         .prepare(
           `UPDATE bookings SET total_price = total_price - ?, concession_id = ?, concession_name = ?, concession_preset = ?, concession_off = ?, concession_check = ?

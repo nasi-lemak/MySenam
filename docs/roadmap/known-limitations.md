@@ -239,8 +239,8 @@ and are not counted below.
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
-| [Extras added after booking](#extras-added-after-booking): a player's extras go back in full on a late cancellation (to confirm); no refusal while a payment page is open; no pass, credit or account invoice; no message; no Postgres run or UAT scenario | 5 / 2 / 4 | Customers, open-game players and the desk | The owner confirms the player rule; a UAT scenario |
-| [Peak hours per court and lights](#peak-hours-per-court-and-lights): not carried by prices from a date; a pass covers the lights (to confirm); time added to a paid booking has no *Lights* line; no Postgres run or UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; the owner decides on passes |
+| [Extras added after booking](#extras-added-after-booking): a player's extras go back in full on a late cancellation (decided); no refusal while a payment page is open; no pass, credit or account invoice; no message; no Postgres run or UAT scenario | 5 / 2 / 4 | Customers, open-game players and the desk | Kept as decided; a UAT scenario |
+| [Peak hours per court and lights](#peak-hours-per-court-and-lights): not carried by prices from a date; a pass covers the lights (decided); time added to a paid booking has no *Lights* line; no Postgres run or UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; a UAT scenario |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -1882,10 +1882,9 @@ Built as the team decided on 23 November 2026; what follows is kept on purpose
 or not yet done:
 
 - **A player's extras go back in full**, when the booking is cancelled (even
-  late) or they leave the game before it starts, as their share does. The
-  decision said "by the same rules as the booking"; the booking's late share is
-  applied to the customer's own extras only, since a player did not cancel.
-  Flagged for the owner to confirm.
+  late) or they leave the game before it starts, as their share does: the
+  booking's late share applies to the customer's own extras only, since a
+  player did not cancel (decided 23 November 2026).
 - **No refusal while a payment page is open.** The desk can take a purchase
   whose online page is still open; money that then arrives online is owed back,
   unreceipted (as for any second payment), rather than the desk being asked to
@@ -1904,8 +1903,8 @@ or not yet done:
 ### Peak hours per court and lights
 
 ([A court's own peak hours](../features/pricing.md#a-courts-own-peak-hours), [lights](../features/pricing.md#lights).)
-Built as the team decided on 23 November 2026; what follows is not yet done or
-needs the owner:
+Built as the team decided on 23 November 2026; what follows is decided or not
+yet done:
 
 - **Not carried by prices from a date.** A court's own peak hours and its lights
   fee apply from when they are saved; a set of rates from a later date
@@ -1913,11 +1912,7 @@ needs the owner:
   carry them. Adding them needs the dated set's columns and its editor; planned
   on the [roadmap](roadmap.md).
 - **A pass pays the booking whole, lights included**, as it pays setup and
-  cleanup fees today; whether a pass for court hours should leave the lights
-  to pay is the owner's to decide.
-- **Several courts on one form**: the other courts' prices shown with a
-  concession are reduced on their lights too, on the form only (the server
-  prices them right).
+  cleanup fees (decided 23 November 2026).
 - **Time added**: to a paid booking, sold on its own receipt with the lights
   inside its amount (not a *Lights* line); a game added to a booking sold by
   the game adds no lights.
@@ -2261,6 +2256,7 @@ IDs are not reused. Each fix came with the test recommended above.
 | B82 | `GET /api/v1/bookings` stopped at 1000 bookings with nothing to say so, and read each booking in several queries of its own | Pages with `limit`, `after` and `next`, by court and status, in the same few queries per page | `tests/api-devices.test.ts` |
 | B83 | On a court offering several activities the API gave a booking's `sport` as the court's first activity, while webhooks gave the one booked | Both give the activity booked | `tests/api-devices.test.ts` |
 | B84 | What the activity catalogue keeps in the code and not in the `activities` table was lost once the table was read (on the server, and in the browser, which is handed the server's list): whether an activity is usually sold as entry (`entrySuited`), so search did not open on walking in for a gym, climbing or bouldering, and the booking-rules editor did not offer entry for them, as [discovery](../features/discovery.md) and [activities](../features/activities.md) describe. Found while adding the activities' game sizes, which would have been lost the same way; a built-in read from the table now keeps both (`src/lib/activities.ts`) | `tests/activities.test.ts` (*holds every built-in*) |
+| B89 | On the booking form, with several courts booked together and a concession for the whole booking, the other courts' prices were shown with the concession taken off their lights (and setup and cleanup fees) too, and each court's concession unrounded, so the total shown could differ from what the booking was charged. The form now prices each court by the same function as the server's concession (`priceWithConcession`, `concessionOff` in `src/lib/pricing.ts`): off the court time alone, rounded as charged, fees and lights in full | `tests/components/court-peak-lights.test.tsx` (*several courts, a concession and lights after the start*) |
 
 #### Business-process audit, 6 November 2026
 

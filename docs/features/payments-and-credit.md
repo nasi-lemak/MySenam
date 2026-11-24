@@ -1406,7 +1406,8 @@ added to a booking already made, each time as a purchase of its own
   list or handed back by the desk when it cancels, a row or payout of their own,
   as [time added after paying](venue-operations.md#more-time-on-a-booking) is.
   A player's go back in full, as their share does, when the booking is
-  cancelled or they leave the game before it starts. Extras still owed are no
+  cancelled (even late: the late share is the customer's, decided 23 November
+  2026) or they leave the game before it starts. Extras still owed are no
   longer owed.
 - **In the figures.** The period report shows *Plus extras added after
   booking* apart from the booking figures, as counter sales are; the cash-up
