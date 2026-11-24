@@ -1,4 +1,4 @@
-import { apiBooking, apiParticipantsOf } from "./api-keys";
+import { apiBooking, apiBookingReduced, apiParticipantsOf } from "./api-keys";
 import type { CourtLink } from "./court-links";
 import { getDb } from "./db";
 import { findBookingByCode, findBookingsByIds } from "./store";
@@ -25,6 +25,8 @@ export interface BookingsQuery {
   courtId?: number | null;
   /** Only confirmed, or only cancelled, bookings. */
   status?: "confirmed" | "cancelled" | null;
+  /** False for a key that sees nobody (an occupancy key): each booking without anything personal (`apiBookingReduced`). */
+  personal?: boolean;
 }
 
 /**
@@ -69,7 +71,10 @@ export async function bookingsPage(venueId: number, q: BookingsQuery): Promise<{
   const more = rows.length > limit;
   const page = await findBookingsByIds(rows.slice(0, limit).map((r) => r.id));
   const last = page[page.length - 1];
-  return { bookings: await apiBookingsOf(venueId, page), next: more && last ? pageCursor(last) : null };
+  const full = await apiBookingsOf(venueId, page);
+  const idOf = new Map(page.map((b) => [b.code, b.id]));
+  const bookings = q.personal === false ? full.map((b) => apiBookingReduced(b, idOf.get(b.code as string)!)) : full;
+  return { bookings, next: more && last ? pageCursor(last) : null };
 }
 
 /** The first page of bookings between two dates, as the MCP server's `my_bookings` reads them (up to MAX_PAGE). */

@@ -2399,6 +2399,8 @@ export async function createBooking(
     guestOf?: number;
     /** A manager's override of an advisory launch or tide window (createBookingSeries; lib/window-overrides.ts). */
     windowOverride?: WindowOverrideRecord;
+    /** Made through a test key: a test booking (createBookingSeries). */
+    test?: boolean;
   } & WhenInput
 ): Promise<CreateBookingResult> {
   const result = await createBookingSeries({ ...input, weeks: 1 });
@@ -2517,6 +2519,11 @@ export async function createBookingSeries(
      * does not count the counter's (lib/limits.ts `guestSurge`).
      */
     madeOn?: SignOffChannel;
+    /**
+     * Made through a test key (migration 0380): a test booking as one made before the venue went live is (lib/test-bookings.ts), marked
+     * as it is written so nothing written with it treats it as real; at a draft venue every booking is one anyway (migration 0254).
+     */
+    test?: boolean;
     /**
      * The host's entry on the venue's list, where staff or the venue's API
      * key booked the person as a member's or resident's guest
@@ -2794,8 +2801,8 @@ export async function createBookingSeries(
                 .prepare(
                   `INSERT INTO bookings (code, court_id, sport, date, start_min, end_min, starts_at, ends_at, name, phone, email, total_price,
                      fee_amount, user_id, series_code, check_in_token, class_id, players, policy_override, last_minute, made_on, guest_of_entry,
-                     games, lane_on_arrival, cancel_terms)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) RETURNING id`
+                     games, lane_on_arrival, cancel_terms, test)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?) RETURNING id`
                 )
                 .get(
                   bookingCode, courtId, court.sport, weekDate, span.start, span.end,
@@ -2805,7 +2812,7 @@ export async function createBookingSeries(
                   input.classId ?? null, players, breaches.length > 0 || weekOverridden,
                   quote.total < quoteBooking(court, policy, weekDate, span, member, rules, undefined, players, games).total ? 1 : 0,
                   input.madeOn ?? input.by ?? "customer", input.guestOf ?? null,
-                  games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null
+                  games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null, input.test === true
                 )) as { id: number };
               // A booking whose confirmation is owed (made through the booking route) is found again if the server stops before it is written (lib/notices-owed.ts).
               await noticeOwed(id.id, "booking_confirmed");

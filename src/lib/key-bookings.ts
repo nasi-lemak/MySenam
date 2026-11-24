@@ -41,6 +41,17 @@ import { getDb } from "./db";
 
 /** What the customer is told when a booking is made through a key, in the API's words. */
 export const BOOKED_CUSTOMER_TOLD = "The customer is sent the venue's usual booking confirmation, by the messages the venue uses.";
+/** What a test key's booking tells anybody: nothing (migration 0380). */
+export const TEST_NOBODY_TOLD = "A test booking: nobody is messaged about it, and it is left out of the venue's figures.";
+
+/**
+ * A test key touches only test bookings (migration 0380): it cancels or takes somebody off one of its own kind, never a real
+ * customer's booking, whose customer would be told. Null where it may.
+ */
+export function testKeyRefusal(caller: ApiCaller, booking: { test?: unknown }): NextResponse | null {
+  if (!caller.test || booking.test === true) return null;
+  return NextResponse.json({ error: "A test key changes only test bookings; this one is real.", code: "TEST_KEY_REAL_BOOKING" }, { status: 409 });
+}
 /** What the customer is told, and what happens to money, when a booking is cancelled through a key. */
 export const CANCELLED_CUSTOMER_TOLD = "The customer is told the venue cancelled the booking.";
 
@@ -165,7 +176,8 @@ export async function bookThroughKey(
         paymentStatus: "unpaid",
         ...(guestOf ? { guestOfHost: true } : {}),
         ...(body.concessionId || body.promoCode || placeConcessions.length > 0 ? { discountsAsked: true } : {}),
-        customerTold: BOOKED_CUSTOMER_TOLD,
+        ...(caller.test ? { test: true } : {}),
+        customerTold: caller.test ? TEST_NOBODY_TOLD : BOOKED_CUSTOMER_TOLD,
       },
     });
   }
@@ -188,6 +200,8 @@ export async function bookThroughKey(
     phone: body.phone.trim(),
     email: typeof body.email === "string" && body.email.trim() ? body.email.trim() : undefined,
     ...(body.players !== undefined ? { players: body.players as number } : {}),
+    // A test key's booking is a test booking (migration 0380): never messaged, left out of the figures, listed for clearing.
+    ...(caller.test ? { test: true } : {}),
   });
   if (!made.ok) {
     if (registration) await undoGuestRegistration(registration);
@@ -205,13 +219,14 @@ export async function bookThroughKey(
   }
   if (selection)
     await recordBookedFor(selection.participants, opts.actor ?? { adminId: null, name: `API key ${caller.keyId}` }, { venueId: caller.venueId, codes: [made.booking.code], how: "api" });
+  // Nobody is told of a test booking (notifyBookingConfirmed says nothing of one; lib/outbox.ts holds back anything else about it).
   await notifyBookingConfirmed([made.booking], "en", null);
   if (opts.log)
     await logAction(await keyActor(caller), {
       venueId: caller.venueId,
       action: "booking.created",
       bookingCode: made.booking.code,
-      detail: `${made.booking.date}, ${made.booking.name}, ${money(made.booking.totalPrice)}; booked through the venue's API key`,
+      detail: `${made.booking.date}, ${made.booking.name}, ${money(made.booking.totalPrice)}; booked through the venue's API key${caller.test ? " (a test key: a test booking)" : ""}`,
     });
   return NextResponse.json(
     {
@@ -231,6 +246,8 @@ export async function bookThroughKey(
 export async function cancelThroughKey(caller: ApiCaller, code: string, opts: { preview?: boolean; log?: boolean } = {}): Promise<NextResponse> {
   const found = await bookingForVenue(caller.venueId, code);
   if (!found) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+  const notReal = testKeyRefusal(caller, found);
+  if (notReal) return notReal;
   if (opts.preview) {
     const b = (await findBookingByCode(code)) as Booking;
     const counter = b.status === "cancelled" ? null : await counterPaymentOn(b.id);

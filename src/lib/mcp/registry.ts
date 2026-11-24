@@ -26,8 +26,9 @@ import type { OAuthScope, PersonCaller } from "./oauth";
 
 export type Authority = "public" | ApiScope | "signedIn";
 
-// An entry key (a door's) is on no rung: it reaches no tool, and `apiCaller` refuses it before a tool is asked.
-const RANK: Record<ApiScope, number> = { availability: 0, read: 1, write: 2, entry: -1 };
+// An entry key (a door's) is on no rung: it reaches no tool, and `apiCaller` refuses it before a tool is asked. An occupancy key (a lights
+// controller's, migration 0380) reaches what an availability key does and no more: no tool reads occupancy, and it sees nobody.
+const RANK: Record<ApiScope, number> = { availability: 0, occupancy: 0, read: 1, write: 2, entry: -1 };
 
 /**
  * What a tool call runs with: the request (for its host and address, never

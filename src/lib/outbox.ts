@@ -417,6 +417,12 @@ async function limitReached(kind: MessageKind, channel: Channel, recipient: stri
  * who has a court and no message — the other order would be a message about a
  * court nobody holds, and that is the worse one.
  */
+/** Why nothing is sent about this booking: it is a test booking (null otherwise). */
+async function testBookingWhy(bookingId: number): Promise<string | null> {
+  const row = (await getDb().prepare("SELECT test FROM bookings WHERE id = ?").get(bookingId)) as { test: boolean } | undefined;
+  return row?.test === true ? "A test booking: nobody is messaged about it." : null;
+}
+
 export async function enqueue(input: Compose): Promise<OutboxMessage> {
   const t = translator(input.locale ?? "en");
   const db = getDb();
@@ -426,7 +432,10 @@ export async function enqueue(input: Compose): Promise<OutboxMessage> {
     input.channel === "whatsapp" && input.venueId !== null && HELD_KINDS.includes(input.kind) && (await chatOfferedFor(input.venueId)) ? chatHoldMinutes() : 0;
   // Past the day's limit for this recipient, it is written down but never
   // sent, with the reason, where staff can see it. Urgent news is held to its own ceiling (`limitReached`).
-  const cappedWhy = await limitReached(input.kind, input.channel, input.recipient);
+  // A test booking is never messaged about (docs/product/marketplace.md#test-bookings-before-going-live): whatever path writes a
+  // message about one, it is written down, never sent, with the reason, as a message past the day's limit is.
+  const testWhy = input.bookingId ? await testBookingWhy(input.bookingId) : null;
+  const cappedWhy = testWhy ?? (await limitReached(input.kind, input.channel, input.recipient));
   const capped = cappedWhy !== null;
   const info = await db
     .prepare(

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiCaller } from "@/lib/api-keys";
+import { apiCaller, seesPersonalData } from "@/lib/api-keys";
 import { bookThroughKey } from "@/lib/key-bookings";
 import { bookingsPage, MAX_PAGE, MAX_RANGE_DAYS, readCursor, spanDays } from "@/lib/public-api";
 import { getCourt } from "@/lib/store";
@@ -10,10 +10,11 @@ export const dynamic = "force-dynamic";
 /**
  * `?from=&to=` (at most 31 days) → the venue's bookings, cancelled ones included, a page at a time: `limit` (1 to 1000, 1000 when not
  * given, as before paging), `after` (the `next` of the page before), and only one court's (`courtId`) or one status's (`status`:
- * `confirmed` or `cancelled`). `next` is null on the last page (lib/public-api.ts `bookingsPage`).
+ * `confirmed` or `cancelled`). `next` is null on the last page (lib/public-api.ts `bookingsPage`). An occupancy key (a lights
+ * controller's) is given each booking with nothing personal in it: court, times and states, `ref` for its code (migration 0380).
  */
 export async function GET(req: NextRequest) {
-  const caller = await apiCaller(req);
+  const caller = await apiCaller(req, "occupancy");
   if (caller instanceof NextResponse) return caller;
   const q = req.nextUrl.searchParams;
   const from = q.get("from") ?? "";
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
     const court = Number.isInteger(courtId) && courtId > 0 ? await getCourt(courtId) : null;
     if (!court || court.venueId !== caller.venueId) return NextResponse.json({ error: "That court is not at this key's venue." }, { status: 404 });
   }
-  return NextResponse.json(await bookingsPage(caller.venueId, { from, to, limit, after, courtId, status }));
+  return NextResponse.json(await bookingsPage(caller.venueId, { from, to, limit, after, courtId, status, personal: seesPersonalData(caller.scope) }));
 }
 
 /**
