@@ -1,0 +1,681 @@
+openapi: 3.1.0
+# The public API's description (docs/integrations/external-api.md). Every route under src/app/api/v1 is here, and nothing else is:
+# tests/openapi.test.ts checks both ways, with each route's methods. Fields are only ever added, never renamed or removed.
+info:
+  title: MySenam public API
+  version: "1.0.0"
+  description: >
+    A venue's own systems (a desk screen, a website, a door, a lights controller) read and write through a key made under
+    Venues & staff → API and webhooks, sent as `Authorization: Bearer <key>`. A key is for one venue; another venue's court or
+    booking is not found. The scope a call needs is named in its `security`; a key of a scope below it is answered 403. Times of
+    day are minutes from the venue's midnight on the booking's date (past 1440 is after midnight) or "HH:MM"; instants are
+    ISO 8601 in UTC. 120 calls a minute per key (600 for an entry key); 429 with Retry-After past it.
+servers:
+  - url: https://{host}/api/v1
+    variables:
+      host:
+        default: book.example.my
+security:
+  - apiKey: [read]
+tags:
+  - name: venue
+  - name: bookings
+  - name: devices
+  - name: waitlist
+  - name: entry
+paths:
+  /venue:
+    get:
+      tags: [venue]
+      summary: The key's venue, its hours, staffed times and courts
+      security:
+        - apiKey: [availability]
+      responses:
+        "200":
+          description: The venue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  venue: { $ref: "#/components/schemas/Venue" }
+        "401": { $ref: "#/components/responses/NoKey" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /availability:
+    get:
+      tags: [venue]
+      summary: Each court's day, when a booking may start and for how long
+      security:
+        - apiKey: [availability]
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: sport, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Each court's day.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  courts:
+                    type: array
+                    items: { $ref: "#/components/schemas/CourtDay" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /bookings:
+    get:
+      tags: [bookings]
+      summary: The venue's bookings between two dates (at most 31 days), a page at a time
+      description: >
+        Read and write keys get each booking whole; an occupancy key gets each without anything personal (BookingReduced): court,
+        times and states, never a name, number, email, code or price.
+      security:
+        - apiKey: [occupancy]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 1000 } }
+        - { name: after, in: query, required: false, description: The `next` of the page before., schema: { type: string } }
+        - { name: courtId, in: query, required: false, schema: { type: integer } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [confirmed, cancelled] } }
+      responses:
+        "200":
+          description: One page; `next` is null on the last.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookings, next]
+                properties:
+                  bookings:
+                    type: array
+                    items:
+                      oneOf:
+                        - { $ref: "#/components/schemas/Booking" }
+                        - { $ref: "#/components/schemas/BookingReduced" }
+                  next: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [bookings]
+      summary: Book a court, as the venue's own system (unpaid)
+      description: >
+        Held to the venue's policies as every path is; refusals are 409 with the booking form's codes. A test key's booking is a
+        test booking (`test: true`): nobody is messaged, it is left out of the venue's figures and listed for clearing.
+      security:
+        - apiKey: [write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courtId, date, name, phone]
+              properties:
+                courtId: { type: integer }
+                date: { type: string, format: date }
+                start: { oneOf: [{ type: integer }, { type: string }] }
+                end: { oneOf: [{ type: integer }, { type: string }] }
+                minutes: { type: integer }
+                hours: { type: array, items: { type: number } }
+                games: { type: integer }
+                name: { type: string }
+                phone: { type: string }
+                email: { type: string }
+                players: { type: integer }
+                participantIds: { type: array, items: { type: integer } }
+                customerTakesPart: { type: boolean }
+                concessionId: { type: integer }
+                placeConcessions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      participantId: { type: [integer, "null"] }
+                      concessionId: { type: integer }
+                promoCode: { type: string }
+                guestOf: { type: string }
+                expectedTotal: { type: integer, description: Whole cents. }
+      responses:
+        "201":
+          description: The booking, with what the discounts did.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking: { $ref: "#/components/schemas/Booking" }
+                  discount: { type: number }
+                  promoError: { type: string }
+                  promoErrorCode: { type: string }
+                  concessionError: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bookings/{code}:
+    get:
+      tags: [bookings]
+      summary: One of the venue's bookings, by its code
+      security:
+        - apiKey: [read]
+      parameters:
+        - $ref: "#/components/parameters/Code"
+      responses:
+        "200":
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking: { $ref: "#/components/schemas/Booking" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /bookings/{code}/cancel:
+    post:
+      tags: [bookings]
+      summary: Cancel one of the venue's bookings, as its staff would (the customer is told)
+      description: A test key cancels only test bookings (409 `TEST_KEY_REAL_BOOKING`).
+      security:
+        - apiKey: [write]
+      parameters:
+        - $ref: "#/components/parameters/Code"
+      responses:
+        "200":
+          description: The booking, cancelled.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking: { $ref: "#/components/schemas/Booking" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bookings/{code}/withdraw:
+    get:
+      tags: [bookings]
+      summary: Who is on a booking and whether each can be taken off now, with what it would do
+      security:
+        - apiKey: [read]
+      parameters:
+        - $ref: "#/components/parameters/Code"
+      responses:
+        "200":
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  options: { type: array, items: { type: object } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [bookings]
+      summary: Take one person (or unnamed places) off a booking, as the counter does
+      description: An optional `Idempotency-Key` header makes a retry answer with the withdrawal it made. A test key takes nobody off a real booking.
+      security:
+        - apiKey: [write]
+      parameters:
+        - $ref: "#/components/parameters/Code"
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                placeId: { type: integer }
+                participantId: { type: integer }
+                customer: { type: boolean }
+                unnamed: { type: integer }
+                reason: { type: string }
+      responses:
+        "200":
+          description: The booking, the withdrawal and the refunds.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking: { $ref: "#/components/schemas/Booking" }
+                  withdrawal: { type: object }
+                  refunds: { type: array, items: { type: object } }
+                  replayed: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+        "422": { $ref: "#/components/responses/BadRequest" }
+  /occupancy:
+    get:
+      tags: [devices]
+      summary: What else occupies the courts (classes, blocks, outages, a competition's held time) in the venue's days, a page at a time
+      description: Never who. Bookings are read from /bookings.
+      security:
+        - apiKey: [occupancy]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 1000 } }
+        - { name: after, in: query, required: false, schema: { type: string } }
+        - { name: courtId, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: One page; `next` is null on the last.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [occupancy, next]
+                properties:
+                  occupancy:
+                    type: array
+                    items: { $ref: "#/components/schemas/Occupancy" }
+                  next: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /changes:
+    get:
+      tags: [devices]
+      summary: The events the webhooks send, in order, after a cursor, for a device that cannot receive webhooks
+      description: >
+        Without `after`, no events and the cursor of now: read /bookings and /occupancy, then follow /changes from that cursor.
+        Events are kept 7 days; an older cursor is 410 `CURSOR_EXPIRED`. Read and write keys get each booking event's booking as
+        the API gives it when read; an occupancy key, BookingReduced.
+      security:
+        - apiKey: [occupancy]
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        "200":
+          description: The events after the cursor; `next` is always a cursor, `more` says another read gives more at once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, next, more]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: "#/components/schemas/Event" }
+                  next: { type: string }
+                  more: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "410":
+          description: The cursor is older than the 7 days events are kept. Start again from /bookings and /occupancy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /waitlist:
+    get:
+      tags: [waitlist]
+      summary: The venue's waiting lists on a day
+      security:
+        - apiKey: [read]
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: The entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries: { type: array, items: { type: object } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [waitlist]
+      summary: Queue somebody for taken court time or a full class, as the counter does (not a test key)
+      security:
+        - apiKey: [write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone]
+              properties:
+                classId: { type: integer }
+                courtId: { type: integer }
+                date: { type: string, format: date }
+                start: { oneOf: [{ type: integer }, { type: string }] }
+                end: { oneOf: [{ type: integer }, { type: string }] }
+                name: { type: string }
+                phone: { type: string }
+                email: { type: string }
+                participantIds: { type: array, items: { type: integer } }
+                customerTakesPart: { type: boolean }
+                confirmWho: { type: boolean }
+                locale: { type: string }
+      responses:
+        "201":
+          description: The entry and its place in the queue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entry: { type: object }
+                  position: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Refused" }
+    delete:
+      tags: [waitlist]
+      summary: Take off an entry the venue made (not a test key)
+      security:
+        - apiKey: [write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entryId]
+              properties:
+                entryId: { type: integer }
+      responses:
+        "200":
+          description: Taken off.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  entry: { type: object }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /entry/check:
+    post:
+      tags: [entry]
+      summary: May the holder of this credential come in now, at this door? (a door's key only)
+      security:
+        - apiKey: [entry]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential: { type: string }
+                door: { type: integer }
+                record: { type: boolean }
+      responses:
+        "200":
+          description: The answer. A device opens only on `allow: true`, and fails closed otherwise.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allow, reason]
+                properties:
+                  allow: { type: boolean }
+                  reason: { type: string }
+                  until: { type: string, format: date-time }
+                  name: { type: string }
+                  recorded: { type: boolean }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /entry/exit:
+    post:
+      tags: [entry]
+      summary: The person went out; their open entry closes (a door's key only, never refused)
+      security:
+        - apiKey: [entry]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential: { type: string }
+                door: { type: integer }
+      responses:
+        "200":
+          description: Always allowed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  allow: { type: boolean, const: true }
+                  reason: { type: string, enum: [checked_out, not_in, unknown_credential] }
+        "403": { $ref: "#/components/responses/Forbidden" }
+webhooks:
+  event:
+    post:
+      summary: An event POSTed to a venue's webhook address, signed in the MySenam-Signature header
+      description: >
+        `booking.created`, `booking.paid`, `booking.changed` and `booking.cancelled` go to every address; `booking.arrived`,
+        `booking.no_show` and `occupancy.created`, `occupancy.changed`, `occupancy.cancelled` only to addresses that ask for them
+        (every address added since 23 November 2026 unless unticked). The same events, with the same ids, are in /changes.
+      parameters:
+        - name: MySenam-Signature
+          in: header
+          required: true
+          description: "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">; a second v1 for a day after the secret is rotated."
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Event" }
+      responses:
+        "200":
+          description: Any 2xx is delivered; anything else is retried.
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: >
+        A venue's key. Scopes, each reaching what the one before it does except entry: availability (the venue and availability),
+        occupancy (also what occupies each court, bookings without anything personal, the change feed; `ms_o_` keys), read (bookings
+        whole, the waiting lists), write (books, cancels, takes people off, queues; a test key's bookings are tests). entry stands
+        apart: the entry endpoints and nothing else.
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    NoKey:
+      description: No key, or not a valid one.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The key's scope does not reach this, or a suspended venue's key asked to write.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BadRequest:
+      description: A parameter or field is missing or malformed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not at this key's venue.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Refused:
+      description: Refused by a rule, with its code (and `vars`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        code: { type: string }
+        vars: { type: object }
+    Venue:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        timeZone: { type: string }
+        openMin: { type: integer }
+        closeMin: { type: integer }
+        staffedFromMin: { type: [integer, "null"] }
+        staffedToMin: { type: [integer, "null"] }
+        unstaffedHours: { type: boolean }
+        courts:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              sport: { type: string }
+              capacity: { type: integer }
+              unmanned: { type: boolean }
+              sharesFloorWith: { type: array, items: { type: integer } }
+              parts: { type: array, items: { type: integer } }
+              partOf: { type: array, items: { type: integer } }
+              entry: { type: object }
+    CourtDay:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sport: { type: string }
+        policy: { type: object }
+        starts: { type: array, items: { type: object } }
+        grid: { type: integer }
+        unit: { type: number }
+        slots: { type: array, items: { type: object } }
+    Booking:
+      type: object
+      properties:
+        code: { type: string }
+        status: { type: string, enum: [confirmed, cancelled] }
+        paymentStatus: { type: string }
+        date: { type: string, format: date }
+        startMin: { type: integer }
+        endMin: { type: integer }
+        startsAt: { type: [string, "null"], format: date-time }
+        endsAt: { type: [string, "null"], format: date-time }
+        startHour: { type: number }
+        endHour: { type: number }
+        courtId: { type: integer }
+        courtName: { type: string }
+        sport: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: [string, "null"] }
+        totalPrice: { type: number }
+        paidByOthers: { type: number }
+        depositPaid: { type: number }
+        coachId: { type: [integer, "null"] }
+        noShow: { type: boolean, description: Staff marked it a no-show after the slot. }
+        arrivedAt: { type: [string, "null"], format: date-time, description: When somebody arrived, by any channel. }
+        createdAt: { type: string }
+        players: { type: integer }
+        holdUntil: { type: [string, "null"], format: date-time }
+        test: { type: boolean }
+        games: { type: integer }
+        laneOnArrival: { type: boolean }
+        laneProvisional: { type: boolean }
+        participants:
+          type: array
+          items:
+            type: object
+            properties:
+              participantId: { type: [integer, "null"] }
+              name: { type: [string, "null"] }
+              customer: { type: boolean }
+    BookingReduced:
+      type: object
+      description: A booking with nothing personal in it, as an occupancy key reads it. `ref` tells one booking's events apart.
+      properties:
+        ref: { type: string, examples: [booking-1234] }
+        status: { type: string, enum: [confirmed, cancelled] }
+        paymentStatus: { type: string }
+        date: { type: string, format: date }
+        startMin: { type: integer }
+        endMin: { type: integer }
+        startsAt: { type: [string, "null"], format: date-time }
+        endsAt: { type: [string, "null"], format: date-time }
+        courtId: { type: integer }
+        courtName: { type: string }
+        sport: { type: string }
+        players: { type: integer }
+        games: { type: integer }
+        holdUntil: { type: [string, "null"], format: date-time }
+        test: { type: boolean }
+        arrivedAt: { type: [string, "null"], format: date-time }
+        noShow: { type: boolean }
+    Occupancy:
+      type: object
+      description: Something besides a booking that holds a court, never who.
+      properties:
+        ref: { type: string, examples: [class-12, block-40, outage-3] }
+        kind: { type: string, enum: [class, block, outage, competition] }
+        status: { type: string, enum: [active, cancelled] }
+        courtId: { type: integer }
+        courtName: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: [string, "null"], format: date-time, description: Null for an outage with no last day. }
+        occupiedFrom: { type: string, format: date-time }
+        occupiedUntil: { type: [string, "null"], format: date-time }
+        bufferBeforeMinutes: { type: integer }
+        bufferAfterMinutes: { type: integer }
+        places: { type: [integer, "null"] }
+        wholeCourt: { type: boolean }
+        spans:
+          type: array
+          items:
+            type: object
+            properties:
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: [string, "null"], format: date-time }
+              occupiedFrom: { type: string, format: date-time }
+              occupiedUntil: { type: [string, "null"], format: date-time }
+    Event:
+      type: object
+      required: [id, type, created, test, data]
+      properties:
+        id: { type: string, description: The same on every address, every retry and in /changes. }
+        type:
+          type: string
+          enum:
+            - booking.created
+            - booking.paid
+            - booking.changed
+            - booking.cancelled
+            - booking.arrived
+            - booking.no_show
+            - occupancy.created
+            - occupancy.changed
+            - occupancy.cancelled
+            - ping
+        created: { type: string, format: date-time }
+        test: { type: boolean, description: True for an event about a test booking. }
+        data:
+          type: object
+          properties:
+            booking:
+              oneOf:
+                - { $ref: "#/components/schemas/Booking" }
+                - { $ref: "#/components/schemas/BookingReduced" }
+            occupancy: { $ref: "#/components/schemas/Occupancy" }

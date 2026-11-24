@@ -76,7 +76,8 @@ in, 120 a minute per connection. Past any of them, `429` with `Retry-After`.
 ## Tools
 
 One registry (`src/lib/mcp/registry.ts`) names each tool's authority: `public`,
-or the key scope it needs (`availability` < `read` < `write`), and for a
+or the key scope it needs (`availability` < `read` < `write`; an `occupancy` key, a lights
+controller's, reaches what an availability key does), and for a
 member of staff signed in, the OAuth scope it needs (`venue:read`,
 `venue:book`, `venue:configure`) and, where the dashboard limits it to
 managers, the dashboard action whose permission it follows (`staffMay` in

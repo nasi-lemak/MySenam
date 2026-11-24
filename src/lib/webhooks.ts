@@ -4,7 +4,10 @@ import https from "https";
 import net from "net";
 import { getDb } from "./db";
 import type { Admin } from "./admin-auth";
+import { apiBookingReduced } from "./api-keys";
+import { purgeChanges, recordChange } from "./api-changes";
 import { OWNER_CURRENT, mayHoldCredentialAt, type Ownership } from "./credential-owners";
+import { occupanciesIn, type Occupancy } from "./occupancy";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { apiBookingsOf } from "./public-api";
 import { seal, unseal } from "./secrets";
@@ -20,6 +23,12 @@ import { addDays } from "./time";
  *   the booking as the API gives it. Found by a sweep that compares each
  *   booking with what was last sent (`webhook_seen`), so a change is caught
  *   however it was made: online, at the desk, by a payment arriving.
+ * - **For devices** (migration 0380; the team's decision of 23 November 2026), to the addresses that asked (`device_events`; every
+ *   address added since, none added before unless a manager turns it on): `booking.arrived` (somebody checked in, by any channel)
+ *   and `booking.no_show` (staff marked it), and `occupancy.created`, `occupancy.changed` and `occupancy.cancelled` for what else
+ *   holds a court (classes, blocks, outages, a competition's held time: lib/occupancy.ts, found by comparing the claims with
+ *   `occupancy_seen`). Every event also goes to the change log (lib/api-changes.ts) with the same `id`, for `GET /api/v1/changes`;
+ *   each carries `test`, true for an event about a test booking.
  * - **The booking as the API gives it:** the same shape, made by the same function (lib/public-api.ts `apiBookingsOf`): the exact
  *   moments (`startsAt`, `endsAt`), places, games, who takes part, whether it is only held for payment (`holdUntil`) or a test.
  * - **Signed:** `MySenam-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of
@@ -44,8 +53,20 @@ import { addDays } from "./time";
  *   when it is sent, so one queued before the person left is not delivered after.
  */
 
-export const WEBHOOK_EVENTS = ["booking.created", "booking.cancelled", "booking.paid", "booking.changed"] as const;
+export const WEBHOOK_EVENTS = [
+  "booking.created",
+  "booking.cancelled",
+  "booking.paid",
+  "booking.changed",
+  "booking.arrived",
+  "booking.no_show",
+  "occupancy.created",
+  "occupancy.changed",
+  "occupancy.cancelled",
+] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number] | "ping";
+/** Sent only to addresses that asked for them (`device_events`): an address added before them hears of bookings as it always did. */
+export const DEVICE_EVENTS: readonly WebhookEvent[] = ["booking.arrived", "booking.no_show", "occupancy.created", "occupancy.changed", "occupancy.cancelled"];
 export const MAX_ENDPOINTS = 5;
 export const MAX_ATTEMPTS = 8;
 /** The most failed deliveries listed for one address, and the most sent again by one request. */
@@ -87,6 +108,8 @@ export interface Endpoint {
   ownerLost: boolean;
   /** Rotated: messages also carry a signature with the old secret until then (UTC); null otherwise. */
   oldSecretUntil: string | null;
+  /** It is sent arrivals, no-shows and court occupancy as well as bookings (DEVICE_EVENTS). */
+  deviceEvents: boolean;
   recent: { event: string; status: number | null; deliveredAt: string | null; attempts: number; error: string | null; at: string }[];
 }
 
@@ -143,7 +166,7 @@ export function isPrivate(address: string): boolean {
 export async function addEndpoint(
   venueId: number,
   rawUrl: unknown,
-  who: { adminId: number | null; ownership?: unknown } = { adminId: null }
+  who: { adminId: number | null; ownership?: unknown; deviceEvents?: unknown } = { adminId: null }
 ): Promise<{ ok: true; secret: string; endpoint: Endpoint } | { ok: false; error: string }> {
   const url = readUrl(rawUrl);
   if (typeof url === "string") return { ok: false, error: url };
@@ -154,9 +177,16 @@ export async function addEndpoint(
   // A person's unless the manager says it is the venue's: an address nobody said anything about stops with the person who added it.
   const ownership: Ownership = who.ownership === "venue" || who.adminId === null ? "venue" : "person";
   const row = (await db
-    .prepare("INSERT INTO webhook_endpoints (venue_id, url, secret, admin_id, ownership, owner_admin_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
-    .get(venueId, url.toString(), seal(secret), who.adminId, ownership, ownership === "person" ? who.adminId : null)) as { id: number };
+    .prepare("INSERT INTO webhook_endpoints (venue_id, url, secret, admin_id, ownership, owner_admin_id, device_events) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+    // A new address hears of everything, devices' events included, unless the manager says bookings only.
+    .get(venueId, url.toString(), seal(secret), who.adminId, ownership, ownership === "person" ? who.adminId : null, who.deviceEvents !== false)) as { id: number };
   return { ok: true, secret, endpoint: (await listEndpoints(venueId)).find((e) => e.id === row.id)! };
+}
+
+/** Whether an address is sent arrivals, no-shows and court occupancy as well as bookings (DEVICE_EVENTS). */
+export async function setEndpointDeviceEvents(id: number, venueId: number, on: boolean): Promise<boolean> {
+  const done = await getDb().prepare("UPDATE webhook_endpoints SET device_events = ? WHERE id = ? AND venue_id = ?").run(on, id, venueId);
+  return done.changes === 1;
 }
 
 export async function removeEndpoint(id: number, venueId: number): Promise<boolean> {
@@ -246,7 +276,7 @@ export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
   const db = getDb();
   const rows = (await db
     .prepare(
-      `SELECT e.id, e.url, e.active, e.created_at, e.failing_since, e.ownership, e.owner_admin_id, e.stopped_reason, o.name AS owner_name, m.name AS made_by,
+      `SELECT e.id, e.url, e.active, e.created_at, e.failing_since, e.ownership, e.owner_admin_id, e.stopped_reason, e.device_events, o.name AS owner_name, m.name AS made_by,
               (e.ownership = 'person' AND NOT ${OWNER_CURRENT("e")}) AS owner_lost,
               CASE WHEN e.old_secret IS NOT NULL AND e.old_secret_until > datetime('now') THEN e.old_secret_until END AS old_until
          FROM webhook_endpoints e LEFT JOIN admins o ON o.id = e.owner_admin_id LEFT JOIN admins m ON m.id = e.admin_id
@@ -261,6 +291,7 @@ export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
     ownership: Ownership;
     owner_admin_id: number | null;
     stopped_reason: string | null;
+    device_events: boolean;
     owner_name: string | null;
     made_by: string | null;
     owner_lost: boolean;
@@ -317,6 +348,7 @@ export async function listEndpoints(venueId: number): Promise<Endpoint[]> {
       stoppedReason: r.stopped_reason,
       ownerLost: r.owner_lost === true,
       oldSecretUntil: r.old_until,
+      deviceEvents: r.device_events === true,
       recent: recent.map((d) => ({ event: d.event, status: d.last_status, deliveredAt: d.delivered_at, attempts: d.attempts, error: d.last_error, at: d.created_at })),
     });
   }
@@ -364,21 +396,47 @@ export async function redeliverFailed(
   return { ok: true, requeued: done.length };
 }
 
-async function queue(venueId: number, event: WebhookEvent, data: Record<string, unknown>, onlyEndpoint?: number): Promise<number> {
+/**
+ * Queue one event for the venue's addresses: every address for a booking's four events and a ping, only those that asked for the
+ * devices' events (DEVICE_EVENTS). Each is sent the same `id` and `created` as the change log keeps (lib/api-changes.ts).
+ */
+async function queue(
+  venueId: number,
+  event: WebhookEvent,
+  data: Record<string, unknown>,
+  opts: { onlyEndpoint?: number; eventId?: string; created?: string; test?: boolean } = {}
+): Promise<number> {
   const db = getDb();
+  const only = opts.onlyEndpoint;
+  const devices = DEVICE_EVENTS.includes(event) ? " AND e.device_events" : "";
   const endpoints = (await db
-    .prepare(`SELECT e.id FROM webhook_endpoints e WHERE e.venue_id = ? AND e.active = 1 AND ${OWNER_CURRENT("e")}${onlyEndpoint ? " AND e.id = ?" : ""}`)
-    .all(...(onlyEndpoint ? [venueId, onlyEndpoint] : [venueId]))) as { id: number }[];
+    .prepare(`SELECT e.id FROM webhook_endpoints e WHERE e.venue_id = ? AND e.active = 1 AND ${OWNER_CURRENT("e")}${devices}${only ? " AND e.id = ?" : ""}`)
+    .all(...(only ? [venueId, only] : [venueId]))) as { id: number }[];
+  const id = opts.eventId ?? `evt_${crypto.randomBytes(12).toString("hex")}`;
+  const created = opts.created ?? new Date().toISOString();
   for (const e of endpoints) {
-    const payload = JSON.stringify({ id: `evt_${crypto.randomBytes(12).toString("hex")}`, type: event, created: new Date().toISOString(), data });
+    // `test` comes after `data`'s siblings, added 2026-11-23: true for an event about a test booking (one a test key made, or made before going live).
+    const payload = JSON.stringify({ id, type: event, created, test: opts.test === true, data });
     await db.prepare("INSERT INTO webhook_deliveries (endpoint_id, event, payload) VALUES (?, ?, ?)").run(e.id, event, payload);
   }
   return endpoints.length;
 }
 
+/** An event found by a sweep: into the change log, then to the addresses, with the one id. */
+async function emit(
+  venueId: number,
+  event: Exclude<WebhookEvent, "ping">,
+  data: Record<string, unknown>,
+  reduced: Record<string, unknown>,
+  opts: { bookingId?: number; test?: boolean } = {}
+): Promise<number> {
+  const logged = await recordChange({ venueId, type: event, reduced, bookingId: opts.bookingId ?? null, test: opts.test === true });
+  return queue(venueId, event, data, { eventId: logged.eventId, created: logged.created, test: opts.test });
+}
+
 /** A test message to one address, to see the receiver works. */
 export async function pingEndpoint(id: number, venueId: number): Promise<boolean> {
-  return (await queue(venueId, "ping", { message: `A test from ${siteName()}.` }, id)) > 0;
+  return (await queue(venueId, "ping", { message: `A test from ${siteName()}.` }, { onlyEndpoint: id })) > 0;
 }
 
 interface SeenRow {
@@ -390,21 +448,30 @@ interface SeenRow {
   end_min: number;
   court_id: number;
   created_at: string;
+  arrived: boolean;
+  no_show: number;
   seen: string | null;
 }
 
+// `a` (arrived) and `n` (marked a no-show) were added on 2026-11-23: a state written before them has neither, and is not taken to say
+// that the booking had not arrived (which would tell of every arrival already made).
 const stateOf = (r: SeenRow) =>
-  JSON.stringify({ s: r.status, p: r.payment_status, d: r.date, m: [r.start_min, r.end_min], c: r.court_id });
+  JSON.stringify({ s: r.status, p: r.payment_status, d: r.date, m: [r.start_min, r.end_min], c: r.court_id, a: r.arrived === true ? 1 : 0, n: r.no_show === 1 ? 1 : 0 });
 
 /**
- * Compare each booking at venues with webhooks, from yesterday to four months
- * ahead, with what was last sent, and queue an event for what changed. A
- * booking never seen and made more than two days ago (from before the
- * webhook was added) is noted without an event.
+ * Compare each booking at venues with webhooks, or with a key that reads them (read, write or occupancy, for the change log), from
+ * yesterday to four months ahead, with what was last sent, and queue an event for what changed; then what else occupies their courts
+ * (`sweepOccupancy`). A booking never seen and made more than two days ago (from before the webhook was added) is noted without an
+ * event.
  */
 export async function sweepWebhookEvents(now = new Date()): Promise<number> {
   const db = getDb();
-  const venues = (await db.prepare(`SELECT DISTINCT e.venue_id FROM webhook_endpoints e WHERE e.active = 1 AND ${OWNER_CURRENT("e")}`).all()) as { venue_id: number }[];
+  const venues = (await db
+    .prepare(
+      `SELECT e.venue_id FROM webhook_endpoints e WHERE e.active = 1 AND ${OWNER_CURRENT("e")}
+       UNION SELECT k.venue_id FROM venue_api_keys k WHERE k.revoked_at IS NULL AND k.scope IN ('occupancy', 'read', 'write') AND ${OWNER_CURRENT("k")}`
+    )
+    .all()) as { venue_id: number }[];
   if (venues.length === 0) return 0;
   const today = now.toISOString().slice(0, 10);
   const recent = new Date(now.getTime() - 2 * 86_400_000).toISOString().replace("T", " ").slice(0, 19);
@@ -412,38 +479,104 @@ export async function sweepWebhookEvents(now = new Date()): Promise<number> {
   for (const { venue_id } of venues) {
     const rows = (await db
       .prepare(
-        `SELECT b.id, b.status, b.payment_status, b.date, b.start_min, b.end_min, b.court_id, b.created_at, w.state AS seen
+        `SELECT b.id, b.status, b.payment_status, b.date, b.start_min, b.end_min, b.court_id, b.created_at, b.no_show,
+                ci.checked_in_at IS NOT NULL AS arrived, w.state AS seen
            FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN webhook_seen w ON w.booking_id = b.id
+           LEFT JOIN check_ins ci ON ci.booking_id = b.id
           WHERE c.venue_id = ? AND b.demo = 0 AND b.date BETWEEN ? AND ?`
       )
       .all(venue_id, addDays(today, -1), addDays(today, 120))) as SeenRow[];
-    const changed: { r: SeenRow; state: string; event: WebhookEvent | null }[] = [];
+    const changed: { r: SeenRow; state: string; events: Exclude<WebhookEvent, "ping">[] }[] = [];
     for (const r of rows) {
       const state = stateOf(r);
       if (r.seen === state) continue;
-      let event: WebhookEvent | null = null;
+      const events: Exclude<WebhookEvent, "ping">[] = [];
       if (r.seen === null) {
-        if (r.created_at >= recent && r.status === "confirmed") event = "booking.created";
+        if (r.created_at >= recent && r.status === "confirmed") events.push("booking.created");
+        // Booked and checked in between two sweeps (a walk-in at the desk): told of both.
+        if (events.length > 0 && r.arrived === true) events.push("booking.arrived");
       } else {
-        const was = JSON.parse(r.seen) as { s: string; p: string; d: string; m?: number[]; c: number };
-        if (was.s !== r.status && r.status === "cancelled") event = "booking.cancelled";
-        else if (was.p !== r.payment_status && r.payment_status === "paid") event = "booking.paid";
-        else if (was.d !== r.date || was.m?.[0] !== r.start_min || was.m?.[1] !== r.end_min || was.c !== r.court_id) event = "booking.changed";
+        const was = JSON.parse(r.seen) as { s: string; p: string; d: string; m?: number[]; c: number; a?: number; n?: number };
+        if (was.s !== r.status && r.status === "cancelled") events.push("booking.cancelled");
+        else if (was.p !== r.payment_status && r.payment_status === "paid") events.push("booking.paid");
+        else if (was.d !== r.date || was.m?.[0] !== r.start_min || was.m?.[1] !== r.end_min || was.c !== r.court_id) events.push("booking.changed");
+        // Somebody arrived (by any channel), or staff marked it a no-show: told once each, after what else changed.
+        if (was.a === 0 && r.arrived === true && r.status === "confirmed") events.push("booking.arrived");
+        if (was.n === 0 && r.no_show === 1 && r.status === "confirmed") events.push("booking.no_show");
       }
-      changed.push({ r, state, event });
+      changed.push({ r, state, events });
     }
     // The bookings to tell of, as the API gives them, read together: one set of queries for the venue's whole sweep.
-    const sending = changed.filter((c) => c.event !== null).map((c) => c.r.id);
+    const sending = changed.filter((c) => c.events.length > 0).map((c) => c.r.id);
     const found = await findBookingsByIds(sending);
     const byCode = new Map((await apiBookingsOf(venue_id, found)).map((b) => [b.code, b]));
     const byId = new Map(found.map((b) => [b.id, byCode.get(b.code)]));
-    for (const { r, state, event } of changed) {
-      const booking = event ? byId.get(r.id) : undefined;
-      if (event && booking) queued += await queue(venue_id, event, { booking });
+    for (const { r, state, events } of changed) {
+      const booking = events.length > 0 ? byId.get(r.id) : undefined;
+      if (booking)
+        for (const event of events)
+          queued += await emit(venue_id, event, { booking }, { booking: apiBookingReduced(booking, r.id) }, { bookingId: r.id, test: booking.test === true });
       await db
         .prepare("INSERT INTO webhook_seen (booking_id, state) VALUES (?, ?) ON CONFLICT (booking_id) DO UPDATE SET state = excluded.state")
         .run(r.id, state);
     }
+    queued += await sweepOccupancy(venue_id, now);
+  }
+  return queued;
+}
+
+/**
+ * What else occupies the venue's courts from yesterday to four months ahead (lib/occupancy.ts), compared with what was last told
+ * (`occupancy_seen`): `occupancy.created` for one new since the last sweep, `occupancy.changed` for one whose court, time, buffers or
+ * places moved, `occupancy.cancelled` for one that no longer holds the court (cancelled, removed, lapsed), sent as it last was. One
+ * never seen whose first claim was made more than two days ago is noted without an event, as a booking is. A block revised by
+ * staff is written again, so it arrives as cancelled and created.
+ */
+export async function sweepOccupancy(venueId: number, now = new Date()): Promise<number> {
+  const db = getDb();
+  const today = now.toISOString().slice(0, 10);
+  const from = new Date(`${addDays(today, -1)}T00:00:00Z`);
+  const to = new Date(`${addDays(today, 121)}T00:00:00Z`);
+  const recent = now.getTime() - 2 * 86_400_000;
+  const live = (await occupanciesIn(venueId, { from, to })).items;
+  const seen = (await db.prepare("SELECT kind, source_id, state, data, starts_at, ends_at FROM occupancy_seen WHERE venue_id = ?").all(venueId)) as {
+    kind: string;
+    source_id: number;
+    state: string;
+    data: string;
+    starts_at: string | Date;
+    ends_at: string | Date | null;
+  }[];
+  const seenBy = new Map(seen.map((s) => [`${s.kind}:${s.source_id}`, s]));
+  const note = (o: (typeof live)[number]) =>
+    db
+      .prepare(
+        `INSERT INTO occupancy_seen (kind, source_id, venue_id, state, data, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz)
+         ON CONFLICT (kind, source_id) DO UPDATE SET state = excluded.state, data = excluded.data, starts_at = excluded.starts_at, ends_at = excluded.ends_at, venue_id = excluded.venue_id`
+      )
+      .run(o.key.kind, o.key.sourceId, venueId, o.state, JSON.stringify(o.item), new Date(o.startsMs).toISOString(), o.endsMs === null ? null : new Date(o.endsMs).toISOString());
+  let queued = 0;
+  const tell = (event: "occupancy.created" | "occupancy.changed" | "occupancy.cancelled", occupancy: Occupancy) =>
+    emit(venueId, event, { occupancy }, { occupancy });
+  const present = new Set<string>();
+  for (const o of live) {
+    const key = `${o.key.kind}:${o.key.sourceId}`;
+    present.add(key);
+    const was = seenBy.get(key);
+    if (was?.state === o.state) continue;
+    if (!was) {
+      if (o.madeAt >= recent) queued += await tell("occupancy.created", o.item);
+    } else queued += await tell("occupancy.changed", o.item);
+    await note(o);
+  }
+  for (const s of seen) {
+    if (present.has(`${s.kind}:${s.source_id}`)) continue;
+    // Moved past the window's end: nothing to judge by until it comes into it.
+    if (new Date(s.starts_at).getTime() >= to.getTime()) continue;
+    const ends = s.ends_at === null ? null : new Date(s.ends_at).getTime();
+    // Over before the window: let it go quietly. Otherwise it no longer holds the court: cancelled, as it last was.
+    if (ends === null || ends >= from.getTime()) queued += await tell("occupancy.cancelled", { ...(JSON.parse(s.data) as Occupancy), status: "cancelled" });
+    await db.prepare("DELETE FROM occupancy_seen WHERE kind = ? AND source_id = ?").run(s.kind, s.source_id);
   }
   return queued;
 }
@@ -593,4 +726,6 @@ export async function deliverWebhooks(now = new Date()): Promise<{ sent: number;
 export async function runWebhooks(now = new Date()): Promise<void> {
   await sweepWebhookEvents(now);
   await deliverWebhooks(now);
+  // The change log keeps a week (lib/api-changes.ts).
+  await purgeChanges(now);
 }

@@ -4,6 +4,7 @@
   turnstile or gate may ask MySenam whether a person may enter now, and tell it who came and went.** Migration
   `0372_entry_devices.sql`. How a device calls it is in [for devices](../../integrations/external-api.md#for-devices); what a
   venue and a customer see is in [doors and turnstiles](../../features/venue-operations.md#doors-and-turnstiles).
+  Amended the same day for lights, a change feed, arrivals and test keys ([below](#amendment-23-november-2026-lights-the-change-feed-and-test-keys)).
 - **Context:** until now no call said whether a person may be let in, and nobody was checked in or out through the API
   ([known limitations](../../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)). A door controller that
   read bookings and opened for each would skip the induction, sign-off, waiver and payment checks the door code and the self
@@ -62,3 +63,43 @@
   hours unset (always staffed) sees no change.
 - Per-person credentials pushed into a smart lock (TTLock, Igloohome) stay a separate, blocked
   [roadmap](../../roadmap/roadmap.md) row: they work offline, which this deliberately does not.
+
+## Amendment (23 November 2026): lights, the change feed and test keys
+
+The owner delegated five further decisions about devices to the team, which took them on 2026-11-23 (migration
+`0380_devices_occupancy_changes_and_test_keys.sql`; how a device uses them is in
+[lights, the change feed and test keys](../../integrations/external-api.md#lights-occupancy-the-change-feed-and-test-keys)).
+
+- **Context:** a lights controller saw only bookings, so a class, a block, an outage or a tournament's court time left the
+  lights off; it could not tell an arrival or a no-show; a device behind a router, which cannot receive a webhook, had to poll
+  `GET /bookings` and diff it; an integrator trying a live venue's API made real bookings that messaged real numbers; and the
+  API had no machine-readable description.
+- **Everything that occupies a court reaches a lights controller.** Classes, blocks, outages and a competition's held time are
+  read from the claims, the one record of what holds a court, as **occupancies**: court, instants, buffers and kind, never who
+  (no title, instructor, reason or enrolment). `occupancy.created`, `.changed` and `.cancelled` are found by the bookings'
+  sweep, comparing the claims with what was last told (`occupancy_seen`); `GET /api/v1/occupancy` gives a window, paged like
+  bookings. Bookings keep their own events.
+- **A change feed, kept a week.** `GET /api/v1/changes?after=<cursor>` gives the events the webhooks send, with the same ids,
+  in order: written one at a time under a lock to `api_changes`, which holds nothing personal and is kept 7 days; an older
+  cursor is 410 with where to start again. It is for the `read` scope and a new **`occupancy` scope**, which sees no personal
+  data at all: a booking is reduced to its court, times and states, and a booking by its code, the waiting lists and writes
+  are refused.
+- **Arrivals and no-shows** are events (`booking.arrived`, `booking.no_show`) and fields (`arrivedAt`, beside `noShow`).
+- **New events only to addresses that ask.** The five new event types go to an address with *Also send arrivals, no-shows and
+  court occupancy* ticked: by default for a new one, never for one added before, so a receiver written for the four booking
+  events is not sent an event it does not know and turned off for failing. Every event now carries `test` and one `id` across
+  addresses; nothing was renamed or removed.
+- **A test key for a live venue.** A read and write key may be a test key: what it books is a test booking, as one made
+  before going live is (flagged, never messaged, out of the figures, listed for clearing), and its events carry `test: true`.
+  It touches no real booking and not the waiting lists. To make "never messaged" hold however a message is written, the outbox
+  writes any message about a test booking as given up with its reason, never sent; this also covers test bookings left from
+  setting up at a venue that has since gone live, which the set-up checklist already promised nobody would be messaged about.
+- **An OpenAPI 3.1 description** (`docs/integrations/openapi.yaml`) of every `/api/v1` route, held to the routes by a test.
+
+### Consequences
+
+- A lights controller can be driven from MySenam alone, by webhook or by polling the feed, with a key that never sees a
+  customer. No real controller has tried it ([feature status](../../product/feature-status.md#integrations)).
+- Webhook addresses added before the amendment must be ticked by a manager to receive the new events.
+- The feed gives a read key the booking as it is when read, not as it was at the event; the webhook gives it as it was.
+- An integrator can try a live venue's API without messaging or charging anybody, and the venue clears what they made.

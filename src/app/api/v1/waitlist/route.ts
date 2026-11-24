@@ -39,6 +39,9 @@ function apiEntry(e: WaitlistEntry): Record<string, unknown> {
   };
 }
 
+/** What a test key is told of the waiting lists: they are real people's, and an offer is a message. */
+const TEST_KEY_NO_WAITLIST = "A test key cannot change the waiting lists: they are real customers', and an offer is a message to them.";
+
 /** `?date=YYYY-MM-DD` → the venue's queues that day. */
 export async function GET(req: NextRequest) {
   const caller = await apiCaller(req);
@@ -56,6 +59,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const caller = await apiCaller(req, "write");
   if (caller instanceof NextResponse) return caller;
+  // A test key queues nobody: an offer is a message to a real number (migration 0380).
+  if (caller.test) return NextResponse.json({ error: TEST_KEY_NO_WAITLIST, code: "TEST_KEY_NO_WAITLIST" }, { status: 409 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   // A key never overrides the venue's policies, nor takes payment: refused, never ignored (lib/policy-overrides.ts).
@@ -70,6 +75,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const caller = await apiCaller(req, "write");
   if (caller instanceof NextResponse) return caller;
+  if (caller.test) return NextResponse.json({ error: TEST_KEY_NO_WAITLIST, code: "TEST_KEY_NO_WAITLIST" }, { status: 409 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const done = await removeAtVenue(caller.venueId, { channel: "api", apiKeyId: caller.keyId, name: `API key ${caller.keyId}` }, body.entryId);

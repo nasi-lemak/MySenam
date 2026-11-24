@@ -919,9 +919,33 @@ What a lights or door controller can rely on is in [for devices](../integrations
 - **A hold that ends without a payment** (staff put the booking on a company or
   school account, which makes it firm) sends no event; the booking's `holdUntil`
   reads null when next asked (P3, kind 3).
-- **Arrivals are not in the API for a read key:** check-ins and entries with no set
-  time are in neither the booking it gives nor a webhook; a door's key records and
-  closes them but reads nothing back (kind 2).
+- **Lights, the change feed, arrivals and test keys: decided and built** (the team's
+  decisions of 23 November 2026, [ADR 0090's amendment](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md#amendment-23-november-2026-lights-the-change-feed-and-test-keys);
+  [lights and the change feed](../integrations/external-api.md#lights-occupancy-the-change-feed-and-test-keys)).
+  A booking's arrival is now an event and `arrivedAt`. What remains:
+  - **No real lights controller has been tried.** Occupancy, the feed and the events
+    are tested against MySenam's own functions and a stand-in receiver only; what a
+    controller switches, when, and what it does when MySenam cannot be reached are the
+    integrator's (kind 6: a pilot venue's hardware).
+  - **Entries with no set time are not events:** somebody let in on a gym floor is in
+    *Here now*, not in the API's events or feed (kind 2).
+  - **Addresses added before 23 November 2026 do not get the new events** until a
+    manager ticks *Also send arrivals, no-shows and court occupancy* under them, so a
+    receiver written for the four booking events is never sent one it does not know
+    (kind 5: by design).
+  - **The feed gives a read key the booking as it is when read,** not as it was at the
+    event (the webhook gives it as it was); the occupancy key's reduced booking is as it
+    was (kind 5).
+  - **A block staff revise arrives as cancelled and created,** since a revision writes
+    the block again (kind 5).
+  - **Order in the feed rests on one lock** (`pg_advisory_xact_lock`) taken by every
+    writer; tested on PGlite's single connection, not under two schedulers on Postgres
+    (kind 3).
+  - **A test key reads real customers** as any read and write key does; only what it
+    writes is a test. Leftover test bookings at a live venue are now never messaged
+    either (the outbox holds back any message about a test booking), as the set-up
+    checklist already said; the dashboard's test-booking banner still calls them
+    *from setting up* (kind 5).
 - **The second signature during a rotation** helps only a receiver that checks
   every `v1`; one that reads only the first must switch to the new secret when the
   key is rotated, or the manager stops the old one before it is changed over. Tested

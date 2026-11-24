@@ -175,6 +175,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | LHDN MyInvois e-invoicing | [MyInvois](integrations/myinvois.md) |
 | Live accounting: sending a venue's sales to Xero (set-up, mapping, the queue, the reconciliation, verifying against a demo company) | [Xero](integrations/xero.md) |
 | Public API, outgoing webhooks, Reserve with Google feeds | [External API](integrations/external-api.md) |
+| The public API described in OpenAPI 3.1 (every `/api/v1` route, its scope and answer) | [openapi.yaml](integrations/openapi.yaml) |
 | Using MySenam from an AI assistant: the MCP server, its tools, keys, signing in from a connector (OAuth), changing settings, and personal data | [MCP server](integrations/mcp.md) |
 
 ## Development and operations

@@ -128,6 +128,8 @@ export async function notifyBookingConfirmed(
   // A lesson says who is coaching it, where the court is named.
   const coach = first.coachId ? (await coachNames([first.id])).get(first.id) : undefined;
   const courtNames = group ? [...new Set(bookings.map((b) => names.get(b.courtId)!))].join(", ") : court.name;
+  // Nor of a test booking at a live venue (one a test key made, or one left from setting up): not the customer, not the venue's alerts.
+  if (bookings.every((b) => b.test === true)) return null;
   const message = await confirmedMessage({ bookings, locale, seriesCode, venue, courtName: court.name, names: group ? names : null, coach });
   await alertVenue(bookings, message.code, courtNames, venue);
   return await deliver(first, message.compose);

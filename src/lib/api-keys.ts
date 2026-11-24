@@ -24,15 +24,18 @@ import type { Booking } from "./types";
 
 export const MAX_KEYS = 10;
 /**
- * What a key may do: see availability and the venue only; also read bookings; also book and cancel. `entry` stands apart: a key for a
- * venue's own door, turnstile or gate, which can call the entry endpoints (`/api/v1/entry/*`, lib/entry-devices.ts) and nothing else,
- * and no other key can call them (ADR 0090).
+ * What a key may do: see availability and the venue only; also what occupies each court and when, with no personal data at all
+ * (`occupancy`: a lights controller's; its bookings are courts, times and states, never who); also read bookings; also book and
+ * cancel. `entry` stands apart: a key for a venue's own door, turnstile or gate, which can call the entry endpoints
+ * (`/api/v1/entry/*`, lib/entry-devices.ts) and nothing else, and no other key can call them (ADR 0090).
  */
-export type ApiScope = "availability" | "read" | "write" | "entry";
+export type ApiScope = "availability" | "occupancy" | "read" | "write" | "entry";
 /** The ladder of the reading and writing scopes; an entry key is on no rung of it. */
-const RANK: Record<ApiScope, number> = { availability: 0, read: 1, write: 2, entry: -1 };
+const RANK: Record<ApiScope, number> = { availability: 0, occupancy: 1, read: 2, write: 3, entry: -1 };
 /** The letter a key's secret carries after `ms_`, so a key says what it is for. */
-const LETTER: Record<ApiScope, string> = { availability: "a", read: "r", write: "w", entry: "e" };
+const LETTER: Record<ApiScope, string> = { availability: "a", occupancy: "o", read: "r", write: "w", entry: "e" };
+/** Whether a key of this scope sees customers' names, numbers and emails (an occupancy key never does). */
+export const seesPersonalData = (scope: ApiScope): boolean => RANK[scope] >= RANK.read;
 
 export interface ApiKey {
   id: number;
@@ -56,6 +59,8 @@ export interface ApiKey {
   /** Rotated: the key it replaced, by its first characters, still works until `oldKeyUntil` (UTC); both null otherwise. */
   oldPrefix: string | null;
   oldKeyUntil: string | null;
+  /** A test key (a write key only): what it books is a test booking, never messaged and left out of the venue's figures (migration 0380). */
+  test: boolean;
 }
 
 const hash = (key: string) => crypto.createHash("sha256").update(key, "utf8").digest("hex");
@@ -77,6 +82,7 @@ interface Row {
   owner_lost?: boolean;
   old_prefix?: string | null;
   old_until_live?: string | null;
+  test?: boolean;
 }
 
 const toKey = (r: Row): ApiKey => ({
@@ -95,6 +101,7 @@ const toKey = (r: Row): ApiKey => ({
   ownerLost: r.owner_lost === true,
   oldPrefix: r.old_until_live ? (r.old_prefix ?? null) : null,
   oldKeyUntil: r.old_until_live ?? null,
+  test: r.test === true,
 });
 
 /** The columns a key is listed with: who owns it, who made it, and whether its owner still has the authority. */
@@ -112,12 +119,24 @@ export async function listApiKeys(venueId: number): Promise<ApiKey[]> {
 /** A new key: the whole of it returned this once. */
 export async function createApiKey(
   venueId: number,
-  input: { name: unknown; scope: unknown; ownership?: unknown },
+  input: { name: unknown; scope: unknown; ownership?: unknown; test?: unknown },
   adminId: number | null
 ): Promise<{ ok: true; key: string; record: ApiKey } | { ok: false; error: string }> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 60) : "";
   if (name.length < 2) return { ok: false, error: "Name the key after what will use it." };
-  const scope: ApiScope = input.scope === "write" ? "write" : input.scope === "availability" ? "availability" : input.scope === "entry" ? "entry" : "read";
+  const scope: ApiScope =
+    input.scope === "write"
+      ? "write"
+      : input.scope === "availability"
+        ? "availability"
+        : input.scope === "entry"
+          ? "entry"
+          : input.scope === "occupancy"
+            ? "occupancy"
+            : "read";
+  // A test key is for trying an integration at a live venue: only a key that books has anything to make a test of.
+  const test = input.test === true;
+  if (test && scope !== "write") return { ok: false, error: "Only a read and write key can be a test key: it is what it books that is a test." };
   const live = (await getDb().prepare("SELECT COUNT(*) AS n FROM venue_api_keys WHERE venue_id = ? AND revoked_at IS NULL").get(venueId)) as {
     n: number | string;
   };
@@ -127,9 +146,9 @@ export async function createApiKey(
   const ownership: Ownership = input.ownership === "venue" || adminId === null ? "venue" : "person";
   const row = (await getDb()
     .prepare(
-      "INSERT INTO venue_api_keys (venue_id, name, prefix, key_hash, scope, admin_id, ownership, owner_admin_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
+      "INSERT INTO venue_api_keys (venue_id, name, prefix, key_hash, scope, admin_id, ownership, owner_admin_id, test) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
     )
-    .get(venueId, name, key.slice(0, 10), hash(key), scope, adminId, ownership, ownership === "person" ? adminId : null)) as { id: number };
+    .get(venueId, name, key.slice(0, 10), hash(key), scope, adminId, ownership, ownership === "person" ? adminId : null, test)) as { id: number };
   const listed = (await listApiKeys(venueId)).find((k) => k.id === row.id)!;
   return { ok: true, key, record: listed };
 }
@@ -230,11 +249,15 @@ export interface ApiCaller {
   scope: ApiScope;
   /** Its venue or business is suspended: reads only. */
   suspended?: boolean;
+  /** A test key: what it books is a test booking, and it touches no real one (migration 0380). */
+  test?: boolean;
 }
 
 /**
  * Who is calling, from `Authorization: Bearer <key>`, or the response to send
- * back: 401 without a good key, 403 for a read key asked to write, 403 for an
+ * back: 401 without a good key, 403 for a read key asked to write (and for an
+ * availability key asked what occupies the courts, or an occupancy key asked
+ * for customers), 403 for an
  * entry key asked anything but entry and for any other key asked entry, 429
  * when it is calling too often (an entry key on its own, larger budget: a door
  * at a busy gym asks often).
@@ -242,17 +265,17 @@ export interface ApiCaller {
 export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Promise<ApiCaller | NextResponse> {
   const header = req.headers.get("authorization") ?? "";
   const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!/^ms_[arwe]_[A-Za-z0-9_-]{20,64}$/.test(key))
+  if (!/^ms_[aorwe]_[A-Za-z0-9_-]{20,64}$/.test(key))
     return NextResponse.json({ error: "Give an API key: Authorization: Bearer <key>." }, { status: 401 });
   // Who it belongs to, and the venue and business it is for, are read with the key on every request: a person's key whose owner no longer
   // manages the venue is no key at all, the moment that changed (ADR 0064), and a suspended venue's or business's keys may not write.
   const row = (await getDb()
     .prepare(
-      `SELECT k.id, k.venue_id, k.scope, k.last_used_at, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
+      `SELECT k.id, k.venue_id, k.scope, k.last_used_at, k.test, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
          FROM venue_api_keys k JOIN venues v ON v.id = k.venue_id LEFT JOIN businesses b ON b.id = v.business_id
         WHERE (k.key_hash = ? OR (k.old_key_hash = ? AND k.old_key_until > datetime('now'))) AND k.revoked_at IS NULL AND ${OWNER_CURRENT("k")}`
     )
-    .get(hash(key), hash(key))) as { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; suspended: boolean } | undefined;
+    .get(hash(key), hash(key))) as { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; test: boolean; suspended: boolean } | undefined;
   if (!row) return NextResponse.json({ error: "That API key is not valid, or was revoked." }, { status: 401 });
   if (row.suspended && need === "write")
     return NextResponse.json({ error: "This venue is suspended, so nothing new can be booked through its keys. Reading still works." }, { status: 403 });
@@ -263,7 +286,14 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
     return NextResponse.json({ error: "Only a key made For a door or turnstile can call the entry endpoints." }, { status: 403 });
   if (RANK[row.scope] < RANK[need])
     return NextResponse.json(
-      { error: row.scope === "availability" ? "This key can only see availability and the venue." : "This key can only read." },
+      {
+        error:
+          row.scope === "availability"
+            ? "This key can only see availability and the venue."
+            : row.scope === "occupancy"
+              ? "This key sees what occupies the courts and when, never who: it cannot read customers or bookings by their code."
+              : "This key can only read.",
+      },
       { status: 403 }
     );
   const limited = await rateLimit(req, row.scope === "entry" ? "apiEntry" : "api", `key${row.id}`);
@@ -271,7 +301,7 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
   // Written at most once a minute, so a busy integration does not write on every call.
   if (!row.last_used_at || Date.parse(`${row.last_used_at.replace(" ", "T")}Z`) < Date.now() - 60_000)
     await getDb().prepare("UPDATE venue_api_keys SET last_used_at = datetime('now') WHERE id = ?").run(row.id);
-  return { keyId: row.id, venueId: row.venue_id, scope: row.scope, suspended: row.suspended === true };
+  return { keyId: row.id, venueId: row.venue_id, scope: row.scope, suspended: row.suspended === true, test: row.test === true };
 }
 
 /** One person taking a place on a booking, as the API gives it. */
@@ -339,6 +369,9 @@ export function apiBooking(b: Booking & { courtName?: string; sport?: string }):
     depositPaid: roundMoney(b.depositPaid ?? 0),
     coachId: b.coachId ?? null,
     noShow: b.noShow,
+    // When somebody arrived for it, by any channel (the desk, the QR link, a door: lib/entry-devices.ts), as an instant; null until then
+    // (added 2026-11-23). `noShow` is staff's mark after the slot; an arrival clears it.
+    arrivedAt: isoOfStamp(b.checkedInAt),
     createdAt: b.createdAt,
     // Places it takes (or players, on a court priced per player); 1 for a court booked whole.
     players: b.players ?? 1,
@@ -352,4 +385,16 @@ export function apiBooking(b: Booking & { courtName?: string; sport?: string }):
     ...(b.games ? { games: b.games } : {}),
     ...(b.laneOnArrival ? { laneOnArrival: true, laneProvisional: !b.checkedInAt } : {}),
   };
+}
+
+/**
+ * A booking with nothing personal in it, as an occupancy key reads it and as the change log keeps it (lib/api-changes.ts): which court,
+ * when, in what state, how many places, whether it is a test, held, arrived or marked a no-show. Never a name, number, email, code,
+ * price or who takes part: `ref` (`booking-<id>`) tells one booking's events apart without naming it.
+ */
+export function apiBookingReduced(full: Record<string, unknown>, id: number): Record<string, unknown> {
+  const keep = ["status", "paymentStatus", "date", "startMin", "endMin", "startsAt", "endsAt", "courtId", "courtName", "sport", "players", "games", "holdUntil", "test", "arrivedAt", "noShow"];
+  const out: Record<string, unknown> = { ref: `booking-${id}` };
+  for (const k of keep) if (k in full) out[k] = full[k];
+  return out;
 }

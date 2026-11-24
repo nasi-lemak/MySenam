@@ -12,7 +12,7 @@ accounting system (`src/lib/api-keys.ts`, `src/lib/public-api.ts`,
 staff → API and webhooks*, which warns that a key sees customers' names and
 numbers and a write key can book and cancel.
 
-**Keys.** Each key is for one venue, *availability only*, *read only*, *read and
+**Keys.** Each key is for one venue, *availability only*, *occupancy only*, *read only*, *read and
 write*, or *for a door or turnstile*, and is shown once when made; only its
 SHA-256 is kept. Up to 10 per venue, each revoked at once and for good. The list
 shows when each was last used. Calls are limited to 120 a minute per key. A key
@@ -20,6 +20,16 @@ shows when each was last used. Calls are limited to 120 a minute per key. A key
 [entry endpoints](#for-devices) and nothing else, no other key calls them, and it
 has a door's budget: 600 a minute per key
 ([ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)).
+A key for *occupancy only* (scope `occupancy`, its secret starting `ms_o_`) is a lights
+controller's: it sees which courts are in use and when, and nobody
+([lights and the change feed](#lights-occupancy-the-change-feed-and-test-keys)). A *read and write* key may be
+made a **test key**, shown as one in the list: what it books is a test booking
+([below](#lights-occupancy-the-change-feed-and-test-keys)).
+
+**Described in OpenAPI 3.1** in [`openapi.yaml`](openapi.yaml): every `/api/v1` route,
+its parameters, the scope it needs and its answer's shape, and the webhook event.
+`tests/openapi.test.ts` checks that every route under `src/app/api/v1` and each of its
+methods is in it, with the scope the route asks for, and nothing more.
 
 **Rotating without stopping a device** (the team's decision of 22 November 2026,
 migration 0368, [ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md#amendment-22-november-2026-the-teams-decision-migration-0368-devices-keep-working)).
@@ -64,7 +74,7 @@ tools (`403` on a write); a person's key at a venue moved to another business st
 | --- | --- | --- |
 | `GET /venue` | read | The venue, its hours and courts with rates; a court taking entries with no set time also says so (`entry`: its walk-in `price`, `maxStayMinutes`, `selfCheckIn`; [entry](../features/venue-operations.md#entry-with-no-set-time)). Each court says which courts share its floor (`sharesFloorWith`: every court a booking of it takes too, and is taken by; `parts` and `partOf`: [courts that share a floor](../features/booking.md#courts-that-share-a-floor)) and whether it may be used with nobody on the counter (`unmanned`); the venue says when somebody is on the counter (`staffedFromMin`, `staffedToMin`, minutes of the business day as the venue stores them since migration 0365: both null always staffed, equal never, a start after the end across midnight) and whether it has any time outside that (`unstaffedHours`; [unstaffed hours](../features/venue-operations.md#resources-nobody-is-standing-next-to)). Read only: letting people in is the entry endpoints' (below), with a door's own key |
 | `GET /availability?date=&sport=` | read | Each court's day: when a booking may start and for how long (`starts`, `policy`; a start lists the `lengths` that fit where not every one up to its longest does, as when joining a session on a facility turned over whole), and the day in columns with price, free, partly held or held (`slots`, `grid`) |
-| `GET /bookings?from=&to=` | read | Bookings in up to 31 days, cancelled ones too, a page at a time (see below): `limit`, `after`, `courtId`, `status` |
+| `GET /bookings?from=&to=` | occupancy | Bookings in up to 31 days, cancelled ones too, a page at a time (see below): `limit`, `after`, `courtId`, `status`. An occupancy key gets each without anything personal (see [below](#lights-occupancy-the-change-feed-and-test-keys)) |
 | `GET /bookings/<code>` | read | One booking |
 | `POST /bookings` | write | `{ courtId, date, start, end, name, phone, email?, players?, participantIds?, customerTakesPart?, concessionId?, placeConcessions?, promoCode? }` (or `minutes` for `end`; or `hours`, the board's column starts, as before; on a court sold by the game, `games` for `end`, held for the venue's estimate of them and the `players`, `GAMES_NEEDED` for a time there, `GAMES_NOT_HERE` for games elsewhere: [by the game](../features/booking.md#by-the-game-and-a-lane-given-on-arrival)): books it unpaid; the booking answers `games`, and where its lane is given on arrival `laneOnArrival: true` with `laneProvisional` until it is checked in (the venue's own system sees the lane held, `courtId`; the customer is not told it); the customer gets the usual confirmation. `players` is how many places it takes on a resource with places (or how many play on a court priced per player), up to the most the venue lets one booking take (`PLAYERS_RANGE` past it). `participantIds`: for people other than the customer (see below). Discounts and the number's checks: see below |
 | `POST /bookings/<code>/cancel` | write | Cancels as staff would; the customer is told |
@@ -73,6 +83,8 @@ tools (`403` on a write); a person's key at a venue moved to another business st
 | `GET /waitlist?date=` | read | The venue's waiting lists that day: court time on its resources and its classes, each entry with who made it (`madeBy`); never an offer's token |
 | `POST /waitlist` | write | `{ courtId, date, start, end }` or `{ classId }`, with `name, phone, email?, participantIds?, customerTakesPart?, confirmWho?, locale?`: queues somebody for taken time or a full class, as the counter does (see below) |
 | `DELETE /waitlist` | write | `{ entryId }`: takes off an entry the venue made (at its counter or through its API); one its customer made online is theirs to leave (409) |
+| `GET /occupancy?from=&to=` | occupancy | What else holds the courts in up to 31 of the venue's days (classes, blocks, outages, a competition's held time), never who, a page at a time: `limit`, `after`, `courtId` ([below](#lights-occupancy-the-change-feed-and-test-keys)) |
+| `GET /changes?after=` | occupancy | The events the webhooks send, in order, after a cursor, kept 7 days (410 past that): `{ events, next, more }`, `limit` ([below](#lights-occupancy-the-change-feed-and-test-keys)) |
 | `POST /entry/check` | entry | `{ credential, door?, record? }`: may this person come in now, at this door? `{ allow, reason, until?, name?, recorded? }` ([for devices](#for-devices)) |
 | `POST /entry/exit` | entry | `{ credential, door? }`: they went out; their open entry closes. Always `{ allow: true, reason }` |
 
@@ -82,7 +94,7 @@ keep to the court's booking rules (start times, lengths, notice), as on the
 venue's page; the refusal says which rule. A booking reads `{ code, status,
 paymentStatus, date, startMin, endMin, startsAt, endsAt, startHour, endHour,
 courtId, courtName, sport, name, phone, email, totalPrice, paidByOthers,
-depositPaid, coachId, noShow, createdAt, players }`: `startsAt` and `endsAt` are the
+depositPaid, coachId, noShow, arrivedAt, createdAt, players }`: `startsAt` and `endsAt` are the
 moments themselves (ISO 8601, UTC); `startHour` and `endHour` are the same
 times in hours, kept for clients written before minutes. A key only ever
 sees its own venue: another venue's court or booking is *not found*.
@@ -261,8 +273,11 @@ places are taken off again by each request: send a key with those.
 
 **Webhooks.** Up to 5 HTTPS addresses per venue. Each gets a signing secret,
 shown once. `booking.created`, `booking.paid`, `booking.changed` (date, time
-or court) and `booking.cancelled` are POSTed as `{ id, type, created, data: {
-booking } }`, the booking **exactly as the API gives it** (`GET /bookings/<code>`:
+or court) and `booking.cancelled` are POSTed as `{ id, type, created, test, data: {
+booking } }` (`test`, added 2026-11-23, is true for an event about a test booking; one
+event has the same `id` at every address and in [the change feed](#lights-occupancy-the-change-feed-and-test-keys)),
+and, to an address that asks for them, `booking.arrived`, `booking.no_show` and
+`occupancy.*` ([below](#lights-occupancy-the-change-feed-and-test-keys)); the booking **exactly as the API gives it** (`GET /bookings/<code>`:
 the exact moments `startsAt` and `endsAt`, `players`, `games`, `participants`,
 `holdUntil`, `test`; before 22 November 2026 a webhook's booking lacked these, and
 every field it had is still there), found by a sweep each scheduler tick that compares every
@@ -311,8 +326,9 @@ What a door or lights controller, a turnstile or a screen by the court can rely 
 A venue's own door, turnstile or gate may ask MySenam whether a person may enter now,
 and tell it who came and went (the team's decision of 23 November 2026,
 [ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md));
-everything else is read through a **read** key (the venue's own, so it outlives
-whoever set it up) and a webhook address.
+everything else is read through an **occupancy** key (a lights controller's: courts and
+times, nobody) or a **read** key (the venue's own, so it outlives whoever set it up), and a
+webhook address or [the change feed](#lights-occupancy-the-change-feed-and-test-keys).
 
 ### Letting people in: the entry endpoints
 
@@ -421,7 +437,9 @@ tailgating and anti-passback are the venue's hardware and its integrator's.
   retried, or missed while its address was off.
 - **Whether a booking is firm.** `holdUntil` set means only held for payment and
   may lapse (then cancelled); `test` marks a test booking; `noShow` is staff's mark
-  after the slot.
+  after the slot; `arrivedAt` says somebody checked in, by any channel.
+- **Everything else on a court.** Classes, blocks, outages and a competition's held
+  time, with their buffers: `GET /occupancy` and the `occupancy.*` events (below).
 - **Which courts share a floor.** `GET /venue`: `sharesFloorWith`, `parts` and
   `partOf`, so the lights over a hall booked whole come on for the courts under it.
 - **When the venue is staffed.** `GET /venue`: `staffedFromMin`, `staffedToMin`,
@@ -435,15 +453,95 @@ What it **cannot** do:
   code is still shown to the customer only after the induction, sign-off and payment
   checks ([unstaffed hours and door codes](../features/venue-operations.md#resources-nobody-is-standing-next-to)),
   and the lock stays the source of truth for it.
-- **Switch anything.** MySenam sends no command to a device; lighting tied to bookings
-  is [proposed](../roadmap/roadmap.md), needing a hardware partner. A controller acts
-  on what it reads, on its own rules (lights a few minutes before `startsAt`, for
-  instance).
-- **Tell a read key of arrivals.** Whether somebody checked in, and entries with no set
-  time, are in neither the API's booking nor a webhook.
+- **Switch anything.** MySenam sends no command to a device; a lights controller acts
+  on what it reads, on its own rules (lights a few minutes before `startsAt`, off on
+  `booking.no_show`, for instance). No real controller has been tried against it
+  ([roadmap](../roadmap/roadmap.md), [known limitations](../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)).
+- **Tell of entries with no set time.** Somebody let in on a gym floor or a walk-in
+  resource is not an event; only a booking's arrival is (`booking.arrived`).
 - **Run without the internet.** Nothing is pushed to a device on the local network:
   a webhook goes only to a public HTTPS address, a device behind a router polls, and a
   door asks each time (above).
+
+### Lights: occupancy, the change feed and test keys
+
+The team's decisions of 23 November 2026, delegated by the owner (migration 0380;
+[ADR 0090's amendment](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md#amendment-23-november-2026-lights-the-change-feed-and-test-keys)).
+All of it is additive: no field, event or call was renamed or removed.
+
+**Everything that occupies a court reaches a lights controller.** Besides bookings, a
+court is held by classes, blocks, outages and a competition's held time (a tournament's,
+a competition's, a team league's fixture or a ladder's hold), all as claims
+(`src/lib/occupancy.ts`). Each is an **occupancy**: `{ ref, kind, status, courtId,
+courtName, startsAt, endsAt, occupiedFrom, occupiedUntil, bufferBeforeMinutes,
+bufferAfterMinutes, places, wholeCourt, spans }`. `kind` is `class`, `block`, `outage` or
+`competition`; `ref` (`class-12`) is the same on every event about it; `endsAt` is null
+for an outage with no last day; `occupiedFrom`/`occupiedUntil` add the operational time
+(setting up, cleaning) held around it; `spans` lists each piece where it holds more than
+one (an outage's later hours). **Never who**: no class title or instructor, no block's or
+outage's reason (staff type names into them), nobody enrolled; enrolments are bookings,
+with their own events. A waiting-list offer, a proposed move or an approval request's hold
+is not an occupancy: what it becomes, a booking, is.
+
+- `GET /occupancy?from=&to=` (the venue's days, at most 31; `courtId`, `limit` 1 to
+  1000, `after` the `next` of the page before) answers `{ occupancy, next }`, ordered by
+  each one's first moment in the window, as `GET /bookings` is paged.
+- `occupancy.created`, `occupancy.changed` (court, time, buffers or places) and
+  `occupancy.cancelled` (cancelled, removed or lapsed; sent as it last was, `status:
+  "cancelled"`) as `{ id, type, created, test, data: { occupancy } }`, found by the same
+  sweep as bookings, comparing the claims with what was last told (`occupancy_seen`). A
+  block staff revise is written again, so it arrives as cancelled and created. One whose
+  first claim is more than two days old when first seen is noted, not sent, as a booking
+  is.
+
+**Arrivals and no-shows.** `booking.arrived` when somebody checks in on a booking by any
+channel (the desk, the QR link, a door), and `booking.no_show` when staff mark it, each with
+the booking as the API gives it; the booking reads `arrivedAt` (ISO 8601, UTC; null until
+then) beside `noShow`. A booking made and checked in between two sweeps arrives as
+`booking.created` then `booking.arrived`. Arrivals made before this was built are not sent.
+
+**Which addresses hear of them.** The five new events go to an address that asks for them:
+*Also send arrivals, no-shows and court occupancy*, ticked by default for a new address
+(the route's `deviceEvents: false` leaves it off) and **off for every address added
+before**, so a receiver written for the four booking events is never sent one it does not
+know; a manager ticks it under the address (`deviceEvents` with `id` and `on`, in the
+activity log).
+
+**The change feed, for a device that cannot receive webhooks.** `GET /changes?after=`
+answers `{ events, next, more }`: the events the webhooks send, **the same `id`, `type`,
+`created` and `test`**, in the order they were found, after the cursor (`limit` 1 to 1000,
+100 when not given; `more` says another read gives more at once). Every event is in it,
+the five new ones too, whether or not the venue has a webhook address (a venue with a
+read, write or occupancy key is swept as one with an address is). Without `after` it
+answers no events and the cursor of now: read `GET /bookings` and `GET /occupancy` for how
+things stand, then follow the changes from there. Events are kept **7 days**; a cursor
+given more than 7 days ago is refused `410` (`CURSOR_EXPIRED`, *start again from /bookings
+and /occupancy*), since events after it may have gone; a cursor MySenam did not give is
+`400`. The log holds nothing personal (`src/lib/api-changes.ts`, `api_changes`): a read or
+write key is given each booking event's booking as the API gives it **when read** (so its
+state may be later than the event's), an occupancy key what the log keeps. Events are
+written one at a time under a lock, so a cursor never skips one committed late.
+
+**An occupancy key sees nobody.** It calls `GET /venue`, `GET /availability`, `GET
+/occupancy`, `GET /changes` and `GET /bookings`, where each booking is reduced to `{ ref,
+status, paymentStatus, date, startMin, endMin, startsAt, endsAt, courtId, courtName, sport,
+players, games?, holdUntil, test, arrivedAt, noShow }` (`ref` is `booking-<id>`): no name,
+number, email, code, price or participant, in the feed's booking events too. A booking by
+its code, the waiting lists and every write are 403; through the MCP server it reaches what
+an availability key does.
+
+**A test key, at a live venue.** A *read and write* key ticked *Test key* (only a write
+key may be one) books **test bookings**, as bookings made before going live are
+([test bookings](../product/marketplace.md#test-bookings-before-going-live)): marked `test`
+as written, **never messaged** (no confirmation, reminder or venue alert: a message about a
+test booking is written down as given up, with the reason, never sent), left out of the
+reports, cash-up and e-invoices, and listed under test bookings for a manager to clear or
+keep. Its webhook events and feed events carry `test: true`. It touches nothing real: it
+cancels or takes somebody off only a test booking (`TEST_KEY_REAL_BOOKING`, 409) and
+cannot change the waiting lists (`TEST_KEY_NO_WAITLIST`, 409), whose offers are messages
+to real people. A payment taken on one at the counter makes it real, as for any test
+booking at a live venue. The key list marks it *test key*, and its making is in the
+activity log.
 
 ## Reserve with Google (readiness only)
 

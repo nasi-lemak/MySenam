@@ -30,9 +30,11 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const [ai, setAi] = useState<AiPersonalData>({ on: false, changedAt: null, changedBy: null });
   // The venue's own by default, so a device's key or a receiver's address keeps working when whoever set it up leaves (the team's
   // decision of 22 November 2026); the manager can untick it.
-  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true });
+  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true, test: false });
   const [url, setUrl] = useState("");
   const [hookVenueOwned, setHookVenueOwned] = useState(true);
+  // A new address hears of arrivals, no-shows and court occupancy too, unless unticked (migration 0380).
+  const [hookDeviceEvents, setHookDeviceEvents] = useState(true);
   const [me, setMe] = useState(0);
   const [shown, setShown] = useState<{ label: string; value: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +154,11 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   ? t("int.scopeAvailability")
                   : k.scope === "entry"
                     ? t("int.scopeEntry")
-                    : t("int.scopeRead")}
+                    : k.scope === "occupancy"
+                      ? t("int.scopeOccupancy")
+                      : t("int.scopeRead")}
+              {/* A test key, said plainly: what it books is a test booking (migration 0380). */}
+              {k.test && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{t("int.testBadge")}</span>}
               <span className="block text-xs text-slate-500">
                 {k.revokedAt
                   ? t("int.revokedOn", { date: clock.day(k.revokedAt, venueId) })
@@ -223,6 +229,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         <input className={input} placeholder={t("int.keyNamePlaceholder")} value={keyForm.name} onChange={(e) => setKeyForm({ ...keyForm, name: e.target.value })} aria-label={t("int.keyName")} />
         <select className={input} value={keyForm.scope} onChange={(e) => setKeyForm({ ...keyForm, scope: e.target.value })} aria-label={t("int.keyScope")}>
           <option value="availability">{t("int.optionAvailability")}</option>
+          <option value="occupancy">{t("int.optionOccupancy")}</option>
           <option value="read">{t("int.optionRead")}</option>
           <option value="write">{t("int.optionWrite")}</option>
           <option value="entry">{t("int.optionEntry")}</option>
@@ -231,10 +238,16 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
           type="button"
           className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
           onClick={async () => {
-            const d = await act({ action: "key", name: keyForm.name, scope: keyForm.scope, ownership: keyForm.venueOwned ? "venue" : "person" });
+            const d = await act({
+              action: "key",
+              name: keyForm.name,
+              scope: keyForm.scope,
+              ownership: keyForm.venueOwned ? "venue" : "person",
+              ...(keyForm.scope === "write" && keyForm.test ? { test: true } : {}),
+            });
             if (d) {
               setShown({ label: t("int.apiKeyLabel", { name: d.record.name }), value: d.key });
-              setKeyForm({ name: "", scope: "read", venueOwned: true });
+              setKeyForm({ name: "", scope: "read", venueOwned: true, test: false });
             }
           }}
         >
@@ -242,6 +255,13 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </button>
         {/* A door's key reaches the entry endpoints only (ADR 0090): said where it is chosen. */}
         {keyForm.scope === "entry" && <p className="basis-full text-xs text-slate-600">{t("int.entryNote")}</p>}
+        {keyForm.scope === "occupancy" && <p className="basis-full text-xs text-slate-600">{t("int.occupancyNote")}</p>}
+        {keyForm.scope === "write" && (
+          <label className="flex basis-full items-start gap-2 text-xs text-slate-600">
+            <input type="checkbox" className="mt-0.5" checked={keyForm.test} onChange={(e) => setKeyForm({ ...keyForm, test: e.target.checked })} />
+            {t("int.testKey")}
+          </label>
+        )}
         <label className="flex basis-full items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" checked={keyForm.venueOwned} onChange={(e) => setKeyForm({ ...keyForm, venueOwned: e.target.checked })} />
           {t("sec.venueOwnedCheck")}
@@ -269,6 +289,10 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   {e.active ? (e.failingSince ? t("int.failingSince", { date: clock.when(e.failingSince, venueId) }) : t("int.on")) : t("int.turnedOff")}
                 </span>
                 <span className={`block text-xs ${e.ownerLost || e.stoppedReason ? "text-amber-700" : "text-slate-500"}`}>{whose(e, e.stoppedReason)}</span>
+                <label className="mt-0.5 flex items-center gap-2 text-xs text-slate-600">
+                  <input type="checkbox" checked={e.deviceEvents} onChange={(ev) => void act({ action: "deviceEvents", id: e.id, on: ev.target.checked })} />
+                  {t("int.deviceEvents")}
+                </label>
                 {e.oldSecretUntil && (
                   <span className="block text-xs text-amber-700">
                     {t("sec.oldSecretUntil", { date: clock.when(e.oldSecretUntil, venueId) })}{" "}
@@ -392,11 +416,12 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
           type="button"
           className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
           onClick={async () => {
-            const d = await act({ action: "webhook", url, ownership: hookVenueOwned ? "venue" : "person" });
+            const d = await act({ action: "webhook", url, ownership: hookVenueOwned ? "venue" : "person", deviceEvents: hookDeviceEvents });
             if (d) {
               setShown({ label: t("int.signingSecret"), value: d.secret });
               setUrl("");
               setHookVenueOwned(true);
+              setHookDeviceEvents(true);
             }
           }}
         >
@@ -405,6 +430,10 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         <label className="flex basis-full items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" checked={hookVenueOwned} onChange={(e) => setHookVenueOwned(e.target.checked)} />
           {t("sec.venueOwnedCheck")}
+        </label>
+        <label className="flex basis-full items-center gap-2 text-xs text-slate-600">
+          <input type="checkbox" checked={hookDeviceEvents} onChange={(e) => setHookDeviceEvents(e.target.checked)} />
+          {t("int.deviceEvents")}
         </label>
       </div>
 

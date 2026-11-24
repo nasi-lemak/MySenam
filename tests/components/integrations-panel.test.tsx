@@ -103,6 +103,32 @@ describe("the integrations screen", () => {
     expect(posted[2]).toMatchObject({ action: "webhook", ownership: "venue" });
   });
 
+  it("offers an occupancy key and a test key, marks a test key, and asks each address for the devices' events (migration 0380)", async () => {
+    answer([{ ...KEY, id: 11, name: "Integrator", prefix: "ms_w_trying", scope: "write", test: true, oldPrefix: null, oldKeyUntil: null }], [{ ...ENDPOINT, oldSecretUntil: null, deviceEvents: false }]);
+    render(<IntegrationsPanel venues={VENUES} isOwner={false} />);
+    await act(async () => {});
+    expect(screen.getByText(/Integrator/).parentElement!.textContent).toContain("test key");
+    // Occupancy: said what it sees.
+    fireEvent.change(screen.getByLabelText("Key scope"), { target: { value: "occupancy" } });
+    expect(screen.getByText(/never who: no names, numbers or emails/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Test key/ })).toBeNull();
+    // Write: may be a test key.
+    fireEvent.change(screen.getByLabelText("Key scope"), { target: { value: "write" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Test key/ }));
+    fireEvent.change(screen.getByLabelText("Key name"), { target: { value: "Trying it" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Make a key" })));
+    expect(posted[0]).toMatchObject({ action: "key", scope: "write", test: true });
+    // An address from before hears of bookings only until ticked; a new one asks for everything unless unticked.
+    const ticks = screen.getAllByRole("checkbox", { name: /Also send arrivals, no-shows and court occupancy/ }) as HTMLInputElement[];
+    expect(ticks.map((t) => t.checked)).toEqual([false, true]);
+    await act(async () => fireEvent.click(ticks[0]));
+    expect(posted[1]).toEqual({ venueId: 1, action: "deviceEvents", id: 3, on: true });
+    fireEvent.click(ticks[1]);
+    fireEvent.change(screen.getByLabelText("Webhook address"), { target: { value: "https://hooks.example.com/y" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add address" })));
+    expect(posted[2]).toMatchObject({ action: "webhook", deviceEvents: false });
+  });
+
   it("says until when a rotated key and secret still work, and stops them now when asked", async () => {
     answer([KEY], [ENDPOINT]);
     render(<IntegrationsPanel venues={VENUES} isOwner={false} />);

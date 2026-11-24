@@ -5,7 +5,20 @@ import { aiPersonalData, setAiPersonalData } from "@/lib/ai-personal-data";
 import { createApiKey, listApiKeys, reassignApiKey, revokeApiKey, rotateApiKey, stopOldApiKey } from "@/lib/api-keys";
 import { googleReserveOn, setGoogleReserve } from "@/lib/google-feeds";
 import { RETENTION } from "@/lib/privacy";
-import { MAX_ATTEMPTS, REDELIVER_AT_MOST, addEndpoint, listEndpoints, pingEndpoint, reassignEndpoint, redeliverFailed, removeEndpoint, resumeEndpoint, rotateEndpointSecret, stopOldSecret } from "@/lib/webhooks";
+import {
+  MAX_ATTEMPTS,
+  REDELIVER_AT_MOST,
+  addEndpoint,
+  listEndpoints,
+  pingEndpoint,
+  reassignEndpoint,
+  redeliverFailed,
+  removeEndpoint,
+  resumeEndpoint,
+  rotateEndpointSecret,
+  setEndpointDeviceEvents,
+  stopOldSecret,
+} from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +44,14 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ venueId, action }`: `key` with `name`, `scope` and `ownership` (`venue`, or
- * the maker's own, the default; the key is in the answer, this once); `revoke`
- * with `id`; `webhook` with `url` and `ownership` (its signing secret in the
- * answer, this once); `remove`, `ping` or `resume` with `id`; `redeliver` with
+ * `{ venueId, action }`: `key` with `name`, `scope` (`availability`,
+ * `occupancy`, `read`, `write` or `entry`), `ownership` (`venue`, or the
+ * maker's own, the default) and `test` (a write key's bookings are test
+ * bookings; migration 0380; the key is in the answer, this once); `revoke`
+ * with `id`; `webhook` with `url`, `ownership` and `deviceEvents` (false: bookings'
+ * four events only; its signing secret in the answer, this once); `deviceEvents`
+ * with `id` and `on` (an address is sent arrivals, no-shows and court occupancy
+ * too, or not); `remove`, `ping` or `resume` with `id`; `redeliver` with
  * `deliveryId` (one failed delivery) or `id` (an address's failed deliveries, at
  * most 50 at once): the same events sent again, audited
  * (docs/integrations/external-api.md#public-api-and-webhooks); `handOver` with
@@ -61,9 +78,11 @@ export async function POST(req: NextRequest) {
   const log = (detail: string) => logAction(admin, { venueId, action: "integration.changed", detail });
   switch (body.action) {
     case "key": {
-      const made = await createApiKey(venueId, { name: body.name, scope: body.scope, ownership: body.ownership }, admin.id);
+      const made = await createApiKey(venueId, { name: body.name, scope: body.scope, ownership: body.ownership, test: body.test }, admin.id);
       if (!made.ok) return NextResponse.json({ error: made.error }, { status: 400 });
-      await log(`API key made: ${made.record.name} (${made.record.scope}), ${made.record.ownership === "venue" ? "the venue's" : `${admin.name}'s`}`);
+      await log(
+        `API key made: ${made.record.name} (${made.record.scope}${made.record.test ? ", a test key: what it books is a test booking" : ""}), ${made.record.ownership === "venue" ? "the venue's" : `${admin.name}'s`}`
+      );
       return NextResponse.json({ key: made.key, record: made.record, keys: await listApiKeys(venueId) });
     }
     case "revoke":
@@ -71,10 +90,18 @@ export async function POST(req: NextRequest) {
       await log(`API key revoked: ${id}`);
       return NextResponse.json({ keys: await listApiKeys(venueId) });
     case "webhook": {
-      const added = await addEndpoint(venueId, body.url, { adminId: admin.id, ownership: body.ownership });
+      const added = await addEndpoint(venueId, body.url, { adminId: admin.id, ownership: body.ownership, deviceEvents: body.deviceEvents });
       if (!added.ok) return NextResponse.json({ error: added.error }, { status: 400 });
-      await log(`Webhook added: ${added.endpoint.url}, ${added.endpoint.ownership === "venue" ? "the venue's" : `${admin.name}'s`}`);
+      await log(
+        `Webhook added: ${added.endpoint.url}, ${added.endpoint.ownership === "venue" ? "the venue's" : `${admin.name}'s`}${added.endpoint.deviceEvents ? "" : ", bookings only"}`
+      );
       return NextResponse.json({ secret: added.secret, endpoints: await listEndpoints(venueId) });
+    }
+    case "deviceEvents": {
+      if (!Number.isInteger(id) || typeof body.on !== "boolean") return NextResponse.json({ error: "Say id and on: true or on: false." }, { status: 400 });
+      if (!(await setEndpointDeviceEvents(id, venueId, body.on))) return NextResponse.json({ error: "Address not found." }, { status: 404 });
+      await log(`Webhook ${id}: arrivals, no-shows and court occupancy ${body.on ? "sent" : "no longer sent"}`);
+      return NextResponse.json({ endpoints: await listEndpoints(venueId) });
     }
     case "remove":
     case "ping":

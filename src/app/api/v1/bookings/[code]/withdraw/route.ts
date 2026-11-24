@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logAction } from "@/lib/activity";
 import { refusal } from "@/lib/api";
 import { apiCaller } from "@/lib/api-keys";
+import { testKeyRefusal } from "@/lib/key-bookings";
 import { tickOutbox } from "@/lib/notify";
 import { refundCancelled } from "@/lib/payments";
 import { bookingLocale, notifyWithdrawn, readWithdrawWhat, withdrawalLogDetail, withdrawOptions, withdrawPlace, type WithdrawBy } from "@/lib/place-withdrawals";
@@ -50,7 +51,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cod
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const what = body ? readWithdrawWhat(body) : null;
   if (!body || !what) return NextResponse.json({ error: "Say who comes off: placeId, participantId, customer, or unnamed places." }, { status: 400 });
-  if (!(await bookingForVenue(caller.venueId, code))) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+  const atVenue = await bookingForVenue(caller.venueId, code);
+  if (!atVenue) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+  // A test key takes nobody off a real booking (migration 0380).
+  const notReal = testKeyRefusal(caller, atVenue);
+  if (notReal) return notReal;
   const booking = (await findBookingByCode(code))!;
   const reason = typeof body.reason === "string" ? body.reason : null;
   const by: WithdrawBy = { kind: "api", keyId: caller.keyId, name: `API key ${caller.keyId}` };

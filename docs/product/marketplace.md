@@ -138,6 +138,13 @@ takes money out of the financial records.**
   ([ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md),
   `tests/draft-purge.test.ts`).
 - **Staff see it marked** *Test* in the day list.
+- **Nobody is messaged about one**, however the message is written: a confirmation,
+  reminder or alert about a test booking is written down as given up, with the reason,
+  never sent (`src/lib/outbox.ts`), at a live venue too.
+- **A test key makes them at a live venue.** A read and write API key ticked as a
+  *test key* books test bookings, so an integrator can try a live venue's API
+  ([lights, the change feed and test keys](../integrations/external-api.md#lights-occupancy-the-change-feed-and-test-keys));
+  they are listed here for clearing like any other.
 - **A manager clears them**, from the go-live banner (*Clear all test
   bookings*), or by ticking *Also clear my test bookings* when sending the
   venue to go live (unticked until asked). Each test booking still standing
