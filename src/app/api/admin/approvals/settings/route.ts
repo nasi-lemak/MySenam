@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   const coaches = await listCoaches(venueId, { activeOnly: true });
   const accounts = await coachAccounts(venueId);
-  const desk = (await getDb().prepare("SELECT id, name FROM admins WHERE venue_id = ? AND role = 'desk' ORDER BY name").all(venueId)) as { id: number; name: string }[];
+  const desk = (await getDb().prepare("SELECT a.id, a.name FROM staff_venue_roles r JOIN admins a ON a.id = r.admin_id WHERE r.venue_id = ? AND r.role = 'desk' ORDER BY a.name").all(venueId)) as { id: number; name: string }[];
   return NextResponse.json(
     {
       requirements: await requirementsAt(venueId),

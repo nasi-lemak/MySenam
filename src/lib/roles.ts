@@ -152,7 +152,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // Recording what happened to the money of a customer's cancellation from before money owed back was written down (ADR 0078): the list and the record.
   { path: /^\/api\/admin\/bookings\/owed\/historical$/, methods: "all" },
   // Staff accounts and their invitations (lib/staff-accounts.ts): the owner, a business manager, or a branch manager for their own front desk.
-  { path: /^\/api\/admin\/admins(\/\d+|\/invitations\/\d+|\/\d+\/two-factor-reset)?$/, methods: "all" },
+  // Staff accounts, and the branches an account works at with its role at each (ADR 0092).
+  { path: /^\/api\/admin\/admins(\/\d+|\/invitations\/\d+|\/\d+\/two-factor-reset|\/\d+\/branches)?$/, methods: "all" },
   // Opening hours and rates from a later date, as changing them now is (lib/dated-changes.ts, ADR 0027); the desk may read them.
   { path: /^\/api\/admin\/venues\/\d+\/hours-changes(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
   { path: /^\/api\/admin\/courts\/\d+\/changes(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },

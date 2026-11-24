@@ -165,12 +165,16 @@ export function staffTwoFactor(): StaffTwoFactorSetting {
   return { rule, configured, byDefault: asked !== "all" && asked !== "managers", refused, offSynthetic: false };
 }
 
-/** Whether this account must have two-factor authentication, by the install's rule. */
-export function twoFactorRequired(admin: { venueId: number | null; businessId: number | null; role: string }): boolean {
+/**
+ * Whether this account must have two-factor authentication, by the install's rule. An account holding several branches
+ * is held to its highest role there (ADR 0092): a manager at any branch is a manager here, whichever branch it works at.
+ */
+export function twoFactorRequired(admin: { venueId: number | null; businessId: number | null; role: string; heldBranches?: { role: string }[] | null }): boolean {
   const { rule } = staffTwoFactor();
   const owner = admin.venueId === null && admin.businessId === null;
+  const highest = admin.heldBranches?.some((b) => b.role !== "desk") ? "manager" : admin.role;
   if (rule === "all") return true;
-  if (rule === "managers") return owner || admin.role !== "desk";
+  if (rule === "managers") return owner || highest !== "desk";
   if (rule === "owners") return owner;
   return false;
 }
@@ -330,7 +334,7 @@ export async function clearAttempts(adminId: number): Promise<void> {
 
 /** Turn it off, with a current code (or a recovery code) to show it is the owner of the account doing so. */
 export async function disableTwoFactor(
-  admin: { id: number; venueId: number | null; businessId: number | null; role: string },
+  admin: { id: number; venueId: number | null; businessId: number | null; role: string; heldBranches?: { role: string }[] | null },
   code: string,
   address = ""
 ): Promise<{ ok: true } | { ok: false; error: string }> {

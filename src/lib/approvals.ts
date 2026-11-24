@@ -410,7 +410,7 @@ export async function saveRequirement(
   // Delegated by name: the venue's own front desk (a manager decides already).
   if (delegateIds.length > 0) {
     const desk = (await db
-      .prepare(`SELECT id FROM admins WHERE venue_id = ? AND role = 'desk' AND id IN (${delegateIds.map(() => "?").join(",")})`)
+      .prepare(`SELECT admin_id AS id FROM staff_venue_roles WHERE venue_id = ? AND role = 'desk' AND admin_id IN (${delegateIds.map(() => "?").join(",")})`)
       .all(venueId, ...delegateIds)) as { id: number }[];
     if (desk.length !== delegateIds.length) return { ok: false, error: "Only this venue's front-desk staff can be delegated." };
   }

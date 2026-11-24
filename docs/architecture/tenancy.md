@@ -10,8 +10,10 @@ Authoritative for the boundaries between platform, business, branch and venue, a
 - **Business**: on a marketplace, the company that runs one or more venues.
   Its **business managers** (`admins.business_id`) manage every branch of it.
 - **Venue** (also **branch**, when it belongs to a business): one place with
-  courts. Its **branch staff** (`admins.venue_id`) are a manager or front desk
-  and see that venue only.
+  courts. Its **branch staff** (`admins.venue_id`, `admin_branches`) are a
+  manager or front desk there and see that venue only; one login may work at
+  several branches of one business, with a role at each
+  ([one login for several branches](#one-login-for-several-branches)).
 - **Customer**: a person who books, with or without an account (`users`).
   Customer accounts belong to the platform, not to a venue.
 
@@ -154,6 +156,7 @@ reaches each manager's control.
 | Business managers of their business | ✓ | ✓ | | |
 | Managers at a branch | ✓ | ✓ (their business's branches) | | |
 | Front desk at a branch | ✓ | ✓ (their business's branches) | ✓ (their own branch) | |
+| Staff working at several branches, their branches and roles | ✓ | ✓ (their business's branches) | | |
 
 Managing means inviting (or, where the install cannot send email, adding with
 a password), correcting the name and address, changing the role, and
@@ -192,7 +195,9 @@ that venue as its first branch and the applicant as its manager.
   their business's staff, and add branches under *Branches & staff → Add a
   branch*. A branch's own manager runs that branch's front desk
   ([who manages staff accounts](#who-manages-staff-accounts)).
-- **Branch staff** see their own branch and nothing else.
+- **Branch staff** see their own branch and nothing else, or, working at
+  several, the one their session chose
+  ([one login for several branches](#one-login-for-several-branches)).
 - **New branches** start as drafts the manager sets up, and go live like the
   first one did — on the platform owner's approval, or on their own where the
   install sets `MYSENAM_AUTO_APPROVE_BRANCHES=on` and the branch's pin and
@@ -207,6 +212,50 @@ that venue as its first branch and the applicant as its manager.
 - **Venues that joined one at a time**, before businesses existed, can be put
   together by the platform owner under *Venues & staff → Businesses*,
   choosing which of their staff become managers.
+
+### One login for several branches
+
+Somebody who works at more than one branch of the same business has one login,
+with a role at each: front desk at one, a manager at another
+([ADR 0092](decisions/0092-one-login-for-several-branches.md)). The branches an
+account holds, each with its role, are rows of `admin_branches` (migration
+0383); an account of one branch has one row, a business manager none (they
+manage every branch), and `admins.venue_id` and `admins.role` stay as the home
+branch and its role there, kept in step with its row. A branch of another
+business is refused, by `src/lib/staff-accounts.ts` and by the database.
+
+- **The role at the venue, never the account's.** `roleAt` in
+  `src/lib/admin-auth.ts` is the one answer to what somebody may do at a venue;
+  SQL that asks who works where (alerts, counts, who may hold an API key) reads
+  the view `staff_venue_roles` over the same rows.
+- **One branch at a time.** An account holding several is asked on the
+  dashboard which branch it is working at, each shown with the role there, and
+  the choice is kept for the session (`POST /api/admin/auth/branch`); *Switch
+  branch* in the header asks again. Every request of the session is then read
+  as an account of that branch alone with the role held there, so
+  `MANAGER_ONLY` and `denyVenue` apply as for anybody else: front desk at A and
+  a manager at B is refused a manager's actions at A and allowed them at B.
+  Until a branch is chosen, every admin route but signing in, out and choosing
+  answers `409 BRANCH_REQUIRED`. Read as a whole (an AI assistant's consent
+  page, pages outside the admin routes) the account reaches its branches with
+  the lowest of its roles.
+- **Managed by a business manager or the platform owner** under *Branches &
+  staff*: another branch given with a role, the role changed at one, a branch
+  taken off (never the last; remove the account instead). A branch manager
+  manages none of it, even at their own branch, and sees it listed.
+- **Taken off at once.** The account's branches are read on every request:
+  a branch taken off is out of reach at the next one, its sessions there choose
+  again, and the person's own API keys and webhook addresses at that branch stop,
+  each logged ([ADR 0064](decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md)).
+- **What follows the role there:** a person's keys and webhook addresses work at
+  a branch where they are a manager only; an assistant connected to a branch acts
+  with the role there; the activity log records the role each entry was done
+  with (`staff_actions.acting_role`); two-factor rules hold the account to its
+  highest role ([two-factor authentication](authentication.md#two-factor-authentication-2fa)).
+
+`tests/staff-branches.test.ts` sweeps every admin route for such an account
+([security](security.md#one-login-for-several-branches)); what is left is in
+[known limitations](../roadmap/known-limitations.md#one-login-for-several-branches).
 
 **One invoice a month per business**, with a line for each branch and its
 fee. Its managers pay it, online or otherwise. A venue that is not in a
@@ -302,6 +351,8 @@ boundary and owner-only routes are checked with real sessions (own venue
 `200`, another venue `403`, a venue's staff on a platform-wide route `403`),
 `tests/roles.test.ts` checks every `MANAGER_ONLY` line against a real route,
 and `tests/branches.test.ts` covers business managers across branches.
+`tests/staff-branches.test.ts` sweeps every route for a login working at
+several branches ([one login for several branches](#one-login-for-several-branches)).
 
 `tests/tenant-sweep.test.ts` checks the comparison itself, on every route. A
 second venue is filled with a booking, class, promo, pass, membership, extra,

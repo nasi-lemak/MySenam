@@ -11,7 +11,7 @@ import { chosenStaffLocale, staffReaderLocale } from "./staff-locales";
 import { logAction } from "./activity";
 import { credentialsToReview, endOwnedCredentials, type CredentialsToReview } from "./credential-owners";
 import { MIN_PASSWORD } from "./password-reset";
-import { deleteAdmin, getAdminById, isManager, isOwner, listAdminsFor, setStaffRole, type Admin } from "./admin-auth";
+import { deleteAdmin, getAdminById, isManager, isOwner, listAdminsFor, setStaffRole, type Admin, type HeldBranch } from "./admin-auth";
 import type { StaffRole } from "./roles";
 
 /**
@@ -26,6 +26,11 @@ import type { StaffRole } from "./roles";
  *   only: adds them, corrects their name and address, makes one a manager,
  *   and removes them. Not managers, not anybody at another branch.
  * - Front desk manages nobody (refused before any of this, `MANAGER_ONLY`).
+ * - An account working at several branches of one business, with a role at
+ *   each (ADR 0092), is the business manager's or the owner's to manage: they
+ *   give it another branch (`addBranch`), change its role at one, and take
+ *   one off (`removeBranch`). A branch manager manages none of it, even at
+ *   their own branch, since it reaches past their branch.
  *
  * New staff are invited: their address is sent a link that works once, for
  * INVITE_DAYS, and only a keyed hash of it is stored, as a password reset's
@@ -53,7 +58,7 @@ const refuse = (error: string, status = 403): Refusal => ({ ok: false, error, st
 const EN = translator("en");
 const coded = (code: ErrorCode, status: number): Refusal => ({ ok: false, error: errorText(EN, code), status, code });
 
-/** A manager at one venue, who looks after its front desk. */
+/** A manager at one venue (the branch the session works at), who looks after its front desk. */
 export function isBranchManager(admin: Pick<Admin, "venueId" | "businessId" | "role">): boolean {
   return admin.venueId !== null && admin.businessId === null && admin.role === "manager";
 }
@@ -63,12 +68,17 @@ export function managesStaff(admin: Admin): boolean {
   return isOwner(admin) || isManager(admin) || isBranchManager(admin);
 }
 
-/** Where an account (or an invitation) is, and its role there. */
+/** Where an account (or an invitation) is, and its role there; an account also with every branch it holds. */
 export interface StaffPlace {
   venueId: number | null;
   businessId: number | null;
   role: StaffRole;
+  heldBranches?: HeldBranch[] | null;
 }
+
+/** The branches a place covers: an account's every branch, an invitation's one. */
+const branchesOf = (target: StaffPlace): number[] =>
+  target.heldBranches?.map((b) => b.venueId) ?? (target.venueId !== null ? [target.venueId] : []);
 
 /** Whether `by` may add, change or remove an account (or an invitation) of this place and role. */
 export function mayManage(by: Admin, target: StaffPlace): boolean {
@@ -76,9 +86,14 @@ export function mayManage(by: Admin, target: StaffPlace): boolean {
   if (isManager(by)) {
     // Platform owners are the owner's own.
     if (target.venueId === null && target.businessId === null) return false;
-    return target.businessId === by.businessId || (target.venueId !== null && (by.venueIds ?? []).includes(target.venueId));
+    if (target.businessId !== null) return target.businessId === by.businessId;
+    // Branch staff: every branch they hold is one of this business's.
+    const held = branchesOf(target);
+    return held.length > 0 && held.every((v) => (by.venueIds ?? []).includes(v));
   }
-  if (isBranchManager(by)) return target.venueId === by.venueId && target.businessId === null && target.role === "desk";
+  // A branch manager looks after front desk who work at their branch alone.
+  if (isBranchManager(by))
+    return branchesOf(target).length === 1 && target.venueId === by.venueId && target.businessId === null && target.role === "desk";
   return false;
 }
 
@@ -118,6 +133,8 @@ export interface StaffInvitation {
   expiresAt: string;
   /** Past its expiry: sending it again gives a fresh link. */
   expired: boolean;
+  /** For a new address for an existing account: the account's branches. */
+  heldBranches?: HeldBranch[] | null;
 }
 
 interface InvitationRow {
@@ -159,7 +176,11 @@ const OPEN_INVITATIONS = `SELECT i.*, a.name AS invited_by_name, i.expires_at <=
 /** The invitations not yet accepted or withdrawn that `by` manages, oldest first. */
 export async function listInvitationsFor(by: Admin): Promise<StaffInvitation[]> {
   const rows = (await getDb().prepare(`${OPEN_INVITATIONS} ORDER BY i.id`).all()) as InvitationRow[];
-  return rows.map(toInvitation).filter((i) => seesPlace(by, i));
+  const invitations = rows.map(toInvitation).filter((i) => seesPlace(by, i));
+  // A new address for an existing account carries the account's branches, so who manages it is answered as for the account.
+  for (const i of invitations)
+    if (i.adminId !== null) i.heldBranches = (await getAdminById(i.adminId))?.heldBranches ?? null;
+  return invitations;
 }
 
 /** Whether `by` sees accounts at this place (a branch manager sees every invitation at their branch, and manages the desk's). */
@@ -272,6 +293,11 @@ async function openInvitation(by: Admin, id: number): Promise<{ ok: true; row: I
     .prepare("SELECT *, expires_at <= datetime('now') AS expired FROM staff_invitations WHERE id = ?")
     .get(id)) as InvitationRow | undefined;
   if (!row || !mayManage(by, toInvitation(row))) return refuse("That invitation is not one you manage.");
+  // A new address for an account is managed as the account is: one working at several branches is a business manager's (ADR 0092).
+  if (row.admin_id !== null) {
+    const account = await getAdminById(row.admin_id);
+    if (account && !mayManage(by, account)) return refuse("That invitation is not one you manage.");
+  }
   if (row.accepted_at || row.withdrawn_at) return refuse("That invitation has already been accepted or withdrawn.", 409);
   return { ok: true, row };
 }
@@ -404,26 +430,100 @@ async function managedAccount(by: Admin, id: number): Promise<{ ok: true; target
 }
 
 /**
- * Make a member of branch staff a manager or front desk. A branch manager
- * runs front desk only: making somebody a manager is a business manager's or
- * the owner's, so a branch manager cannot make a fellow manager in two steps.
+ * Make a member of branch staff a manager or front desk, at one of their branches: `venueId` names which, and must for an
+ * account working at several (ADR 0092). A branch manager runs front desk only: making somebody a manager is a business
+ * manager's or the owner's, so a branch manager cannot make a fellow manager in two steps.
  */
-export async function changeRole(by: Admin, id: number, role: StaffRole): Promise<Done> {
+export async function changeRole(by: Admin, id: number, role: StaffRole, venueId: number | null = null): Promise<Done> {
   if (id === by.id) return refuse("You cannot change your own role.", 409);
   const found = await managedAccount(by, id);
   if (!found.ok) return found;
   const { target } = found;
-  if (target.venueId === null) return refuse("Only branch staff have a role; business managers always manage.", 409);
-  if (target.role === role) return { ok: true };
+  if (target.venueId === null || target.heldBranches === null) return refuse("Only branch staff have a role; business managers always manage.", 409);
+  const held = target.heldBranches;
+  if (venueId === null && held.length > 1) return refuse("Say at which of their branches the role changes.", 400);
+  const at = held.find((b) => b.venueId === (venueId ?? target.venueId));
+  if (!at) return refuse("They do not work at that branch.", 404);
+  if (at.role === role) return { ok: true };
   if (role === "manager" && isBranchManager(by))
     return refuse("At your own branch you add, change and remove front-desk staff; a business manager makes somebody a manager.", 403);
   await withTransaction(async () => {
-    await setStaffRole(id, role);
-    // A manager made front desk no longer holds what only a manager may: the API keys and webhook addresses that were theirs stop with the
-    // role (they would stop at their next use anyway, the authority being read each time; this writes down which, ADR 0064).
+    await setStaffRole(id, role, at.venueId);
+    // A manager made front desk no longer holds what only a manager may at that branch: the API keys and webhook addresses that were
+    // theirs there stop with the role (they would stop at their next use anyway, the authority being read each time; this writes down
+    // which, ADR 0064). Theirs at a branch where they are still a manager keep working.
     if (role === "desk") await endOwnedCredentials(by, id, target.name, { all: false, reason: "owner_demoted", why: "who is no longer a manager here" });
   });
-  await logAction(by, { venueId: target.venueId, businessId: target.businessId, action: "staff.role", detail: `${target.name}: ${target.role} → ${role}` });
+  await logAction(by, {
+    venueId: at.venueId,
+    businessId: target.businessId,
+    action: "staff.role",
+    detail: `${target.name}: ${at.role} → ${role}${held.length > 1 ? ` at ${await placeName({ venueId: at.venueId, businessId: null })}` : ""}`,
+  });
+  return { ok: true };
+}
+
+/**
+ * Give a member of branch staff another branch of the same business, with a role there (ADR 0092): the owner's or a
+ * manager of that business's, never a branch manager's. One login then works at both; the dashboard asks which.
+ */
+export async function addBranch(by: Admin, id: number, venueId: number, role: StaffRole): Promise<Done> {
+  if (!isOwner(by) && !isManager(by)) return refuse("A business manager gives somebody another branch.", 403);
+  const found = await managedAccount(by, id);
+  if (!found.ok) return found;
+  const { target } = found;
+  if (target.venueId === null || target.heldBranches === null) return refuse("Only branch staff work at branches; business managers already manage every one.", 409);
+  if (target.heldBranches.some((b) => b.venueId === venueId)) return refuse("They already work at that branch.", 409);
+  if (!isOwner(by) && !(by.venueIds ?? []).includes(venueId)) return outOfReach(by, true);
+  const db = getDb();
+  const same = (await db
+    .prepare("SELECT 1 AS x FROM venues v JOIN venues h ON h.id = ? WHERE v.id = ? AND v.business_id IS NOT NULL AND v.business_id = h.business_id")
+    .get(target.venueId, venueId)) as { x: number } | undefined;
+  if (!same) return refuse("A member of staff works at branches of one business only.", 409);
+  await db
+    .prepare("INSERT INTO admin_branches (admin_id, venue_id, role, added_by) VALUES (?, ?, ?, ?)")
+    .run(id, venueId, role === "desk" ? "desk" : "manager", by.id);
+  await logAction(by, {
+    venueId,
+    action: "staff.branch_added",
+    detail: `${target.name} (${target.email}), ${role === "desk" ? "front desk" : "manager"}`,
+  });
+  return { ok: true };
+}
+
+/**
+ * Take a branch off a member of staff's account. It takes effect at their next request: what a session may reach is read
+ * from the account's branches each time (lib/admin-auth.ts `getAdminByToken`). Their API keys and webhook addresses at
+ * that branch stop, each logged (ADR 0064), and their assistants connected there stop at the next use. An account keeps
+ * at least one branch: to take the last one away, remove the account.
+ */
+export async function removeBranch(by: Admin, id: number, venueId: number): Promise<Done> {
+  if (!isOwner(by) && !isManager(by)) return refuse("A business manager takes a branch off somebody's account.", 403);
+  const found = await managedAccount(by, id);
+  if (!found.ok) return found;
+  const { target } = found;
+  const held = target.heldBranches ?? [];
+  const leaving = held.find((b) => b.venueId === venueId);
+  if (!leaving) return refuse("They do not work at that branch.", 404);
+  if (held.length < 2) return refuse("An account keeps at least one branch: remove the account instead.", 409);
+  await withTransaction(async () => {
+    const db = getDb();
+    if (venueId === target.venueId) {
+      // Their home branch: another of theirs becomes it, with its role, and the old home's row goes with the move (migration 0383).
+      const next = held.find((b) => b.venueId !== venueId)!;
+      await db.prepare("UPDATE admins SET venue_id = ?, role = ? WHERE id = ?").run(next.venueId, next.role, id);
+    } else {
+      await db.prepare("DELETE FROM admin_branches WHERE admin_id = ? AND venue_id = ?").run(id, venueId);
+    }
+    // A session working there is no longer: it chooses again (or works at the one branch left).
+    await db.prepare("UPDATE admin_sessions SET branch_venue_id = NULL WHERE admin_id = ? AND branch_venue_id = ?").run(id, venueId);
+    await endOwnedCredentials(by, id, target.name, { all: false, reason: "owner_demoted", why: "who no longer works at this branch" });
+  });
+  await logAction(by, {
+    venueId,
+    action: "staff.branch_removed",
+    detail: `${target.name} (${target.email}), ${leaving.role === "desk" ? "front desk" : "manager"}`,
+  });
   return { ok: true };
 }
 

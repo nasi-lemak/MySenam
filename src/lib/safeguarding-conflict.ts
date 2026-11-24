@@ -43,10 +43,11 @@ export async function isStaffOfVenue(userId: number, venueId: number): Promise<b
     await getDb()
       .prepare(
         `SELECT 1 FROM admins a JOIN users u ON u.email = a.email
-          WHERE u.id = ? AND ((a.venue_id IS NULL AND a.business_id IS NULL) OR a.venue_id = ? OR a.business_id = (SELECT business_id FROM venues WHERE id = ?))
+          WHERE u.id = ? AND ((a.venue_id IS NULL AND a.business_id IS NULL)
+                OR EXISTS (SELECT 1 FROM staff_venue_roles r WHERE r.admin_id = a.id AND r.venue_id = ?))
           LIMIT 1`
       )
-      .get(userId, venueId, venueId)
+      .get(userId, venueId)
   );
 }
 

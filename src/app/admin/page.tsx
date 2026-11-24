@@ -39,6 +39,7 @@ import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
 import { StaffMayProvider } from "@/components/admin/StaffMay";
+import { BranchChooser, type HeldBranchChoice } from "@/components/admin/BranchChooser";
 import type { StaffActionName } from "@/lib/roles";
 
 // The guide's own list of screens (lib/guide/shell.ts DASHBOARD_TABS) is held to this one by tests/guide-shell.test.ts.
@@ -65,6 +66,10 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   // What this account may do from here, as lib/roles.ts answers it (components/admin/StaffMay.tsx).
   const [may, setMay] = useState<Partial<Record<StaffActionName, boolean>> | null>(null);
+  // A login that works at several branches: each with the role there, whether this session has still to choose, and the chooser opened to switch (ADR 0092).
+  const [branches, setBranches] = useState<HeldBranchChoice[]>([]);
+  const [branchRequired, setBranchRequired] = useState(false);
+  const [switching, setSwitching] = useState(false);
   // The tab is in the address (?tab=schedule), so a reload, Back or a link keeps the place (components/admin/place.tsx).
   const [addressedTab, setTab] = useTabInAddress<Tab>(TABS, "bookings");
   // Signed in: the dashboard in the account's own language, where it has one.
@@ -78,6 +83,9 @@ export default function AdminPage() {
     setVenues(data.venues);
     setTwoFactor(data.twoFactor ?? null);
     setMay(data.may ?? null);
+    setBranches(data.branches ?? []);
+    setBranchRequired(!!data.branchRequired);
+    setSwitching(false);
     return data.admin as Admin | null;
   }, []);
 
@@ -131,6 +139,8 @@ export default function AdminPage() {
     await fetch("/api/admin/auth/logout", { method: "POST" });
     setAdmin(null);
     setVenues([]);
+    setBranches([]);
+    setBranchRequired(false);
   }
 
   if (!loaded) {
@@ -226,6 +236,19 @@ export default function AdminPage() {
       </div>
     );
 
+  // Which branch, for a login that works at several: asked before anything else, and again to switch.
+  if (branchRequired || switching)
+    return (
+      <div className="space-y-4">
+        <BranchChooser branches={branches} current={branchRequired ? null : admin.venueId} onChosen={refreshVenues} />
+        <div className="mx-auto max-w-lg">
+          <button onClick={signOut} className="text-sm text-slate-500 underline">
+            {t("sh.signOut")}
+          </button>
+        </div>
+      </div>
+    );
+
   const isOwner = admin.venueId === null && admin.businessId === null;
   const isManager = admin.businessId !== null;
   // Front desk runs the day; the money totals and the staff log are a manager's.
@@ -267,6 +290,15 @@ export default function AdminPage() {
               <span className="font-medium text-brand-700">
                 {venues[0]?.name ?? t("sh.yourVenue")}
                 {desk && <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{t("sh.frontDesk")}</span>}
+                {/* Working at one of several branches: the role held here, and the way to another. */}
+                {!desk && branches.length > 1 && (
+                  <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{t("sh.manager")}</span>
+                )}
+                {branches.length > 1 && (
+                  <button onClick={() => setSwitching(true)} className="ml-2 text-xs font-normal text-brand-700 underline">
+                    {t("sh.switchBranch")}
+                  </button>
+                )}
               </span>
             )}
           </p>

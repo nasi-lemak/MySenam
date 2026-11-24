@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { logAction } from "../activity";
-import { canAccessVenue, getAdminById, isOwner, type Admin } from "../admin-auth";
+import { atBranch, getAdminById, isOwner, roleAt, type Admin } from "../admin-auth";
 import { getDb, withTransaction } from "../db";
 import { baseUrl } from "../outbox";
 import type { StaffRole } from "../roles";
@@ -244,11 +244,6 @@ export async function readAuthorizationRequest(get: (name: string) => string | n
   return { ok: true, request: { client, redirectUri, state, scopes, challenge, resource: mcpResource() } };
 }
 
-/** The role this member of staff has at a venue now, or null where they may not manage it (lib/admin-auth.ts). */
-export function roleAt(admin: Admin, venueId: number): StaffRole | null {
-  return canAccessVenue(admin, venueId) ? admin.role : null;
-}
-
 const RANK: Record<StaffRole, number> = { desk: 0, manager: 1 };
 
 /** The venues a member of staff may choose to connect an assistant to, with their role at each. */
@@ -260,7 +255,11 @@ export async function venuesToChoose(admin: Admin): Promise<{ id: number; name: 
       : ((await getDb()
           .prepare(`SELECT id, name FROM venues WHERE id IN (${(admin.venueIds ?? []).map(() => "?").join(",")}) ORDER BY name, id`)
           .all(...(admin.venueIds ?? []))) as { id: number; name: string }[]);
-  return rows.map((v) => ({ ...v, role: admin.role }));
+  // Each with the role held there: an account working at several branches may be front desk at one and a manager at another (ADR 0092).
+  return rows.flatMap((v) => {
+    const role = roleAt(admin, v.id);
+    return role === null ? [] : [{ ...v, role }];
+  });
 }
 
 export type Decision = { ok: true; redirect: string } | { ok: false; status: number; error: string };
@@ -505,14 +504,11 @@ export async function personFromToken(token: string, resource: string): Promise<
   if (!row.last_used_at || Date.parse(`${row.last_used_at.replace(" ", "T")}Z`) < Date.now() - 60_000)
     await db.prepare("UPDATE oauth_grants SET last_used_at = datetime('now') WHERE id = ?").run(row.id);
   const { admin, role } = now;
-  const acting: Admin = {
-    ...admin,
-    name: throughAssistant(admin.name, row.client_name),
-    // The one venue allowed. The platform owner acts as a manager of that venue, not as the owner of every one.
-    venueId: isOwner(admin) ? row.venue_id : admin.venueId,
-    venueIds: [row.venue_id],
-    role,
-  };
+  // The one venue allowed, with the role held there (lib/admin-auth.ts `atBranch`). The platform owner acts as a manager of
+  // that venue, not as the owner of every one. personNow has just found the role there, so the narrowing holds.
+  const narrowed = atBranch(admin, row.venue_id);
+  if (!narrowed) return { ok: false, description: "The connection no longer holds: the member of staff no longer works at the venue." };
+  const acting: Admin = { ...narrowed, name: throughAssistant(admin.name, row.client_name), role };
   return {
     ok: true,
     person: { grantId: row.id, clientName: row.client_name, adminId: admin.id, venueId: row.venue_id, role, scopes: row.scopes.split(" ").filter(isScope), acting },
@@ -545,7 +541,7 @@ export async function grantsFor(admin: Admin): Promise<AssistantGrant[]> {
     )
     .all()) as { id: number; client_name: string; venue_id: number; venue_name: string; admin_id: number; person_name: string; role: StaffRole; scopes: string; created_at: string; last_used_at: string | null }[];
   return rows
-    .filter((r) => r.admin_id === admin.id || (admin.role === "manager" && canAccessVenue(admin, r.venue_id)))
+    .filter((r) => r.admin_id === admin.id || roleAt(admin, r.venue_id) === "manager")
     .map((r) => ({
       id: r.id,
       clientName: r.client_name,

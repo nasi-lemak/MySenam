@@ -47,6 +47,10 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [options, setOptions] = useState<{ invitations: boolean; typedPassword: boolean }>({ invitations: true, typedPassword: false });
   const [editing, setEditing] = useState<{ id: number; name: string; email: string } | null>(null);
+  // Giving an account another branch, with its role there (ADR 0092): the owner's and a business manager's.
+  const mayBranch = isOwner || isManager;
+  const [adding, setAdding] = useState<{ id: number; venueId: string; role: "manager" | "desk" } | null>(null);
+  const nameOfVenue = (id: number) => venues.find((v) => v.id === id)?.name ?? t("vn.venueN", { id });
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/admins", { cache: "no-store" });
@@ -129,6 +133,91 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                     </>
                   )}
                   <td className="px-3 py-2">
+                    {a.heldBranches && (a.heldBranches.length > 1 || (mayBranch && a.manageable)) ? (
+                      /* Branch staff of a business: each branch they work at with the role there; the owner and a business manager give
+                         another, change a role and take one off (lib/staff-accounts.ts). */
+                      <span className="flex flex-col gap-1">
+                        {a.heldBranches.map((b) => (
+                          <span key={b.venueId} className="inline-flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">{nameOfVenue(b.venueId)}</span>
+                            {a.manageable && mayBranch ? (
+                              <select
+                                aria-label={t("vn.roleAtOf", { name: a.name, branch: nameOfVenue(b.venueId) })}
+                                value={b.role}
+                                onChange={(e) => void send(`/api/admin/admins/${a.id}`, "PATCH", { role: e.target.value, venueId: b.venueId }, t("vn.roleChanged"))}
+                                className="rounded-md border border-slate-300 px-1.5 py-0.5 text-xs"
+                              >
+                                <option value="manager">{t("vn.manager")}</option>
+                                <option value="desk">{t("vn.desk")}</option>
+                              </select>
+                            ) : (
+                              <span className="text-xs text-slate-500">{b.role === "desk" ? t("vn.desk") : t("vn.manager")}</span>
+                            )}
+                            {a.manageable && mayBranch && (a.heldBranches?.length ?? 0) > 1 && (
+                              <button
+                                aria-label={t("vn.removeBranch", { name: a.name, branch: nameOfVenue(b.venueId) })}
+                                title={t("vn.removeBranch", { name: a.name, branch: nameOfVenue(b.venueId) })}
+                                onClick={() => {
+                                  if (!window.confirm(t("vn.removeBranchConfirm", { name: a.name, branch: nameOfVenue(b.venueId) }))) return;
+                                  void send(`/api/admin/admins/${a.id}/branches`, "DELETE", { venueId: b.venueId }, t("vn.branchRemoved"));
+                                }}
+                                className="rounded-md px-1 text-xs text-red-600 hover:bg-red-50"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                        {a.manageable && mayBranch && venues.some((v) => !a.heldBranches?.some((b) => b.venueId === v.id)) &&
+                          (adding?.id === a.id ? (
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              <select
+                                aria-label={t("vn.addBranchFor", { name: a.name })}
+                                value={adding.venueId}
+                                onChange={(e) => setAdding({ ...adding, venueId: e.target.value })}
+                                className="rounded-md border border-slate-300 px-1.5 py-0.5 text-xs"
+                              >
+                                <option value="">—</option>
+                                {venues
+                                  .filter((v) => !a.heldBranches?.some((b) => b.venueId === v.id))
+                                  .map((v) => (
+                                    <option key={v.id} value={v.id}>
+                                      {v.name}
+                                    </option>
+                                  ))}
+                              </select>
+                              <select
+                                aria-label={t("vn.addBranchRole")}
+                                value={adding.role}
+                                onChange={(e) => setAdding({ ...adding, role: e.target.value === "manager" ? "manager" : "desk" })}
+                                className="rounded-md border border-slate-300 px-1.5 py-0.5 text-xs"
+                              >
+                                <option value="desk">{t("vn.desk")}</option>
+                                <option value="manager">{t("vn.manager")}</option>
+                              </select>
+                              <button
+                                disabled={adding.venueId === ""}
+                                onClick={() =>
+                                  void send(`/api/admin/admins/${a.id}/branches`, "POST", { venueId: Number(adding.venueId), role: adding.role }, t("vn.branchAdded"), () => setAdding(null))
+                                }
+                                className="rounded-md bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                              >
+                                {t("c.save")}
+                              </button>
+                              <button onClick={() => setAdding(null)} className="rounded-md border border-slate-300 px-2 py-0.5 text-xs text-slate-600">
+                                {t("c.cancel")}
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => setAdding({ id: a.id, venueId: "", role: "desk" })}
+                              className="self-start text-xs font-medium text-brand-700 underline"
+                            >
+                              {t("vn.addBranch")}
+                            </button>
+                          ))}
+                      </span>
+                    ) : (
                     <span className="inline-flex flex-wrap items-center gap-1.5">
                       {placeOf(a)}
                       {/* What they may do there: run the day, or set the venue up too. A branch manager changes no role. */}
@@ -147,6 +236,7 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                           <span className="text-xs text-slate-500">{a.role === "desk" ? t("vn.desk") : t("vn.manager")}</span>
                         ))}
                     </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     {a.manageable &&

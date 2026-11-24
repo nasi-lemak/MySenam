@@ -13,23 +13,40 @@ const SESSION_DAYS = 7;
 /**
  * Somebody who signs in to the dashboard, and what they may manage:
  *
- *   - branch staff: one venue (venueId);
+ *   - branch staff: one branch, or several branches of one business, with a role at each (`heldBranches`, ADR 0092);
  *   - a business manager: every branch of one business (businessId);
  *   - the platform owner: everything (neither).
+ *
+ * What a request may do is read from this record as it is narrowed for the request: a session of an account that holds
+ * several branches works at the one it chose (`atBranch`), so `venueIds` is that branch alone and `role` the role held
+ * there. Every check of reach (`canAccessVenue`, `denyVenue`) and role (`requireAdmin`'s `MANAGER_ONLY`, `roleAt`) reads
+ * those two, never a role of the account as a whole.
  */
 export interface Admin {
   id: number;
   name: string;
   email: string;
-  /** The one branch a member of branch staff works at. */
+  /**
+   * Branch staff: the branch this request works at (the one the session chose), or, for the account itself, its home
+   * branch (`admins.venue_id`). Null for business managers and platform owners.
+   */
   venueId: number | null;
   /** The business a manager runs, every branch of it. */
   businessId: number | null;
   businessName: string | null;
   /** The venues this admin may manage; null for the platform owner, who may manage all. */
   venueIds: number[] | null;
-  /** Branch staff: a manager, or front desk (lib/roles.ts). Everybody else manages. */
+  /**
+   * Branch staff: their role at `venueId`, a manager or front desk (lib/roles.ts). For an account holding several
+   * branches read as a whole (no branch chosen), the lowest of its roles, so it is never more than it holds anywhere.
+   * Everybody else manages.
+   */
   role: StaffRole;
+  /**
+   * A branch account's branches, each with its role there (`admin_branches`): what it holds, for choosing one and for
+   * two-factor (its highest role). Never what it reaches, which is `venueIds`. Null for business managers and owners.
+   */
+  heldBranches: HeldBranch[] | null;
   /**
    * The language they chose for the dashboard and for what MySenam sends them
    * (a password reset, a two-factor notice); null for none chosen, when
@@ -37,6 +54,12 @@ export interface Admin {
    * `staffReaderLocale`).
    */
   locale: StaffLocale | null;
+}
+
+/** A branch an account works at and its role there. */
+export interface HeldBranch {
+  venueId: number;
+  role: StaffRole;
 }
 
 interface AdminRow {
@@ -55,28 +78,52 @@ interface AdminRow {
 const ADMIN_COLUMNS = `a.id, a.name, a.email, a.venue_id, a.business_id, b.name AS business_name, a.role, a.locale`;
 const ADMIN_FROM = `admins a LEFT JOIN businesses b ON b.id = a.business_id`;
 
-/** Rows to admins, with the venues each may manage, in one more query at most. */
+/** Rows to admins, with the venues each may manage and the branches each holds, in two more queries at most. */
 async function toAdmins(rows: AdminRow[]): Promise<Admin[]> {
+  const db = getDb();
   const businesses = [...new Set(rows.map((r) => r.business_id).filter((id): id is number => id !== null))];
   const branches = new Map<number, number[]>();
   if (businesses.length > 0) {
-    const venues = (await getDb()
+    const venues = (await db
       .prepare(`SELECT id, business_id FROM venues WHERE business_id IN (${businesses.map(() => "?").join(",")}) ORDER BY id`)
       .all(...businesses)) as { id: number; business_id: number }[];
     for (const v of venues) branches.set(v.business_id, [...(branches.get(v.business_id) ?? []), v.id]);
   }
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    email: r.email,
-    venueId: r.venue_id,
-    businessId: r.business_id,
-    businessName: r.business_name,
-    venueIds:
-      r.business_id !== null ? (branches.get(r.business_id) ?? []) : r.venue_id !== null ? [r.venue_id] : null,
-    role: r.venue_id !== null && r.role === "desk" ? "desk" : "manager",
-    locale: chosenStaffLocale(r.locale),
-  }));
+  // A branch account's branches: its home first. Only its home, or a branch of the same business as its home, counts,
+  // whatever the table holds (migration 0383 refuses anything else as well).
+  const staff = rows.filter((r) => r.venue_id !== null && r.business_id === null).map((r) => r.id);
+  const held = new Map<number, HeldBranch[]>();
+  if (staff.length > 0) {
+    const found = (await db
+      .prepare(
+        `SELECT ab.admin_id, ab.venue_id, ab.role FROM admin_branches ab
+           JOIN admins a ON a.id = ab.admin_id
+           JOIN venues v ON v.id = ab.venue_id
+           JOIN venues h ON h.id = a.venue_id
+          WHERE ab.admin_id IN (${staff.map(() => "?").join(",")}) AND a.business_id IS NULL
+            AND (ab.venue_id = a.venue_id OR (v.business_id IS NOT NULL AND v.business_id = h.business_id))
+          ORDER BY ab.admin_id, ab.venue_id <> a.venue_id, ab.venue_id`
+      )
+      .all(...staff)) as { admin_id: number; venue_id: number; role: string }[];
+    for (const b of found)
+      held.set(b.admin_id, [...(held.get(b.admin_id) ?? []), { venueId: b.venue_id, role: b.role === "desk" ? "desk" : "manager" }]);
+  }
+  return rows.map((r) => {
+    const own = r.venue_id !== null && r.business_id === null ? (held.get(r.id) ?? []) : null;
+    return {
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      venueId: r.venue_id,
+      businessId: r.business_id,
+      businessName: r.business_name,
+      venueIds: r.business_id !== null ? (branches.get(r.business_id) ?? []) : own !== null ? own.map((b) => b.venueId) : null,
+      // A branch account holding nothing (it cannot: the home branch's row is kept with it) reaches nothing, as front desk.
+      role: own === null ? "manager" : own.length > 0 && own.every((b) => b.role === "manager") ? "manager" : "desk",
+      heldBranches: own,
+      locale: chosenStaffLocale(r.locale),
+    };
+  });
 }
 
 async function toAdmin(r: AdminRow): Promise<Admin> {
@@ -190,15 +237,63 @@ export async function destroyAdminSession(token: string): Promise<void> {
   await getDb().prepare("DELETE FROM admin_sessions WHERE token = ?").run(sessionKey(token));
 }
 
+/**
+ * The member of staff a session is, as they are now: an account holding several branches works at the branch the
+ * session chose (`chooseBranch`), read against its branches as they are at this request, so a branch taken away from
+ * the account is out of reach at the next request. Not chosen yet (or the chosen branch is no longer theirs), it is the
+ * account read as a whole, which `requireAdmin` turns away from everything but signing in and choosing.
+ */
 export async function getAdminByToken(token: string): Promise<Admin | null> {
   const row = await getDb()
     .prepare(`
-      SELECT ${ADMIN_COLUMNS} FROM admin_sessions s
+      SELECT ${ADMIN_COLUMNS}, s.branch_venue_id FROM admin_sessions s
       JOIN ${ADMIN_FROM} ON a.id = s.admin_id
       WHERE s.token = ? AND s.expires_at >= datetime('now')
     `)
-    .get(sessionKey(token)) as AdminRow | undefined;
-  return row ? await toAdmin(row) : null;
+    .get(sessionKey(token)) as (AdminRow & { branch_venue_id: number | null }) | undefined;
+  if (!row) return null;
+  const admin = await toAdmin(row);
+  if (row.branch_venue_id === null || (admin.heldBranches?.length ?? 0) < 2) return admin;
+  return atBranch(admin, row.branch_venue_id) ?? admin;
+}
+
+/**
+ * The role this member of staff holds at a venue, or null where they do not reach it. The one answer to "what may they
+ * do there": a branch account's role at that branch (ADR 0092), a manager for a business manager at their business's
+ * branches and for the platform owner anywhere; a record narrowed to one branch (`atBranch`) reaches that branch only.
+ */
+export function roleAt(admin: Admin, venueId: number): StaffRole | null {
+  if (!canAccessVenue(admin, venueId)) return null;
+  if (admin.heldBranches === null) return admin.role;
+  return admin.heldBranches.find((b) => b.venueId === venueId)?.role ?? null;
+}
+
+/**
+ * This member of staff working at one venue only, with the role they hold there: what a session that chose a branch
+ * acts as, and an AI assistant connected to one venue (lib/mcp/oauth.ts). Null where they do not reach it. The platform
+ * owner narrowed so acts as a manager of that venue, not as the owner of every one.
+ */
+export function atBranch(admin: Admin, venueId: number): Admin | null {
+  const role = roleAt(admin, venueId);
+  if (role === null) return null;
+  return { ...admin, venueId: admin.businessId === null ? venueId : admin.venueId, venueIds: [venueId], role };
+}
+
+/** An account holding several branches whose session has not chosen one: it may only sign in, out, and choose. */
+export function needsBranchChoice(admin: Admin): boolean {
+  return (admin.heldBranches?.length ?? 0) > 1 && (admin.venueIds?.length ?? 0) > 1;
+}
+
+/**
+ * Choose the branch a session works at, from the account's branches as they are now; null where it is not one of them.
+ * Kept for the session (`admin_sessions.branch_venue_id`) and read again on every request.
+ */
+export async function chooseBranch(token: string, venueId: number): Promise<Admin | null> {
+  const signedIn = await getAdminByToken(token);
+  const account = signedIn ? await getAdminById(signedIn.id) : null;
+  if (!account?.heldBranches?.some((b) => b.venueId === venueId)) return null;
+  await getDb().prepare("UPDATE admin_sessions SET branch_venue_id = ? WHERE token = ?").run(venueId, sessionKey(token));
+  return await getAdminByToken(token);
 }
 
 /**
@@ -248,6 +343,7 @@ async function twoFactorPending(admin: Admin): Promise<boolean> {
 }
 
 const TWO_FACTOR_FIRST = { error: "Set up two-factor authentication for this account first.", code: "TWO_FACTOR_REQUIRED" } as const;
+const BRANCH_FIRST = { error: "Choose which branch you are working at first.", code: "BRANCH_REQUIRED" } as const;
 
 /**
  * The staff member a request acts as outside the admin routes: the counter
@@ -287,9 +383,12 @@ export async function requireAdmin(req: NextRequest): Promise<Admin | NextRespon
   if (!admin) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   // Where the install requires two-factor authentication, an account without it may
   // only set it up (the routes under /api/admin/auth) until it has.
-  if (!req.nextUrl.pathname.startsWith("/api/admin/auth/") && (await twoFactorPending(admin)))
-    return NextResponse.json(TWO_FACTOR_FIRST, { status: 403 });
-  // Front desk is turned away from what only a manager does, here, for every route.
+  const own = req.nextUrl.pathname.startsWith("/api/admin/auth/");
+  if (!own && (await twoFactorPending(admin))) return NextResponse.json(TWO_FACTOR_FIRST, { status: 403 });
+  // An account holding several branches works at the one its session chose, with the role it holds there (ADR 0092);
+  // until it has chosen, it may only choose (POST /api/admin/auth/branch).
+  if (!own && needsBranchChoice(admin)) return NextResponse.json(BRANCH_FIRST, { status: 409 });
+  // Front desk is turned away from what only a manager does, here, for every route: the role at the branch worked at.
   return deskRefusal(admin.role, req.method, req.nextUrl.pathname) ?? admin;
 }
 
@@ -355,9 +454,16 @@ export async function createAdmin(input: {
   });
 }
 
-/** Make a member of branch staff a manager or front desk. */
-export async function setStaffRole(adminId: number, role: StaffRole): Promise<void> {
-  await getDb().prepare("UPDATE admins SET role = ? WHERE id = ? AND venue_id IS NOT NULL").run(role, adminId);
+/**
+ * Make a member of branch staff a manager or front desk at one of their branches (their home branch where none is
+ * named): the home branch's role is `admins.role` (its row follows it, migration 0383), another branch's is its row.
+ */
+export async function setStaffRole(adminId: number, role: StaffRole, venueId: number | null = null): Promise<void> {
+  const db = getDb();
+  const home = (await db.prepare("SELECT venue_id FROM admins WHERE id = ? AND venue_id IS NOT NULL").get(adminId)) as { venue_id: number } | undefined;
+  if (!home) return;
+  if (venueId === null || venueId === home.venue_id) await db.prepare("UPDATE admins SET role = ? WHERE id = ?").run(role, adminId);
+  else await db.prepare("UPDATE admin_branches SET role = ? WHERE admin_id = ? AND venue_id = ?").run(role, adminId, venueId);
 }
 
 /**
@@ -387,10 +493,11 @@ export async function listAdmins(): Promise<Admin[]> {
 export async function listAdminsFor(admin: Admin): Promise<Admin[]> {
   if (isOwner(admin)) return await listAdmins();
   const venues = admin.venueIds ?? [];
+  // Branch staff who hold any of these venues, at whichever of their branches it is.
   return (await listAdmins()).filter(
     (a) =>
       (admin.businessId !== null && a.businessId === admin.businessId) ||
-      (a.venueId !== null && venues.includes(a.venueId))
+      (a.heldBranches ?? []).some((b) => venues.includes(b.venueId))
   );
 }
 

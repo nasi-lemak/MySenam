@@ -200,8 +200,8 @@ export async function ownerRefundSummary(now: number = Date.now()): Promise<Owne
               COALESCE(owed.new_n, 0) AS new_n, COALESCE(owed.new_sum, 0) AS new_sum,
               COALESCE(owed.settled_n, 0) AS settled_n, COALESCE(owed.settled_sum, 0) AS settled_sum,
               COALESCE(checks.n, 0) AS checks,
-              (SELECT COUNT(*)::int FROM admins a
-                WHERE (a.venue_id = v.id OR a.business_id = v.business_id) AND NOT (a.venue_id IS NOT NULL AND a.role = 'desk') AND btrim(a.email) <> '') AS managers
+              (SELECT COUNT(*)::int FROM staff_venue_roles r JOIN admins a ON a.id = r.admin_id
+                WHERE r.venue_id = v.id AND r.role = 'manager' AND btrim(a.email) <> '') AS managers
          FROM venues v LEFT JOIN owed ON owed.venue_id = v.id LEFT JOIN checks ON checks.venue_id = v.id
         WHERE owed.venue_id IS NOT NULL OR checks.venue_id IS NOT NULL
         ORDER BY v.name, v.id`

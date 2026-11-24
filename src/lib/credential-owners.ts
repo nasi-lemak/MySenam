@@ -24,15 +24,16 @@ export type Ownership = "venue" | "person";
 
 /**
  * SQL that is true while the admin in `ownerCol` may hold a credential at the venue in `venueCol`: the platform owner, a manager of the
- * venue's business, or a manager (not front desk) of that branch. False for an account that does not exist.
+ * venue's business, or a manager (not front desk) at that branch. An account working at several branches is read at the credential's
+ * venue (`staff_venue_roles`, migration 0383; ADR 0092): front desk at one branch and a manager at another holds credentials at the
+ * second only. False for an account that does not exist.
  */
 export const OWNER_AUTHORITY = (ownerCol: string, venueCol: string): string =>
   `EXISTS (
      SELECT 1 FROM admins oa JOIN venues ov ON ov.id = ${venueCol}
       WHERE oa.id = ${ownerCol}
         AND ((oa.venue_id IS NULL AND oa.business_id IS NULL)
-             OR (oa.business_id IS NOT NULL AND oa.business_id = ov.business_id)
-             OR (oa.venue_id = ov.id AND oa.role <> 'desk')))`;
+             OR EXISTS (SELECT 1 FROM staff_venue_roles osr WHERE osr.admin_id = oa.id AND osr.venue_id = ov.id AND osr.role = 'manager')))`;
 
 /** SQL that is true while a credential works as far as who owns it goes: the venue's, or a person's whose owner still has authority. */
 export const OWNER_CURRENT = (alias: string): string =>
@@ -53,7 +54,7 @@ export interface StoppedCredential {
 /**
  * Stop the credentials a person owns that they no longer have the authority for, and write each down in the staff log (no secret in it):
  * `all` for an account being removed (everything it owns, the account being about to go), otherwise only what its present role and place
- * no longer reach (a manager made front desk). A person's own access ends at the next use whether or not this ran; this is the record.
+ * no longer reach (a manager made front desk at a branch, or a branch taken off their account). A person's own access ends at the next use whether or not this ran; this is the record.
  */
 export async function endOwnedCredentials(
   by: Admin,

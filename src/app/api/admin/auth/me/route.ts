@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionAdmin } from "@/lib/admin-auth";
-import { isOwner } from "@/lib/admin-auth";
+import { getSessionAdmin, isOwner, needsBranchChoice, type Admin } from "@/lib/admin-auth";
+import { getDb } from "@/lib/db";
 import { listVenues, listVenuesByIds } from "@/lib/store";
 import { pruneIfDue } from "@/lib/privacy";
 import { hasTwoFactor, twoFactorRequired, twoFactorStatus } from "@/lib/two-factor";
@@ -25,6 +25,16 @@ async function houseKeep(): Promise<void> {
   }
 }
 
+/** The branches an account working at several holds, each with its name and the role there, for choosing (ADR 0092); empty otherwise. */
+async function branchesOf(admin: Admin): Promise<{ venueId: number; name: string; role: "manager" | "desk" }[]> {
+  const held = admin.heldBranches ?? [];
+  if (held.length < 2) return [];
+  const names = (await getDb()
+    .prepare(`SELECT id, name FROM venues WHERE id IN (${held.map(() => "?").join(",")})`)
+    .all(...held.map((b) => b.venueId))) as { id: number; name: string }[];
+  return held.map((b) => ({ venueId: b.venueId, name: names.find((n) => n.id === b.venueId)?.name ?? "", role: b.role }));
+}
+
 export async function GET(req: NextRequest) {
   const admin = await getSessionAdmin(req);
   if (!admin) return NextResponse.json({ admin: null, venues: [] });
@@ -33,6 +43,12 @@ export async function GET(req: NextRequest) {
   // venues, and no housekeeping on its behalf. It is signed in to enrol and nothing else (lib/admin-auth.ts `requireAdmin`, ADR 0064).
   if (twoFactorRequired(admin) && !(await hasTwoFactor(admin.id)))
     return NextResponse.json({ admin, venues: [], twoFactor: await twoFactorStatus(admin), canManage: false, may: staffMay("desk") });
+
+  // An account working at several branches is asked which first (lib/admin-auth.ts `requireAdmin`): its branches and
+  // its role at each, and nothing else until it has chosen. Chosen, `admin` is as it works at that branch.
+  const branches = await branchesOf(admin);
+  if (needsBranchChoice(admin))
+    return NextResponse.json({ admin, venues: [], branches, branchRequired: true, twoFactor: await twoFactorStatus(admin), canManage: false, may: staffMay("desk") });
 
   // Housekeeping, on the way past. There is no scheduler in this system, so
   // the retention policy applies itself the first time staff open the
@@ -50,6 +66,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     admin,
     venues,
+    branches,
     twoFactor: await twoFactorStatus(admin),
     canManage: admin.role !== "desk",
     may: staffMay(admin.role),
