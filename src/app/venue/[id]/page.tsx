@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { loyaltyEvery } from "@/lib/loyalty";
 import { sportRules } from "@/lib/sport-rules";
 import { variesByDay, weekLines } from "@/lib/week-hours";
-import { activeMembership, getVenue, listMembershipsFor, listVenueClosures, readNear } from "@/lib/store";
+import { activeMembership, getVenue, listClasses, listMembershipsFor, listVenueClosures, readNear } from "@/lib/store";
+import { ClassFacts } from "@/components/ClassFacts";
 import { formatMinute, isMinute, parseClock } from "@/lib/interval";
 import { distanceM } from "@/lib/geo";
 import { todayISO, addDays } from "@/lib/time";
@@ -129,6 +130,9 @@ export default async function VenuePage({
   const online = await takesPaymentOnline(venue.id);
   const plans = online ? await listPlans(venue.id) : [];
   const coaches = await listCoaches(venue.id, { activeOnly: true });
+  // Its next classes, each with what it says about itself (docs/features/programmes.md#what-a-class-says-about-itself).
+  const classDay = todayISO();
+  const upcomingClasses = (await listClasses({ venueId: venue.id, from: classDay, to: addDays(classDay, 14) })).slice(0, 6);
   // Who chooses the coach of a lesson here (lib/lesson-coaches.ts): the venue assigning, a lesson is booked by sport.
   const venueAssigns = coaches.length > 0 && (await coachChoice(venue.id)) === "venue";
   const lessonSports = [...new Set(coaches.flatMap((c) => c.sports))];
@@ -476,6 +480,28 @@ export default async function VenuePage({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {upcomingClasses.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3" data-testid="venue-classes">
+          <h2 className="font-semibold">{t("cdt.venue.title")}</h2>
+          <ul className="mt-2 divide-y divide-slate-100">
+            {upcomingClasses.map((c) => (
+              <li key={c.id} className="py-2 text-sm">
+                <Link href={`/classes?class=${c.id}`} className="font-medium text-brand-700 hover:underline">
+                  {c.name}
+                </Link>
+                <span className="text-slate-500">
+                  {" "}
+                  · {shortDate(c.date, t.locale, true)} {formatMinute(c.startMin, t.locale)}–{formatMinute(c.endMin, t.locale)} · {c.instructor}
+                </span>
+                <ClassFacts t={t} session={c} today={classDay} />
+              </li>
+            ))}
+          </ul>
+          <Link href="/classes" className="mt-1 inline-block text-xs font-medium text-brand-700 hover:underline">
+            {t("cdt.venue.all")}
+          </Link>
         </section>
       )}
       {gifts && (

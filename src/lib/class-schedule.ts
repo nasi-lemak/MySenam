@@ -1,5 +1,6 @@
 import { addDays, dayOfWeek } from "./time";
 import { MAX_CLASS_WEEKS } from "./types";
+import { detailsOf, type ClassDetails } from "./class-details-shared";
 
 /**
  * When a class series runs, and the term after it (docs/features/programmes.md#classes).
@@ -44,6 +45,8 @@ export interface TermSession {
   who: "anyone" | "women" | "men";
   termOffPercent?: number | null;
   status: "scheduled" | "cancelled";
+  /** What it says about itself (lib/class-details-shared.ts). */
+  details?: Partial<ClassDetails>;
 }
 
 /** What the form to schedule a class is filled with for the term after one: for the manager to read, change and confirm. */
@@ -62,6 +65,8 @@ export interface NextTerm {
   termOffPercent: number | null;
   weeks: number;
   weekdays: number[];
+  /** The last session's level, ages, description and equipment. */
+  details: ClassDetails;
 }
 
 /** The Monday of the week a date is in. */
@@ -70,7 +75,7 @@ function mondayOf(date: string): string {
 }
 
 /**
- * The term after a series: the same class, instructor, place, price, places and times (the last session's, where they
+ * The term after a series: the same class, instructor, place, price, places, times and details (the last session's, where they
  * were changed during the term), on the same weekdays and for as many weeks, starting the week after it ends (weeks
  * start on Monday), on the first of its weekdays that week. Null for a series with no sessions.
  */
@@ -98,6 +103,7 @@ export function nextTerm(sessions: readonly TermSession[]): NextTerm | null {
     termOffPercent: last.termOffPercent ?? null,
     weeks,
     weekdays,
+    details: detailsOf(last.details ?? {}),
   };
 }
 

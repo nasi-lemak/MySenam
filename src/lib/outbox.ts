@@ -88,6 +88,8 @@ export type MessageKind =
   | "waitlist_joined"
   /** By email only: a class somebody is enrolled in, or offered a place in, has a new name or instructor (lib/notify.ts `notifyClassChanged`). */
   | "class_changed"
+  /** By email only: a term's students, that its next term's places are theirs first until a date (lib/class-entry.ts `notifyNextTermPriority`). */
+  | "class_next_term"
   /** By email only: a place on a waiting list ended without the person doing it: an offer ran out, or the class was called off (lib/notify.ts, ADR 0060). */
   | "waitlist_ended"
   /**

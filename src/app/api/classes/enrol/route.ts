@@ -26,6 +26,9 @@ import { chatOfferedFor } from "@/lib/whatsapp-credit";
 import { attachAddons, priceChoice, readChosen, type BookingAddon } from "@/lib/addons";
 import { takesPaymentOnline } from "@/lib/payments";
 import { bookingLinkToken } from "@/lib/booking-access";
+import { overriddenAmong, readAgeAnswers } from "@/lib/class-entry";
+import { agesFigure } from "@/lib/class-details-shared";
+import type { Refusal } from "@/lib/types";
 
 /**
  * Paying online for an enrolment, as the court booking's confirmation offers
@@ -118,6 +121,25 @@ export async function POST(req: NextRequest) {
   }
   if (paidAtCounter !== undefined && paidAtCounter !== null && !byStaff) return refusal(policyRefusal("R9_PAY_NOW_STAFF"), 403);
   const payNow = byStaff && paidAtCounter !== undefined && paidAtCounter !== null ? (paidAtCounter as CounterMethod) : null;
+  // A class with an age range (lib/class-entry.ts): each person's declared date of birth, or the adult's word; staff at the counter
+  // may enrol outside the ages with a reason (logged below). A refusal for the ages tells staff they may (`ageOverridable`).
+  const ages = readAgeAnswers((body ?? {}) as Record<string, unknown>, byStaff ? desk!.id : null);
+  if ("ok" in ages) return refusal(ages, ages.code === "CLASS_AGE_STAFF_ONLY" ? 403 : 400);
+  const refusedHere = (r: Refusal) =>
+    byStaff && r.code?.startsWith("CLASS_AGE_")
+      ? NextResponse.json({ error: r.error, code: r.code, vars: r.vars, ageOverridable: true }, { status: 409 })
+      : refusal(r);
+  const logAgeOverrides = async (made: Booking[]) => {
+    if (!byStaff || !desk || !forClass || !ages.override) return;
+    for (const b of made.filter((m) => overridden.has(m.id)))
+      await logAction(desk, {
+        venueId: forClass.venueId,
+        action: "class.age_override",
+        bookingCode: b.code,
+        detail: `Enrolled outside ${forClass.name}'s ages (${agesFigure(forClass)}) on ${b.date} at the counter: ${ages.override.reason}`,
+      });
+  };
+  let overridden = new Set<number>();
   let policyOverride: PolicyOverrideRecord | undefined;
   // Who takes the places (lib/participant-bookings.ts): the customer, and
   // people this account acts for (online) or the venue knows with a guardian
@@ -242,10 +264,13 @@ export async function POST(req: NextRequest) {
       people,
       addedBy: byStaff ? { adminId: desk!.id } : { userId: user?.id ?? null },
       madeOn: byStaff ? "staff" : "customer",
+      ages,
       ...(policyOverride ? { policyOverride } : {}),
     });
-    if (!joined.ok) return refusal(joined);
+    if (!joined.ok) return refusedHere(joined);
     await recordEnrolled(joined.bookings.map((b) => b.code));
+    overridden = await overriddenAmong(joined.bookings.map((b) => b.id));
+    await logAgeOverrides(joined.bookings);
     await atCounter(joined.bookings);
     let walletError: string | null = null;
     if (payFromWallet === true && user)
@@ -284,10 +309,13 @@ export async function POST(req: NextRequest) {
     people,
     addedBy: byStaff ? { adminId: desk!.id } : { userId: user?.id ?? null },
     madeOn: byStaff ? "staff" : "customer",
+    ages,
     ...(policyOverride ? { policyOverride } : {}),
   });
-  if (!enrolled.ok) return refusal(enrolled);
+  if (!enrolled.ok) return refusedHere(enrolled);
   await recordEnrolled(enrolled.bookings.map((b) => b.code));
+  overridden = await overriddenAmong(enrolled.bookings.map((b) => b.id));
+  await logAgeOverrides(enrolled.bookings);
   // The first enrolment answers as one always did; every one is in `bookings`.
   const result = { ok: true as const, booking: enrolled.bookings[0] };
   const others = enrolled.bookings.slice(1);

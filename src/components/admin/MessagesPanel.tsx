@@ -23,6 +23,7 @@ const KIND_LABELS: Record<string, StaffPhrase> = {
   class_enrolled: "msg.kind.classEnrolled",
   waitlist_joined: "q8b.msg.kindJoined",
   class_changed: "r9d.msg.kindClassChanged",
+  class_next_term: "cdt.msg.kindNextTerm",
   waitlist_ended: "fx2.msg.kindWaitlistEnded",
 };
 

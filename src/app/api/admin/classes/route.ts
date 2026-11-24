@@ -16,6 +16,9 @@ import { termsToRepeat } from "@/lib/class-terms-to-repeat";
 import { WEEKDAYS } from "@/lib/week-hours";
 import { money, isAmount } from "@/lib/region";
 import { coachById } from "@/lib/coaching";
+import { notifyNextTermPriority, readClassDetails, readPriority } from "@/lib/class-entry";
+import { refusal } from "@/lib/api";
+import { tickOutbox } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +68,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { courtId, name, instructor, date, capacity, price, weeks, weekdays, who, termOffPercent, coachId } = (body ?? {}) as Record<string, unknown>;
+  const { courtId, name, instructor, date, capacity, price, weeks, weekdays, who, termOffPercent, coachId, details, repeatOf, priorityDays } = (body ?? {}) as Record<
+    string,
+    unknown
+  >;
   // Its time: start and end in minutes of the day or HH:MM (startHour and endHour, the older form).
   const start = readMinute((body ?? {}) as Record<string, unknown>, "start", "startHour");
   const end = readMinute((body ?? {}) as Record<string, unknown>, "end", "endHour");
@@ -112,6 +118,12 @@ export async function POST(req: NextRequest) {
   if (weekdaysWrong) return NextResponse.json({ error: weekdaysWrong }, { status: 400 });
   const days = Array.isArray(weekdays) ? (weekdays as number[]) : null;
 
+  // What the class says about itself (lib/class-entry.ts), and, repeating a term, its students first for a few days.
+  const read = details === undefined || details === null ? null : readClassDetails(details);
+  if (read && !read.ok) return refusal(read, 400);
+  const priority = await readPriority(court.venueId, repeatOf, priorityDays, todayISO((await venueHours(court.venueId)).zone));
+  if (priority && "ok" in priority) return refusal(priority, 400);
+
   // A venue's own staff can keep so many sessions in the diary; past that,
   // the platform owner adds them.
   const before = await upcomingClassSessions(court.venueId);
@@ -139,6 +151,8 @@ export async function POST(req: NextRequest) {
     who: who === "women" || who === "men" ? who : "anyone",
     termOffPercent: termOffPercent === undefined || termOffPercent === null || termOffPercent === "" ? null : Number(termOffPercent),
     ...(windowAsk.record ? { windowOverride: windowAsk.record } : {}),
+    ...(read ? { details: read.details } : {}),
+    ...(priority ? { priority } : {}),
   });
   if (!result.ok && isWindowCode(result.code)) return windowRefused(result, { staff: admin, venueId: court.venueId });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code, vars: result.vars }, { status: 409 });
@@ -151,8 +165,10 @@ export async function POST(req: NextRequest) {
         : days && days.length > 1
           ? `, on ${days.map((d) => WEEKDAYS[d].slice(0, 3)).join(", ")} for ${(weeks as number) ?? 1} weeks: ${result.classes.length} sessions (${result.seriesCode})`
           : `, weekly for ${result.classes.length} weeks (${result.seriesCode})`
-    }`,
+    }${priority ? `; the next term of ${priority.series}, its students first until ${priority.endsOn}` : ""}`,
   });
+  // Its last term's students, told once that the places are theirs first (lib/class-entry.ts).
+  if (priority && result.classes[0] && (await notifyNextTermPriority(result.classes[0].id)) > 0) await tickOutbox();
   const after = before + result.classes.length;
   if (!isOwner(admin) && crossed(before, after, ALERT_EVERY.upcomingClassSessions)) {
     const venue = await getVenue(court.venueId);

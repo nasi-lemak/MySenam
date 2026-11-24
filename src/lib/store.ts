@@ -43,6 +43,8 @@ import { emailRefusal, nameRefusal } from "./contact-fields";
 import { classDates, weekdaysRefusal } from "./class-schedule";
 import { classesFromColumns } from "./classes-included";
 import { Booking, busyness, type Busyness, Refusal, Court, type CourtActivity, type CourtHoursChange, type CourtRateChange, CourtAvailability, type SlotInfo, type StartOption, DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, COUNTER_METHODS, type CounterMethod, type PaidVia, MAX_HOURS_PER_BOOKING, MAX_COURT_HOURS, MAX_GROUP_COURTS, CHECK_IN_OPENS_MINUTES_BEFORE, ClassSession, ClassStatus, LiveOccupancy, MAX_CLASS_WEEKS, AccessResult, ACCESS_CODE_STALE_DAYS, Induction, doorFor, MAX_ACCESS_CODE, MIN_ACCESS_CODE, MAX_DEPOSIT, hireDeposit, itemsHired, MAX_HIRE_NOTE, HIRE_CONDITIONS, HireCondition, HireRecord, MAX_TOP_UP, MAX_MEMBERSHIP_MONTHS, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, Membership, type MembershipBenefits, type MembershipSuspensionSummary, MembershipStatus, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, PromoCode, PromoKind, PromoStatus, MAX_PASS_MONTHS, Pass, PassEntry, PassKind, PassStatus, WalletBalance, WalletEntry, WaitlistEntry, WaitlistStatus, WAITLIST_OFFER_MINUTES, WAITLIST_OFFER_LEAST_MINUTES, Sport, Venue, VenueClosure, type BookingStatus, type PaymentStatus } from "./types";
+import { detailsOf, type ClassDetails } from "./class-details-shared";
+import type { ClassAgeAnswers } from "./class-entry";
 import {
   addDays,
   formatHour,
@@ -7398,6 +7400,13 @@ interface ClassRow {
   term_off_percent?: number | null;
   makeup_days?: number | null;
   customer_moves?: boolean | null;
+  level?: ClassSession["level"];
+  age_min?: number | null;
+  age_max?: number | null;
+  description?: string | null;
+  equipment?: ClassSession["equipment"];
+  equipment_note?: string | null;
+  priority_ends_on?: string | null;
   /** The venue's coach teaching it, where its instructor is one (lib/class-coaches.ts); their name is then the instructor's. */
   coach_id?: number | null;
   instructor_name?: string | null;
@@ -7441,6 +7450,13 @@ function toClass(r: ClassRow): ClassSession {
     termOffPercent: r.term_off_percent ?? null,
     makeupDays: r.makeup_days ?? null,
     customerMoves: r.customer_moves === true,
+    level: r.level ?? null,
+    ageMin: r.age_min ?? null,
+    ageMax: r.age_max ?? null,
+    description: r.description ?? null,
+    equipment: r.equipment ?? null,
+    equipmentNote: r.equipment_note ?? null,
+    priorityEndsOn: r.priority_ends_on ?? null,
   };
 }
 
@@ -7567,6 +7583,13 @@ export async function createClassSessions(input: {
    * its day's window is made and the override is written with it, in the transaction. A hard window still refuses.
    */
   windowOverride?: WindowOverrideRecord;
+  /** What it says about itself, checked already (lib/class-entry.ts `readClassDetails`): on every session. */
+  details?: ClassDetails;
+  /**
+   * Current students first (lib/class-entry.ts): until the end of `endsOn` (the venue's date), only people enrolled in the series
+   * `series` may take places. Checked already by the route; on every session.
+   */
+  priority?: { series: string; endsOn: string };
 }): Promise<CreateClassResult> {
   const { courtId, date } = input;
   const start = minutesFrom(input.start, input.startHour);
@@ -7574,6 +7597,7 @@ export async function createClassSessions(input: {
   const weeks = input.weeks ?? 1;
   const who = input.who ?? "anyone";
   if (who !== "anyone" && who !== "women" && who !== "men") return { ok: false, error: "Anyone, women only or men only." };
+  const details = detailsOf(input.details ?? {});
 
   const court = await getCourt(courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
@@ -7658,12 +7682,15 @@ export async function createClassSessions(input: {
         if (bare) throw new SupervisorMissing(dates.length > 1 ? refuse("SV1_NO_SUPERVISOR_ON", { role: String(bare.vars?.role ?? ""), n: Number(bare.vars?.n ?? 1), date: weekDate }) : bare);
         const row = (await db
           .prepare(
-            `INSERT INTO classes (court_id, name, instructor, date, start_min, end_min, capacity, price, series_code, who, term_off_percent, coach_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+            `INSERT INTO classes (court_id, name, instructor, date, start_min, end_min, capacity, price, series_code, who, term_off_percent, coach_id,
+                                  level, age_min, age_max, description, equipment, equipment_note, priority_series, priority_ends_on)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
           )
           .get(
             courtId, input.name.trim(), input.instructor.trim(), weekDate,
-            start, end, input.capacity, input.price, seriesCode, who, seriesCode ? termOff : null, coachId
+            start, end, input.capacity, input.price, seriesCode, who, seriesCode ? termOff : null, coachId,
+            details.level, details.ageMin, details.ageMax, details.description, details.equipment, details.equipmentNote,
+            input.priority?.series ?? null, input.priority?.endsOn ?? null
           )) as { id: number };
         try {
           await withTransaction(() =>
@@ -7734,6 +7761,8 @@ async function enrolInClassOnce(input: {
   userId?: number;
   /** The waiting-list offer being claimed, whose own hold does not count. */
   waitlistId?: number;
+  /** For a class with an age range: the date of birth declared, or the adult's word (lib/class-entry.ts). */
+  ages?: ClassAgeAnswers;
 }): Promise<EnrolResult> {
   const made = await enrolPeopleOnce({ ...input, people: [null] });
   return made.ok ? { ok: true, booking: made.bookings[0] } : made;
@@ -7775,6 +7804,11 @@ async function enrolPeopleOnce(input: {
    * is sold as one at its share off, so it says no (`enrolInTerm`); a make-up place is free already.
    */
   membershipIncluded?: boolean;
+  /**
+   * For a class with an age range (lib/class-entry.ts): each person's declared date of birth, or the adult's word that they are
+   * in it, or staff's reason for enrolling outside it at the counter. A claimed waiting-list offer uses what was declared on joining.
+   */
+  ages?: ClassAgeAnswers;
 }): Promise<EnrolPeopleResult> {
   if (input.people.length === 0) return refuse("PLAYERS_RANGE", { max: 1 });
   if (input.makeup && input.people.length !== 1) return refuse("PLAYERS_RANGE", { max: 1 });
@@ -7784,8 +7818,18 @@ async function enrolPeopleOnce(input: {
     const session = await getClass(input.classId);
     if (!session) return refuse("CLASS_NOT_FOUND");
     if (session.status === "cancelled") return refuse("CLASS_CANCELLED");
-    if (minutesUntil(session.date, session.startMin, (await venueHours(session.venueId)).zone) <= 0)
+    const zone = (await venueHours(session.venueId)).zone;
+    if (minutesUntil(session.date, session.startMin, zone) <= 0)
       return refuse("CLASS_STARTED");
+    // Who may take a place (lib/class-entry.ts): during a next term's window only the last term's own students, and within the class's
+    // ages by what each declares. A make-up is a place in the class the person is in already, so neither is asked again.
+    const entry = await import("./class-entry");
+    if (!input.makeup) {
+      const first = await entry.priorityRefusal(session, zone, input.people, { phone: input.phone, userId: input.userId ?? null });
+      if (first) return first;
+    }
+    const ages = input.makeup ? null : await entry.ageVerdicts(session, input.people, input.ages, input.waitlistId);
+    if (ages && !ages.ok) return ages;
     // The make-up, locked after the class (the order every use takes): unused, unexpired, and for this class's other session.
     if (makeups && input.makeup) {
       const why = await makeups.holdMakeupTx(input.makeup.id, session);
@@ -7810,7 +7854,7 @@ async function enrolPeopleOnce(input: {
     }
 
     const bookings: Booking[] = [];
-    for (const person of input.people) {
+    for (const [i, person] of input.people.entries()) {
       const result = await createBookingSeries({
         courtId: session.courtId,
         date: session.date,
@@ -7847,6 +7891,9 @@ async function enrolPeopleOnce(input: {
         .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0 WHERE id = ?")
         .run(price, result.bookings[0].id);
       if (makeups && input.makeup) await makeups.markMakeupUsedTx(input.makeup.id, result.bookings[0].id, session.id, input.makeup.byUserId);
+      // How the place met the class's ages, as declared, kept with it.
+      const verdict = ages?.verdicts[i];
+      if (verdict) await entry.recordAgeCheckTx(session, { bookingId: result.bookings[0].id }, person?.id ?? null, verdict);
       bookings.push({ ...result.bookings[0], totalPrice: price, feeAmount: 0 });
     }
     return { ok: true as const, bookings };
@@ -7908,22 +7955,27 @@ export async function enrolInTerm(input: {
   policyOverride?: PolicyOverrideRecord;
   /** The path it is made on (`enrolPeople`). */
   madeOn?: SignOffChannel;
+  /** For a class with an age range, checked on each session's own date (`enrolPeople`, lib/class-entry.ts). */
+  ages?: ClassAgeAnswers;
 }): Promise<TermResult> {
   const term = await classTerm(input.classId);
   if (!term) return refuse("CLASS_NO_TERM");
   const bookings: Booking[] = [];
   const skipped: SeriesSkip[] = [];
+  let firstRefusal: Refusal | null = null;
   const { people, ...who } = input;
   for (const session of term.sessions) {
     // Everybody named in each session, or that session is skipped and said: never some of them.
     const made = await enrolPeople({ ...who, classId: session.id, people: people ?? [null], membershipIncluded: false });
     if (!made.ok) {
       skipped.push({ date: session.date, reason: made.error });
+      firstRefusal ??= made;
       continue;
     }
     bookings.push(...made.bookings);
   }
-  if (bookings.length === 0) return { ok: false, error: skipped[0]?.reason ?? "No session left to join.", code: "CLASS_FULL" } as Refusal;
+  // None joined: the first session's own refusal (full, outside the ages, a next term's students first…), said in the reader's language.
+  if (bookings.length === 0) return firstRefusal?.code ? firstRefusal : ({ ok: false, error: skipped[0]?.reason ?? "No session left to join.", code: "CLASS_FULL" } as Refusal);
   const seriesCode = generateSeriesCode();
   const db = getDb();
   for (const b of bookings) {
@@ -10612,6 +10664,8 @@ export async function joinClassWaitlist(input: {
   people?: { participants: { id: number; name: string }[]; customerTakesPart: boolean };
   /** Queued by the venue, on its word (lib/waitlist-venue.ts): checked and booked as the counter would. */
   madeBy?: WaitlistMaker;
+  /** For a class with an age range: what each person declared (lib/class-entry.ts), kept with the entry for when its offer is claimed. */
+  ages?: ClassAgeAnswers;
 }): Promise<WaitlistResult> {
   const unkept = nameRefusal(input.name, false) ?? emailRefusal(input.email, false);
   if (unkept) return unkept;
@@ -10642,8 +10696,19 @@ export async function joinClassWaitlist(input: {
     for (const p of q.participants)
       if (await db.prepare(`SELECT b.id FROM bookings b WHERE b.class_id = ? AND b.status = 'confirmed' AND ${PARTICIPANT_TAKES_PART("b")}`).get(input.classId, p.id))
         return refuse("ALREADY_ENROLLED");
+    // The same who-may as enrolling (lib/class-entry.ts): a next term's own students first, and the class's ages as declared.
+    const entry = await import("./class-entry");
+    const who = [...(q.customerTakesPart ? [null] : []), ...q.participants];
+    const first = await entry.priorityRefusal(session, (await venueHours(session.venueId)).zone, who, { phone: input.phone, userId: input.userId ?? null });
+    if (first) return first;
+    const ages = await entry.ageVerdicts(session, who, input.ages);
+    if (!ages.ok) return ages;
 
     const { id, leaveToken } = await insertEntry({ class_id: input.classId }, input, q);
+    for (const [i, person] of who.entries()) {
+      const verdict = ages.verdicts[i];
+      if (verdict) await entry.recordAgeCheckTx(session, { waitlistId: id }, person?.id ?? null, verdict);
+    }
     return { ok: true, entry: await readEntry(id), position: (await classQueue(input.classId)).length, leaveToken };
   });
 }

@@ -19,6 +19,8 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { WaitlistJoin, WaitlistQueue } from "./WaitlistJoin";
 import { ClassEditor } from "./ClassEditor";
+import { ClassDetailsFields, detailsBody, detailsForm } from "./ClassDetailsFields";
+import { PRIORITY_DAYS_DEFAULT, PRIORITY_DAYS_MAX } from "@/lib/class-details-shared";
 import { ClassMovePanel } from "./ClassMovePanel";
 import { ClassMoveRequestsSection, ClassMoveSettings } from "./ClassMoveRequests";
 import type { ClassCoachConflict } from "@/lib/class-coaches";
@@ -44,6 +46,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     makeups?: Record<number, string>;
     /** Places a customer moved into this session, by booking id: the date of the session each left (lib/class-place-moves.ts). */
     moved?: Record<number, string>;
+    /** How each place met the class's ages, as declared, by booking id (lib/class-entry.ts). */
+    ages?: Record<number, { how: string; declaredAge: number | null; reason: string | null }>;
   } | null>(null);
   const [waiting, setWaiting] = useState<Record<number, number>>({});
   const [editing, setEditing] = useState<ClassSession | null>(null);
@@ -75,6 +79,10 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     // Other weekdays it runs on as well as its first date's (0 Sunday … 6 Saturday), for a series (lib/class-schedule.ts).
     weekdays: [] as number[],
   });
+  // What the class says about itself (ClassDetailsFields), and, filled by "Repeat for next term", the series it repeats and how many
+  // days that series' students go first (lib/class-entry.ts).
+  const [details, setDetails] = useState(detailsForm(null));
+  const [repeating, setRepeating] = useState<{ seriesCode: string; days: string } | null>(null);
   // Each series running or ended lately, with the term after it filled in (lib/class-schedule.ts `termsToRepeat`).
   const [terms, setTerms] = useState<TermToRepeat[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -159,6 +167,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           ...(runsOn.length > 1 ? { weekdays: runsOn } : {}),
           termOffPercent: sessions > 1 ? Number(form.termOff) : null,
           who: form.who,
+          details: detailsBody(details),
+          ...(repeating ? { repeatOf: repeating.seriesCode, priorityDays: Number(repeating.days) } : {}),
         }),
       });
       const data = await readJson(res);
@@ -169,6 +179,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           : t("cls.scheduledOne", { name: form.name })
       );
       setForm({ ...form, name: "", instructor: "", coachId: "", weekdays: [] });
+      setDetails(detailsForm(null));
+      setRepeating(null);
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("cls.scheduleFailed"));
@@ -200,6 +212,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       who: n.who,
       weekdays: n.weekdays,
     });
+    setDetails(detailsForm(n.details));
+    setRepeating({ seriesCode: term.seriesCode, days: String(PRIORITY_DAYS_DEFAULT) });
     setNotice(t("mgr.cls.repeatFilled", { name: n.name, date: n.date }));
     formRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     formRef.current?.querySelector<HTMLInputElement>("input")?.focus();
@@ -379,6 +393,9 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                     {money(session.price)}
                     {session.who !== "anyone" && (
                       <span className="ml-1 text-xs text-fuchsia-700">{ONLY[session.who] ? t(ONLY[session.who]) : session.who}</span>
+                    )}
+                    {session.priorityEndsOn && session.priorityEndsOn >= todayLocal() && (
+                      <span className="ml-1 text-xs text-violet-700" data-testid="priority-badge">{t("cdt.s.priorityBadge", { date: session.priorityEndsOn })}</span>
                     )}
                   </td>
                   <td className="px-3 py-2">
@@ -614,6 +631,26 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               </select>
             </label>
           )}
+          <div className="w-full max-w-md">
+            <ClassDetailsFields value={details} onChange={setDetails} />
+          </div>
+          {/* Repeating a term: its students go first for a few days, each told once by email (lib/class-entry.ts). */}
+          {repeating && (
+            <label className={`${fieldClass} w-full max-w-md`}>
+              {t("cdt.s.priorityDays")}
+              <input
+                type="number"
+                min={0}
+                max={PRIORITY_DAYS_MAX}
+                step={1}
+                value={repeating.days}
+                onChange={(e) => setRepeating({ ...repeating, days: e.target.value })}
+                className={`w-20 ${inputClass}`}
+                data-testid="priority-days"
+              />
+              <span className="font-normal">{t("cdt.s.priorityHint", { code: repeating.seriesCode })}</span>
+            </label>
+          )}
           <button
             type="submit"
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
@@ -663,6 +700,15 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       {roster.makeups?.[b.id] && (
                         <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800" data-testid="makeup-place">
                           {t("clsb.s.makeupFor", { date: roster.makeups[b.id] })}
+                        </span>
+                      )}
+                      {roster.ages?.[b.id] && (
+                        <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-800" data-testid="age-check">
+                          {roster.ages[b.id].how === "staff_override"
+                            ? t("cdt.s.ageOverride", { reason: roster.ages[b.id].reason ?? "" })
+                            : roster.ages[b.id].declaredAge !== null
+                              ? t("cdt.s.declaredAge", { age: roster.ages[b.id].declaredAge ?? "" })
+                              : t("cdt.s.confirmedAge")}
                         </span>
                       )}
                       {roster.moved?.[b.id] && (

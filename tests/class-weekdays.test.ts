@@ -134,6 +134,8 @@ describe("repeating a term", () => {
       termOffPercent: 10,
       weeks: 2,
       weekdays: [2, 4],
+      // What the class says about itself is carried too (lib/class-details-shared.ts); these sessions say nothing.
+      details: { level: null, ageMin: null, ageMax: null, description: null, equipment: null, equipmentNote: null },
     });
   });
 

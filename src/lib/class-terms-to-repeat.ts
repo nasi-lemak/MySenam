@@ -1,6 +1,7 @@
 import { getDb } from "./db";
 import { addDays } from "./time";
 import { nextTerm, type NextTerm, type TermSession } from "./class-schedule";
+import type { ClassDetails } from "./class-details-shared";
 
 /**
  * The class series a manager may want to run again (docs/features/programmes.md#classes): server-side, apart
@@ -26,7 +27,8 @@ export async function termsToRepeat(venueId: number, today: string): Promise<Ter
   const rows = (await getDb()
     .prepare(
       `SELECT cl.series_code, cl.court_id, cl.name, cl.instructor, cl.coach_id, cl.date, cl.start_min, cl.end_min, cl.capacity,
-              cl.price::float AS price, cl.who, cl.term_off_percent, cl.status
+              cl.price::float AS price, cl.who, cl.term_off_percent, cl.status,
+              cl.level, cl.age_min, cl.age_max, cl.description, cl.equipment, cl.equipment_note
          FROM classes cl
         WHERE cl.series_code IN (
                 SELECT s.series_code FROM classes s JOIN courts c ON c.id = s.court_id
@@ -48,6 +50,12 @@ export async function termsToRepeat(venueId: number, today: string): Promise<Ter
     who: TermSession["who"];
     term_off_percent: number | null;
     status: TermSession["status"];
+    level: ClassDetails["level"];
+    age_min: number | null;
+    age_max: number | null;
+    description: string | null;
+    equipment: ClassDetails["equipment"];
+    equipment_note: string | null;
   }[];
   const bySeries = new Map<string, TermSession[]>();
   for (const r of rows)
@@ -66,6 +74,14 @@ export async function termsToRepeat(venueId: number, today: string): Promise<Ter
         who: r.who,
         termOffPercent: r.term_off_percent,
         status: r.status,
+        details: {
+          level: r.level,
+          ageMin: r.age_min,
+          ageMax: r.age_max,
+          description: r.description,
+          equipment: r.equipment,
+          equipmentNote: r.equipment_note,
+        },
       },
     ]);
   const out: TermToRepeat[] = [];

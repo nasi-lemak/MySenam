@@ -3,6 +3,7 @@ import type { ErrorCode } from "./i18n";
 import type { LaunchReason } from "./launch-day";
 import type { Amenity, CourtFeatures } from "./facilities";
 import type { StaffText } from "./staff-text";
+import type { ClassEquipment, ClassLevel } from "./class-details-shared";
 import { region } from "./region.ts";
 /**
  * An activity's key in the catalogue: "badminton", "bouldering", or an
@@ -483,6 +484,15 @@ export interface ClassSession {
   makeupDays?: number | null;
   /** Customers may move their own place to another session of this class at the same price, before the cutoff (lib/class-place-moves.ts). */
   customerMoves?: boolean;
+  /** What it says about itself (lib/class-details-shared.ts): a level, the ages it takes, a description and equipment; null where not said. */
+  level?: ClassLevel | null;
+  ageMin?: number | null;
+  ageMax?: number | null;
+  description?: string | null;
+  equipment?: ClassEquipment | null;
+  equipmentNote?: string | null;
+  /** Current students first (lib/class-entry.ts): the last day only those in the term it repeats may take places; null when open to all. */
+  priorityEndsOn?: string | null;
   /** Kilometres from where the classes were looked for near, when they were. */
   distanceKm?: number;
 }

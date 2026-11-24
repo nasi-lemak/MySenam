@@ -52,11 +52,13 @@ another class, which refuses the whole series and makes none of it
 **Repeat for next term**: the Classes tab lists each
 series running or ended in the last eight weeks, and repeating one fills in the
 form to schedule a class with the term after it: the same class, instructor,
-place, price, places and the last session's times, on the same weekdays and for
+place, price, places, the last session's times and [what it says about
+itself](#what-a-class-says-about-itself), on the same weekdays and for
 as many weeks (sessions over weekdays, a cancelled week counted), from the first
 of its weekdays in the week after it ends (weeks start on Monday; `nextTerm` in
 `src/lib/class-schedule.ts`, `termsToRepeat` in `src/lib/class-terms-to-repeat.ts`). Nothing is scheduled until
-the manager checks the form and schedules it, and then as any series is.
+the manager checks the form and schedules it, and then as any series is, with
+[current students first](#current-students-first-for-the-next-term) for the days the manager sets.
 Cancelling a class releases every enrolment and returns the hours
 to general booking. The class is locked and its roster read in the same transaction as the cancellation, so an
 enrolment or a waiting-list claim at the same moment either lands first (and is cancelled, refunded and told with the
@@ -122,8 +124,17 @@ class is. Each choice's counts take the others into account. With nothing for
 the choices made, the page says so and offers every class instead, and a court
 for the activity chosen. The site's navigation offers *Classes* only while a
 class is coming up in those fourteen days; the page itself stays reachable.
+Where classes say them ([what a class says about
+itself](#what-a-class-says-about-itself)), the page also offers a **level** (only
+levels some class says; a class for all levels counts for each, and one that says
+no level is not found by a level) and **Suits age** (shown while a class has ages:
+a class within its ages, or one with none), each counted with the other choices.
 The page opens on an activity and a day given in its address (`?sport=`,
-`?date=` within the fourteen days), which is how search links to it. Enrolling
+`?date=` within the fourteen days, `?level=`, `?age=`), which is how search links
+to it; `?class=` opens one class's enrolment, however far ahead it is (the link in
+the [next term's email](#current-students-first-for-the-next-term)). A venue's own
+page lists its next classes (up to six in fourteen days) with what each says about
+itself, each linking to it. Enrolling
 several people (a parent and children) takes a place each at the class's price,
 and the form says so before the button (*3 places × RM20.00 = RM60.00*), the
 button showing the whole (`tests/components/booking-as.test.tsx`). Enrolled,
@@ -133,6 +144,80 @@ link; for a whole term, those cover the session chosen. *Share on WhatsApp*
 sends a friend the class, its date, time and venue and the classes page on
 that day (`/classes?sport=…&date=…`), never whom the place is for nor the
 booking's code (`tests/components/booking-dialogs.test.tsx`).
+
+### What a class says about itself
+
+The team's decisions of 23 November 2026, the owner having delegated them. A manager
+says, in the class editor (*Classes → Change*, for that session or ticked for the
+rest of its weekly series) and when scheduling a class
+(`src/components/admin/ClassDetailsFields.tsx`; `readClassDetails` in
+`src/lib/class-entry.ts`):
+
+- a **level**: one of the app's playing levels (beginner, intermediate, advanced,
+  competitive) or *All levels*;
+- an **age range**: from and to, in whole years from 0 to 99, either or both
+  (empty is any age);
+- a short **description**: plain text up to 500 characters, with no phone number
+  or email address (the rule a [game's note](matchmaking.md#a-games-note) keeps,
+  `contactDetail`);
+- **equipment**: provided, bring your own, or some provided, with an optional note
+  up to 120 characters (no contact details either).
+
+Each is optional; a class that says none shows none. They are shown as small labels
+and the description on the class card of the [classes page](#finding-a-class), in
+full (with the equipment note) in its enrolment dialog, and on the venue's own page
+under its next classes (`src/components/ClassFacts.tsx`). *Repeat for next term*
+carries them. Changing them tells nobody (like a price change), and nobody already
+enrolled is checked again against new ages. Each change is in the activity log with
+the class's other changes (`class.changed`).
+
+**Ages are enforced on enrolment, by the age declared** (`ageVerdict` in
+`src/lib/class-entry.ts`), as tournaments do, with the same helper (`ageOn`): whole
+years on **each session's date**, never verified.
+
+- A person an adult manages (a child) is enrolled only by the date of birth the adult
+  declares for them on the form, within the range on the session's date
+  (`CLASS_AGE_NEEDED`, `CLASS_AGE_OUTSIDE`).
+- An adult taking their own place is checked by their declared date of birth where
+  they give one (`CLASS_AGE_YOU_OUTSIDE`); otherwise they tick that they are within
+  the ages on its date (`CLASS_AGE_CONFIRM`), recorded as their word.
+- A term is checked session by session: a session whose date puts somebody outside
+  the range is skipped and named, as a full one is.
+- Joining the waiting list asks the same, and a claimed offer uses what was declared
+  then (the session's date is the same).
+- **Staff at the counter** may enrol somebody outside the range with a reason (3 to
+  300 characters): the refusal tells staff, and only staff, that they may
+  (`ageOverridable`), and the enrolment is logged (`class.age_override`) with the
+  reason, as other counter overrides are. A customer sending a reason is refused
+  (`CLASS_AGE_STAFF_ONLY`).
+- What is kept, per place (`class_age_checks`, migration 0378): the age worked out
+  and how (a declared date of birth, the adult's word, or staff's override with its
+  reason and who), never the date of birth itself, and never as verified
+  ([privacy](../architecture/privacy.md#participants)). Staff see it on the roster.
+- A make-up place (a place in a class the person is in already) is not asked again.
+
+### Current students first for the next term
+
+When a manager schedules from *Repeat for next term*, they may set a **priority
+window**: 7 days by default, 0 to 14 (0 is none). Its last day is the venue's today
+plus the days less one (7 days from a Monday run to the Sunday); until the end of that
+day only people enrolled in the series repeated may take places in the new series:
+the same participant, or the customer by the account or the phone number the booking
+records (`priorityRefusal` in `src/lib/class-entry.ts`). Everybody else is refused
+`CLASS_PRIORITY`, saying until when and when it opens; that holds on every path
+(online, the counter, a term, a family, joining the waiting list). Places are **not
+held or charged**: it is first claim only. After the window the series is open to
+everyone, and its waiting list works as any other. The class card says *Current
+students first until …* while it lasts.
+
+Each such student is told **once**, by email where the booking has an address, one
+email per address however many places they had, in the language they booked in:
+*Your place in {class} next term: book by {date}*, with a link to the new series' first
+session on the classes page (`notifyNextTermPriority`; kind `class_next_term`, keyed by
+that session and the address so a retry tells nobody twice;
+[messaging](../integrations/messaging.md)). Nobody hears from a venue that has never
+been live. The window is set when scheduling and is not changed afterwards
+([known limitations](../roadmap/known-limitations.md#what-a-class-says-about-itself-its-ages-and-the-next-term)).
 
 ### Terms
 
