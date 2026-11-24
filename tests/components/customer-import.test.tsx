@@ -77,16 +77,26 @@ describe("bringing customers across", () => {
     await open();
     await paste("0127001111, Siti Aminah\n0127002222, Lee");
     await click("Preview");
-    const importButton = screen.getByRole("button", { name: "Import 1 rows" }) as HTMLButtonElement;
+    const importButton = screen.getByRole("button", { name: "Import 1 row" }) as HTMLButtonElement;
     expect(importButton.disabled).toBe(false);
     await paste("0127001111, Siti Aminah\n0127002222, Lee\n0127003333, Raj");
     expect((screen.getByRole("button", { name: /^Import/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("The rows changed since the preview: preview again before importing.")).toBeTruthy();
     await paste("0127001111, Siti Aminah\n0127002222, Lee");
-    await click("Import 1 rows");
+    await click("Import 1 row");
     expect(calls.at(-1)?.body).toEqual({ venueId: 4, kind: "customers", text: "0127001111, Siti Aminah\n0127002222, Lee", commit: true });
-    expect(screen.getByRole("status").textContent).toBe("Brought across: 1 rows. 1 were already here.");
+    expect(screen.getByRole("status").textContent).toBe("Brought across: 1 row. 1 was already here.");
     expect((screen.getByRole("textbox", { name: "Rows" }) as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("counts rows in the plural only when there are several (B85)", async () => {
+    const two = { ...cleanRows, counts: { create: 2, skip: 0, error: 0 }, rows: cleanRows.rows.map((r) => ({ ...r, status: "create" as const })) };
+    answer = (b) => (b.commit ? { status: 201, body: { ...two, committed: true } } : { status: 200, body: two });
+    await open();
+    await paste("0127001111, Siti Aminah\n0127002222, Lee");
+    await click("Preview");
+    await click("Import 2 rows");
+    expect(screen.getByRole("status").textContent).toBe("Brought across: 2 rows. 0 were already here.");
   });
 
   it("shows each kind's columns and what bringing it across means; a booking refusal in the counter's words", async () => {

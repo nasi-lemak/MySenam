@@ -63,7 +63,7 @@ export function CustomerImport({ venueId }: { venueId: number }) {
       const result = data as unknown as ImportResult;
       setPreview({ kind, text, result });
       if (result.committed) {
-        setNotice(t("imp.done", { create: result.counts.create, skip: result.counts.skip }));
+        setNotice(`${t.plural("imp.done", result.counts.create)} ${t.plural("imp.doneSkip", result.counts.skip)}`);
         setTexts({ ...texts, [kind]: "" });
       }
     } catch (err) {
@@ -141,7 +141,7 @@ export function CustomerImport({ venueId }: { venueId: number }) {
                 onClick={() => send(true)}
                 className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
-                {t("imp.import", { n: upToDate ? current!.result.counts.create : 0 })}
+                {t.plural("imp.import", upToDate ? current!.result.counts.create : 0)}
               </button>
             </div>
             {current && !current.result.committed && !upToDate && <p className="text-xs text-amber-700">{t("imp.changed")}</p>}
