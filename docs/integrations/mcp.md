@@ -308,7 +308,7 @@ read as `/api/v1` gives them. The same setting governs a member of staff signed
 in through an assistant: the assistant sees customers' personal data only
 where it is on, whatever the person could see on the dashboard.
 
-Only a manager switches it, under *Venues & staff → API and webhooks*
+Only a manager switches it, under *Venue details → API and webhooks* (*Venues & staff* or *Branches & staff* to the owner or a business's manager)
 (`POST /api/admin/integrations`, `action: "aiPersonalData"`; front desk is
 refused as on all of that screen). The screen warns first that the assistant's
 provider may process the data outside the country under its own terms, and
@@ -325,7 +325,7 @@ For claude.ai and ChatGPT, and any client that signs in, see
 
 With a key, the address is `<site>/api/mcp`. Keep a key in an environment variable on the
 computer that runs the assistant, never in a chat. Examples, also shown on
-*Venues & staff → API and webhooks*:
+*Venue details → API and webhooks* (or *Venues & staff*, *Branches & staff*):
 
 - **Claude Code:** `claude mcp add --transport http mysenam <site>/api/mcp --header "Authorization: Bearer $MYSENAM_API_KEY"` (no `--header` for the public tools).
 - **Cursor** (`mcp.json`): `{ "mcpServers": { "mysenam": { "url": "<site>/api/mcp", "headers": { "Authorization": "Bearer ${env:MYSENAM_API_KEY}" } } } }`.

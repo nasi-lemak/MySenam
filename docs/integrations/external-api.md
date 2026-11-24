@@ -332,8 +332,8 @@ webhook address or [the change feed](#lights-occupancy-the-change-feed-and-test-
 
 ### Letting people in: the entry endpoints
 
-With a key made *For a door or turnstile* (scope `entry`; *Venues & staff → API and
-webhooks*). That key calls these two and nothing else: no venue, availability,
+With a key made *For a door or turnstile* (scope `entry`, under *Venue details → API and webhooks*, the tab the owner and a
+business's manager see as *Venues & staff* and *Branches & staff*), that key calls these two and nothing else: no venue, availability,
 bookings or MCP tool, and no customer's name, number or email is in any answer. A
 read or write key cannot call them (403).
 

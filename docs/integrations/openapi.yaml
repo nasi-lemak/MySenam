@@ -6,7 +6,7 @@ info:
   version: "1.0.0"
   description: >
     A venue's own systems (a desk screen, a website, a door, a lights controller) read and write through a key made under
-    Venues & staff → API and webhooks, sent as `Authorization: Bearer <key>`. A key is for one venue; another venue's court or
+    Venue details (Venues & staff, Branches & staff) → API and webhooks, sent as `Authorization: Bearer <key>`. A key is for one venue; another venue's court or
     booking is not found. The scope a call needs is named in its `security`; a key of a scope below it is answered 403. Times of
     day are minutes from the venue's midnight on the booking's date (past 1440 is after midnight) or "HH:MM"; instants are
     ISO 8601 in UTC. 120 calls a minute per key (600 for an entry key); 429 with Retry-After past it.

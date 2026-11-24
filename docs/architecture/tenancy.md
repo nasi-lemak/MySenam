@@ -24,6 +24,12 @@ gateway account), or to a business where they are shared across its branches
 
 ## Managers and front desk
 
+**One tab, three names.** The dashboard's tab for a venue's settings, staff and
+integrations is *Venues & staff* to the platform owner, *Branches & staff* to a
+business's manager and *Venue details* to a branch's manager
+(`src/app/admin/page.tsx`); the documents call it *Venues & staff* throughout,
+which means whichever of the three the reader sees.
+
 Branch staff are a **manager** or **front desk** (`src/lib/roles.ts`), chosen
 when they are added under *Venues & staff* and changeable there by whoever
 manages them ([who manages staff accounts](#who-manages-staff-accounts)).
