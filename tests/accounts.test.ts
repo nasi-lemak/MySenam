@@ -33,6 +33,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { POST as book } from "../src/app/api/bookings/route";
 import { POST as chargeRoute } from "../src/app/api/admin/accounts/charge/route";
 import { POST as openRoute } from "../src/app/api/admin/accounts/route";
+import { DELETE as removeBookerRoute, POST as addBookerRoute } from "../src/app/api/admin/accounts/bookers/route";
 import AccountInvoicePage from "../src/app/account-invoice/[token]/page";
 
 /**
@@ -91,6 +92,18 @@ describe("opening an account", () => {
       new NextRequest("http://localhost/api/admin/accounts", { method: "POST", headers: { cookie }, body: JSON.stringify({ venueId, name: "X Sdn Bhd", email: "x@x.my" }) })
     );
     expect(res.status).toBe(403);
+  });
+
+  it("refuses a booker change naming no account with a 400, not an error", async () => {
+    const boss = await createAdmin({ name: "Boss", email: "boss@sekolah.my", password: "boss-password-1", venueId, role: "manager" });
+    if (!boss.ok) throw new Error(boss.error);
+    const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(boss.admin.id)).token}`;
+    const add = await addBookerRoute(
+      new NextRequest("http://localhost/api/admin/accounts/bookers", { method: "POST", headers: { cookie }, body: JSON.stringify({ venueId, accountId: "x", name: "A", phone: "0123456789" }) })
+    );
+    expect(add.status).toBe(400);
+    const remove = await removeBookerRoute(new NextRequest(`http://localhost/api/admin/accounts/bookers?venueId=${venueId}&accountId=abc&phone=0123456789`, { method: "DELETE", headers: { cookie } }));
+    expect(remove.status).toBe(400);
   });
 });
 

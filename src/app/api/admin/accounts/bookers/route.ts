@@ -19,7 +19,9 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const venueId = await venueOf(req, body.venueId);
   if (venueId instanceof NextResponse) return venueId;
-  const done = await addBooker(venueId, Number(body.accountId), body);
+  const accountId = Number(body.accountId);
+  if (!Number.isInteger(accountId) || accountId <= 0) return NextResponse.json({ error: "accountId is required." }, { status: 400 });
+  const done = await addBooker(venueId, accountId, body);
   if (!done.ok) return NextResponse.json(done, { status: 400 });
   await logFromRequest(req, { venueId, action: "account.changed", detail: `Account ${body.accountId}: ${String(body.name)} may book on it` });
   return NextResponse.json({ ok: true });
@@ -30,7 +32,9 @@ export async function DELETE(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const venueId = await venueOf(req, q.get("venueId"));
   if (venueId instanceof NextResponse) return venueId;
-  if (!(await removeBooker(venueId, Number(q.get("accountId")), q.get("phone") ?? "")))
+  const accountId = Number(q.get("accountId"));
+  if (!Number.isInteger(accountId) || accountId <= 0) return NextResponse.json({ error: "accountId is required." }, { status: 400 });
+  if (!(await removeBooker(venueId, accountId, q.get("phone") ?? "")))
     return NextResponse.json({ error: "That number is not on the account." }, { status: 404 });
   await logFromRequest(req, { venueId, action: "account.changed", detail: `Account ${q.get("accountId")}: a number taken off` });
   return NextResponse.json({ ok: true });
