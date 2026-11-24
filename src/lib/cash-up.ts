@@ -354,9 +354,13 @@ async function refundsOn(venueId: number, date: string, staffId: number | null, 
          -- Time added after a booking was paid, owed back on the list: its receipt's credit note, whatever cancelled it (lib/booking-extensions.ts).
          UNION SELECT n.id FROM counter_refunds_owed o JOIN receipts x ON x.kind = 'receipt' AND x.source = 'booking-extension:' || o.extension_id
                  JOIN receipts n ON n.kind = 'credit_note' AND n.credits_id = x.id
-                WHERE n.id IN (${ph}) AND o.extension_id IS NOT NULL`
+                WHERE n.id IN (${ph}) AND o.extension_id IS NOT NULL
+         -- So are extras added after booking (lib/addon-purchases.ts).
+         UNION SELECT n.id FROM counter_refunds_owed o JOIN receipts x ON x.kind = 'receipt' AND x.source = 'addon:' || o.addon_purchase_id
+                 JOIN receipts n ON n.kind = 'credit_note' AND n.credits_id = x.id
+                WHERE n.id IN (${ph}) AND o.addon_purchase_id IS NOT NULL`
       )
-      .all(...noteIds, ...noteIds, ...noteIds, ...noteIds)) as { id: number }[];
+      .all(...noteIds, ...noteIds, ...noteIds, ...noteIds, ...noteIds)) as { id: number }[];
     for (const f of found) linked.add(Number(f.id));
   }
   const notes = new Map<string, number>();

@@ -5385,6 +5385,8 @@ export interface AdminBookingRow extends Booking {
   coachPaid?: { changeId: number; amount: number; coach: string; via: string }[];
   /** Time added after it was paid, each taken by a counter method on a receipt of its own (lib/booking-extensions.ts): in the day's figures. */
   extensionsPaid?: import("./booking-extensions").ExtensionPaid[];
+  /** Extras added after it was made, owed or paid, each on a receipt of its own (lib/addon-purchases.ts): to hand over and to take. */
+  addonPurchases?: import("./addon-purchases").AddonPurchaseView[];
   /** A manager's overrides of the venue's policies that let it through: which, why, by whom (lib/policy-overrides.ts). */
   policyOverrides?: BookingOverride[];
   /** A manager's overrides of an advisory launch or tide window that let it be made or moved: why, by whom, which window (lib/window-overrides.ts). */
@@ -7225,6 +7227,8 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
   const coachPaid = await lessons.paidForCoachChanges(rows.filter((r) => r.coach_id).map((r) => r.id));
   // Time added after a booking was paid, each on a receipt of its own (lib/booking-extensions.ts): collected once taken.
   const extended = await (await import("./booking-extensions")).extensionsPaidFor(rows.map((r) => r.id));
+  // Extras added after it was made (lib/addon-purchases.ts): to hand over, and to take where still owed.
+  const addedLater = await (await import("./addon-purchases")).purchasesFor(rows.map((r) => r.id));
   // Each person taking part: the customer's own agreement, or each participant's (lib/participants.ts).
   const places = new Map<number, (number | null)[]>();
   // And who of them arrived, for the counter to say person by person (`markPlace`).
@@ -7364,6 +7368,7 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
       ...(coachOwed.has(booking.id) ? { coachOwed: coachOwed.get(booking.id)! } : {}),
       ...(coachPaid.has(booking.id) ? { coachPaid: coachPaid.get(booking.id)! } : {}),
       ...(extended.has(booking.id) ? { extensionsPaid: extended.get(booking.id)! } : {}),
+      ...(addedLater.has(booking.id) ? { addonPurchases: addedLater.get(booking.id)! } : {}),
       ...(overridden.has(booking.id) ? { policyOverrides: overridden.get(booking.id)! } : {}),
       ...(windowOverridden.has(booking.id) ? { windowOverrides: windowOverridden.get(booking.id)! } : {}),
       ...(supervisorLines(supervised.get(booking.id)) ? { supervisors: supervisorLines(supervised.get(booking.id))! } : {}),
@@ -8475,6 +8480,8 @@ async function refundBooking(
   await (await import("./lesson-coaches")).coachChangesCancelled(bookingId, share);
   // Time added after it was paid, on receipts of their own: credited by the same share (lib/booking-extensions.ts).
   await (await import("./booking-extensions")).extensionsCancelled(bookingId, share, backAs);
+  // Extras added after booking, on receipts of their own: credited by the same share (a player's in full), the unpaid no longer owed (lib/addon-purchases.ts).
+  await (await import("./addon-purchases")).addonPurchasesCancelled(bookingId, share, backAs);
   // The customer never had the benefit, so a limited code is not poorer for it.
   await releasePromoUse(bookingId);
   // An open game on it goes too, and its players' shares are owed back.

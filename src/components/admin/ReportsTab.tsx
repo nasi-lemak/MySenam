@@ -328,6 +328,11 @@ export function ReportsTab({
                   {t("rpt.counterSales")} <span className="font-medium">{ringgit(report.counterSales.total)}</span> ({report.counterSales.sales})
                 </div>
               )}
+              {(report.extrasAdded?.purchases ?? 0) > 0 && (
+                <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600" data-testid="report-extras-added">
+                  {t("xa.rpt.added")} <span className="font-medium">{ringgit(report.extrasAdded.collected)}</span> ({report.extrasAdded.purchases})
+                </div>
+              )}
               {report.testTakings.bookings > 0 && (
                 <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
                   {t.plural("r10a.rpt.tests", report.testTakings.bookings, { amount: ringgit(report.testTakings.collected) })}

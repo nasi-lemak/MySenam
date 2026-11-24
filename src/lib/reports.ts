@@ -143,6 +143,11 @@ export interface VenueReport {
   /** Sold over the counter with no booking (lib/counter-sales.ts), not voided: outside the figures above. */
   counterSales: { sales: number; total: number };
   /**
+   * Extras added to bookings in the period after they were made (lib/addon-purchases.ts), each on a receipt of its own:
+   * how many were paid and what their receipts hold, less their credit notes. Outside the figures above, as counter sales are.
+   */
+  extrasAdded: { purchases: number; collected: number };
+  /**
    * Test bookings from before the venue went live (lib/test-bookings.ts) that are still standing and were paid: left
    * out of every figure here, and shown on their own so money taken on one is never out of sight.
    */
@@ -1129,6 +1134,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
     },
     collectedBy,
     counterSales: { sales: Number(counter.n), total: Math.round(Number(counter.total) * 100) / 100 },
+    extrasAdded: await (await import("./addon-purchases")).addonPurchaseTakings(venueId, from, to),
     testTakings: { bookings: Number(testPaid.n), collected: Math.round(Number(testPaid.total) * 100) / 100 },
     utilisation: {
       courts: use.courts,

@@ -158,15 +158,26 @@ export function readAddonInput(b: Record<string, unknown>): AddonInput {
   };
 }
 
-/** The most of this add-on out on hire at any moment of a time on a day. */
+/**
+ * The most of this add-on out on hire at any moment of a time on a day: with bookings as they were made, and added to
+ * them afterwards, owed or paid (lib/addon-purchases.ts), each for its booking's hours.
+ */
 async function rentedOut(addonId: number, date: string, span: Span, excludeBookingId?: number): Promise<number> {
   const rows = (await getDb()
     .prepare(
       `SELECT b.start_min, b.end_min, ba.quantity FROM booking_addons ba JOIN bookings b ON b.id = ba.booking_id
         WHERE ba.addon_id = ? AND b.status = 'confirmed' AND b.date = ? AND b.start_min < ? AND b.end_min > ?
-          AND b.id <> ?`
+          AND b.id <> ?
+       UNION ALL
+       SELECT b.start_min, b.end_min, l.quantity FROM addon_purchase_lines l JOIN addon_purchases p ON p.id = l.purchase_id
+         JOIN bookings b ON b.id = p.booking_id
+        WHERE l.addon_id = ? AND p.status IN ('owed', 'paid') AND b.status = 'confirmed' AND b.date = ? AND b.start_min < ? AND b.end_min > ?`
     )
-    .all(addonId, date, span.end, span.start, excludeBookingId ?? 0)) as { start_min: number; end_min: number; quantity: number }[];
+    .all(addonId, date, span.end, span.start, excludeBookingId ?? 0, addonId, date, span.end, span.start)) as {
+    start_min: number;
+    end_min: number;
+    quantity: number;
+  }[];
   const edges = rows
     .flatMap((r) => [[Math.max(r.start_min, span.start), r.quantity], [Math.min(r.end_min, span.end), -r.quantity]] as [number, number][])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]);

@@ -1362,6 +1362,60 @@ had.
   tube*, ready to hand over at check-in; the customer sees the same on their
   confirmation and under *My Booking*.
 
+## Extras added after booking
+
+Decided by the team on 23 November 2026 (the owner delegated it). Extras can be
+added to a booking already made, each time as a purchase of its own
+(`addon_purchases`, migration 0381; `src/lib/addon-purchases.ts`):
+
+- **Who, and until when.** The booking's customer, from *My Booking → Extras*,
+  until the booking starts. A player who joined an open game on it, for
+  themselves, from their game on the Games page, until it starts; the host's
+  booking is not changed and the host does not see them. The desk, at the
+  counter, on any booking that has not ended (*+ Extras* under the booking in
+  the day list).
+- **What.** What the venue offers for the booking's activity, and rentals
+  within the stock left for its hours — the same rules as at booking
+  (`priceChoice`). Stock counts every booking's own extras and every purchase
+  owed or paid, under the extras' row locks, so two people taking the last
+  racket at once get one racket and one clear refusal.
+- **Paid as a new purchase is.** Online where the venue takes payment online:
+  *Add and pay online* opens the venue's own payment page for exactly that
+  purchase (`purpose` `addon` on `online_payments`), and it is paid when the
+  gateway says the money arrived. Elsewhere it is *pay at the counter*: it shows
+  as owed on the day list, and the desk takes it by the method staff choose,
+  none preselected. Online venues' customers may also pay at the counter; money
+  that arrives online for a purchase already taken at the counter (or taken
+  off, or whose booking went) is owed back with no second receipt. The desk
+  adding extras takes them at once by the method it chooses. Free extras need
+  no payment.
+- **A receipt of its own.** Each paid purchase is receipted on its own
+  (`addon:<id>`): the customer's, or the player's, never the booking's, whose
+  price and receipt stay as they were sold. The venue's SST or GST is inside
+  the price as with everything else, and the sales journal files it under the
+  booking's heading. *My Booking* and the game show each purchase, owed or paid,
+  with its receipt.
+- **Taken off while unpaid.** Whoever added extras (or the desk) can take them
+  off while they are still owed, before the booking starts; their rentals are
+  free again. A paid purchase is not taken off: it goes back only with the
+  booking or the player's place.
+- **Cancelled with the booking, by its rules.** The customer's own extras are
+  credited by the same share as the booking (all of it, or what is left after
+  the venue's late share) and go back the way they were paid: online, owed back
+  on their payment (*Refunds owed*); at the counter, owed back on the counter
+  list or handed back by the desk when it cancels, a row or payout of their own,
+  as [time added after paying](venue-operations.md#more-time-on-a-booking) is.
+  A player's go back in full, as their share does, when the booking is
+  cancelled or they leave the game before it starts. Extras still owed are no
+  longer owed.
+- **In the figures.** The period report shows *Plus extras added after
+  booking* apart from the booking figures, as counter sales are; the cash-up
+  counts each receipt by the method it was taken.
+
+Tested in `tests/extras-after-booking.test.ts` and
+`tests/components/add-extras.test.tsx`; online payment is tested against a fake
+gateway only.
+
 ## Counter sales: selling with no booking
 
 The desk sells a drink, a tube of shuttles, a grip or a racket hired by a

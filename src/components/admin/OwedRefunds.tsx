@@ -104,6 +104,7 @@ export function OwedRefunds({ owed, fees = [], onDone, onError }: { owed: OwedRe
             <span className="basis-full text-amber-900" data-testid="owed-detail">
               {[
                 ...(o.extension ? [t("fd.xp.owed", { n: o.extension.minutes })] : []),
+                ...(o.extras ? [t("xa.owed.line")] : []),
                 t("rf74.owed.status"),
                 t("rf74.owed.arose", { date: shortDate(o.owedSince.slice(0, 10), t.locale, true) }),
                 ...(o.creditNote ? [t("rf74.owed.note", { note: o.creditNote })] : []),

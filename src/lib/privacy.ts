@@ -270,6 +270,15 @@ const RULES: Rule[] = [
     set: `name = '${ANONYMOUS}', phone = '', email = NULL, check_in_token = NULL, participant_name = NULL`,
   },
   {
+    // Whoever added extras after booking (lib/addon-purchases.ts): the purchase stays, with its booking, the person does not.
+    what: said("srv.ret.bookingNames"),
+    days: RETENTION.bookingIdentityDays,
+    action: "anonymised",
+    table: "addon_purchases",
+    where: `created_at < ? AND name <> '${ANONYMOUS}'`,
+    set: `name = '${ANONYMOUS}', phone = NULL`,
+  },
+  {
     // The payer of an online payment (the name and number typed when paying): the money row stays, as the booking does, the person does not (docs/architecture/privacy.md#online-payments).
     what: said("fx7.ret.payers"),
     days: RETENTION.bookingIdentityDays,
@@ -1411,6 +1420,10 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await db
       .prepare("UPDATE place_withdrawals SET name = NULL WHERE takes_part_as = 'customer' AND booking_id IN (SELECT id FROM bookings WHERE user_id = ?)")
       .run(userId);
+    // Extras they added after booking (lib/addon-purchases.ts), and those on their bookings: the sale stays, not to whom.
+    await db
+      .prepare("UPDATE addon_purchases SET name = ?, phone = NULL WHERE user_id = ? OR booking_id IN (SELECT id FROM bookings WHERE user_id = ?)")
+      .run(ANONYMOUS, userId, userId);
     const result = await db
       .prepare(
         `UPDATE bookings SET name = ?, phone = '', email = NULL, check_in_token = NULL, user_id = NULL

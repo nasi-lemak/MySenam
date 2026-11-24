@@ -239,6 +239,7 @@ and are not counted below.
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
+| [Extras added after booking](#extras-added-after-booking): a player's extras go back in full on a late cancellation (to confirm); no refusal while a payment page is open; no pass, credit or account invoice; no message; no Postgres run or UAT scenario | 5 / 2 / 4 | Customers, open-game players and the desk | The owner confirms the player rule; a UAT scenario |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -1872,6 +1873,32 @@ The team's decisions of 23 November 2026, the owner having delegated them, and w
 - Customer wording in Malay, Chinese and Tamil and the staff wording in Malay and Chinese are machine-assisted
   ([languages](#languages)).
 - No acceptance (UAT) scenario covers them yet.
+
+### Extras added after booking
+
+([Extras added after booking](../features/payments-and-credit.md#extras-added-after-booking).)
+Built as the team decided on 23 November 2026; what follows is kept on purpose
+or not yet done:
+
+- **A player's extras go back in full**, when the booking is cancelled (even
+  late) or they leave the game before it starts, as their share does. The
+  decision said "by the same rules as the booking"; the booking's late share is
+  applied to the customer's own extras only, since a player did not cancel.
+  Flagged for the owner to confirm.
+- **No refusal while a payment page is open.** The desk can take a purchase
+  whose online page is still open; money that then arrives online is owed back,
+  unreceipted (as for any second payment), rather than the desk being asked to
+  close the page first as for a coach's difference.
+- **Pay to hold does not apply**: an owed purchase holds its rentals until it is
+  paid, taken off, or the booking goes, at a venue that holds bookings for
+  payment too. Extras on a weekly series are added week by week.
+- **A pass or stored credit cannot pay for them**, and a company account's
+  booking takes them at the counter, not on its invoice.
+- **No message** is sent when extras are added or paid; the receipt is on My
+  Booking and the game.
+- **Tested** on PGlite, in jsdom, and against a fake gateway; not on the
+  Postgres run and with no acceptance scenario; online payment is the
+  [payments integration](#integrations-awaiting-live-verification-or-a-partner).
 
 ### Money (M)
 

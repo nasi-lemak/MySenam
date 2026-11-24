@@ -199,6 +199,7 @@ describe("the data export holds the person's payments and what venues' systems w
  */
 const HOLDS_PEOPLE: Record<string, string> = {
   account_bookers: "erased with the person (lib/privacy.ts eraseCustomer)",
+  addon_purchases: "the buyer's name and number anonymised on erasure (lib/privacy.ts eraseCustomer) and after bookingIdentityDays; the purchase stays with its booking",
   approval_requests: "erased (lib/approvals.ts eraseApprovals) and by its own retention (lib/approval-retention.ts)",
   bookings: "anonymised on erasure and after bookingIdentityDays",
   coaches: "a venue's staff member's contact, not a customer's",

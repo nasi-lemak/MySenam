@@ -1509,7 +1509,8 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
 
 /**
  * A player who paid their share and is no longer playing — they left, were
- * removed, or the booking went — is owed it back, by the venue, like any
+ * removed, or the booking went — is owed it back (and the extras they added
+ * for themselves, lib/addon-purchases.ts), by the venue, like any
  * online payment for something that did not happen. The amount owed back.
  *
  * Where the game goes on without them, their share comes off what the booking
@@ -1519,6 +1520,8 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
  */
 async function shareOwedBack(playerId: number, bookingGone = false): Promise<number> {
   const db = getDb();
+  // Extras they added for themselves go with their place, in full (lib/addon-purchases.ts); the booking gone, they go with it.
+  if (!bookingGone) await (await import("./addon-purchases")).playerLeftGame(playerId);
   const repaid = (await db
     .prepare(
       `UPDATE online_payments SET refund_due = amount
