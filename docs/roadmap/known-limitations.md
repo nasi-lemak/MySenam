@@ -1720,8 +1720,8 @@ and a lawyer's approval.
   is inside the days ahead the customer may book (at a venue on the default 14
   days, from 7 days before), until 28 days after it. A series whose last week
   is further off cannot be renewed early.
-- **Tested** on PGlite and in jsdom; not on the Postgres run and with no
-  acceptance scenario yet.
+- **Tested** on PGlite, in jsdom and in a browser (*Renew AW*,
+  `tests/uat/round10-money.uat.ts`); not on the Postgres run.
 
 ### Bringing customers across
 
@@ -1758,10 +1758,14 @@ does not do, as decided by the team on 22 November 2026 or found while building 
   How opening balances (credit owed, entries owed) are treated in the venue's books
   is provisional and for the venue's adviser to confirm; nothing here presents it as
   verified ([pricing](../features/pricing.md#passes-and-memberships-brought-across)).
-- **Not run on Postgres or in a browser** (4). The import's tests run on PGlite; the
+- **Not run on Postgres** (4). The import's tests run on PGlite; the
   all-or-nothing transaction and its savepoints are the same code the booking engine
-  uses on both, but the import itself has not been run against Postgres or driven in
-  a browser.
+  uses on both, but the import itself has not been run against Postgres. It is driven
+  in a browser by *Import AV* (`tests/uat/round10-money.uat.ts`).
+- **A row's own words do not count in the plural** (3). What the preview says of a row
+  reads *1 weeks booked* or *1 entries left* where the number is one: the server's row
+  phrases have no singular form yet. The import button and the notice after it do
+  (B85).
 
 ### Classes included in a membership
 
@@ -1793,7 +1797,8 @@ what this version does not do:
 - **Classes priced at nothing** include nothing (there is nothing to take off), and a
   session at another price is not one an included place may move to, as for every
   moved place.
-- No acceptance (UAT) scenario covers it yet; concurrency is exercised on PGlite only.
+- Concurrency is exercised on PGlite only; the browser scenario (*Classes AX*,
+  `tests/uat/round10-money.uat.ts`) covers one member's month, not two enrolments at once.
 
 ### A member asking to freeze their membership
 
@@ -1819,7 +1824,8 @@ what this version does not do:
   email integration's, not live-verified.
 - A subscription is still charged while frozen, as for any suspension
   ([suspending a membership](../features/pricing.md#suspending-a-membership)).
-- No acceptance (UAT) scenario covers it yet.
+- The browser scenario (*Freeze AY*, `tests/uat/round10-money.uat.ts`) covers asking
+  and a manager approving; declining and withdrawing are covered in jsdom only.
 
 ### An emergency contact for a child
 
@@ -2229,6 +2235,7 @@ IDs are not reused. Each fix came with the test recommended above.
 | B82 | `GET /api/v1/bookings` stopped at 1000 bookings with nothing to say so, and read each booking in several queries of its own | Pages with `limit`, `after` and `next`, by court and status, in the same few queries per page | `tests/api-devices.test.ts` |
 | B83 | On a court offering several activities the API gave a booking's `sport` as the court's first activity, while webhooks gave the one booked | Both give the activity booked | `tests/api-devices.test.ts` |
 | B84 | What the activity catalogue keeps in the code and not in the `activities` table was lost once the table was read (on the server, and in the browser, which is handed the server's list): whether an activity is usually sold as entry (`entrySuited`), so search did not open on walking in for a gym, climbing or bouldering, and the booking-rules editor did not offer entry for them, as [discovery](../features/discovery.md) and [activities](../features/activities.md) describe. Found while adding the activities' game sizes, which would have been lost the same way; a built-in read from the table now keeps both (`src/lib/activities.ts`) | `tests/activities.test.ts` (*holds every built-in*) |
+| B85 | *Bring your customers across* said *Import 1 rows* and *Brought across: 1 rows. 1 were already here.* for a single row: the button and the notice now count in the singular for one (*Import 1 row*, *1 was already here*). Found by the acceptance scenario *Import AV* | `tests/components/customer-import.test.tsx`, `tests/uat/round10-money.uat.ts` |
 
 #### Business-process audit, 6 November 2026
 
