@@ -1119,9 +1119,14 @@ async function participantRecord(id: number): Promise<Record<string, unknown>> {
   };
 }
 
-/** SQL: who verified something, as a staff role (`a`, an admin), never their name: front desk, a manager, or the platform's owner. */
+/**
+ * SQL: who verified something, as a staff role (`a`, an admin), never their name: front desk, a manager, or the platform's owner.
+ * The role is the one they hold now at the venue concerned (`v`, the venue the record is at; `staff_venue_roles`, ADR 0092), not at
+ * their home branch; somebody no longer working there is named by the role they held at their home branch.
+ */
 export const VERIFIED_BY_ROLE = `CASE WHEN a.id IS NULL THEN NULL WHEN a.venue_id IS NULL AND a.business_id IS NULL THEN 'platform owner'
-  WHEN a.venue_id IS NOT NULL AND a.role = 'desk' THEN 'front desk' ELSE 'manager' END`;
+  WHEN COALESCE((SELECT vr.role FROM staff_venue_roles vr WHERE vr.admin_id = a.id AND vr.venue_id = v.id),
+                CASE WHEN a.venue_id IS NOT NULL THEN a.role ELSE 'manager' END) = 'desk' THEN 'front desk' ELSE 'manager' END`;
 
 /**
  * For an account's export (lib/privacy.ts): the participants it manages (not

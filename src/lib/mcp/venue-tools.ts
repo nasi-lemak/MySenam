@@ -309,8 +309,9 @@ const cancelBooking: McpTool = {
  * entries do; or the member of staff signed in through an assistant, by name,
  * as acting through it ("Maya through Claude (AI assistant)").
  */
-export const by = (ctx: McpContext): { id: number | null; name: string } =>
-  ctx.person ? { id: ctx.person.adminId, name: ctx.person.acting.name } : { id: null, name: `API key ${caller(ctx).keyId}` };
+export const by = (ctx: McpContext): { id: number | null; name: string; role?: "manager" | "desk" } =>
+  // With the role they act with at this venue, which the activity log records (ADR 0092).
+  ctx.person ? { id: ctx.person.adminId, name: ctx.person.acting.name, role: ctx.person.role } : { id: null, name: `API key ${caller(ctx).keyId}` };
 
 /** Who a participant's record names as booking them through an assistant. */
 const actor = (ctx: McpContext): { adminId: number | null; name: string } => {

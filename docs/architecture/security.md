@@ -292,7 +292,19 @@ read on every request, so a branch taken off is out of reach at the next one. A
 branch of another business is refused by a database trigger as well as the
 library. Two-factor rules apply by the account's highest role. A new address for
 such an account can be sent again only by whoever manages the account (a business
-manager), not a branch manager of its home branch, so it cannot be redirected.
+manager), not a branch manager of its home branch, so it cannot be redirected; a new
+address still waiting is withdrawn when the account is given another branch or a
+role, and accepting one asks again whether whoever asked for it may still manage the
+account as it now is, refusing otherwise. Who may approve a safety assessment or
+record a sign-off reads the role at the requirement's venue from the database
+(`staffGrants` in `src/lib/approvals.ts`), never the home role. Pages outside the
+admin routes (`getActingStaff`) see the same narrowed session; one that has not chosen
+a branch acts with the lowest of its roles. `staff_venue_roles` counts a branch
+account's row only for its home or a branch of the same business (migration 0384),
+as `toAdmins` does: a venue cannot move from one business to another today
+(`groupIntoBusiness` leaves a venue already in a business where it is) and the
+trigger refuses such rows, but the view decides access, so it does not rely on
+either staying true.
 
 How it was checked (`tests/staff-branches.test.ts`, run on PGlite): for an account
 that is front desk at A and a manager at B, every admin route and method is called
@@ -301,7 +313,11 @@ before a branch is chosen (each `409 BRANCH_REQUIRED`), working at A (every
 venue), and working at B (none refused for role or venue); every route is called
 with a branch of another business's identifiers, and must neither show its marker
 nor change its rows; after B is taken off, the same session's next requests are
-swept the same way against B. Credential owners, the activity log's role,
+swept the same way against B. The same role sweep runs the other way round, for an
+account that is a manager at its home A and front desk at B: refused at B, not at A.
+An independent review of the first version found the approvals check reading the
+home role and an address change surviving a wider grant; both are fixed with tests
+in the same file. Credential owners, the activity log's role,
 two-factor and who may manage such an account have tests of their own there.
 
 ## Rate limiting

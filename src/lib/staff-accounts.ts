@@ -11,7 +11,7 @@ import { chosenStaffLocale, staffReaderLocale } from "./staff-locales";
 import { logAction } from "./activity";
 import { credentialsToReview, endOwnedCredentials, type CredentialsToReview } from "./credential-owners";
 import { MIN_PASSWORD } from "./password-reset";
-import { deleteAdmin, getAdminById, isManager, isOwner, listAdminsFor, setStaffRole, type Admin, type HeldBranch } from "./admin-auth";
+import { atBranch, deleteAdmin, getAdminById, isManager, isOwner, listAdminsFor, setStaffRole, type Admin, type HeldBranch } from "./admin-auth";
 import type { StaffRole } from "./roles";
 
 /**
@@ -146,6 +146,7 @@ interface InvitationRow {
   business_id: number | null;
   role: StaffRole;
   locale: string | null;
+  invited_by?: number | null;
   invited_by_name?: string | null;
   sent_at: string;
   expires_at: string;
@@ -353,6 +354,21 @@ export async function withdrawInvitation(by: Admin, id: number): Promise<{ ok: t
   return { ok: true };
 }
 
+/** Whether the member of staff who asked for an account's new address may still manage the account as it is now, at its home branch. */
+async function inviterStillManages(inviterId: number | null, adminId: number): Promise<boolean> {
+  const [inviter, target] = [inviterId === null ? null : await getAdminById(inviterId), await getAdminById(adminId)];
+  if (!inviter || !target) return false;
+  const acting = inviter.heldBranches !== null && target.venueId !== null ? (atBranch(inviter, target.venueId) ?? inviter) : inviter;
+  return mayManage(acting, target);
+}
+
+/** An account given more (another branch, another role): any new address still waiting for it is withdrawn, to be asked again by whoever manages it now. */
+async function withdrawAddressChanges(adminId: number): Promise<void> {
+  await getDb()
+    .prepare("UPDATE staff_invitations SET withdrawn_at = datetime('now') WHERE admin_id = ? AND accepted_at IS NULL AND withdrawn_at IS NULL")
+    .run(adminId);
+}
+
 class Refused extends Error {
   constructor(readonly refusal: Refusal) {
     super(refusal.error);
@@ -390,6 +406,9 @@ export async function acceptInvitation(token: string, password: string): Promise
           .get(row.name, row.email, hashPassword(password), row.venue_id, row.venue_id === null ? row.business_id : null, row.venue_id !== null ? row.role : "manager", chosenStaffLocale(row.locale))) as { id: number };
         return { adminId: made.id, row };
       }
+      // A new address moves the account only while whoever asked for it may still manage the account as it is now: a branch
+      // manager's change of a front-desk account's address does not carry over to an account since given more (ADR 0092).
+      if (!(await inviterStillManages(row.invited_by ?? null, row.admin_id))) throw new Refused(coded("RESET_INVALID", 400));
       await db.prepare("UPDATE admins SET email = ?, password_hash = ? WHERE id = ?").run(row.email, hashPassword(password), row.admin_id);
       // A new address and password: whoever was signed in as the account before is not now.
       await db.prepare("DELETE FROM admin_sessions WHERE admin_id = ?").run(row.admin_id);
@@ -449,6 +468,7 @@ export async function changeRole(by: Admin, id: number, role: StaffRole, venueId
     return refuse("At your own branch you add, change and remove front-desk staff; a business manager makes somebody a manager.", 403);
   await withTransaction(async () => {
     await setStaffRole(id, role, at.venueId);
+    await withdrawAddressChanges(id);
     // A manager made front desk no longer holds what only a manager may at that branch: the API keys and webhook addresses that were
     // theirs there stop with the role (they would stop at their next use anyway, the authority being read each time; this writes down
     // which, ADR 0064). Theirs at a branch where they are still a manager keep working.
@@ -480,9 +500,12 @@ export async function addBranch(by: Admin, id: number, venueId: number, role: St
     .prepare("SELECT 1 AS x FROM venues v JOIN venues h ON h.id = ? WHERE v.id = ? AND v.business_id IS NOT NULL AND v.business_id = h.business_id")
     .get(target.venueId, venueId)) as { x: number } | undefined;
   if (!same) return refuse("A member of staff works at branches of one business only.", 409);
-  await db
-    .prepare("INSERT INTO admin_branches (admin_id, venue_id, role, added_by) VALUES (?, ?, ?, ?)")
-    .run(id, venueId, role === "desk" ? "desk" : "manager", by.id);
+  await withTransaction(async () => {
+    await db
+      .prepare("INSERT INTO admin_branches (admin_id, venue_id, role, added_by) VALUES (?, ?, ?, ?)")
+      .run(id, venueId, role === "desk" ? "desk" : "manager", by.id);
+    await withdrawAddressChanges(id);
+  });
   await logAction(by, {
     venueId,
     action: "staff.branch_added",
