@@ -12,6 +12,8 @@ export interface StaffAction {
   action: string;
   detail: string | null;
   createdAt: string;
+  /** The role they acted with (front desk or a manager), as their session held it at the time; null for older entries and the system. */
+  actingRole: "manager" | "desk" | null;
 }
 
 /** Plain words for each kind of entry, for the log's reader. */
@@ -372,6 +374,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "tiers.set": "Changed the platform's plans by size (platform)",
   "business.grouped": "Grouped venues into a business, or added branches to one (platform)",
   "staff.promoted": "Made branch staff a business manager (platform)",
+  "staff.branch_added": "Gave a member of staff another branch, with a role there",
+  "staff.branch_removed": "Took a branch off a member of staff's account",
   "venue.approved": "Approved an application to list a venue (platform)",
   "venue.rejected": "Refused an application to list a venue (platform)",
   "venue.added": "Added a venue (platform)",

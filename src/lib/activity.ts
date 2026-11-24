@@ -28,15 +28,18 @@ import type { StaffAction } from "./activity-labels";
  * Write one entry. Never throws: a log that fails must not undo what was done (inside a transaction it is
  * written under a savepoint), except a serialization failure or deadlock, which runs the transaction again. No `id`: somebody without a staff account (a coach at their own link), by name. */
 export async function logAction(
-  admin: Pick<Admin, "name"> & { id: number | null },
+  admin: Pick<Admin, "name"> & { id: number | null; role?: unknown },
   entry: { venueId: number | null; businessId?: number | null; action: string; bookingCode?: string | null; detail?: string | null }
 ): Promise<void> {
+  // The role the member of staff acted with: for an account working at several branches, the one held at the branch its
+  // session works at (lib/admin-auth.ts `atBranch`, ADR 0092). None for the system or somebody without a staff account.
+  const role = admin.id !== null && (admin.role === "manager" || admin.role === "desk") ? admin.role : null;
   try {
     await aside(() =>
       getDb()
-        .prepare("INSERT INTO staff_actions (admin_id, admin_name, venue_id, business_id, booking_code, action, detail) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .prepare("INSERT INTO staff_actions (admin_id, admin_name, venue_id, business_id, booking_code, action, detail, acting_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         // `businessId` is for what has no venue: a change at business level, which the business's own managers read.
-        .run(admin.id, admin.name, entry.venueId, entry.venueId === null ? entry.businessId ?? null : null, entry.bookingCode ?? null, entry.action, entry.detail?.slice(0, 500) ?? null)
+        .run(admin.id, admin.name, entry.venueId, entry.venueId === null ? entry.businessId ?? null : null, entry.bookingCode ?? null, entry.action, entry.detail?.slice(0, 500) ?? null, role)
     );
   } catch (err) {
     if (mustRethrow(err)) throw err;
@@ -98,6 +101,7 @@ export async function listActivity(
     action: string;
     detail: string | null;
     created_at: string;
+    acting_role: "manager" | "desk" | null;
   }[];
   return rows.map((r) => ({
     id: r.id,
@@ -108,6 +112,7 @@ export async function listActivity(
     action: r.action,
     detail: r.detail,
     createdAt: r.created_at,
+    actingRole: r.acting_role ?? null,
   }));
 }
 

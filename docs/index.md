@@ -162,7 +162,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0089 A group's games take a roll call: each member invited, answering in or out](architecture/decisions/0089-roll-call-for-a-groups-games.md)
 [0090 A venue's own door asks MySenam who may enter, by the rules the customer already meets](architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)
 
-[0091 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md)
+[0091 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md) ·
+[0092 One login for somebody who works at several branches of one business, with a role at each](architecture/decisions/0092-one-login-for-several-branches.md)
 
 ## Integrations
 
@@ -245,7 +246,7 @@ The README used to hold everything. Sections it named in passing (*see
 | Running the marketplace, Checking a venue is real, Storefront domains | [Marketplace](product/marketplace.md) |
 | Plans by size | [Business: pricing](business/pricing.md) |
 | Two-factor authentication, Admin access, Session cookies, Signing in with Google, Checking a customer's phone number, Forgotten passwords | [Authentication](architecture/authentication.md) |
-| Managers and front desk, Businesses with several branches, A venue business's own copy | [Tenancy](architecture/tenancy.md) |
+| Managers and front desk, Businesses with several branches, One login for several branches, A venue business's own copy | [Tenancy](architecture/tenancy.md) |
 | Spreadsheets, sales journal, staff activity log, Reporting | [Reporting](features/reporting.md) |
 | API | [HTTP routes](architecture/http-api.md) |
 | Personal data | [Privacy](architecture/privacy.md); its size and TimescaleDB part in [ADR 0004](architecture/decisions/0004-plain-postgres-not-timescaledb.md) |

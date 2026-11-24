@@ -26,8 +26,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 }
 
 /**
- * `{ role: "manager" | "desk" }` for a member of branch staff, and/or
- * `{ name, email }` to correct them: a new address is invited, and the
+ * `{ role: "manager" | "desk", venueId? }` for a member of branch staff (their
+ * role at that branch; `venueId` is needed for an account working at several),
+ * and/or `{ name, email }` to correct them: a new address is invited, and the
  * account moves to it when that invitation is accepted (`{ invited: true }`).
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -42,6 +43,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.role === undefined && !correcting) return NextResponse.json({ error: "A manager or front desk." }, { status: 400 });
   if (body.role !== undefined && body.role !== "manager" && body.role !== "desk")
     return NextResponse.json({ error: "A manager or front desk." }, { status: 400 });
+  const venueId = body.venueId === undefined || body.venueId === null ? null : body.venueId;
+  if (venueId !== null && (!Number.isInteger(venueId) || (venueId as number) <= 0)) return NextResponse.json({ error: "Invalid venueId." }, { status: 400 });
   let invited = false;
   if (correcting) {
     const done = await correctStaff(admin, adminId, { name: body.name, email: body.email });
@@ -49,7 +52,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     invited = done.invited;
   }
   if (body.role === "manager" || body.role === "desk") {
-    const done = await changeRole(admin, adminId, body.role);
+    const done = await changeRole(admin, adminId, body.role, venueId as number | null);
     if (!done.ok) return NextResponse.json({ error: done.error }, { status: done.status });
   }
   return NextResponse.json({ ok: true, invited });

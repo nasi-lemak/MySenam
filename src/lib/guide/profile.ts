@@ -321,11 +321,10 @@ export async function readVenueProfile(venueId: number, opts: { today?: string }
   // ------------------------------------------------------------ people
   p.staff = {
     managers: await count(
-      `SELECT COUNT(*)::int AS n FROM admins WHERE (venue_id = ? AND role = 'manager') OR (business_id IS NOT NULL AND business_id = ?)`,
-      venueId,
-      row.business_id ?? -1
+      `SELECT COUNT(*)::int AS n FROM staff_venue_roles WHERE venue_id = ? AND role = 'manager'`,
+      venueId
     ),
-    desk: await count("SELECT COUNT(*)::int AS n FROM admins WHERE venue_id = ? AND role = 'desk'", venueId),
+    desk: await count("SELECT COUNT(*)::int AS n FROM staff_venue_roles WHERE venue_id = ? AND role = 'desk'", venueId),
     pendingInvitations: await count(
       "SELECT COUNT(*)::int AS n FROM staff_invitations WHERE venue_id = ? AND accepted_at IS NULL AND withdrawn_at IS NULL AND expires_at > datetime('now')",
       venueId

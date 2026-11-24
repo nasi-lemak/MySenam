@@ -144,8 +144,9 @@ async function appliersOf(row: Pick<AppealRow, "muted_by" | "decided_by_mute" | 
 /** The managers of a venue who may be asked to review: its business's managers and its branch's, never front desk. */
 async function managersOfVenue(venueId: number): Promise<{ name: string; email: string }[]> {
   return (await getDb()
-    .prepare("SELECT a.name, a.email FROM admins a WHERE (a.venue_id = ? AND a.role <> 'desk') OR a.business_id = (SELECT business_id FROM venues WHERE id = ?)")
-    .all(venueId, venueId)) as { name: string; email: string }[];
+    // The role each holds at this venue (staff_venue_roles, ADR 0092): a manager here, whichever branch is their home.
+    .prepare("SELECT a.name, a.email FROM staff_venue_roles r JOIN admins a ON a.id = r.admin_id WHERE r.venue_id = ? AND r.role = 'manager'")
+    .all(venueId)) as { name: string; email: string }[];
 }
 
 const APPEAL_SQL = `SELECT p.id, p.mute_id, p.group_id, p.user_id, p.message, p.created_at, g.name AS group_name, u.name AS person,

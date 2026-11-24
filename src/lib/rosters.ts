@@ -250,7 +250,7 @@ const keyOf = (kind: PersonKind, id: number) => `${kind}:${id}`;
 /** The people a venue rosters: its own staff accounts, and its coaches who still take lessons. */
 export async function rosterPeople(venueId: number): Promise<RosterPerson[]> {
   const db = getDb();
-  const staff = (await db.prepare("SELECT id, name FROM admins WHERE venue_id = ? ORDER BY name, id").all(venueId)) as { id: number; name: string }[];
+  const staff = (await db.prepare("SELECT a.id, a.name FROM admin_branches ab JOIN admins a ON a.id = ab.admin_id WHERE ab.venue_id = ? ORDER BY a.name, a.id").all(venueId)) as { id: number; name: string }[];
   const coaches = (await db.prepare("SELECT id, name FROM coaches WHERE venue_id = ? AND active = 1 ORDER BY name, id").all(venueId)) as { id: number; name: string }[];
   return [...staff.map((p) => ({ kind: "staff" as const, id: p.id, name: p.name })), ...coaches.map((p) => ({ kind: "coach" as const, id: p.id, name: p.name }))];
 }

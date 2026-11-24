@@ -73,10 +73,11 @@ export async function tellVenueStaffEach(venueId: number, write: WriteAlert, opt
   const except = new Set((opts.exceptEmails ?? []).map((e) => e.toLowerCase()));
   const people = (await getDb()
     .prepare(
-      `SELECT a.email, a.name, a.locale FROM admins a
-        WHERE (a.venue_id = ? OR a.business_id = (SELECT business_id FROM venues WHERE id = ?))${opts.managersOnly ? " AND NOT (a.venue_id IS NOT NULL AND a.role = 'desk')" : ""}`
+      // Whoever works at this venue, by the role they hold here (staff_venue_roles, ADR 0092).
+      `SELECT a.email, a.name, a.locale FROM staff_venue_roles r JOIN admins a ON a.id = r.admin_id
+        WHERE r.venue_id = ?${opts.managersOnly ? " AND r.role = 'manager'" : ""} ORDER BY a.id`
     )
-    .all(venueId, venueId)) as { email: string; name: string; locale: string | null }[];
+    .all(venueId)) as { email: string; name: string; locale: string | null }[];
   const told = people.filter((x) => x.email.trim() !== "" && !except.has(x.email.toLowerCase()));
   for (const p of told) {
     const t = staffTranslator(staffReaderLocale(p.locale));

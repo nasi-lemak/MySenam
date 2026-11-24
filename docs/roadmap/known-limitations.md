@@ -232,6 +232,7 @@ and are not counted below.
 | [Ways some activities are sold](#activities): cycling heats, choosing a kind within one fleet | 5 | Venues selling them | [Roadmap](roadmap.md) rows; built when such a venue signs |
 | [Rosters and supervision](#rosters-and-supervision): court time that is not a booking is not asked; no end date on a pattern; no messages; a legally required qualification is the venue's declaration, never verified | 2 / 5 | Venues with supervised activities | Kept; the owner decides the open question in the section |
 | [Launch and tide windows](#launch-and-tide-windows): a venue's own table, never a forecast; a manager may override an advisory window with a reason, never a hard one; no owner emergency override | 5 | Venues hiring on water | Kept; the owner decides whether the worklist should message customers |
+| [One login for several branches](#one-login-for-several-branches): one branch at a time; one business only; exports' "verified by" role reads the home branch | 3 / 5 | Staff of businesses with several branches | Kept as decided (ADR 0092) |
 | [Finding an opponent](#finding-an-opponent): a typed team name, no roster; the level not enforced; older open-game notes may still hold contact details; a late cancellation's keep measured on the court; no browser scenario | 3 / 5 | Captains of team sports | Kept (decided 23 November 2026); the [email and payment integrations](#integrations-awaiting-live-verification-or-a-partner) checked live |
 | [Messages between players](#messages-between-players): a minor writes only in a supervised youth group of a community group, and in production only once the owner approves the launch; guardian consent is a declared word, never verified; the notice email unverified; no browser scenario | 5 / 6 | Players, guardians | Kept; the [email integration](#integrations-awaiting-live-verification-or-a-partner) is checked live |
 | [Youth messaging: pending legal verification](#youth-messaging-pending-legal-verification): eight questions, each with an interim measure in force, none a defect; youth messaging stays off in production until the launch gate | 7 | Children, guardians, venues, reported adults | The owner takes [the checklist](../operations/legal-review-youth-messaging.md) to a Malaysian lawyer and a child-safeguarding professional |
@@ -1298,6 +1299,26 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   the routes and the screens are tested on PGlite; the emails' live delivery is
   the email [integration](#integrations-awaiting-live-verification-or-a-partner)
   and paying the half is the payments one.
+
+### One login for several branches
+
+([One login for several branches](../architecture/tenancy.md#one-login-for-several-branches),
+[ADR 0092](../architecture/decisions/0092-one-login-for-several-branches.md).)
+
+- **One branch at a time:** a session works at the branch it chose; to see
+  another it switches. Screens across branches stay a business manager's.
+- **One business:** a login holds branches of one business only; somebody
+  working for two businesses keeps two logins.
+- **Read as a whole, the lowest role:** where a page outside the admin routes
+  (an AI assistant's consent page, a counter booking on the public pages)
+  recognises a login whose session has not chosen a branch, it acts with the
+  lowest of its roles at each of its branches; a manager at B who has not
+  chosen B is treated as front desk there until they do.
+- **"Verified by" in a person's export** (`VERIFIED_BY_ROLE`, `src/lib/participants.ts`)
+  names the staff member's role at their home branch as it is now, not the role
+  at the venue where they verified.
+- **Invitations are for one branch:** a new person is invited to one branch;
+  a business manager gives further branches once the account exists.
 
 ### A group organiser's week
 

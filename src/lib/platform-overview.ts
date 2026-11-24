@@ -69,7 +69,7 @@ export async function platformOverview(): Promise<OverviewVenue[]> {
        seen AS (
          SELECT v.id AS venue_id, MAX(a.last_seen_at) AS staff_last_seen,
                 COUNT(*) FILTER (WHERE a.last_seen_at >= datetime('now', '-${QUIET_DAYS} days'))::int AS staff_recent
-           FROM venues v JOIN admins a ON a.venue_id = v.id OR (a.business_id IS NOT NULL AND a.business_id = v.business_id)
+           FROM venues v JOIN staff_venue_roles r ON r.venue_id = v.id JOIN admins a ON a.id = r.admin_id
           GROUP BY v.id
        ),
        cases AS (

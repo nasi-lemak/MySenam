@@ -109,6 +109,9 @@ of the admin dashboard by scanning a QR code.
   the rule applied is not staff until its account has enrolled, and a branch staff
   member made manager (or a desk account made manager) must enrol at the next
   thing they do; after a reset the account is back to enrolling.
+- **By the highest role**: a login working at several branches is held to its
+  highest role there, so a manager at any branch counts as a manager wherever it
+  works ([one login for several branches](tenancy.md#one-login-for-several-branches)).
 - **Compulsory** with `MYSENAM_STAFF_2FA` (`owners`, `managers` or `all`): an
   account without it can sign in only to set it up, and cannot turn it off. What the
   dashboard is told about such an account (`/api/admin/auth/me`) is that and nothing else:

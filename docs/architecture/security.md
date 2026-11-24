@@ -274,6 +274,36 @@ found by its hash; a booking's short code is never taken at a door, being printe
 receipts and far easier to guess, only its 128-bit check-in token. No offline list of
 codes is given to any device.
 
+## One login for several branches
+
+A staff login may work at several branches of one business with a role at each
+([tenancy](tenancy.md#one-login-for-several-branches),
+[ADR 0092](decisions/0092-one-login-for-several-branches.md)). What changed, for
+security: what a request may reach and do was read from one venue and one role
+per account; it is now read from the branch the session chose and the role held
+there. That happens in one place, `getAdminByToken` (`atBranch`), before
+`requireAdmin`, so the existing checks (`MANAGER_ONLY`, `denyVenue`, each
+route's own) see an account of one branch and are unchanged; `roleAt` and the
+view `staff_venue_roles` are the only answers to "the role at a venue", used by
+credential owners, the AI assistants' grants, alerts and counts. A session that
+has not chosen is refused every admin route but its own (`409 BRANCH_REQUIRED`),
+and read as a whole the account has the lowest of its roles. The branches are
+read on every request, so a branch taken off is out of reach at the next one. A
+branch of another business is refused by a database trigger as well as the
+library. Two-factor rules apply by the account's highest role. A new address for
+such an account can be sent again only by whoever manages the account (a business
+manager), not a branch manager of its home branch, so it cannot be redirected.
+
+How it was checked (`tests/staff-branches.test.ts`, run on PGlite): for an account
+that is front desk at A and a manager at B, every admin route and method is called
+before a branch is chosen (each `409 BRANCH_REQUIRED`), working at A (every
+`MANAGER_ONLY` route `403 MANAGER_ONLY`, no other route refused for role or
+venue), and working at B (none refused for role or venue); every route is called
+with a branch of another business's identifiers, and must neither show its marker
+nor change its rows; after B is taken off, the same session's next requests are
+swept the same way against B. Credential owners, the activity log's role,
+two-factor and who may manage such an account have tests of their own there.
+
 ## Rate limiting
 
 Password endpoints and anything addressable by a short code are rate limited

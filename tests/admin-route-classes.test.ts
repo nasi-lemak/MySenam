@@ -50,6 +50,9 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "DELETE /api/admin/admins/[id]": "manager",
   "PATCH /api/admin/admins/[id]": "manager",
   "POST /api/admin/admins/[id]/two-factor-reset": "manager",
+  // The branches an account works at, with its role at each (ADR 0092): the owner's and a business manager's, refused to a branch manager inside.
+  "DELETE /api/admin/admins/[id]/branches": "manager",
+  "POST /api/admin/admins/[id]/branches": "manager",
   "DELETE /api/admin/admins/invitations/[id]": "manager",
   "POST /api/admin/admins/invitations/[id]": "manager",
   "GET /api/admin/approvals": "desk",
@@ -71,6 +74,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/attendance/report": "manager",
   "GET /api/admin/attention": "desk",
   "POST /api/admin/attention": "desk",
+  // Which of its branches a session works at (ADR 0092): the caller's own session.
+  "POST /api/admin/auth/branch": "account",
   "POST /api/admin/auth/forgot": "account",
   "POST /api/admin/auth/invitation": "account",
   "POST /api/admin/auth/language": "account",
