@@ -256,6 +256,9 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/memberships/[id]/suspension": "manager",
   "GET /api/admin/membership-freezes": "desk",
   "POST /api/admin/membership-freezes/[id]": "manager",
+  // A message to everyone booked on one class session or lesson: the venue's desk or managers (lib/session-messages.ts).
+  "GET /api/admin/session-messages": "desk",
+  "POST /api/admin/session-messages": "desk",
   "GET /api/admin/memberships/[id]/void": "manager",
   "POST /api/admin/memberships/[id]/void": "manager",
   "GET /api/admin/memberships/flags": "desk",

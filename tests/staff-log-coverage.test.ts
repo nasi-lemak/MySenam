@@ -32,6 +32,7 @@ const NEEDS_NO_ENTRY: Record<string, string> = {
   "auth/reset POST": "setting a password from a reset link: nobody is signed in, and nothing at a venue changes",
   "auth/password POST": "changing one's own password: nothing at a venue changes",
   "auth/language POST": "choosing the language one's own screens and messages are in: nothing at a venue changes",
+  "auth/branch POST": "choosing which of one's own branches this session works at: nothing at a venue changes (ADR 0092)",
   // The platform owner running the install itself: no venue's day, bookings, money or settings.
   "errors POST": "the platform owner marking an error report dealt with",
   "system POST": "the platform owner clearing a system alert",
