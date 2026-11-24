@@ -87,7 +87,10 @@ describe("the same rates for every court of a sport", () => {
     for (const id of badminton) expect(await rates(id)).toEqual([22, 32, 18, null]);
     // The other sport is left alone.
     expect(await rates(squash)).toEqual([25, 35, null, null]);
-    const q = await quoteFor({ courtId: badminton[2], date: day(3), start: at(10), minutes: 60 });
+    // A weekday, so 10:00 is off-peak (a weekend is peak all day).
+    let weekday = day(3);
+    while ([0, 6].includes(dayOfWeek(weekday))) weekday = addDays(weekday, 1);
+    const q = await quoteFor({ courtId: badminton[2], date: weekday, start: at(10), minutes: 60 });
     expect(q).toMatchObject({ ok: true, quote: { court: 22 } });
     const log = (await listActivity([venueId])).filter((e) => e.action === "court.changed" && (e.detail ?? "").includes("3 courts at once"));
     expect(log).toHaveLength(3);

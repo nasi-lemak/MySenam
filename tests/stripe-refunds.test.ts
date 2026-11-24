@@ -131,12 +131,13 @@ describe("refunding through Stripe", () => {
     sent = [];
     const results = await Promise.all([refundOnline(id, venueId), refundOnline(id, venueId)]);
     // The claim is taken before Stripe is asked, so exactly one of the two goes
-    // ahead — whichever got there first — and the other is told it is under way.
+    // ahead — whichever got there first — and the other is told it is under way,
+    // or, had it looked only once the claim was taken, that nothing is owed.
     const won = results.filter((r) => r.ok);
     const lost = results.filter((r) => !r.ok);
     expect(won).toHaveLength(1);
     expect(won[0]).toMatchObject({ pending: true });
-    expect(lost).toEqual([expect.objectContaining({ ok: false, error: expect.stringMatching(/being refunded/) })]);
+    expect(lost).toEqual([expect.objectContaining({ ok: false, error: expect.stringMatching(/being refunded|Nothing is owed back/) })]);
     // Stripe was asked once, and one refund is on the books, for what was owed.
     expect(sent.filter((r) => r.url === "https://api.stripe.com/v1/refunds")).toHaveLength(1);
     const rows = await getDb()

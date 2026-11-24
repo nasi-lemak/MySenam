@@ -10,6 +10,7 @@
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS level TEXT CHECK (level IN ('all', 'beginner', 'intermediate', 'advanced', 'competitive'));
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS age_min INTEGER CHECK (age_min BETWEEN 0 AND 99);
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS age_max INTEGER CHECK (age_max BETWEEN 0 AND 99);
+ALTER TABLE classes DROP CONSTRAINT IF EXISTS classes_age_range;
 ALTER TABLE classes ADD CONSTRAINT classes_age_range CHECK (age_min IS NULL OR age_max IS NULL OR age_min <= age_max);
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS description TEXT CHECK (char_length(description) <= 500);
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS equipment TEXT CHECK (equipment IN ('provided', 'bring', 'some'));
@@ -20,6 +21,7 @@ ALTER TABLE classes ADD COLUMN IF NOT EXISTS equipment_note TEXT CHECK (char_len
 -- the day passed: open to everyone. Nothing is held or charged; it is first claim only.
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS priority_series TEXT;
 ALTER TABLE classes ADD COLUMN IF NOT EXISTS priority_ends_on TEXT;
+ALTER TABLE classes DROP CONSTRAINT IF EXISTS classes_priority_both;
 ALTER TABLE classes ADD CONSTRAINT classes_priority_both CHECK ((priority_series IS NULL) = (priority_ends_on IS NULL));
 
 -- class_age_checks: how each place in a class with an age range met it, as declared. One row per place: on its enrolment

@@ -53,7 +53,10 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/bookings/extras?${query}`, { cache: "no-store" });
-      if (res.ok) setState((await readJson(res)) as unknown as ExtrasStateView);
+      if (!res.ok) return;
+      const data = await readJson(res);
+      // An answer without the lists (an older server, a proxy's page) shows nothing rather than breaking the booking page.
+      if (Array.isArray(data.purchases) && Array.isArray(data.offered)) setState(data as unknown as ExtrasStateView);
     } catch {
       // Nothing to show: the rest of the page stands.
     }

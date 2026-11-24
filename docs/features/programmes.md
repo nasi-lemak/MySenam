@@ -1157,8 +1157,8 @@ migration 0379):
   roster (*Message everyone booked*) or from a lesson's row in the bookings list;
   and the session's own coach at their private link
   ([above](#a-coachs-own-schedule-no-account-needed)), on a lesson of theirs or a
-  class they are the instructor of, from a week before it (and on a session that
-  ended yesterday, in their past list). Never another coach (answered as not
+  class they are the instructor of, from a week before it (and in their past list,
+  on a session until a day after it ended). Never another coach (answered as not
   found), another venue's staff, or the platform's owners (`SMSG_STAFF_ONLY`).
 - **What.** Plain text up to 500 characters, sent as written; no attachments
   (`SMSG_TEXT_ONLY`). Each recipient gets it inside a fixed wrapper in their own

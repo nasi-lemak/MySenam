@@ -215,7 +215,8 @@ describe("starting a branch from another's set-up", () => {
           WHERE table_schema = current_schema() AND column_name IN ('venue_id', 'court_id') ORDER BY 1`
       )
       .all()) as { table_name: string; column_name: string }[];
-    const allowed = new Set<string>([...COPIED_TABLES, "venue_applications", "staff_actions"]);
+    // `staff_venue_roles` is a view, not a copy: it lists the business's managers at every branch, the new one included (ADR 0092).
+    const allowed = new Set<string>([...COPIED_TABLES, "venue_applications", "staff_actions", "staff_venue_roles"]);
     const copied: string[] = [];
     for (const { table_name, column_name } of tables) {
       if (allowed.has(table_name)) continue;

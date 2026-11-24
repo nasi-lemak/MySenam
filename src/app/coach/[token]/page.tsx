@@ -10,6 +10,7 @@ import { addDays, formatHour, todayISO } from "@/lib/time";
 import CoachSelfService from "@/components/CoachSelfService";
 import CoachRegister from "@/components/CoachRegister";
 import CoachSessionMessage from "@/components/CoachSessionMessage";
+import { sendWindow } from "@/lib/session-messages";
 import Link from "next/link";
 import { linkIn } from "@/lib/link-locale";
 import { staffLocale, staffTranslator } from "@/lib/staff-i18n";
@@ -124,8 +125,8 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
                 <span className="text-slate-600">
                   {p.marked > 0 ? t("coachpage.pastCame", { came: p.came, marked: p.marked }) : t("coachpage.pastNoRegister")}
                 </span>
-                {/* A session that ended yesterday may still be messaged until a day after it (the server holds the exact window). */}
-                {p.date >= addDays(today, -1) && <CoachSessionMessage token={token} kind={p.kind} id={p.id} />}
+                {/* A session that has ended may still be messaged until a day after it, by the window the server holds to. */}
+                {sendWindow({ ...p, zone: found.zone, cancelled: false }).state === "open" && <CoachSessionMessage token={token} kind={p.kind} id={p.id} />}
               </li>
             ))}
           </ul>
