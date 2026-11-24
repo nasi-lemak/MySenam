@@ -28,7 +28,7 @@ import {
 import { savePaymentSettings, settleBill, startBookingPayment, startSplitPayment } from "../src/lib/payments";
 import { blockPlayer, reportPlayer } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
-import { splitBooking, splitByToken } from "../src/lib/splits";
+import { bookerSplit, splitBooking, splitByToken } from "../src/lib/splits";
 import { adminCancelBooking, cancelBooking, createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 
@@ -379,8 +379,9 @@ describe("money", () => {
     const booker = await player();
     const { b, listing } = await listed(booker, "half");
     expect(listing).toMatchObject({ money: "half", half: 40 });
-    // The booker's own split waits: the half is the opposing team's.
+    // The booker's own split waits: the half is the opposing team's, and none is shown to the booker as a link for friends (B87).
     expect(await splitBooking(b.code, b.phone, 3)).toMatchObject({ ok: false, status: 409 });
+    expect(await bookerSplit(b.code, b.phone)).toEqual({ waits: "opponent" });
     const a = await player();
     expect((await findOpponents(a.id)).find((l) => l.id === listing.id)).toMatchObject({ money: "half", half: 40 });
     const ra = await asked(a, listing.id);
@@ -402,6 +403,11 @@ describe("money", () => {
     expect((await findBooking(b.code, b.phone))!).toMatchObject({ sharesPaid: 40, paymentStatus: "unpaid", status: "confirmed" });
     expect((await myRequests(a.id)).find((r) => r.id === ra.id)!.share).toMatchObject({ paid: true });
     expect((await bookerListingOf(booker.id, b.code))!.share).toMatchObject({ amount: 40, paid: true });
+    // The half stays the share fixed on acceptance once paid, never half of what is left (B87: it read RM20); the
+    // booker's split panel still has nothing of the opposing team's share to offer friends.
+    expect((await bookerListingOf(booker.id, b.code))!.half).toBe(40);
+    expect((await myRequests(a.id)).find((r) => r.id === ra.id)!.listing.half).toBe(40);
+    expect(await bookerSplit(b.code, b.phone)).toEqual({ waits: "opponent" });
 
     // Withdrawing: the half is owed back by the venue, the booking owes it again, the link takes no more.
     expect(await withdrawRequest(a.id, ra.id)).toEqual({ ok: true });

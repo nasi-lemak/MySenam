@@ -154,7 +154,7 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
               <li className="text-slate-600">{t("coachpage.owedSplit", { paid: money(owed.totals.paidFees), unpaid: money(owed.totals.unpaidFees) })}</li>
               {owed.totals.scheduledLessons > 0 && (
                 <li className="text-slate-600">
-                  {t("coachpage.owedScheduled", { n: owed.totals.scheduledLessons, amount: money(owed.totals.scheduledPaidFees + owed.totals.scheduledUnpaidFees) })}
+                  {t.plural("coachpage.owedScheduled", owed.totals.scheduledLessons, { amount: money(owed.totals.scheduledPaidFees + owed.totals.scheduledUnpaidFees) })}
                 </li>
               )}
               {owed.totals.noShows > 0 && <li className="text-slate-600">{t("coachpage.owedNoShows", { n: owed.totals.noShows, amount: money(owed.totals.noShowFees) })}</li>}

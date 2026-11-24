@@ -238,10 +238,16 @@ export async function sharesOf(split: Pick<Split, "id" | "parts">): Promise<Shar
   return [...paid, ...Array.from({ length: friends - paid.length }, (): ShareState => ({ paid: false }))];
 }
 
-/** The booker's own split, by their code and number (the proof `splitBooking` asks), with who paid each share; null if not split. */
-export async function bookerSplit(code: string, phone: string): Promise<{ split: Split; shares: ShareState[] } | null> {
+/**
+ * The booker's own split, by their code and number (the proof `splitBooking` asks), with who paid each share; null if not
+ * split. `{ waits: "opponent" }` while the booking is listed, or matched, with an opposing team paying half
+ * (lib/opponents.ts): their share is theirs, never a link for the booker's friends, and the booker's own split waits (B87).
+ */
+export async function bookerSplit(code: string, phone: string): Promise<{ split: Split; shares: ShareState[] } | { waits: "opponent" } | null> {
   const booking = await findBooking(code, phone);
   if (!booking) return null;
+  if (await getDb().prepare("SELECT 1 FROM opponent_listings WHERE booking_id = ? AND money = 'half' AND status IN ('open', 'matched')").get(booking.id))
+    return { waits: "opponent" };
   const split = await splitFor(booking.id);
   return split ? { split, shares: await sharesOf(split) } : null;
 }

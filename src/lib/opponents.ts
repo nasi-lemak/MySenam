@@ -169,6 +169,8 @@ type Row = {
   end_min: number;
   /** What is left to pay on the booking: its price less shares and parts paid towards it. */
   total: number;
+  /** Once matched, the opposing captain's share as the split fixed it on acceptance. */
+  split_share?: number | string | null;
   b_status: string;
   venue_id: number;
   venue_name: string;
@@ -181,6 +183,7 @@ type Row = {
 
 const COLUMNS = `l.id, l.booking_id, l.booker_id, u.name AS booker_name, b.code AS booking_code, l.team_name, l.level, l.note, l.money, l.status, l.split_id,
          b.sport, b.date, b.start_min, b.end_min, (b.total_price - b.shares_paid)::float AS total, b.status AS b_status,
+         CASE WHEN l.status = 'matched' THEN (SELECT s.share FROM booking_splits s WHERE s.id = l.split_id)::float END AS split_share,
          v.id AS venue_id, v.name AS venue_name, v.area, v.time_zone, v.lat, v.lng, c.name AS court_name`;
 const JOINS = `JOIN bookings b ON b.id = l.booking_id
     JOIN courts c ON c.id = b.court_id
@@ -190,6 +193,12 @@ const SELECT = `SELECT ${COLUMNS} FROM opponent_listings l ${JOINS}`;
 
 /** Half of what is left to pay on the booking, rounded down to the cent, as the split works it out (lib/splits.ts). */
 const halfOf = (total: number) => Math.floor((Number(total) / 2) * 100) / 100;
+
+/**
+ * The half asked of the opposing team: once matched, the share the split fixed on acceptance, which never changes once
+ * paid (B87: worked out again from what was left, a paid half read as half of the booker's own part); before, half of what is left.
+ */
+const halfFor = (r: Pick<Row, "total" | "split_share">) => (r.split_share !== null && r.split_share !== undefined ? Number(r.split_share) : halfOf(r.total));
 
 function toListing(r: Row, myRequest: OpponentListing["myRequest"] = null): OpponentListing {
   return {
@@ -207,7 +216,7 @@ function toListing(r: Row, myRequest: OpponentListing["myRequest"] = null): Oppo
     level: r.level,
     note: r.note,
     money: r.money,
-    half: r.money === "half" ? halfOf(r.total) : null,
+    half: r.money === "half" ? halfFor(r) : null,
     status: r.status,
     myRequest,
   };

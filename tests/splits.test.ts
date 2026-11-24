@@ -178,7 +178,7 @@ describe("who has paid, as the booker sees it", () => {
     const two = await startSplitPayment(made.split.token, { name: "Ben Lim", phone: "91000022" });
     if (!one.ok || !two.ok) throw new Error("start");
     await settleBill({ billId: billOf(one.url), paid: true, paidAt: null });
-    expect((await bookerSplit(b.code, b.phone))!.shares).toEqual([{ paid: true, name: "Aina Rahman" }, { paid: false }, { paid: false }]);
+    expect(((await bookerSplit(b.code, b.phone)) as { shares: unknown[] }).shares).toEqual([{ paid: true, name: "Aina Rahman" }, { paid: false }, { paid: false }]);
     // Only with the booking's code and number; a wrong one is answered as a booking not split, confirming nothing.
     expect(await (await ask({ code: b.code, phone: "99999999" })).json()).toEqual({ split: null });
     expect(await (await ask({ code: "MS-NOSUCH", phone: b.phone })).json()).toEqual({ split: null });
@@ -194,7 +194,7 @@ describe("who has paid, as the booker sees it", () => {
     expect(JSON.stringify(await splitByToken(made.split.token))).not.toContain("Aina");
     // A name erased since reads as paid, by nobody named.
     await getDb().prepare("UPDATE online_payments SET payer_name = '(removed)', payer_phone = NULL WHERE payer_name = 'Aina Rahman'").run();
-    expect((await bookerSplit(b.code, b.phone))!.shares[0]).toEqual({ paid: true, name: null });
+    expect(((await bookerSplit(b.code, b.phone)) as { shares: unknown[] }).shares[0]).toEqual({ paid: true, name: null });
   });
 
   it("are given back with the split when it is made", async () => {

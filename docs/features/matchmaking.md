@@ -744,7 +744,9 @@ booking is the booker's in every case.**
     costs nothing, or is split with friends already (`OPP_HALF_*`); refused again
     on accepting if the booking changed meanwhile, and nothing changes. While a
     listing with this choice is open or matched, the booker's own split of the
-    booking waits (its half is the opposing team's). Withdrawing, by either side,
+    booking waits (its half is the opposing team's): *My Booking* offers the booker no
+    split of their own and never the opposing team's share as a link for friends, and
+    once matched the half shown is the share fixed on acceptance, paid or not. Withdrawing, by either side,
     closes that split: a half already paid is owed back by the venue (on its list
     of refunds) and the booking owes it again; its link takes no more payment.
     **Another team accepted later gets a share of its own**, with its own link
