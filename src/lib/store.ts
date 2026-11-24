@@ -52,7 +52,7 @@ import {
   isPastSlot,
   isValidDateString,
   isPeakMinute,
-  forSport,
+  forCourt,
   lastMinuteOffAt,
   DEFAULT_PEAK,
   type PeakRules,
@@ -166,6 +166,13 @@ interface CourtRow {
   heading?: string | null;
   /** JSON, kept by the database from court_changes (migration 0253). */
   dated_changes?: string | null;
+  /** Its own peak windows and lights fee (migration 0382). */
+  peak_weekday_from_min?: number | null;
+  peak_weekday_until_min?: number | null;
+  peak_weekend_from_min?: number | null;
+  peak_weekend_until_min?: number | null;
+  lights_fee?: number | string | null;
+  lights_from_min?: number | null;
 }
 
 /** A court's rates and own hours set from later dates, as its row lists them (migration 0253). */
@@ -661,6 +668,22 @@ function toCourtAsStored(r: CourtRow): Court {
     activities: courtActivitiesOf(r),
     noun: r.noun ?? null,
     heading: r.heading ?? null,
+    ...courtPricingOf(r),
+  };
+}
+
+/** A court's own peak windows and lights fee, as its row keeps them (migration 0382). */
+function courtPricingOf(r: CourtRow): Pick<Court, "ownPeak" | "lights"> {
+  const pair = (from: number | null | undefined, until: number | null | undefined) =>
+    from === null || from === undefined || until === null || until === undefined ? null : { from: Number(from), until: Number(until) };
+  const weekday = pair(r.peak_weekday_from_min, r.peak_weekday_until_min);
+  const weekend = pair(r.peak_weekend_from_min, r.peak_weekend_until_min);
+  return {
+    ownPeak: weekday || weekend ? { weekday, weekend } : null,
+    lights:
+      r.lights_fee !== null && r.lights_fee !== undefined && r.lights_from_min !== null && r.lights_from_min !== undefined
+        ? { perHour: Number(r.lights_fee), fromMin: Number(r.lights_from_min) }
+        : null,
   };
 }
 
@@ -1327,7 +1350,7 @@ export async function getAvailability(
     const shown = asShown(occupants);
     // A shared facility turned over whole is closed to everybody while it is.
     const clear = occupants.flatMap(clearZones);
-    const own = forSport(rules, court.sport);
+    const own = forCourt(rules, court);
     // The rate of a column of time, without fixed prices or minimum charges, which belong to whole bookings.
     const timeOnly = { ...day.policy.pricing, fixedPrices: null, minCharge: null, minBilled: null, billStep: null, setupFee: 0, cleanupFee: 0 };
     const slots: SlotInfo[] = [];
@@ -2803,8 +2826,8 @@ export async function createBookingSeries(
                 .prepare(
                   `INSERT INTO bookings (code, court_id, sport, date, start_min, end_min, starts_at, ends_at, name, phone, email, total_price,
                      fee_amount, user_id, series_code, check_in_token, class_id, players, policy_override, last_minute, made_on, guest_of_entry,
-                     games, lane_on_arrival, cancel_terms, test)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?) RETURNING id`
+                     games, lane_on_arrival, cancel_terms, test, lights_fee)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?) RETURNING id`
                 )
                 .get(
                   bookingCode, courtId, court.sport, weekDate, span.start, span.end,
@@ -2814,7 +2837,9 @@ export async function createBookingSeries(
                   input.classId ?? null, players, breaches.length > 0 || weekOverridden,
                   quote.total < quoteBooking(court, policy, weekDate, span, member, rules, undefined, players, games).total ? 1 : 0,
                   input.madeOn ?? input.by ?? "customer", input.guestOf ?? null,
-                  games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null, input.test === true
+                  games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null, input.test === true,
+                  // Its lights (lib/pricing.ts), kept apart inside the price: their own line, never discounted.
+                  input.classId ? 0 : quote.lights
                 )) as { id: number };
               // A booking whose confirmation is owed (made through the booking route) is found again if the server stops before it is written (lib/notices-owed.ts).
               await noticeOwed(id.id, "booking_confirmed");
@@ -4232,7 +4257,8 @@ async function rescheduleBookingOnce(
     }
     // Another coach's fee in place of the one on it.
     const feeChange = lesson ? lesson.fee - (booking.coachFee ?? 0) : 0;
-    const newQuote = quoteBooking(court, day.policy, to.date, span, newMember, rules, lastMinuteAt, players, booking.games ?? null).total;
+    const newQuoted = quoteBooking(court, day.policy, to.date, span, newMember, rules, lastMinuteAt, players, booking.games ?? null);
+    const newQuote = newQuoted.total;
     const delta = Math.round((newQuote - oldPrice + feeChange) * 100) / 100;
     const paid = booking.paymentStatus === "paid";
     // On an account's invoice already issued: its price stands as invoiced, as a paid booking's does (a move is never a
@@ -4451,6 +4477,8 @@ async function rescheduleBookingOnce(
           }
           if (breaches.length > 0) await db.prepare("UPDATE bookings SET policy_override = true WHERE id = ?").run(booking.id);
           await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
+          // Repriced at the new time (not paid, not on an issued invoice, not a lesson keeping its agreed price): its lights are the new time's.
+          if (!settled && !keepsAgreed) await db.prepare("UPDATE bookings SET lights_fee = ? WHERE id = ? AND class_id IS NULL").run(newQuoted.lights, booking.id);
           // On an issued invoice to an account: the cheaper move is a credit note against it, in this transaction (lib/accounts.ts).
           if (accountCredit > 0) await (await import("./accounts")).creditAccountForMove(booking.id, accountCredit, "receipt.why.movedCheaper");
           // Lowered below what a deposit or shares paid on it: that part owed back, or the move refused (lib/paid-within-price.ts).
@@ -4949,8 +4977,10 @@ async function extendBookingOnce(
   const players = booking.players ?? 1;
   const rules = await peakRules(court.venueId);
   const member = await memberPricing(court.venueId, booking.phone, booking.date);
-  const before = quoteBooking(court, policy, booking.date, { start: booking.startMin, end: booking.endMin }, member, rules, undefined, players).total;
-  const after = quoteBooking(court, policy, booking.date, span, member, rules, undefined, players).total;
+  const beforeQuote = quoteBooking(court, policy, booking.date, { start: booking.startMin, end: booking.endMin }, member, rules, undefined, players);
+  const afterQuote = quoteBooking(court, policy, booking.date, span, member, rules, undefined, players);
+  const before = beforeQuote.total;
+  const after = afterQuote.total;
   const priceChange = roundMoney(Math.max(0, after - before));
   // Paid: the difference is taken now, the way staff say; it is never assumed.
   const via = opts.via && (COUNTER_METHODS as readonly string[]).includes(opts.via) ? opts.via : null;
@@ -4982,7 +5012,11 @@ async function extendBookingOnce(
           via,
           staff: opts.staff ?? { id: null, name: "Staff" },
         });
-      else await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
+      else
+        // Not yet paid: the time added on its price, and its lights with it (lib/pricing.ts).
+        await db
+          .prepare("UPDATE bookings SET total_price = total_price + ?, lights_fee = lights_fee + ? WHERE id = ?")
+          .run(priceChange, roundMoney(Math.max(0, afterQuote.lights - beforeQuote.lights)), booking.id);
     });
   } catch (err) {
     if (err instanceof ExtendPreview)
@@ -5394,6 +5428,8 @@ export interface AdminBookingRow extends Booking {
   coachPaid?: { changeId: number; amount: number; coach: string; via: string }[];
   /** Time added after it was paid, each taken by a counter method on a receipt of its own (lib/booking-extensions.ts): in the day's figures. */
   extensionsPaid?: import("./booking-extensions").ExtensionPaid[];
+  /** Extras added after it was made, owed or paid, each on a receipt of its own (lib/addon-purchases.ts): to hand over and to take. */
+  addonPurchases?: import("./addon-purchases").AddonPurchaseView[];
   /** A manager's overrides of the venue's policies that let it through: which, why, by whom (lib/policy-overrides.ts). */
   policyOverrides?: BookingOverride[];
   /** A manager's overrides of an advisory launch or tide window that let it be made or moved: why, by whom, which window (lib/window-overrides.ts). */
@@ -7234,6 +7270,8 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
   const coachPaid = await lessons.paidForCoachChanges(rows.filter((r) => r.coach_id).map((r) => r.id));
   // Time added after a booking was paid, each on a receipt of its own (lib/booking-extensions.ts): collected once taken.
   const extended = await (await import("./booking-extensions")).extensionsPaidFor(rows.map((r) => r.id));
+  // Extras added after it was made (lib/addon-purchases.ts): to hand over, and to take where still owed.
+  const addedLater = await (await import("./addon-purchases")).purchasesFor(rows.map((r) => r.id));
   // Each person taking part: the customer's own agreement, or each participant's (lib/participants.ts).
   const places = new Map<number, (number | null)[]>();
   // And who of them arrived, for the counter to say person by person (`markPlace`).
@@ -7373,6 +7411,7 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
       ...(coachOwed.has(booking.id) ? { coachOwed: coachOwed.get(booking.id)! } : {}),
       ...(coachPaid.has(booking.id) ? { coachPaid: coachPaid.get(booking.id)! } : {}),
       ...(extended.has(booking.id) ? { extensionsPaid: extended.get(booking.id)! } : {}),
+      ...(addedLater.has(booking.id) ? { addonPurchases: addedLater.get(booking.id)! } : {}),
       ...(overridden.has(booking.id) ? { policyOverrides: overridden.get(booking.id)! } : {}),
       ...(windowOverridden.has(booking.id) ? { windowOverrides: windowOverridden.get(booking.id)! } : {}),
       ...(supervisorLines(supervised.get(booking.id)) ? { supervisors: supervisorLines(supervised.get(booking.id))! } : {}),
@@ -7900,7 +7939,7 @@ async function enrolPeopleOnce(input: {
         }));
       const price = input.makeup || included ? 0 : session.price;
       await getDb()
-        .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0 WHERE id = ?")
+        .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0, lights_fee = 0 WHERE id = ?")
         .run(price, result.bookings[0].id);
       if (makeups && input.makeup) await makeups.markMakeupUsedTx(input.makeup.id, result.bookings[0].id, session.id, input.makeup.byUserId);
       // How the place met the class's ages, as declared, kept with it.
@@ -8543,6 +8582,8 @@ async function refundBooking(
   await (await import("./lesson-coaches")).coachChangesCancelled(bookingId, share);
   // Time added after it was paid, on receipts of their own: credited by the same share (lib/booking-extensions.ts).
   await (await import("./booking-extensions")).extensionsCancelled(bookingId, share, backAs);
+  // Extras added after booking, on receipts of their own: credited by the same share (a player's in full), the unpaid no longer owed (lib/addon-purchases.ts).
+  await (await import("./addon-purchases")).addonPurchasesCancelled(bookingId, share, backAs);
   // The customer never had the benefit, so a limited code is not poorer for it.
   await releasePromoUse(bookingId);
   // An open game on it goes too, and its players' shares are owed back.

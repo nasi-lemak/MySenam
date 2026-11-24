@@ -176,6 +176,8 @@ async function bookingsOf(source: string, depth = 0): Promise<number[]> {
       return ids("SELECT booking_id AS id FROM lesson_coach_changes WHERE id = ?");
     case "booking-extension":
       return ids("SELECT booking_id AS id FROM booking_extensions WHERE id = ?");
+    case "addon":
+      return ids("SELECT booking_id AS id FROM addon_purchases WHERE id = ?");
     case "account-credit":
       return ids("SELECT booking_id AS id FROM account_credits WHERE id = ? AND booking_id IS NOT NULL");
     case "payment":

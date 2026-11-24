@@ -5,6 +5,7 @@ import { mostPerBookingAllowed, placesPerBooking, sportsOf } from "@/lib/court-a
 import { activity } from "@/lib/activity-registry";
 import { ActivityGlyph } from "@/components/Glyph";
 import { PeakHoursEditor } from "./PeakHoursEditor";
+import { CourtPeakLights } from "./CourtPeakLights";
 import { AddResourcesForm, CourtActivitiesEditor, SignOffsPanel, withMarks } from "./ResourcesEditor";
 import { BookingPolicyEditor } from "./BookingPolicyEditor";
 import { ApprovalSettings, ApprovalsReview, SupervisedAttendance } from "./ApprovalsPanel";
@@ -423,6 +424,21 @@ export function CourtsTab({
             </tbody>
           </table>
         </section>
+        </ManagerOnly>
+      )}
+
+      {venue && venue.courts.length > 0 && (
+        <ManagerOnly may="courtChange" note={false}>
+          {/* A court's own peak hours over the venue's, and its lights fee (components/admin/CourtPeakLights.tsx). */}
+          <CourtPeakLights
+            key={`peak-lights-${venue.id}`}
+            courts={venue.courts}
+            onSaved={(said) => {
+              setError(null);
+              setNotice(said);
+              refreshVenues();
+            }}
+          />
         </ManagerOnly>
       )}
 

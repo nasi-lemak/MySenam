@@ -15,6 +15,7 @@ import { receiptOfPayment } from "@/lib/documents";
 import { receiptPath } from "@/lib/receipts";
 import { voucherOfPayment, voucherPath } from "@/lib/vouchers";
 import { coachDifferences } from "@/lib/lesson-coaches";
+import { purchaseById } from "@/lib/addon-purchases";
 
 export const dynamic = "force-dynamic";
 
@@ -299,6 +300,44 @@ export default async function PaymentReturnPage({
           </p>
           {paidHere && view?.receipt && (
             <a href={receiptPath(view.receipt)} className="mt-3 inline-block text-sm font-medium text-brand-700 underline">
+              {t("mine.receipt")}
+            </a>
+          )}
+          <Link
+            href={await myBookingLink(payment.bookingCodes)}
+            className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
+          >
+            {t("pay.toMyBooking")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Extras added after booking (lib/addon-purchases.ts): paid, on a receipt of their own; or, paid after they were settled another
+  // way or the booking went, owed back; or not paid, and still owed.
+  if (payment?.purpose === "addon" && payment.addonPurchaseId) {
+    const view = await purchaseById(payment.addonPurchaseId);
+    const paidHere = payment.status === "paid" && payment.refundOwed + payment.refunded <= 0 && view?.status === "paid" && view.via === "online";
+    const owedBack = payment.status === "paid" && !paidHere;
+    return (
+      <div className="mx-auto max-w-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm" data-testid="extras-return">
+          <div className="text-4xl">{paidHere ? "✅" : owedBack ? "↩️" : outcomeIcon(result)}</div>
+          <h1 className="mt-2 text-xl font-bold">
+            {paidHere ? t("xa.returnPaidTitle") : owedBack ? t("xa.returnBackTitle") : result && !result.paid ? t("pay.notPaidTitle") : t("pay.unknownTitle")}
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            {paidHere
+              ? t("xa.returnPaidBody", { amount: money(payment.amount), code: payment.bookingCodes.join(", ") })
+              : owedBack
+                ? t("xa.returnBackBody", { amount: money(payment.amount) })
+                : result && !result.paid
+                  ? t("xa.returnNotPaid")
+                  : t("pay.unknownBody")}
+          </p>
+          {paidHere && view?.receiptUrl && (
+            <a href={view.receiptUrl} className="mt-3 inline-block text-sm font-medium text-brand-700 underline">
               {t("mine.receipt")}
             </a>
           )}

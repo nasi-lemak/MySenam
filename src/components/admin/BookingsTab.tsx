@@ -40,6 +40,7 @@ import { RegisterButton } from "./AttendancePanels";
 import { SessionMessageButton } from "./SessionMessages";
 import { StatusPill } from "@/components/StatusPill";
 import { KitStillOut } from "./KitStillOut";
+import { DeskExtras } from "./DeskExtras";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -1080,6 +1081,10 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     quoteExtension,
     extend,
     closeExtend: () => setExtending(null),
+    extrasDone: (said?: string) => {
+      if (said) setNotice(said);
+      load();
+    },
     failure: null,
     readAt,
     dismissFailure: () => setFailure(null),
@@ -1909,6 +1914,8 @@ interface Act {
   quoteExtension: (b: AdminBookingRow, minutes: number) => void;
   extend: (b: AdminBookingRow, minutes: number, via?: CounterMethod) => void;
   closeExtend: () => void;
+  /** Extras added after booking taken, added or taken off at the counter (components/admin/DeskExtras.tsx): said, and the list again. */
+  extrasDone: (notice?: string) => void;
   /** A refusal on a booking shown, said beside it. */
   failure: { code: string; message: string } | null;
   /** When the day was last read: kit still out past its booking's end by then is *Overdue*. */
@@ -2202,6 +2209,7 @@ function Extras({ b, act }: { b: AdminBookingRow; act: Act }) {
         <ExtensionsPaid b={b} />
         {b.supervisors && <div className="mt-1 text-xs text-slate-600">{supervisorsText(t, b.supervisors)}</div>}
         <ConcessionCheck b={b} act={act} />
+        <DeskExtras code={b.code} confirmed={b.status === "confirmed"} purchases={b.addonPurchases ?? []} onDone={act.extrasDone} />
       </>
     );
   return (
@@ -2213,6 +2221,7 @@ function Extras({ b, act }: { b: AdminBookingRow; act: Act }) {
       {(b.players ?? 1) > 1 && <div>👥 {t.plural("bk.players", b.players ?? 1)}</div>}
       🎒 {b.addons.map((a) => (a.kind === "rental" ? t("bk.addonHire", { qty: a.quantity, name: a.name }) : `${a.quantity} × ${a.name}`)).join(", ")}
       <ConcessionCheck b={b} act={act} />
+      <DeskExtras code={b.code} confirmed={b.status === "confirmed"} purchases={b.addonPurchases ?? []} onDone={act.extrasDone} />
     </div>
   );
 }
@@ -3053,7 +3062,7 @@ function optionLabel(t: StaffT, p: StaffCancelPreview, o: StaffCancelOption): st
       ? t("p8a.cx.keep", { kept: money(o.kept), pct: p.keptPercent ?? 0, amount: money(o.refund) })
       : t("p8a.cx.keepAll", { pct: p.keptPercent ?? 0 });
   if (o.refund <= 0) return t("p8a.cx.confirm");
-  if (p.how === "counter" && p.deposit <= 0 && !(p.extensions > 0)) return t("p8a.cx.backTill", { amount: money(o.refund), via: p.paidVia ? t(`c.via.${p.paidVia}`) : t("p8a.day.viaUnrecorded") });
+  if (p.how === "counter" && p.deposit <= 0 && !(p.extensions > 0) && !(p.extras > 0)) return t("p8a.cx.backTill", { amount: money(o.refund), via: p.paidVia ? t(`c.via.${p.paidVia}`) : t("p8a.day.viaUnrecorded") });
   return t("p8a.cx.back", { amount: money(o.refund) });
 }
 
@@ -3104,6 +3113,7 @@ function CancelPanel({
       <p className="mt-1 text-slate-700">{paidLine}</p>
       {p.deposit > 0 && <p className="text-slate-700">{t("p8a.cx.deposit", { amount: money(p.deposit) })}</p>}
       {p.extensions > 0 && <p className="text-slate-700">{t("fd.xp.cancel", { amount: money(p.extensions) })}</p>}
+      {p.extras > 0 && <p className="text-slate-700">{t("xa.cx.extras", { amount: money(p.extras) })}</p>}
       <p className="text-slate-600">{terms}</p>
       <p className="text-xs text-slate-500">{p.terms === "booked" ? t("hrd.cx.booked") : t("hrd.cx.current")}</p>
       {(p.access === "verified" || p.access === "self_checked_in") && <p className="mt-1 font-medium text-amber-800">{t("hrd.cx.arrived")}</p>}

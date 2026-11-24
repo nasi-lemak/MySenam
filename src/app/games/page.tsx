@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
 import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
+import { AddExtras } from "@/components/AddExtras";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -849,6 +850,12 @@ function MyGames({
             )}
           </span>
           {!started(g) && <PlayerMove t={t} g={g} act={act} />}
+          {/* Extras for themselves, paid by them on their own receipt; the host's booking is not changed (components/AddExtras.tsx). */}
+          {!started(g) && g.mine?.status === "accepted" && (
+            <div className="basis-full">
+              <AddExtras source={{ gameId: g.id }} player />
+            </div>
+          )}
         </div>
       ))}
     </section>

@@ -3,7 +3,7 @@ import { courtFor, courtOffers } from "./court-activities";
 import { soldByGame } from "./booking-rules";
 import { peakRules } from "./peak";
 import { pricedByQuantity } from "./pricing";
-import { addDays, dayOfWeek, forSport, isPeakMinute, isValidDateString } from "./time";
+import { addDays, dayOfWeek, forCourt, isPeakMinute, isValidDateString } from "./time";
 import { activityName } from "./activity-registry";
 import { courtDay, getCourt, quoteBooking } from "./store";
 import type { Sport } from "./types";
@@ -53,7 +53,7 @@ export async function priceGrid(input: { courtId: number; sport?: Sport; from: s
   if (input.sport !== undefined && !courtOffers(found, input.sport)) return { ok: false, error: `This court is not booked for ${activityName(input.sport)}.` };
   const court = courtFor(found, input.sport ?? found.sport);
   const rules = await peakRules(court.venueId);
-  const peakFor = forSport(rules, court.sport);
+  const peakFor = forCourt(rules, court);
   const dates = Array.from({ length: GRID_DAYS }, (_, i) => addDays(input.from, i));
   const days = await Promise.all(dates.map((date) => courtDay(court, date)));
   if (days.some((d) => soldByGame(d.policy))) return { ok: false, error: "This is sold by the game, not by the hour, so it has no hourly prices to show." };

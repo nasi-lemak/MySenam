@@ -242,6 +242,8 @@ and are not counted below.
 | [A message to everyone booked on a session](#a-message-to-everyone-booked-on-a-session): email only, no WhatsApp template; held to the day's limit; a child's other guardians only where they asked for copies; no UAT scenario | 5 / 6 / 4 | Venues running classes and lessons, the people booked | Kept as decided; a WhatsApp version [proposed](roadmap.md); the [email integration](#integrations-awaiting-live-verification-or-a-partner) checked live |
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
 | [What a class says about itself, its ages and the next term](#what-a-class-says-about-itself-its-ages-and-the-next-term): ages are the entrant's word and only the age is kept; the venue's API key cannot queue for a class with ages; only a manager may go past a next term's window, which cannot be changed once set; a guest counts as a current student by the number; the email is the unverified email integration; no UAT scenario | 5 / 2 / 6 / 4 | Families, class customers and venue managers | Changing a window once set; a UAT scenario |
+| [Extras added after booking](#extras-added-after-booking): a player's extras go back in full on a late cancellation (decided); no refusal while a payment page is open; no pass, credit or account invoice; no message; no Postgres run or UAT scenario | 5 / 2 / 4 | Customers, open-game players and the desk | Kept as decided; a UAT scenario |
+| [Peak hours per court and lights](#peak-hours-per-court-and-lights): not carried by prices from a date; a pass covers the lights (decided); time added to a paid booking has no *Lights* line; no Postgres run or UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; a UAT scenario |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -1980,6 +1982,52 @@ The team's decisions of 23 November 2026, the owner having delegated them, and w
   ([languages](#languages)).
 - No acceptance (UAT) scenario covers them yet.
 
+### Extras added after booking
+
+([Extras added after booking](../features/payments-and-credit.md#extras-added-after-booking).)
+Built as the team decided on 23 November 2026; what follows is kept on purpose
+or not yet done:
+
+- **A player's extras go back in full**, when the booking is cancelled (even
+  late) or they leave the game before it starts, as their share does: the
+  booking's late share applies to the customer's own extras only, since a
+  player did not cancel (decided 23 November 2026).
+- **No refusal while a payment page is open.** The desk can take a purchase
+  whose online page is still open; money that then arrives online is owed back,
+  unreceipted (as for any second payment), rather than the desk being asked to
+  close the page first as for a coach's difference.
+- **Pay to hold does not apply**: an owed purchase holds its rentals until it is
+  paid, taken off, or the booking goes, at a venue that holds bookings for
+  payment too. Extras on a weekly series are added week by week.
+- **A pass or stored credit cannot pay for them**, and a company account's
+  booking takes them at the counter, not on its invoice.
+- **No message** is sent when extras are added or paid; the receipt is on My
+  Booking and the game.
+- **Tested** on PGlite, in jsdom, and against a fake gateway; not on the
+  Postgres run and with no acceptance scenario; online payment is the
+  [payments integration](#integrations-awaiting-live-verification-or-a-partner).
+
+### Peak hours per court and lights
+
+([A court's own peak hours](../features/pricing.md#a-courts-own-peak-hours), [lights](../features/pricing.md#lights).)
+Built as the team decided on 23 November 2026; what follows is decided or not
+yet done:
+
+- **Not carried by prices from a date.** A court's own peak hours and its lights
+  fee apply from when they are saved; a set of rates from a later date
+  ([prices from a date](../features/pricing.md#prices-from-a-date)) does not
+  carry them. Adding them needs the dated set's columns and its editor; planned
+  on the [roadmap](roadmap.md).
+- **A pass pays the booking whole, lights included**, as it pays setup and
+  cleanup fees (decided 23 November 2026).
+- **Time added**: to a paid booking, sold on its own receipt with the lights
+  inside its amount (not a *Lights* line); a game added to a booking sold by
+  the game adds no lights.
+- **The weekend's days and the holidays** stay the venue's; a court has no
+  holidays of its own.
+- **Tested** on PGlite and in jsdom; not on the Postgres run and with no
+  acceptance scenario.
+
 ### Money (M)
 
 None open.
@@ -2319,6 +2367,7 @@ IDs are not reused. Each fix came with the test recommended above.
 | B86 | `POST` and `DELETE /api/admin/accounts/bookers` passed an account id that is not a number straight to the database, which answered with an error (500) instead of a refusal; both now refuse it with 400 *accountId is required* | `tests/accounts.test.ts` |
 | B87 | Found by the acceptance scenario *Opponent AU*. Once the opposing team had paid its half of a booking listed *they pay half the court*, the listing read the half as half of what was left (RM20 of an RM80 booking, the RM40 paid), and My Booking's *Split the cost* showed the booker the opposing team's share as her own split, with its link to *send to your friends* and the ways to choose, though the booker's own split waits while the listing is open or matched | A matched listing's half is the share fixed on acceptance; the booker's split route answers `waits: "opponent"` and the panel shows nothing while an opposing team pays half (`src/lib/opponents.ts`, `src/lib/splits.ts` `bookerSplit`, `src/components/SplitCost.tsx`) | `tests/opponents.test.ts` (*they pay half*), `tests/components/split-shares.test.tsx`, `tests/uat/round10-people.uat.ts` (*Opponent AU*) |
 | B88 | Found by the acceptance scenario *Coach pay AT*. The coach's *What you are owed* said *Still to come: 1 lessons, … not owed until they happen* for a single lesson | Said in the singular for one, in each language (`coachpage.owedScheduled_one`/`_other`, `src/app/coach/[token]/page.tsx`) | `tests/coach-record.test.ts` (*one lesson still to come in the singular*), `tests/uat/round10-people.uat.ts` (*Coach pay AT*) |
+| B89 | On the booking form, with several courts booked together and a concession for the whole booking, the other courts' prices were shown with the concession taken off their lights (and setup and cleanup fees) too, and each court's concession unrounded, so the total shown could differ from what the booking was charged. The form now prices each court by the same function as the server's concession (`priceWithConcession`, `concessionOff` in `src/lib/pricing.ts`): off the court time alone, rounded as charged, fees and lights in full | `tests/components/court-peak-lights.test.tsx` (*several courts, a concession and lights after the start*) |
 
 #### Business-process audit, 6 November 2026
 

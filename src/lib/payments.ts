@@ -298,10 +298,12 @@ interface PaymentRow {
   refunded: number;
   /** 1: a page for the venue's deposit only, not the whole price. */
   deposit?: number;
-  purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass";
+  purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass" | "addon";
   /** A dearer coach's difference (lib/lesson-coaches.ts): the change, and which attempt at paying it this page is. */
   coach_change_id?: number | null;
   coach_attempt?: number | null;
+  /** Extras added after booking (lib/addon-purchases.ts, migration 0381): the purchase this page pays. */
+  addon_purchase_id?: number | null;
   invoice_id: number | null;
   split_id?: number | null;
   game_player_id: number | null;
@@ -347,9 +349,11 @@ export interface OnlinePayment {
   refundsByApi: boolean;
   bookingCodes: string[];
   /** A customer paying for bookings, a player paying their share of somebody's, or a venue its invoice. */
-  purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass";
+  purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass" | "addon";
   /** A dearer coach's difference: the coach change it was for. */
   coachChangeId?: number;
+  /** Extras added after booking: the purchase it was for (lib/addon-purchases.ts). */
+  addonPurchaseId?: number;
   /** The membership a paid membership fee made. */
   membership?: {
     code: string;
@@ -408,6 +412,10 @@ async function toPayment(r: PaymentRow): Promise<OnlinePayment> {
     ? ((await getDb()
         .prepare("SELECT b.code FROM lesson_coach_changes l JOIN bookings b ON b.id = l.booking_id WHERE l.id = ?")
         .all(r.coach_change_id)) as { code: string }[])
+    : r.addon_purchase_id
+      ? ((await getDb()
+          .prepare("SELECT b.code FROM addon_purchases a JOIN bookings b ON b.id = a.booking_id WHERE a.id = ?")
+          .all(r.addon_purchase_id)) as { code: string }[])
     : ((await getDb()
         .prepare(
           "SELECT b.code FROM online_payment_bookings pb JOIN bookings b ON b.id = pb.booking_id WHERE pb.payment_id = ? ORDER BY b.date, b.start_min"
@@ -432,6 +440,7 @@ async function toPayment(r: PaymentRow): Promise<OnlinePayment> {
     purpose: r.purpose,
     ...(r.membership_id ? { membership: await membershipSummary(r.membership_id) } : {}),
     ...(r.coach_change_id ? { coachChangeId: r.coach_change_id } : {}),
+    ...(r.addon_purchase_id ? { addonPurchaseId: r.addon_purchase_id } : {}),
     ...(r.pass_id ? { pass: await passSummary(r.pass_id) } : {}),
     ...(r.settlement_issue ? { settlementIssue: r.settlement_issue } : {}),
     ...(r.billed_amount != null ? { billedAmount: Number(r.billed_amount) } : {}),
@@ -782,6 +791,24 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
       if (!paidNow) await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
     })();
     if (paidNow) await coaches.notifyCoachDifferencePaid(row.coach_change_id!);
+    return { payment: await reread(row.id), newlyPaid: [] };
+  }
+
+  if (row.purpose === "addon") {
+    const extras = await import("./addon-purchases");
+    let paidNow = false;
+    await db.transaction(async () => {
+      // The booking first, as the counter and a cancellation take it, then the payment.
+      if (row.addon_purchase_id) await extras.lockBookingOfPurchase(row.addon_purchase_id);
+      const claimed = await db
+        .prepare("UPDATE online_payments SET status = 'paid', paid_at = datetime('now') WHERE id = ? AND status = 'pending'")
+        .run(row.id);
+      if (claimed.changes !== 1) return;
+      // Taken at the counter or on another page meanwhile, taken off, or the booking gone: owed back, with no receipt (M12).
+      paidNow = row.addon_purchase_id != null && (await extras.claimAddonPurchase(row.addon_purchase_id, { id: row.id, amount: Number(row.amount) }));
+      if (!paidNow) await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
+    })();
+    if (paidNow) await extras.receiptAddonPurchase(row.addon_purchase_id!);
     return { payment: await reread(row.id), newlyPaid: [] };
   }
 
@@ -2280,6 +2307,69 @@ export async function startCoachDifferencePayment(
     )
     .run(account.provider, bill.id, bill.url, at.venue_id, held.amount, held.booking.name, held.booking.phone, changeId, held.attempt);
   return { ok: true, url: bill.url, amount: held.amount, reused: false };
+}
+
+// ------------------------------------------------------------ extras added after booking
+
+/**
+ * A page for extras added to a booking after it was made, still owed (lib/addon-purchases.ts): exactly the purchase's
+ * amount, on the venue's own gateway, where the venue takes payment online; refused otherwise (pay at the counter). A
+ * page opened for it in the last half hour and not paid is sent back to. The purchase is paid when the gateway says
+ * the money arrived (`claimAddonPurchase`), never because this was called; the counter can still take it.
+ */
+export async function startAddonPayment(purchaseId: number, payer: { email?: string | null } = {}): Promise<StartResult> {
+  const refused = (code: ErrorCode, status = 409, vars?: Record<string, string | number>): StartResult => ({
+    ok: false,
+    error: errorText(ENGLISH, code, vars),
+    code,
+    status,
+    ...(vars ? { vars } : {}),
+  });
+  const db = getDb();
+  const p = (await db
+    .prepare(
+      `SELECT a.id, a.venue_id, a.amount::float AS amount, a.status, a.name, a.phone, b.code, b.status AS booking_status
+         FROM addon_purchases a JOIN bookings b ON b.id = a.booking_id WHERE a.id = ?`
+    )
+    .get(purchaseId)) as
+    | { id: number; venue_id: number; amount: number; status: string; name: string; phone: string | null; code: string; booking_status: string }
+    | undefined;
+  if (!p) return refused("XA_NOT_FOUND", 404);
+  if (p.status !== "owed" || p.booking_status !== "confirmed" || Number(p.amount) <= 0) return refused("XA_NOTHING_OWED");
+  const venue = await getVenue(p.venue_id);
+  const account = venue && isOpen(venue) ? await venueAccount(p.venue_id) : null;
+  if (!venue || !account) return refused("XA_PAY_OFFLINE", 409, { venue: venue?.name ?? "" });
+  const reusable = (await db
+    .prepare(
+      `SELECT * FROM online_payments WHERE addon_purchase_id = ? AND purpose = 'addon' AND status = 'pending'
+          AND amount = ? AND created_at > datetime('now', '-30 minutes') ORDER BY id DESC LIMIT 1`
+    )
+    .get(p.id, p.amount)) as PaymentRow | undefined;
+  if (reusable) return { ok: true, url: reusable.url, amount: Number(p.amount), reused: true };
+  const bounds = gatewayFor(account.provider)?.pageExpiry;
+  const pageMinutes = bounds ? Math.min(bounds.maxMinutes, Math.max(bounds.minMinutes, 30)) : null;
+  let bill;
+  try {
+    bill = await openCheckout(account, {
+      amount: Number(p.amount),
+      name: p.name,
+      email: payer.email ?? null,
+      mobile: p.phone ? toWhatsAppNumber(p.phone) : null,
+      description: `${venue.name}: extras added to ${p.code}`,
+      redirectUrl: `${await venueBaseUrl(p.venue_id)}/payments/return`,
+      reference: { label: "Booking", value: p.code },
+      ...(pageMinutes !== null ? { expiresInMinutes: pageMinutes } : {}),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "The payment page could not be opened.", status: 502 };
+  }
+  await db
+    .prepare(
+      `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, purpose, addon_purchase_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'addon', ?)`
+    )
+    .run(account.provider, bill.id, bill.url, p.venue_id, Number(p.amount), p.name, p.phone, p.id);
+  return { ok: true, url: bill.url, amount: Number(p.amount), reused: false };
 }
 
 // ------------------------------------------------------------ credit top-ups

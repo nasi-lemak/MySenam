@@ -12,6 +12,7 @@ import { SeriesRenew } from "@/components/SeriesRenew";
 import { YourUsual } from "@/components/YourUsual";
 import EntryPass from "@/components/EntryPass";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
+import { AddExtras } from "@/components/AddExtras";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
 import { WithdrawPeople } from "@/components/WithdrawPeople";
 import { CantCome } from "@/components/CantCome";
@@ -555,6 +556,8 @@ export default function MyBookingPage() {
               {(result.coachDifferences ?? []).length > 0 && (
                 <CoachDifference items={result.coachDifferences!} source={{ code, phone }} payOnline={!!result.payOnline} />
               )}
+              {/* Equipment hire and other extras added after booking, until it starts (components/AddExtras.tsx). */}
+              <AddExtras key={`extras-${b.code}`} source={{ code: b.code, phone }} />
               {result.movedLesson && (
                 <MovedLesson
                   offer={result.movedLesson}

@@ -138,6 +138,11 @@ async function categoryOf(source: string): Promise<Category> {
       const e = (await db.prepare("SELECT booking_id FROM booking_extensions WHERE id = ?").get(id)) as { booking_id: number } | undefined;
       return e ? await categoryOf(`booking:${e.booking_id}`) : "Court hire";
     }
+    // Extras added after booking, on their own receipt (lib/addon-purchases.ts): under the booking's heading, as its own extras are.
+    case "addon": {
+      const a = (await db.prepare("SELECT booking_id FROM addon_purchases WHERE id = ?").get(id)) as { booking_id: number } | undefined;
+      return a ? await categoryOf(`booking:${a.booking_id}`) : "Court hire";
+    }
     case "membership":
       return "Memberships";
     case "pass": {
@@ -246,7 +251,7 @@ export const bookingSideNet = (b: string) =>
 /**
  * The booking a stored document was written for, where it was one's: its receipt kept or credit notes
  * (`booking:<id>…`, `booking-part:<id>…`, `booking-paid:<id>…`), a dearer coach's difference (`lesson-coach:<change>`),
- * time added after it was paid (`booking-extension:<extension>`),
+ * time added after it was paid (`booking-extension:<extension>`), extras added after booking (`addon:<purchase>`),
  * its credit on a company account (`account-credit:<id>`), its deposit paid online (`payment:<id>`), or a credit note
  * reversing any of those (`credit:<receipt>`). Null for anything else.
  */
@@ -265,6 +270,8 @@ export async function bookingOfSource(source: string): Promise<number | null> {
       return one("SELECT booking_id AS id FROM lesson_coach_changes WHERE id = ?");
     case "booking-extension":
       return one("SELECT booking_id AS id FROM booking_extensions WHERE id = ?");
+    case "addon":
+      return one("SELECT booking_id AS id FROM addon_purchases WHERE id = ?");
     case "account-credit":
       return one("SELECT booking_id AS id FROM account_credits WHERE id = ?");
     case "payment":

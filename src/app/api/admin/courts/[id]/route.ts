@@ -8,6 +8,8 @@ import { MAX_ACCESS_CODE, MAX_CAPACITY, MAX_DEPOSIT, MIN_ACCESS_CODE } from "@/l
 import { logAction } from "@/lib/activity";
 import { money, isAmount } from "@/lib/region";
 import { changeDetail, readRateChanges } from "@/lib/court-batches";
+import { setCourtLights, setCourtOwnPeak } from "@/lib/court-pricing";
+import { formatMinute } from "@/lib/interval";
 
 export const dynamic = "force-dynamic";
 
@@ -200,6 +202,29 @@ export async function PATCH(
     const set = await setCourtHeading(courtId, input.heading);
     if (!set.ok) return NextResponse.json({ error: set.error }, { status: 400 });
     await logAction(admin, { venueId: court.venueId, action: "court.changed", detail: `${court.name}: listed under ${set.court.heading ?? "no heading"}` });
+    other = true;
+  }
+
+  // Its own peak hours over the venue's, and a lights fee from a time of day (lib/court-pricing.ts): a manager's, logged.
+  if (input.ownPeak !== undefined) {
+    const set = await setCourtOwnPeak(courtId, input.ownPeak);
+    if (!set.ok) return NextResponse.json({ error: set.error }, { status: 400 });
+    const w = (x: { from: number; until: number } | null) => (x ? `${formatMinute(x.from)}–${formatMinute(x.until)}` : "the venue's");
+    await logAction(admin, {
+      venueId: court.venueId,
+      action: "court.changed",
+      detail: `${court.name}: peak hours ${set.ownPeak ? `weekdays ${w(set.ownPeak.weekday)}, weekends ${w(set.ownPeak.weekend)}` : "the venue's"}`,
+    });
+    other = true;
+  }
+  if (input.lights !== undefined) {
+    const set = await setCourtLights(courtId, input.lights);
+    if (!set.ok) return NextResponse.json({ error: set.error }, { status: 400 });
+    await logAction(admin, {
+      venueId: court.venueId,
+      action: "court.changed",
+      detail: `${court.name}: lights ${set.lights ? `${money(set.lights.perHour)} an hour from ${formatMinute(set.lights.fromMin)}` : "free"}`,
+    });
     other = true;
   }
 

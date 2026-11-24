@@ -79,6 +79,11 @@ export interface Line {
    * `receiptLineText`). `description` stays as written, for the books.
    */
   adjusted?: "adjusted" | "complimentary";
+  /**
+   * A booking's lights (migration 0382; lib/pricing.ts): from what time, so the receipt says it in the reader's
+   * language (lib/receipts.ts `receiptLineText`). `description` stays as written, for the books.
+   */
+  lights?: { fromMin: number };
 }
 
 /** Where a line's names go in its words (`Line.who`). */
@@ -468,7 +473,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
     .prepare(
       `SELECT b.code, b.user_id, b.name, b.phone, b.date, b.start_min, b.end_min, b.total_price::float AS total_price,
               b.shares_paid::float AS shares_paid, b.deposit_paid::float AS deposit_paid, b.tax_rate, b.status, b.payment_status, b.paid_via,
-              b.coach_fee::float AS coach_fee, k.name AS coach_name,
+              b.coach_fee::float AS coach_fee, k.name AS coach_name, b.lights_fee::float AS lights_fee, c.lights_from_min,
               b.concession_name, b.concession_off::float AS concession_off, b.concession_check, b.players,
               b.concession_preset, cn.name AS cn_name, cn.proof AS cn_proof, cn.preset AS cn_preset,
               c.name AS court_name, b.sport, c.venue_id,
@@ -482,7 +487,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
         code: string; user_id: number | null; name: string; phone: string; date: string; start_min: number; end_min: number;
         total_price: number; shares_paid: number; deposit_paid: number; tax_rate: number | string | null; status: string; payment_status: string;
         paid_via: string | null; court_name: string; sport: string; venue_id: number; lane_hidden: boolean;
-        coach_fee: number; coach_name: string | null;
+        coach_fee: number; coach_name: string | null; lights_fee: number; lights_from_min: number | null;
         concession_name: string | null; concession_off: number; concession_check: string | null; players: number;
         concession_preset: string | null; cn_name: string | null; cn_proof: string | null; cn_preset: string | null;
       }
@@ -547,7 +552,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
       description: `${b.court_name} (${activityName(b.sport)}), ${b.date} ${formatHour(hoursOf(b.start_min))}–${formatHour(hoursOf(b.end_min))}${
         Number(b.players) > 1 ? `, ${b.players} players` : ""
       }`,
-      amount: roundMoney(b.total_price - extrasTotal + discount - b.coach_fee - adjustment),
+      amount: roundMoney(b.total_price - extrasTotal + discount - b.coach_fee - adjustment - Number(b.lights_fee ?? 0)),
       slot: {
         court: b.court_name,
         sport: b.sport,
@@ -560,6 +565,16 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
       },
     },
     ...(b.coach_fee > 0 ? [{ description: `Coaching with ${b.coach_name ?? "a coach"}`, amount: b.coach_fee }] : []),
+    // The court's lights for the part of the booking at or after their time (lib/pricing.ts): a line of their own, taxed as the court time is.
+    ...(Number(b.lights_fee) > 0
+      ? [
+          {
+            description: b.lights_from_min !== null ? `Lights from ${formatHour(hoursOf(b.lights_from_min))}` : "Lights",
+            amount: roundMoney(Number(b.lights_fee)),
+            lights: { fromMin: Number(b.lights_from_min ?? 0) },
+          },
+        ]
+      : []),
     ...extras.map((e) => ({ description: `${e.quantity} × ${e.name}`, amount: roundMoney(e.quantity * e.unit_price) })),
     // Each discount a line of its own, in the order they were worked out (lib/discounts.ts): concessions and member prices, then the code.
     ...(concession > 0

@@ -107,6 +107,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/bookings/games": "desk",
   "GET /api/admin/bookings/extend": "desk",
   "POST /api/admin/bookings/extend": "desk",
+  "GET /api/admin/bookings/extras": "desk",
+  "POST /api/admin/bookings/extras": "desk",
   "GET /api/admin/bookings/lesson-coach": "desk",
   "POST /api/admin/bookings/lesson-coach": "desk",
   "GET /api/admin/bookings/move": "desk",

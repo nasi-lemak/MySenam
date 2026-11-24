@@ -7,6 +7,7 @@ import { money, roundMoney } from "./region";
 import { said, withPhrase } from "./staff-text";
 import { addDays, formatHour, isPastSlot, isWithinCancelWindow, localDateOf, todayISO } from "./time";
 import { extensionsToGiveBack, oweExtensions, payOutExtensions, settleExtensionOwed } from "./booking-extensions";
+import { addonPurchasesToGiveBack, oweAddonPurchases, payOutAddonPurchases, settleAddonPurchaseOwed } from "./addon-purchases";
 import { bookingCancelTerms } from "./cancel-policy";
 import { policyRefusal } from "./policy-overrides";
 import type { StaffRole } from "./roles";
@@ -87,6 +88,12 @@ export interface StaffCancelPreview {
    * with it, each by the method it was taken (or as stored credit on `credit`), less the venue's share on `keep`.
    */
   extensions: number;
+  /**
+   * Extras added after booking and taken at the counter, on receipts of their own (lib/addon-purchases.ts): go back with
+   * it, each by the method it was taken (or as stored credit on `credit`); the customer's less the venue's share on
+   * `keep`, a player's in full.
+   */
+  extras: number;
   /** Past the venue's free-cancellation cutoff. */
   late: boolean;
   cutoffHours: number;
@@ -152,16 +159,20 @@ export async function staffCancelTerms(b: Booking, role: StaffRole): Promise<Sta
   const deposit = roundMoney(Math.max(0, (b.depositPaid ?? 0) - (await depositGone(b.id))));
   const added = await extensionsToGiveBack(b.id);
   const extensions = added.amount;
-  const all = roundMoney(paid + deposit + extensions);
+  const bought = await addonPurchasesToGiveBack(b.id);
+  const extras = roundMoney(bought.customer + bought.players);
+  const all = roundMoney(paid + deposit + extensions + extras);
   const account = await bookedFromAccount(b.id);
   const options: StaffCancelOption[] = [{ outcome: "back", refund: all, kept: 0 }];
   if (how === "counter" && paid > 0 && account) options.push({ outcome: "credit", refund: all, kept: 0 });
   if (keptPercent !== null && all > 0) {
-    const back = roundMoney(all * (1 - keptPercent / 100));
+    // A player's extras go back in full, as their share does; the rest by the booking's terms.
+    const back = roundMoney((all - bought.players) * (1 - keptPercent / 100) + bought.players);
     options.push({ outcome: "keep", refund: back, kept: roundMoney(all - back) });
   }
   // The desk puts right its own counter takings of the day; anything older is a manager's (as `setPaymentStatus` says).
-  const earlier = (how === "counter" && paid > 0 && paidBeforeToday(b.paidAt, zone)) || (extensions > 0 && paidBeforeToday(added.earliestPaidAt, zone));
+  const earlier = (how === "counter" && paid > 0 && paidBeforeToday(b.paidAt, zone)) || (extensions > 0 && paidBeforeToday(added.earliestPaidAt, zone)) ||
+    (extras > 0 && paidBeforeToday(bought.earliestPaidAt, zone));
   return {
     code: b.code,
     name: b.name,
@@ -175,6 +186,7 @@ export async function staffCancelTerms(b: Booking, role: StaffRole): Promise<Sta
     how,
     deposit,
     extensions,
+    extras,
     late,
     cutoffHours: cutoff,
     keptPercent,
@@ -261,6 +273,10 @@ function settlementFor(
         const added = await payOutExtensions(bookingId, outcome, share, outcome === "keep" ? terms.keptPercent : null, staff);
         if (added.paidOut > 0) out.settled!.paidOut = { amount: roundMoney((out.settled!.paidOut?.amount ?? 0) + added.paidOut), via: out.settled!.paidOut?.via ?? null };
         if (added.credited > 0) out.settled!.credited = roundMoney((out.settled!.credited ?? 0) + added.credited);
+        // Extras added after booking, taken at the counter: back the same way, a player's in full (lib/addon-purchases.ts).
+        const extras = await payOutAddonPurchases(bookingId, outcome, share, outcome === "keep" ? terms.keptPercent : null, staff);
+        if (extras.paidOut > 0) out.settled!.paidOut = { amount: roundMoney((out.settled!.paidOut?.amount ?? 0) + extras.paidOut), via: out.settled!.paidOut?.via ?? null };
+        if (extras.credited > 0) out.settled!.credited = roundMoney((out.settled!.credited ?? 0) + extras.credited);
       },
     };
   };
@@ -576,6 +592,8 @@ export async function counterPaymentOn(bookingId: number): Promise<number | null
 export async function oweCounter(bookingId: number, cause: VenueCancelCause): Promise<boolean> {
   // Time added after it was paid, taken at the counter: owed back too, a row each, whatever the booking's own payment was.
   await oweExtensions(bookingId, 1, cause);
+  // So are extras added after booking and taken at the counter (lib/addon-purchases.ts).
+  await oweAddonPurchases(bookingId, 1, cause);
   const counter = await counterMoney(bookingId);
   if (!counter) return false;
   await getDb()
@@ -594,6 +612,8 @@ export async function oweCounter(bookingId: number, cause: VenueCancelCause): Pr
 export async function oweCounterToCustomer(bookingId: number, share: number, withdrawal?: { id: number; amount: number }): Promise<boolean> {
   // The whole booking cancelled: time added after it was paid is owed back too, less the same late share, a row each.
   if (!withdrawal) await oweExtensions(bookingId, share, "customer_cancelled");
+  // Extras added after booking and taken at the counter: the customer's less the same late share, a player's in full (lib/addon-purchases.ts).
+  if (!withdrawal) await oweAddonPurchases(bookingId, share, "customer_cancelled");
   const counter = await counterMoney(bookingId, withdrawal ? 1 : share);
   if (!counter) return false;
   const amount = withdrawal ? roundMoney(withdrawal.amount) : counter.amount;
@@ -691,6 +711,8 @@ export interface OwedRefund {
   historical: boolean;
   /** For time added after the booking was paid, taken at the counter on a receipt of its own (lib/booking-extensions.ts): its minutes; else null. */
   extension: { id: number; minutes: number } | null;
+  /** For extras added after booking, taken at the counter on a receipt of their own (lib/addon-purchases.ts): the purchase; else null. */
+  extras: { purchaseId: number } | null;
 }
 
 export const OWED_REFUSALS = {
@@ -724,6 +746,9 @@ interface OwedRow {
   extension_id: number | null;
   extension_minutes: number | null;
   extension_paid_at: string | Date | null;
+  addon_purchase_id: number | null;
+  addon_paid_at: string | Date | null;
+  addon_user_id: number | null;
 }
 
 // A customer's cancellation has its credit note already (the booking's, or the withdrawal's): it was written when they cancelled.
@@ -731,12 +756,17 @@ interface OwedRow {
 const OWED_SQL = `SELECT o.id, o.venue_id, o.booking_id, o.amount::float AS amount, o.via, o.cause, o.owed_since, o.settled_at, o.outcome, o.admin_name, b.code,
                          o.withdrawal_id, o.settled_via, o.customer_notified_at, o.historical_finding,
                          o.extension_id, e.minutes AS extension_minutes, e.paid_at AS extension_paid_at,
-                         CASE WHEN o.extension_id IS NOT NULL
+                         o.addon_purchase_id, ap.paid_at AS addon_paid_at, ap.user_id AS addon_user_id,
+                         CASE WHEN o.addon_purchase_id IS NOT NULL
+                              THEN (SELECT n.number FROM receipts x JOIN receipts n ON n.kind = 'credit_note' AND n.credits_id = x.id
+                                     WHERE x.kind = 'receipt' AND x.source = 'addon:' || o.addon_purchase_id ORDER BY n.id LIMIT 1)
+                              WHEN o.extension_id IS NOT NULL
                               THEN (SELECT n.number FROM receipts x JOIN receipts n ON n.kind = 'credit_note' AND n.credits_id = x.id
                                      WHERE x.kind = 'receipt' AND x.source = 'booking-extension:' || o.extension_id ORDER BY n.id LIMIT 1)
                               ELSE (SELECT r.number FROM receipts r WHERE r.kind = 'credit_note'
                              AND r.source = CASE WHEN o.withdrawal_id IS NULL THEN 'booking:' || o.booking_id ELSE 'booking:' || o.booking_id || ':place:' || o.withdrawal_id END) END AS note_number
-                    FROM counter_refunds_owed o JOIN bookings b ON b.id = o.booking_id LEFT JOIN booking_extensions e ON e.id = o.extension_id`;
+                    FROM counter_refunds_owed o JOIN bookings b ON b.id = o.booking_id LEFT JOIN booking_extensions e ON e.id = o.extension_id
+                    LEFT JOIN addon_purchases ap ON ap.id = o.addon_purchase_id`;
 
 async function toOwed(r: OwedRow, role: StaffRole, zones: Map<number, string>): Promise<OwedRefund | null> {
   const b = await findBookingByCode(r.code);
@@ -755,19 +785,28 @@ async function toOwed(r: OwedRow, role: StaffRole, zones: Map<number, string>): 
     cause: r.cause,
     owedSince: new Date(r.owed_since).toISOString(),
     paidAt: b.paidAt,
-    account: await bookedFromAccount(r.booking_id),
-    // Time added was taken when it was added, not when the booking was paid.
+    // Extras added after booking are credited to whoever bought them.
+    account: r.addon_purchase_id !== null ? r.addon_user_id !== null : await bookedFromAccount(r.booking_id),
+    // Time added, and extras added, were taken when they were added, not when the booking was paid.
     managerOnly:
       role === "desk" &&
-      paidBeforeToday(r.extension_id !== null && r.extension_paid_at ? new Date(r.extension_paid_at).toISOString() : b.paidAt, zones.get(r.venue_id)!),
+      paidBeforeToday(
+        r.addon_purchase_id !== null && r.addon_paid_at
+          ? new Date(r.addon_paid_at).toISOString()
+          : r.extension_id !== null && r.extension_paid_at
+            ? new Date(r.extension_paid_at).toISOString()
+            : b.paidAt,
+        zones.get(r.venue_id)!
+      ),
     settled: r.settled_at && r.outcome ? { outcome: r.outcome, by: r.admin_name ?? "", at: new Date(r.settled_at).toISOString(), via: r.settled_via } : null,
     status: r.settled_at ? "completed" : "owed",
     byCustomer: isCustomerOwedCause(r.cause),
     notifiedAt: r.customer_notified_at ? new Date(r.customer_notified_at).toISOString() : null,
     hasEmail: !!b.email?.trim(),
-    creditNote: isCustomerOwedCause(r.cause) || r.extension_id !== null ? r.note_number : null,
+    creditNote: isCustomerOwedCause(r.cause) || r.extension_id !== null || r.addon_purchase_id !== null ? r.note_number : null,
     historical: r.historical_finding !== null,
     extension: r.extension_id !== null ? { id: r.extension_id, minutes: Number(r.extension_minutes ?? 0) } : null,
+    extras: r.addon_purchase_id !== null ? { purchaseId: Number(r.addon_purchase_id) } : null,
   };
 }
 
@@ -829,6 +868,8 @@ export async function settleOwed(
     if (owed.cause === "moved_cheaper") return settleMoveDifference(owed, outcome, staff);
     // Time added after it was paid: that sum alone, on the credit note written when the booking was cancelled (lib/booking-extensions.ts).
     if (owed.extension) return settleExtensionOwed(owed, outcome, staff, usedVia ?? owed.via);
+    // Extras added after booking: that sum alone, on the credit note written when they were given back (lib/addon-purchases.ts).
+    if (owed.extras) return settleAddonPurchaseOwed(owed, outcome, staff, usedVia ?? owed.via);
     // A customer's cancellation: its credit note was written when they cancelled; settling hands back exactly what was written down as owed.
     if (isCustomerOwedCause(owed.cause)) return settleCustomerOwed(owed, outcome, staff, usedVia ?? owed.via);
     // The credit note the cancellation left for now, written by whoever settles it: as stored credit, or the way it was paid.

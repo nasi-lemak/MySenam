@@ -50,6 +50,15 @@ column.
   between them by what each took of it. A share paid at the counter has no receipt of
   its own and so is in neither *collected* nor the journal. Counter sales, memberships, passes sold, fees and vouchers are not
   bookings: counter sales are their own line (`counterSales`), the rest are in the journal.
+  Extras added to a booking after it was made, each on a receipt of its own
+  ([extras added after booking](payments-and-credit.md#extras-added-after-booking)),
+  are a line of their own too, *Plus extras added after booking* (`extrasAdded`:
+  how many were paid for bookings played in the period and what their receipts
+  hold, less their credit notes), outside the booking figures and in the journal.
+- **Lights.** A court's [lights fee](pricing.md#lights) is inside each booking's
+  price and so inside *expected* and *collected*; the report also shows it as a
+  line of its own, *Lights* (`lights`: confirmed bookings in the period with a
+  lights fee, and what the fees came to at the price booked).
 - **Periods.** A report covers any dates from one to 400 days; the quick
   choices are the last 30 days (the default), **this week** (Monday to today)
   and **last week** (Monday to Sunday), this month, last month and the last
