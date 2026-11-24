@@ -253,7 +253,10 @@ describe("the feature-status matrix", () => {
   });
 
   it("states summary counts that match the rows", () => {
-    const summary = new Map([...matrix.matchAll(/^\|\s*([A-Z_]+)\s*\|\s*(\d+)\s*\|\s*$/gm)].map((m) => [m[1], Number(m[2])]));
+    const stated = [...matrix.matchAll(/^\|\s*([A-Z_]+)\s*\|\s*(\d+)\s*\|\s*$/gm)];
+    // One line per status: a second line for a status (a merge keeping both sides) would otherwise hide behind the first.
+    expect(stated.map((m) => m[1]).filter((s, i, all) => all.indexOf(s) !== i)).toEqual([]);
+    const summary = new Map(stated.map((m) => [m[1], Number(m[2])]));
     const counted = new Map<string, number>();
     for (const r of rows) {
       const s = cell(r, 2);
