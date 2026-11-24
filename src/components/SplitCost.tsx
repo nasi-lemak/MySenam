@@ -27,6 +27,8 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
   const [link, setLink] = useState<Made | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Listed, or matched, with an opposing team paying half (components/Opponents.tsx says so): no split of the booker's own.
+  const [waits, setWaits] = useState(false);
   const share = Math.floor((total / parts) * 100) / 100;
 
   // A split made before (on the confirmation, another visit): its link and who has paid.
@@ -41,6 +43,7 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
         });
         if (!res.ok) return;
         const data = await readJson(res);
+        if (live && data?.waits === "opponent") setWaits(true);
         if (live && data?.split) {
           setLink(made(data));
           setParts(data.split.parts);
@@ -73,6 +76,7 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
     }
   }
 
+  if (waits) return null;
   const message = link ? t("split.message", { venue: venueName, date, share: money(link.share), link: link.url }) : "";
   return (
     <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">

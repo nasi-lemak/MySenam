@@ -18,6 +18,7 @@ import { createBooking, createClassSessions, createCourt, createVenue } from "..
 import { addDays, todayISO } from "../src/lib/time";
 import { GET as recordRoute } from "../src/app/api/coach/[token]/record/route";
 import CoachSchedulePage from "../src/app/coach/[token]/page";
+import { translator } from "../src/lib/i18n";
 
 /**
  * A coach's own past 60 days and what they are owed, at their private link (decided 23 November 2026;
@@ -183,5 +184,16 @@ describe("at the coach's link", () => {
     expect(html).not.toContain(ids.ben.code);
     expect(html).not.toContain("Ben&#x27;s squad");
     expect(html).not.toContain("Pupil Long Ago");
+  });
+
+  it("says one lesson still to come in the singular, in every language (B86)", () => {
+    const en = translator("en");
+    expect(en.plural("coachpage.owedScheduled", 1, { amount: "RM60" })).toBe("Still to come: 1 lesson, RM60 in fees, not owed until it happens");
+    expect(en.plural("coachpage.owedScheduled", 2, { amount: "RM120" })).toBe("Still to come: 2 lessons, RM120 in fees, not owed until they happen");
+    for (const locale of ["ms", "zh", "ta"] as const) {
+      const said = translator(locale).plural("coachpage.owedScheduled", 1, { amount: "RM60" });
+      expect(said).toContain("RM60");
+      expect(said).not.toContain("coachpage.");
+    }
   });
 });

@@ -40,6 +40,15 @@ const props = { code: "MS-SPLIT1", phone: "0123456789", total: 40, venueName: "A
 const ways = () => [...(screen.getByLabelText("Ways, you included") as HTMLSelectElement).options].map((o) => Number(o.value));
 
 describe("the booker's split", () => {
+  it("shows nothing while an opposing team pays half: no ways to choose, no link for friends (B85)", async () => {
+    replies["/api/bookings/split/shares"] = { body: { split: null, waits: "opponent" } };
+    const { container } = render(<SplitCost {...props} sport="futsal" />);
+    await settle();
+    expect(container.textContent).toBe("");
+    expect(screen.queryByLabelText("Ways, you included")).toBeNull();
+    expect(screen.queryByText("Get a link for friends")).toBeNull();
+  });
+
   it("shows a split made before: the link, and each share paid by the name given or not yet paid", async () => {
     replies["/api/bookings/split/shares"] = {
       body: {
