@@ -268,6 +268,24 @@ your message* never repeats what was written, so the form cannot carry somebody'
 - A staff member's case is the venue's dealing with the platform: it keeps the name the staff member had then, and is
   deleted on the same period after closing.
 
+### Messages to everyone booked on a session
+
+A venue's staff, or the session's own coach, may send a short message to everyone booked on one class session or lesson
+([programmes](../features/programmes.md#a-message-to-everyone-booked-on-a-session); `session_messages`, migration 0379;
+decided by the team on 23 November 2026, the owner having delegated it).
+
+- **Purpose.** To tell the people booked something about that session (a change of kit, where to meet, a delay). It is
+  a service message about a booking, not marketing, so it rests on the booking and asks no marketing consent; for that
+  reason it goes only to people with a place on that session (and a child's guardians who asked for copies of the
+  child's reminders), only from a week before the session until a day after it, and at most three times a session.
+- **What is kept.** The text as written, who sent it (the staff account or coach and the name they had then), when, how
+  many addresses it went to, and the ids of the bookings it could not reach. No address, number or name of a recipient
+  is copied into it. The emails themselves are ordinary outbox messages, kept and erased as [messages](#online-payments-messages-and-webhook-deliveries) are.
+- **Who sees it.** The venue's staff, on the roster, with the names and numbers of those not reached so they can phone
+  them; the session's coach, at their link, the messages and the counts only, never an address or a number.
+- **Retention.** Deleted **90 days after it was sent** (`sessionMessageDays`), as the outbox's copies are. The text is
+  what staff or a coach typed: if it names somebody, an erasure does not find it there, and it goes with the 90 days.
+
 ## Retention
 
 | What | Kept | Then |
@@ -283,6 +301,7 @@ your message* never repeats what was written, so the form cannot carry somebody'
 | A report of a message between players in an ordinary (adults') conversation, with the copy of the conversation frozen with it | 365 days after it was dealt with (`MESSAGE_REPORT_RETENTION_DAYS`); open ones until dealt with | deleted |
 | A report in a **youth thread**, its case actions, and the safeguarding event store | **no period**: kept unless the install sets `SAFEGUARDING_EVIDENCE_RETENTION_DAYS` (closed cases only); the owner is prompted to decide about what is kept long ([below](#youth-messaging-evidence)) | not deleted by default |
 | WhatsApp and email messages, once sent or given up on | 90 days | deleted |
+| A message to everyone booked on a session: its text, who sent it, how many it reached and the bookings it did not ([above](#messages-to-everyone-booked-on-a-session)) | 90 days after it was sent | deleted |
 | The record that a customer was owed a message (`notices_owed`: a booking and a kind, nothing personal), once it was told | 60 days | deleted |
 | Webhook deliveries to a venue's own systems, delivered or given up on (eight attempts used, or waiting on an address turned off), so also the list of failed deliveries staff see ([webhooks](../integrations/external-api.md#public-api-and-webhooks)) | 30 days from the event | deleted; sending one again does not extend it, and one sent again is back among those still to go until it is delivered or used its attempts again |
 | The payer's name and number on an online payment (`online_payments`) | 730 days | anonymised, the payment (amount, refunds, gateway bill) kept ([erasure](#online-payments-messages-and-webhook-deliveries)) |

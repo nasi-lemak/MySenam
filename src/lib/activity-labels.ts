@@ -109,6 +109,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "lesson.coach_changed": "Gave a lesson to another coach",
   "lesson.coach_difference_paid": "Took the difference for a dearer coach",
   "attendance.marked": "Marked attendance",
+  // A message to everyone booked on a class session or lesson (lib/session-messages.ts), by staff or at the coach's own link
+  "session.messaged": "Sent a message to everyone booked on a session",
   "attendance.corrected": "Corrected a closed attendance register",
   "attendance.locked": "Closed an attendance register",
   "attendance.unlocked": "Opened an attendance register again",

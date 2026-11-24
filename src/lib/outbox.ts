@@ -88,6 +88,12 @@ export type MessageKind =
   | "waitlist_joined"
   /** By email only: a class somebody is enrolled in, or offered a place in, has a new name or instructor (lib/notify.ts `notifyClassChanged`). */
   | "class_changed"
+  /**
+   * By email only, to everyone booked on one class session or lesson: a short message the venue's staff or the session's own coach
+   * wrote about it, inside the venue's fixed wrapper (lib/session-messages.ts). A service message, not marketing; held to the day's
+   * limit per recipient like any other.
+   */
+  | "session_message"
   /** By email only: a place on a waiting list ended without the person doing it: an offer ran out, or the class was called off (lib/notify.ts, ADR 0060). */
   | "waitlist_ended"
   /**

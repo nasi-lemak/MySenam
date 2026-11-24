@@ -24,6 +24,7 @@ const KIND_LABELS: Record<string, StaffPhrase> = {
   waitlist_joined: "q8b.msg.kindJoined",
   class_changed: "r9d.msg.kindClassChanged",
   waitlist_ended: "fx2.msg.kindWaitlistEnded",
+  session_message: "smsg.s.kind",
 };
 
 const STATE_LABELS: Record<string, StaffPhrase> = {

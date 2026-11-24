@@ -24,6 +24,7 @@ import { ClassMoveRequestsSection, ClassMoveSettings } from "./ClassMoveRequests
 import type { ClassCoachConflict } from "@/lib/class-coaches";
 import { formatMinute } from "@/lib/interval";
 import { AttendanceReport, LessonSettings, RegisterButton } from "./AttendancePanels";
+import { SessionMessagesSection } from "./SessionMessages";
 
 const STATUS: Record<ClassStatus, StaffPhrase> = { scheduled: "cls.status.scheduled", cancelled: "cls.status.cancelled" };
 const ONLY: Record<string, StaffPhrase> = { women: "cls.onlyWomen", men: "cls.onlyMen" };
@@ -710,6 +711,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
             <div className="mt-3">
               <RegisterButton kind="class" id={roster.session.id} />
             </div>
+            {/* A message to everyone booked on this session: from a week before it until a day after, three at most (lib/session-messages.ts). */}
+            <SessionMessagesSection key={`msg-${roster.session.id}`} kind="class" id={roster.session.id} />
             <ManagerOnly may="attendanceReport">
               {venue && <AttendanceReport venueId={venue.id} classId={roster.session.id} seriesCode={roster.session.seriesCode} />}
             </ManagerOnly>

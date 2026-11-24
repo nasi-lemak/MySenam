@@ -58,6 +58,7 @@ down](#when-a-provider-is-down-and-what-keeps-a-message-from-being-lost)).
 | A waitlist place frees up | Offer, with a link to claim it (urgent: it expires); the page it opens can also turn the offer down | email; WhatsApp unless *off* |
 | Somebody joins a waiting list online, giving an email address | **On the waiting list** (kind `waitlist_joined`), with the private link to leave it ([leaving](../features/booking.md#leaving-and-turning-an-offer-down)) | email only |
 | A class's name or instructor is changed, to those enrolled and those holding an offer of a place, giving an email address | **A change to the class** (kind `class_changed`), once per person per change, saying what it was and what it is; an offer's carries its link ([changing a class](../features/programmes.md#changing-a-class)) | email only |
+| Staff (from the roster) or the session's own coach (from their link) write to everyone booked on one class session or lesson, from 7 days before it until a day after, at most 3 a session ([a message to everyone booked](#a-message-to-everyone-booked-on-a-session)) | **A message from {venue} about {class} on {date}** (kind `session_message`): the sender's text as written, inside a fixed wrapper in each recipient's language with the venue's number for replies; to each booking's email and a child's guardians who asked for copies of reminders; held to the daily limit | email only, never WhatsApp |
 | The day before, for a booking made more than a day ahead | Reminder, **for that booking at that time**: a booking moved to another time is reminded of the new one, and one cancelled or moved while its reminder waited is not sent the old | email; WhatsApp only on *everything* with *Day-before reminders on WhatsApp too* ticked |
 | The same, to a child's other guardian who asked | A copy of that reminder, naming only their own children on it, the class or court, the venue and when, never the code or the booking's link ([a family's sessions](../features/booking.md#a-familys-sessions)) | email only, to the guardian's proved address |
 | A booking is paid later — online, or marked paid at the counter | Receipt | email only |
@@ -221,6 +222,39 @@ looks like in practice is recorded then.
   venue moved) owes nothing here: those tell nobody, or tell in their own way.
   Not covered: a series cancelled in one go, class enrolments, and the booking's
   own money (which the refund reconciler already recovers).
+
+#### A message to everyone booked on a session
+
+Decided by the team on 23 November 2026, the owner having delegated it
+([programmes](../features/programmes.md#a-message-to-everyone-booked-on-a-session);
+`src/lib/session-messages.ts`). A short plain text (up to 500 characters, no
+attachments) that the venue's staff or the session's own coach write about one
+class session or lesson, sent to everyone booked on it.
+
+- **Not marketing.** It is a service message about a session the person booked,
+  so it asks for no marketing consent and carries no unsubscribe link. In return
+  it is held to the session: sent only from that session's roster or the coach's
+  own page, from 7 days before it starts until a day after it ends, at most three
+  per session, and only to the people with a confirmed place on it (and a child's
+  guardians who asked for copies of reminders), never to anybody else.
+- **What the email says.** Subject *A message from {venue} about {class} on
+  {date}*; the body greets the person, says the same with the time, gives the
+  sender's text exactly as written, then *To reply, contact {venue} on {phone}*
+  and why they get it (their place, or the place booked for a named child), *It
+  is not marketing*. The wrapper is in the recipient's language (the language
+  the booking was made in, a guardian's account's own), in English, Malay,
+  Chinese and Tamil; the text is never translated.
+- **Email only, through the outbox** (kind `session_message`, one per address,
+  dedupe key `sessmsg:<message>:<address>`), written in the same transaction as
+  the message's record; retried like any email and held to the day's limit per
+  recipient (one written off for it shows as given up under *Messages*). Staff
+  see who it did not reach for want of an email, to phone them.
+- **No WhatsApp.** A business message with free text needs a template Meta has
+  approved, and a template's variable cannot carry 500 characters of anybody's
+  text; none is prepared. Recorded in
+  [known limitations](../roadmap/known-limitations.md#a-message-to-everyone-booked-on-a-session).
+- Tested against the outbox and the stand-in transport only: delivery stays with
+  the email integration's live check (`INTEGRATION_VERIFICATION_REQUIRED`).
 
 #### Refund notices
 
