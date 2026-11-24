@@ -55,6 +55,11 @@ export const RETENTION = {
    * table and the most personal. Long enough to answer "did they get it?".
    */
   messageDays: 90,
+  /**
+   * A message staff or a coach sent to everyone booked on a session (lib/session-messages.ts): its text as written, who sent it and
+   * which bookings it could not reach. As long as the outbox keeps the emails it went out as: the team's decision of 23 November 2026.
+   */
+  sessionMessageDays: 90,
   /** What was sent to a venue's own systems, delivered or given up on: each carries a booking, name and all. */
   webhookDeliveryDays: 30,
   /** A booking stops naming anybody after this, but its money stays. */
@@ -246,6 +251,14 @@ const RULES: Rule[] = [
     table: "messages",
     // Never one still waiting to go.
     where: "status IN ('sent','abandoned') AND created_at < ?",
+  },
+  {
+    // A message to everyone booked on a session (lib/session-messages.ts), with who sent it and which bookings it did not reach.
+    what: said("smsg.ret"),
+    days: RETENTION.sessionMessageDays,
+    action: "deleted",
+    table: "session_messages",
+    where: "sent_at < ?::timestamptz",
   },
   {
     what: said("srv.ret.webhooks"),

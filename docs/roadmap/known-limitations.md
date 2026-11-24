@@ -238,6 +238,7 @@ and are not counted below.
 | [Moving classes, lessons and registers](#moving-classes-lessons-and-registers): a manager's move, and the desk's with a manager's approval for a consequential one (the desk cannot withdraw its request); no coach pay for classes; absent does not use a pass entry | 2 / 5 | Venues running classes and lessons | Kept; [roadmap](roadmap.md) proposals for coach pay and for absent as a pass entry |
 | [All branches at once](#all-branches-at-once): customers, coach pay, accounting, the activity log and each court stay per branch; at most 20 branches; only branches grouped into a business | 2 / 3 / 5 | Businesses with several branches | Built when an owner asks for one of them across branches; the cap rises with a measured report time |
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
+| [A message to everyone booked on a session](#a-message-to-everyone-booked-on-a-session): email only, no WhatsApp template; held to the day's limit; a child's other guardians only where they asked for copies; no UAT scenario | 5 / 6 / 4 | Venues running classes and lessons, the people booked | Kept as decided; a WhatsApp version [proposed](roadmap.md); the [email integration](#integrations-awaiting-live-verification-or-a-partner) checked live |
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
@@ -1844,6 +1845,26 @@ what this version does not do:
   that runs past midnight shows it until its end on the next day; a manager
   marking a register before its day does not see it.
 - No acceptance (UAT) scenario covers it yet.
+
+### A message to everyone booked on a session
+
+([A message to everyone booked on a session](../features/programmes.md#a-message-to-everyone-booked-on-a-session).)
+The team's decision of 23 November 2026, the owner having delegated it, and what this version does not do:
+
+- **No WhatsApp.** Email only. Free text cannot go in a WhatsApp business message outside a conversation the
+  customer opened without a template Meta has approved, and none is prepared; a booking with no email is listed
+  to staff to phone instead. A WhatsApp version is [proposed](roadmap.md), not decided.
+- **Delivery is the email integration's.** Tested against the outbox and the stand-in transport only; the real
+  provider is the unverified email row in [feature status](../product/feature-status.md#integrations).
+- **The day's limit.** Each email is held to the day's limit per recipient (8) like any programme email. One
+  written off for it is still counted among those the message *went to*, and shows as given up under *Messages*.
+- **Guardians.** A child's place reaches the booking's own email, and the child's other guardians only where they
+  asked for copies of the child's reminders and their account proved its address: a guardian who did not is not
+  written to.
+- **What a person typed is sent as written**: nothing checks it is about the session, and a name in it is not found
+  by an erasure (the stored message goes after 90 days).
+- No acceptance (UAT) scenario covers it yet; the wrapper and the screens in Malay, Chinese and Tamil are
+  machine-assisted ([languages](#languages)).
 
 ### Support cases and the platform overview
 

@@ -9,6 +9,7 @@ import { clockRange } from "@/lib/region";
 import { addDays, formatHour, todayISO } from "@/lib/time";
 import CoachSelfService from "@/components/CoachSelfService";
 import CoachRegister from "@/components/CoachRegister";
+import CoachSessionMessage from "@/components/CoachSessionMessage";
 import Link from "next/link";
 import { linkIn } from "@/lib/link-locale";
 import { staffLocale, staffTranslator } from "@/lib/staff-i18n";
@@ -16,6 +17,9 @@ import { coachOwed, coachPastSessions, monthOf } from "@/lib/coach-record";
 import { money } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
+
+/** Whether a session on this day is within the week before it when a message to everyone booked may be sent (lib/session-messages.ts holds the exact window). */
+const canMessage = (date: string, today: string) => date <= addDays(today, 7);
 
 /**
  * A coach's own lessons and the classes they teach, at the private link the venue gave them
@@ -85,6 +89,8 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
                     </a>
                     {/* The roll call of this lesson (lib/attendance.ts): theirs only, from its day. */}
                     <CoachRegister token={token} kind="lesson" id={l.id} />
+                    {/* A message to everyone booked on it, within a week of it (lib/session-messages.ts): no address is ever shown here. */}
+                    {canMessage(l.date, today) && <CoachSessionMessage token={token} kind="lesson" id={l.id} />}
                   </li>
                 ))}
               {classes
@@ -95,6 +101,7 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
                     {t("clsa.coach.line", { name: c.name, court: c.court, enrolled: c.enrolled, capacity: c.capacity })}
                     {/* The roll call of a class they teach (lib/attendance.ts `classCoachId`): the names, from the session's day. */}
                     <CoachRegister token={token} kind="class" id={c.id} />
+                    {canMessage(c.date, today) && <CoachSessionMessage token={token} kind="class" id={c.id} />}
                   </li>
                 ))}
             </ul>
@@ -117,6 +124,8 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
                 <span className="text-slate-600">
                   {p.marked > 0 ? t("coachpage.pastCame", { came: p.came, marked: p.marked }) : t("coachpage.pastNoRegister")}
                 </span>
+                {/* A session that ended yesterday may still be messaged until a day after it (the server holds the exact window). */}
+                {p.date >= addDays(today, -1) && <CoachSessionMessage token={token} kind={p.kind} id={p.id} />}
               </li>
             ))}
           </ul>

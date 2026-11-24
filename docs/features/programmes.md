@@ -1050,6 +1050,66 @@ sees nothing of theirs, and a withdrawn or lapsed link is not found
 (`tests/coach-record.test.ts`, which also checks the figures equal the
 manager's report for that coach).
 
+### A message to everyone booked on a session
+
+**Decided by the team on 23 November 2026, the owner having delegated it.** The
+venue's staff, and the session's own coach, can send a short message about one
+class session or lesson to everyone booked on it (`src/lib/session-messages.ts`,
+migration 0379):
+
+- **Who sends.** A manager or the front desk of that venue, from the class's
+  roster (*Message everyone booked*) or from a lesson's row in the bookings list;
+  and the session's own coach at their private link
+  ([above](#a-coachs-own-schedule-no-account-needed)), on a lesson of theirs or a
+  class they are the instructor of, from a week before it (and on a session that
+  ended yesterday, in their past list). Never another coach (answered as not
+  found), another venue's staff, or the platform's owners (`SMSG_STAFF_ONLY`).
+- **What.** Plain text up to 500 characters, sent as written; no attachments
+  (`SMSG_TEXT_ONLY`). Each recipient gets it inside a fixed wrapper in their own
+  language: *A message from {venue} about {class} on {date}: …*, the venue's
+  number for replies, and why they get it (their place, or the place booked for
+  a named child) and that it is not marketing.
+- **To whom.** Everyone with a confirmed place on that session (not a
+  demonstration booking): each booking's email, and, for a child's place, each
+  other guardian of the child who asked for copies of the child's session
+  reminders, at the address their account proved — the way the app already
+  tells guardians ([a family's sessions](booking.md#a-familys-sessions)). One
+  email per address, however many places it holds; never anybody not booked on
+  that session. A booking with no email (and no such guardian) is **not
+  reached**: counted, and listed to staff with its name and number to phone.
+- **A service message, not marketing.** It is about a session the person booked,
+  so no marketing consent is asked ([news from venues](../integrations/messaging.md#news-from-venues-marketing-email)
+  is not involved). That is why it is held to the session: only from the
+  session's own roster or the coach's page, **from 7 days before the session
+  starts until a day after it ends** (on the venue's clock; `SMSG_EARLY`,
+  `SMSG_CLOSED`), **at most 3 messages per session**, whoever sends them, counted
+  under the session's row lock (`SMSG_LIMIT`), and not about a session called off
+  (`SMSG_CANCELLED`) or with nobody booked (`SMSG_NOBODY`).
+- **How.** By email only, through the outbox (kind `session_message`), written in
+  the same transaction as the message's record, retried like any other and held
+  to the day's limit per recipient. **No WhatsApp** in this version: free text
+  cannot go in a WhatsApp business message without a template Meta has approved
+  ([known limitations](../roadmap/known-limitations.md#a-message-to-everyone-booked-on-a-session)).
+- **What is shown.** The roster (and the coach's page) lists every message sent
+  about the session: who sent it, when, the text and how many addresses it went
+  to and did not reach; before sending, how many it will reach and how many are
+  left of the three. Staff also see who was not reached, with their numbers. **The
+  coach never sees a recipient's address, number or name** there: counts only.
+- **Recorded.** Each send is in the [activity log](reporting.md#staff-activity-log)
+  (`session.messaged`), naming the session and the counts (a coach's under their
+  name, *at their own link*), never the text or a person. The stored messages are
+  deleted 90 days after they were sent, with the outbox's own copies
+  ([privacy](../architecture/privacy.md#messages-to-everyone-booked-on-a-session)).
+
+Tests: `tests/session-messages.test.ts` (staff of the venue and the session's
+coach send, another coach and another venue's staff cannot, the platform's owners
+read but do not send; the window and the limit of three, at once too; a child's
+guardians; a booking without an email counted and listed for staff, the coach
+seeing counts only; the outbox's rows in each recipient's language; the activity
+log; plain text and no attachments; retention),
+`tests/components/session-messages.test.tsx` (the box on the roster, on a lesson's
+row and on the coach's page).
+
 ## Attendance registers
 
 Every class session and every coached lesson has a register

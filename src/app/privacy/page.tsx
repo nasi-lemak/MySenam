@@ -65,6 +65,8 @@ function heldRows(t: T, policy: RetentionPolicy) {
     { what: t("emc.privacyWhat"), why: t("emc.privacyWhy"), how: t("emc.privacyHow") },
     // A problem reported to the platform's operator (lib/support.ts): kept two years after the case is closed.
     { what: t("sup.privacyWhat"), why: t("sup.privacyWhy"), how: t("sup.privacyHow", { n: Math.round(RETENTION.supportCaseDays / 365) }) },
+    // A message the venue's staff or a coach sent to everyone booked on a session (lib/session-messages.ts): kept as the outbox's emails are.
+    { what: t("smsg.privacyWhat"), why: t("smsg.privacyWhy"), how: t("smsg.privacyHow", { n: RETENTION.sessionMessageDays }) },
   ];
 }
 
