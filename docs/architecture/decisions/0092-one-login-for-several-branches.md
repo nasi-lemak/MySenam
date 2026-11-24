@@ -32,6 +32,10 @@
   - **Credentials** owned by a person follow their role at the key's venue (ADR 0064): a manager at B, front desk at A
     holds keys and webhook addresses at B only; made front desk at B, or B taken off, theirs at B stop and are logged.
   - **The activity log** records the role each entry was done with (`staff_actions.acting_role`).
+  - **Everything else that asks** reads the role at the venue concerned: approving a safety assessment and recording
+    a sign-off, the "verified by" role in a person's export, who works where (`staff_venue_roles`, limited to the home
+    business by migration 0384). A new address waiting for an account is withdrawn when it is given more, and accepting
+    one asks again whether its inviter may still manage the account.
   - **Two-factor** rules apply as they do for the account's highest role: a manager anywhere is a manager for
     `MYSENAM_STAFF_2FA=managers`, whichever branch it works at.
 - **Consequences:** an account working at several branches sees one at a time; seeing two side by side needs a business

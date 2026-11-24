@@ -242,9 +242,10 @@ business is refused, by `src/lib/staff-accounts.ts` and by the database.
   `MANAGER_ONLY` and `denyVenue` apply as for anybody else: front desk at A and
   a manager at B is refused a manager's actions at A and allowed them at B.
   Until a branch is chosen, every admin route but signing in, out and choosing
-  answers `409 BRANCH_REQUIRED`. Read as a whole (an AI assistant's consent
-  page, pages outside the admin routes) the account reaches its branches with
-  the lowest of its roles.
+  answers `409 BRANCH_REQUIRED`. Pages outside the admin routes (the counter
+  booking, `getActingStaff`) see the same session at the branch it chose; one
+  that has not chosen, and an AI assistant's consent page, read the account as
+  a whole, reaching its branches with the lowest of its roles.
 - **Managed by a business manager or the platform owner** under *Branches &
   staff*: another branch given with a role, the role changed at one, a branch
   taken off (never the last; remove the account instead). A branch manager
@@ -256,7 +257,11 @@ business is refused, by `src/lib/staff-accounts.ts` and by the database.
 - **What follows the role there:** a person's keys and webhook addresses work at
   a branch where they are a manager only; an assistant connected to a branch acts
   with the role there; the activity log records the role each entry was done
-  with (`staff_actions.acting_role`); two-factor rules hold the account to its
+  with (`staff_actions.acting_role`), an assistant's entries too; approving a
+  safety assessment or recording a sign-off is decided by the role at that
+  venue; the shift calendar lists every branch's shifts; a new address waiting
+  for the account is withdrawn when it is given more, and refused on accepting
+  if whoever asked may no longer manage it; two-factor rules hold the account to its
   highest role ([two-factor authentication](authentication.md#two-factor-authentication-2fa)).
 
 `tests/staff-branches.test.ts` sweeps every admin route for such an account

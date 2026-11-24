@@ -763,10 +763,20 @@ export async function coachAccounts(venueId: number): Promise<Record<number, str
  * is an administrative check, or where a manager delegated them by name.
  * Read from the database, never from the session object alone.
  */
-async function staffGrants(adminId: number, req: Pick<ApprovalRequirement, "reviewLevel" | "delegateIds">): Promise<boolean> {
-  const row = (await getDb().prepare("SELECT role, venue_id FROM admins WHERE id = ?").get(adminId)) as { role: string | null; venue_id: number | null } | undefined;
+async function staffGrants(adminId: number, req: Pick<ApprovalRequirement, "venueId" | "reviewLevel" | "delegateIds">): Promise<boolean> {
+  // The role held at the requirement's venue (staff_venue_roles, ADR 0092), never the account's home role: front desk at
+  // this branch is front desk here, whatever they are at another.
+  const row = (await getDb()
+    .prepare(
+      `SELECT (a.venue_id IS NULL AND a.business_id IS NULL) AS owner,
+              (SELECT r.role FROM staff_venue_roles r WHERE r.admin_id = a.id AND r.venue_id = ?) AS role
+         FROM admins a WHERE a.id = ?`
+    )
+    .get(req.venueId, adminId)) as { owner: boolean; role: string | null } | undefined;
   if (!row) return false;
-  if (row.venue_id === null || row.role !== "desk") return true;
+  if (row.owner) return true;
+  if (row.role === null) return false;
+  if (row.role !== "desk") return true;
   return req.reviewLevel === "administrative" || req.delegateIds.includes(adminId);
 }
 

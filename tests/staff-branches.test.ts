@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -28,6 +28,15 @@ import { groupIntoBusiness } from "../src/lib/branches";
 import { getDb } from "../src/lib/db";
 import { mayHoldCredentialAt } from "../src/lib/credential-owners";
 import { venuesToChoose } from "../src/lib/mcp/oauth";
+import { apply, decide, saveRequirement, staffMayGrant } from "../src/lib/approvals";
+import { registerUser } from "../src/lib/auth";
+import { createResources } from "../src/lib/resources";
+import { addShift, ensureRoles, listRoles, saveRole } from "../src/lib/rosters";
+import { staffShiftCalendar } from "../src/lib/roster-calendar";
+import { VERIFIED_BY_ROLE } from "../src/lib/participants";
+import { getActingStaff } from "../src/lib/admin-auth";
+import { acceptInvitation } from "../src/lib/staff-accounts";
+import { POST as signOff } from "../src/app/api/admin/sign-offs/route";
 import { setTransport } from "../src/lib/outbox";
 import { managerOnly } from "../src/lib/roles";
 import { STAFF_REFUSALS } from "../src/lib/staff-i18n";
@@ -69,6 +78,8 @@ let bizManager: Admin;
 let bizCookie: string;
 let kim: Admin;
 let kimCookie: string;
+let max: Admin;
+let maxCookie: string;
 let managerB: Admin;
 let managerA: Admin;
 const theirs: Record<"B" | "C", { venue: number; courts: number[]; booking: number; code: string }> = {} as never;
@@ -169,6 +180,28 @@ async function call(file: string, method: string, cookie: string, at: { venue: n
 /** Handlers that threw on the sweep's made-up requests, reported (not a refusal, and nothing shown). */
 const threw = new Set<string>();
 
+/**
+ * Every admin route and method called by `cookie` at `venue`: as front desk, every `MANAGER_ONLY` route must answer 403
+ * MANAGER_ONLY; and no other route (as a manager, none at all) may refuse for the role, the branch not chosen, or the venue.
+ * Answers what went wrong.
+ */
+async function roleSweep(cookie: string, venue: number, role: "desk" | "manager"): Promise<string[]> {
+  const wrong: string[] = [];
+  let managerRoutes = 0;
+  for (const h of await everyHandler()) {
+    const res = await call(h.file, h.method, cookie, { venue }, 1);
+    const said = await codeOf(res);
+    if (role === "desk" && managerOnly(h.method, h.path)) {
+      managerRoutes++;
+      if (res.status !== 403 || said.code !== "MANAGER_ONLY") wrong.push(`${h.method} ${h.path} (manager) answered ${res.status} ${said.code ?? ""}`);
+    } else if (said.code === "MANAGER_ONLY" || said.code === "BRANCH_REQUIRED" || (role === "manager" && said.code === "APR_SAFETY_AUTHORITY") || (!h.file.includes("[") && said.error === "You do not manage that venue.")) {
+      wrong.push(`${h.method} ${h.path} refused as ${role}: ${said.code ?? said.error}`);
+    }
+  }
+  if (role === "desk" && managerRoutes < 100) wrong.push(`only ${managerRoutes} manager routes found`);
+  return wrong;
+}
+
 /** Every admin route and method but the session's own (signing in and out, choosing a branch). */
 async function everyHandler(): Promise<{ file: string; method: string; path: string }[]> {
   const out: { file: string; method: string; path: string }[] = [];
@@ -215,6 +248,11 @@ beforeAll(async () => {
   const added = await addBranch(json(`/api/admin/admins/${kim.id}/branches`, "POST", bizCookie, { venueId: branchB, role: "manager" }), ctx({ id: String(kim.id) }));
   expect(added.status).toBe(201);
   kimCookie = await cookieFor(kim.id);
+  // The other way round: a manager at his home branch A, front desk at B.
+  max = await staff({ name: "Max Two-Branch", venueId: branchA, role: "manager" });
+  const maxAdded = await addBranch(json(`/api/admin/admins/${max.id}/branches`, "POST", bizCookie, { venueId: branchB, role: "desk" }), ctx({ id: String(max.id) }));
+  expect(maxAdded.status).toBe(201);
+  maxCookie = await cookieFor(max.id);
 }, 60_000);
 
 afterEach(() => {
@@ -307,33 +345,20 @@ describe("the dashboard asks which branch", () => {
 describe("every admin route reads the role held at the branch worked at", () => {
   it("at A, where she is front desk: every manager route is refused MANAGER_ONLY; every desk route is not refused for role or venue", async () => {
     expect((await choose(json("/api/admin/auth/branch", "POST", kimCookie, { venueId: branchA }))).status).toBe(200);
-    const wrong: string[] = [];
-    let managerRoutes = 0;
-    for (const h of await everyHandler()) {
-      const res = await call(h.file, h.method, kimCookie, { venue: branchA }, 1);
-      const said = await codeOf(res);
-      if (managerOnly(h.method, h.path)) {
-        managerRoutes++;
-        if (res.status !== 403 || said.code !== "MANAGER_ONLY") wrong.push(`${h.method} ${h.path} (manager) answered ${res.status} ${said.code ?? ""}`);
-      } else if (said.code === "MANAGER_ONLY" || said.code === "BRANCH_REQUIRED" || (!h.file.includes("[") && said.error === "You do not manage that venue.")) {
-        wrong.push(`${h.method} ${h.path} (desk) refused: ${said.code ?? said.error}`);
-      }
-    }
-    expect(wrong).toEqual([]);
-    expect(managerRoutes).toBeGreaterThan(100);
+    expect(await roleSweep(kimCookie, branchA, "desk")).toEqual([]);
   }, 240_000);
 
   it("at B, where she is a manager: no route refuses her for her role or the venue", async () => {
     expect((await choose(json("/api/admin/auth/branch", "POST", kimCookie, { venueId: branchB }))).status).toBe(200);
-    const wrong: string[] = [];
-    for (const h of await everyHandler()) {
-      const res = await call(h.file, h.method, kimCookie, { venue: branchB }, 1);
-      const said = await codeOf(res);
-      if (said.code === "MANAGER_ONLY" || said.code === "BRANCH_REQUIRED" || (!h.file.includes("[") && said.error === "You do not manage that venue."))
-        wrong.push(`${h.method} ${h.path} refused: ${said.code ?? said.error}`);
-    }
-    expect(wrong).toEqual([]);
+    expect(await roleSweep(kimCookie, branchB, "manager")).toEqual([]);
   }, 240_000);
+
+  it("the other way round, for Max, a manager at his home A and front desk at B: refused at B, not at A", async () => {
+    expect((await choose(json("/api/admin/auth/branch", "POST", maxCookie, { venueId: branchB }))).status).toBe(200);
+    expect(await roleSweep(maxCookie, branchB, "desk")).toEqual([]);
+    expect((await choose(json("/api/admin/auth/branch", "POST", maxCookie, { venueId: branchA }))).status).toBe(200);
+    expect(await roleSweep(maxCookie, branchA, "manager")).toEqual([]);
+  }, 480_000);
 
   it("never reaches a branch of another business: on every route with its identifiers, nothing of it shows and nothing of it changes", async () => {
     expect((await choose(json("/api/admin/auth/branch", "POST", kimCookie, { venueId: branchB }))).status).toBe(200);
@@ -479,6 +504,141 @@ describe("who manages an account of several branches", () => {
     expect(STAFF_REFUSALS[(await last.json()).error]).toBeTruthy();
     const biz = await addBranch(json(`/api/admin/admins/${bizManager.id}/branches`, "POST", ownerCookie, { venueId: branchA, role: "desk" }), ctx({ id: String(bizManager.id) }));
     expect(biz.status).toBe(409);
+  });
+});
+
+describe("approvals and sign-offs read the role held at the venue (review of 3cce177)", () => {
+  let applicants = 0;
+  const applyAtB = async () => {
+    const made = await registerUser({ name: `Archer ${++applicants}`, email: `archer${applicants}@branches.my`, phone: `017888${String(applicants).padStart(4, "0")}`, password: "a long enough password" });
+    if (!made.ok) throw new Error(made.error);
+    await getDb().prepare("UPDATE users SET phone_verified_at = datetime('now') WHERE id = ?").run(made.user.id);
+    const applied = await apply(made.user, { venueId: branchB, sport: "archery", declaration: true, adult: true });
+    if (!applied.ok) throw new Error(`${applied.code}: ${applied.error}`);
+    return applied.request.id;
+  };
+
+  beforeAll(async () => {
+    const lane = await createResources({ venueId: branchB, sport: "archery", name: "ZZB Lane", offPeakRate: 30, peakRate: 30, capacity: 1 });
+    if (!lane.ok) throw new Error(lane.error);
+    // A safety-assessed activity at B (the default review level): a manager, a named coach or delegated staff decides.
+    const saved = await saveRequirement(branchB, { sport: "archery", declaration: "I will follow the range officer's calls.", validDays: 365 });
+    if (!saved.ok) throw new Error(saved.error);
+  });
+
+  it("a manager at home, front desk at B, may not approve a safety assessment at B, nor record a sign-off for it there", async () => {
+    const id = await applyAtB();
+    const asMax = await decide({ kind: "staff", admin: { id: max.id, name: max.name } }, id, "approve", { venueId: branchB });
+    expect(asMax).toMatchObject({ ok: false, code: "APR_SAFETY_AUTHORITY" });
+    const authority = await decide({ kind: "staff", admin: { id: max.id, name: max.name } }, id, "authority", { venueId: branchB });
+    expect(authority).toMatchObject({ ok: false, code: "APR_SAFETY_AUTHORITY" });
+    const assessed = await decide({ kind: "staff", admin: { id: max.id, name: max.name } }, id, "in_person", { venueId: branchB });
+    expect(assessed).toMatchObject({ ok: false, code: "APR_SAFETY_AUTHORITY" });
+    expect(await staffMayGrant(max.id, branchB, "archery")).toBe(false);
+    expect((await choose(json("/api/admin/auth/branch", "POST", maxCookie, { venueId: branchB }))).status).toBe(200);
+    const recorded = await signOff(json("/api/admin/sign-offs", "POST", maxCookie, { venueId: branchB, sport: "archery", phone: "0178880002", name: "Walk In" }));
+    expect(recorded.status).toBe(403);
+    expect((await recorded.json()).code).toBe("APR_SAFETY_AUTHORITY");
+  });
+
+  it("front desk at home, a manager at B, may approve at B", async () => {
+    expect(await staffMayGrant(kim.id, branchB, "archery")).toBe(true);
+    const id = await applyAtB();
+    const asKim = await decide({ kind: "staff", admin: { id: kim.id, name: kim.name } }, id, "approve", { venueId: branchB });
+    expect(asKim.ok).toBe(true);
+  });
+});
+
+describe("pages outside the admin routes (getActingStaff)", () => {
+  it("act at the branch the session chose, with the role there; not chosen, with the lowest role", async () => {
+    const session = await cookieFor(kim.id);
+    const asked = () => new NextRequest("http://localhost/api/bookings", { method: "POST", headers: { cookie: session } });
+    const unchosen = (await getActingStaff(asked()))!;
+    expect([unchosen.role, unchosen.venueIds]).toEqual(["desk", [branchA, branchB]]);
+    expect((await choose(json("/api/admin/auth/branch", "POST", session, { venueId: branchB }))).status).toBe(200);
+    // What the counter booking's manager override asks (app/api/bookings: staff.role, canAccessVenue): a manager of B.
+    const atB = (await getActingStaff(asked()))!;
+    expect([atB.role, atB.venueIds, roleAt(atB, branchB)]).toEqual(["manager", [branchB], "manager"]);
+  });
+});
+
+describe("a new address waiting when an account is given more (review of 3cce177)", () => {
+  beforeAll(() => setTransport({ name: "test", send: async () => undefined }));
+  afterAll(() => setTransport(null));
+  const tokenFor = async (email: string) => {
+    const body = ((await getDb().prepare("SELECT body FROM messages WHERE recipient = ? ORDER BY id DESC LIMIT 1").get(email)) as { body: string }).body;
+    return /token=([A-Za-z0-9_-]+)/.exec(body)![1];
+  };
+  const deskOnlyWithNewAddress = async (email: string) => {
+    const desk = await staff({ name: "Dan Desk", venueId: branchA, role: "desk" });
+    const moved = await changeStaff(json(`/api/admin/admins/${desk.id}`, "PATCH", await cookieFor(managerA.id), { email }), ctx({ id: String(desk.id) }));
+    expect((await moved.json()).invited).toBe(true);
+    return desk;
+  };
+
+  it("is withdrawn when a business manager gives the account another branch, or changes its role", async () => {
+    const one = await deskOnlyWithNewAddress("one@attacker.example");
+    expect((await addBranch(json(`/api/admin/admins/${one.id}/branches`, "POST", bizCookie, { venueId: branchB, role: "manager" }), ctx({ id: String(one.id) }))).status).toBe(201);
+    expect(await acceptInvitation(await tokenFor("one@attacker.example"), "a long enough password")).toMatchObject({ ok: false, code: "RESET_INVALID" });
+    const two = await deskOnlyWithNewAddress("two@attacker.example");
+    expect((await changeStaff(json(`/api/admin/admins/${two.id}`, "PATCH", bizCookie, { role: "manager" }), ctx({ id: String(two.id) }))).status).toBe(200);
+    expect(await acceptInvitation(await tokenFor("two@attacker.example"), "a long enough password")).toMatchObject({ ok: false, code: "RESET_INVALID" });
+    expect((await getAdminById(two.id))!.email).not.toBe("two@attacker.example");
+  });
+
+  it("is refused on accepting where the inviter may no longer manage the account as it now is", async () => {
+    const three = await deskOnlyWithNewAddress("three@attacker.example");
+    // Given more by a path that left the invitation out: the acceptance itself asks again.
+    await getDb().prepare("INSERT INTO admin_branches (admin_id, venue_id, role) VALUES (?, ?, 'manager')").run(three.id, branchB);
+    expect(await acceptInvitation(await tokenFor("three@attacker.example"), "a long enough password")).toMatchObject({ ok: false, code: "RESET_INVALID" });
+    expect((await getAdminById(three.id))!.email).not.toBe("three@attacker.example");
+    // Still within the inviter's reach, it moves as before.
+    const four = await deskOnlyWithNewAddress("four@branches.my");
+    expect(await acceptInvitation(await tokenFor("four@branches.my"), "a long enough password")).toMatchObject({ ok: true });
+    expect((await getAdminById(four.id))!.email).toBe("four@branches.my");
+  });
+});
+
+describe("what else reads the role at the venue (review of 3cce177)", () => {
+  it("who works where leaves out a row of another business even if one got past the database's check (migration 0384)", async () => {
+    const db = getDb();
+    await db.prepare("ALTER TABLE admin_branches DISABLE TRIGGER admin_branches_checked").run();
+    try {
+      await db.prepare("INSERT INTO admin_branches (admin_id, venue_id, role) VALUES (?, ?, 'manager')").run(managerA.id, otherBranch);
+      expect(await db.prepare("SELECT 1 FROM staff_venue_roles WHERE admin_id = ? AND venue_id = ?").all(managerA.id, otherBranch)).toEqual([]);
+      expect(await mayHoldCredentialAt(managerA.id, otherBranch)).toBe(false);
+      expect(roleAt((await getAdminById(managerA.id))!, otherBranch)).toBeNull();
+    } finally {
+      await db.prepare("DELETE FROM admin_branches WHERE admin_id = ? AND venue_id = ?").run(managerA.id, otherBranch);
+      await db.prepare("ALTER TABLE admin_branches ENABLE TRIGGER admin_branches_checked").run();
+    }
+  });
+
+  it("a person's export names who verified something by their role at the venue it was at (VERIFIED_BY_ROLE)", async () => {
+    // The fragment as the exports use it: `a` the staff account, `v` the venue the record is at.
+    const said = async (adminId: number, venueId: number) =>
+      ((await getDb().prepare(`SELECT ${VERIFIED_BY_ROLE} AS r FROM admins a, venues v WHERE a.id = ? AND v.id = ?`).get(adminId, venueId)) as { r: string }).r;
+    expect(await said(max.id, branchA)).toBe("manager");
+    expect(await said(max.id, branchB)).toBe("front desk");
+    expect(await said(kim.id, branchA)).toBe("front desk");
+    expect(await said(kim.id, branchB)).toBe("manager");
+    expect(await said(bizManager.id, branchB)).toBe("manager");
+  });
+
+  it("the staff shift calendar has every branch's shifts, each with its place", async () => {
+    const shifts: [number, string][] = [];
+    for (const v of [branchA, branchB]) {
+      await ensureRoles(v);
+      const role = (await listRoles(v)).find((x) => x.key === "instructor")!;
+      await saveRole(v, { id: role.id, qualification: "" });
+      const made = await addShift(v, { roleId: role.id, personKind: "staff", personId: kim.id, weekday: new Date().getUTCDay(), fromMin: 10 * 60, toMin: 11 * 60 });
+      if (!made.ok) throw new Error(made.error);
+      shifts.push([v, made.shift.id.toString()]);
+    }
+    const feed = await staffShiftCalendar({ id: kim.id, name: kim.name, venueId: branchA }, "en");
+    expect(feed).toContain("LOCATION:Smash A");
+    expect(feed).toContain("LOCATION:ZZB Smash B");
+    expect(feed).toMatch(/X-WR-CALNAME:Smash A\\, ZZB Smash B: my shifts/);
   });
 });
 

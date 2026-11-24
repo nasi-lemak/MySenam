@@ -27,7 +27,7 @@ function roleWords(t: ReturnType<typeof translator>, s: Pick<OwnShift, "roleKey"
 }
 
 /** The VEVENT lines of a person's shifts at a venue, newest to come last. */
-export async function shiftEvents(venueId: number, person: { kind: PersonKind; id: number }, locale: Locale, zone: string): Promise<string[]> {
+export async function shiftEvents(venueId: number, person: { kind: PersonKind; id: number }, locale: Locale, zone: string, where?: string): Promise<string[]> {
   const t = translator(locale);
   const today = todayISO(zone);
   const host = new URL(await venueBaseUrl(venueId)).host;
@@ -40,6 +40,8 @@ export async function shiftEvents(venueId: number, person: { kind: PersonKind; i
     `DTSTART:${stamp(s.from)}`,
     `DTEND:${stamp(s.to)}`,
     `SUMMARY:${icsText(t("sv1.cal.shift", { role: roleWords(t, s) }))}`,
+    // Somebody working at several branches (ADR 0092): which branch each shift is at.
+    ...(where ? [`LOCATION:${icsText(where)}`] : []),
     "END:VEVENT",
   ]);
 }
@@ -47,15 +49,27 @@ export async function shiftEvents(venueId: number, person: { kind: PersonKind; i
 /** A member of staff's own shifts as a calendar file. */
 export async function staffShiftCalendar(admin: { id: number; name: string; venueId: number | null }, locale: Locale): Promise<string> {
   const t = translator(locale);
-  const row = admin.venueId === null ? undefined : ((await getDb().prepare("SELECT name, time_zone, lat, lng FROM venues WHERE id = ?").get(admin.venueId)) as { name: string; time_zone: string | null; lat: number | null; lng: number | null } | undefined);
+  // Every branch they work at (their home first), each branch's shifts in its own place: one login, one calendar (ADR 0092).
+  const branches = admin.venueId === null
+    ? []
+    : ((await getDb()
+        .prepare(
+          `SELECT v.id, v.name, v.time_zone, v.lat, v.lng FROM staff_venue_roles r JOIN venues v ON v.id = r.venue_id
+            WHERE r.admin_id = ? ORDER BY v.id <> ?, v.id`
+        )
+        .all(admin.id, admin.venueId)) as { id: number; name: string; time_zone: string | null; lat: number | null; lng: number | null }[]);
+  const row = branches[0];
   const zone = row ? venueZoneOf(row) : "UTC";
-  const events = row && admin.venueId !== null ? await shiftEvents(admin.venueId, { kind: "staff", id: admin.id }, locale, zone) : [];
+  const events: string[] = [];
+  for (const b of branches)
+    events.push(...(await shiftEvents(b.id, { kind: "staff", id: admin.id }, locale, venueZoneOf(b), branches.length > 1 ? b.name : undefined)));
+  const named = branches.map((b) => b.name).join(", ");
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     `PRODID:-//${icsText(siteName())}//Staff shifts//EN`,
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${icsText(t("sv1.cal.name", { venue: row?.name ?? "" }))}`,
+    `X-WR-CALNAME:${icsText(t("sv1.cal.name", { venue: named }))}`,
     `X-WR-TIMEZONE:${zone}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT30M",
     "X-PUBLISHED-TTL:PT30M",
