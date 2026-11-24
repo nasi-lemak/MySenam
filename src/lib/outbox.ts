@@ -94,6 +94,8 @@ export type MessageKind =
    * limit per recipient like any other.
    */
   | "session_message"
+  /** By email only: a term's students, that its next term's places are theirs first until a date (lib/class-entry.ts `notifyNextTermPriority`). */
+  | "class_next_term"
   /** By email only: a place on a waiting list ended without the person doing it: an offer ran out, or the class was called off (lib/notify.ts, ADR 0060). */
   | "waitlist_ended"
   /**

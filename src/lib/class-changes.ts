@@ -1,4 +1,6 @@
 import { CoachHeld, coachTeachingRefusal, holdCoach } from "./class-coaches";
+import { readClassDetails } from "./class-entry";
+import { agesFigure, detailsOf, sameDetails, type ClassDetails } from "./class-details-shared";
 import { coachById } from "./coaching";
 import { coachLocale } from "./coach-schedule";
 import { getDb, withTransaction } from "./db";
@@ -34,6 +36,10 @@ import type { ClassSession, Refusal } from "./types";
  *   changed, all or none; `coachId: null`, or a typed instructor name in its
  *   place, makes it a name only again.
  *
+ * - **What it says about itself** (`details`: a level, ages, a description, equipment; lib/class-entry.ts
+ *   `readClassDetails`): set as given, for what is shown and for enrolments from now on. Nobody is told, and
+ *   nobody already enrolled is checked again against new ages.
+ *
  * A session that has started, or is cancelled, is not changed; with
  * `series`, the later sessions of the series that have not started are
  * changed too, all or none.
@@ -45,6 +51,8 @@ export interface ClassChange {
   coachId?: unknown;
   capacity?: unknown;
   price?: unknown;
+  /** What it says about itself, in full (lib/class-entry.ts `readClassDetails`). */
+  details?: unknown;
   /** This session and every later one in its series that has not started. */
   series?: unknown;
 }
@@ -94,7 +102,13 @@ export async function changeClass(classId: number, change: ClassChange): Promise
   const newInstructor = coach ? coach.name : instructor;
   if (newCoach === undefined && instructor !== undefined && session.coachId != null && instructor !== session.instructor) newCoach = null;
   if (newCoach === undefined && instructor !== undefined && session.coachId != null && instructor === session.instructor) instructor = undefined;
-  if (name === undefined && instructor === undefined && capacity === undefined && price === undefined && newCoach === undefined)
+  let details: ClassDetails | undefined;
+  if (change.details !== undefined) {
+    const read = readClassDetails(change.details);
+    if (!read.ok) return read;
+    details = read.details;
+  }
+  if (name === undefined && instructor === undefined && capacity === undefined && price === undefined && newCoach === undefined && details === undefined)
     return { ok: false, error: "Nothing to change." };
   const court = await getCourt(session.courtId);
   if (capacity !== undefined && court && capacity > court.capacity)
@@ -146,14 +160,24 @@ export async function changeClass(classId: number, change: ClassChange): Promise
             });
         }
         // The typed name behind a coach is the coach's own name, so it reads right if the class is made a name only again.
+        const d = details ?? detailsOf(before);
         await db
-          .prepare("UPDATE classes SET name = ?, instructor = ?, capacity = ?, price = ?, coach_id = ? WHERE id = ?")
+          .prepare(
+            `UPDATE classes SET name = ?, instructor = ?, capacity = ?, price = ?, coach_id = ?,
+                    level = ?, age_min = ?, age_max = ?, description = ?, equipment = ?, equipment_note = ? WHERE id = ?`
+          )
           .run(
             name ?? before.name,
             newInstructor ?? before.instructor,
             capacity ?? before.capacity,
             price ?? before.price,
             newCoach === undefined ? (before.coachId ?? null) : newCoach,
+            d.level,
+            d.ageMin,
+            d.ageMax,
+            d.description,
+            d.equipment,
+            d.equipmentNote,
             id
           );
         if (newCoach === null) await db.prepare("DELETE FROM coach_claims WHERE class_id = ?").run(id);
@@ -246,6 +270,13 @@ export function classChangeDetail(changed: { before: ClassSession; after: ClassS
     parts.push(after.coachId ? `instructor is the venue's coach ${after.instructor}` : `instructor ${after.instructor} is a name only, no longer a coach`);
   if (before.capacity !== after.capacity) parts.push(`places ${before.capacity} → ${after.capacity}`);
   if (before.price !== after.price) parts.push(`price ${money(before.price)} → ${money(after.price)} (new enrolments)`);
+  if (!sameDetails(before, after)) {
+    const said = (c: ClassSession) => {
+      const d = detailsOf(c);
+      return [d.level ?? "no level", agesFigure(d) ? `ages ${agesFigure(d)}` : "any age", d.equipment ?? "equipment not said", d.description ? "a description" : "no description"].join(", ");
+    };
+    parts.push(`details ${said(before)} → ${said(after)}`);
+  }
   const sessions = changed.length > 1 ? `, ${changed.length} sessions from ${before.date}` : `, ${before.date}`;
   return `${before.name}${sessions}: ${parts.join("; ") || "no change"}`;
 }

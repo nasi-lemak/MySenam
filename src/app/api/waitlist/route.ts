@@ -8,6 +8,7 @@ import { membersOnlyRefusal } from "@/lib/entitlements";
 import { takesPaymentOnline } from "@/lib/payments";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClass, getCourt, joinClassWaitlist, joinSlotWaitlist, leaveWaitlist } from "@/lib/store";
+import { readAgeAnswers } from "@/lib/class-entry";
 import { isValidDateString } from "@/lib/time";
 import { isMinute } from "@/lib/interval";
 import { currentLocale } from "@/lib/locale";
@@ -122,8 +123,11 @@ export async function POST(req: NextRequest) {
     if (notMember) return refusal(notMember, 403);
   }
 
+  // A class with an age range: what each person declares, checked on joining and kept for the offer's claim (lib/class-entry.ts).
+  const ages = forClass ? readAgeAnswers((body ?? {}) as Record<string, unknown>, null) : null;
+  if (ages && "ok" in ages) return refusal(ages, ages.code === "CLASS_AGE_STAFF_ONLY" ? 403 : 400);
   const result = forClass
-    ? await joinClassWaitlist({ classId: classId as number, ...person, ...(people ? { people } : {}) })
+    ? await joinClassWaitlist({ classId: classId as number, ...person, ...(people ? { people } : {}), ...(ages ? { ages } : {}) })
     : await joinSlotWaitlist({
         courtId: courtId as number,
         date: date as string,

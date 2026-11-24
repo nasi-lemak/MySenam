@@ -30,6 +30,9 @@ import type { T } from "@/lib/i18n";
 import { localTimeOf, money, shortDate } from "@/lib/region";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
+import { agesWords, ClassFacts } from "@/components/ClassFacts";
+import { CLASS_AGE_MAX, hasAgeRange } from "@/lib/class-details-shared";
+import type { Level } from "@/lib/games";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
@@ -48,6 +51,11 @@ export default function ClassesPage() {
   const [date, setDate] = useState("");
   const [area, setArea] = useState("");
   const [near, setNear] = useState<NearChoice | null>(null);
+  // What a class says about itself (lib/class-details-shared.ts): a level (that level or all levels) and an age it suits.
+  const [level, setLevel] = useState<Level | "">("");
+  const [age, setAge] = useState("");
+  const [levels, setLevels] = useState<{ level: Level; count: number }[]>([]);
+  const [ageRanged, setAgeRanged] = useState(false);
   const [sports, setSports] = useState<{ sport: Sport; count: number }[]>([]);
   const [areas, setAreas] = useState<{ area: string; count: number }[]>([]);
   const [days, setDays] = useState<Record<string, number> | null>(null);
@@ -63,6 +71,20 @@ export default function ClassesPage() {
     if (asked && /^[a-z0-9_-]{1,40}$/.test(asked)) setSport(asked as Sport);
     const day = q.get("date");
     if (day && isValidDateString(day) && day >= first && day <= addDays(first, 13)) setDate(day);
+    const lv = q.get("level");
+    if (lv && ["beginner", "intermediate", "advanced", "competitive"].includes(lv)) setLevel(lv as Level);
+    const a = q.get("age");
+    if (a && /^\d{1,2}$/.test(a)) setAge(a);
+    // One class, from a link to it (the next term's email): opened to enrol, wherever it is in the diary.
+    const one = q.get("class");
+    if (one && /^\d{1,10}$/.test(one))
+      void fetch(`/api/classes?class=${one}`, { cache: "no-store" })
+        .then((r) => readJson(r))
+        .then((d) => {
+          const found = (d?.classes ?? [])[0] as ClassSession | undefined;
+          if (found) setEnrolling(found);
+        })
+        .catch(() => {});
     setReady(true);
   }, []);
 
@@ -75,6 +97,9 @@ export default function ClassesPage() {
       params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`);
       params.set("km", String(near.km));
     } else if (area) params.set("area", area);
+    if (level) params.set("level", level);
+    const ageN = age.trim() === "" ? null : Number(age);
+    if (ageN !== null && Number.isInteger(ageN) && ageN >= 0 && ageN <= CLASS_AGE_MAX) params.set("age", String(ageN));
     try {
       const res = await fetch(`/api/classes${params.size ? `?${params}` : ""}`, {
         cache: "no-store",
@@ -85,19 +110,25 @@ export default function ClassesPage() {
       setSports(data.sports ?? []);
       setAreas(data.areas ?? []);
       setDays(data.days ?? null);
+      setLevels(data.levels ?? []);
+      setAgeRanged(data.ageRanged === true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses(null);
     }
-  }, [sport, date, area, near, t]);
+  }, [sport, date, area, near, level, age, t]);
 
-  const filtered = sport !== "" || date !== "" || area !== "" || near !== null;
+  const filtered = sport !== "" || date !== "" || area !== "" || near !== null || level !== "" || age !== "";
   const showEverything = () => {
     setSport("");
     setDate("");
     setArea("");
     setNear(null);
+    setLevel("");
+    setAge("");
   };
+  // The level chosen stays on offer to be let go of, even where it has none now.
+  const levelChips = level && !levels.some((l) => l.level === level) ? [...levels, { level, count: 0 }] : levels;
   // The sport chosen stays on offer to be let go of, even where it has none now.
   const sportChips = sport && !sports.some((s) => s.sport === sport) ? [...sports, { sport, count: 0 }] : sports;
   const chip = (on: boolean) =>
@@ -149,6 +180,35 @@ export default function ClassesPage() {
           </div>
         )}
         <NearPicker value={near} onChange={setNear} />
+        {/* A level, and an age a class suits, offered only where some class says one (ADR 0082). */}
+        {levelChips.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("cdt.filter.level")} data-testid="class-levels">
+            <button onClick={() => setLevel("")} aria-pressed={level === ""} className={chip(level === "")}>
+              {t("cdt.filter.anyLevel")}
+            </button>
+            {levelChips.map(({ level: l, count }) => (
+              <button key={l} onClick={() => setLevel(l)} aria-pressed={l === level} className={chip(l === level)} data-testid={`class-level-${l}`}>
+                {t(`games.level.${l}`)} <span className="opacity-70">{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {(ageRanged || age !== "") && (
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            {t("cdt.filter.age")}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={CLASS_AGE_MAX}
+              value={age}
+              placeholder={t("cdt.filter.agePh")}
+              onChange={(e) => setAge(e.target.value)}
+              className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
+              data-testid="class-age"
+            />
+          </label>
+        )}
       </div>
 
       {error && (
@@ -216,6 +276,7 @@ export default function ClassesPage() {
                           })}
                           {session.distanceKm !== undefined && ` · ${t("near.away", { km: session.distanceKm })}`}
                         </div>
+                        <ClassFacts t={t} session={session} today={today} />
                       </div>
                       <div className="text-right text-sm">
                         <div className="font-bold">{session.price === 0 ? t("price.free") : `${money(session.price)}`}</div>
@@ -288,6 +349,16 @@ function EnrolModal({
   // Who takes the places: the adult, and people they manage, each a place of their own (lib/participant-bookings.ts).
   const people = useManagedPeople(signedIn);
   const { forIds, meToo, choose: chooseWho } = useStartingWho(people);
+  // A class with an age range (lib/class-entry.ts): each person's declared date of birth ("self" or a person's id), or the adult's
+  // word that they are within the ages; at the counter, staff's reason for enrolling outside them, offered once a refusal says so.
+  const ranged = hasAgeRange(session);
+  const [birthDates, setBirthDates] = useState<Record<string, string>>({});
+  const [inRange, setInRange] = useState(false);
+  const [mayOverride, setMayOverride] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  // A manager at the counter, during a next term's window: a reason to enrol somebody from outside its last term.
+  const [mayPass, setMayPass] = useState(false);
+  const [passReason, setPassReason] = useState("");
   // The venue's waiver, where it has one (lib/waivers.ts).
   const [agreeWaiver, setAgreeWaiver] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(null);
@@ -359,12 +430,18 @@ function EnrolModal({
           confirmWho,
           ...whoBody(forIds, meToo),
           ...(agreeWaiver ? { agreeWaiver: true } : {}),
+          ...(ranged ? { birthDates, ...(inRange ? { ageInRange: true } : {}) } : {}),
+          ...(ranged && mayOverride && overrideReason.trim() ? { ageOverrideReason: overrideReason.trim() } : {}),
+          ...(mayPass && passReason.trim() ? { priorityOverrideReason: passReason.trim() } : {}),
           ...(isFull ? {} : wholeTerm ? { term: true } : { addons: pickedList(picked) }),
         }),
       });
       const data = await readJson(res);
       if (!res.ok && accountDetour(data)) return;
       if (!res.ok && typeof data?.code === "string" && (data.code.startsWith("GUARD_") || data.code.startsWith("PBK_"))) throw new Error(explainGuard(t, data));
+      // Staff at the counter may enrol outside the ages, with a reason (the server says so only to them).
+      if (!res.ok && data?.ageOverridable === true) setMayOverride(true);
+      if (!res.ok && data?.priorityOverridable === true) setMayPass(true);
       if (!res.ok)
         throw new Error(
           translateError(t, data) || (isFull ? t("classes.joinFailed") : t("classes.enrolFailed"))
@@ -516,6 +593,7 @@ function EnrolModal({
                 price: session.price,
               })}
             </p>
+            <ClassFacts t={t} session={session} full today={todayISO()} />
             {isFull && (
               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {t("classes.fullNote")}
@@ -573,6 +651,72 @@ function EnrolModal({
                 self={meToo || forIds.length === 0}
                 people={forIds}
               />
+              {/* The class's ages, as each person declares them: a date of birth for each person managed, the adult's or their word. */}
+              {ranged && (
+                <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-950" data-testid="class-ages-asked">
+                  <p className="text-xs">{t("cdt.ages.forClass", { ages: agesWords(t, session) ?? "", date: dateLabel(t, session.date) })}</p>
+                  {forIds.map((id) => (
+                    <label key={id} className="block text-sm font-medium">
+                      {t("fin5.tour.birthDateOf", { name: people.find((p) => p.id === id)?.displayName ?? "" })}
+                      <input
+                        type="date"
+                        required
+                        max={session.date}
+                        value={birthDates[String(id)] ?? ""}
+                        onChange={(e) => setBirthDates({ ...birthDates, [String(id)]: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                  ))}
+                  {(meToo || forIds.length === 0) && (
+                    <>
+                      <label className="block text-sm font-medium">
+                        {t("cdt.ages.selfBirth")}
+                        <input
+                          type="date"
+                          max={session.date}
+                          value={birthDates.self ?? ""}
+                          onChange={(e) => setBirthDates({ ...birthDates, self: e.target.value })}
+                          className={inputClass}
+                          data-testid="self-birth-date"
+                        />
+                      </label>
+                      {!birthDates.self && (
+                        <label className="flex items-start gap-2">
+                          <input type="checkbox" required checked={inRange} onChange={(e) => setInRange(e.target.checked)} className="mt-0.5" />
+                          {t("cdt.ages.selfConfirm", { date: dateLabel(t, session.date) })}
+                        </label>
+                      )}
+                    </>
+                  )}
+                  {mayOverride && (
+                    <label className="block text-sm font-medium" data-testid="age-override">
+                      {t("cdt.ages.override")}
+                      <input
+                        minLength={3}
+                        maxLength={300}
+                        value={overrideReason}
+                        placeholder={t("cdt.ages.overridePh")}
+                        onChange={(e) => setOverrideReason(e.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              {mayPass && (
+                <label className="block rounded-lg bg-violet-50 p-3 text-sm font-medium text-violet-900" data-testid="priority-override">
+                  {t("cdt.priority.override")}
+                  <input
+                    minLength={3}
+                    maxLength={300}
+                    value={passReason}
+                    placeholder={t("cdt.ages.overridePh")}
+                    onChange={(e) => setPassReason(e.target.value)}
+                    className={inputClass}
+                  />
+                </label>
+              )}
               {/* A guest says it for themselves; an account has said it already. */}
               {session.who !== "anyone" && !signedIn && (
                 <label className="flex items-start gap-2 rounded-lg bg-fuchsia-50 p-3 text-sm text-fuchsia-900">

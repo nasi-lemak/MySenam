@@ -9,6 +9,7 @@ import { formatMinute } from "@/lib/interval";
 import type { WaitlistEntry } from "@/lib/types";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { useStaffT } from "./StaffLanguage";
+import { agesFigure } from "@/lib/class-details-shared";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -23,7 +24,9 @@ export function startingLanguage(site: Locale, offered: Locale[]): Locale {
 }
 
 /** What the queue is for: a class, or a stretch of time on one resource. */
-export type WaitlistTarget = { classId: number; who?: "anyone" | "women" | "men" } | { courtId: number; date: string; start: number; end: number };
+export type WaitlistTarget =
+  | { classId: number; who?: "anyone" | "women" | "men"; ageMin?: number | null; ageMax?: number | null }
+  | { courtId: number; date: string; start: number; end: number };
 
 /**
  * Add a caller to a waiting list at the counter (app/api/admin/waitlist;
@@ -64,6 +67,10 @@ export function WaitlistJoin({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const who = "classId" in target ? (target.who ?? "anyone") : "anyone";
+  // A class with ages (lib/class-entry.ts): what the customer declares, as staff enter it: their own age, a child's date of birth.
+  const ages = "classId" in target ? agesFigure(target) : "";
+  const [declaredAge, setDeclaredAge] = useState("");
+  const [birthDates, setBirthDates] = useState<Record<string, string>>({});
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -83,6 +90,7 @@ export function WaitlistJoin({
           locale: language,
           ...(people.length > 0 ? { participantIds: people.map((p) => p.id), customerTakesPart: holderToo } : {}),
           ...(who !== "anyone" ? { confirmWho } : {}),
+          ...(ages ? { birthDates, ...(declaredAge.trim() !== "" ? { declaredAge: Number(declaredAge) } : {}) } : {}),
         }),
       });
       const data = await readJson(res);
@@ -93,6 +101,8 @@ export function WaitlistJoin({
       setPeople([]);
       setHolderToo(false);
       setConfirmWho(false);
+      setDeclaredAge("");
+      setBirthDates({});
       onDone?.(data.entry, data.position);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("wl5.failed"));
@@ -148,6 +158,29 @@ export function WaitlistJoin({
           },
         }}
       />
+      {ages && (
+        <div className="space-y-1.5 rounded-md bg-sky-50 p-2 text-xs text-sky-950" data-testid="waitlist-ages">
+          <p>{t("cdt.wl.ages", { ages })}</p>
+          {(people.length === 0 || holderToo) && (
+            <label className="flex items-center gap-2">
+              {t("cdt.wl.age")}
+              <input type="number" min={0} max={130} required value={declaredAge} onChange={(e) => setDeclaredAge(e.target.value)} className={`w-20 ${input}`} />
+            </label>
+          )}
+          {people.map((p) => (
+            <label key={p.id} className="flex items-center gap-2">
+              {t("cdt.wl.birth", { name: p.displayName })}
+              <input
+                type="date"
+                required
+                value={birthDates[String(p.id)] ?? ""}
+                onChange={(e) => setBirthDates({ ...birthDates, [String(p.id)]: e.target.value })}
+                className={input}
+              />
+            </label>
+          ))}
+        </div>
+      )}
       {who !== "anyone" && (
         <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" checked={confirmWho} onChange={(e) => setConfirmWho(e.target.checked)} />

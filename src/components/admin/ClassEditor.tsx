@@ -8,14 +8,17 @@ import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { ClassMakeupSetting } from "./ClassMakeupSetting";
 import { ClassPlaceMoveSetting } from "./ClassPlaceMoveSetting";
+import { ClassDetailsFields, detailsBody, detailsForm } from "./ClassDetailsFields";
+import { sameDetails } from "@/lib/class-details-shared";
 
 /**
  * Change a class that has not started (PATCH /api/admin/classes/:id;
  * lib/class-changes.ts): its name, instructor, places and the price for
  * enrolments from now on, for this session or the rest of its weekly series.
  * The instructor is a name typed, or one of the venue's coaches (lib/class-coaches.ts),
- * who is checked and held for the session as a lesson's coach is.
- * Only what was changed is sent.
+ * who is checked and held for the session as a lesson's coach is. What the
+ * class says about itself (a level, ages, a description, equipment) is set
+ * here too (lib/class-entry.ts). Only what was changed is sent.
  */
 export function ClassEditor({
   session,
@@ -36,6 +39,8 @@ export function ClassEditor({
     // "" is a name only; otherwise the id of one of the venue's coaches.
     coach: session.coachId ? String(session.coachId) : "",
   });
+  // What the class says about itself (components/admin/ClassDetailsFields.tsx).
+  const [details, setDetails] = useState(detailsForm(session));
   const [coaches, setCoaches] = useState<{ id: number; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,6 +71,7 @@ export function ClassEditor({
     if (form.coach === "" && form.instructor.trim() !== session.instructor) change.instructor = form.instructor.trim();
     if (Number(form.capacity) !== session.capacity) change.capacity = Number(form.capacity);
     if (Number(form.price) !== session.price) change.price = Number(form.price);
+    if (!sameDetails(detailsBody(details), session)) change.details = detailsBody(details);
     if (form.series) change.series = true;
     try {
       const res = await fetch(`/api/admin/classes/${session.id}`, {
@@ -126,6 +132,7 @@ export function ClassEditor({
           <input required type="number" min={0} step={0.01} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={input} />
           <span className="mt-1 block font-normal text-slate-500">{t("p8c.cls.priceHint")}</span>
         </label>
+        <ClassDetailsFields value={details} onChange={setDetails} />
         {session.seriesCode && (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={form.series} onChange={(e) => setForm({ ...form, series: e.target.checked })} className="mt-1" />

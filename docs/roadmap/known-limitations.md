@@ -241,6 +241,7 @@ and are not counted below.
 | [A member asking to freeze their membership](#a-member-asking-to-freeze-their-membership): no fee; a request past its first day declined and suspended by hand; the plan's limits as they are when asked; dated freezes only; the venue's alert by email only; no UAT scenario | 5 / 4 | Members and venue managers | Kept as decided; a fee is proposed on the roadmap; a UAT scenario |
 | [A message to everyone booked on a session](#a-message-to-everyone-booked-on-a-session): email only, no WhatsApp template; held to the day's limit; a child's other guardians only where they asked for copies; no UAT scenario | 5 / 6 / 4 | Venues running classes and lessons, the people booked | Kept as decided; a WhatsApp version [proposed](roadmap.md); the [email integration](#integrations-awaiting-live-verification-or-a-partner) checked live |
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
+| [What a class says about itself, its ages and the next term](#what-a-class-says-about-itself-its-ages-and-the-next-term): ages are the entrant's word and only the age is kept; the venue's API key cannot queue for a class with ages; only a manager may go past a next term's window, which cannot be changed once set; a guest counts as a current student by the number; the email is the unverified email integration; no UAT scenario | 5 / 2 / 6 / 4 | Families, class customers and venue managers | Changing a window once set; a UAT scenario |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -1916,6 +1917,40 @@ The team's decision of 23 November 2026, the owner having delegated it, and what
   by an erasure (the stored message goes after 90 days).
 - No acceptance (UAT) scenario covers it yet; the wrapper and the screens in Malay, Chinese and Tamil are
   machine-assisted ([languages](#languages)).
+
+### What a class says about itself, its ages and the next term
+
+([What a class says about itself](../features/programmes.md#what-a-class-says-about-itself),
+[current students first](../features/programmes.md#current-students-first-for-the-next-term).)
+The team's decisions of 23 November 2026, the owner having delegated them, and what
+this version does not do:
+
+- **Ages are the entrant's word.** A date of birth or an adult's tick is never
+  checked against anything, and no document is asked; staff at the counter are the
+  backstop. Only the age worked out for the session's date is kept, not the date of
+  birth, so a later session cannot be re-checked from it: each enrolment asks again.
+- **Not checked again.** Changing a class's ages checks nobody already enrolled, and
+  a make-up place is not asked (it is a place in a class the person is in already).
+- **The venue's API key** carries no declared ages, so it cannot queue anybody for a
+  class with ages (`CLASS_AGE_API`); the counter's queue asks staff for what the
+  customer declares (decided 23 November 2026).
+- **The counter and the window.** During a next term's window only a manager may enrol
+  somebody from outside the last term, with a reason, logged (decided 23 November 2026,
+  the owner having delegated it); the front desk is refused, as everyone else is.
+- **The window is set once**, when the next term is scheduled, from the venue's date
+  that day; it cannot be lengthened, shortened or ended early afterwards.
+- **Who is a current student.** A child by who they are; the customer by their
+  account or by the phone number the booking recorded, so somebody enrolling with a
+  current student's number counts as them, as a guest's number identifies them
+  elsewhere.
+- **The email** goes once per address to bookings that gave one; nobody without an
+  address is told, and delivery is the [email integration](#integrations-awaiting-live-verification-or-a-partner),
+  not verified against the real service.
+- **Levels.** A class that says no level is not found by a level choice; a class for
+  all levels is found by every level.
+- The venue's page lists up to six classes in the next 14 days.
+- No acceptance (UAT) scenario covers them yet; they are tested by the lib and
+  screen tests.
 
 ### Support cases and the platform overview
 

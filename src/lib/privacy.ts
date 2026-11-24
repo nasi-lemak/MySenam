@@ -323,6 +323,14 @@ const RULES: Rule[] = [
     where: "to_date < ?",
   },
   {
+    // How a class place met the class's ages, as declared (lib/class-entry.ts): kept as long as the register of its session.
+    what: said("clsb.ret.attendance"),
+    days: RETENTION.attendanceDays,
+    action: "deleted",
+    table: "class_age_checks",
+    where: "session_date < ?",
+  },
+  {
     // A member's reason for asking to freeze their membership (lib/membership-freezes.ts): cleared once the request has been closed this long.
     what: said("frz.ret.reasons"),
     days: RETENTION.freezeReasonDays,
@@ -701,6 +709,8 @@ export interface CustomerExport {
   placeBenefits: unknown[];
   /** Make-ups an absence told in advance earned on its places and its children's: the class, the session missed, until when, whether used (lib/class-makeups.ts). */
   makeups: unknown[];
+  /** Ages declared for class places it took or queued for (lib/class-entry.ts): the class, the session's date, the age worked out and how; never a date of birth. */
+  classAges: unknown[];
   /** Its calendar feed of *Your matches*, where it has one: since and until when, and whether it lapsed; never the address (lib/match-feed.ts). */
   matchCalendarFeed: unknown | null;
   /** Its personal entry code for venues' doors, where it has one: since when; never the code (lib/entry-codes.ts). */
@@ -973,6 +983,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     })()),
     attendance: await (await import("./attendance")).attendanceExport(userId),
     makeups: await (await import("./class-makeups")).makeupsForAccount(userId, new Date(), true),
+    classAges: await (await import("./class-entry")).ageChecksForAccount(userId),
     matchCalendarFeed: await (await import("./match-feed")).matchFeedExport(userId),
     entryCode: await (await import("./entry-codes")).entryCodeExport(userId),
     doorEvents: await all(
