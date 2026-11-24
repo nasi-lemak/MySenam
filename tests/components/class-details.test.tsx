@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ClassEditor } from "../../src/components/admin/ClassEditor";
 import { ClassesTab } from "../../src/components/admin/ClassesTab";
+import { WaitlistJoin } from "../../src/components/admin/WaitlistJoin";
 import { ClassFacts } from "../../src/components/ClassFacts";
 import { LanguageProvider } from "../../src/components/Language";
 import ClassesPage from "../../src/app/classes/page";
@@ -225,5 +226,37 @@ describe("the classes page", () => {
     await act(async () => void fireEvent.submit(dialog.querySelector("form")!));
     await settle();
     expect(enrolBodies[1]).toMatchObject({ ageOverrideReason: "Coach agreed" });
+  });
+});
+
+describe("the counter's waiting list for a class with ages", () => {
+  it("asks the age the customer declares and sends it", async () => {
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/admin/waitlist" && init?.method === "POST") {
+          sent.push(JSON.parse(String(init.body)));
+          return answer(201, { entry: { id: 1 }, position: 1 });
+        }
+        return answer(200, { participants: [] });
+      })
+    );
+    render(<WaitlistJoin venueId={1} target={{ classId: 77, ageMin: 8, ageMax: 12 }} label="Junior Gym" onClose={() => {}} />);
+    await settle();
+    const asked = screen.getByTestId("waitlist-ages");
+    expect(asked.textContent).toContain("8–12");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Caller Chong" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "0123456789" } });
+    fireEvent.change(within(asked).getByLabelText(/Their age on the class's day/), { target: { value: "9" } });
+    await act(async () => void fireEvent.submit(asked.closest("form")!));
+    expect(sent[0]).toMatchObject({ classId: 77, declaredAge: 9, birthDates: {} });
+  });
+
+  it("asks nothing of ages for a class without them", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer(200, { participants: [] })));
+    render(<WaitlistJoin venueId={1} target={{ classId: 78 }} label="Open Gym" onClose={() => {}} />);
+    await settle();
+    expect(screen.queryByTestId("waitlist-ages")).toBeNull();
   });
 });

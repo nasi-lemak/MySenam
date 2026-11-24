@@ -23,6 +23,8 @@ import { addDays, todayISO } from "../src/lib/time";
 import * as adminClasses from "../src/app/api/admin/classes/route";
 import * as publicClasses from "../src/app/api/classes/route";
 import * as enrolRoute from "../src/app/api/classes/enrol/route";
+import * as adminWaitlist from "../src/app/api/admin/waitlist/route";
+import { joinAtVenue } from "../src/lib/waitlist-venue";
 
 /**
  * What a class says about itself, the ages it takes as declared, and current students first for its next term
@@ -253,6 +255,33 @@ describe("a class's ages, by the age declared on the session's date", () => {
   });
 });
 
+describe("the counter's waiting list for a class with ages", () => {
+  it("takes the age the customer declares, as staff enter it, recorded as declared; the API key is refused", async () => {
+    const [session] = await aClass({ ageMin: 8, ageMax: 12, capacity: 1 });
+    expect((await enrolInClass({ classId: session.id, name: "First", phone: phone(), ages: { selfInRange: true } })).ok).toBe(true);
+    const queue = (extra: Record<string, unknown>) =>
+      adminWaitlist.POST(post("http://localhost/api/admin/waitlist", { venueId, classId: session.id, name: "Caller Chong", phone: phone(), ...extra }, deskCookie));
+    const none = await queue({});
+    expect(none.status).toBe(409);
+    expect(await none.json()).toMatchObject({ code: "CLASS_AGE_CONFIRM" });
+    expect(await (await queue({ declaredAge: 14 })).json()).toMatchObject({ code: "CLASS_AGE_YOU_OUTSIDE" });
+    const ok = await queue({ declaredAge: 9 });
+    expect(ok.status).toBe(201);
+    const entryId = (await ok.json()).entry.id as number;
+    expect(await getDb().prepare("SELECT how, declared_age, participant_id FROM class_age_checks WHERE waitlist_id = ?").get(entryId)).toEqual({
+      how: "age",
+      declared_age: 9,
+      participant_id: null,
+    });
+    // A customer cannot give an age that way: it is staff's entry of what is declared.
+    const { POST: customerQueue } = await import("../src/app/api/waitlist/route");
+    expect((await customerQueue(post("http://localhost/api/waitlist", { classId: session.id, name: "Self Sara", phone: phone(), declaredAge: 9 }))).status).toBe(403);
+    // The venue's API key carries no declared ages.
+    const viaApi = await joinAtVenue(venueId, { channel: "api", apiKeyId: 1, name: "API key 1" }, { classId: session.id, name: "Api Ahmad", phone: phone(), declaredAge: 9 });
+    expect(viaApi).toMatchObject({ ok: false, code: "CLASS_AGE_API", status: 409 });
+  });
+});
+
 describe("current students first for the next term", () => {
   it("emails the last term's students once, refuses strangers in the window, and opens after it", async () => {
     const last = await aClass({ date: addDays(todayISO(), 1), weeks: 2 });
@@ -307,6 +336,44 @@ describe("current students first for the next term", () => {
     // The window passed: open to everyone.
     await getDb().prepare("UPDATE classes SET priority_ends_on = ? WHERE priority_series = ?").run(addDays(todayISO(), -1), series);
     expect((await enrolInClass({ classId: next[0].id, name: "New Nina", phone: phone() })).ok).toBe(true);
+  });
+
+  it("lets a manager at the counter enrol somebody during the window with a reason, logged; never the front desk or a customer", async () => {
+    const last = await aClass({ date: addDays(todayISO(), 1), weeks: 2 });
+    const series = (await getClass(last[0].id))!.seriesCode!;
+    const res = await adminClasses.POST(
+      post(
+        "http://localhost/api/admin/classes",
+        { courtId: await room(), name: "Windowed term", instructor: "Coach Lim", date: addDays(todayISO(), 22), start: 10 * 60, end: 11 * 60, capacity: 6, price: 20, weeks: 2, repeatOf: series, priorityDays: 7 },
+        managerCookie
+      )
+    );
+    const [first] = (await res.json()).classes as { id: number }[];
+    const body = { classId: first.id, name: "New Nadia", phone: phone() };
+    const enrol = (extra: Record<string, unknown>, cookie?: string) => enrolRoute.POST(post("http://localhost/api/classes/enrol", { ...body, ...extra }, cookie));
+    // A manager is told they may; the desk and a customer are not.
+    const asManager = await enrol({}, managerCookie);
+    expect(asManager.status).toBe(409);
+    expect(await asManager.json()).toMatchObject({ code: "CLASS_PRIORITY", priorityOverridable: true });
+    expect(await (await enrol({}, deskCookie)).json()).not.toHaveProperty("priorityOverridable");
+    const desk = await enrol({ priorityOverrideReason: "Sibling of a student" }, deskCookie);
+    expect(desk.status).toBe(403);
+    expect(await desk.json()).toMatchObject({ code: "CLASS_PRIORITY_MANAGERS" });
+    expect((await enrol({ priorityOverrideReason: "Sibling of a student" })).status).toBe(403);
+    expect((await enrol({ priorityOverrideReason: "no" }, managerCookie)).status).toBe(400);
+    const ok = await enrol({ priorityOverrideReason: "Sibling of a student" }, managerCookie);
+    expect(ok.status).toBe(201);
+    const code = (await ok.json()).booking.code as string;
+    const logged = (await listActivity([venueId])).find((a) => a.action === "class.priority_override" && a.bookingCode === code);
+    expect(logged?.adminName).toBe("Mira Manager");
+    expect(logged?.detail).toContain("Sibling of a student");
+    // A current student needs no reason, and nothing is logged for them.
+    const student = phone();
+    expect((await enrolInClass({ classId: last[0].id, name: "Student Sam", phone: student })).ok).toBe(true);
+    const own = await enrol({ name: "Student Sam", phone: student, priorityOverrideReason: "Not needed here" }, managerCookie);
+    expect(own.status).toBe(201);
+    const ownCode = (await own.json()).booking.code as string;
+    expect((await listActivity([venueId])).some((a) => a.action === "class.priority_override" && a.bookingCode === ownCode)).toBe(false);
   });
 
   it("is no window at 0 days, and nobody is told", async () => {

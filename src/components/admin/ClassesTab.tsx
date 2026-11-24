@@ -682,7 +682,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               <WaitlistJoin
                 key={roster.session.id}
                 venueId={venue.id}
-                target={{ classId: roster.session.id, who: roster.session.who }}
+                target={{ classId: roster.session.id, who: roster.session.who, ageMin: roster.session.ageMin, ageMax: roster.session.ageMax }}
                 label={roster.session.name}
                 onDone={() => void openRoster(roster.session)}
               />

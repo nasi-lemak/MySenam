@@ -12,6 +12,8 @@ import { isValidDateString } from "./time";
 import type { WaitlistEntry } from "./types";
 import { waiverSignedFor } from "./waivers";
 import { classRefusal } from "./who";
+import { readAgeAnswers, type ClassAgeAnswers } from "./class-entry";
+import { hasAgeRange } from "./class-details-shared";
 
 /**
  * The waiting list at the counter and through the venue's API key
@@ -111,6 +113,15 @@ export async function joinAtVenue(
     const notFor = await classRefusal(session.who, null, confirmWho === true);
     if (notFor) return bad(notFor.error, 403, notFor.code, notFor.vars);
   }
+  // A class with ages (lib/class-entry.ts): at the counter, staff enter what the customer declares (their age, or a guardian's
+  // declared date of birth for a child), recorded as declared. The venue's API key carries no declared ages: refused for such a class.
+  let ages: ClassAgeAnswers | undefined;
+  if (session && hasAgeRange(session)) {
+    if (maker.channel === "api") return bad("The venue's API cannot queue somebody for a class with ages: add them at the counter.", 409, "CLASS_AGE_API");
+    const read = readAgeAnswers(body, maker.adminId);
+    if ("ok" in read) return bad(read.error, 400, read.code, read.vars);
+    ages = read;
+  }
 
   // Whoever could not book it cannot queue for it either: the venue's policies on the path the entry is made
   // (lib/limits.ts `policyCheck`): who may be booked at a members-only or private venue (the number, or each
@@ -155,6 +166,7 @@ export async function joinAtVenue(
     locale: typeof locale === "string" ? locale : "en",
     madeBy: maker,
     ...(people ? { people } : {}),
+    ...(ages ? { ages } : {}),
   };
   const result = forClass
     ? await joinClassWaitlist({ classId: classId as number, ...person })

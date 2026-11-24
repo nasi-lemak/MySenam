@@ -356,6 +356,9 @@ function EnrolModal({
   const [inRange, setInRange] = useState(false);
   const [mayOverride, setMayOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
+  // A manager at the counter, during a next term's window: a reason to enrol somebody from outside its last term.
+  const [mayPass, setMayPass] = useState(false);
+  const [passReason, setPassReason] = useState("");
   // The venue's waiver, where it has one (lib/waivers.ts).
   const [agreeWaiver, setAgreeWaiver] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(null);
@@ -429,6 +432,7 @@ function EnrolModal({
           ...(agreeWaiver ? { agreeWaiver: true } : {}),
           ...(ranged ? { birthDates, ...(inRange ? { ageInRange: true } : {}) } : {}),
           ...(ranged && mayOverride && overrideReason.trim() ? { ageOverrideReason: overrideReason.trim() } : {}),
+          ...(mayPass && passReason.trim() ? { priorityOverrideReason: passReason.trim() } : {}),
           ...(isFull ? {} : wholeTerm ? { term: true } : { addons: pickedList(picked) }),
         }),
       });
@@ -437,6 +441,7 @@ function EnrolModal({
       if (!res.ok && typeof data?.code === "string" && (data.code.startsWith("GUARD_") || data.code.startsWith("PBK_"))) throw new Error(explainGuard(t, data));
       // Staff at the counter may enrol outside the ages, with a reason (the server says so only to them).
       if (!res.ok && data?.ageOverridable === true) setMayOverride(true);
+      if (!res.ok && data?.priorityOverridable === true) setMayPass(true);
       if (!res.ok)
         throw new Error(
           translateError(t, data) || (isFull ? t("classes.joinFailed") : t("classes.enrolFailed"))
@@ -698,6 +703,19 @@ function EnrolModal({
                     </label>
                   )}
                 </div>
+              )}
+              {mayPass && (
+                <label className="block rounded-lg bg-violet-50 p-3 text-sm font-medium text-violet-900" data-testid="priority-override">
+                  {t("cdt.priority.override")}
+                  <input
+                    minLength={3}
+                    maxLength={300}
+                    value={passReason}
+                    placeholder={t("cdt.ages.overridePh")}
+                    onChange={(e) => setPassReason(e.target.value)}
+                    className={inputClass}
+                  />
+                </label>
               )}
               {/* A guest says it for themselves; an account has said it already. */}
               {session.who !== "anyone" && !signedIn && (

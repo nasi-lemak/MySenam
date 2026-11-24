@@ -205,6 +205,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "class.makeups": "mku.act",
   "class.place_moves": "pmvs.act",
   "class.age_override": "cdt.act.ageOverride",
+  "class.priority_override": "cdt.act.priorityOverride",
   "class.cancelled": "p8c.act.classCancelled",
   "class.moved": "clsa.act.classMoved",
   "class.move_requested": "cls3.act.requested",

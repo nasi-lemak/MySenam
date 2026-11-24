@@ -404,6 +404,10 @@ const en = {
   "cdt.s.confirmedAge": "said to be within the ages",
   "cdt.act.ageOverride": "Enrolled somebody outside a class's ages at the counter",
   "cdt.msg.kindNextTerm": "Next term: current students first",
+  "cdt.act.priorityOverride": "Enrolled somebody during a class's current-students window at the counter",
+  "cdt.wl.ages": "This class is for ages {ages}: ask, and enter what they declare. Recorded as declared, never checked.",
+  "cdt.wl.age": "Their age on the class's day, as they say",
+  "cdt.wl.birth": "{name}'s date of birth, as the guardian says",
   // Round 8 (P8b): the month the accountant asks for
   "p8b.rpt.lastMonth": "Last month",
   "r10a.rpt.tests_one": "Not counted above: {n} paid test booking from before going live, {amount}",
@@ -936,6 +940,10 @@ const ms: Record<keyof typeof en, string> = {
   "cdt.s.confirmedAge": "menyatakan umur dalam lingkungan",
   "cdt.act.ageOverride": "Mendaftarkan seseorang di luar lingkungan umur kelas di kaunter",
   "cdt.msg.kindNextTerm": "Penggal depan: pelajar semasa didahulukan",
+  "cdt.act.priorityOverride": "Mendaftarkan seseorang semasa tempoh pelajar semasa sesuatu kelas di kaunter",
+  "cdt.wl.ages": "Kelas ini untuk umur {ages}: tanya, dan masukkan apa yang dinyatakan. Direkodkan seperti yang dinyatakan, tidak pernah disemak.",
+  "cdt.wl.age": "Umur mereka pada hari kelas, seperti yang dinyatakan",
+  "cdt.wl.birth": "Tarikh lahir {name}, seperti yang dinyatakan oleh penjaga",
   // Round 8 (P8b): the month the accountant asks for
   "p8b.rpt.lastMonth": "Bulan lepas",
   "r10a.rpt.tests_one": "Tidak dikira di atas: {n} tempahan percubaan berbayar sebelum aktif, {amount}",
@@ -1467,6 +1475,10 @@ const zh: Record<keyof typeof en, string> = {
   "cdt.s.confirmedAge": "自述符合年龄范围",
   "cdt.act.ageOverride": "在柜台为超出课程年龄范围的人报名",
   "cdt.msg.kindNextTerm": "下一期：在读学员优先",
+  "cdt.act.priorityOverride": "在柜台于课程在读学员优先期间为他人报名",
+  "cdt.wl.ages": "本课程适合{ages}岁：请询问并填写对方申报的信息。按申报记录，从不核实。",
+  "cdt.wl.age": "上课当天的年龄（按对方所述）",
+  "cdt.wl.birth": "{name}的出生日期（按监护人所述）",
   // Round 8 (P8b): the month the accountant asks for
   "p8b.rpt.lastMonth": "上个月",
   "r10a.rpt.tests_one": "未计入上方：{n} 笔上线前的已付款测试预订，{amount}",

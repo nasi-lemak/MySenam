@@ -184,15 +184,21 @@ years on **each session's date**, never verified.
 - A term is checked session by session: a session whose date puts somebody outside
   the range is skipped and named, as a full one is.
 - Joining the waiting list asks the same, and a claimed offer uses what was declared
-  then (the session's date is the same).
+  then (the session's date is the same). **At the counter** (decided 23 November 2026,
+  the owner having delegated it), staff queue somebody for a class with ages by
+  entering what the customer declares: their own age on the class's day, or a
+  guardian's declared date of birth for a child; it is recorded as declared (`age` or
+  `birth_date`), never verified. Only staff may enter an age that way. The venue's API
+  key carries no declared ages, so it cannot queue anybody for a class with ages
+  (`CLASS_AGE_API`).
 - **Staff at the counter** may enrol somebody outside the range with a reason (3 to
   300 characters): the refusal tells staff, and only staff, that they may
   (`ageOverridable`), and the enrolment is logged (`class.age_override`) with the
   reason, as other counter overrides are. A customer sending a reason is refused
   (`CLASS_AGE_STAFF_ONLY`).
 - What is kept, per place (`class_age_checks`, migration 0378): the age worked out
-  and how (a declared date of birth, the adult's word, or staff's override with its
-  reason and who), never the date of birth itself, and never as verified
+  and how (a declared date of birth, an age declared at the counter, the adult's word,
+  or staff's override with its reason and who), never the date of birth itself, and never as verified
   ([privacy](../architecture/privacy.md#participants)). Staff see it on the roster.
 - A make-up place (a place in a class the person is in already) is not asked again.
 
@@ -205,7 +211,12 @@ day only people enrolled in the series repeated may take places in the new serie
 the same participant, or the customer by the account or the phone number the booking
 records (`priorityRefusal` in `src/lib/class-entry.ts`). Everybody else is refused
 `CLASS_PRIORITY`, saying until when and when it opens; that holds on every path
-(online, the counter, a term, a family, joining the waiting list). Places are **not
+(online, the counter, a term, a family, joining the waiting list). **A manager** at the
+counter may enrol somebody during the window with a reason of 3 to 300 characters
+(decided 23 November 2026, the owner having delegated it): the refusal tells a manager,
+and only a manager, that they may (`priorityOverridable`), and each such enrolment is
+in the activity log with the reason (`class.priority_override`). The front desk may not
+(`CLASS_PRIORITY_MANAGERS`), so the window keeps its meaning, nor may a customer. Places are **not
 held or charged**: it is first claim only. After the window the series is open to
 everyone, and its waiting list works as any other. The class card says *Current
 students first until …* while it lasts.

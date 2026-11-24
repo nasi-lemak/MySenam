@@ -47,13 +47,15 @@ export interface ClassAgeAnswers {
   birthDates?: Record<string, string>;
   /** The adult, giving no date of birth, says they are within the class's ages on its date. */
   selfInRange?: boolean;
+  /** At the counter: the age (whole years on the session's date) the customer says they are, entered by staff for their own place. */
+  selfAge?: number;
   /** Staff at the counter enrolling outside the class's ages, with the reason. */
   override?: { reason: string; adminId: number };
 }
 
 /** How one place met the class's ages, as kept. */
 export interface AgeVerdict {
-  how: "birth_date" | "confirmed" | "staff_override";
+  how: "birth_date" | "age" | "confirmed" | "staff_override";
   declaredAge: number | null;
   reason?: string;
   adminId?: number;
@@ -78,6 +80,13 @@ export function ageVerdict(session: AgedSession, person: Person, answers: ClassA
     return person
       ? refuse("CLASS_AGE_OUTSIDE", { name: person.name, age, date: session.date, ages })
       : refuse("CLASS_AGE_YOU_OUTSIDE", { age, date: session.date, ages });
+  }
+  // At the counter, the age the customer says, as staff enter it, for their own place.
+  const said = !person ? answers?.selfAge : undefined;
+  if (said !== undefined) {
+    if ((min === null || said >= min) && (max === null || said <= max)) return { how: "age", declaredAge: said };
+    if (answers?.override) return { how: "staff_override", declaredAge: said, reason: answers.override.reason, adminId: answers.override.adminId };
+    return refuse("CLASS_AGE_YOU_OUTSIDE", { age: said, date: session.date, ages });
   }
   if (answers?.override) return { how: "staff_override", declaredAge: null, reason: answers.override.reason, adminId: answers.override.adminId };
   if (!person && answers?.selfInRange === true) return { how: "confirmed", declaredAge: null };
@@ -188,6 +197,14 @@ export function readAgeAnswers(body: Record<string, unknown>, staffId: number | 
     answers.birthDates = dates;
   }
   if (body.ageInRange === true) answers.selfInRange = true;
+  // The age a customer says at the counter, entered by staff: whole years, staff only.
+  const age = body.declaredAge;
+  if (age !== undefined && age !== null && age !== "") {
+    if (staffId === null) return refuse("CLASS_AGE_STAFF_ONLY");
+    const n = Number(age);
+    if (!Number.isInteger(n) || n < 0 || n > 130) return refuse("CLASS_AGES_BAD", { max: 130 });
+    answers.selfAge = n;
+  }
   const reason = body.ageOverrideReason;
   if (reason !== undefined && reason !== null && reason !== "") {
     if (staffId === null) return refuse("CLASS_AGE_STAFF_ONLY");
@@ -226,6 +243,22 @@ export async function priorityWindow(classId: number, today: string): Promise<{ 
     | undefined;
   if (!row?.priority_series || !row.priority_ends_on || today > row.priority_ends_on) return null;
   return { series: row.priority_series, endsOn: row.priority_ends_on };
+}
+
+/**
+ * A manager's reason to enrol somebody during a next term's window (`priorityOverrideReason`), 3 to 300 characters: a manager or
+ * owner of the venue at the counter only, never the front desk (so the window keeps its meaning) nor a customer. Null when none asked.
+ */
+export function readPriorityOverride(
+  body: Record<string, unknown>,
+  staff: { id: number; role: string } | null
+): { reason: string; adminId: number } | null | (Refusal & { status: number }) {
+  const reason = body.priorityOverrideReason;
+  if (reason === undefined || reason === null || reason === "") return null;
+  if (!staff || staff.role === "desk") return { ...refuse("CLASS_PRIORITY_MANAGERS"), status: 403 };
+  const said = typeof reason === "string" ? cleanText(reason) : "";
+  if (said.length < 3 || said.length > 300) return { ...refuse("CLASS_PRIORITY_REASON"), status: 400 };
+  return { reason: said, adminId: staff.id };
 }
 
 /** Why somebody among `people` may not take a place yet: the class is its last term's students' until the window ends. */

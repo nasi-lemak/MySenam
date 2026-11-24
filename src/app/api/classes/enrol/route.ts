@@ -26,7 +26,7 @@ import { chatOfferedFor } from "@/lib/whatsapp-credit";
 import { attachAddons, priceChoice, readChosen, type BookingAddon } from "@/lib/addons";
 import { takesPaymentOnline } from "@/lib/payments";
 import { bookingLinkToken } from "@/lib/booking-access";
-import { overriddenAmong, readAgeAnswers } from "@/lib/class-entry";
+import { overriddenAmong, readAgeAnswers, readPriorityOverride } from "@/lib/class-entry";
 import { agesFigure } from "@/lib/class-details-shared";
 import type { Refusal } from "@/lib/types";
 
@@ -125,10 +125,26 @@ export async function POST(req: NextRequest) {
   // may enrol outside the ages with a reason (logged below). A refusal for the ages tells staff they may (`ageOverridable`).
   const ages = readAgeAnswers((body ?? {}) as Record<string, unknown>, byStaff ? desk!.id : null);
   if ("ok" in ages) return refusal(ages, ages.code === "CLASS_AGE_STAFF_ONLY" ? 403 : 400);
+  // During a next term's window a manager (never the front desk) may enrol somebody from outside the last term, with a reason,
+  // logged below (lib/class-entry.ts `readPriorityOverride`); a refusal for the window tells a manager they may (`priorityOverridable`).
+  const priorityOverride = readPriorityOverride((body ?? {}) as Record<string, unknown>, byStaff ? desk! : null);
+  if (priorityOverride && "ok" in priorityOverride) return refusal(priorityOverride, priorityOverride.status);
   const refusedHere = (r: Refusal) =>
     byStaff && r.code?.startsWith("CLASS_AGE_")
       ? NextResponse.json({ error: r.error, code: r.code, vars: r.vars, ageOverridable: true }, { status: 409 })
-      : refusal(r);
+      : byStaff && desk!.role !== "desk" && r.code === "CLASS_PRIORITY"
+        ? NextResponse.json({ error: r.error, code: r.code, vars: r.vars, priorityOverridable: true }, { status: 409 })
+        : refusal(r);
+  const logPriorityOverrides = async (made: Booking[], ids: number[]) => {
+    if (!byStaff || !desk || !forClass || !priorityOverride) return;
+    for (const b of made.filter((m) => ids.includes(m.id)))
+      await logAction(desk, {
+        venueId: forClass.venueId,
+        action: "class.priority_override",
+        bookingCode: b.code,
+        detail: `Enrolled somebody not in the last term during ${forClass.name}'s current-students window, on ${b.date}, at the counter: ${priorityOverride.reason}`,
+      });
+  };
   const logAgeOverrides = async (made: Booking[]) => {
     if (!byStaff || !desk || !forClass || !ages.override) return;
     for (const b of made.filter((m) => overridden.has(m.id)))
@@ -265,9 +281,11 @@ export async function POST(req: NextRequest) {
       addedBy: byStaff ? { adminId: desk!.id } : { userId: user?.id ?? null },
       madeOn: byStaff ? "staff" : "customer",
       ages,
+      ...(priorityOverride ? { priorityOverride } : {}),
       ...(policyOverride ? { policyOverride } : {}),
     });
     if (!joined.ok) return refusedHere(joined);
+    await logPriorityOverrides(joined.bookings, joined.priorityOverridden ?? []);
     await recordEnrolled(joined.bookings.map((b) => b.code));
     overridden = await overriddenAmong(joined.bookings.map((b) => b.id));
     await logAgeOverrides(joined.bookings);
@@ -310,9 +328,11 @@ export async function POST(req: NextRequest) {
     addedBy: byStaff ? { adminId: desk!.id } : { userId: user?.id ?? null },
     madeOn: byStaff ? "staff" : "customer",
     ages,
+    ...(priorityOverride ? { priorityOverride } : {}),
     ...(policyOverride ? { policyOverride } : {}),
   });
   if (!enrolled.ok) return refusedHere(enrolled);
+  if (enrolled.priorityOverridden) await logPriorityOverrides(enrolled.bookings, enrolled.bookings.map((b) => b.id));
   await recordEnrolled(enrolled.bookings.map((b) => b.code));
   overridden = await overriddenAmong(enrolled.bookings.map((b) => b.id));
   await logAgeOverrides(enrolled.bookings);

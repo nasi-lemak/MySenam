@@ -7768,7 +7768,8 @@ async function enrolInClassOnce(input: {
   return made.ok ? { ok: true, booking: made.bookings[0] } : made;
 }
 
-export type EnrolPeopleResult = { ok: true; bookings: Booking[] } | Refusal;
+/** `priorityOverridden`: a manager enrolled them during a next term's window, past it with a reason (lib/class-entry.ts). */
+export type EnrolPeopleResult = { ok: true; bookings: Booking[]; priorityOverridden?: boolean } | Refusal;
 
 /**
  * Enrol several people in a class at once, all or none: the customer
@@ -7809,6 +7810,8 @@ async function enrolPeopleOnce(input: {
    * in it, or staff's reason for enrolling outside it at the counter. A claimed waiting-list offer uses what was declared on joining.
    */
   ages?: ClassAgeAnswers;
+  /** A manager at the counter enrolling during a next term's window, with the reason (lib/class-entry.ts `readPriorityOverride`); the route logs it. */
+  priorityOverride?: { reason: string; adminId: number };
 }): Promise<EnrolPeopleResult> {
   if (input.people.length === 0) return refuse("PLAYERS_RANGE", { max: 1 });
   if (input.makeup && input.people.length !== 1) return refuse("PLAYERS_RANGE", { max: 1 });
@@ -7824,9 +7827,11 @@ async function enrolPeopleOnce(input: {
     // Who may take a place (lib/class-entry.ts): during a next term's window only the last term's own students, and within the class's
     // ages by what each declares. A make-up is a place in the class the person is in already, so neither is asked again.
     const entry = await import("./class-entry");
+    let priorityOverridden = false;
     if (!input.makeup) {
       const first = await entry.priorityRefusal(session, zone, input.people, { phone: input.phone, userId: input.userId ?? null });
-      if (first) return first;
+      if (first && !input.priorityOverride) return first;
+      priorityOverridden = first !== null;
     }
     const ages = input.makeup ? null : await entry.ageVerdicts(session, input.people, input.ages, input.waitlistId);
     if (ages && !ages.ok) return ages;
@@ -7896,7 +7901,7 @@ async function enrolPeopleOnce(input: {
       if (verdict) await entry.recordAgeCheckTx(session, { bookingId: result.bookings[0].id }, person?.id ?? null, verdict);
       bookings.push({ ...result.bookings[0], totalPrice: price, feeAmount: 0 });
     }
-    return { ok: true as const, bookings };
+    return { ok: true as const, bookings, ...(priorityOverridden ? { priorityOverridden: true } : {}) };
   }).catch((err: unknown) => {
     if (err instanceof EnrolRefused) return err.result;
     throw err;
@@ -7933,7 +7938,7 @@ export async function classTerm(classId: number): Promise<TermInfo | null> {
 }
 
 export type TermResult =
-  | { ok: true; bookings: Booking[]; skipped: SeriesSkip[]; seriesCode: string }
+  | { ok: true; bookings: Booking[]; skipped: SeriesSkip[]; seriesCode: string; priorityOverridden?: number[] }
   | Refusal;
 
 /**
@@ -7957,12 +7962,15 @@ export async function enrolInTerm(input: {
   madeOn?: SignOffChannel;
   /** For a class with an age range, checked on each session's own date (`enrolPeople`, lib/class-entry.ts). */
   ages?: ClassAgeAnswers;
+  /** A manager past a next term's window, with the reason (`enrolPeople`). */
+  priorityOverride?: { reason: string; adminId: number };
 }): Promise<TermResult> {
   const term = await classTerm(input.classId);
   if (!term) return refuse("CLASS_NO_TERM");
   const bookings: Booking[] = [];
   const skipped: SeriesSkip[] = [];
   let firstRefusal: Refusal | null = null;
+  const overridden: number[] = [];
   const { people, ...who } = input;
   for (const session of term.sessions) {
     // Everybody named in each session, or that session is skipped and said: never some of them.
@@ -7973,6 +7981,7 @@ export async function enrolInTerm(input: {
       continue;
     }
     bookings.push(...made.bookings);
+    if (made.priorityOverridden) overridden.push(...made.bookings.map((b) => b.id));
   }
   // None joined: the first session's own refusal (full, outside the ages, a next term's students first…), said in the reader's language.
   if (bookings.length === 0) return firstRefusal?.code ? firstRefusal : ({ ok: false, error: skipped[0]?.reason ?? "No session left to join.", code: "CLASS_FULL" } as Refusal);
@@ -7984,7 +7993,7 @@ export async function enrolInTerm(input: {
     b.seriesCode = seriesCode;
     b.totalPrice = price;
   }
-  return { ok: true, bookings, skipped, seriesCode };
+  return { ok: true, bookings, skipped, seriesCode, ...(overridden.length > 0 ? { priorityOverridden: overridden } : {}) };
 }
 
 /**
