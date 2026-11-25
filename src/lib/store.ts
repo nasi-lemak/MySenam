@@ -248,6 +248,9 @@ interface VenueRow {
   suspended_at: string | null;
   suspended_by: "payment" | "owner" | null;
   suspended_reason: string | null;
+  closed_at?: string | null;
+  closed_marked_at?: string | null;
+  close_requested_at?: string | null;
   lat: number | null;
   lng: number | null;
   amenities: string[] | null;
@@ -281,6 +284,9 @@ function toVenue(r: VenueRow): Venue {
     suspendedAt: r.suspended_at,
     suspendedBy: r.suspended_by,
     suspendedReason: r.suspended_reason,
+    closedAt: r.closed_at ?? null,
+    closedMarkedAt: r.closed_marked_at ?? null,
+    closeRequestedAt: r.close_requested_at ?? null,
     lat: r.lat,
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
@@ -9064,7 +9070,12 @@ export async function sellMembership(input: {
  */
 export async function voidMembership(
   id: number,
-  opts: { refund?: boolean; giveBack?: "nothing" | "unused" | "all" } = {}
+  opts: {
+    refund?: boolean;
+    giveBack?: "nothing" | "unused" | "all";
+    /** The day its unused months are counted from: today, unless a venue closing for good stops it at its closing date (ADR 0093). */
+    asOf?: string;
+  } = {}
 ): Promise<MembershipResult & { flagged?: number; refunded?: number; months?: number; unusedMonths?: number }> {
   return withTransaction(async () => {
     const m = await membershipById(id);
@@ -9073,7 +9084,7 @@ export async function voidMembership(
     const giveBack = opts.giveBack ?? (opts.refund ? "all" : "nothing");
     // Worked out before it is voided, on the day it is cancelled.
     const { membershipRefundQuote } = await import("./membership-refunds");
-    const quote = giveBack === "nothing" ? null : await membershipRefundQuote(id);
+    const quote = giveBack === "nothing" ? null : await membershipRefundQuote(id, opts.asOf);
     await getDb().prepare("UPDATE memberships SET status = 'void' WHERE id = ?").run(id);
     let refunded: number | undefined;
     if (quote) {

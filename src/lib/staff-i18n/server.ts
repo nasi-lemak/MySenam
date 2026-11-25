@@ -177,6 +177,7 @@ const en = {
   "srv.wallet.refundAsCredit": "Refund for {code}, as credit",
   "srv.wallet.onlineTopUp": "Online top-up",
   "srv.wallet.topUpChargedBack": "Top-up charged back",
+  "srv.wallet.closedRefunded": "Credit refunded in money as the venue closed",
   "srv.wallet.voucherChargedBack": "Gift voucher charged back",
   "srv.wallet.voucher": "Gift voucher {code}",
   // How something was paid, where a sale says only that (lib/documents.ts)
@@ -507,6 +508,7 @@ const en = {
   "srv.msgKind.refund_notice": "Refund notice",
   "srv.msgKind.payment_not_applied": "Payment not applied",
   "srv.msgKind.venue_suspension_notice": "Notice that the venue is off the marketplace for now",
+  "srv.msgKind.venue_closing_notice": "Notice that the venue is closing for good",
   "srv.msgKind.no_show_notice": "A no-show mark in an open game, to the player",
   "srv.msgKind.customer_notice": "A pass or membership ending soon, or a strike recorded, to the customer",
   "srv.fx11.pause.alert": "Membership renewals at {venue} could not be paused while it is suspended",
@@ -734,6 +736,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.wallet.refundAsCredit": "Bayaran balik untuk {code}, sebagai kredit",
   "srv.wallet.onlineTopUp": "Tambah nilai dalam talian",
   "srv.wallet.topUpChargedBack": "Tambah nilai dicaj balik",
+  "srv.wallet.closedRefunded": "Kredit dibayar balik dalam bentuk wang kerana pusat ditutup",
   "srv.wallet.voucherChargedBack": "Baucar hadiah dicaj balik",
   "srv.wallet.voucher": "Baucar hadiah {code}",
   // How something was paid, where a sale says only that (lib/documents.ts)
@@ -1060,6 +1063,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.msgKind.refund_notice": "Notis bayaran balik",
   "srv.msgKind.payment_not_applied": "Bayaran tidak dikenakan",
   "srv.msgKind.venue_suspension_notice": "Notis bahawa pusat digantung buat sementara waktu daripada pasaran",
+  "srv.msgKind.venue_closing_notice": "Notis bahawa pusat akan ditutup secara kekal",
   "srv.msgKind.no_show_notice": "Tanda tidak hadir dalam permainan terbuka, kepada pemain",
   "srv.msgKind.customer_notice": "Pas atau keahlian hampir tamat, atau strik direkodkan, kepada pelanggan",
   "srv.fx11.pause.alert": "Pembaharuan keahlian di {venue} tidak dapat dijeda semasa ia digantung",
@@ -1287,6 +1291,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.wallet.refundAsCredit": "{code} 的退款，以储值退回",
   "srv.wallet.onlineTopUp": "在线充值",
   "srv.wallet.topUpChargedBack": "充值被拒付",
+  "srv.wallet.closedRefunded": "因场馆停业，储值已以现金退还",
   "srv.wallet.voucherChargedBack": "礼券被拒付",
   "srv.wallet.voucher": "礼券 {code}",
   // How something was paid, where a sale says only that (lib/documents.ts)
@@ -1613,6 +1618,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.msgKind.refund_notice": "退款通知",
   "srv.msgKind.payment_not_applied": "付款未生效",
   "srv.msgKind.venue_suspension_notice": "场馆暂时下架的通知",
+  "srv.msgKind.venue_closing_notice": "场馆即将永久停业的通知",
   "srv.msgKind.no_show_notice": "公开比赛中的缺席标记（通知球员）",
   "srv.msgKind.customer_notice": "套票或会员资格即将到期，或已记录缺席次数（通知客户）",
   "srv.fx11.pause.alert": "{venue} 被暂停期间，无法暂停会员自动续费",

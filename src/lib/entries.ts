@@ -10,6 +10,7 @@ import { refuse } from "./entitlements";
 import { LATEST_MINUTE } from "./interval";
 import { isBlocked, phoneBlocked, venueNotOpen } from "./limits";
 import { venueIsOpen } from "./listing";
+import { closingRefusal } from "./venue-closing";
 import { suspendedOn } from "./membership-suspensions";
 import { selectionAtVenue } from "./participant-bookings";
 import { PASS_USE_ORDER_SQL } from "./pass-rules";
@@ -408,6 +409,9 @@ async function entryRefusal(
 ): Promise<Refusal | null> {
   const asTraveller = travelling && person.participantId === null && (await accessSettings(court.venueId)).access === "members";
   if (!(await venueIsOpen(court.venueId))) return venueNotOpen();
+  // Closing for good: nothing new is sold, a day's entry included (ADR 0093).
+  const closing = await closingRefusal(court.venueId);
+  if (closing) return closing;
   if (await isBlocked(court.venueId, person.phone)) return phoneBlocked();
   if (own(channel)) {
     if (person.participantId !== null) return refuse("NBK_SELF_ONLY");

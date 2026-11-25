@@ -1,4 +1,5 @@
 import { isOpen, venueIsOpen } from "./listing";
+import { closingRefusalFor } from "./venue-closing";
 import { hoursOf } from "./interval";
 import { creditScope, isMarketplace } from "./mode";
 import { getDb, isUniqueViolation, withTransaction } from "./db";
@@ -2474,7 +2475,10 @@ const ENGLISH = translator("en");
  * sold there, online or at the counter, and the customer is told why rather than that the venue "does not take payment online" (ADR 0063).
  * Null for a live venue and for a draft, which the other refusals deal with.
  */
-function suspendedSale(venue: { name: string; publishedAt: string | null; suspendedAt: string | null }): StartResult | null {
+function suspendedSale(venue: { name: string; publishedAt: string | null; suspendedAt: string | null; closedAt?: string | null }): StartResult | null {
+  // Closing for good: nothing new is sold there (ADR 0093), whether or not it is also suspended.
+  const closing = closingRefusalFor(venue);
+  if (closing) return { ...closing, status: 409 };
   if (venue.publishedAt === null || venue.suspendedAt === null) return null;
   return { ok: false, error: errorText(ENGLISH, "FX11_SUSPENDED", { venue: venue.name }), code: "FX11_SUSPENDED", vars: { venue: venue.name }, status: 409 };
 }

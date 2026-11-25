@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { afterSuspensions, applyPaymentHolds, giveGraceToOverdueOf } from "./payment-holds";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { todayISO } from "./time";
+import { closingRefusal } from "./venue-closing";
 
 /**
  * The platform owner taking a venue, or a whole business, off the
@@ -103,8 +104,13 @@ export async function liftVenue(venueId: number, opts: { reason?: string; graceU
  * Why nothing new is sold at this venue's counter, or null: a pass, membership or credit sale while it is suspended or held would take
  * a customer's money for what cannot be used (ADR 0063). A venue that has not gone live is not suspended and may try its counter.
  */
-export async function counterSaleRefusal(venueId: number | null): Promise<{ error: string; code: string } | null> {
+export async function counterSaleRefusal(
+  venueId: number | null
+): Promise<{ error: string; code: string; vars?: Record<string, string | number> } | null> {
   if (venueId === null) return null;
+  // Closing for good: nothing new is sold, at the counter or online (ADR 0093).
+  const closing = await closingRefusal(venueId);
+  if (closing) return { error: closing.error, code: closing.code!, ...(closing.vars ? { vars: closing.vars } : {}) };
   const row = (await getDb().prepare("SELECT suspended_at FROM venues WHERE id = ?").get(venueId)) as { suspended_at: string | null } | undefined;
   return row?.suspended_at
     ? { error: "This venue is suspended or held for an unpaid invoice: passes, memberships and credit are not sold until it is back.", code: "FX11_SALES_SUSPENDED" }

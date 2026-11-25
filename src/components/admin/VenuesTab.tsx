@@ -21,6 +21,7 @@ import { ApplicationsPanel } from "./ApplicationsPanel";
 import { BillingPanel } from "./BillingPanel";
 import { StorefrontsPanel } from "./StorefrontsPanel";
 import { BranchRequestPanel, BusinessesPanel } from "./BusinessPanels";
+import { CloseDownPanel } from "./CloseDownPanel";
 import type { ManagedVenue } from "./shared";
 import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
@@ -127,7 +128,7 @@ export function VenuesTab({
         </h2>
         <div className="mt-3 space-y-3">
           {venues.map((venue) => (
-            <VenueRow key={venue.id} venue={venue} onSave={send} isOwner={isOwner} />
+            <VenueRow key={venue.id} venue={venue} onSave={send} isOwner={isOwner} onRefresh={() => void onChange()} />
           ))}
           {venues.length === 0 && (
             <p className="text-sm text-slate-500">{t("vn.noVenues")}</p>
@@ -391,9 +392,12 @@ function VenueRow({
   venue,
   onSave,
   isOwner,
+  onRefresh,
 }: {
   venue: ManagedVenue;
   isOwner: boolean;
+  /** Read the venues again (a close-down changed one). */
+  onRefresh: () => void;
   onSave: (
     url: string,
     method: string,
@@ -635,7 +639,7 @@ function VenueRow({
       >
         {t("c.save")}
       </button>
-      <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} />
+      <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} onRefresh={onRefresh} />
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />
@@ -669,13 +673,18 @@ function VenueStanding({
   venue,
   isOwner,
   onSave,
+  onRefresh,
 }: {
   venue: ManagedVenue;
   isOwner: boolean;
   onSave: (url: string, method: string, body: unknown, okMessage: string) => Promise<void>;
+  onRefresh: () => void;
 }) {
   const t = useStaffT();
+  const may = useStaffMay();
   const [moving, setMoving] = useState(false);
+  // A close-down (ADR 0093): the owner's to start and settle; a manager's to read and ask for. Not the front desk's.
+  const [closeDown, setCloseDown] = useState(false);
   const [pin, setPin] = useState<MapPoint | null>(venue.lat !== null && venue.lng !== null ? { lat: venue.lat, lng: venue.lng } : null);
   const state =
     venue.publishedAt === null
@@ -723,6 +732,18 @@ function VenueStanding({
         <button onClick={() => setMoving(!moving)} className="text-xs font-medium text-brand-700 underline">
           {moving ? t("vn.closeMap") : pin ? t("vn.movePin") : t("vn.pinIt")}
         </button>
+        {venue.closedMarkedAt ? (
+          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">{t("vcd.closedChip")}</span>
+        ) : venue.closedAt ? (
+          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">{t("vcd.closingChip", { date: venue.closedAt })}</span>
+        ) : venue.closeRequestedAt && isOwner ? (
+          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">{t("vcd.requestChip")}</span>
+        ) : null}
+        {venue.publishedAt !== null && (isOwner || may("closeDown")) && (
+          <button onClick={() => setCloseDown(!closeDown)} className="text-xs font-medium text-brand-700 underline">
+            {t("vcd.button")}
+          </button>
+        )}
         {isOwner && venue.publishedAt !== null && (
           venue.suspendedBy === "owner" ? (
             <button
@@ -742,6 +763,7 @@ function VenueStanding({
           )
         )}
       </div>
+      {closeDown && <CloseDownPanel venueId={venue.id} venueName={venue.name} isOwner={isOwner} onChanged={onRefresh} />}
       {moving && (
         <div className="max-w-xl">
           <PinPicker query={`${venue.address}, ${venue.area}`} pin={pin} onPin={setPin} text={pinText} />

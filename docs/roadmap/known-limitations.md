@@ -2031,6 +2031,31 @@ yet done:
 - **Tested** on PGlite and in jsdom; not on the Postgres run and with no
   acceptance scenario.
 
+### Closing a venue for good
+
+([Closing a venue for good](../product/marketplace.md#closing-a-venue-for-good), [ADR 0093](../architecture/decisions/0093-a-venues-close-down.md).)
+Built as the team decided on 25 November 2026; what follows is not done, or is a question:
+
+- **A legal question, not settled in code.** Whether Malaysian consumer law asks more of a venue closing for good than this does:
+  a notice period before the closing date (the code accepts any date from today), how soon refunds must be made, and whether
+  giving back only the unused whole months of a membership (a month begun is kept) is enough. For a Malaysian lawyer; until
+  answered the owner chooses the date and the refunds' timing case by case.
+- **Tournament and league fees are not settled by the close-down.** They are listed (paid entries in events ending after the date);
+  the entrants are withdrawn with a refund from the tournament or league, then the line is marked settled. Planned on the
+  [roadmap](roadmap.md).
+- **Memberships: whole months only**, counted from the closing date, as a manager's cancellation gives back; the days left of a month
+  begun on or before the date are not refunded.
+- **Stored credit refunded in money is recorded, not paid**: a ledger line with the owner's note; no credit note is written and it is
+  not in a till's cash-up (how it is treated in the venue's books is for its adviser).
+- **No way to call a close-down off** once started (its customers have been told); a mistaken one needs a database change.
+- **The customer notice is sent when the close-down starts**, once per address; a stop between starting and sending is not swept again
+  by the scheduler.
+- **Bookings after the date stand until the owner settles that line**, and are then cancelled; one with kit still out is left and
+  named, for the desk.
+- **Tested** on PGlite with stand-ins for Stripe (subscription stop, refunds); not on the Postgres run, with no acceptance scenario,
+  and the venue's page notice and closed page in jsdom only. Stopping a subscription and refunding through a gateway are
+  `INTEGRATION_VERIFICATION_REQUIRED`.
+
 ### Money (M)
 
 None open.
@@ -2097,7 +2122,7 @@ made in round 9. Priorities are the auditors'.
 | Audit finding | What is open | Priority | Kind and next step |
 | ------------- | ------------ | -------- | ------------------ |
 | audit C2 | A consolidated e-invoice reports a stored-credit sale and the booking it pays: RM130 for RM30 of sales. Whether prepayment is e-invoiced when received is a tax question, unverified | P1 | 7: the venue's or platform's adviser (DEC-19); do not switch e-invoicing on for a venue that sells credit or vouchers meanwhile |
-| audit A5 = H8 (exit) | No way for a venue to close for good: nothing settles customers' credit, passes, memberships, tournament fees or owed refunds, and billing does not stop; a customer holding credit at a suspended venue cannot erase their account | P2 | 5 and 2: the owner (DEC-03); a large workflow with a migration |
+| audit A5 = H8 (rest) | Built (ADR 0093): a venue's close-down. Left: tournament and league entrants withdrawn with their fees by hand, then marked settled; whole months only for a membership; no way to call a close-down off; the notice is not swept again after a stop; whether Malaysian consumer law asks more ([closing a venue for good](#closing-a-venue-for-good)) | P2 | 2 and 7: the roadmap; a lawyer |
 | audit A4 (rest) | Pass and membership validity is not paused or extended for the time a venue was off; no customer-visible "renewal paused" marker; no "the venue is back" email; the Stripe subscription pause is unverified against real Stripe | P2 | 5 and 6: DEC-02; the Stripe check |
 | audit B16 = C12 = D15 | Built (ADR 0067): a paid booking moved cheaper shows the difference first and gives it back the way it was paid. Left for the owner: staff may keep the difference after the cutoff (manager only); the customer is not offered stored credit in the app; a pass-paid booking returns nothing; `moveBooking` (the venue's own court move) still keeps the price; Stripe's refund and Billplz's manual one are not live-checked | P2 | 5: DEC-16 (in part), the payments integration row |
 | audit C14 = D14 = H6 | A late cancellation of a pass-paid booking returns whole entries rounded down: the venue keeps 100% where it keeps 25 to 50% from other payers, and the screen states a sum | P2 | 5: DEC-30 |
@@ -2391,6 +2416,7 @@ is still open (see [the open items](#business-process-audit-6-november-2026-open
 | audit A1 = H2 | One abandoned draft with a ladder stopped the daily retention run and every staff dashboard: the purge takes its deletion plan from the foreign keys, each business in its own savepoint, and skips and reports one it cannot delete; the dashboard's housekeeping is guarded (ADR 0057) | `tests/draft-purge.test.ts` |
 | audit A2 | Staff found any customer on the platform by email or phone: on a marketplace they find only customers with a booking, credit, pass, membership, access-list entry or guardianship at their venues, throttled; linking is refused from a venue not yet live (ADR 0057) | `tests/customer-lookup.test.ts` |
 | audit A3 | A manager invitation's link was readable by the front desk in the outbox while unsent or failed: every staff list masks account emails and any `token=` link (ADR 0057) | `tests/outbox-secrets.test.ts` |
+| audit A5 = H8, in part | A venue could not close for good: an owner-run, venue-requested close-down stops every new sale from its start, keeps bookings up to the closing date, tells customers once, lists what the venue owes by type with counts and amounts, settles it with the existing cancel, void and refund paths, stops renewals and invoices at the closing date, and once marked closed shows a closed page and releases the erasure block (ADR 0093, migration 0385) | `tests/venue-close-down.test.ts`, `tests/membership-renewal-pause.test.ts`, `tests/components/close-down-panel.test.tsx`, `tests/components/venue-closing.test.tsx` |
 | audit A4, in part | A suspended venue told only its staff: customers holding a booking, pass, membership or credit are told once; passes, memberships, credit and vouchers are not sold at a suspended venue; Stripe subscriptions are paused at the gateway, unverified (ADR 0063) | `tests/venue-suspension-effects.test.ts`, `tests/membership-renewal-pause.test.ts` |
 | audit A6 = G12 | The owner's billing, grouping, approval and suspension actions and an API key's bookings left no log entry: they are logged, and marking an invoice paid or void needs a reason (ADR 0057) | `tests/owner-activity-log.test.ts`, `tests/staff-log-coverage.test.ts` |
 | audit A7 | An overdue venue could be restored only by marking an invoice paid or void: the owner can give time with a reason, and lifting a payment hold means doing so (ADR 0063, migration 0311) | `tests/venue-suspension-effects.test.ts` |

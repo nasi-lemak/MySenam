@@ -275,11 +275,13 @@ export async function issueDueInvoices(now = new Date()): Promise<Invoice[]> {
       .prepare(`
         SELECT id, business_id, monthly_fee FROM venues
          WHERE billing_starts_on IS NOT NULL AND billing_starts_on <= ?
+           -- A venue closing for good is invoiced for no month that begins after its closing date (ADR 0093).
+           AND (closed_at IS NULL OR closed_at >= ?)
            AND id NOT IN (SELECT venue_id FROM venue_invoices WHERE period = ? AND venue_id IS NOT NULL)
            AND id NOT IN (SELECT venue_id FROM invoice_lines WHERE period = ?)
          ORDER BY id
       `)
-      .all(firstOfMonth, period, period)) as { id: number; business_id: number | null; monthly_fee: number | null }[];
+      .all(firstOfMonth, firstOfMonth, period, period)) as { id: number; business_id: number | null; monthly_fee: number | null }[];
     // Counted now, for the month being invoiced, and written on the invoice.
     const counts = await billableResources(candidates.map((v) => v.id), period);
     const owing = candidates

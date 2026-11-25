@@ -227,6 +227,12 @@ credit): the customer cancels those first, then spends the credit or asks the
 venue to refund it. Entries go back to the pass that paid: one of the
 account's own still running already refuses the erasure, and any other stays
 with whoever holds it. Tested in `tests/erasure-money.test.ts`.
+**Except at a venue closed for good** ([closing a venue for good](../product/marketplace.md#closing-a-venue-for-good),
+[ADR 0093](decisions/0093-a-venues-close-down.md)): once the platform owner has marked it closed, after settling or marking settled
+what it owed, its credit (where every venue sharing that credit is closed too), passes and memberships can no longer be used and
+no longer hold the erasure. The record of what was settled, and how, is the close-down's and the activity log's, kept as the
+venue's records are. Credit still spendable at another open branch of the business still holds it. Tested in
+`tests/venue-close-down.test.ts`.
 It also waits while a hold keeps one of the account's applications for a legal,
 safety or dispute reason ([below](#holds)), and says so.
 

@@ -83,7 +83,8 @@ independent venues, players booking across them.
   paused at the gateway meanwhile (nothing is charged for the time) and carried on after; this is built and
   tested against a fake Stripe only, and not verified against the real one. **Not built, and the owner's
   to decide:** pausing or extending pass and membership validity for the time off (a manager can extend a
-  membership by hand), and closing or leaving a venue for good, with what customers hold refunded.
+  membership by hand). A suspension settles nothing; closing a venue for good is a
+  [close-down](#closing-a-venue-for-good).
 - **The owner can give an overdue venue time** without marking an invoice paid or voiding it: *Give time*
   on an unpaid invoice (*Billing*), with a date (at most 90 days ahead) and a reason. The invoice stays
   owed and as issued; the venue is not held for it until after the date, and its managers are emailed the
@@ -99,6 +100,53 @@ independent venues, players booking across them.
   advice: have a Malaysian lawyer review them before relying on them.** Set
   `OPERATOR_NAME`, `OPERATOR_REG_NO`, `OPERATOR_ADDRESS` and `OPERATOR_EMAIL`;
   until `OPERATOR_NAME` is set the page says it has not been completed.
+
+### Closing a venue for good
+
+A venue leaves the marketplace through a **close-down**: decided by the team on 25 November 2026, the owner having delegated it
+(DEC-03 option (a); [ADR 0093](../architecture/decisions/0093-a-venues-close-down.md), `src/lib/venue-closedown.ts`, migration 0385).
+It is a state after live: **closing** from the moment it starts, **closed** once the owner marks it so.
+
+- **Asking and starting.** A venue's manager asks under *Venues & staff → Close-down* (with a note); the owners are emailed and the
+  venue shows *Asked to close* in the owner's list. Only the platform owner starts one, there, with the **closing date** (the venue's
+  last day open, by its clock, today or later) and a reason its staff are emailed.
+- **From the start, nothing new is sold.** No booking (online, at the counter, by its API, a class, a lesson, a waiting list's
+  offer), sign-up, membership, pass, gift voucher, top-up or entry (tournament, league, ladder, team, a day's entry): each is refused
+  with `VC_CLOSING`, naming the venue and the date, in the customer's language and the staff's. The venue leaves search, the map and
+  every list; its page stays, with a notice that it is closing on the date. **Bookings up to the closing date stand.** Memberships
+  that renew themselves are stopped at the gateway (the one in force runs on), the reminders that a pass, membership or weekly booking
+  is ending are not sent, and **no venue invoice is raised for a month that begins after the closing date** (the month it closes in is
+  invoiced as usual).
+- **Customers are told once** by email what happens to what they hold there
+  ([messaging](../integrations/messaging.md#a-venue-closing-for-good)).
+- **What the venue owes, by type.** The close-down screen lists, with counts and amounts, each read from where it is kept: bookings
+  after the closing date; customers' stored credit; unused pass entries; memberships running past the date (with what their unused
+  months come to); tournament and league fees paid for events after it; refunds already owed (online, and counter money owed back);
+  the venue's unpaid invoices. The owner sees who holds credit the venue owes; the venue's managers read the list (not the desk).
+- **Settling, with the paths that already exist.** The platform never moves money itself; where the money is in the venue's own
+  gateway account, the refund is the venue's, through that account.
+  - *Bookings after the date* (any time after the start): cancelled by the venue as a closed day cancels them and **refunded in full
+    the way they were paid**: credit back as credit, online through *Refunds owed*, counter money owed back at the counter; each
+    customer told as for any venue cancellation.
+  - *Memberships* (from the day after the date): stopped, with their **unused whole months counted from the closing date** given back,
+    as a [manager's cancellation](../features/pricing.md#cancelling-a-membership) gives them back.
+  - *Passes* (from the day after the date): cancelled with the **entries left refunded at the price paid for each**.
+  - *Refunds owed*: refunded through the gateway where the venue's account is still connected and can refund; otherwise refunded in
+    the gateway and marked refunded by hand with a note under *Refunds owed*, as always. Counter money is handed back at the counter.
+  - *Stored credit*: where the venue owes it (credit is per venue and no other branch of its business is open), **refunded in money**
+    by the venue or the owner outside the app, and recorded per customer with how (*Refunded by hand*, from the day after the date).
+    Where another branch of the business is open, credit stays valid there and is not owed; where credit is the install's
+    (`MYSENAM_CREDIT_SCOPE=platform`), it is not the venue's.
+  - *Tournament and league fees* and *invoices* are settled where they are kept (the tournament or league; *Billing*).
+  - Any line may be **marked settled with a reason** (settled outside the app, or nothing to do), kept with who did it.
+- **Closed.** After the closing date, with every line settled or marked settled, the owner marks it closed. Customers see a plain
+  *This venue has closed* page and nothing to book; its staff can still sign in and read its records, kept for the retention period.
+  A customer's account erasure is no longer refused for credit, a pass or a membership there
+  ([privacy](../architecture/privacy.md#erasure-keeps-the-books)).
+- **Logged.** Each step is in the [staff activity log](../features/reporting.md#staff-activity-log) with the owner's name, as is each
+  booking, class, membership and pass it settled.
+- **Not yet:** see [known limitations](../roadmap/known-limitations.md#closing-a-venue-for-good), including the question for a
+  Malaysian lawyer on notice and refund timing, which the code does not settle.
 
 ## Test bookings before going live
 

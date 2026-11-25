@@ -39,6 +39,28 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
   "That tournament is over.": { ms: "Kejohanan itu sudah tamat.", zh: "该比赛已结束。" },
   "That unsubscribe link is not valid.": { ms: "Pautan berhenti langganan itu tidak sah.", zh: "该退订链接无效。" },
   "That venue is not suspended.": { ms: "Pusat itu tidak digantung.", zh: "该场馆未被暂停。" },
+  // A venue closing for good (lib/venue-closedown.ts, ADR 0093).
+  "This venue is already closing.": { ms: "Pusat ini sudah dalam proses penutupan.", zh: "该场馆已在停业流程中。" },
+  "A venue that never went live has nothing to close down.": { ms: "Pusat yang tidak pernah beroperasi tidak mempunyai apa-apa untuk ditutup.", zh: "从未上线的场馆没有需要停业处理的内容。" },
+  "The closing date is a date, YYYY-MM-DD.": { ms: "Tarikh penutupan mesti tarikh, YYYY-MM-DD.", zh: "停业日期须为日期格式 YYYY-MM-DD。" },
+  "The closing date cannot be in the past.": { ms: "Tarikh penutupan tidak boleh pada masa lalu.", zh: "停业日期不能是过去的日期。" },
+  "This venue is not closing.": { ms: "Pusat ini tidak dalam proses penutupan.", zh: "该场馆不在停业流程中。" },
+  "This venue is closed already.": { ms: "Pusat ini sudah ditutup.", zh: "该场馆已经停业。" },
+  "This is settled from the day after the closing date, {0}: until then it can still be used.": {
+    ms: "Ini diselesaikan mulai hari selepas tarikh penutupan, {0}: sehingga itu ia masih boleh digunakan.",
+    zh: "此项须在停业日期（{0}）的次日起处理：在此之前仍可使用。",
+  },
+  "This venue does not owe its customers' credit: it can still be spent elsewhere.": {
+    ms: "Pusat ini tidak berhutang kredit pelanggannya: ia masih boleh dibelanjakan di tempat lain.",
+    zh: "该场馆不欠顾客储值：储值仍可在其他地方使用。",
+  },
+  "Say how it was refunded, so it can be found again.": { ms: "Nyatakan bagaimana ia dibayar balik, supaya ia boleh dikesan semula.", zh: "请说明退款方式，以便日后查找。" },
+  "That customer holds no credit here.": { ms: "Pelanggan itu tiada kredit di sini.", zh: "该顾客在此没有储值。" },
+  "Say why this is settled.": { ms: "Nyatakan sebab ini sudah diselesaikan.", zh: "请说明此项已处理的原因。" },
+  "Still to settle: {0}. Settle each, or mark it settled with a reason.": {
+    ms: "Masih perlu diselesaikan: {0}. Selesaikan setiap satu, atau tandakan sebagai selesai dengan sebab.",
+    zh: "尚待处理：{0}。请逐项处理，或注明原因标记为已处理。",
+  },
   "That venue is not taking bookings at the moment.": { ms: "Pusat itu tidak menerima tempahan buat masa ini.", zh: "该场馆目前不接受预订。" },
   "That venue is not taking entries at the moment.": { ms: "Pusat itu tidak menerima penyertaan buat masa ini.", zh: "该场馆目前不接受报名。" },
   "That venue is not taking payment online at the moment.": { ms: "Pusat itu tidak menerima bayaran dalam talian buat masa ini.", zh: "该场馆目前不接受网上付款。" },

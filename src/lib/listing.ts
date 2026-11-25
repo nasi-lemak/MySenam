@@ -19,15 +19,19 @@ import { eligible } from "./access";
  * read, `mayShowVenue` for a page or route that a venue's staff may preview.
  */
 
-/** In SQL, for a venue aliased `v`: live — customers (those it is for) may book it. */
-export const OPEN_TO_CUSTOMERS = "v.published_at IS NOT NULL AND v.suspended_at IS NULL";
+/**
+ * In SQL, for a venue aliased `v`: live — customers (those it is for) may book it. A venue marked closed for good is not
+ * (lib/venue-closedown.ts, ADR 0093); one still closing is, for what was booked up to its closing date, and sells nothing new
+ * (lib/venue-closing.ts).
+ */
+export const OPEN_TO_CUSTOMERS = "v.published_at IS NOT NULL AND v.suspended_at IS NULL AND v.closed_marked_at IS NULL";
 
 /**
  * In SQL: live, and in public lists — search, the map, the classes, games,
  * tournaments and leagues pages. A private venue never is; a members-only one
  * is unless it asked not to be (lib/access.ts).
  */
-export const LISTED_PUBLICLY = `${OPEN_TO_CUSTOMERS} AND (v.access = 'public' OR (v.access = 'members' AND v.access_listed = 1))`;
+export const LISTED_PUBLICLY = `${OPEN_TO_CUSTOMERS} AND v.closed_at IS NULL AND (v.access = 'public' OR (v.access = 'members' AND v.access_listed = 1))`;
 
 /**
  * The rule for a list: the public one, or — on a storefront, which names its
@@ -35,16 +39,19 @@ export const LISTED_PUBLICLY = `${OPEN_TO_CUSTOMERS} AND (v.access = 'public' OR
  * from its residents' account pages and its own link, never from a list.
  */
 export function listRule(venueIds?: number[]): string {
-  return venueIds ? `${OPEN_TO_CUSTOMERS} AND v.access <> 'private'` : LISTED_PUBLICLY;
+  // A venue closing for good is in no list: it sells nothing new (ADR 0093).
+  return venueIds ? `${OPEN_TO_CUSTOMERS} AND v.closed_at IS NULL AND v.access <> 'private'` : LISTED_PUBLICLY;
 }
 
 export interface Listing {
   publishedAt: string | null;
   suspendedAt: string | null;
+  /** Marked closed for good (ADR 0093); absent where the reader did not ask, which is read as not closed. */
+  closedMarkedAt?: string | null;
 }
 
 export function isOpen(v: Listing): boolean {
-  return v.publishedAt !== null && v.suspendedAt === null;
+  return v.publishedAt !== null && v.suspendedAt === null && !v.closedMarkedAt;
 }
 
 /** Has it ever been live — so its customers may be messaged about bookings they made. */
@@ -60,9 +67,9 @@ export function listingState(v: Listing): ListingState {
 
 export async function venueListing(venueId: number): Promise<Listing | null> {
   const row = (await getDb()
-    .prepare("SELECT published_at, suspended_at FROM venues WHERE id = ?")
-    .get(venueId)) as { published_at: string | null; suspended_at: string | null } | undefined;
-  return row ? { publishedAt: row.published_at, suspendedAt: row.suspended_at } : null;
+    .prepare("SELECT published_at, suspended_at, closed_marked_at FROM venues WHERE id = ?")
+    .get(venueId)) as { published_at: string | null; suspended_at: string | null; closed_marked_at: string | null } | undefined;
+  return row ? { publishedAt: row.published_at, suspendedAt: row.suspended_at, closedMarkedAt: row.closed_marked_at } : null;
 }
 
 /** Customers may find and book this venue. */
@@ -114,10 +121,10 @@ export async function mayShowVenue(
   who: Admin | null | NextRequest | Viewer
 ): Promise<{ show: boolean; preview: boolean; signIn: boolean }> {
   const row = (await getDb()
-    .prepare("SELECT published_at, suspended_at, access FROM venues WHERE id = ?")
-    .get(venueId)) as { published_at: string | null; suspended_at: string | null; access: string } | undefined;
+    .prepare("SELECT published_at, suspended_at, closed_marked_at, access FROM venues WHERE id = ?")
+    .get(venueId)) as { published_at: string | null; suspended_at: string | null; closed_marked_at: string | null; access: string } | undefined;
   if (!row) return { show: false, preview: false, signIn: false };
-  const listing = { publishedAt: row.published_at, suspendedAt: row.suspended_at };
+  const listing = { publishedAt: row.published_at, suspendedAt: row.suspended_at, closedMarkedAt: row.closed_marked_at };
   if (isOpen(listing) && row.access !== "private") return { show: true, preview: false, signIn: false };
   const viewer = await viewerOf(who);
   const staff = viewer.admin !== null && canAccessVenue(viewer.admin, venueId);

@@ -49,6 +49,7 @@ down](#when-a-provider-is-down-and-what-keeps-a-message-from-being-lost)).
 | The customer cancels | Cancelled | email; WhatsApp on *everything* |
 | Money paid online for a booking comes back, cannot be sent back, is later than the venue said, or is the venue's to send by a date | **Refund** notice (kind `refund_notice`): made (amount, date), problem, late, or owed by a date; once per change, in the language the booking was made in ([refund notices](#refund-notices)) | email only; urgent (not held to the daily limit) |
 | A venue they hold a booking, pass, membership or credit at is suspended or held for an invoice | **Venue suspension** notice (kind `venue_suspension_notice`): what stands, what waits, whom to ask; once per suspension ([a venue taken off the marketplace](#a-venue-taken-off-the-marketplace)) | email only; urgent (not held to the daily limit) |
+| A venue they hold a booking, pass, membership or credit at starts closing for good | **Venue closing** notice (kind `venue_closing_notice`): the closing date and what happens to each thing they hold there; once per close-down ([a venue closing for good](#a-venue-closing-for-good)) | email only; urgent (not held to the daily limit) |
 | A host marks a player who did not come to an open game; the mark is taken back, let stand or made to count at every venue | **No-show mark** notice (kind `no_show_notice`): who, the game, the reason, where it counts, how to answer; once per change ([no-show marks](#no-show-marks-and-what-ends-soon)) | email only; not held to the daily limit |
 | A customer's weekly booking has its last week within 7 days | **Your weekly booking ends** (kind `customer_notice`), with a link that opens it on My Booking to renew; once per series ([renewing a weekly booking](../features/booking.md#renewing-a-weekly-booking)) | email only |
 | The front desk renews a weekly series a customer account booked | **Your weekly booking has been renewed** (kind `customer_notice`): the weeks booked and any skipped, with the link to the first; once per renewal | email only |
@@ -304,6 +305,22 @@ and the scheduler's holds check tells any suspension a stop left untold. An acco
 is under 18 is not written to; a pass or membership sold at the counter to nobody with an
 account has no address, and its venue tells them. Suspensions already in force when migration
 0311 ran were not told. Passes and memberships are not extended for the time off.
+
+#### A venue closing for good
+
+When the platform owner starts a venue's close-down ([closing a venue for good](../product/marketplace.md#closing-a-venue-for-good),
+[ADR 0093](../architecture/decisions/0093-a-venues-close-down.md)), each customer with something at it is emailed once
+(`venue_closing_notice`, `src/lib/venue-closedown.ts` `tellClosingCustomers`), keyed by venue, closing date and address: a
+confirmed booking, class or lesson from today on, an active pass with entries left or a membership running past the date, or
+stored credit there. It is a service message about what they hold, never marketing, and says so. It gives the closing date and,
+for each thing they hold, what happens: bookings up to the date stand; bookings after it will be cancelled by the venue and
+refunded in full the way they were paid (each is then told as any venue cancellation is); unused pass entries are refunded at
+the price paid for each; a membership stops on the date with its unused whole months refunded; stored credit is refunded in money,
+or stays valid at the business's other branches where it is valid there today. Then the venue's telephone number and a link to
+their account, or *My booking* for a guest. In the account's language (English, Malay, Chinese, Tamil), or the language a guest
+booked in; urgent news, not held to the day's limit. An account that said it is under 18 is not written to. Sent when the
+close-down starts; a stop between starting and sending is not swept again
+([known limitations](../roadmap/known-limitations.md#closing-a-venue-for-good)).
 
 #### No-show marks and what ends soon
 

@@ -1274,8 +1274,12 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     | undefined;
   if (!account) return { ok: false, error: "Account not found." };
 
+  // Credit at a venue closed for good, whose every branch sharing it is closed too, can no longer be spent anywhere: what the
+  // close-down settled is in its own record (lib/venue-closedown.ts, ADR 0093), and it no longer keeps the account from going.
+  const { CLOSED_VENUES, CREDIT_RELEASED_VENUES } = await import("./venue-closing");
+  const heldCredit = `user_id = ? AND (venue_id IS NULL OR venue_id NOT IN (${CREDIT_RELEASED_VENUES}))`;
   const { balance } = await db
-    .prepare("SELECT COALESCE(SUM(amount), 0) AS balance FROM wallet_entries WHERE user_id = ?")
+    .prepare(`SELECT COALESCE(SUM(amount), 0) AS balance FROM wallet_entries WHERE ${heldCredit}`)
     .get(userId) as { balance: number };
   if (balance > 0)
     return {
@@ -1288,9 +1292,9 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     .prepare(
       `SELECT
          (SELECT COUNT(*) FROM passes
-           WHERE user_id = ? AND status = 'active' AND expires_on >= ?)
+           WHERE user_id = ? AND status = 'active' AND expires_on >= ? AND venue_id NOT IN (${CLOSED_VENUES}))
        + (SELECT COUNT(*) FROM memberships
-           WHERE user_id = ? AND status = 'active' AND expires_on >= ?)
+           WHERE user_id = ? AND status = 'active' AND expires_on >= ? AND venue_id NOT IN (${CLOSED_VENUES}))
        AS live`
     )
     .get(userId, today, userId, today) as { live: number };
@@ -1340,7 +1344,7 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     // nothing changed, as holding credit already is. (Entries go back to the pass that paid: one of the
     // account's own still running refuses the erasure above; any other stays with whoever holds it.)
     const { back } = (await db
-      .prepare("SELECT COALESCE(SUM(amount), 0)::float AS back FROM wallet_entries WHERE user_id = ?")
+      .prepare(`SELECT COALESCE(SUM(amount), 0)::float AS back FROM wallet_entries WHERE ${heldCredit}`)
       .get(userId)) as { back: number };
     if (Number(back) > 0) throw new ErasureGivesBack();
     // The payer on their payments, what was sent them and about them, and what a venue's own systems were told: while their

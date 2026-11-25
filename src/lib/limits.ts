@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { accessRefusal, accessSettings, numberAccessRefusal } from "./access";
 import { houseRuleRefusal } from "./house-rules";
 import { venueIsOpen } from "./listing";
+import { closingRefusal } from "./venue-closing";
 import { errorText, translator } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import type { Refusal } from "./types";
@@ -223,6 +224,9 @@ export async function policyCheck(path: BookingPath, input: PolicyInput): Promis
   const userId = path === "customer" ? (input.userId ?? null) : null;
   const signedIn = path === "customer" && (input.signedIn ?? userId !== null);
   if (!input.preview && !(await venueIsOpen(input.venueId))) return done(venueNotOpen());
+  // Closing for good: nothing new is booked, online, at the counter or through its API, whatever the date (ADR 0093).
+  const closing = await closingRefusal(input.venueId);
+  if (closing) return done(closing);
   if (!input.preview) {
     if (path === "customer") {
       const notHere = await accessRefusal(input.venueId, userId);

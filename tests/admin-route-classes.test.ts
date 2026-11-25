@@ -350,6 +350,10 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/support": "owner",
   "POST /api/admin/support/contact": "desk",
   "POST /api/admin/suspensions": "owner",
+  // A venue's close-down (ADR 0093): its managers read it and ask for one; the platform owner starts, settles and closes it.
+  "GET /api/admin/close-down": "manager",
+  "POST /api/admin/close-down": "owner",
+  "POST /api/admin/close-down/request": "manager",
   "GET /api/admin/system": "owner",
   "POST /api/admin/system": "owner",
   "GET /api/admin/team-leagues": "desk",

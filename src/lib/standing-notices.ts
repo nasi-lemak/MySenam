@@ -233,7 +233,7 @@ export async function tellExpiring(now = new Date(), force = false): Promise<num
          FROM passes p JOIN venues v ON v.id = p.venue_id
         WHERE p.status = 'active' AND p.user_id IS NOT NULL AND p.expires_on BETWEEN ? AND ? AND p.created_at <= ${old}
           AND p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0) > 0
-          AND v.suspended_at IS NULL
+          AND v.suspended_at IS NULL AND v.closed_at IS NULL
         ORDER BY p.id LIMIT 500`
     )
     .all(today, addDays(today, EXPIRY_DAYS))) as { id: number; venue_id: number; venue: string; name: string; user_id: number; expires_on: string; left: number | string }[];
@@ -247,7 +247,7 @@ export async function tellExpiring(now = new Date(), force = false): Promise<num
     .prepare(
       `SELECT m.id, m.venue_id, v.name AS venue, m.user_id, m.expires_on
          FROM memberships m JOIN venues v ON v.id = m.venue_id
-        WHERE m.status = 'active' AND m.user_id IS NOT NULL AND m.expires_on BETWEEN ? AND ? AND m.created_at <= ${old} AND v.suspended_at IS NULL
+        WHERE m.status = 'active' AND m.user_id IS NOT NULL AND m.expires_on BETWEEN ? AND ? AND m.created_at <= ${old} AND v.suspended_at IS NULL AND v.closed_at IS NULL
           AND NOT ${suspendedOn("m")}
           AND NOT EXISTS (SELECT 1 FROM membership_subscriptions s WHERE s.membership_id = m.id AND s.status = 'active')
           AND NOT EXISTS (SELECT 1 FROM memberships n WHERE n.venue_id = m.venue_id AND n.id <> m.id AND n.status = 'active' AND n.holder_phone = m.holder_phone AND n.expires_on > m.expires_on)

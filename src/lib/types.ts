@@ -61,6 +61,12 @@ export interface Venue {
   suspendedBy: "payment" | "owner" | null;
   /** The platform owner's reason, shown to the venue's staff. */
   suspendedReason: string | null;
+  /** Closing for good on this date (the venue's last day open; ADR 0093): it sells nothing new. Null or absent: not closing. */
+  closedAt?: string | null;
+  /** Marked closed for good by the platform owner after that date: customers see a plain "this venue has closed" page. */
+  closedMarkedAt?: string | null;
+  /** A manager asked the platform owner to close it (shown to the owner). */
+  closeRequestedAt?: string | null;
   /** Where it is on the map; null for venues never pinned. */
   lat: number | null;
   lng: number | null;

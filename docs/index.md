@@ -163,7 +163,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0090 A venue's own door asks MySenam who may enter, by the rules the customer already meets](architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md)
 
 [0091 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md) ·
-[0092 One login for somebody who works at several branches of one business, with a role at each](architecture/decisions/0092-one-login-for-several-branches.md)
+[0092 One login for somebody who works at several branches of one business, with a role at each](architecture/decisions/0092-one-login-for-several-branches.md) ·
+[0093 A venue closes for good through an owner-run close-down that settles what customers hold with the existing paths](architecture/decisions/0093-a-venues-close-down.md)
 
 ## Integrations
 

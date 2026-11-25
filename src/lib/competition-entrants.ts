@@ -4,6 +4,7 @@ import { longEnough } from "./phone";
 import { guardianshipOf, linkedParticipantOf, participantEvent } from "./participants";
 import { selectionAtVenue } from "./participant-bookings";
 import { categoryRefusal, categoryRefusalFor, isPartnerGender, type Category, type Who } from "./who";
+import { closingRefusal } from "./venue-closing";
 
 /**
  * Who enters a tournament or joins a box league, and on whose word
@@ -147,6 +148,9 @@ export async function membersOnlyEntrantRefusal(venueId: number, e: Entrant, dat
  *   participant at a members-only venue, who needs their own membership.
  */
 export async function entrantVenueRefusal(venueId: number, e: Entrant, date: string): Promise<EntrantRefusal | null> {
+  // Closing for good: no new entry or place, whoever enters (ADR 0093).
+  const closing = await closingRefusal(venueId);
+  if (closing) return closing;
   if (e.kind === "self") return accessRefusal(venueId, e.userId);
   const { access } = await accessSettings(venueId);
   if (e.kind === "participant" && access === "private") {

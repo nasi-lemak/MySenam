@@ -150,3 +150,37 @@ describe("a subscription at a suspended venue", () => {
     expect(sent.filter((s) => s.url.endsWith("/sub_pause_c"))).toHaveLength(0);
   });
 });
+
+describe("a subscription at a venue closing for good (ADR 0093)", () => {
+  it("is stopped at the gateway when the close-down starts; the membership in force runs on, to be settled at the closing date", async () => {
+    const { startCloseDown } = await import("../src/lib/venue-closedown");
+    const { ensureBootstrapAdmin, listAdmins } = await import("../src/lib/admin-auth");
+    const { todayISO, addDays } = await import("../src/lib/time");
+    // A venue of its own, so the suspension tests above keep theirs.
+    const made = await createVenue({ name: "Closing Club", area: "Bugis", address: "y", phone: "61234222" });
+    if (!made.ok) throw new Error("venue");
+    const saved = await savePaymentSettings(made.venue.id, { credentials: { secretKey: KEY, webhookSecret: SECRET }, sandbox: true, enabled: true });
+    if (!saved.ok) throw new Error(saved.error);
+    const plan = await createPlan(made.venue.id, { name: "Quarterly", months: 3, price: 120 });
+    if (!plan.ok) throw new Error("plan");
+    const before = planId;
+    planId = plan.plan.id;
+    try {
+      await subscribe("Wei", "wei-close@example.sg", "sub_close_a");
+    } finally {
+      planId = before;
+    }
+    await ensureBootstrapAdmin();
+    const owner = (await listAdmins()).find((a) => a.venueId === null && a.businessId === null)!;
+    fakeStripe();
+    const started = await startCloseDown(made.venue.id, { closedAt: addDays(todayISO(), 7), reason: "The lease ends" }, owner);
+    expect(started).toMatchObject({ ok: true, renewalsStopped: 1, renewalWarnings: [] });
+    const stop = sent.filter((s) => s.url.endsWith("/subscriptions/sub_close_a"));
+    expect(stop).toHaveLength(1);
+    expect(stop[0].method).toBe("DELETE");
+    const row = (await getDb()
+      .prepare("SELECT s.status, m.status AS membership FROM membership_subscriptions s JOIN memberships m ON m.id = s.membership_id WHERE s.subscription_id = 'sub_close_a'")
+      .get()) as { status: string; membership: string };
+    expect(row).toEqual({ status: "stopped", membership: "active" });
+  });
+});

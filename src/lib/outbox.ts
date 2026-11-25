@@ -140,6 +140,12 @@ export type MessageKind =
    */
   | "venue_suspension_notice"
   /**
+   * By email only, once per close-down, to a customer with something at a venue closing for good: the closing date and what happens to
+   * their bookings, pass, membership and credit there (lib/venue-closedown.ts, ADR 0093). A service message, never marketing. Urgent news:
+   * not held to the daily limit.
+   */
+  | "venue_closing_notice"
+  /**
    * By email only, to a player: a host's mark that they did not come to an open game was made, taken back or decided (lib/no-show-marks.ts,
    * ADR 0072). The venue's decision about a person, so not held to the day's limit per recipient.
    */
@@ -184,7 +190,7 @@ const UNCAPPED_KINDS: MessageKind[] = ["venue_new_booking", "venue_booking_chang
  * because a busy day (reminders, campaigns from several venues, class changes) is exactly when a cancellation matters most.
  * They are held to a much higher ceiling of their own instead (`urgentPerRecipientPerDay`).
  */
-export const URGENT_NEWS_KINDS: readonly string[] = [...URGENT_KINDS, "refund_notice", "venue_suspension_notice", "payment_not_applied"];
+export const URGENT_NEWS_KINDS: readonly string[] = [...URGENT_KINDS, "refund_notice", "venue_suspension_notice", "venue_closing_notice", "payment_not_applied"];
 
 /** The most urgent notices one address or number is sent in a day (MYSENAM_URGENT_PER_RECIPIENT_PER_DAY, default 30). */
 export function urgentPerRecipientPerDay(): number {

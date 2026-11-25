@@ -255,7 +255,7 @@ async function endingSeries(venueIds: number[] | null, toDays: number, now: Date
         WHERE b.series_code IN (
                 SELECT s.series_code FROM bookings s
                  WHERE s.date BETWEEN ? AND ? AND s.series_code IS NOT NULL AND s.status = 'confirmed' AND s.class_id IS NULL AND s.demo = 0 AND NOT s.test)
-          AND v.suspended_at IS NULL${scope}
+          AND v.suspended_at IS NULL AND v.closed_at IS NULL${scope}
           AND NOT EXISTS (SELECT 1 FROM bookings r WHERE UPPER(r.renews_series) = UPPER(b.series_code) AND r.status = 'confirmed')
         ORDER BY b.series_code, b.date
         LIMIT 5000`

@@ -71,6 +71,7 @@ risk; everything else stays off. A sandbox result does not prove all production 
 3. **Two-factor** enrolled for the owner, each venue owner and manager before use.
 4. **Stored-value exposure** (credit, passes, memberships, vouchers) kept small until the
    exit workflow exists ([hardening record](../audits/hardening-2026-11-07.md#5-restricted-pilot-operating-policy-for-a-venue-that-cannot-yet-leave-a5--h8)).
+   It now exists: [closing a venue for good](../product/marketplace.md#closing-a-venue-for-good) (ADR 0093).
 5. **Disabled**: youth messaging, unstaffed access, Stripe auto-renewal, e-invoicing,
    WhatsApp, Xero, voucher expiry and desk redemption changes.
 6. **Backups**: the first restore drill passes on an isolated machine before real data.

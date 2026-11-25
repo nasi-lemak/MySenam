@@ -305,20 +305,22 @@ technical contact if the integrity check reports anything.
 
 The pilot's closure policy is [the hardening record, section 5](../audits/hardening-2026-11-07.md#5-restricted-pilot-operating-policy-for-a-venue-that-cannot-yet-leave-a5--h8):
 no venue is removed or closed by an automatic or unmonitored path; **suspension is the owner's act and does not settle any
-liability**; closing a venue is done **by hand**: stop selling, refund or honour what is held, export, then suspend; and
-**a suspension is never described to a customer as having settled what they are owed.**
+liability**; and **a suspension is never described to a customer as having settled what they are owed.** A venue closing for
+good now goes through its [close-down](../product/marketplace.md#closing-a-venue-for-good) (step 4).
 1. Write down the time. Ring the venue manager and learn: closed today only, for some days, or for good?
 2. **Today only or some days:** a manager closes the affected days (*Venues → Closures*, [closed days](../features/booking.md#operating-hours-and-closed-days)):
    it asks for a yes with the counts, writes the closure first, then cancels each booking, refunds what was paid and tells each
    customer; counter payments become **Owed back at the counter** and online payments **Refunds owed**. What was already played is left alone.
 3. Clear the follow-up lists the same day: **Needs attention** (who has not seen it), **Owed back at the counter**,
    **Refunds owed**, any booking with kit still out.
-4. **For good, or unreachable:** *Reports → Held for customers, in ringgit* for that venue: what is held (credit, vouchers,
-   deposits, refunds owed), and the *Credit & passes* lists of passes and memberships. The owner decides in this order:
-   stop selling, refund or honour what is held, export the venue's data, then **suspend** the venue under *Venues & staff*
-   with a reason. A suspension emails each customer with something there once, hides the venue, stops new sales of passes,
+4. **For good:** the owner starts its close-down under *Venues & staff → Close-down* with the closing date and a reason
+   ([closing a venue for good](../product/marketplace.md#closing-a-venue-for-good)): new sales stop at once, its customers are
+   emailed once, and the screen lists what it owes by type. Settle each line from it after the date (bookings after the date can
+   be cancelled and refunded at once), refund credit in money and record each, then mark it closed. Export the venue's data
+   before marking it closed. **Unreachable, not yet known to be for good:** **suspend** the venue under *Venues & staff* with a
+   reason. A suspension emails each customer with something there once, hides the venue, stops new sales of passes,
    memberships, credit and vouchers, and leaves bookings standing; it does not pause pass or membership validity.
-5. Ring anyone the emails cannot reach. Do not say anywhere that the suspension settles what customers are owed.
+5. Ring anyone the emails cannot reach. Do not say anywhere that a suspension settles what customers are owed.
 *Evidence:* the closure record, **Staff activity**, the liabilities figure, the export. *Escalate:* the owner (suspension),
 the lawyer if customers' stored value is stranded ([legal packet](legal-review-packet-2026-11-08.md), item L6).
 

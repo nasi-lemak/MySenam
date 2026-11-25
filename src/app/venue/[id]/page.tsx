@@ -24,6 +24,7 @@ import PinMap from "@/components/PinMap";
 import { VenueFacilities } from "@/components/VenueFacilities";
 import { VenueGallery } from "@/components/VenueGallery";
 import { NoticeBar } from "@/components/NoticeBar";
+import { VenueClosedPage, VenueClosingNotice } from "@/components/VenueClosing";
 import { showingFor } from "@/lib/notices";
 import { venuePhotos } from "@/lib/photos";
 import { joinTerms, listPlans, planById } from "@/lib/membership-plans";
@@ -102,6 +103,8 @@ export default async function VenuePage({
   // A private venue: only its staff and the people on its list. Somebody not
   // signed in is asked to, without being told whose venue it is, and comes
   // back to the day and time they were sent (lib/booking-address.ts).
+  // Closed for good (ADR 0093): a plain page saying so, to anybody, and nothing to book.
+  if (venue.closedMarkedAt) return <VenueClosedPage venue={venue.name} />;
   const viewer = await pageViewer();
   const { show, preview, signIn } = await mayShowVenue(venue.id, viewer);
   if (signIn)
@@ -261,6 +264,8 @@ export default async function VenuePage({
             : "Customers cannot see this page while your venue is off the marketplace for an unpaid invoice."}
         </div>
       )}
+      {/* Closing for good (ADR 0093): said before anything is offered; nothing new is sold (lib/venue-closing.ts). */}
+      {venue.closedAt && <VenueClosingNotice venue={venue.name} date={venue.closedAt} />}
       <div>
         <h1 className="text-2xl font-bold">{venue.name}</h1>
         <p className="mt-1 text-sm text-slate-600">

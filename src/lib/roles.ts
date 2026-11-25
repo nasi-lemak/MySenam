@@ -23,6 +23,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // Which coach account reviews, and staff-supervised attendance past a safety rule, are a manager's (ADR 0020).
   { path: /^\/api\/admin\/approvals\/(reviewers|supervised)$/, methods: ["POST"] },
   { path: /^\/api\/admin\/billing$/, methods: ["POST"] },
+  // A venue's close-down (ADR 0093): its managers read it and may ask for one; acting on it is the platform owner's (in the route).
+  { path: /^\/api\/admin\/close-down(\/request)?$/, methods: "all" },
   { path: /^\/api\/admin\/courts(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
   { path: /^\/api\/admin\/classes(\/\d+)?$/, methods: ["POST", "DELETE"] },
   // Moving a class (POST /api/admin/classes/:id/move) is not listed: front desk may move a class at its own venue unless a manager turns that off for the
@@ -224,6 +226,7 @@ export const STAFF_ACTIONS = {
   reviews: "POST /api/admin/reviews",
   dataRequest: "GET /api/admin/data-request",
   billing: "POST /api/admin/billing",
+  closeDown: "POST /api/admin/close-down/request",
   staff: "GET /api/admin/admins",
   // Courts & rates
   courts: "POST /api/admin/courts",
