@@ -85,8 +85,9 @@ describe.skipIf(!marketplace)("a venue's set-up, from sign-up to its first booki
       await checklist.getByText("2 steps to go").waitFor();
     });
 
-    await s.step(operator, "checks the opening hours under Venue details and closes an hour earlier", async () => {
-      await checklist.getByRole("button", { name: "Venue details" }).first().click();
+    await s.step(operator, "checks the opening hours under Branches & staff, as the checklist names the tab, and closes an hour earlier", async () => {
+      // A signed-up venue's operator manages its business, whose tab bar calls the tab Branches & staff; the checklist names it so (B92).
+      await checklist.getByRole("button", { name: "Branches & staff" }).first().click();
       const opens = page.getByLabel("Opens", { exact: true });
       const closes = page.getByLabel("Closes", { exact: true });
       // New venues open 8 am to 11 pm, as the checklist says.

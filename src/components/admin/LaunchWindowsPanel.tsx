@@ -711,12 +711,12 @@ function TideTable({
               <option value="utc">{t("wtrs.tt.timesUtc")}</option>
             </select>
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="min-w-0 max-w-full text-xs text-slate-500">
             {t("wtrs.tt.file")}
             <input
               type="file"
               accept=".csv,text/csv,text/plain"
-              className={`block ${input}`}
+              className={`block max-w-full ${input}`}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) setCsv(await file.text());

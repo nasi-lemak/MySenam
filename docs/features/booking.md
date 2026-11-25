@@ -523,7 +523,8 @@ A weekday can keep the usual hours, have its own, or be closed every week
 `venues.week_hours`, migration 0070, `src/lib/week-hours.ts`). A weekday
 closed every week is a closure like any other: nothing can be booked, it is
 out of search, weekly bookings skip it, and the report counts it as a closed
-day. The venue page lists the week (Mon–Thu 4:00 PM – 12:00 AM, Fri 4:00 PM
+day. A venue open from midnight to midnight is *Open 24 hours, every day* on its
+page (a weekday line *24 hours*). The venue page lists the week (Mon–Thu 4:00 PM – 12:00 AM, Fri 4:00 PM
 – 2:00 AM, Sun closed) when the days differ, and search engines get one
 opening-hours entry per run of days.
 

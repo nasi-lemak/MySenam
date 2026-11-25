@@ -91,11 +91,20 @@ export const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 /** How often an open day list or schedule reads itself again (audit R8 X2-14). */
 export const REFRESH_MS = 60_000;
 
+/** What a panel outside the day list fires when it changed bookings the list shows (clearing or keeping test bookings, B90). */
+export const BOOKINGS_CHANGED = "bookings:changed";
+
+/** Tells the open day list or schedule that bookings changed elsewhere on the dashboard, so they read themselves again at once. */
+export function bookingsChanged(): void {
+  window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+}
+
 /**
  * A screen that keeps itself up to date while it is in front of somebody
  * (audit R8 X2-14): `load` again every minute while the page is visible, at
  * once when it becomes visible again after a while hidden, and not at all
- * while it is hidden. Only the screen's data is read again; anything being
+ * while it is hidden. It also reads itself again at once when another panel of the dashboard
+ * changes bookings (`bookingsChanged`), so nothing needs a reload to show (B90). Only the screen's data is read again; anything being
  * typed is the screen's own state and stays. The screens' loads already
  * throw a late answer for an earlier day or venue away (B19), so a refresh
  * racing a change of day cannot show the wrong one.
@@ -130,9 +139,12 @@ export function useAutoRefresh(load: () => unknown, ms: number = REFRESH_MS): { 
       if (visible() && Date.now() - last.current >= Math.min(ms, 15_000)) void run();
     };
     document.addEventListener("visibilitychange", shown);
+    const changed = () => void run();
+    window.addEventListener(BOOKINGS_CHANGED, changed);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", shown);
+      window.removeEventListener(BOOKINGS_CHANGED, changed);
     };
   }, [ms]);
   return { updatedAt, loaded };

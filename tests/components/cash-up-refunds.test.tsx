@@ -89,4 +89,14 @@ describe("the cash-up sheet's refunds", () => {
     render(<CashUpSheet data={sheet({ refunds: { handed: [], handedByMethod: [], owed: [], owedByMethod: [], owedTotal: 0 } })} t={staffTranslator("en")} time={(at) => at} />);
     expect(screen.queryByTestId("cash-up-refunds")).toBeNull();
   });
+
+  it("B94: on a phone each of its lists scrolls inside the screen, never widening the page", () => {
+    render(<CashUpSheet data={sheet({})} t={staffTranslator("en")} time={(at) => at.slice(11, 16)} />);
+    // The day's receipts and the refunds still owed: each table in a box of its own that scrolls sideways.
+    for (const cell of [screen.getByText("CN-000001", { selector: "td" }), screen.getByText("MS-AAAAAA")]) {
+      const table = cell.closest("table")!;
+      expect(table.parentElement!.className).toContain("overflow-x-auto");
+    }
+  });
 });
+

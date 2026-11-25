@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useStaffT } from "./StaffLanguage";
 import { setPlaceParams } from "./place";
 import { revealWhenReady } from "./reveal";
+import { useTabName } from "./TabNames";
 
 interface VenueSetup {
   venueId: number;
@@ -45,6 +46,9 @@ export function SetupChecklist({
   onGo: (tab: Tab) => void;
 }) {
   const t = useStaffT();
+  // The venue's tab by the name this account's tab bar gives it: Branches & staff to a business's manager (B92).
+  const tabName = useTabName();
+  const place = tabName("venues");
   const [setup, setSetup] = useState<VenueSetup | null>(null);
   const [open, setOpen] = useState(startOpen);
   // Bumped when something is saved under Venue details ("setup:refresh"), which changes no tab or court count.
@@ -86,15 +90,15 @@ export function SetupChecklist({
       done: setup.courts > 0,
       title: t("set.courts.title"),
       body: t("set.courts.body"),
-      actions: <Go onClick={() => go("courts", "add-courts")}>{t("sh.tab.courts")}</Go>,
+      actions: <Go onClick={() => go("courts", "add-courts")}>{tabName("courts")}</Go>,
     },
     {
       done: setup.detailsChecked,
       title: t("set.hours.title"),
-      body: t("set.hours.body"),
+      body: t("set.hours.body", { place }),
       actions: (
         <>
-          <Go onClick={() => go("venues", `venue-hours-${venueId}`)}>{t("sh.tab.venueDetails")}</Go>
+          <Go onClick={() => go("venues", `venue-hours-${venueId}`)}>{place}</Go>
           <button onClick={() => act("detailsChecked")} className="text-sm text-slate-500 underline hover:text-brand-700">
             {t("set.hoursRight")}
           </button>
@@ -120,15 +124,15 @@ export function SetupChecklist({
       done: setup.onlinePayment,
       optional: true,
       title: t("set.pay.title"),
-      body: t("set.pay.body"),
-      actions: <Go onClick={() => go("venues", "online-payments")}>{t("sh.tab.venueDetails")}</Go>,
+      body: t("set.pay.body", { place }),
+      actions: <Go onClick={() => go("venues", "online-payments")}>{place}</Go>,
     },
     {
       done: setup.photos && setup.facilities,
       optional: true,
       title: t("set.photos.title"),
-      body: t("set.photos.body"),
-      actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{t("sh.tab.venueDetails")}</Go>,
+      body: t("set.photos.body", { place, courts: tabName("courts") }),
+      actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{place}</Go>,
     },
   ];
   const left = steps.filter((s) => !s.done && !s.optional).length;

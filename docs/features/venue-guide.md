@@ -400,6 +400,13 @@ the hours step on the venue's opening hours, online payments on that panel, and
 photos on the venue's photos. While a venue has no courts, its Courts tab shows
 only the form to add them; rates, booking rules, doors, outages and the rest
 appear with the first court (`tests/components/setup-checklist-forms.test.tsx`).
+The checklist and the journey name a tab as the signed-in account's own tab bar
+does (`TabNamesProvider`, `src/components/admin/TabNames.tsx`): the venue's tab
+is *Branches & staff* to a business's manager, every venue signed up on the
+marketplace among them, *Venue details* to a branch's staff and *Venues & staff*
+to the platform owner, so a step never sends anybody to a tab they do not have.
+The playbook's printed text still calls it *Venue details* whoever reads it
+([known limitations](../roadmap/known-limitations.md#the-venue-guide)).
 
 ### Language and accessibility
 

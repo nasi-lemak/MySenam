@@ -3,7 +3,7 @@ import { isKnownActivity } from "@/lib/activity-registry";
 import { notFound } from "next/navigation";
 import { loyaltyEvery } from "@/lib/loyalty";
 import { sportRules } from "@/lib/sport-rules";
-import { variesByDay, weekLines } from "@/lib/week-hours";
+import { allDay, variesByDay, weekLines } from "@/lib/week-hours";
 import { activeMembership, getVenue, listClasses, listMembershipsFor, listVenueClosures, readNear } from "@/lib/store";
 import { ClassFacts } from "@/components/ClassFacts";
 import { formatMinute, isMinute, parseClock } from "@/lib/interval";
@@ -74,7 +74,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const cover = (await venuePhotos(venue.id))[0];
   const image = cover ? new URL(photoAt(cover, 1200), origin).toString() : null;
   const title = `${venue.name} — ${sports} in ${venue.area}`;
-  const description = `Book ${sports.toLowerCase()} at ${venue.name}, ${venue.address}. Open ${formatMinute(venue.openMin)} to ${formatMinute(venue.closeMin)}; see what is free and book online.`;
+  const description = `Book ${sports.toLowerCase()} at ${venue.name}, ${venue.address}. ${allDay(venue.openMin, venue.closeMin) ? "Open 24 hours" : `Open ${formatMinute(venue.openMin)} to ${formatMinute(venue.closeMin)}`}; see what is free and book online.`;
   return {
     title: `${title} | ${siteName()}`,
     description,
@@ -303,7 +303,11 @@ export default async function VenuePage({
                   {dayName(l.from)}
                   {l.to !== l.from && `–${dayName(l.to)}`}
                 </span>{" "}
-                {l.hours === "closed" ? t("venue.closedDay") : `${formatMinute(l.hours.open, t.locale)} – ${formatMinute(l.hours.close, t.locale)}`}
+                {l.hours === "closed"
+                  ? t("venue.closedDay")
+                  : allDay(l.hours.open, l.hours.close)
+                    ? t("venue.allDay")
+                    : `${formatMinute(l.hours.open, t.locale)} – ${formatMinute(l.hours.close, t.locale)}`}
               </li>
             ))}
           </ul>
@@ -311,10 +315,12 @@ export default async function VenuePage({
         <p className={`mt-1 text-sm text-slate-500 ${variesByDay(venue.weekHours) ? "first-letter:uppercase" : ""}`}>
           {!variesByDay(venue.weekHours) && (
             <>
-              {t("venue.openDaily", {
-                from: formatMinute(venue.openMin, t.locale),
-                to: formatMinute(venue.closeMin, t.locale),
-              })}{" "}
+              {allDay(venue.openMin, venue.closeMin)
+                ? t("venue.openAllDay")
+                : t("venue.openDaily", {
+                    from: formatMinute(venue.openMin, t.locale),
+                    to: formatMinute(venue.closeMin, t.locale),
+                  })}{" "}
               ·{" "}
             </>
           )}

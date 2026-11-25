@@ -39,6 +39,7 @@ import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
 import { StaffMayProvider } from "@/components/admin/StaffMay";
+import { TabNamesProvider } from "@/components/admin/TabNames";
 import { BranchChooser, type HeldBranchChoice } from "@/components/admin/BranchChooser";
 import type { StaffActionName } from "@/lib/roles";
 
@@ -273,6 +274,8 @@ export default function AdminPage() {
   // Times on every screen below are read in the zone of the venue they belong to (useStaffClock).
   return (
     <StaffMayProvider may={may}>
+    {/* The checklist and the guide name a tab as this tab bar does (B92). */}
+    <TabNamesProvider names={Object.fromEntries(tabs)}>
     <StaffZones venues={venues}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -446,6 +449,7 @@ export default function AdminPage() {
       )}
     </div>
     </StaffZones>
+    </TabNamesProvider>
     </StaffMayProvider>
   );
 }

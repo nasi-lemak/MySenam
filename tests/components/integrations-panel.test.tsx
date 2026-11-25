@@ -76,6 +76,8 @@ describe("the integrations screen", () => {
     await act(async () => {});
     expect(screen.getByText(/Front turnstile/).parentElement!.textContent).toContain("for a door or turnstile");
     expect(screen.queryByText(/can only ask whether somebody may come in now/)).toBeNull();
+    // B94: its longest choice no longer makes the select, and so the page, wider than a phone.
+    expect(screen.getByLabelText("Key scope").className).toContain("max-w-full");
     fireEvent.change(screen.getByLabelText("Key scope"), { target: { value: "entry" } });
     expect(screen.getByText(/can only ask whether somebody may come in now/).textContent).toContain("stay shut or send people to the desk");
     fireEvent.change(screen.getByLabelText("Key name"), { target: { value: "Side gate" } });

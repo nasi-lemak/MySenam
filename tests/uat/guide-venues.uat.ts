@@ -193,7 +193,7 @@ describe("the venue guide for established venues, branches and roles", () => {
 
     const branchName = `Dewan Cawangan Guide ${stamp()}`;
     await s.step(operator, "adds a branch from Branches & staff, starting from the first venue's set-up (the safe copy): told what was copied", async () => {
-      await page.getByRole("button", { name: "Branches & staff", exact: true }).click();
+      await page.getByRole("navigation", { name: "Dashboard sections" }).getByRole("button", { name: "Branches & staff", exact: true }).click();
       await page.getByRole("heading", { name: "Add a branch" }).waitFor();
       const form = page.locator("form").filter({ has: page.getByLabel("Branch name") });
       await form.getByLabel("Branch name").fill(branchName);

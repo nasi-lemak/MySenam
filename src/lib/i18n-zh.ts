@@ -399,6 +399,8 @@ export const ZH: Record<Phrase, string> = {
   "home.step3Body": "您会立即收到预订码。到场时向前台出示即可。",
   "venue.openDaily": "每天营业 {from} – {to}",
   "venue.closedDay": "休息",
+  "venue.openAllDay": "每天 24 小时营业",
+  "venue.allDay": "24 小时",
   "venue.freeCancel_one": "最迟可在开场前 {n} 小时免费取消",
   "venue.freeCancel_other": "最迟可在开场前 {n} 小时免费取消",
   "venue.cancelAnyTime": "开场前随时可取消",

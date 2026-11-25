@@ -2,7 +2,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import type { SetupGroup } from "@/lib/guide/plan";
 import type { DashboardTab } from "@/lib/guide/shell";
 
-/** What a screen is called in the dashboard's own tab labels (the same words as the tab bar). */
+/** What a screen is called in the dashboard's tab phrases; the dashboard gives each account's own tab bar names (`useTabName`, ../../TabNames.tsx), and these are what is used where none are given. */
 export const TAB_PHRASES: Record<DashboardTab, StaffPhrase> = {
   bookings: "sh.tab.bookings",
   schedule: "sh.tab.schedule",

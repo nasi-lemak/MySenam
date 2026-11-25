@@ -241,9 +241,9 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
             {t("apr.set.payHours")}
             <input inputMode="numeric" required value={form.payHours} onChange={(e) => setForm({ ...form, payHours: e.target.value })} className={`mt-1 w-24 ${input}`} />
           </label>
-          <label className={label}>
+          <label className={`max-w-full ${label}`}>
             {t("apr.set.reviewLevel")}
-            <select value={form.reviewLevel} onChange={(e) => setForm({ ...form, reviewLevel: e.target.value as ReviewLevel })} className={`mt-1 ${input}`}>
+            <select value={form.reviewLevel} onChange={(e) => setForm({ ...form, reviewLevel: e.target.value as ReviewLevel })} className={`mt-1 max-w-full ${input}`}>
               <option value="safety">{t("apr.set.safety")}</option>
               <option value="administrative">{t("apr.set.administrative")}</option>
             </select>

@@ -5,6 +5,7 @@ import { act, render, screen } from "@testing-library/react";
 import { SetupChecklist } from "../../src/components/admin/SetupChecklist";
 import { CourtsTab } from "../../src/components/admin/CourtsTab";
 import { revealWhenReady } from "../../src/components/admin/reveal";
+import { TabNamesProvider } from "../../src/components/admin/TabNames";
 
 /**
  * The set-up checklist's steps land on the form they are about, not only on its tab (docs/features/venue-guide.md): the
@@ -76,6 +77,21 @@ describe("a set-up checklist step", () => {
 });
 
 describe("revealWhenReady", () => {
+  it("B92: names the venue's tab as the tab bar does: a business's manager is sent to Branches & staff, never a Venue details tab they do not have", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(setup)));
+    render(
+      <TabNamesProvider names={{ courts: "Courts & rates", venues: "Branches & staff" }}>
+        <SetupChecklist venueId={7} refreshKey="bookings:0" onGo={() => {}} />
+      </TabNamesProvider>
+    );
+    await act(async () => {});
+    expect(screen.queryByText(/Venue details/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Branches & staff" })).toHaveLength(3);
+    expect(screen.getByText(/how late customers may cancel under Branches & staff\./)).toBeTruthy();
+    expect(screen.getByText(/connect your payment gateway account under Branches & staff\./)).toBeTruthy();
+    expect(screen.getByText(/Under Branches & staff; what each court is like is under Courts & rates\./)).toBeTruthy();
+  });
+
   it("focuses the part itself where it has no field, and gives up quietly on one never drawn", async () => {
     const part = document.createElement("section");
     part.id = "plain";
