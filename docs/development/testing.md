@@ -1032,6 +1032,37 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 26 November 2026, commit `1129c57` (closing a venue for good, where bookings came from, phone speed and accessibility, a new venue's first day on a phone; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`1129c5752dc9d0f09187a946dd8c9f926e1ef74e`, tree clean, source digest `63f0efc555a6b5e358d0ec8061c187951ff2f69d38936ddc545b457dac4ca56c` (the same before
+and after the run). Started 16:07 UTC on 25 November (00:07 Malaysian time on 26 November), 6952 seconds; the disk was 67% used at the start. Report:
+`artifacts/verify/1129c5752dc9-1795622856353.json` (not committed). It verifies everything since `16d9be6`: an owner closing a venue for good, with
+its bookings, credit and memberships settled before the closing date and the close-down called off while nothing is settled
+([ADR 0093](../architecture/decisions/0093-a-venues-close-down.md), [marketplace](../product/marketplace.md#closing-a-venue-for-good)); where each
+booking came from and a campaign's tag ([reporting](../features/reporting.md#where-bookings-came-from)); the phone speed and accessibility fixes
+([audit](../audits/mobile-speed-and-accessibility-2026-11-25.md)); the acceptance scenarios *First day BB* to *BE*
+([visual acceptance scenarios](#visual-acceptance-scenarios)) and the fixes they found, B90 to B94 and B105
+([known limitations](../roadmap/known-limitations.md)). Migrations `0385_venue_close_down.sql` and `0386_booking_source.sql` (tables and columns
+added; nothing rewritten). Two earlier runs failed and were fixed before this one, each on tests the round's merge had put out of step: on `c9d2fb8` a
+test still looked for the venue-edit log's old field names, and the support scenario read open cases by a column the platform overview's new
+marketplace column had moved; on `2e6824c` *Guide D* looked for its venue on the first page of the public list, which a full run now passes.
+**This is not CI** (no GitHub Actions job was started) **and not production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 199 of 199 passed |
+| Suite on PGlite | 8146 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8161 |
+| Suite on PostgreSQL 19 | 8162 passed, 0 failed, **0 skipped**, of 8162; the server committed 2978 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, confirmation emails to the outbox only; the speed figures are the lab's, not a real phone's |
+
 #### 25 November 2026, commit `16d9be6` (class details, messages to a session, devices part two, extras after booking, court peak hours and lights, one login for several branches; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
