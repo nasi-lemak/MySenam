@@ -984,6 +984,43 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 25 November 2026, commit `16d9be6` (class details, messages to a session, devices part two, extras after booking, court peak hours and lights, one login for several branches; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`16d9be6fdc582e6fc7ca39c747fe99c2d6bcbcd9`, tree clean, source digest `801f82b7504184f4d126a8056ebfb4e8706e187d31460f1e1748a82eeb3fcd16` (the same before
+and after the run). Started 23:08 UTC on 24 November (07:08 Malaysian time on 25 November), 5411 seconds; the disk was 64% used at the start. Report:
+`artifacts/verify/16d9be6fdc58-1795561702156.json` (not committed). It verifies everything since `abc4d14`, decided by the team on 23 November 2026
+under the owner's delegation: acceptance scenarios for round 10's money (AV to BA) and people (AP to AU) workflows; a class's level, ages (as declared),
+description and equipment, and its current students' first claim on the next term with a manager's override
+([programmes](../features/programmes.md#what-a-class-says-about-itself)); the age the counter enters on a waiting list; a message to everyone booked on
+a session ([programmes](../features/programmes.md#a-message-to-everyone-booked-on-a-session)); lights controllers told of classes, closures and held
+courts, the change feed, arrival and no-show events, test keys and the published API description
+([external API](../integrations/external-api.md#lights-occupancy-the-change-feed-and-test-keys)); extras added after booking
+([payments](../features/payments-and-credit.md#extras-added-after-booking)); a court's own peak hours and lights fee
+([pricing](../features/pricing.md#a-courts-own-peak-hours)); one staff login for several branches with a role at each, and the fixes from its
+security review ([ADR 0092](../architecture/decisions/0092-one-login-for-several-branches.md),
+[tenancy](../architecture/tenancy.md#one-login-for-several-branches)); fixes B85 to B89 ([known limitations](../roadmap/known-limitations.md)); and the
+documentation check refusing a status counted twice in the feature-status summary. Migrations `0378_class_details_ages_and_next_term_priority.sql` to
+`0384_staff_venue_roles_same_business.sql` (tables, columns, a view and triggers added; nothing rewritten). One earlier run failed and was fixed before
+this one: on `555e26a` migration 0378 could not run twice, My Booking's extras panel broke the page on an answer without its lists, the coach's past
+list offered a message after its window had closed, two tests did not know the new device feeds or the branch roles' view, a rates test priced a
+Saturday as off-peak, and a refund race test expected one of two correct answers. **This is not CI** (no GitHub Actions job was started) **and not
+production readiness.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 197 of 197 passed |
+| Suite on PGlite | 8064 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8079 |
+| Suite on PostgreSQL 19 | 8080 passed, 0 failed, **0 skipped**, of 8080; the server committed 2918 transactions during it (Postgres was used) |
+| Production build | Succeeded |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 29 files; 107 of 107 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: no real lights controller or door, session messages to the outbox only, extras paid against the fake gateway |
+
 #### 23 November 2026, commit `abc4d14` (the owner's delegated decisions: doors, induction, opponents, support, refunds, emergency contacts, coaches; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
