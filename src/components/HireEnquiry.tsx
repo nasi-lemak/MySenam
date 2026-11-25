@@ -61,7 +61,7 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
       {sent ? (
         <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{t("hire.sent", { venue: venueName, phone: sent })}</p>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="mt-2 text-sm font-medium text-brand-700 hover:underline">
+        <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline sm:min-h-0">
           {t("hire.open")}
         </button>
       ) : (

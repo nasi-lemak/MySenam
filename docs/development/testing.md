@@ -654,6 +654,40 @@ and p99 under 500 ms; a venue grid p95 under 150 ms; a booking p95 under
 at 50 simultaneous bookings at different venues; at least 50 mixed
 operations a second per app core. On this machine every one is met.
 
+## Mobile speed and accessibility
+
+```bash
+npm run build
+node scripts/mobile-audit.mjs                     # three cold loads a page, then axe, the keyboard, tap targets, languages
+node scripts/mobile-audit.mjs --only perf --lang zh --runs 1
+node scripts/mobile-audit.mjs --serve             # start and fill the app, print its address and accounts, and wait
+```
+
+`scripts/mobile-audit.mjs` (not part of `npm test`; run by hand) starts the
+production build itself, as the end-to-end tests do, on an in-memory
+database with synthetic data only (the starter venues, the demo fortnight, a
+guest's booking, a customer signed up through the emailed link, a front-desk
+account), or drives a running deployment holding synthetic data with
+`--url`, `--owner-email` and `--owner-password`. In the pre-installed
+Chromium, on a 390 × 844 phone (the staff day list on an 820 × 1180 tablet),
+CPU slowed 4× and the network throttled per request to 400 ms, 1.6 Mbit/s
+down and 750 kbit/s up (`--cpu`, `--rtt`, `--down`, `--up` change them), it
+measures the home page, the venue with the most courts through to the
+booking's confirmation, My Booking from its link and signed in, and the
+dashboard's day list: JavaScript sent and decoded, first paint and LCP, long
+tasks and blocking time, *ready* (the first action has its handler), every
+request and the API calls' waterfall. Then, unthrottled, axe-core's WCAG 2.0
+and 2.1 A and AA rules on each page and on the open booking form and its
+confirmation, controls under 44 px on the phone, booking a slot by keyboard
+alone, and the page's `lang` in each language. It writes `report.json` to
+`artifacts/mobile-audit/<time>/` (`--out`) and prints a summary. A lab
+measurement on the machine it runs on, not a real phone or network; the
+blocking times vary by about ±100 ms on a shared machine, sizes and request
+counts do not. The [mobile audit of 25 November 2026](../audits/mobile-speed-and-accessibility-2026-11-25.md)
+holds its results before and after the fixes it led to;
+`tests/page-weight.test.ts`, `tests/accessibility-rules.test.ts` and the
+component tests it names hold those fixes without a build.
+
 ## Documentation checks
 
 `npm run docs:check` runs `tests/docs.test.ts`, which needs no network and

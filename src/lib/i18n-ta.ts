@@ -489,6 +489,7 @@ export const TA: Record<Phrase, string> = {
   "board.unavailable": "கிடைக்காது",
   "board.sharedSlot": "{time} · {cur}{rate} · {capacity} இல் {left} இடங்கள் மீதம் ({level})",
   "board.plainSlot": "{time} · {cur}{rate}",
+  "board.cellName": "{row}, {time}: {shows}",
   "board.legendShared": "பகிரப்படும் வசதி (எண் = மீதமுள்ள இடங்கள்)",
   "board.legendSelected": "தேர்ந்தெடுக்கப்பட்டது",
   "board.legendTaken": "முன்பதிவானது / கடந்தது",

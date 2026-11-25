@@ -7,6 +7,7 @@ here, and accepted work is carried to the [roadmap](../roadmap/roadmap.md) or
 
 | Audit | Date | What it covered |
 | ----- | ---- | --------------- |
+| [Mobile speed and accessibility](mobile-speed-and-accessibility-2026-11-25.md) | 25 November 2026 | The home page, a venue's booking page through to the pay step, My Booking and the staff day list, measured in a throttled Chromium as a mid-range phone on Malaysian mobile data (a lab measurement, not a real phone) and checked with axe-core and by keyboard; what was fixed, before and after ([where it stands](#mobile-speed-and-accessibility-25-november-2026)) |
 | [Business-process audit](findings-register-2026-11-06.md) | 6 November 2026 | Eight auditors read the whole product as a venue platform should behave: 149 workflows, 140 findings, 59 owner decisions; the fix round that followed and what it left ([record documents](#business-process-audit-6-november-2026)) |
 | [Operations audit](operations-2026-10-28.md) | 28 October 2026 | Operating a venue without support, the customer's and staff's flows, and money, security and concurrency, walked in the production build; 50 findings |
 | [Documentation audit](documentation-2026-10-24.md) | 24 October 2026 | This reorganisation: research and audits into `docs/`, programmes split into tournaments and matchmaking, conventions, discrepancies found |
@@ -16,6 +17,22 @@ here, and accepted work is carried to the [roadmap](../roadmap/roadmap.md) or
 
 Earlier audits of defects (the S, B and M identifiers) are tracked, fixed or
 open, in [known limitations](../roadmap/known-limitations.md).
+
+## Mobile speed and accessibility, 25 November 2026
+
+Where the findings of the [mobile audit](mobile-speed-and-accessibility-2026-11-25.md)
+stand, on the day it was written.
+
+| Finding | Status |
+| ------- | ------ |
+| Every page carried all four customer dictionaries (544 kB compressed) | Partly: Chinese and Tamil come only to a page in that language; English and Malay together (B96) |
+| The venue booking page carried the staff dashboard's dictionaries (623 kB) | Fixed: the counter's picker loads when the counter uses it |
+| Requests on load not needed (who is signed in asked twice, the footer prefetched, a guest's passes, credit and passes one after the other, the dashboard's role asked twice) | Fixed; those left are B98 |
+| The staff dashboard's weight on a tablet | Open: B95 |
+| Date strip named apart from what it shows; a filter link with `aria-pressed`; grey text under 4.5:1 | Fixed |
+| The grid's cells named by price only; the keyboard left in the grid after choosing a slot; no visible focus on the form's fields | Fixed; taken cells named by their symbol (B99) |
+| Tap targets under 44 px on the phone | Partly: the booking path's are 44 px; the rest is B97 |
+| Measured only in a lab, never on a real phone or network | Open: [gaps in verification](../roadmap/known-limitations.md#gaps-in-verification-and-documentation) |
 
 ## Business-process audit, 6 November 2026
 
@@ -110,7 +127,7 @@ identifiers.
 | X2-14: The front desk's day list and court schedule never refresh themselves | Fixed: [resolved without a number](../roadmap/known-limitations.md#resolved-limitations-without-a-number) |
 | X2-15: On a laptop the bookings table hides its actions; rows are by court, not by time | Done: the actions are in a menu that fits a laptop and the list filters; rows are in time order, then by court (`tests/series-moves.test.ts`) |
 | X2-16: Dates are printed as `2026-10-31` in the booking form, confirmation, My Booking, account and emails | Fixed: [resolved without a number](../roadmap/known-limitations.md#resolved-limitations-without-a-number) (no year shown) |
-| X2-17: The booking confirmation, waiting-list and class dialogs are not dialogs to a keyboard or screen reader | Partly: one dialog for all; the grid's cells are named by price only and its hint text is pale |
+| X2-17: The booking confirmation, waiting-list and class dialogs are not dialogs to a keyboard or screen reader | Fixed: one dialog for all; the grid's free cells named by row, time and price and its hint text darker since the [mobile audit](mobile-speed-and-accessibility-2026-11-25.md); taken cells still named by their symbol (B99) |
 | X2-18: Staff forms labelled by placeholder only | Fixed: [resolved without a number](../roadmap/known-limitations.md#resolved-limitations-without-a-number) |
 | X2-19: Enrolling in a class ends without a way to pay online | Fixed: [resolved without a number](../roadmap/known-limitations.md#resolved-limitations-without-a-number) |
 | X3-1: Erasing an account cancels its paid upcoming bookings with no refund, nothing owed back and no credit note | Fixed: M24 in [fixed since the audit](../roadmap/known-limitations.md#fixed-since-the-audit) |

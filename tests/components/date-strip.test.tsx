@@ -35,8 +35,10 @@ describe("the date strip", () => {
     expect(day("2026-11-27").textContent).toBe("Today27Nov");
     expect(day("2026-11-28").textContent).toBe("Sat28");
     expect(day("2026-12-01").textContent).toBe("Tue1Dec");
-    // Its full date is what a screen reader hears.
-    expect(day("2026-11-28").getAttribute("aria-label")).toBe("Saturday, 28 November");
+    // Named by what it shows (WCAG 2.5.3: speech control says what it sees); its full date is its description, read after it.
+    expect(day("2026-11-28").getAttribute("aria-label")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sat28" })).toBe(day("2026-11-28"));
+    expect(screen.getByRole("button", { description: "Saturday, 28 November" })).toBe(day("2026-11-28"));
   });
 
   it("marks the weekend in bold, by the venue's own days where it keeps others, and draws a line before each new week", () => {
@@ -62,7 +64,7 @@ describe("the date strip", () => {
     expect(screen.getByTestId("count-2026-11-27").textContent).toBe("–");
     expect(day("2026-11-27").className).toMatch(/opacity-70/);
     expect(day("2026-11-28").className).not.toMatch(/opacity-70/);
-    expect(day("2026-11-28").getAttribute("aria-label")).toBe("Saturday, 28 November: 3");
+    expect(day("2026-11-28").getAttribute("title")).toBe("Saturday, 28 November: 3");
     await act(async () => void fireEvent.click(day("2026-11-27")));
     expect(screen.getByTestId("chosen").textContent).toBe("2026-11-27");
     expect(day("2026-11-27").getAttribute("aria-pressed")).toBe("true");

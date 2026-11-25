@@ -14,6 +14,14 @@ function me() {
   return asked;
 }
 
+/**
+ * What the dashboard already asked (app/admin/page.tsx reads the same `/api/admin/auth/me` on opening): kept, so the
+ * screens that ask for the role do not ask the server again (mobile audit, 25 November 2026).
+ */
+export function rememberStaffRole(admin: { id: number; role?: string | null } | null | undefined): void {
+  asked = Promise.resolve(admin ? { id: admin.id, role: admin.role === "desk" ? ("desk" as const) : ("manager" as const) } : null);
+}
+
 /** Ask again next time (signing in as somebody else; tests). */
 export function forgetStaffRole(): void {
   asked = null;

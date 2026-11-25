@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, use, useContext, useMemo } from "react";
 import { setBrowserCountry } from "@/lib/region";
 import { setActivities, type Activity } from "@/lib/activity-registry";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_NAMES, LOCALE_SHORT, Locale, offeredLocales, translator, T } from "@/lib/i18n";
 import { staffLocale, staffLocales } from "@/lib/staff-locales";
+import { dictionaryLoaded, loadDictionary } from "@/lib/i18n-deferred";
 
 const LanguageContext = createContext<Locale>(DEFAULT_LOCALE);
 
@@ -43,6 +44,25 @@ export function LanguageProvider({
 }) {
   if (country) setBrowserCountry(country);
   if (activities) setActivities(activities);
+  return (
+    // A page in Chinese or Tamil hydrates once its dictionary is here (lib/i18n-deferred.ts); until then the server's
+    // HTML stays as it is. Nothing waits on the server, or for English and Malay. No Suspense boundary of its own: one
+    // here let the server send the page's content after its frame, to be put in place by a script, which delayed the
+    // first paint of every page by about 300 ms on a slow phone (measured, scripts/mobile-audit.mjs).
+    <WithDictionary locale={locale}>
+      <Provide locale={locale} site={site}>
+        {children}
+      </Provide>
+    </WithDictionary>
+  );
+}
+
+function WithDictionary({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+  if (typeof window !== "undefined" && !dictionaryLoaded(locale)) use(loadDictionary(locale));
+  return children;
+}
+
+function Provide({ locale, site, children }: { locale: Locale; site?: string; children: React.ReactNode }) {
   const t = useMemo(() => translator(locale, site), [locale, site]);
   return (
     <LanguageContext.Provider value={locale}>

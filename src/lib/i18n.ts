@@ -573,6 +573,8 @@ const EN = {
   "board.unavailable": "Unavailable",
   "board.sharedSlot": "{time} · {cur}{rate} · {left} of {capacity} places left ({level})",
   "board.plainSlot": "{time} · {cur}{rate}",
+  // A cell's name for a screen reader and for speech control: its row and time, then what it shows (WCAG 2.5.3).
+  "board.cellName": "{row}, {time}: {shows}",
   "board.legendShared": "Shared facility (number = places left)",
   "board.legendSelected": "Selected",
   "board.legendTaken": "Booked / past",
@@ -6589,6 +6591,8 @@ const MS: Record<Phrase, string> = {
   "board.unavailable": "Tidak tersedia",
   "board.sharedSlot": "{time} · {cur}{rate} · tinggal {left} daripada {capacity} tempat ({level})",
   "board.plainSlot": "{time} · {cur}{rate}",
+  // A cell's name for a screen reader and for speech control: its row and time, then what it shows (WCAG 2.5.3).
+  "board.cellName": "{row}, {time}: {shows}",
   "board.legendShared": "Kemudahan berkongsi (nombor = tempat berbaki)",
   "board.legendSelected": "Dipilih",
   "board.legendTaken": "Ditempah / sudah lepas",

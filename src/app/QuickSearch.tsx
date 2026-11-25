@@ -92,7 +92,8 @@ export function QuickSearch({ sports }: { sports: Sport[] }) {
   }
 
   const chip = (on: boolean) =>
-    `rounded-full px-3 py-1.5 text-sm font-medium transition ${
+    // 44 pixels tall on a phone, the size a thumb needs; as before on a wider screen.
+    `min-h-11 rounded-full px-3 py-1.5 text-sm font-medium transition sm:min-h-0 ${
       on ? "bg-field font-semibold text-on-field ring-2 ring-inset ring-brand-500" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
     }`;
   return (

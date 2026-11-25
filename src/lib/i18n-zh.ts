@@ -486,6 +486,7 @@ export const ZH: Record<Phrase, string> = {
   "board.unavailable": "不可预订",
   "board.sharedSlot": "{time} · {cur}{rate} · 剩 {left}/{capacity} 个名额（{level}）",
   "board.plainSlot": "{time} · {cur}{rate}",
+  "board.cellName": "{row}，{time}：{shows}",
   "board.legendShared": "共享设施（数字 = 剩余名额）",
   "board.legendSelected": "已选",
   "board.legendTaken": "已预订 / 已过",

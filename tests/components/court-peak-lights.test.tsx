@@ -113,7 +113,8 @@ describe("several courts, a concession and lights after the start", () => {
     // The first row is "any court"; Court A's first hour follows it.
     await act(async () => within(screen.getByRole("table")).getAllByRole("button")[HOURS.length].click());
     await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
-    await act(async () => void fireEvent.click(screen.getByLabelText(/Court B/)));
+    // In the form (the grid's cells are named by their row too).
+    await act(async () => void fireEvent.click(within(screen.getByTestId("booking-form")).getByLabelText(/Court B/)));
     await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
     fireEvent.change(screen.getByRole("combobox", { name: /Price/ }), { target: { value: "7" } });
     // What the server charges: on each court RM80 less half (RM40) plus RM10 of lights, RM50; RM100 for both.

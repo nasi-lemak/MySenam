@@ -155,3 +155,13 @@ svg[data-glyph]:not(:is([aria-pressed="true"], .text-white, .glyph-plain) *) [da
 body {
   @apply bg-canvas text-fg antialiased;
 }
+
+/*
+ * A field with the keyboard's focus shows it (WCAG 2.4.7): a ring in the focus colour. Many fields write
+ * `focus:outline-none` with only a change of border colour, which was all a keyboard showed in the booking
+ * form (mobile audit, 25 November 2026). Outside any layer, so it holds over those utilities.
+ */
+:where(input:not([type="hidden"]), select, textarea):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}

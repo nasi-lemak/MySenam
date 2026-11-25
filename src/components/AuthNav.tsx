@@ -25,6 +25,25 @@ export function signInHref(pathname: string | null, search: string): string {
   return next ? `/login?next=${encodeURIComponent(next)}` : "/login";
 }
 
+/** The question in flight: the header's chip and the phone's are both on the page, and ask together. */
+let asking: { path: string | null; answer: Promise<User | null> } | null = null;
+
+/**
+ * Who is signed in, asked of the server once for every copy of the chip on the page (it asked twice on every page
+ * load: mobile audit, 25 November 2026). Asked again on the next page, once this answer is in.
+ */
+export function signedInUser(path: string | null): Promise<User | null> {
+  if (asking && asking.path === path) return asking.answer;
+  const answer = fetch("/api/auth/me", { cache: "no-store" })
+    .then((res) => readJson(res))
+    .then((data) => (data.user ?? null) as User | null)
+    .finally(() => {
+      if (asking?.answer === answer) asking = null;
+    });
+  asking = { path, answer };
+  return answer;
+}
+
 export default function AuthNav() {
   const pathname = usePathname();
   const t = useT();
@@ -33,9 +52,8 @@ export default function AuthNav() {
 
   // Refetch on every route change so the chip updates right after login/logout.
   useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((res) => readJson(res))
-      .then((data) => setUser(data.user))
+    signedInUser(pathname)
+      .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoaded(true));
   }, [pathname]);

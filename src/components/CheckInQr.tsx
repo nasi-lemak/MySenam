@@ -12,7 +12,7 @@ export default function CheckInQr({ token }: { token: string }) {
     <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="text-xs font-semibold text-brand-700 hover:underline"
+        className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-700 hover:underline sm:min-h-0"
       >
         {open ? t("qr.hide") : `📱 ${t("qr.show")}`}
       </button>
