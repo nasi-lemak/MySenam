@@ -62,7 +62,7 @@ describe("kinds under a heading in search results", () => {
 
     const singles = within(screen.getByTestId("kind-21")).getByRole("link");
     expect(singles.textContent).toBe("Single kayak · RM30 each · 2 left");
-    expect(singles.getAttribute("href")).toBe(`/venue/7?date=${DATE}&sport=kayak&court=21&start=540&minutes=60&heading=Kayaks`);
+    expect(singles.getAttribute("href")).toBe(`/venue/7?date=${DATE}&sport=kayak&court=21&start=540&minutes=60&heading=Kayaks&via=marketplace`);
 
     // A kind that needs a sign-off or a certification first says so.
     expect(within(screen.getByTestId("kind-22")).getByText("needs the venue's sign-off")).toBeTruthy();
@@ -75,7 +75,7 @@ describe("kinds under a heading in search results", () => {
 
     // The heading opens the venue's grid at that time with every kind under it, none picked.
     const all = within(group).getByRole("link", { name: "See all Kayaks here" });
-    expect(all.getAttribute("href")).toBe(`/venue/7?date=${DATE}&sport=kayak&start=540&minutes=60&heading=Kayaks`);
+    expect(all.getAttribute("href")).toBe(`/venue/7?date=${DATE}&sport=kayak&start=540&minutes=60&heading=Kayaks&via=marketplace`);
 
     // Of the three others free, two are listed above: one more is counted.
     expect(screen.getByText(/\+1 more court free/)).toBeTruthy();

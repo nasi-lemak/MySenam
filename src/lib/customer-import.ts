@@ -730,6 +730,8 @@ async function weeklyRows(ctx: Context, table: { line: number; cells: string[] }
       end,
       skipConflicts: true,
       by: "staff",
+      // Brought across from the venue's old records, made at no counter: where it came from is not known (lib/booking-source.ts).
+      source: { channel: "other", tag: null },
       addedBy: { adminId: ctx.admin.id },
       ...(overridden.length > 0 && ctx.admin.id !== null
         ? { policyOverride: { venueId: ctx.venueId, adminId: ctx.admin.id, adminName: ctx.admin.name, reason: englishOf(said("srv.imp.overrideReason", { name: ctx.admin.name, id: ctx.importId })), overridden } }

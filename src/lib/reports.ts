@@ -10,6 +10,7 @@ import type { CourtHoursChange } from "./types";
 import { venueZoneOf } from "./zones";
 import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
 import { hireDepositsHeld } from "./hire-deposits";
+import { BOOKING_CHANNELS, type BookingChannel } from "./booking-source";
 
 /**
  * Reporting for the person who pays for the software.
@@ -66,6 +67,26 @@ export interface SportLine {
   sport: Sport;
   bookings: number;
   hours: number;
+  expected: number;
+  collected: number;
+}
+
+/**
+ * Bookings by where they came from (lib/booking-source.ts, migration 0386): confirmed bookings played in the period,
+ * what they came to at the price booked, and what the journal holds of them (`bookingMoney`, as `SportLine`).
+ * `unrecorded`: made before channels were kept, never guessed.
+ */
+export interface SourceLine {
+  channel: BookingChannel | "unrecorded";
+  bookings: number;
+  expected: number;
+  collected: number;
+}
+
+/** The venue's own link's bookings by its campaign tag (`?c=`), the same figures as `SourceLine`. */
+export interface TagLine {
+  tag: string;
+  bookings: number;
   expected: number;
   collected: number;
 }
@@ -181,6 +202,10 @@ export interface VenueReport {
     floorTakings: number;
   };
   bySport: SportLine[];
+  /** Bookings by where they came from: each channel with any, in the order of `BOOKING_CHANNELS`, then those not recorded. */
+  bySource: SourceLine[];
+  /** The venue's own link's bookings by campaign tag, most booked first; untagged ones are only in `bySource`. */
+  byTag: TagLine[];
   byCourt: CourtLine[];
   byMonth: MonthLine[];
   /** Place-hours sold per hour of the day — where peak actually is. */
@@ -715,6 +740,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
     .prepare(`
       SELECT b.id, b.status, (b.payment_status = 'paid') AS paid, COALESCE(b.paid_via, 'unrecorded') AS via,
              (COALESCE(b.paid_via, '') = 'pass') AS pass, substr(b.date, 1, 7) AS month, b.sport,
+             COALESCE(b.came_from, 'unrecorded') AS source, b.campaign_tag AS tag,
              b.total_price::float AS total, GREATEST(0, b.total_price - b.shares_paid)::float AS owing,
              (CASE WHEN b.payment_status = 'paid' AND COALESCE(b.paid_via, '') <> 'pass' THEN GREATEST(0, ${bookingGross("b")}) ELSE 0 END)::float AS own,
              (CASE WHEN COALESCE(b.paid_via, '') = 'pass' THEN 0 ELSE ${bookingCredited("b", "total")} END)::float AS credited,
@@ -737,6 +763,8 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
     pass: boolean;
     month: string;
     sport: Sport;
+    source: string;
+    tag: string | null;
     total: number;
     owing: number;
     own: number;
@@ -753,6 +781,15 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
   const lines = new Map<string, { amount: number; bookings: number }>();
   const bySport = new Map<Sport, number>();
   const byMonth = new Map<string, number>();
+  // What was taken on each channel's bookings, and on each campaign tag's (lib/booking-source.ts).
+  const bySource = new Map<string, number>();
+  const byTag = new Map<string, number>();
+  const into = (r: { sport: Sport; month: string; source: string; tag: string | null }, taken: number) => {
+    bySport.set(r.sport, (bySport.get(r.sport) ?? 0) + taken);
+    byMonth.set(r.month, (byMonth.get(r.month) ?? 0) + taken);
+    bySource.set(r.source, (bySource.get(r.source) ?? 0) + taken);
+    if (r.tag) byTag.set(r.tag, (byTag.get(r.tag) ?? 0) + taken);
+  };
   let seen = new Set<string>();
   const line = (via: string, amount: number) => {
     const l = lines.get(via) ?? { amount: 0, bookings: 0 };
@@ -785,10 +822,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
         passPaid.value += r.total;
         confirmedCollected += taken;
       } else lateKept += taken;
-      if (taken !== 0) {
-        bySport.set(r.sport, (bySport.get(r.sport) ?? 0) + taken);
-        byMonth.set(r.month, (byMonth.get(r.month) ?? 0) + taken);
-      }
+      if (taken !== 0) into(r, taken);
       continue;
     }
     const ownNet = r.own - r.credited;
@@ -823,10 +857,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
       }
       lateKept += taken;
     }
-    if (taken !== 0) {
-      bySport.set(r.sport, (bySport.get(r.sport) ?? 0) + taken);
-      byMonth.set(r.month, (byMonth.get(r.month) ?? 0) + taken);
-    }
+    if (taken !== 0) into(r, taken);
   }
   return {
     collected: round(confirmedCollected + lateKept),
@@ -841,7 +872,57 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
       .sort((a, b) => b.amount - a.amount),
     bySport,
     byMonth,
+    bySource,
+    byTag,
   };
+}
+
+/**
+ * Bookings played in the period by where they came from, and the venue's own link's by campaign tag
+ * (docs/features/reporting.md#where-bookings-came-from): confirmed bookings and what they came to at the price
+ * booked, with what the journal holds of them (`bookingMoney`'s, kept of those cancelled late included, as by sport).
+ */
+export async function bookingSources(
+  venueId: number,
+  from: string,
+  to: string,
+  money?: { bySource: Map<string, number>; byTag: Map<string, number> }
+): Promise<{ bySource: SourceLine[]; byTag: TagLine[] }> {
+  const taken = money ?? (await bookingMoney(venueId, from, to));
+  const rows = (await getDb()
+    .prepare(`
+      SELECT COALESCE(b.came_from, 'unrecorded') AS source, b.campaign_tag AS tag, COUNT(*)::int AS bookings, COALESCE(SUM(b.total_price), 0)::float AS expected
+        FROM bookings b
+       WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ? AND b.status = 'confirmed'
+       GROUP BY COALESCE(b.came_from, 'unrecorded'), b.campaign_tag
+    `)
+    .all(venueId, from, to)) as { source: string; tag: string | null; bookings: number; expected: number }[];
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const order = [...BOOKING_CHANNELS, "unrecorded"] as const;
+  const bySource: SourceLine[] = order
+    .map((channel) => {
+      const of = rows.filter((r) => r.source === channel);
+      return {
+        channel,
+        bookings: of.reduce((n, r) => n + Number(r.bookings), 0),
+        expected: round(of.reduce((n, r) => n + Number(r.expected), 0)),
+        collected: round(taken.bySource.get(channel) ?? 0),
+      };
+    })
+    .filter((l) => l.bookings > 0 || l.collected !== 0);
+  const tags = new Set([...rows.filter((r) => r.tag).map((r) => r.tag as string), ...taken.byTag.keys()]);
+  const byTag: TagLine[] = [...tags]
+    .map((tag) => {
+      const of = rows.filter((r) => r.tag === tag);
+      return {
+        tag,
+        bookings: of.reduce((n, r) => n + Number(r.bookings), 0),
+        expected: round(of.reduce((n, r) => n + Number(r.expected), 0)),
+        collected: round(taken.byTag.get(tag) ?? 0),
+      };
+    })
+    .sort((a, b) => b.bookings - a.bookings || b.expected - a.expected || a.tag.localeCompare(b.tag));
+  return { bySource, byTag };
 }
 
 /** Bookings played in the period that are not tests: confirmed, cancelled and no-shows, and what the confirmed came to. */
@@ -1160,6 +1241,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
       floorTakings: Math.round(floorTakings * 100) / 100,
     },
     bySport,
+    ...(await bookingSources(venueId, from, to, money)),
     byCourt,
     byMonth,
     byHour,

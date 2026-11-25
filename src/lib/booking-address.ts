@@ -7,6 +7,8 @@
  * query (where a search came from, a heading) is kept as it is.
  */
 
+import { readTag, readVia, TAG_PARAM, VIA_PARAM } from "./booking-source";
+
 /** The query keys that say the choice, the older `hour=&duration=` among them. */
 export const CHOICE_KEYS = ["sport", "date", "court", "start", "minutes", "hour", "duration"] as const;
 
@@ -35,13 +37,20 @@ export function choiceSearch(search: string, choice: AddressChoice): string {
   return text ? `?${text}` : "";
 }
 
-/** Just the choice from a page's query, for a link that comes back to it (a sign-in's `next`): with its "?", or empty. */
+/**
+ * Just the choice from a page's query, for a link that comes back to it (a sign-in's `next`): with its "?", or empty.
+ * Where the visitor came from (`via`, and the venue's tag `c`; lib/booking-source.ts) goes with it, as checked there.
+ */
 export function choiceOnly(query: Record<string, string | string[] | undefined>): string {
   const q = new URLSearchParams();
   for (const key of CHOICE_KEYS) {
     const value = Array.isArray(query[key]) ? query[key][0] : query[key];
     if (typeof value === "string" && value !== "" && value.length <= 40) q.set(key, value);
   }
+  const via = readVia(query[VIA_PARAM]);
+  const tag = readTag(query[TAG_PARAM]);
+  if (via) q.set(VIA_PARAM, via);
+  if (tag) q.set(TAG_PARAM, tag);
   const text = q.toString();
   return text ? `?${text}` : "";
 }

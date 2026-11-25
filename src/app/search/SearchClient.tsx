@@ -26,6 +26,7 @@ import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
 import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
+import { sourceQuery } from "@/lib/booking-source";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -258,7 +259,7 @@ export default function SearchClient({
   const kindHref = (r: SearchResult, courtId: number | null, heading: string | null) =>
     `/venue/${r.venue.id}?date=${date}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
       heading ? `&heading=${encodeURIComponent(heading)}` : ""
-    }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}`;
+    }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}&${sourceQuery("marketplace")}`;
 
   const selectClass =
     "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -633,7 +634,7 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
               )}
             </div>
             <Link
-              href={`/venue/${w.venue.id}?date=${date}&sport=${w.sport}${nearQuery}#entry`}
+              href={`/venue/${w.venue.id}?date=${date}&sport=${w.sport}${nearQuery}&${sourceQuery("marketplace")}#entry`}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
             >
               {t("walkin.howIn")}

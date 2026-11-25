@@ -3,6 +3,7 @@ import { hoursOf } from "./interval";
 import { PAID_VIA_LABELS, type PaidVia } from "./types";
 import { currencySymbol } from "./region";
 import { taxIncluded, taxName } from "./tax";
+import { CHANNEL_LABELS, NOT_RECORDED, type BookingChannel } from "./booking-source";
 
 /**
  * A venue's bookings and online payments as spreadsheets (CSV), for the
@@ -58,7 +59,7 @@ export async function bookingsTable(venueId: number, from: string, to: string): 
               (SELECT discount FROM promo_uses u WHERE u.booking_id = b.id) AS discount,
               (SELECT SUM(a.delta) FROM booking_price_adjustments a WHERE a.booking_id = b.id) AS adjusted,
               (SELECT STRING_AGG(a.quantity || ' x ' || a.name, '; ') FROM booking_addons a WHERE a.booking_id = b.id) AS extras,
-              ci.checked_in_at, b.no_show, b.class_id, b.created_at, b.test
+              ci.checked_in_at, b.no_show, b.class_id, b.created_at, b.test, b.came_from, b.campaign_tag
          FROM bookings b JOIN courts c ON c.id = b.court_id
          LEFT JOIN check_ins ci ON ci.booking_id = b.id
         WHERE c.venue_id = ? AND b.date >= ? AND b.date <= ?
@@ -73,6 +74,9 @@ export async function bookingsTable(venueId: number, from: string, to: string): 
       `Price adjusted (${currencySymbol()})`,
       // Made before the venue went live (lib/test-bookings.ts): in this list, marked, so what was paid on it is on record.
       "Test booking",
+      // Where it came from, and the venue's own link's campaign tag (lib/booking-source.ts); none before they were kept.
+      "Came from",
+      "Campaign tag",
     ],
     rows.map((r) => [
       r.code,
@@ -100,6 +104,8 @@ export async function bookingsTable(venueId: number, from: string, to: string): 
       r.created_at,
       r.adjusted === null || r.adjusted === undefined ? "" : Number(r.adjusted).toFixed(2),
       r.test === true ? "Yes, before going live" : "",
+      r.came_from ? (CHANNEL_LABELS[r.came_from as BookingChannel] ?? r.came_from) : NOT_RECORDED,
+      r.campaign_tag ?? "",
     ])
   );
 }

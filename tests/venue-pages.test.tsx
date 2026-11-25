@@ -76,8 +76,8 @@ describe("the booking poster", () => {
     expect(html).toContain("Book your court online");
     expect(html).toContain("Tempah gelanggang anda dalam talian");
     expect(html).toContain(`https://book.example.my/venue/${live}`);
-    // The QR code is the link itself, nothing else.
-    const qr = await QRCode.toString(`https://book.example.my/venue/${live}`, {
+    // The QR code is the venue's own link, saying it is the venue's own (lib/booking-source.ts), nothing else.
+    const qr = await QRCode.toString(`https://book.example.my/venue/${live}?via=venue_link`, {
       type: "svg",
       margin: 1,
       errorCorrectionLevel: "M",
@@ -85,6 +85,18 @@ describe("the booking poster", () => {
     });
     expect(html).toContain(qr);
     expect(html).toContain("Print this poster");
+  });
+
+  it("carries the venue's campaign tag in its QR code where the poster's address has one, the printed link plain", async () => {
+    const html = renderToStaticMarkup(await PosterPage({ ...params(live), searchParams: Promise.resolve({ c: "Door-Poster" }) }));
+    const qr = await QRCode.toString(`https://book.example.my/venue/${live}?via=venue_link&c=door-poster`, {
+      type: "svg",
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: "#0f172a", light: "#ffffff" },
+    });
+    expect(html).toContain(qr);
+    expect(html).toContain(`>https://book.example.my/venue/${live}</p>`);
   });
 
   it("points at the venue's own storefront where it has one", async () => {

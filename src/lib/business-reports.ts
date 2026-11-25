@@ -19,6 +19,7 @@ import {
 } from "./reports";
 import { bookingsTable, paymentsTable, tableCsv, type CsvTable } from "./export";
 import { addTotals, journalTable, journalTotals, summaryTable } from "./accounting";
+import { BOOKING_CHANNELS } from "./booking-source";
 
 /**
  * Every branch of a business at once (docs/features/reporting.md#all-branches-at-once): the period report of each
@@ -91,6 +92,9 @@ export interface BranchesTotal {
   /** Hours added, and the share worked out from the added hours (never the shares averaged). */
   utilisation: VenueReport["utilisation"];
   bySport: SportLine[];
+  /** Bookings by where they came from, and the venues' own links' by campaign tag, every branch's added (a tag by its words). */
+  bySource: VenueReport["bySource"];
+  byTag: VenueReport["byTag"];
   byMonth: MonthLine[];
   byHour: HourLine[];
   /** Each weekday's hour, every branch's courts together, each in its own local time. */
@@ -118,6 +122,8 @@ export interface BusinessReport {
 }
 
 const add = (list: number[]) => list.reduce((s, n) => s + n, 0);
+/** The order channels are shown in (lib/booking-source.ts), those not recorded last. */
+const SOURCE_ORDER: string[] = [...BOOKING_CHANNELS, "unrecorded"];
 const money2 = (list: number[]) => roundMoney(add(list));
 const hours2 = (list: number[]) => Math.round(add(list) * 100) / 100;
 const split = (list: UseSplit[]): UseSplit => {
@@ -193,6 +199,17 @@ export function addBranches(columns: BranchColumn[]): BranchesTotal {
         collected: roundMoney(a.collected + b.collected),
       })
     ).sort((a, b) => b.expected - a.expected),
+    // In the order each branch gives them (`BOOKING_CHANNELS`, then those not recorded).
+    bySource: mergeBy(
+      of((r) => r.bySource ?? []),
+      (l) => l.channel,
+      (a, b) => ({ channel: a.channel, bookings: a.bookings + b.bookings, expected: roundMoney(a.expected + b.expected), collected: roundMoney(a.collected + b.collected) })
+    ).sort((a, b) => SOURCE_ORDER.indexOf(a.channel) - SOURCE_ORDER.indexOf(b.channel)),
+    byTag: mergeBy(
+      of((r) => r.byTag ?? []),
+      (l) => l.tag,
+      (a, b) => ({ tag: a.tag, bookings: a.bookings + b.bookings, expected: roundMoney(a.expected + b.expected), collected: roundMoney(a.collected + b.collected) })
+    ).sort((a, b) => b.bookings - a.bookings || b.expected - a.expected || a.tag.localeCompare(b.tag)),
     byMonth: mergeBy(
       of((r) => r.byMonth),
       (m) => m.month,

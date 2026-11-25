@@ -13,21 +13,31 @@ import { currentStorefront, shows } from "@/lib/storefront";
 import { addDays, todayISO } from "@/lib/time";
 import { sportLabel } from "@/lib/i18n";
 import CoachBooking from "@/components/CoachBooking";
+import { readTag, readVia, sourceQuery } from "@/lib/booking-source";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Book a lesson", robots: { index: false } };
 
 /** Booking a one-to-one lesson with one of a venue's coaches. */
-export default async function CoachPage({ params }: { params: Promise<{ id: string; coachId: string }> }) {
+export default async function CoachPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string; coachId: string }>;
+  searchParams: Promise<{ via?: string; c?: string }>;
+}) {
   const { id: rawId, coachId } = await params;
+  const { via, c } = await searchParams;
+  // Where the visitor came from, carried from the venue page's link (lib/booking-source.ts).
+  const source = { via: readVia(via), tag: readTag(c) };
   const id = Number(rawId);
   const viewer = await pageViewer();
   if (!Number.isInteger(id) || !shows(await currentStorefront(), id) || !(await mayShowVenue(id, viewer)).show) notFound();
   const [venue, coach] = await Promise.all([getVenue(id), coachById(Number(coachId))]);
   if (!venue || !coach || !coach.active || coach.venueId !== id) notFound();
   // A venue that assigns the coach takes lessons for a sport, not a coach by name.
-  if ((await coachChoice(id)) === "venue") redirect(`/venue/${id}/lesson?sport=${coach.sports[0]}`);
+  if ((await coachChoice(id)) === "venue") redirect(`/venue/${id}/lesson?sport=${coach.sports[0]}${source.via ? `&${sourceQuery(source.via, source.tag)}` : ""}`);
   const t = await serverT();
   const { zone } = await venueHours(id);
   // What the coach's first sport is sold by; the form follows the sport picked.
@@ -51,6 +61,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
           dates={Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i))}
           payOnline={await takesPaymentOnline(id)}
           timeZone={zone}
+          source={source}
         />
       </div>
     </div>

@@ -12,6 +12,7 @@ import { currentStorefront, shows } from "@/lib/storefront";
 import { addDays, todayISO } from "@/lib/time";
 import { sportLabel } from "@/lib/i18n";
 import CoachBooking from "@/components/CoachBooking";
+import { readTag, readVia } from "@/lib/booking-source";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,9 @@ export const metadata: Metadata = { title: "Book a lesson", robots: { index: fal
  * (lib/lesson-coaches.ts): a sport, a day and a time any of its coaches of
  * the sport is free; the coach given is shown once it is booked.
  */
-export default async function LessonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sport?: string }> }) {
+export default async function LessonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sport?: string; via?: string; c?: string }> }) {
   const { id: rawId } = await params;
-  const { sport: asked } = await searchParams;
+  const { sport: asked, via, c } = await searchParams;
   const id = Number(rawId);
   const viewer = await pageViewer();
   if (!Number.isInteger(id) || !shows(await currentStorefront(), id) || !(await mayShowVenue(id, viewer)).show) notFound();
@@ -59,6 +60,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
           dates={Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i))}
           payOnline={await takesPaymentOnline(id)}
           timeZone={zone}
+          source={{ via: readVia(via), tag: readTag(c) }}
         />
       </div>
     </div>

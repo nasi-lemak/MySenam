@@ -209,6 +209,7 @@ lists every venue on one screen, in counts only, no customer named:
 | ------ | -------------- |
 | Status | *Draft* until it first went live, *Suspended* while taken off (by the owner, for an unpaid invoice, or with its business), else *Live* |
 | Bookings, 7 days / 30 days | Bookings **made** in that time, whatever became of them since; test bookings made while it was a draft and the demo's left out |
+| Of them, through MySenam search | Of the 30 days' bookings, those that came through MySenam's own search and listings ([where bookings came from](../features/reporting.md#where-bookings-came-from)): what the marketplace brings each venue. Bookings made before channels were kept are not among them |
 | Staff last seen | The latest time any of its staff (its branch staff, or a manager of its business) signed in or used the dashboard. The app writes this at most once a day, so it is a day's precision; *Never* for nobody |
 | Open cases | [Support cases](#support-cases) not closed that concern it: from its staff, or naming one of its bookings |
 | Flags | **Live, no bookings in 14 days** (live for at least 14 days and none made in the last 14, so a new venue's first fortnight is not flagged); **No staff sign-in in 14 days** (or ever) |

@@ -2058,6 +2058,26 @@ Built as the team decided on 25 November 2026; what follows is not done, or is a
   and the venue's page notice and closed page in jsdom only. Stopping a subscription and refunding through a gateway are
   `INTEGRATION_VERIFICATION_REQUIRED`.
 
+### Where each booking came from
+
+([Where bookings came from](../features/reporting.md#where-bookings-came-from).)
+Built as the team decided on 23 and 25 November 2026; what follows is decided or
+not yet done:
+
+- **Only where it is certain.** A booking made from a waiting-list offer, an
+  approval, a class enrolment, a weekly booking's renewal or a *book again* link
+  records `other`, as does one made online from a page reached with no link
+  saying where it came from; bookings made before migration 0386 are *Not
+  recorded*. None is guessed.
+- **A link passed on keeps its word.** A venue page opened from MySenam's search
+  and its address copied to a friend still says `marketplace`; only the links
+  MySenam builds say `shared`. A link says where it is from and nothing tracks
+  who followed it, so this cannot be told apart.
+- **A tag is the venue's to keep clean.** It is checked for its
+  shape only; the dashboard asks for a place, never a person.
+- **Tested** on PGlite and in jsdom; not on the Postgres run and with no
+  acceptance scenario or browser check.
+
 ### Money (M)
 
 None open.

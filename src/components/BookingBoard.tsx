@@ -49,6 +49,7 @@ import { promoDiscount } from "@/lib/promo-math";
 import type { PromoKind } from "@/lib/types";
 import { money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
 import { DateStrip } from "@/components/DateStrip";
+import type { LinkChannel } from "@/lib/booking-source";
 
 interface Props {
   venueId: number;
@@ -64,6 +65,11 @@ interface Props {
   weekend?: number[];
   /** From a ladder challenge's *Book a court*, for a player in it (lib/ladders.ts `challengeForBookingForm`): whom it is against, as the public sees them. */
   challenge?: ForChallenge | null;
+  /**
+   * Where the visitor came from, as the page's link said it (`via=`, and the venue's tag `c=`; lib/booking-source.ts):
+   * sent with the booking, checked again there, and nothing else. No cookie, nothing about the person.
+   */
+  source?: { via: LinkChannel | null; tag: string | null } | null;
 }
 
 /** A ladder challenge a booking is made for: its id, the opponent's public name, and the ladder's sport (the line shows on a court of that sport). */
@@ -238,7 +244,7 @@ function canQueue(slot: CourtAvailability["slots"][number], date: string, zone: 
   return !isPastSlot(date, slot.minute / 60, zone);
 }
 
-export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null }: Props) {
+export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null, source = null }: Props) {
   const t = useT();
   const [sport, setSport] = useState<Sport>(
     initial?.sport && sports.includes(initial.sport) ? initial.sport : sports[0]
@@ -858,6 +864,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           startPlaces={initial?.places}
           startWeeks={initial?.weeks}
           challenge={challenge}
+          source={source}
           selection={selection}
           starts={picked.starts}
           policy={picked.policy}
@@ -921,6 +928,7 @@ function BookingForm({
   startPlaces,
   startWeeks,
   challenge = null,
+  source = null,
   selection,
   starts,
   policy,
@@ -955,6 +963,8 @@ function BookingForm({
   startWeeks?: number;
   /** A ladder challenge this booking is for (the venue page's `challenge=`): said in the form, and sent so the booking is attached once confirmed. */
   challenge?: ForChallenge | null;
+  /** Where the visitor came from (Props `source`): sent with an online booking, never the counter's. */
+  source?: Props["source"];
   selection: Selection;
   /** Where a booking may start on this court, and the longest from each. */
   starts: StartOption[];
@@ -1318,6 +1328,9 @@ function BookingForm({
           ...(atCounter && guestsOfMembers && asGuest && hostPhone.trim() !== "" ? { guestOf: hostPhone.trim() } : {}),
           // For a ladder challenge: attached to it once confirmed, through the same checks as its code (lib/ladders.ts `settleChallengeBooking`).
           ...(forChallenge ? { ladderChallengeId: forChallenge.id } : {}),
+          // Where the visitor came from (lib/booking-source.ts): online only; the counter's is known by who books.
+          ...(!atCounter && source?.via ? { via: source.via } : {}),
+          ...(!atCounter && source?.tag ? { tag: source.tag } : {}),
         }),
       });
       const data = await readJson(res);
