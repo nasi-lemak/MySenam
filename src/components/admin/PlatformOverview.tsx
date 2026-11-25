@@ -126,7 +126,7 @@ export function PlatformOverview() {
                   <td className="px-2 py-1.5 tabular-nums">{v.bookings30}</td>
                   <td className="px-2 py-1.5 tabular-nums" data-testid={`marketplace-${v.id}`}>{v.marketplace30 ?? 0}</td>
                   <td className="px-2 py-1.5">{v.staffLastSeen ? clock.when(v.staffLastSeen, v.id) : t("spt.o.never")}</td>
-                  <td className="px-2 py-1.5 tabular-nums">{v.openCases}</td>
+                  <td className="px-2 py-1.5 tabular-nums" data-testid={`cases-${v.id}`}>{v.openCases}</td>
                   <td className="px-2 py-1.5">
                     {v.quietLive && <span className="mr-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{t("spt.o.quiet", { n: days })}</span>}
                     {v.staffAway && <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{t("spt.o.away", { n: days })}</span>}

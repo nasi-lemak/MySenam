@@ -15,6 +15,7 @@ import { createResources } from "../src/lib/resources";
 import { createBookingSeries, createVenue, getVenue, listUserBookings } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { venueContact } from "../src/lib/venue-contact";
+import { venueChangeDetail } from "../src/lib/venue-changes";
 import * as venueRoute from "../src/app/api/admin/venues/[id]/route";
 import * as bookingsRoute from "../src/app/api/bookings/route";
 
@@ -77,7 +78,7 @@ describe("a venue saying its number takes WhatsApp", () => {
     const logged = (await getDb()
       .prepare("SELECT detail FROM staff_actions WHERE venue_id = ? AND action = 'settings.changed' ORDER BY id DESC LIMIT 2")
       .all(venue)) as { detail: string }[];
-    expect(logged.some((l) => l.detail.includes("phoneWhatsapp"))).toBe(true);
+    expect(logged.some((l) => l.detail === venueChangeDetail(["phoneWhatsapp"]))).toBe(true);
     expect((await patch({ phoneWhatsapp: "yes" })).status).toBe(400);
     expect((await patch({ phoneWhatsapp: false })).status).toBe(200);
     expect((await getVenue(venue))?.phoneWhatsapp).toBe(false);

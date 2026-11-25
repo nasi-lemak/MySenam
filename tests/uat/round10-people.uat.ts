@@ -553,7 +553,7 @@ describe.skipIf(!serverLog)("a customer's problem reported to the platform", () 
 
     const caseCard = (p: Page) => p.getByTestId("support-queue").locator("li").filter({ hasText: ref });
     const overviewRow = (p: Page) => p.getByTestId(`overview-${club.venueId}`);
-    const cases = async (p: Page) => (await overviewRow(p).locator("td").allTextContents())[5].trim();
+    const cases = async (p: Page) => ((await p.getByTestId(`cases-${club.venueId}`).textContent()) ?? "").trim();
 
     await s.step(operator, "signs in to the dashboard as the platform owner: Platform overview lists the venue, live, with one open case", async () => {
       const p = operator.page;
