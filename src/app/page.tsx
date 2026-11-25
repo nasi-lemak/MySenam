@@ -9,6 +9,7 @@ import { NoticeBar } from "@/components/NoticeBar";
 import { showingFor, siteNotice } from "@/lib/notices";
 import { serverT } from "@/lib/locale";
 import { currentStorefront } from "@/lib/storefront";
+import { withSource } from "@/lib/booking-source";
 import { sportLabel } from "@/lib/i18n";
 import { chipPhrase, FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type FilterChip } from "@/lib/facilities";
 import { Highlights } from "@/components/VenueFacilities";
@@ -33,6 +34,8 @@ export default async function HomePage({
   if (storefront?.venueIds.length === 1) redirect(`/venue/${storefront.venueIds[0]}`);
   const query = await searchParams;
   const venueIds = storefront?.venueIds;
+  // A venue found from MySenam's own listing says so on its link (lib/booking-source.ts); a storefront's is the venue's own, known by its host.
+  const fromHere = (path: string) => (storefront ? path : withSource(path, "marketplace"));
   const areas = await listAreaCounts({ venueIds });
   // Near somewhere, nearest first; otherwise by area.
   const near = readNear(query.near, query.km);
@@ -205,11 +208,11 @@ export default async function HomePage({
             return (
               <Link
                 key={venue.id}
-                href={
+                href={fromHere(
                   near
                     ? `/venue/${venue.id}?near=${near.lat},${near.lng}${where ? `&where=${encodeURIComponent(where)}` : ""}`
                     : `/venue/${venue.id}`
-                }
+                )}
                 className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md"
               >
                 {/* The same height with a photo or without, so no card looks lesser for having none. */}

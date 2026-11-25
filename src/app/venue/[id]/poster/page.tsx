@@ -4,6 +4,7 @@ import { mayShowVenue, pageViewer } from "@/lib/listing";
 import { siteName } from "@/lib/site";
 import { getVenue } from "@/lib/store";
 import { venueBookingUrl, venueQrSvg } from "@/lib/venue-link";
+import { readTag, TAG_PARAM } from "@/lib/booking-source";
 import PrintButton from "./PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -13,15 +14,23 @@ export const metadata: Metadata = { title: "Booking poster", robots: { index: fa
 /**
  * A page to print and stick up at the counter: the venue's QR code and link,
  * in English and Malay, so a customer can book the next game from their phone
- * instead of asking at the desk or on WhatsApp.
+ * instead of asking at the desk or on WhatsApp. The QR code is the venue's own
+ * link, with its campaign tag where the poster's address has one (`?c=`); the
+ * address printed under it is the plain one, short enough to type.
  */
-export default async function PosterPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PosterPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || !(await mayShowVenue(id, await pageViewer())).show) notFound();
   const venue = await getVenue(id);
   if (!venue) notFound();
   const url = await venueBookingUrl(id);
-  const svg = await venueQrSvg(id);
+  const svg = await venueQrSvg(id, readTag((await searchParams)?.[TAG_PARAM]));
 
   return (
     <div className="mx-auto max-w-xl py-4 text-center">

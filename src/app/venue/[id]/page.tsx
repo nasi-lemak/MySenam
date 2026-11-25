@@ -55,6 +55,7 @@ import { currentLocale } from "@/lib/locale";
 import { peakRules } from "@/lib/peak";
 import { ANY_COURT_PARAM, CHALLENGE_PARAM, choiceOnly } from "@/lib/booking-address";
 import { challengeForBookingForm } from "@/lib/ladders";
+import { readTag, readVia, sourceQuery, TAG_PARAM, VIA_PARAM } from "@/lib/booking-source";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,10 @@ export default async function VenuePage({
     );
   if (!show) notFound();
   const access = await accessSettings(venue.id);
+  // Where the visitor came from, as the link said it (lib/booking-source.ts): sent with a booking from this page, and
+  // carried to the lesson pages it links to. Checked again where the booking is made.
+  const linkSource = { via: readVia(query[VIA_PARAM]), tag: readTag(query[TAG_PARAM]) };
+  const cameFrom = linkSource.via ? sourceQuery(linkSource.via, linkSource.tag) : "";
   const member =
     access.access === "members" && viewer.userId !== null ? await eligible(venue.id, viewer.userId, "members") : false;
   // Until when: a members' session after that needs it renewed first, however live it is today (lib/entitlements.ts).
@@ -419,7 +424,7 @@ export default async function VenuePage({
       {/* Activities that need the venue's approval first: apply online. */}
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
-      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} />
+      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (
@@ -452,7 +457,7 @@ export default async function VenuePage({
                 {lessonSports.map((s) => (
                   <Link
                     key={s}
-                    href={`/venue/${venue.id}/lesson?sport=${s}`}
+                    href={`/venue/${venue.id}/lesson?sport=${s}${cameFrom ? `&${cameFrom}` : ""}`}
                     className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
                   >
                     {t("co6.bookSport", { sport: sportLabel(t, s) })}
@@ -471,7 +476,7 @@ export default async function VenuePage({
                 </span>
                 {!venueAssigns && (
                   <Link
-                    href={`/venue/${venue.id}/coach/${c.id}`}
+                    href={`/venue/${venue.id}/coach/${c.id}${cameFrom ? `?${cameFrom}` : ""}`}
                     className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
                   >
                     {t("coach.book")}

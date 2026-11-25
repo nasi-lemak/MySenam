@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { withSource } from "@/lib/booking-source";
 import { serverT } from "@/lib/locale";
 import { money } from "@/lib/region";
 import { splitByToken } from "@/lib/splits";
@@ -30,6 +32,10 @@ export default async function SplitPage({ params }: { params: Promise<{ token: s
           <SplitPay token={split.token} />
         </>
       )}
+      {/* A friend sent here may book there too: counted as come by a shared link (lib/booking-source.ts). */}
+      <Link href={withSource(`/venue/${split.venueId}`, "shared")} className="inline-block font-medium text-brand-700 underline" data-testid="split-book-here">
+        {t("split.bookHere", { venue: split.venueName })}
+      </Link>
     </div>
   );
 }

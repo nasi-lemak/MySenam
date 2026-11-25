@@ -64,6 +64,8 @@ import { owingCustomer } from "@/lib/notices-owed";
 import { customerCourt, customerCourtName, laneHidden } from "@/lib/lanes";
 import { keepChallengeOnBooking, settleChallengeBooking, type ChallengeBookingOutcome } from "@/lib/ladders";
 import { markRenewal, renewalRequest, tellRenewedAtDesk } from "@/lib/series-renewal";
+import { onlineSource } from "@/lib/booking-source";
+import { storefrontForRequest } from "@/lib/storefront";
 
 export const dynamic = "force-dynamic";
 
@@ -387,9 +389,17 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Where it came from (lib/booking-source.ts): the link's `via` and the venue's tag, checked there; on the venue's own
+  // storefront, its link. The counter's is set by who is booking, whatever the body says. Changes no price or permission.
+  const source = onlineSource({
+    via: (body as Record<string, unknown> | null)?.via,
+    tag: (body as Record<string, unknown> | null)?.tag,
+    onStorefront: (await storefrontForRequest(req)) !== null,
+  });
   const common = {
     date,
     ...when,
+    source,
     ...(staff ? { staff: { override: true } } : {}),
     by: byStaff ? ("staff" as const) : ("customer" as const),
     weeks: (weeks as number) ?? 1,

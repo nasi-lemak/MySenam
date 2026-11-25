@@ -133,7 +133,8 @@ describe("a booking made while the venue is a draft", () => {
     const csv = await bookingsCsv(draft, today, addDays(today, 30));
     const line = csv.split("\r\n").find((l) => l.includes(paid.code))!;
     expect(line).toContain('"paid","Cash"');
-    expect(line.endsWith('"Yes, before going live"')).toBe(true);
+    // In its *Test booking* column, followed by where it came from and its tag (lib/booking-source.ts).
+    expect(line).toContain('"Yes, before going live","Other",');
     expect((await customerReport(draft, today, addDays(today, 30))).customers).toBe(0);
 
     const journal = await salesJournal(draft, today, today);

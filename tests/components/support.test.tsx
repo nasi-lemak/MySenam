@@ -247,6 +247,7 @@ const venue = (over: Partial<OverviewVenue>): OverviewVenue => ({
   status: "live",
   bookings7: 0,
   bookings30: 0,
+  marketplace30: 0,
   lastBookingAt: null,
   staffLastSeen: null,
   openCases: 0,

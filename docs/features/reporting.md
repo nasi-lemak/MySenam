@@ -16,7 +16,7 @@ made before the venue went live, are left out of the figures here and the
 customer report, which are performance figures, but never hidden: the
 period report adds one line under *Collected* saying how many paid tests stand
 in the period and what was paid on them (`testTakings`), apart from the
-figures, and the bookings export lists them with *Test booking* in its last
+figures, and the bookings export lists them with its *Test booking*
 column.
 
 - **Revenue** is split into *booked* and *collected*, so the gap between them is
@@ -179,6 +179,58 @@ the teal they replaced; [ADR 0081](../architecture/decisions/0081-the-brand-sky-
 every figure is also available as a number, so nothing is readable by colour
 alone.
 
+### Where bookings came from
+
+Each booking keeps the channel it came through and, from the venue's own link,
+an optional campaign tag (`bookings.came_from` and `bookings.campaign_tag`,
+migration 0386; `src/lib/booking-source.ts`), and the period report shows
+**Bookings by where they came from**: for confirmed bookings played in the
+period, how many, what they came to at the price booked, and what was collected
+on them (the same *booked* and *collected* as by activity, kept from late
+cancellations included), then **your own link, by tag**
+(`bookingSources` in `src/lib/reports.ts`, `src/components/admin/BookingSources.tsx`).
+
+| Channel | When |
+| --- | --- |
+| **MySenam search and listings** (`marketplace`) | Booked from a venue page reached through MySenam's own home page list, search results or open games list; their links say `?via=marketplace`. |
+| **Your own link or website** (`venue_link`) | Booked on the venue's [storefront](../product/marketplace.md) (known by the address it was made to, whatever the link says), or from the venue's own link, QR code or poster, which say `?via=venue_link`. |
+| **A link someone shared** (`shared`) | Booked from a venue page reached through somebody else's open game opened from its link, or from a [split](payments-and-credit.md)'s page for a friend's share (`?via=shared`). |
+| **At the counter** (`counter`) | Made by the venue's staff: known server-side by who is booking, whatever the request says. |
+| **Your API** (`api`) | Made with the venue's API key: known server-side. |
+| **Other or not said** (`other`) | Online with no link saying where it came from, or one saying something not on this list (a booked-again link, a renewal, a waiting-list place claimed, an approval's booking, a class enrolment), and bookings brought across by a customer import. |
+| **Not recorded** | Made before channels were kept. They stay empty: a channel is never guessed backwards. |
+
+- **Set where it is known for certain.** The counter's and the API's come from
+  who is booking. Online, the page that started the booking passes what its
+  link said (the venue page, and the lesson pages it links to, carry `via` and
+  `c` through the booking form and through a sign-in), and the booking route
+  checks it against the list (`onlineSource`): a customer saying `counter` or
+  `api`, or anything else, is recorded as `other`. It changes no price and no
+  permission, so nobody gains by changing it.
+- **A campaign tag** is the venue's own word for where it put a link (`?c=`):
+  letters, digits, dashes and underscores, lower-cased, up to 40 characters;
+  anything else is dropped, never trimmed into shape. It is kept only with a
+  booking from the venue's own link. On the dashboard, under the venue's booking
+  link, *Link for a poster or Instagram: add a tag* makes the tagged link, its
+  QR code and its poster (the QR code carries the tag; the address printed under
+  it stays the plain one, short enough to type).
+- **Nothing tracks anybody.** A link says where it is from, and that is all: no
+  cookie, no tracking pixel, no third-party script, and nothing about the person
+  ([privacy](../architecture/privacy.md#where-a-booking-came-from)). The channel
+  is kept for the booking's lifetime, as its other fields are.
+- **In the exports and elsewhere.** The bookings export has *Came from* and
+  *Campaign tag* columns (*Not recorded* for bookings from before); *all
+  branches* adds the channels and the tags branch by branch; the platform
+  owner's [overview](../operations/pilot-daily-operations.md#platform-overview)
+  shows, of each venue's bookings in the last 30 days, how many came through
+  MySenam's own search.
+
+Tested in `tests/booking-source.test.ts` (the checks, every channel through the
+booking route, the storefront, the counter, the API, the import, the database's
+constraint, the report, all branches, the export and the overview) and
+`tests/components/booking-sources.test.tsx` (the booking form sends what the
+link said, the tagged link, the report section, the overview's column).
+
 ### All branches at once
 
 A business of several branches (a badminton hall, a futsal centre and a gym,
@@ -208,7 +260,8 @@ owed to customers; and the four figures at the top for the period before.
   ringgit to dollars. The report names it, and a test fails if a venue ever gains
   a currency column (`tests/business-reports.test.ts`).
 - **The week's grid** is the branches' cells added: every branch's courts
-  together, each hour in that branch's own time. **By activity** is added the
+  together, each hour in that branch's own time. **By activity** and **by where
+  bookings came from** (each channel, and each tag by its words) are added the
   same way. Each court, the hours of the day, the trend by month, customers,
   coach pay, accounting and the activity log stay **per branch**, and the screen
   says to choose a branch for them.
@@ -256,7 +309,8 @@ months*; the exports below take the same period.
 **Spreadsheets for the accountant.** *Reports* has *Bookings (CSV)*,
 *Online payments (CSV)*, *Sales journal* and *Sales summary* for the period shown (`src/lib/export.ts`): every
 booking with its price, whether and how it was paid, promo discount, extras,
-a manager's price adjustment, check-in and no-show; and every payment taken
+a manager's price adjustment, check-in and no-show, and
+[where it came from](#where-bookings-came-from); and every payment taken
 online with what is owed back.
 They open straight in Excel (byte-order mark, quoted cells, and text that
 would start a formula is kept as text; an amount is a number, so a credit

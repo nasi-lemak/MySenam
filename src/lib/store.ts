@@ -136,6 +136,7 @@ import { gatewayFor } from "./gateways";
 import { venueTax } from "./tax";
 import { englishOf, lengthText, readStaffText, said, withPhrase, type StaffText } from "./staff-text";
 import { noticeOwed } from "./notices-owed";
+import { sourceFor, type BookingSource } from "./booking-source";
 
 interface CourtRow {
   id: number;
@@ -1056,6 +1057,8 @@ export async function createBookingOnAnyCourt(input: {
   windowOverride?: WindowOverrideRecord;
   /** Whose guest (createBookingSeries). */
   guestOf?: number;
+  /** Where it came from (createBookingSeries). */
+  source?: BookingSource;
 } & WhenInput): Promise<CreateSeriesResult> {
   const { venueId, sport, date, ...rest } = input;
 
@@ -1143,6 +1146,8 @@ export async function createGroupBooking(input: {
   windowOverride?: WindowOverrideRecord;
   /** Whose guest, on each court's booking (createBookingSeries). */
   guestOf?: number;
+  /** Where it came from, on each court's booking (createBookingSeries). */
+  source?: BookingSource;
 } & WhenInput): Promise<CreateSeriesResult> {
   const courtIds = [...new Set(input.courtIds)];
   if (courtIds.length < 2 || courtIds.length > MAX_GROUP_COURTS) return refuse("GROUP_COURTS", { max: MAX_GROUP_COURTS });
@@ -2426,6 +2431,8 @@ export async function createBooking(
     windowOverride?: WindowOverrideRecord;
     /** Made through a test key: a test booking (createBookingSeries). */
     test?: boolean;
+    /** Where it came from (createBookingSeries). */
+    source?: BookingSource;
   } & WhenInput
 ): Promise<CreateBookingResult> {
   const result = await createBookingSeries({ ...input, weeks: 1 });
@@ -2555,6 +2562,12 @@ export async function createBookingSeries(
      * (lib/guest-invites.ts `registerGuest`), kept as `bookings.guest_of_entry`.
      */
     guestOf?: number;
+    /**
+     * Where the booking came from (lib/booking-source.ts, migration 0386): an online booking's, checked by
+     * `onlineSource`, or an import's `other`. The counter's and the API's are set by who is booking (`sourceFor`),
+     * whatever is given here; `other` where nothing is.
+     */
+    source?: BookingSource;
   } & WhenInput,
   attempt = 0
 ): Promise<CreateSeriesResult> {
@@ -2581,6 +2594,8 @@ export async function createBookingSeries(
   const players = mostPlayers > 1 && !input.classId ? (input.players ?? Math.max(1, persons)) : 1;
   if (!Number.isInteger(players) || players < 1 || players > mostPlayers) return refuse("PLAYERS_RANGE", { max: mostPlayers });
   if (mostPlayers > 1 && !input.classId && players < persons) return refuse("PLAYERS_RANGE", { max: mostPlayers });
+  // Where it came from, written with each week's booking (lib/booking-source.ts).
+  const source = sourceFor(input.madeOn ?? input.by ?? "customer", input.source);
   // As many weeks as the venue allows (eight unless it says), staff too.
   const weeksAllowed = await seriesWeeks(court.venueId);
   if (!Number.isInteger(weeks) || weeks < 1 || weeks > weeksAllowed)
@@ -2826,8 +2841,8 @@ export async function createBookingSeries(
                 .prepare(
                   `INSERT INTO bookings (code, court_id, sport, date, start_min, end_min, starts_at, ends_at, name, phone, email, total_price,
                      fee_amount, user_id, series_code, check_in_token, class_id, players, policy_override, last_minute, made_on, guest_of_entry,
-                     games, lane_on_arrival, cancel_terms, test, lights_fee)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?) RETURNING id`
+                     games, lane_on_arrival, cancel_terms, test, lights_fee, came_from, campaign_tag)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id`
                 )
                 .get(
                   bookingCode, courtId, court.sport, weekDate, span.start, span.end,
@@ -2839,7 +2854,9 @@ export async function createBookingSeries(
                   input.madeOn ?? input.by ?? "customer", input.guestOf ?? null,
                   games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null, input.test === true,
                   // Its lights (lib/pricing.ts), kept apart inside the price: their own line, never discounted.
-                  input.classId ? 0 : quote.lights
+                  input.classId ? 0 : quote.lights,
+                  // Where it came from (lib/booking-source.ts): the counter's and the API's by who is booking.
+                  source.channel, source.tag
                 )) as { id: number };
               // A booking whose confirmation is owed (made through the booking route) is found again if the server stops before it is written (lib/notices-owed.ts).
               await noticeOwed(id.id, "booking_confirmed");

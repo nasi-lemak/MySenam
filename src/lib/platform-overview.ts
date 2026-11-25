@@ -10,6 +10,8 @@ import { getDb } from "./db";
  * test bookings made while the venue was a draft and the demo's. Staff last seen is the latest time any account working at
  * the venue (its branch staff, or a manager of its business) signed in or used the dashboard, which the app writes at most
  * once a day (lib/admin-auth.ts `markSeen`): a day's precision. Open support cases are those not closed that concern it.
+ * Of the 30 days' bookings, those that came through MySenam's own search and listings (`bookings.source`, lib/booking-source.ts):
+ * what the marketplace brings each venue. Bookings made before channels were kept are not among them.
  */
 
 /** Days without a booking, or without staff signing in, after which a venue is flagged. */
@@ -25,6 +27,8 @@ export interface OverviewVenue {
   status: VenueState;
   bookings7: number;
   bookings30: number;
+  /** Of `bookings30`, those that came through MySenam's own search and listings (`source` = `marketplace`). */
+  marketplace30: number;
   /** When it was last made a booking at, within the last 30 days; null for none in that time. */
   lastBookingAt: string | null;
   staffLastSeen: string | null;
@@ -44,6 +48,7 @@ interface Row {
   suspended_at: string | null;
   bookings7: number;
   bookings30: number;
+  marketplace30: number;
   bookings_quiet: number;
   /** Live for at least QUIET_DAYS, so a quiet fortnight is the venue's, not a new venue's first days. */
   live_long: boolean;
@@ -60,6 +65,7 @@ export async function platformOverview(): Promise<OverviewVenue[]> {
          SELECT c.venue_id,
                 COUNT(*) FILTER (WHERE b.created_at >= datetime('now', '-7 days'))::int AS bookings7,
                 COUNT(*)::int AS bookings30,
+                COUNT(*) FILTER (WHERE b.came_from = 'marketplace')::int AS marketplace30,
                 COUNT(*) FILTER (WHERE b.created_at >= datetime('now', '-${QUIET_DAYS} days'))::int AS bookings_quiet,
                 MAX(b.created_at) AS last_booking_at
            FROM bookings b JOIN courts c ON c.id = b.court_id
@@ -77,7 +83,7 @@ export async function platformOverview(): Promise<OverviewVenue[]> {
        )
        SELECT v.id, v.name, v.area, bz.name AS business_name, v.published_at, v.suspended_at,
               (v.published_at IS NOT NULL AND v.published_at <= datetime('now', '-${QUIET_DAYS} days')) AS live_long,
-              COALESCE(m.bookings7, 0) AS bookings7, COALESCE(m.bookings30, 0) AS bookings30, COALESCE(m.bookings_quiet, 0) AS bookings_quiet,
+              COALESCE(m.bookings7, 0) AS bookings7, COALESCE(m.bookings30, 0) AS bookings30, COALESCE(m.marketplace30, 0) AS marketplace30, COALESCE(m.bookings_quiet, 0) AS bookings_quiet,
               m.last_booking_at, s.staff_last_seen, COALESCE(s.staff_recent, 0) AS staff_recent, COALESCE(k.open_cases, 0) AS open_cases
          FROM venues v
          LEFT JOIN businesses bz ON bz.id = v.business_id
@@ -97,6 +103,7 @@ export async function platformOverview(): Promise<OverviewVenue[]> {
       status,
       bookings7: Number(r.bookings7),
       bookings30: Number(r.bookings30),
+      marketplace30: Number(r.marketplace30),
       lastBookingAt: r.last_booking_at,
       staffLastSeen: r.staff_last_seen,
       openCases: Number(r.open_cases),

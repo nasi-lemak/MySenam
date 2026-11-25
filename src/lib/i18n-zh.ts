@@ -1633,6 +1633,7 @@ export const ZH: Record<Phrase, string> = {
   "split.closed.started": "此预订已开始。请与 {host} 结算。",
   "split.closed.full": "所有份额均已付清。",
   "split.closed.withdrawn": "此份额已不再需要支付：比赛已撤回。",
+  "split.bookHere": "自己在{venue}预订场地",
   "pmsg.ctx.opponent_match": "您的比赛：{name}，{date}，{venue}",
   "opp.title": "寻找对手",
   "opp.intro": "已订好场地、正在寻找另一支球队比赛的队伍。仅限已登录的18岁及以上球员。",

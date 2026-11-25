@@ -26,6 +26,7 @@ import { DateStrip } from "@/components/DateStrip";
 import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
 import { AddExtras } from "@/components/AddExtras";
+import { withSource } from "@/lib/booking-source";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -269,7 +270,11 @@ export default function GamesPage() {
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
               <ActivityGlyph sport={shared.game.sport} /> {dayLabel(shared.game.date)}, {formatHour(shared.game.startHour, t.locale)}–{formatHour(shared.game.endHour, t.locale)} ·{" "}
-              {shared.game.venueName} · {t("games.hostedBy", { name: shared.game.hostName })}
+              {/* Someone else's game, opened from a link to it: a booking at the venue from here came by a shared link (lib/booking-source.ts). */}
+              <Link href={withSource(`/venue/${shared.game.venueId}`, "shared")} className="underline">
+                {shared.game.venueName}
+              </Link>{" "}
+              · {t("games.hostedBy", { name: shared.game.hostName })}
             </span>
             {join(shared.game, "shared", shared.link)}
           </div>
@@ -381,7 +386,7 @@ export default function GamesPage() {
                     <ActivityGlyph sport={g.sport} /> {dayLabel(g.date)}, {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
                   </div>
                   <div className="text-sm text-slate-600">
-                    <Link href={`/venue/${g.venueId}`} className="underline">
+                    <Link href={withSource(`/venue/${g.venueId}`, "marketplace")} className="underline">
                       {g.venueName}
                     </Link>{" "}
                     · {g.courtName} · 📍 {g.area}

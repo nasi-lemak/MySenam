@@ -5,7 +5,7 @@ import { readJson } from "@/lib/read-response";
 import type { OverviewVenue } from "@/lib/platform-overview";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 
-type SortKey = "name" | "status" | "bookings7" | "bookings30" | "staffLastSeen" | "openCases" | "flags";
+type SortKey = "name" | "status" | "bookings7" | "bookings30" | "marketplace30" | "staffLastSeen" | "openCases" | "flags";
 
 const STATE_ORDER = { live: 0, suspended: 1, draft: 2 } as const;
 const flagCount = (v: OverviewVenue) => Number(v.quietLive) + Number(v.staffAway);
@@ -32,7 +32,7 @@ export function sortVenues(venues: OverviewVenue[], key: SortKey, ascending: boo
 
 /**
  * The platform overview (lib/platform-overview.ts, `/api/admin/platform-overview`), for the platform owner: every venue
- * with its status, bookings made in the last 7 and 30 days, when its staff were last seen, its open support cases, and a
+ * with its status, bookings made in the last 7 and 30 days (and of the 30 days', those through MySenam's own search), when its staff were last seen, its open support cases, and a
  * flag where it is live with no bookings, or its staff have not signed in, for 14 days. Sortable by any column. Counts
  * only: nobody is named.
  */
@@ -75,6 +75,7 @@ export function PlatformOverview() {
     ["status", t("spt.o.status")],
     ["bookings7", t("spt.o.week")],
     ["bookings30", t("spt.o.month")],
+    ["marketplace30", t("spt.o.marketplace")],
     ["staffLastSeen", t("spt.o.seen")],
     ["openCases", t("spt.o.cases")],
     ["flags", t("spt.o.flags")],
@@ -123,6 +124,7 @@ export function PlatformOverview() {
                   <td className="px-2 py-1.5">{t(`spt.o.state.${v.status}`)}</td>
                   <td className="px-2 py-1.5 tabular-nums">{v.bookings7}</td>
                   <td className="px-2 py-1.5 tabular-nums">{v.bookings30}</td>
+                  <td className="px-2 py-1.5 tabular-nums" data-testid={`marketplace-${v.id}`}>{v.marketplace30 ?? 0}</td>
                   <td className="px-2 py-1.5">{v.staffLastSeen ? clock.when(v.staffLastSeen, v.id) : t("spt.o.never")}</td>
                   <td className="px-2 py-1.5 tabular-nums">{v.openCases}</td>
                   <td className="px-2 py-1.5">

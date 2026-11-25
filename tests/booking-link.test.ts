@@ -46,7 +46,10 @@ describe("the booking link", () => {
     if (!desk.ok) throw new Error(desk.error);
     const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(desk.admin.id)).token}`;
     const mine = await link(new NextRequest(`http://localhost/api/admin/booking-link?venueId=${a.id}`, { headers: { cookie } }));
-    expect(await mine.json()).toEqual({ url: `https://book.example.my/venue/${a.id}` });
+    // The venue's own link says so (lib/booking-source.ts), and carries a tag the venue gives, checked.
+    expect(await mine.json()).toEqual({ url: `https://book.example.my/venue/${a.id}?via=venue_link`, tag: null });
+    const tagged = await link(new NextRequest(`http://localhost/api/admin/booking-link?venueId=${a.id}&tag=Poster-June`, { headers: { cookie } }));
+    expect(await tagged.json()).toEqual({ url: `https://book.example.my/venue/${a.id}?via=venue_link&c=poster-june`, tag: "poster-june" });
     expect((await link(new NextRequest(`http://localhost/api/admin/booking-link?venueId=${b.id}`, { headers: { cookie } }))).status).toBe(403);
   });
 });

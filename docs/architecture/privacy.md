@@ -1199,6 +1199,26 @@ default**, as off-site backups abroad do.
 - **Retention:** the queue's rows are the books' own record of what was sent and are kept with
   the venue; the oauth states last fifteen minutes.
 
+### Where a booking came from
+
+Each booking keeps the channel it came through and, from the venue's own link, the venue's
+campaign tag ([where bookings came from](../features/reporting.md#where-bookings-came-from);
+`bookings.came_from`, `bookings.campaign_tag`, migration 0386). **Nothing personal and no
+tracking:**
+
+- A link says where it is from (`?via=`, and the venue's `?c=`), and the booking keeps that
+  word, checked against a fixed list or a fixed shape. No cookie is set, no tracking pixel or
+  third-party script is loaded, nothing is read about the person or their device, and nothing
+  is sent anywhere.
+- A tag is the venue's own label for where it put a link (*poster-june*), at most 40 letters,
+  digits, dashes and underscores (an email address cannot be one). The dashboard asks for the
+  place the link goes, never a person; the app cannot tell a number typed as a tag from any
+  other, so that rests with the venue.
+- Reports show counts and money by channel and tag, never who booked; the bookings export has
+  the two columns beside the customer details it already carries, for the venue's managers.
+- **Retention and erasure:** the two columns are the booking's own and go with it, kept as
+  its other fields are; neither names anybody, so erasure leaves them as they are.
+
 ## Where personal data is kept
 
 Four places are distinct, and none implies another: the **operating

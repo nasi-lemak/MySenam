@@ -15,6 +15,7 @@ import { localTimeOf, money } from "@/lib/region";
 import { formatMinute } from "@/lib/interval";
 import { lengthsUpTo } from "@/lib/booking-rules";
 import { MAX_RECUR_WEEKS, type Booking, type PublicPolicy, type Sport, type StartOption } from "@/lib/types";
+import type { LinkChannel } from "@/lib/booking-source";
 
 /**
  * A day, a free time with the coach, a length, and who is coming: then a
@@ -29,6 +30,7 @@ export default function CoachBooking({
   dates,
   payOnline,
   timeZone,
+  source = null,
 }: {
   venueId: number;
   /** For the waiver's wording. */
@@ -37,6 +39,8 @@ export default function CoachBooking({
   dates: string[];
   payOnline: boolean;
   timeZone: string;
+  /** Where the visitor came from, as the venue page's link said (lib/booking-source.ts): sent with the booking, checked there. */
+  source?: { via: LinkChannel | null; tag: string | null } | null;
 }) {
   const t = useT();
   const [sport, setSport] = useState<Sport>(coach.sports[0]);
@@ -129,6 +133,8 @@ export default function CoachBooking({
           skipConflicts: weeks > 1,
           ...(payFromWallet ? { payFromWallet: true } : {}),
           agreeWaiver,
+          ...(source?.via ? { via: source.via } : {}),
+          ...(source?.tag ? { tag: source.tag } : {}),
         }),
       });
       const data = await readJson(res);

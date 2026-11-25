@@ -76,7 +76,7 @@ describe("walking in or booking a time", () => {
     expect(card.textContent).toContain("RM8");
     expect(card.textContent).toContain("at the desk");
     expect(card.textContent).toContain("Right now: Quiet");
-    expect(within(card).getByRole("link", { name: "How to get in" }).getAttribute("href")).toBe(`/venue/4?date=${DATE}&sport=gym#entry`);
+    expect(within(card).getByRole("link", { name: "How to get in" }).getAttribute("href")).toBe(`/venue/4?date=${DATE}&sport=gym&via=marketplace#entry`);
   });
 
   it("books a time when asked, with the times back, and keeps the choice in the address", async () => {

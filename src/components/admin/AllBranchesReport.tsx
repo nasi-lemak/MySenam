@@ -10,6 +10,7 @@ import { sportLabel } from "@/lib/i18n";
 import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { percent } from "./shared";
+import { BookingSources } from "./BookingSources";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -253,6 +254,8 @@ export function AllBranchesReport({
               </table>
             </div>
           )}
+
+          <BookingSources bySource={data.total.bySource ?? []} byTag={data.total.byTag ?? []} all />
         </>
       ) : null}
       <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">{t("brx.perBranch")}</p>
