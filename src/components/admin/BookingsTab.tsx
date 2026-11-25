@@ -21,6 +21,7 @@ import { isDay, placeParam, setPlaceParams, UpdatedNote, useAddressed, useAutoRe
 import { clockTime, money, region } from "@/lib/region";
 import { isConcessionPreset } from "@/lib/concessions-shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useTabName } from "./TabNames";
 import { HelpTip } from "./guide/HelpTip";
 import PassAllocation, { passCodesOf, type AllocPass } from "@/components/PassAllocation";
 import type { PlanPlace } from "@/lib/pass-rules";
@@ -143,6 +144,8 @@ export interface DayVenue {
 
 export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   const t = useStaffT();
+  // The venue's tab by the name on this account's tab bar (B92).
+  const tabName = useTabName();
   const clock = useStaffClock();
   // The day is in the address, as the tab is (components/admin/place.tsx).
   const [date, setDate] = useAddressed("date", todayLocal, isDay);
@@ -977,7 +980,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.blockFailed")));
-      setNotice(t("bk.blocked", { phone: b.phone, venue: b.venueName }));
+      setNotice(t("bk.blocked", { phone: b.phone, venue: b.venueName, place: tabName("venues") }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.blockFailed"));
     }

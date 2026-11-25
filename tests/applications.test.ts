@@ -11,6 +11,7 @@ import {
   approveApplication,
   confirmApplicationEmail,
   goLiveStatus,
+  applicantEmailsSent,
   requestGoLive,
   listApplications,
   locationReport,
@@ -155,6 +156,8 @@ describe("going live", () => {
     const asked = await requestGoLive(manager, applied.application.venueId!);
     expect(asked).toEqual({ ok: false, error: "Add at least one court, with its rates." });
     expect((await goLiveStatus(applied.application.venueId!))?.missing).toEqual(["Add at least one court, with its rates."]);
+    // This test's install sends no email to people who apply, so the banner is told not to promise one (round 11's follow-ups).
+    expect((await goLiveStatus(applied.application.venueId!))?.emailsWhenLive).toBe(applicantEmailsSent());
   });
 
   it("puts the venue in front of customers, and starts its free months", async () => {

@@ -229,13 +229,18 @@ export const CONFIRM_DAYS = RETENTION.unconfirmedApplicationDays;
  * where no mail server is set up (or sending is only logged), so the caller
  * goes on without it, as it says.
  */
+/** Whether this install emails the people who apply: a mail server, and not only a log of what would be sent. */
+export function applicantEmailsSent(): boolean {
+  return transportOverridden() || (emailConfig() !== null && process.env.MYSENAM_SEND !== "log");
+}
+
 async function emailApplicant(
   to: string,
   subject: string,
   text: string,
   opts: { kind: "account_email" | "applicant"; dedupeKey: string; expiresMinutes?: number }
 ): Promise<boolean> {
-  if (!transportOverridden() && (!emailConfig() || process.env.MYSENAM_SEND === "log")) {
+  if (!applicantEmailsSent()) {
     if (process.env.MYSENAM_SEND === "log") console.info(`[email] → ${to}\n${subject}\n${text}\n`);
     return false;
   }
@@ -571,6 +576,8 @@ export interface GoLiveStatus {
   missing: string[];
   /** The same, as phrases a staff screen says in the staff language. */
   missingPhrases: StaffText[];
+  /** Whether the venue's people are emailed when it goes live: not on an install that cannot send email, where the banner says they will see it there. */
+  emailsWhenLive: boolean;
 }
 
 export async function goLiveStatus(venueId: number): Promise<GoLiveStatus | null> {
@@ -589,6 +596,7 @@ export async function goLiveStatus(venueId: number): Promise<GoLiveStatus | null
     request: row ?? null,
     missing: needs.map(englishOf),
     missingPhrases: needs,
+    emailsWhenLive: applicantEmailsSent(),
   };
 }
 

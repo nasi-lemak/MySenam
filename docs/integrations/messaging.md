@@ -20,6 +20,10 @@ on a message arriving. Messages are the copy they keep:
   series, and a reminder an hour before), so it is in their diary in a tap.
   It costs next to nothing. The booking form asks for the address as *Email
   (for your code + calendar)*.
+  The confirmation says its link opens the booking itself, and that without
+  it the booking is found on *My Booking* by its code and phone number
+  (`msg.confirmedLink`); on WhatsApp the approved template keeps its own
+  wording ([templates](whatsapp-templates.md#mysenam_booking_confirmed)).
 - **WhatsApp for what must not be missed** (`WHATSAPP_TOKEN` +
   `WHATSAPP_PHONE_NUMBER_ID`). Each venue chooses under *Venue details →
   WhatsApp messages*:

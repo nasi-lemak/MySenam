@@ -8,7 +8,7 @@ import { said, withPhrase } from "./staff-text";
 import { addDays, formatHour, isPastSlot, isWithinCancelWindow, localDateOf, todayISO } from "./time";
 import { extensionsToGiveBack, oweExtensions, payOutExtensions, settleExtensionOwed } from "./booking-extensions";
 import { addonPurchasesToGiveBack, oweAddonPurchases, payOutAddonPurchases, settleAddonPurchaseOwed } from "./addon-purchases";
-import { bookingCancelTerms } from "./cancel-policy";
+import { bookingCancelTerms, lateCancelTerms } from "./cancel-policy";
 import { policyRefusal } from "./policy-overrides";
 import type { StaffRole } from "./roles";
 import { COUNTER_METHODS, PAID_VIA_LABELS, type Booking, type CounterMethod, type PaidVia, type Refusal } from "./types";
@@ -16,6 +16,7 @@ import {
   accessGivenTo,
   adminCancelBooking,
   depositGone,
+  findBooking,
   findBookingByCode,
   getCourt,
   hasOpenHire,
@@ -212,6 +213,40 @@ export async function previewStaffCancel(code: string, role: StaffRole): Promise
   if (!b) return policyRefusal("BOOKING_NOT_FOUND");
   if (b.status === "cancelled") return policyRefusal("ALREADY_CANCELLED");
   return { ok: true, preview: await staffCancelTerms(b, role) };
+}
+
+/** What a customer is told before they confirm cancelling their own booking: what goes back and what the venue keeps. */
+export interface CustomerCancelPreview {
+  /** What goes back, the way it was paid (online, credit, a pass, or owed back at the counter). */
+  refund: number;
+  /** What the venue keeps of it, by the terms the booking was sold on. */
+  kept: number;
+  late: boolean;
+  /** The share kept of a late cancellation; 100 where the court is given back with nothing refunded. */
+  keptPercent: number | null;
+  how: PaidHowKind;
+}
+
+/**
+ * The figures a customer's own cancellation will use, worked out before they confirm (My Booking): what was paid as the
+ * staff's preview counts it (`staffCancelTerms`), and the share the venue keeps by the terms the booking was sold on, as
+ * the cancellation itself takes it (`lateCancelTerms`, lib/store.ts `customerCancel`). Writes nothing. Whether it may be
+ * cancelled at all is the cancellation's to say.
+ */
+export async function previewCustomerCancel(code: string, phone: string): Promise<{ ok: true; preview: CustomerCancelPreview } | Refusal> {
+  const b = await findBooking(code, phone);
+  if (!b) return policyRefusal("BOOKING_NOT_FOUND_CODE");
+  if (b.status === "cancelled") return policyRefusal("ALREADY_CANCELLED");
+  const terms = await staffCancelTerms(b, "manager");
+  const all = terms.options.find((o) => o.outcome === "back")!.refund;
+  if (!terms.late) return { ok: true, preview: { refund: all, kept: 0, late: false, keptPercent: null, how: terms.how } };
+  const own = await bookingCancelTerms(b.id);
+  const late = own ? lateCancelTerms(own) : null;
+  const keep = late?.keep ?? null;
+  // The staff preview's own `keep` where it is the same share (it leaves a player's extras whole); else the share of all of it.
+  const option = keep !== null && terms.keptPercent === keep ? terms.options.find((o) => o.outcome === "keep") : undefined;
+  const refund = keep === null ? all : (option?.refund ?? roundMoney(all * (1 - keep / 100)));
+  return { ok: true, preview: { refund, kept: roundMoney(all - refund), late: true, keptPercent: keep, how: terms.how } };
 }
 
 /** Who is cancelling: recorded with any payout or credit. */

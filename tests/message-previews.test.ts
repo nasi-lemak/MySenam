@@ -47,7 +47,7 @@ describe("previewing the messages customers receive", () => {
     const [confirmed, reminder, cancelled] = shown.previews;
     expect(confirmed.email.subject).toBe(t("msg.confirmedSubject", { code: "SAMPLE", venue: "Dewan Pratonton" }));
     expect(confirmed.email.body).toBe(
-      t("msg.confirmed", {
+      t("msg.confirmedLink", {
         name: "Sample",
         code: "SAMPLE",
         where,
@@ -68,9 +68,9 @@ describe("previewing the messages customers receive", () => {
   it("gives the WhatsApp text as its approved template reads, filled in", async () => {
     const shown = (await messagePreviews(venueId, "en"))!;
     const confirmed = shown.previews[0];
-    // The template is the email's own phrase: with nothing that needs flattening, the words are the same.
+    // The template keeps the wording Meta approved, the email says its link opens the booking: the same up to that sentence.
     expect(templateText("booking_confirmed", "en").params).toContain("code");
-    expect(confirmed.whatsapp.text).toBe(confirmed.email.body);
+    expect(confirmed.whatsapp.text).toBe(confirmed.email.body.replace("This link opens the booking, to see, pay or cancel it:\na private link\n\nWithout the link, find it on My Booking with this code and your phone number.", "To see, pay or cancel it, open a private link and enter the code."));
     expect(whatsappText("booking_reminder", "en", { name: "A\nB", code: "X", where: "w", when: "n", link: "" })).toContain("A · B");
   });
 
@@ -98,7 +98,12 @@ describe("previewing the messages customers receive", () => {
     expect(preview.live).toBe(true);
     // Everything but the person, the code and the link is the same, word for word.
     const same = (text: string, code: string, link: string, name: string) => text.replace(code, "CODE").replace(link, "LINK").replace(name, "NAME");
-    const link = /open (.+) and enter the code/.exec(real.body)![1];
+    const link = /to see, pay or cancel it:\n(\S+)\n/.exec(real.body)![1];
+    // The email says its link opens the booking, with the code and number as the way in without it; WhatsApp keeps
+    // the template Meta approved, word for word (round 11's follow-ups).
+    expect(real.body).toContain("Without the link, find it on My Booking with this code and your phone number.");
+    expect(real.body).not.toContain("and enter the code");
+    expect(whatsappText("booking_confirmed", "en", { name: "Nurul", code: "C", where: "W", when: "T", total: "RM", link: "L" })).toContain("open L and enter the code.");
     expect(same(preview.previews[0].email.body, "SAMPLE", "a private link", "Sample")).toBe(same(real.body, made.booking.code, link, "Nurul"));
     expect(same(preview.previews[0].email.subject, "SAMPLE", "", "")).toBe(same(real.subject!, made.booking.code, "", ""));
   });

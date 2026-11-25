@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { ACTION_LABELS, type StaffAction } from "@/lib/activity-labels";
+import { retellVenueChange } from "@/lib/venue-changes";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 
@@ -465,7 +466,7 @@ export function ActivityPanel({ venueId, from, to }: { venueId: number; from: st
                   <td className="px-3 py-2 font-medium">{a.adminName}</td>
                   <td className="px-3 py-2">{Object.hasOwn(ACTION_PHRASES, a.action) ? t(ACTION_PHRASES[a.action]) : (ACTION_LABELS[a.action] ?? a.action)}</td>
                   <td className="px-3 py-2 font-mono text-xs text-brand-700">{a.bookingCode ?? ""}</td>
-                  <td className="px-3 py-2 text-slate-600">{a.detail ?? ""}</td>
+                  <td className="px-3 py-2 text-slate-600">{a.action === "settings.changed" && a.detail ? retellVenueChange(a.detail, t) : (a.detail ?? "")}</td>
                 </tr>
               ))
             )}

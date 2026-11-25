@@ -3,6 +3,7 @@ import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { readJsonObject, refusal } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import {
+  anyHistorical,
   historicalCandidate,
   historicalCandidates,
   historicalRecords,
@@ -18,13 +19,15 @@ export const dynamic = "force-dynamic";
  * Cancellations from before the obligation was written (ADR 0078; lib/historical-counter-refunds.ts): a manager's (front desk is refused by
  * `MANAGER_ONLY`), at their own venues only.
  *
- * GET: `{ since, candidates, records }`: when migration 0346 was applied, the credit notes still to review at the manager's venues (with the
+ * GET `?any=1`: `{ any }`, whether there is anything here for these venues. GET: `{ since, candidates, records }`: when migration 0346 was applied, the credit notes still to review at the manager's venues (with the
  * evidence: activity-log actions, other credit notes, stored credit, payouts on the booking) and the reconciliations already recorded.
  */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
   const scope = admin.venueIds ?? null;
+  // `?any=1`: only whether there is anything to review or recorded, for the day list to offer the review or not.
+  if (req.nextUrl.searchParams.get("any") === "1") return NextResponse.json({ any: await anyHistorical(scope) });
   return NextResponse.json({ since: await obligationSince(), candidates: await historicalCandidates(scope), records: await historicalRecords(scope) });
 }
 

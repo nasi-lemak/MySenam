@@ -10,6 +10,7 @@ import type { BuiltTopic, GuideLink } from "@/lib/guide/playbook/types";
 import type { DashboardTab, GuideRole } from "@/lib/guide/shell";
 import { setPlaceParams } from "../place";
 import { useStaffT } from "../StaffLanguage";
+import { useTabWords } from "../TabNames";
 import { BlockView } from "./PlaybookDocument";
 
 /**
@@ -95,7 +96,9 @@ export function openInDashboard(tab: DashboardTab, params: Record<string, string
 /** What a topic says, drawn with the playbook's renderer; its links open the screen they name. */
 export function TopicBody({ answer, onGo }: { answer: TopicAnswer; onGo: (link: GuideLink) => void }) {
   const t = useStaffT();
-  const speaker: Speaker = useMemo(() => ({ t, locale: t.locale }), [t]);
+  const tabWords = useTabWords(t as Speaker["t"]);
+  // Tabs named as this account's tab bar names them (B92).
+  const speaker: Speaker = useMemo(() => ({ t: tabWords, locale: t.locale }), [t, tabWords]);
   return (
     <div className="space-y-2" data-topic={answer.topic.id}>
       {answer.topic.blocks.map((block, i) => (
@@ -144,7 +147,9 @@ export function HelpTip({
   const [open, setOpen] = useState(false);
   const { state, load } = useTopic(venueId ?? 0, topicId);
   const titleId = useId();
-  const speaker: Speaker = useMemo(() => ({ t, locale: t.locale }), [t]);
+  const tabWords = useTabWords(t as Speaker["t"]);
+  // Tabs named as this account's tab bar names them (B92).
+  const speaker: Speaker = useMemo(() => ({ t: tabWords, locale: t.locale }), [t, tabWords]);
 
   // Where the topic is not written for the role, or the server has none for it, there is no tip at all.
   useEffect(() => {

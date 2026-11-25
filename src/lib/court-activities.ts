@@ -71,6 +71,15 @@ export function offeredCourts(courts: Court[]): Court[] {
 }
 
 /** The activities offered across these courts, in the catalogue's order (others after). */
+/**
+ * Whether launch and tide windows can apply to these resources: one offers water hire (the catalogue's `water`
+ * category: kayaks, canoes, paddle boards, boats). Nothing else in the code ties a window to an activity, so the
+ * staff screen offers the windows only here, or where a rule already exists.
+ */
+export function offersWaterHire(courts: Pick<Court, "sport" | "activities">[]): boolean {
+  return courts.some((c) => courtSports(c).some((s) => activity(s).category === "water"));
+}
+
 export function sportsOf(courts: Pick<Court, "sport" | "activities">[]): Sport[] {
   const here = new Set(courts.flatMap(courtSports));
   const known = activityKeys();

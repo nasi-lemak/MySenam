@@ -203,3 +203,30 @@ describe("adding a branch", () => {
     expect(screen.getByText(/Never bookings, customers/)).toBeTruthy();
   });
 });
+
+describe("the draft banner's word about going live (round 11's follow-ups)", () => {
+  const banner = async (emailsWhenLive: boolean, status: "draft" | "pending") => {
+    TESTS = [];
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/admin/test-bookings")) return json({ live: false, bookings: [] });
+      return json({ state: "draft", suspension: null, request: { status, reason: null }, missing: [], emailsWhenLive });
+    });
+    const view = render(<GoLiveBanner venueId={7} refreshKey="x" onChange={() => {}} />);
+    await act(async () => {});
+    const text = view.container.textContent ?? "";
+    view.unmount();
+    return text;
+  };
+
+  it("promises an email only where the install sends one; otherwise says it shows here", async () => {
+    expect(await banner(true, "pending")).toContain("We are checking it, and will email you once it is live.");
+    const quiet = await banner(false, "pending");
+    expect(quiet).toContain("This install sends no email, so look here: once it is live, this banner goes.");
+    expect(quiet).not.toMatch(/email you/);
+    expect(await banner(true, "draft")).toContain("we check it is real, email you, and customers can find it from then.");
+    const draft = await banner(false, "draft");
+    expect(draft).toContain("This install sends no email: you will see here when it is live.");
+    expect(draft).not.toMatch(/email you/);
+  });
+});
+

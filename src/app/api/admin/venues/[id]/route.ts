@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { changedVenueFields, venueChangeDetail } from "@/lib/venue-changes";
 import { readMinute } from "@/lib/api";
 import { isMinute } from "@/lib/interval";
 import { denyVenue, isOwner, requireAdmin } from "@/lib/admin-auth";
@@ -147,8 +148,11 @@ export async function PATCH(
 
   const before = await getVenue(venueId);
   const result = await updateVenue(venueId, changes);
-  if (result.ok)
-    await logFromRequest(req, { venueId, action: "settings.changed", detail: `Venue details: ${Object.keys(changes).join(", ")}` });
+  // Only what is not as it was, by the names staff know (lib/venue-changes.ts): a save of the whole form that changed the
+  // hours alone says the hours. A save that changed nothing writes no entry.
+  const changed = result.ok && before ? changedVenueFields(before, changes, { pin, amenities }) : Object.keys(changes).length > 0 ? null : [];
+  if (result.ok && (changed === null || changed.length > 0))
+    await logFromRequest(req, { venueId, action: "settings.changed", detail: changed ? venueChangeDetail(changed) : `Venue details: ${Object.keys(changes).join(", ")}` });
   if (!result.ok)
     return NextResponse.json(
       // Narrowed hours name every booking they would leave outside (lib/dated-changes.ts).

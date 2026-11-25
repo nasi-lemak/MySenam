@@ -132,7 +132,7 @@ describe("what the customer is told about a refund", () => {
     expect(await notifyRefundStates()).toBe(0);
     const made = (await notices(booking.id)).at(-1)!;
     expect(made.subject).toContain("Refund made");
-    expect(made.body).toMatch(/S\$20 refunded on \d{4}-\d{2}-\d{2}/);
+    expect(made.body).toMatch(/S\$20 refunded on [A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2}\./);
     expect(made.dedupeKey).toBe(`refund:${paymentId}:completed:20.00`);
     expect(await notices(booking.id)).toHaveLength(3);
   });

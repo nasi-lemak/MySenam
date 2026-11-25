@@ -10,6 +10,7 @@ import { money } from "@/lib/region";
 import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { useTabName } from "./TabNames";
 
 /**
  * Selling over the counter with no booking (lib/counter-sales.ts): tap items
@@ -21,6 +22,8 @@ type CartLine = { key: string; addonId: number | null; name: string; price: numb
 
 export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
+  // The venue's tab by the name on this account's tab bar (B92).
+  const tabName = useTabName();
   // Voiding a sale is a manager's (lib/roles.ts).
   const may = useStaffMay();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
@@ -123,7 +126,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
       </div>
       <p className="mt-1 text-sm text-slate-600">
         {intro[0]}
-        <em>{t("pos.extrasSection")}</em>
+        <em>{t("pos.extrasSection", { place: tabName("venues") })}</em>
         {intro[1]}
       </p>
 

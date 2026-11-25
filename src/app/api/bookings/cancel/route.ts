@@ -5,7 +5,7 @@ import { cancelBooking } from "@/lib/store";
 import { currentLocale } from "@/lib/locale";
 import { notifyBookingCancelled, tickOutbox } from "@/lib/notify";
 import { refundCancelled } from "@/lib/payments";
-import { counterRefundLines } from "@/lib/counter-refunds";
+import { counterRefundLines, previewCustomerCancel } from "@/lib/counter-refunds";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,12 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
 
+  // `preview: true`: what cancelling will give back and keep, by the figures the cancellation uses; nothing is written.
+  if ((body as Record<string, unknown>).preview === true) {
+    const seen = await previewCustomerCancel(code, phone);
+    if (!seen.ok) return refusal(seen);
+    return NextResponse.json({ preview: seen.preview });
+  }
   const result = await cancelBooking(code, phone);
   if (!result.ok) return refusal(result);
   // Money paid online goes back as the venue chose, before the customer is told.

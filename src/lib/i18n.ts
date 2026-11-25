@@ -984,6 +984,13 @@ const EN = {
   "mine.checkedIn": "✓ Checked in",
   "mine.cancelBooking": "Cancel booking",
   "mine.cancelConfirm": "Cancel this booking? The slots will be released.",
+  "mine.cancelConfirmRefund": "Cancel this booking? The {amount} you paid comes back the way you paid it, as the venue's terms say. The slots will be released.",
+  "mine.cancelConfirmNothing": "Cancel this booking? Nothing has been paid on it, so nothing is refunded. The slots will be released.",
+  "mine.lateCancelConfirmAmounts": "It is past the free-cancellation time. By the venue's terms it keeps {kept} of what you paid and {amount} comes back the way you paid it. Cancel anyway?",
+  "mine.paidRefunded": "{cur}{amount} paid, refunded",
+  "mine.paidRefundOwed": "{cur}{amount} paid, refund owed",
+  "mine.paidKept": "{cur}{amount} paid, kept by the venue",
+  "mine.paidCancelled": "{cur}{amount} paid, booking cancelled",
   "mine.cancelFailed": "Cancellation failed",
 
   // Letting yourself in
@@ -1195,6 +1202,9 @@ const EN = {
   "msg.confirmedSubject": "Booking {code} confirmed — {venue}",
   "msg.confirmed":
     "Hi {name}, your booking is confirmed.\n\nCode: {code}\n{where}\n{when}\nTotal: {total}\n\nShow the code at the front desk. To see, pay or cancel it, open {link} and enter the code.",
+  // The email's and the text message's own wording: the link opens the booking itself (lib/booking-access.ts); WhatsApp keeps the template Meta approved (msg.confirmed).
+  "msg.confirmedLink":
+    "Hi {name}, your booking is confirmed.\n\nCode: {code}\n{where}\n{when}\nTotal: {total}\n\nShow the code at the front desk. This link opens the booking, to see, pay or cancel it:\n{link}\n\nWithout the link, find it on My Booking with this code and your phone number.",
   "msg.seriesSubject": "{weeks} weekly sessions booked — {venue}",
   "msg.series":
     "Hi {name}, your weekly sessions are booked.\n\nSeries code: {code}\n{where}\n{weeks} weeks from {when}\nTotal: {total}\n\nShow the code at the front desk. To see, pay or cancel, open {link} and enter the series code.",
@@ -7027,6 +7037,13 @@ const MS: Record<Phrase, string> = {
   "mine.checkedIn": "✓ Sudah daftar masuk",
   "mine.cancelBooking": "Batalkan tempahan",
   "mine.cancelConfirm": "Batalkan tempahan ini? Waktu itu akan dilepaskan.",
+  "mine.cancelConfirmRefund": "Batalkan tempahan ini? {amount} yang anda bayar akan dipulangkan melalui cara anda membayar, mengikut terma pusat. Waktu itu akan dilepaskan.",
+  "mine.cancelConfirmNothing": "Batalkan tempahan ini? Tiada bayaran dibuat untuknya, jadi tiada bayaran balik. Waktu itu akan dilepaskan.",
+  "mine.lateCancelConfirmAmounts": "Tempoh pembatalan percuma sudah lepas. Mengikut terma pusat, pusat menyimpan {kept} daripada bayaran anda dan {amount} dipulangkan melalui cara anda membayar. Batalkan juga?",
+  "mine.paidRefunded": "{cur}{amount} dibayar, sudah dipulangkan",
+  "mine.paidRefundOwed": "{cur}{amount} dibayar, bayaran balik belum dibuat",
+  "mine.paidKept": "{cur}{amount} dibayar, disimpan oleh pusat",
+  "mine.paidCancelled": "{cur}{amount} dibayar, tempahan dibatalkan",
   "mine.cancelFailed": "Pembatalan gagal",
 
   // Masuk sendiri
@@ -7249,6 +7266,8 @@ const MS: Record<Phrase, string> = {
   "msg.confirmedSubject": "Tempahan {code} disahkan — {venue}",
   "msg.confirmed":
     "Hai {name}, tempahan anda telah disahkan.\n\nKod: {code}\n{where}\n{when}\nJumlah: {total}\n\nTunjukkan kod ini di kaunter hadapan. Untuk melihat, membayar atau membatalkannya, buka {link} dan masukkan kod ini.",
+  "msg.confirmedLink":
+    "Hai {name}, tempahan anda telah disahkan.\n\nKod: {code}\n{where}\n{when}\nJumlah: {total}\n\nTunjukkan kod ini di kaunter hadapan. Pautan ini membuka tempahan anda, untuk melihat, membayar atau membatalkannya:\n{link}\n\nTanpa pautan, cari tempahan di Tempahan Saya dengan kod ini dan nombor telefon anda.",
   "msg.seriesSubject": "{weeks} sesi mingguan ditempah — {venue}",
   "msg.series":
     "Hai {name}, sesi mingguan anda telah ditempah.\n\nKod siri: {code}\n{where}\n{weeks} minggu bermula {when}\nJumlah: {total}\n\nTunjukkan kod ini di kaunter hadapan. Untuk melihat, membayar atau membatalkan, buka {link} dan masukkan kod siri.",

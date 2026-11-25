@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
+import { useTabName } from "./TabNames";
 import { HelpTip } from "./guide/HelpTip";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { formatHour } from "@/lib/time";
@@ -15,6 +16,8 @@ interface GoLiveStatus {
   request: { status: "draft" | "pending" | "approved" | "rejected"; reason: string | null } | null;
   missing: string[];
   missingPhrases?: StaffText[];
+  /** Whether going live is emailed; not on an install that cannot send email (lib/applications.ts). */
+  emailsWhenLive?: boolean;
 }
 
 /**
@@ -41,6 +44,8 @@ export function GoLiveBanner({
   live?: boolean;
 }) {
   const t = useStaffT();
+  // The venue's tab by the name on this account's tab bar (B92).
+  const tabName = useTabName();
   // Asking to go live is a manager's (lib/roles.ts): front desk sees where the branch stands, without the button.
   const may = useStaffMay();
   const [status, setStatus] = useState<GoLiveStatus | null>(null);
@@ -151,7 +156,7 @@ export function GoLiveBanner({
       <section className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
         <p className="font-semibold">{t("live.unlisted", { name })}</p>
         <p className="mt-1">
-          {t("live.unlistedBody")}
+          {t("live.unlistedBody", { place: tabName("venues") })}
         </p>
       </section>
     );
@@ -168,14 +173,14 @@ export function GoLiveBanner({
             <HelpTip place="golive.draft" venueId={venueId} />
           </p>
           {waiting ? (
-            <p className="mt-1">{t("live.waitingBody")}</p>
+            <p className="mt-1">{t(status.emailsWhenLive === false ? "live.waitingBodyHere" : "live.waitingBody")}</p>
           ) : turnedDown ? (
             <p className="mt-1">
               {status.request?.reason ? t("live.rejectedReason", { reason: status.request.reason }) : t("live.rejected")}
             </p>
           ) : (
             <p className="mt-1">
-              {t("live.draftBody")}
+              {t(status.emailsWhenLive === false ? "live.draftBodyHere" : "live.draftBody")}
             </p>
           )}
           {!waiting && status.missing.length > 0 && (

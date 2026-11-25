@@ -19,6 +19,7 @@ import { counterOwed, counterPayoutsOn, owedRefund, settleOwed, type CancellingS
 import { getDb } from "../src/lib/db";
 import {
   HISTORICAL_REFUSALS,
+  anyHistorical,
   historicalCandidates,
   historicalRecords,
   obligationSince,
@@ -235,6 +236,12 @@ describe("the list of cancellations to review", () => {
     expect((await historicalCandidates([venueId])).map((c) => c.creditNoteId)).toContain(mine.note.id);
     expect((await historicalCandidates([otherVenueId])).map((c) => c.creditNoteId)).not.toContain(mine.note.id);
     expect(await historicalCandidates([])).toEqual([]);
+    // Whether the day list offers the review: here, yes; at a venue that began after the change, never (round 11's follow-ups).
+    expect(await anyHistorical([venueId])).toBe(true);
+    const fresh = await createVenue({ name: "Fresh Hall", area: "Ipoh", address: "x", phone: "05-111 2222" });
+    if (!fresh.ok) throw new Error("venue");
+    expect(await anyHistorical([fresh.venue.id])).toBe(false);
+    expect(await anyHistorical([])).toBe(false);
   });
 
   it("compares at a credit note's own precision, the second: a note written in the second 0346 was applied is after it, one a second earlier before it", async () => {

@@ -28,8 +28,11 @@ const preview = {
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
+let ANY = true;
 beforeEach(() => {
+  ANY = true;
   fetchMock = vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
+    if (_url.endsWith("?any=1")) return { ok: true, json: async () => ({ any: ANY }) };
     if (init?.method === "POST") {
       const body = JSON.parse(init.body ?? "{}");
       return { ok: true, json: async () => (body.preview ? { preview } : { preview, recordId: 10 }) };
@@ -46,8 +49,9 @@ describe("cancellations from before money owed back was written down", () => {
   it("loads when opened, lists the credit note with its evidence and the records, and records only after a preview and the acknowledgement", async () => {
     const done = vi.fn();
     render(<HistoricalRefunds onDone={done} onError={() => {}} />);
-    // Nothing is fetched until the manager opens it.
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Only whether there is anything here is asked; the list waits until the manager opens it.
+    await act(async () => {});
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/admin/bookings/owed/historical?any=1"]);
     await act(async () => {
       fireEvent.click(screen.getByText(/Cancellations from before money owed back was written down/));
     });
@@ -97,6 +101,14 @@ describe("cancellations from before money owed back was written down", () => {
     expect(sent[1]).toMatchObject({ creditNoteId: 77, finding: "now", acknowledgeCountedDays: true, reason: "Customer asked; never handed back" });
     expect(sent[1].preview).toBeUndefined();
     expect(done).toHaveBeenCalledWith(expect.stringContaining("Recorded for MS-OLD001"));
+  });
+
+  it("is not offered where there is nothing to review or recorded, as at a venue that began after the change", async () => {
+    ANY = false;
+    const { container } = render(<HistoricalRefunds onDone={() => {}} onError={() => {}} />);
+    await act(async () => {});
+    expect(container.textContent).toBe("");
+    expect(screen.queryByText(/Cancellations from before money owed back was written down/)).toBeNull();
   });
 
   it("is not shown to front desk", () => {

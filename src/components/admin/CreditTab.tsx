@@ -25,6 +25,7 @@ import { money, region } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { useTabName } from "./TabNames";
 import { HelpTip } from "./guide/HelpTip";
 import type { CounterMethod } from "@/lib/types";
 import type { PassProduct } from "@/lib/pass-products";
@@ -1747,6 +1748,8 @@ function tierBenefits(t: StaffT, p: Pick<Plan, "ratePercent" | "aheadDays">): st
 /** Membership plans customers can join or renew on online, paid to the venue. */
 function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[] }) {
   const t = useStaffT();
+  // The venue's tab by the name on this account's tab bar (B92).
+  const tabName = useTabName();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [online, setOnline] = useState(true);
   const [form, setForm] = useState({ name: "", months: "12", price: "", ratePercent: "", aheadDays: "" });
@@ -1847,7 +1850,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
       </p>
       {!online && (
         <p className="mt-2 text-sm font-medium text-amber-700">
-          {t("cr.plansNotShowing")}
+          {t("cr.plansNotShowing", { place: tabName("venues") })}
         </p>
       )}
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}

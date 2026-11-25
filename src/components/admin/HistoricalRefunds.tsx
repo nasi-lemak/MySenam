@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { money, shortDate } from "@/lib/region";
 import type { DayCount, HistoricalCandidate, HistoricalFinding, HistoricalPreview, HistoricalRecord } from "@/lib/historical-counter-refunds";
@@ -55,7 +55,22 @@ export function HistoricalRefunds({ onDone, onError }: { onDone: (notice: string
   const [form, setForm] = useState<Form | null>(null);
   const [preview, setPreview] = useState<HistoricalPreview | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!may("historicalRefunds")) return null;
+  // Offered only where there is something to review or already recorded: a venue that began after money owed back was
+  // written down never has, and is not shown the review (round 11's follow-ups).
+  const allowed = may("historicalRefunds");
+  const [any, setAny] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!allowed) return;
+    let live = true;
+    fetch("/api/admin/bookings/owed/historical?any=1", { cache: "no-store" })
+      .then((res) => (res.ok ? readJson(res) : null))
+      .then((body) => live && setAny(body ? body.any === true : false))
+      .catch(() => live && setAny(false));
+    return () => {
+      live = false;
+    };
+  }, [allowed]);
+  if (!allowed || !any) return null;
 
   async function load() {
     setLoading(true);

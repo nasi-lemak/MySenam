@@ -104,7 +104,9 @@ describe("the day a refund by hand is due", () => {
     await getDb().prepare("UPDATE online_refunds SET created_at = '2026-10-09 17:00:00' WHERE payment_id = ?").run(paymentId);
     const done = (await refundStatusFor([booking.id]))[0];
     expect(done).toMatchObject({ refundedAt: "2026-10-09 17:00:00", refundedOn: "2026-10-10" });
-    expect(refundStatusLine(translator("en"), done).text).toMatch(/refunded on 2026-10-10\.$/);
+    // Written as customers' dates are, in the reader's language, never the stored ISO date (round 11's follow-ups).
+    expect(refundStatusLine(translator("en"), done).text).toMatch(/refunded on Sat, 10 Oct\.$/);
+    expect(refundStatusLine(translator("ms"), done).text).toMatch(/dipulangkan pada Sab, 10 Okt\.$/);
   });
 });
 

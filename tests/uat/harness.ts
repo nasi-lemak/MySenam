@@ -79,9 +79,14 @@ export const DEVICES = {
 } as const;
 export type Device = keyof typeof DEVICES;
 
-/** Nothing on the page is wider than the screen, so nobody has to scroll sideways. */
+/**
+ * Nothing on the page is wider than the screen, so nobody has to scroll sideways. Compared with the device's own
+ * viewport: a phone's browser widens its window to a page wider than the screen (it zooms the page out to show it all),
+ * so the window's width would pass a page that is too wide.
+ */
 export async function fitsScreen(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const width = page.viewportSize()?.width;
+  return page.evaluate((w) => document.documentElement.scrollWidth - (w ?? window.innerWidth), width);
 }
 
 export class Scenario {

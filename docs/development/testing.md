@@ -324,7 +324,9 @@ screenshot; every person's browser records a video and a Playwright trace
 page offers, so the scenarios run on a fresh database or a seeded one. A
 person is on a laptop (1280 × 860) unless the scenario puts them on a phone
 (390 × 844) or a tablet (820 × 1180), touch screens both; on those, each page
-is checked to fit the screen without scrolling sideways (`fitsScreen`).
+is checked to fit the screen without scrolling sideways (`fitsScreen`), against the
+device's own viewport: a phone's browser widens its window to a page wider than the
+screen (zooming the page out), so the window's width would pass a page that is too wide.
 
 | Scenario | What happens |
 | -------- | ------------ |
@@ -438,8 +440,7 @@ would be a live call to LHDN's sandbox. The app's output is kept as
 
 A venue's first day, from listing it to its first week, is `tests/uat/first-day.uat.ts` (*First day BB* to *BE*): one
 venue followed through four scenarios, so they run as a file, in order. Its people are on a phone, and the desk on a
-tablet; a page there is checked against the device's own screen (`fitsDevice`), since a phone's browser widens its
-window to a page wider than the screen, which `fitsScreen` then passes. The venue is open round the clock so that the
+tablet. The venue is open round the clock so that the
 next hour today can be booked and checked in whenever the scenarios run, except from 23:00 Malaysian time, which the
 release profile waits out (above). They sign a venue up, pay through the Billplz stand-in and read emails from the
 server's log, so they are skipped against a deployment.
