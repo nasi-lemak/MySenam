@@ -8,6 +8,7 @@ import type { Block, CalloutKind, GuideLink, Playbook, PlaybookSection } from "@
 import type { GuideRole } from "@/lib/guide/shell";
 import { placeParam, setPlaceParams } from "../place";
 import { useStaffT } from "../StaffLanguage";
+import { useTabWords } from "../TabNames";
 
 /**
  * The operating playbook as a document (docs/features/venue-guide.md, "The
@@ -95,7 +96,9 @@ export function PlaybookDocument({
   onGo?: (link: GuideLink) => void;
 }) {
   const t = useStaffT();
-  const speaker: Speaker = useMemo(() => ({ t, locale: t.locale }), [t]);
+  const tabWords = useTabWords(t as Speaker["t"]);
+  // Tabs named as this account's tab bar names them (B92).
+  const speaker: Speaker = useMemo(() => ({ t: tabWords, locale: t.locale }), [t, tabWords]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>(() => ({ [playbook.sections[0]?.id ?? ""]: true }));
   const scrollTo = useRef<string | null>(null);

@@ -26,3 +26,20 @@ export function useTabName(): (tab: DashboardTab) => string {
   const t = useStaffT();
   return useCallback((tab: DashboardTab) => names?.[tab] ?? t(TAB_PHRASES[tab]), [names, t]);
 }
+
+/**
+ * A phrase-saying function that names the dashboard's tabs as this account's tab bar does: a tab's phrase key
+ * (`sh.tab.venueDetails`, ...) answers the tab bar's name, and every other phrase is said as `say` says it. For text
+ * built on the server from phrase keys, such as the playbook's and the contextual help's links (B92).
+ */
+export function useTabWords<K extends string, V>(say: (key: K, vars?: V) => string): (key: K, vars?: V) => string {
+  const names = useContext(NamesContext);
+  return useCallback(
+    (key: K, vars?: V) => {
+      if (names) for (const [tab, phrase] of Object.entries(TAB_PHRASES) as [DashboardTab, string][]) if (phrase === key && names[tab]) return names[tab]!;
+      return say(key, vars);
+    },
+    [names, say]
+  );
+}
+

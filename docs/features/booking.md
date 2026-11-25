@@ -679,6 +679,10 @@ it leaves
 rules and the table, `src/lib/launch-worklist.ts` the bookings a change
 leaves outside).
 
+The screen is offered where it can apply: a venue with a resource for water hire (the activity catalogue's *water*
+category: kayaks, canoes, paddle boards, boats; `offersWaterHire`, `src/lib/court-activities.ts`), or one where a rule
+was set already. A badminton hall is not shown tide tables.
+
 **This is not a safety system.** The window is only the hours the venue's own
 data leave. Whether it is safe to go out stays the venue's decision, on the
 day: the app does not know the weather, the swell or the crowd, and it says so
@@ -1408,6 +1412,13 @@ how and the venue's terms, and choose how a paid booking is settled: back the
 way it was paid, as stored credit, or keeping the venue's late share where
 its terms keep one
 ([cancelling a booking paid at the counter](payments-and-credit.md#cancelling-a-booking-paid-at-the-counter)).
+
+On *My Booking*, before a customer confirms, they are told what cancelling gives back and what the venue keeps, worked out by
+the figures the cancellation itself uses on the terms the booking was sold on (`POST /api/bookings/cancel` with `preview: true`,
+`previewCustomerCancel` in `src/lib/counter-refunds.ts`; nothing is written): *the RM30 you paid comes back the way you paid it*,
+*it keeps RM5 and RM15 comes back*, or *nothing has been paid on it*. Once cancelled, a paid booking's total no longer reads
+*✓ paid*: it reads *paid, refunded*, *paid, refund owed*, *paid, kept by the venue* or *paid, booking cancelled*, as the app
+knows it (`src/lib/cancel-words.ts`).
 
 A customer cancelling a booking they paid at the counter gets a credit note, and the money is written down as **owed back at the
 counter** (less the venue's late share, on the terms the booking was sold on) until a member of staff hands it over: the credit note is the record

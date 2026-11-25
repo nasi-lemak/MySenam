@@ -202,6 +202,21 @@ async function candidateByNote(creditNoteId: number): Promise<HistoricalCandidat
   return row ? toCandidate(row) : null;
 }
 
+/**
+ * Whether these venues have anything here at all: a credit note still to review or a reconciliation recorded. A venue
+ * that began after migration 0346 never has, so the day list offers it nothing to review (round 11's follow-ups).
+ */
+export async function anyHistorical(venueIds: number[] | null): Promise<boolean> {
+  if (venueIds && venueIds.length === 0) return false;
+  const scope = venueIds ? `v.id IN (${venueIds.map(() => "?").join(",")})` : "true";
+  const candidate = await getDb().prepare(`SELECT 1 AS one FROM (${candidatesSql(scope)}) found LIMIT 1`).get(...(venueIds ?? []));
+  if (candidate) return true;
+  const recorded = await getDb()
+    .prepare(`SELECT 1 AS one FROM counter_refunds_owed o WHERE o.historical_finding IS NOT NULL${venueIds ? ` AND o.venue_id IN (${venueIds.map(() => "?").join(",")})` : ""} LIMIT 1`)
+    .get(...(venueIds ?? []));
+  return !!recorded;
+}
+
 /** A recorded reconciliation, as the list shows it: completed, labelled historical. */
 export interface HistoricalRecord {
   id: number;

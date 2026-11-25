@@ -21,6 +21,8 @@ import type { MovedLessonOffer } from "@/lib/lesson-venue-moves";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { refundLines, refundStatusLine } from "@/lib/refund-text";
+import { cancelConfirmText, cancelledPaidLine } from "@/lib/cancel-words";
+import type { CustomerCancelPreview } from "@/lib/counter-refunds";
 import { money, region, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
 import BookingHelp from "@/components/BookingHelp";
@@ -80,6 +82,8 @@ export default function MyBookingPage() {
   const [error, setError] = useState<string | null>(null);
   /** What the venue kept of a late cancellation just made. */
   const [kept, setKept] = useState<number | null>(null);
+  // What the cancellation just made said of the money (how each part goes back), for the booking's total.
+  const [justCancelled, setJustCancelled] = useState<{ how: string }[]>([]);
   /** How money paid online for it is going back. */
   const [refunded, setRefunded] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -116,6 +120,7 @@ export default function MyBookingPage() {
       setResult(null);
       setKept(null);
       setRefunded([]);
+      setJustCancelled([]);
       try {
         const proof = "link" in by ? `t=${encodeURIComponent(by.link)}` : `phone=${encodeURIComponent(by.phone)}`;
         const res = await fetch(`/api/bookings?code=${encodeURIComponent(by.code)}&${proof}`, { cache: "no-store" });
@@ -182,6 +187,7 @@ export default function MyBookingPage() {
     setError(null);
     setKept(null);
     setRefunded([]);
+    setJustCancelled([]);
     try {
       window.history.replaceState(null, "", "/my-booking");
     } catch {
@@ -245,18 +251,19 @@ export default function MyBookingPage() {
     const askLate = late && keep > 0 && bk.paymentStatus === "paid" && bk.totalPrice > 0;
     // Late and unpaid: no fee, but a strike against the number, where the venue counts them.
     const strike = late && bk.paymentStatus !== "paid" && venue.strikeLimit != null;
-    if (
-      !window.confirm(
-        askLate
-          ? giveBack
-            ? t("q8a.giveBackConfirm")
-            : t("mine.lateCancelConfirm", { pct: keep })
-          : strike
-            ? t("mine.lateStrikeConfirm")
-            : t("mine.cancelConfirm")
-      )
-    )
-      return;
+    // What cancelling gives back and keeps, by the figures the cancellation itself uses, said before they confirm.
+    let preview: CustomerCancelPreview | null = null;
+    try {
+      const seen = await fetch("/api/bookings/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, phone, preview: true }),
+      });
+      if (seen.ok) preview = ((await readJson(seen)) as { preview?: CustomerCancelPreview }).preview ?? null;
+    } catch {
+      // The plain question instead.
+    }
+    if (!window.confirm(cancelConfirmText(t, { preview, strike, giveBack, askLate, keepPercent: keep }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -270,6 +277,7 @@ export default function MyBookingPage() {
       setResult({ ...result, booking: data.booking });
       setKept(data.kept ?? null);
       setRefunded(refundLines(t, data.refunds));
+      setJustCancelled(data.refunds ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("mine.cancelFailed"));
     } finally {
@@ -487,6 +495,8 @@ export default function MyBookingPage() {
                   ? t("price.free")
                   : b.holdUntil && b.paymentStatus === "unpaid"
                     ? t("hold.total", { amount: b.totalPrice })
+                    : b.paymentStatus === "paid" && b.status === "cancelled"
+                      ? cancelledPaidLine(t, b.totalPrice, { refunds: result.refunds ?? [], justCancelled: justCancelled as never, kept })
                     : b.paymentStatus === "paid"
                   ? b.paidOnline
                     ? `${t("mine.paid", { amount: b.totalPrice })} · ${t("pay.paidOnline")}`

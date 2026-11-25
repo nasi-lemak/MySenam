@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Court } from "@/lib/types";
 import type { Phrase } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
+import { offersWaterHire } from "@/lib/court-activities";
 import { courtSports } from "@/lib/court-activities";
 import { formatMinute } from "@/lib/interval";
 import { offsetMs } from "@/lib/region";
@@ -141,11 +142,13 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/launch-windows?venueId=${venueId}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await readJson(res);
+    setLoaded(true);
     setRules(data.rules ?? []);
     setStations(data.stations ?? []);
     setStranded(data.stranded ?? []);
@@ -243,6 +246,9 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const chosen = form ? courts.find((c) => c.id === Number(form.courtId)) : undefined;
 
+  // Only for water hire, where a window can apply (lib/court-activities.ts `offersWaterHire`), or where a rule was set already:
+  // a badminton hall is not shown tide tables.
+  if (!offersWaterHire(courts) && (!loaded || rules.length === 0)) return null;
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="launch-windows">
       <h3 className="font-semibold">{t("wtrs.title")}</h3>

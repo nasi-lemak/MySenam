@@ -147,7 +147,9 @@ export function CountedGridCore({
         </div>
       )}
       {rules.kind === "boulders" && <p className="mt-1 text-xs text-slate-500">{t("legend")}</p>}
-      <div className="mt-2 overflow-x-auto">
+      {/* Positioned, so the visually hidden column heading (sr-only, absolutely placed) scrolls inside it rather than
+          widening the page on a phone (B105). */}
+      <div className="relative mt-2 overflow-x-auto" data-testid="counted-scroller">
         <table className="w-full">
           <thead>
             <tr>

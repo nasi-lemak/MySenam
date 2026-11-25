@@ -174,7 +174,8 @@ async function confirmedMessage(input: {
       calendar: calendarFor(bookings, shown ?? (group ? (b) => names.get(b.courtId)! : input.courtName), venue),
       locale,
       subject: series ? "msg.seriesSubject" : "msg.confirmedSubject",
-      body: series ? "msg.series" : "msg.confirmed",
+      // The email and the text message say the link opens the booking; WhatsApp sends the template Meta approved (msg.confirmed, lib/transports.ts).
+      body: series ? "msg.series" : "msg.confirmedLink",
       // A retried request must not confirm the same booking twice.
       dedupeKey: `confirmed:${code}`,
       vars: {

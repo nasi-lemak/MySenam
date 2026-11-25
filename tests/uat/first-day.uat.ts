@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, fillContact, gone, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { dayAhead, fillContact, fitsScreen, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { canReadEmails, emailed } from "./uatc-support";
 
 /**
@@ -55,15 +55,6 @@ const day: {
   walkIn?: { code: string; paid: number };
 } = {};
 
-/**
- * Nothing on the page is wider than the device's own screen. A phone's browser widens its window to a page wider
- * than the screen (it zooms out to show it all), so the window's width (`fitsScreen` in harness.ts) can pass a page
- * that is too wide; this compares with the screen itself.
- */
-async function fitsDevice(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - screen.width);
-}
-
 /** A tab of the dashboard, from its tab bar (which wraps on a phone), and known to be open. */
 async function tab(page: Page, name: string): Promise<void> {
   const button = page.getByRole("navigation", { name: "Dashboard sections" }).getByRole("button", { name, exact: true });
@@ -114,7 +105,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await page.waitForURL(/\/list-your-venue/);
       // The map is drawn in the browser only, so once it is there the form is live.
       await page.getByRole("button", { name: "Zoom in" }).waitFor();
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });
 
     await s.step(bb, "fills in the venue and themselves, pins it from where they stand, and signs up", async () => {
@@ -145,7 +136,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await checklist.getByText(/how late customers may cancel under Branches & staff\./).waitFor();
       expect(await checklist.getByRole("button", { name: "Branches & staff" }).count()).toBe(3);
       expect(await checklist.getByText(/Venue details/).count()).toBe(0);
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
       const href = await page.getByRole("link", { name: "See your page ↗" }).getAttribute("href");
       return Number(/\/venue\/(\d+)/.exec(href ?? "")![1]);
     });
@@ -198,7 +189,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       const [pub] = await Promise.all([bb.context.waitForEvent("page"), checklist.getByRole("link", { name: "Open your booking page ↗" }).tap()]);
       await pub.getByText("Bookings you make here are test bookings.").waitFor();
       await pub.getByText(/^Open 24 hours, every day/).waitFor();
-      expect(await fitsDevice(pub)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(pub)).toBeLessThanOrEqual(1);
       await firstFreeHour(pub, "Court 1");
       await fillContact(pub, { name: "Bee Bee Tan", phone: bb.phone });
       await pub.getByRole("button", { name: /^Book unpaid · RM[1-9]\d*$/ }).tap();
@@ -214,6 +205,8 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await gone(page.getByText("Set up your venue"));
       await page.getByRole("button", { name: "Ask to go live" }).tap();
       await page.getByText("Your venue is waiting to go live").waitFor();
+      // The acceptance server only logs its email, so the banner promises none: it says to look here (round 11's follow-ups).
+      await page.getByText("We are checking it. This install sends no email, so look here: once it is live, this banner goes.").waitFor();
     });
 
     const owner = await signInOwner(await s.actor("Platform owner"));
@@ -254,7 +247,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       for (const name of MANAGER_TABS) {
         await tab(page, name);
         await page.waitForLoadState("networkidle");
-        expect(await fitsDevice(page), name).toBeLessThanOrEqual(1);
+        expect(await fitsScreen(page), name).toBeLessThanOrEqual(1);
       }
       await tab(page, "Bookings");
     });
@@ -280,13 +273,13 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       // Midnight to midnight is said as round the clock, never "12:00 AM – 12:00 AM" (B93).
       await page.getByText(/^Open 24 hours, every day · free cancellation until 2 hours before your slot/).waitFor();
       expect(await page.getByText("12:00 AM – 12:00 AM").count()).toBe(0);
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });
 
     const booked = await s.step(bc, "picks the next free hour on Court 1 today, reads the terms and books it", async () => {
       const { price } = await firstFreeHour(page, "Court 1");
       await page.getByText("Free cancellation until 2 hours before your slot starts.").waitFor();
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
       await page.getByRole("button", { name: `Book · RM${price}`, exact: true }).tap();
       await page.getByText("Booking confirmed!").waitFor({ timeout: 15_000 });
       return { code: await codeOn(page), price };
@@ -300,7 +293,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       expect(await page.getByTestId("bill-amount").textContent()).toBe(`RM${booked.price}.00`);
       await page.getByRole("button", { name: "Pay", exact: true }).tap();
       await page.getByText(`Thank you. RM${booked.price} has been paid for ${booked.code}.`).waitFor({ timeout: 20_000 });
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });
 
     await s.step(bc, "is emailed the confirmation, whose link opens My Booking on the phone showing it paid online", async () => {
@@ -310,7 +303,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await page.goto(/https?:\/\/\S+\/my-booking\?\S+/.exec(mail.text)![0]);
       await page.locator(".font-mono").filter({ hasText: booked.code }).first().waitFor();
       await page.getByText(`RM${booked.price} ✓ paid · Paid online`).waitFor();
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });
   });
 
@@ -347,7 +340,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await dp.getByRole("button", { name: /sign out/i }).waitFor({ timeout: 15_000 });
       await dp.getByText("Front desk", { exact: true }).first().waitFor();
       expect(await dp.getByRole("button", { name: "Reports", exact: true }).count()).toBe(0);
-      expect(await fitsDevice(dp)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(dp)).toBeLessThanOrEqual(1);
     });
 
     await s.step(desk, "finds today's booking on the day list, paid online, and checks the customer in", async () => {
@@ -364,7 +357,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await dp.getByLabel("Phone", { exact: true }).fill("0127788990");
       await dp.getByLabel("Name", { exact: true }).fill("Wan Walk-in");
       await dp.getByLabel("Check them in now").check();
-      expect(await fitsDevice(dp)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(dp)).toBeLessThanOrEqual(1);
       await dp.getByRole("button", { name: "Cash", exact: true }).tap();
       await dp.waitForURL(/tab=bookings.*found=MS-/, { timeout: 15_000 });
       const code = new URL(dp.url()).searchParams.get("found")!;
@@ -395,7 +388,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       // Two bookings, each paid: nothing still owed, and one booking is said as one (round 11, this scenario).
       expect(text).toMatch(/STILL OWED\s+RM0\s+across 2 bookings/i);
       expect(text).toContain("Customer BC Tester");
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });
 
     await s.step(bb, "reads today's cash-up under Credit & passes on the phone: the walk-in's cash by Dina Desk and the online payment apart, the drawer to hold the cash", async () => {
@@ -409,7 +402,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       const till = sheet.getByRole("region", { name: "What each till should hold" });
       expect(await till.getByRole("row").filter({ hasText: /^Cash/ }).innerText()).toContain(`RM${cash}`);
       // The till's table is the widest of the day's money: it scrolls inside the screen (B94).
-      expect(await fitsDevice(page)).toBeLessThanOrEqual(1);
+      expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });
 
     const bc = await s.actor("Customer BC", "phone");
@@ -440,12 +433,20 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await cp.getByTestId(`my-booking-${later.code}`).tap();
       await cp.locator(".font-mono").filter({ hasText: later.code }).first().waitFor();
       await cp.getByText("Free cancellation until 2 hours before your slot starts.").waitFor();
-      cp.once("dialog", (d) => void d.accept());
+      // Asked first, with what comes back, by the figures the cancellation then uses (round 11's follow-ups).
+      let asked = "";
+      cp.once("dialog", (d) => {
+        asked = d.message();
+        void d.accept();
+      });
       await cp.getByRole("button", { name: "Cancel booking" }).tap();
       // The venue's refund period is the default seven days: Billplz has no refund API, so the venue refunds by hand.
-      await cp.getByText(`The venue will refund the RM${later.price} you paid online by ${dayAhead(7)}. It makes this refund itself, and may contact you for your bank details.`).waitFor();
+      await cp.getByText(`The venue will refund the RM${later.price} you paid online by ${weekdayDate(dayAhead(7))}. It makes this refund itself, and may contact you for your bank details.`).waitFor();
       await cp.getByText("Cancelled", { exact: true }).waitFor();
-      expect(await fitsDevice(cp)).toBeLessThanOrEqual(1);
+      expect(asked).toBe(`Cancel this booking? The RM${later.price} you paid comes back the way you paid it, as the venue's terms say. The slots will be released.`);
+      // No longer "✓ paid" as if nothing had happened.
+      await cp.getByText(`RM${later.price} paid, refund owed`).waitFor();
+      expect(await fitsScreen(cp)).toBeLessThanOrEqual(1);
     });
 
     await s.step(bb, "finds it under Refunds owed on the phone, refunds it by bank transfer and marks it refunded with the transfer's reference", async () => {
@@ -463,7 +464,8 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
 
     await s.step(bc, "opens the booking again and reads that the refund was made today", async () => {
       await cp.reload();
-      await cp.getByText(`RM${later.price} refunded on ${dayAhead(0)}.`).waitFor();
+      await cp.getByText(`RM${later.price} refunded on ${weekdayDate(dayAhead(0))}.`).waitFor();
+      await cp.getByText(`RM${later.price} paid, refunded`).waitFor();
     });
   });
 });

@@ -125,4 +125,23 @@ describe("how firmly a window holds (ADR 0046)", () => {
     await act(async () => {});
     expect(screen.queryByTestId("window-overrides")).toBeNull();
   });
+
+  it("is not offered at a venue with no water hire and no rule (a badminton hall is not shown tide tables), but stays where a rule exists", async () => {
+    const hall = [{ id: 8, name: "Court 1", sport: "badminton", activities: [] }] as unknown as Court[];
+    const empty = render(<LaunchWindowsPanel venueId={3} courts={hall} />);
+    await act(async () => {});
+    expect(empty.container.querySelector('[data-testid="launch-windows"]')).toBeNull();
+    empty.unmount();
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("/api/admin/window-overrides")
+        ? json(report)
+        : url.startsWith("/api/admin/launch-windows")
+          ? json({ rules: [{ ...rule("advisory"), courtId: 8 }], stations: [], stranded: [], kept: [] })
+          : json({})
+    );
+    const kept = render(<LaunchWindowsPanel venueId={3} courts={hall} />);
+    await act(async () => {});
+    expect(kept.container.querySelector('[data-testid="launch-windows"]')).not.toBeNull();
+  });
 });
+

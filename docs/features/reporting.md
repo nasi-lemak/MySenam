@@ -312,6 +312,10 @@ shift; search it by booking code
 for one booking's history. Entries keep the person's name, so they read right
 after an account is removed, and are kept two years.
 
+A save of the venue's details is logged with only what it changed, by the names staff know (*Venue details: opening time,
+closing time*), shown in the reader's staff language; a save that changed nothing writes no entry, and an entry written
+before this, listing every field by its code name, reads as it was written (`src/lib/venue-changes.ts`).
+
 A business's managers read, beside each of its venues' entries, what was done at **business level** (its managers invited,
 removed, given another address or role, made managers by the owner, or the business suspended or lifted), which names no venue
 (`staff_actions.business_id`, migration 0301). Entries from before that migration have no business and are read by the platform owner only.

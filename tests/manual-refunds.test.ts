@@ -1,3 +1,4 @@
+import { shortDate } from "../src/lib/region";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
@@ -137,7 +138,7 @@ describe("a customer whose refund the venue makes by hand", () => {
     const looked = await (await lookup(new NextRequest(`http://localhost/api/bookings?code=${booking.code}&phone=${booking.phone}`))).json();
     expect(looked.refunds).toEqual([expect.objectContaining({ state: "owed", paymentId, owed: 20, how: "staff", refundedAt: null, clock: expect.objectContaining({ overdue: false }) })]);
     const t = translator("en");
-    expect(refundStatusLine(t, looked.refunds[0])).toEqual({ text: expect.stringMatching(/will refund the S\$20 you paid online by \d{4}-\d{2}-\d{2}/), late: false });
+    expect(refundStatusLine(t, looked.refunds[0])).toEqual({ text: `The venue will refund the S$20 you paid online by ${shortDate(addDays(todayISO(), 3), "en", true)}. It makes this refund itself, and may contact you for your bank details.`, late: false });
 
     // Past the date: the customer is told to contact the venue.
     await owedFor(paymentId, 5);
@@ -148,7 +149,7 @@ describe("a customer whose refund the venue makes by hand", () => {
     expect(await markRefunded(paymentId, venueId, null, "DBS transfer 8812")).toMatchObject({ ok: true });
     const done = (await refundStatusFor([booking.id]))[0];
     expect(done).toMatchObject({ state: "completed", owed: 0, refunded: 20, clock: null, refundedAt: expect.any(String) });
-    expect(refundStatusLine(t, done).text).toMatch(/^S\$20 refunded on \d{4}-\d{2}-\d{2}\.$/);
+    expect(refundStatusLine(t, done).text).toMatch(/^S\$20 refunded on [A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2}\.$/);
   });
 
   it("is shown each state a refund through the provider passes: asked, being processed, failed (owed again), and completed", async () => {

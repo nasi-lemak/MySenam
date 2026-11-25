@@ -27,6 +27,7 @@ import {
   counterPayoutsOn,
   counterRefundLines,
   oweCounterToCustomer,
+  previewCustomerCancel,
   OWED_REFUSALS,
   owedRefund,
   settleOwed,
@@ -304,6 +305,36 @@ describe("a customer cancelling a booking paid at the counter", () => {
     const owed = (await owedFor(made.booking.id))[0];
     expect(await settleOwed(owed.id, "back", manager)).toMatchObject({ ok: true, settled: { paidOut: { amount: 15, via: "cash" } } });
     expect(await payouts(made.booking.id)).toMatchObject([{ amount: 15, via: "cash", kept_percent: 25, admin_name: "Mona Manager" }]);
+  });
+});
+
+describe("what a customer is told before cancelling on My Booking (round 11's follow-ups)", () => {
+  it("previews the figures the cancellation then uses: all of it back in time, nothing on an unpaid one, the kept share when late; nothing is written", async () => {
+    const paid = await paidAtCounter({}, "cash");
+    const seen = await post(cancelRoute, "/api/bookings/cancel", null, { code: paid.booking.code, phone: paid.phone, preview: true });
+    expect(seen.status).toBe(200);
+    expect(((await seen.json()) as { preview: unknown }).preview).toMatchObject({ refund: 20, kept: 0, late: false, how: "counter" });
+    // Nothing written by asking.
+    expect(await status(paid.booking.id)).toBe("confirmed");
+    expect(await owedRows(paid.booking.id)).toEqual([]);
+    const done = await post(cancelRoute, "/api/bookings/cancel", null, { code: paid.booking.code, phone: paid.phone });
+    expect(((await done.json()) as { refunds: { amount: number }[] }).refunds).toEqual([{ how: "counter", amount: 20 }]);
+
+    const unpaid = await book({});
+    const nothing = await previewCustomerCancel(unpaid.booking.code, unpaid.phone);
+    expect(nothing).toMatchObject({ ok: true, preview: { refund: 0, kept: 0, how: "none" } });
+    expect(await previewCustomerCancel(unpaid.booking.code, "0000000000")).toMatchObject({ ok: false });
+
+    const s = slot();
+    const ph = phone();
+    const made = await createBooking({ courtId: lateCourt, date: addDays(today(), 1), hours: [s.hour], name: "Lin", phone: ph, email: "lin@cc.test" });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    expect((await setPaymentStatus(made.booking.code, true, "cash")).ok).toBe(true);
+    const late = await previewCustomerCancel(made.booking.code, ph);
+    expect(late).toMatchObject({ ok: true, preview: { refund: 15, kept: 5, late: true, keptPercent: 25 } });
+    // The cancellation keeps what the preview said.
+    expect(await cancelBooking(made.booking.code, ph)).toMatchObject({ ok: true, kept: 5 });
+    expect(await owedRows(made.booking.id)).toMatchObject([{ amount: 15 }]);
   });
 });
 

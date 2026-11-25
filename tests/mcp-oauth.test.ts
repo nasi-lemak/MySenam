@@ -519,7 +519,7 @@ describe("configuration tools", () => {
     const viaTool = await getVenue(venueA);
     expect([viaTool!.openMin, viaTool!.closeMin]).toEqual([480, 1350]);
     const log = await listActivity([venueA], { limit: 10 });
-    expect(log.find((e) => e.action === "settings.changed")).toMatchObject({ adminName: "Maya Manager through Test Assistant (AI assistant)", detail: "Venue details: openMin, closeMin" });
+    expect(log.find((e) => e.action === "settings.changed")).toMatchObject({ adminName: "Maya Manager through Test Assistant (AI assistant)", detail: "Venue details: opening time, closing time" });
 
     // The dashboard's own request, as the person, from the same starting point: the same saved state.
     expect((await venuePatch(adminReq("PATCH", `/api/admin/venues/${venueA}`, managerCookie, { openMin: 420, closeMin: 1380 }), { params: Promise.resolve({ id: String(venueA) }) })).status).toBe(200);

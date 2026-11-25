@@ -99,7 +99,8 @@ export function SetupChecklist({
       actions: (
         <>
           <Go onClick={() => go("venues", `venue-hours-${venueId}`)}>{place}</Go>
-          <button onClick={() => act("detailsChecked")} className="text-sm text-slate-500 underline hover:text-brand-700">
+          {/* A thumb's target on a phone (44 px), a line of text on a screen. */}
+          <button onClick={() => act("detailsChecked")} className="inline-flex min-h-11 items-center text-sm text-slate-500 underline hover:text-brand-700 sm:min-h-0">
             {t("set.hoursRight")}
           </button>
         </>

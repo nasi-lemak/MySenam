@@ -169,6 +169,12 @@ describe("a counted event's group", () => {
     click("Add an attempt: Bala, boulder 2");
     click("All boulders");
     expect(screen.getByRole("button", { name: "Add an attempt: Aina, boulder 3" })).toBeTruthy();
+    // B105: the grid scrolls inside its own box, positioned so the visually hidden "result" heading (absolutely placed)
+    // stays inside it: it once widened an official's page on a phone by the width of all the boulders.
+    const scroller = screen.getByTestId("counted-scroller");
+    expect(scroller.className).toMatch(/\brelative\b/);
+    expect(scroller.className).toContain("overflow-x-auto");
+    expect(scroller.querySelector("th.sr-only")).not.toBeNull();
   });
 
   it("asks before a correction that changes who is in the final, and makes it against the preview's token", async () => {

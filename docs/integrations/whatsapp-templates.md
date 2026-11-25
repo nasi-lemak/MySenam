@@ -24,6 +24,10 @@ what to paste.
 
 ### `mysenam_booking_confirmed`
 
+This template keeps the wording Meta approved ("open {{6}} and enter the code"). The email and text message of the
+same confirmation say instead that the link opens the booking, with the code and phone number as the way in without
+it (`msg.confirmedLink`): changing a template means resubmitting it to Meta, so the two wordings differ on purpose.
+
 English (`en`) — {{1}} name, {{2}} code, {{3}} where, {{4}} when, {{5}} total, {{6}} link
 
 ```text

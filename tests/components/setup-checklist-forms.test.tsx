@@ -5,7 +5,8 @@ import { act, render, screen } from "@testing-library/react";
 import { SetupChecklist } from "../../src/components/admin/SetupChecklist";
 import { CourtsTab } from "../../src/components/admin/CourtsTab";
 import { revealWhenReady } from "../../src/components/admin/reveal";
-import { TabNamesProvider } from "../../src/components/admin/TabNames";
+import { TabNamesProvider, useTabWords } from "../../src/components/admin/TabNames";
+import { staffTranslator } from "../../src/lib/staff-i18n";
 
 /**
  * The set-up checklist's steps land on the form they are about, not only on its tab (docs/features/venue-guide.md): the
@@ -90,6 +91,30 @@ describe("revealWhenReady", () => {
     expect(screen.getByText(/how late customers may cancel under Branches & staff\./)).toBeTruthy();
     expect(screen.getByText(/connect your payment gateway account under Branches & staff\./)).toBeTruthy();
     expect(screen.getByText(/Under Branches & staff; what each court is like is under Courts & rates\./)).toBeTruthy();
+  });
+
+  it("B92: the playbook's and help's links, and the dashboard's other pointers to the tab, use the tab bar's name too", async () => {
+    const t = staffTranslator("en", "MySenam");
+    let said: string[] = [];
+    function Links() {
+      const say = useTabWords(t as (key: string, vars?: Record<string, string | number>) => string);
+      said = [say("sh.tab.venueDetails"), say("sh.tab.courts"), say("gd.tab")];
+      return null;
+    }
+    render(
+      <TabNamesProvider names={{ venues: "Branches & staff" }}>
+        <Links />
+      </TabNamesProvider>
+    );
+    // The venue's tab by the tab bar's name; a tab it was given no name for, and any other phrase, as the dictionary says.
+    expect(said).toEqual(["Branches & staff", "Courts & rates", t("gd.tab")]);
+    const place = "Branches & staff";
+    expect(t("cr.plansNotShowing", { place })).toBe("Not showing yet: set up Online payment under Branches & staff first.");
+    expect(t("pos.extrasSection", { place })).toBe("Branches & staff → Extras for sale or hire");
+    expect(t("bk.blocked", { phone: "012", venue: "SS2", place })).toBe("012 can no longer book SS2 online. Undo under Branches & staff.");
+    expect(t("live.unlistedBody", { place })).toContain("Pay it under Branches & staff → Billing");
+    for (const locale of ["ms", "zh"] as const)
+      for (const key of ["cr.plansNotShowing", "pos.extrasSection", "bk.blocked", "live.unlistedBody"] as const) expect(staffTranslator(locale, "MySenam")(key, { place: "X", phone: "1", venue: "V" })).toContain("X");
   });
 
   it("focuses the part itself where it has no field, and gives up quietly on one never drawn", async () => {

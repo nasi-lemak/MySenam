@@ -11,8 +11,9 @@ independent venues, players booking across them.
   footer) and start straight away. Once they confirm their email, their
   account opens with the venue as a **draft**: theirs to set up — courts,
   rates, hours, staff, classes, passes, test bookings — and nobody else's to
-  see. A banner on their dashboard says it is a draft, lists anything missing
-  (a court, a pin), and sends it to **go live**. Bookings made meanwhile are
+  see. A banner on their dashboard, the first thing under the tabs, says it is a draft, lists anything missing
+  (a court, a pin), and sends it to **go live**. It promises an email when the venue is live only where the install
+  sends email; one that cannot (or only logs it) is told to look there, where the banner goes once it is live. Bookings made meanwhile are
   [test bookings](#test-bookings-before-going-live).
 - **Going live is what the platform owner approves**, under *Venues & staff →
   Going live*, with the evidence set out — see *Checking a venue is real*. Not

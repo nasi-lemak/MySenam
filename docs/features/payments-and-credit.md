@@ -499,7 +499,7 @@ Where staff refund by hand (Billplz, or a venue that chose *Staff refund it*):
   is the venue's calendar date (`refundClock` takes the venue's time zone), as
   is the date a refund was made (`refundedOn`); whether it is overdue is
   counted to the minute (`tests/refund-local-date.test.ts`).
-- **The customer is told the date** when they cancel ("by 27 October"), and
+- **The customer is told the date** when they cancel ("by Tue, 27 Oct", written as their other dates are, in their own language, never the stored ISO date), and
   can follow the refund afterwards by looking the booking up or in their
   account (`refundStatusFor`), in one of these states:
   - *owed*, and by when;
@@ -842,6 +842,8 @@ person has run the script on the real data and recorded a decision for every row
 The pre-0346 candidates above, recorded once by a manager in the dashboard ([ADR 0078](../architecture/decisions/0078-cancellations-from-before-money-owed-back-was-written-down-are-recorded-once-and-change-no-counted-day.md);
 `src/lib/historical-counter-refunds.ts`, `GET`/`POST /api/admin/bookings/owed/historical`, migration 0348). Under *Owed back at the counter* on the bookings screen a
 manager opens *Before <date>: cancellations to review* (the date migration 0346 was applied); the front desk does not see it and the route refuses it (`MANAGER_ONLY`).
+It is offered only where there is something there: a credit note still to review or a reconciliation recorded (`GET …/historical?any=1`, `anyHistorical`), so a
+venue that began after the change, every new venue, never sees it.
 
 - **The list.** One line per credit note, by the script's rules: the booking code, the credit note and its total, a whole cancellation or a person taken off, the
   credit note's day, how it was paid, and the evidence (activity-log actions, other credit notes on the booking, stored credit added, money already handed back

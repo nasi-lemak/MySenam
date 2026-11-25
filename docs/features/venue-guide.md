@@ -239,9 +239,16 @@ Rules the plan keeps, held by `tests/guide-model.test.ts` and
 
 `SETUP_STEPS` (`src/lib/guide/steps.ts`) is the one list of steps; the setup
 journey ([below](#the-setup-journey)) lists each, with when it is shown, what
-it opens and what it runs. Required for going live are the checklist's three
-(`details`, `courts`, `test-booking`); `cancellation-terms` becomes required
-once money is taken online. A step may also carry `action` (the existing
+it opens and what it runs. The steps marked *needed before going live* are the
+checklist's three (`details`, `courts`, `test-booking`), and
+`cancellation-terms` once money is taken online. They are what the guide
+**recommends** finishing first, and are counted as such ("3 of 3 required steps
+done"); they do not stop a venue going live. Asking to go live needs only what
+the go-live banner lists (a court and the pin; `goLiveStatus`), so a venue can
+send itself without a test booking, and the platform owner checks it before it
+goes live either way. That the test booking is recommended and not required was
+decided by the team on 25 November 2026 under the owner's delegation, keeping
+what the code does. A step may also carry `action` (the existing
 editor it runs in the journey), `after` (the steps it waits for) and
 `platformRule` (a rule MySenam always enforces there); `buildSetupPlan` adds
 `nature` (recommendation, saved setting or the operator's choice) and, given a
@@ -405,8 +412,9 @@ does (`TabNamesProvider`, `src/components/admin/TabNames.tsx`): the venue's tab
 is *Branches & staff* to a business's manager, every venue signed up on the
 marketplace among them, *Venue details* to a branch's staff and *Venues & staff*
 to the platform owner, so a step never sends anybody to a tab they do not have.
-The playbook's printed text still calls it *Venue details* whoever reads it
-([known limitations](../roadmap/known-limitations.md#the-venue-guide)).
+The playbook's and the contextual help's links name it the same way, and so do the
+dashboard's other phrases that send somebody to the tab (the counter sales' extras,
+online payment for plans, a blocked number's undo, an invoice to pay).
 
 ### Language and accessibility
 
