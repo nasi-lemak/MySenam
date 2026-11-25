@@ -2047,7 +2047,9 @@ Built as the team decided on 25 November 2026; what follows is not done, or is a
   begun on or before the date are not refunded.
 - **Stored credit refunded in money is recorded, not paid**: a ledger line with the owner's note; no credit note is written and it is
   not in a till's cash-up (how it is treated in the venue's books is for its adviser).
-- **No way to call a close-down off** once started (its customers have been told); a mistaken one needs a database change.
+- **Calling a close-down off** is possible only on or before the closing date and while nothing of it is settled or marked
+  settled; after that a mistaken one needs a database change. **Renewals it stopped at the gateway are not restarted** when it is
+  called off (a cancelled Stripe subscription cannot be revived): they are listed for the owner, and the members renew by hand.
 - **The customer notice is sent when the close-down starts**, once per address; a stop between starting and sending is not swept again
   by the scheduler.
 - **Bookings after the date stand until the owner settles that line**, and are then cancelled; one with kit still out is left and
@@ -2122,7 +2124,7 @@ made in round 9. Priorities are the auditors'.
 | Audit finding | What is open | Priority | Kind and next step |
 | ------------- | ------------ | -------- | ------------------ |
 | audit C2 | A consolidated e-invoice reports a stored-credit sale and the booking it pays: RM130 for RM30 of sales. Whether prepayment is e-invoiced when received is a tax question, unverified | P1 | 7: the venue's or platform's adviser (DEC-19); do not switch e-invoicing on for a venue that sells credit or vouchers meanwhile |
-| audit A5 = H8 (rest) | Built (ADR 0093): a venue's close-down. Left: tournament and league entrants withdrawn with their fees by hand, then marked settled; whole months only for a membership; no way to call a close-down off; the notice is not swept again after a stop; whether Malaysian consumer law asks more ([closing a venue for good](#closing-a-venue-for-good)) | P2 | 2 and 7: the roadmap; a lawyer |
+| audit A5 = H8 (rest) | Built (ADR 0093): a venue's close-down. Left: tournament and league entrants withdrawn with their fees by hand, then marked settled; whole months only for a membership; calling a close-down off only before anything is settled, and stopped renewals not restarted; the notice is not swept again after a stop; whether Malaysian consumer law asks more ([closing a venue for good](#closing-a-venue-for-good)) | P2 | 2 and 7: the roadmap; a lawyer |
 | audit A4 (rest) | Pass and membership validity is not paused or extended for the time a venue was off; no customer-visible "renewal paused" marker; no "the venue is back" email; the Stripe subscription pause is unverified against real Stripe | P2 | 5 and 6: DEC-02; the Stripe check |
 | audit B16 = C12 = D15 | Built (ADR 0067): a paid booking moved cheaper shows the difference first and gives it back the way it was paid. Left for the owner: staff may keep the difference after the cutoff (manager only); the customer is not offered stored credit in the app; a pass-paid booking returns nothing; `moveBooking` (the venue's own court move) still keeps the price; Stripe's refund and Billplz's manual one are not live-checked | P2 | 5: DEC-16 (in part), the payments integration row |
 | audit C14 = D14 = H6 | A late cancellation of a pass-paid booking returns whole entries rounded down: the venue keeps 100% where it keeps 25 to 50% from other payers, and the screen states a sum | P2 | 5: DEC-30 |

@@ -9,6 +9,9 @@ ALTER TABLE venues ADD COLUMN IF NOT EXISTS closing_since TEXT;
 ALTER TABLE venues ADD COLUMN IF NOT EXISTS closing_by TEXT;
 ALTER TABLE venues ADD COLUMN IF NOT EXISTS closing_reason TEXT;
 ALTER TABLE venues ADD COLUMN IF NOT EXISTS closing_told_at TEXT;
+-- When something of the close-down was first settled (a line settled by its action, credit recorded refunded, a line marked):
+-- from then it can no longer be called off, since what was settled cannot be put back.
+ALTER TABLE venues ADD COLUMN IF NOT EXISTS closing_settled_at TEXT;
 -- Marked closed by the platform owner after the closing date, once every liability was settled or marked settled with a reason:
 -- the venue shows customers a plain "this venue has closed" page, and credit, passes and memberships there no longer keep a
 -- customer's account from being erased. Its records are kept for the retention period as any venue's are.

@@ -63,8 +63,17 @@
    venue has closed* page and cannot book it; it is out of every list; its staff can still sign in and read its records, which are kept
    for the retention period as any venue's are. **A customer's erasure is no longer refused** for credit at it (where every venue
    sharing that credit is closed), nor for a pass or membership there (`src/lib/privacy.ts`).
-8. **Logged.** Every step is in the staff activity log with its own label: `venue.close_requested`, `venue.closing_started`,
-   `venue.closedown_settled`, `venue.closedown_marked`, `venue.credit_refunded`, `venue.closed`, and the existing
+8. **Called off, when started by mistake.** The owner may call a close-down off, with a reason, on or before the closing date and
+   only while nothing of it has been settled or marked settled (what was cancelled, voided or refunded cannot be put back):
+   `VC_CALL_OFF_SETTLED` or `VC_CALL_OFF_PASSED` otherwise, in all four languages. The closing state is cleared, so the venue sells
+   again and is back in every list; each customer sent the closing notice is told once that it is staying open
+   (`venue_staying_open_notice`) and its staff are told. Renewals the start stopped at the gateway are **not** restarted (a cancelled
+   Stripe subscription cannot be revived, and no primitive starts one again for an existing member): they are listed for the owner,
+   on the screen and in the activity log, to ask those members to renew. A manager's request may be taken back by them while no
+   close-down has started.
+9. **Logged.** Every step is in the staff activity log with its own label: `venue.close_requested`, `venue.closing_started`,
+   `venue.closedown_settled`, `venue.closedown_marked`, `venue.credit_refunded`, `venue.closed`, `venue.closing_called_off`,
+   `venue.close_request_withdrawn`, and the existing
    `booking.cancelled`, `class.cancelled`, `membership.voided` and `pass.voided` for each item settled.
 
 ## Consequences
@@ -82,7 +91,8 @@
   a question for a lawyer, recorded in [known limitations](../../roadmap/known-limitations.md#closing-a-venue-for-good).
 - **Not automated:** withdrawing tournament and league entrants with their fees (settled from the tournament or league, then marked);
   a membership's days of a month already begun at the date (whole months only, as a manager's cancellation); a close-down cannot be
-  called off once started; the customer notice is sent when the close-down starts and not swept again after a stop. Planned on the
+  called off once something is settled or after its date; renewals stopped are not restarted when it is called off; the customer
+  notice is sent when the close-down starts and not swept again after a stop. Planned on the
   [roadmap](../../roadmap/roadmap.md).
 - **Not verified against real services:** stopping a Stripe subscription and refunding through a gateway are tested against
   stand-ins only (`INTEGRATION_VERIFICATION_REQUIRED`); the email is the email integration.

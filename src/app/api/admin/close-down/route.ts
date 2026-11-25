@@ -3,6 +3,7 @@ import { denyVenue, isOwner, requireAdmin, requireOwner } from "@/lib/admin-auth
 import { jsonObject } from "@/lib/api";
 import { logAction } from "@/lib/activity";
 import {
+  callOffCloseDown,
   closeDownView,
   isCloseLine,
   markClosed,
@@ -44,6 +45,9 @@ export async function GET(req: NextRequest) {
  * - `creditRefunded` `{ userId, note }`: a customer's credit refunded in money by hand, recorded with how.
  * - `markSettled` `{ line, reason }`: a line settled outside the app, or with nothing to do, and why.
  * - `close`: after the closing date with every line settled, mark the venue closed.
+ * - `callOff` `{ reason }`: a close-down started by mistake, called off on or before the closing date while nothing of it is settled
+ *   (`409` `VC_CALL_OFF_SETTLED`, `VC_CALL_OFF_PASSED`); sales resume, those told are told it stays open, and the renewals it stopped
+ *   are answered (`renewalsNotRestarted`) for the owner to restart by hand.
  * Each is in the staff activity log.
  */
 export async function POST(req: NextRequest) {
@@ -60,7 +64,7 @@ export async function POST(req: NextRequest) {
   const venueId = Number(body.venueId);
   if (!Number.isInteger(venueId) || venueId <= 0) return NextResponse.json({ error: "Which venue?" }, { status: 400 });
   const text = (x: unknown) => (typeof x === "string" ? x : "");
-  const answer = (result: { ok: true } | { ok: false; status?: number; error: string; code?: string }, ok = 200) => {
+  const answer = (result: { ok: true } | { ok: false; status?: number; error: string; code?: string; vars?: Record<string, string | number> }, ok = 200) => {
     if (result.ok) return NextResponse.json(result, { status: ok });
     const { status, ...rest } = result;
     return NextResponse.json(rest, { status: status ?? 409 });
@@ -97,7 +101,19 @@ export async function POST(req: NextRequest) {
     }
     case "close":
       return answer(await markClosed(venueId, admin));
+    case "callOff": {
+      const result = await callOffCloseDown(venueId, text(body.reason));
+      if (result.ok)
+        await logAction(admin, {
+          venueId,
+          action: "venue.closing_called_off",
+          detail: `${text(body.reason).trim().slice(0, 300)}; ${result.told} customer(s) told it stays open${
+            result.renewalsNotRestarted.length > 0 ? `; renewals not restarted: ${result.renewalsNotRestarted.map((r) => r.code).join(", ")}` : ""
+          }`,
+        });
+      return answer(result);
+    }
     default:
-      return NextResponse.json({ error: "Say start, settle, creditRefunded, markSettled or close." }, { status: 400 });
+      return NextResponse.json({ error: "Say start, settle, creditRefunded, markSettled, close or callOff." }, { status: 400 });
   }
 }

@@ -54,12 +54,12 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
     void load();
   }, [load]);
 
-  async function send(url: string, body: Record<string, unknown>, done: (data: Record<string, unknown>) => string) {
+  async function send(url: string, body: Record<string, unknown> | null, done: (data: Record<string, unknown>) => string) {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch(url, body === null ? { method: "DELETE" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = (await readJson(res).catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) throw new Error(t.err(data, t("vn.requestFailed")));
       setNotice(done(data));
@@ -114,7 +114,12 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
               </button>
             </form>
           ) : state.request ? (
-            <p className="text-slate-600">{t("vcd.youAsked", { at: state.request.at.slice(0, 10) })}</p>
+            <p className="text-slate-600">
+              {t("vcd.youAsked", { at: state.request.at.slice(0, 10) })}{" "}
+              <button disabled={busy} onClick={() => void send(`/api/admin/close-down/request?venueId=${venueId}`, null, () => t("vcd.withdrawn"))} className={button}>
+                {t("vcd.withdraw")}
+              </button>
+            </p>
           ) : (
             <form
               className="flex flex-wrap items-end gap-2"
@@ -248,6 +253,26 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
                 {t("vcd.close")}
               </button>
               {!view.mayClose && <span className="text-xs text-slate-500">{t("vcd.closeWhen", { date: state.closedAt })}</span>}
+              {state.mayCallOff && (
+                <button
+                  disabled={busy}
+                  title={t("vcd.callOffWhen")}
+                  onClick={() => {
+                    const why = window.prompt(t("vcd.callOffPrompt"), "");
+                    if (!why || !why.trim()) return;
+                    void act({ action: "callOff", reason: why.trim() }, (data) => {
+                      const stopped = Array.isArray(data.renewalsNotRestarted) ? (data.renewalsNotRestarted as { code: string; holderName: string }[]) : [];
+                      return [
+                        t("vcd.calledOff", { name: venueName, n: Number(data.told ?? 0) }),
+                        ...(stopped.length > 0 ? [t("vcd.renewalsNotRestarted", { list: stopped.map((r) => `${r.code} (${r.holderName})`).join(", ") })] : []),
+                      ].join(" ");
+                    });
+                  }}
+                  className={button}
+                >
+                  {t("vcd.callOff")}
+                </button>
+              )}
             </div>
           )}
         </>

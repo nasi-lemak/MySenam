@@ -50,6 +50,7 @@ down](#when-a-provider-is-down-and-what-keeps-a-message-from-being-lost)).
 | Money paid online for a booking comes back, cannot be sent back, is later than the venue said, or is the venue's to send by a date | **Refund** notice (kind `refund_notice`): made (amount, date), problem, late, or owed by a date; once per change, in the language the booking was made in ([refund notices](#refund-notices)) | email only; urgent (not held to the daily limit) |
 | A venue they hold a booking, pass, membership or credit at is suspended or held for an invoice | **Venue suspension** notice (kind `venue_suspension_notice`): what stands, what waits, whom to ask; once per suspension ([a venue taken off the marketplace](#a-venue-taken-off-the-marketplace)) | email only; urgent (not held to the daily limit) |
 | A venue they hold a booking, pass, membership or credit at starts closing for good | **Venue closing** notice (kind `venue_closing_notice`): the closing date and what happens to each thing they hold there; once per close-down ([a venue closing for good](#a-venue-closing-for-good)) | email only; urgent (not held to the daily limit) |
+| A close-down they were told of is called off | **Staying open** notice (kind `venue_staying_open_notice`): the venue stays open and what they hold carries on; once ([a venue closing for good](#a-venue-closing-for-good)) | email only; urgent (not held to the daily limit) |
 | A host marks a player who did not come to an open game; the mark is taken back, let stand or made to count at every venue | **No-show mark** notice (kind `no_show_notice`): who, the game, the reason, where it counts, how to answer; once per change ([no-show marks](#no-show-marks-and-what-ends-soon)) | email only; not held to the daily limit |
 | A customer's weekly booking has its last week within 7 days | **Your weekly booking ends** (kind `customer_notice`), with a link that opens it on My Booking to renew; once per series ([renewing a weekly booking](../features/booking.md#renewing-a-weekly-booking)) | email only |
 | The front desk renews a weekly series a customer account booked | **Your weekly booking has been renewed** (kind `customer_notice`): the weeks booked and any skipped, with the link to the first; once per renewal | email only |
@@ -320,7 +321,10 @@ or stays valid at the business's other branches where it is valid there today. T
 their account, or *My booking* for a guest. In the account's language (English, Malay, Chinese, Tamil), or the language a guest
 booked in; urgent news, not held to the day's limit. An account that said it is under 18 is not written to. Sent when the
 close-down starts; a stop between starting and sending is not swept again
-([known limitations](../roadmap/known-limitations.md#closing-a-venue-for-good)).
+([known limitations](../roadmap/known-limitations.md#closing-a-venue-for-good)). A close-down called off sends each address the
+closing notice went to one **staying open** notice (`venue_staying_open_notice`, in the language the closing notice was written in,
+urgent news): the close-down was called off, what they hold carries on, and it takes bookings again. A close-down started again
+later is a new one, told again (notices are keyed by when it started).
 
 #### No-show marks and what ends soon
 

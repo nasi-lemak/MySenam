@@ -354,6 +354,7 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/close-down": "manager",
   "POST /api/admin/close-down": "owner",
   "POST /api/admin/close-down/request": "manager",
+  "DELETE /api/admin/close-down/request": "manager",
   "GET /api/admin/system": "owner",
   "POST /api/admin/system": "owner",
   "GET /api/admin/team-leagues": "desk",

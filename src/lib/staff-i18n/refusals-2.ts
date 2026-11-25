@@ -55,6 +55,7 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
     zh: "该场馆不欠顾客储值：储值仍可在其他地方使用。",
   },
   "Say how it was refunded, so it can be found again.": { ms: "Nyatakan bagaimana ia dibayar balik, supaya ia boleh dikesan semula.", zh: "请说明退款方式，以便日后查找。" },
+  "There is no request to take back.": { ms: "Tiada permintaan untuk ditarik balik.", zh: "没有可撤回的申请。" },
   "That customer holds no credit here.": { ms: "Pelanggan itu tiada kredit di sini.", zh: "该顾客在此没有储值。" },
   "Say why this is settled.": { ms: "Nyatakan sebab ini sudah diselesaikan.", zh: "请说明此项已处理的原因。" },
   "Still to settle: {0}. Settle each, or mark it settled with a reason.": {

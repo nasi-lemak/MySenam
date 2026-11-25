@@ -504,6 +504,13 @@ const en = {
   "vcd.closeConfirm": "Mark {name} closed? Customers will see that it has closed.",
   "vcd.closeWhen": "Once {date} has passed and every line is settled.",
   "vcd.isClosed": "{name} is now closed.",
+  "vcd.callOff": "Call it off",
+  "vcd.callOffPrompt": "Why is the close-down called off? Its staff are told, and customers who were told it was closing are told it is staying open:",
+  "vcd.calledOff": "{name} is staying open; {n} customer(s) told.",
+  "vcd.renewalsNotRestarted": "Renewals stopped at the gateway are not restarted; ask these members to renew: {list}",
+  "vcd.callOffWhen": "It can be called off until the closing date, while nothing of it is settled.",
+  "vcd.withdraw": "Take back the request",
+  "vcd.withdrawn": "Your request has been taken back.",
 } satisfies Record<string, string>;
 
 const ms: Record<keyof typeof en, string> = {
@@ -1004,6 +1011,13 @@ const ms: Record<keyof typeof en, string> = {
   "vcd.closeConfirm": "Tandakan {name} sebagai ditutup? Pelanggan akan melihat bahawa ia telah ditutup.",
   "vcd.closeWhen": "Selepas {date} berlalu dan setiap baris diselesaikan.",
   "vcd.isClosed": "{name} kini ditutup.",
+  "vcd.callOff": "Batalkan penutupan",
+  "vcd.callOffPrompt": "Kenapa penutupan dibatalkan? Kakitangannya dimaklumkan, dan pelanggan yang dimaklumkan bahawa ia akan ditutup dimaklumkan bahawa ia terus dibuka:",
+  "vcd.calledOff": "{name} terus dibuka; {n} pelanggan dimaklumkan.",
+  "vcd.renewalsNotRestarted": "Pembaharuan yang dihentikan di gerbang pembayaran tidak dimulakan semula; minta ahli ini memperbaharui: {list}",
+  "vcd.callOffWhen": "Ia boleh dibatalkan sehingga tarikh penutupan, selagi tiada apa-apa yang diselesaikan.",
+  "vcd.withdraw": "Tarik balik permintaan",
+  "vcd.withdrawn": "Permintaan anda telah ditarik balik.",
 };
 
 const zh: Record<keyof typeof en, string> = {
@@ -1504,6 +1518,13 @@ const zh: Record<keyof typeof en, string> = {
   "vcd.closeConfirm": "确定将 {name} 标记为停业？顾客将看到它已停业。",
   "vcd.closeWhen": "须在 {date} 过后且每一项都已处理。",
   "vcd.isClosed": "{name} 现已停业。",
+  "vcd.callOff": "撤销停业",
+  "vcd.callOffPrompt": "为何撤销停业？将通知其员工，并通知曾被告知即将停业的顾客场馆继续营业：",
+  "vcd.calledOff": "{name} 继续营业；已通知 {n} 位顾客。",
+  "vcd.renewalsNotRestarted": "在支付网关停止的续期不会恢复；请提醒以下会员续期：{list}",
+  "vcd.callOffWhen": "在停业日期之前、且尚未处理任何项目时可撤销。",
+  "vcd.withdraw": "撤回申请",
+  "vcd.withdrawn": "您的申请已撤回。",
 };
 
 const area = { en, ms, zh };

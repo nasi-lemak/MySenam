@@ -252,6 +252,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "venue.closedown_marked": "Marked what a closing venue owes as settled, with a reason (platform)",
   "venue.credit_refunded": "Recorded stored credit refunded by hand at a closing venue (platform)",
   "venue.closed": "Marked a venue closed for good (platform)",
+  "venue.closing_called_off": "Called off a venue's close-down (platform)",
+  "venue.close_request_withdrawn": "Took back a request to close a venue",
   "tournament.created": "Set up a tournament",
   "tournament.changed": "Changed a tournament's details",
   "tournament.rules": "Changed a tournament's rules",

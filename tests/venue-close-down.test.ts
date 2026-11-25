@@ -28,6 +28,7 @@ import { counterSaleRefusal } from "../src/lib/suspensions";
 import { entrantVenueRefusal, selfEntrant } from "../src/lib/competition-entrants";
 import { addDays, todayISO } from "../src/lib/time";
 import {
+  callOffCloseDown,
   closeDownLines,
   closeDownView,
   markClosed,
@@ -116,6 +117,8 @@ async function dateGoesBy(venueId: number) {
 /** A venue with something of each kind held at it, and its close-down started three days from now. */
 async function closingVenue() {
   const live = await liveVenue();
+  // A court of its own: the day's hours start again.
+  hour = 9;
   const today = todayISO();
   const date = addDays(today, 3);
   const standing = await customer();
@@ -329,6 +332,83 @@ describe("settling and closing", () => {
     expect(await eraseCustomer(c.creditHolder.id)).toMatchObject({ ok: true });
     expect(await eraseCustomer(c.passHolder.id)).toMatchObject({ ok: true });
     expect(await eraseCustomer(c.member.id)).toMatchObject({ ok: true });
+  });
+});
+
+describe("calling a close-down off", () => {
+  it("clears the closing state, so it sells again and is listed, and tells those told it was closing that it stays open, once", async () => {
+    const c = await closingVenue();
+    expect(await callOffCloseDown(c.venueId, "")).toMatchObject({ ok: false });
+    const route = await import("../src/app/api/admin/close-down/route");
+    const asManager = await route.POST(
+      new NextRequest("http://localhost/api/admin/close-down", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: await cookie(c.manager.id) },
+        body: JSON.stringify({ venueId: c.venueId, action: "callOff", reason: "mine" }),
+      })
+    );
+    expect(asManager.status).toBe(403);
+    const res = await route.POST(
+      new NextRequest("http://localhost/api/admin/close-down", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: await cookie(owner.id) },
+        body: JSON.stringify({ venueId: c.venueId, action: "callOff", reason: "Started by mistake" }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, told: 5, renewalsNotRestarted: [] });
+    expect(await counterSaleRefusal(c.venueId)).toBeNull();
+    expect((await policyCheck("customer", { venueId: c.venueId, phone: "0123999001", dates: [addDays(todayISO(), 1)] })).refusal?.code).not.toBe("VC_CLOSING");
+    expect(await getDb().prepare(`SELECT v.id FROM venues v WHERE ${LISTED_PUBLICLY} AND v.id = ?`).get(c.venueId)).toBeTruthy();
+    const staying = async (email: string) =>
+      (await getDb().prepare("SELECT body, locale FROM messages WHERE kind = 'venue_staying_open_notice' AND lower(recipient) = lower(?)").all(email)) as { body: string; locale: string }[];
+    expect(await staying(c.standing.email)).toHaveLength(1);
+    expect((await staying(c.standing.email))[0].body).toContain("is staying open");
+    expect((await staying(c.after.email))[0]).toMatchObject({ locale: "ms" });
+    expect((await staying(c.after.email))[0].body).toContain("terus dibuka");
+    expect((await listActivity([c.venueId])).map((a) => a.action)).toContain("venue.closing_called_off");
+    // Started again later: a new close-down, told again.
+    expect((await startCloseDown(c.venueId, { closedAt: c.date, reason: "Now for real" }, owner)).ok).toBe(true);
+    expect(await notices(c.standing.email)).toHaveLength(2);
+  });
+
+  it("is refused once anything is settled or marked, or after the closing date, with a coded reason in four languages", async () => {
+    const settled = await closingVenue();
+    expect((await settleBookings(settled.venueId, owner)).ok).toBe(true);
+    expect(await callOffCloseDown(settled.venueId, "Too late")).toMatchObject({ ok: false, code: "VC_CALL_OFF_SETTLED" });
+    const marked = await closingVenue();
+    expect((await markLineSettled(marked.venueId, "invoices", "Nothing owed to the platform", owner)).ok).toBe(true);
+    expect(await callOffCloseDown(marked.venueId, "Too late")).toMatchObject({ ok: false, code: "VC_CALL_OFF_SETTLED" });
+    const passed = await closingVenue();
+    await dateGoesBy(passed.venueId);
+    expect(await callOffCloseDown(passed.venueId, "Too late")).toMatchObject({ ok: false, code: "VC_CALL_OFF_PASSED" });
+    for (const code of ["VC_CALL_OFF_SETTLED", "VC_CALL_OFF_PASSED"] as const) {
+      const said = (["en", "ms", "zh", "ta"] as const).map((l) => errorText(translator(l), code, { date: "2026-12-10" }));
+      expect(new Set(said).size, code).toBe(4);
+    }
+  });
+
+  it("lets a manager take back a request before a close-down starts, logged", async () => {
+    const live = await liveVenue();
+    const request = await import("../src/app/api/admin/close-down/request/route");
+    const ask = async () =>
+      request.POST(
+        new NextRequest("http://localhost/api/admin/close-down/request", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: await cookie(live.manager.id) },
+          body: JSON.stringify({ venueId: live.venueId, note: "Thinking of it" }),
+        })
+      );
+    const withdraw = async () =>
+      request.DELETE(new NextRequest(`http://localhost/api/admin/close-down/request?venueId=${live.venueId}`, { method: "DELETE", headers: { cookie: await cookie(live.manager.id) } }));
+    expect((await ask()).status).toBe(201);
+    expect((await withdraw()).status).toBe(200);
+    expect((await closeDownView(live.venueId, { withHolders: false }))?.state.request).toBeNull();
+    expect((await withdraw()).status).toBe(409);
+    expect((await listActivity([live.venueId])).map((a) => a.action)).toContain("venue.close_request_withdrawn");
+    expect((await ask()).status).toBe(201);
+    expect((await startCloseDown(live.venueId, { closedAt: addDays(todayISO(), 4), reason: "As asked" }, owner)).ok).toBe(true);
+    expect((await withdraw()).status).toBe(409);
   });
 });
 

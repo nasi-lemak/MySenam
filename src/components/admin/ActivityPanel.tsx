@@ -235,6 +235,8 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "venue.closedown_marked": "vc.act.marked",
   "venue.credit_refunded": "vc.act.creditRefunded",
   "venue.closed": "vc.act.closed",
+  "venue.closing_called_off": "vc.act.calledOff",
+  "venue.close_request_withdrawn": "vc.act.requestWithdrawn",
   "venue.suspension_lifted": "p8c.act.venueSuspensionLifted",
   "tournament.created": "p8c.act.tournamentCreated",
   "tournament.changed": "p8c.act.tournamentChanged",

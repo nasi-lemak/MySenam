@@ -184,3 +184,35 @@ describe("a subscription at a venue closing for good (ADR 0093)", () => {
     expect(row).toEqual({ status: "stopped", membership: "active" });
   });
 });
+
+describe("a close-down called off (ADR 0093)", () => {
+  it("does not restart a renewal it stopped: it is answered, for the owner to ask the member to renew", async () => {
+    const { callOffCloseDown, startCloseDown } = await import("../src/lib/venue-closedown");
+    const { ensureBootstrapAdmin, listAdmins } = await import("../src/lib/admin-auth");
+    const { todayISO, addDays } = await import("../src/lib/time");
+    const made = await createVenue({ name: "Staying Club", area: "Bugis", address: "z", phone: "61234333" });
+    if (!made.ok) throw new Error("venue");
+    const saved = await savePaymentSettings(made.venue.id, { credentials: { secretKey: KEY, webhookSecret: SECRET }, sandbox: true, enabled: true });
+    if (!saved.ok) throw new Error(saved.error);
+    const plan = await createPlan(made.venue.id, { name: "Quarterly", months: 3, price: 120 });
+    if (!plan.ok) throw new Error("plan");
+    const before = planId;
+    planId = plan.plan.id;
+    try {
+      await subscribe("Lin", "lin-stay@example.sg", "sub_stay_a");
+    } finally {
+      planId = before;
+    }
+    await ensureBootstrapAdmin();
+    const owner = (await listAdmins()).find((a) => a.venueId === null && a.businessId === null)!;
+    fakeStripe();
+    expect(await startCloseDown(made.venue.id, { closedAt: addDays(todayISO(), 7), reason: "By mistake" }, owner)).toMatchObject({ ok: true, renewalsStopped: 1 });
+    sent = [];
+    const off = await callOffCloseDown(made.venue.id, "Started by mistake");
+    expect(off.ok, JSON.stringify(off)).toBe(true);
+    if (off.ok) expect(off.renewalsNotRestarted).toEqual([expect.objectContaining({ holderName: expect.any(String) })]);
+    // Nothing is asked of the gateway: a cancelled subscription is not revived.
+    expect(sent).toHaveLength(0);
+    expect(((await getDb().prepare("SELECT status FROM membership_subscriptions WHERE subscription_id = 'sub_stay_a'").get()) as { status: string }).status).toBe("stopped");
+  });
+});

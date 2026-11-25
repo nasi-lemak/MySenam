@@ -44,7 +44,7 @@ export const isCloseLine = (x: unknown): x is CloseLine => typeof x === "string"
 export const SETTLED_HERE: readonly CloseLine[] = ["bookings", "passes", "memberships", "refunds"];
 
 type Staff = Pick<Admin, "id" | "name"> & { role?: Admin["role"] };
-type Result<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string; status?: number };
+type Result<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string; vars?: Record<string, string | number>; status?: number };
 
 export interface CloseDownState {
   venueId: number;
@@ -64,6 +64,8 @@ export interface CloseDownState {
   today: string;
   /** Today is after the closing date: memberships, passes and credit are settled, and the venue may be marked closed. */
   afterClosingDate: boolean;
+  /** Nothing settled yet and the closing date not passed: the owner may still call it off. */
+  mayCallOff: boolean;
 }
 
 export interface CloseDownLine {
@@ -100,6 +102,7 @@ interface VenueRow {
   published_at: string | null;
   closed_at: string | null;
   closing_since: string | null;
+  closing_settled_at: string | null;
   closing_by: string | null;
   closing_reason: string | null;
   closed_marked_at: string | null;
@@ -135,6 +138,9 @@ export async function closeDownState(venueId: number): Promise<CloseDownState | 
     request: v.close_requested_at ? { at: v.close_requested_at, by: v.close_requested_by ?? "", note: v.close_request_note } : null,
     today,
     afterClosingDate: v.closed_at !== null && today > v.closed_at,
+    mayCallOff:
+      v.closed_at !== null && v.closed_marked_at === null && today <= v.closed_at && v.closing_settled_at === null &&
+      !(await getDb().prepare("SELECT 1 FROM venue_close_settled WHERE venue_id = ?").get(venueId)),
   };
 }
 
@@ -178,10 +184,12 @@ export async function startCloseDown(
   if (reason.length < 3) return { ok: false, error: "Say why: their staff are told.", status: 400 };
   const started = await getDb()
     .prepare(
-      `UPDATE venues SET closed_at = ?, closing_since = datetime('now'), closing_by = ?, closing_reason = ?
+      `UPDATE venues SET closed_at = ?, closing_since = ?, closing_by = ?, closing_reason = ?
         WHERE id = ? AND closed_at IS NULL RETURNING id`
     )
-    .get(input.closedAt, by.name, reason, venueId);
+    // To the millisecond (UTC, as the database's own stamps): it keys this close-down's notices, so one called off and started again
+    // within the same second is still told again.
+    .get(input.closedAt, new Date().toISOString().replace("T", " ").slice(0, 23), by.name, reason, venueId);
   if (!started) return { ok: false, error: "This venue is already closing.", code: "VC_ALREADY", status: 409 };
 
   // Renewals stop: a membership that renews itself is not charged again (the one in force runs on, to be settled at the date).
@@ -302,7 +310,7 @@ export async function tellClosingCustomers(venueId: number): Promise<number> {
       subject: "msg.programmeSubject",
       body: "msg.programmeBody",
       vars: { subject: t("vc.mail.subject", vars), text },
-      dedupeKey: `venue-closing:${venueId}:${date}:${key}`,
+      dedupeKey: `venue-closing:${venueId}:${v.closing_since}:${key}`,
       expiresMinutes: 30 * 24 * 60,
     });
     people++;
@@ -480,6 +488,11 @@ async function closing(venueId: number): Promise<Result<{ state: CloseDownState;
   return { ok: true, state, date: state.closedAt };
 }
 
+/** Something of this close-down was settled: from now it cannot be called off. */
+async function stampSettled(venueId: number): Promise<void> {
+  await getDb().prepare("UPDATE venues SET closing_settled_at = COALESCE(closing_settled_at, datetime('now')) WHERE id = ?").run(venueId);
+}
+
 function afterDate(state: CloseDownState): Result<object> {
   return state.afterClosingDate
     ? { ok: true }
@@ -544,7 +557,10 @@ export async function settleBookings(venueId: number, admin: Staff): Promise<Res
     await refundCancelled([done.booking.id], { byVenue: true });
     await notifyVenueCancelled(done.booking, undefined, reason);
   }
-  if (settled > 0) await tickOutbox();
+  if (settled > 0) {
+    await stampSettled(venueId);
+    await tickOutbox();
+  }
   await logCancelledBookings(admin, venueId, offed, why);
   await logAction(admin, {
     venueId,
@@ -584,6 +600,7 @@ export async function settleMemberships(venueId: number, admin: Staff): Promise<
       continue;
     }
     settled++;
+    await stampSettled(venueId);
     const renewal = await stopRenewalOf(m.id);
     if (renewal) left.push({ ref: `membership ${m.id}`, why: `It still renews at the gateway: ${renewal}` });
     await tellMembershipCancelled(m.id, {
@@ -630,6 +647,7 @@ export async function settlePasses(venueId: number, admin: Staff): Promise<Resul
       continue;
     }
     settled++;
+    await stampSettled(venueId);
     await logAction(admin, {
       venueId,
       action: "pass.voided",
@@ -659,8 +677,10 @@ export async function settleRefunds(venueId: number, admin: Staff): Promise<Resu
   const left: Settled["left"] = [];
   for (const p of owed) {
     const done = await refundOnline(p.id, venueId, admin.id).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : "refused" }));
-    if (done.ok) settled++;
-    else left.push({ ref: `payment ${p.id}`, why: done.error });
+    if (done.ok) {
+      settled++;
+      await stampSettled(venueId);
+    } else left.push({ ref: `payment ${p.id}`, why: done.error });
   }
   await logAction(admin, {
     venueId,
@@ -697,6 +717,7 @@ export async function recordCreditRefunded(venueId: number, userId: number, note
     return balance;
   });
   if (amount <= 0) return { ok: false, error: "That customer holds no credit here.", status: 409 };
+  await stampSettled(venueId);
   const { logAction } = await import("./activity");
   await logAction(admin, {
     venueId,
@@ -718,6 +739,7 @@ export async function markLineSettled(venueId: number, line: CloseLine, reason: 
        ON CONFLICT (venue_id, line) DO UPDATE SET reason = EXCLUDED.reason, by_name = EXCLUDED.by_name, at = datetime('now')`
     )
     .run(venueId, line, why, admin.name);
+  await stampSettled(venueId);
   const { logAction } = await import("./activity");
   await logAction(admin, { venueId, action: "venue.closedown_marked", detail: `${line}: ${why}` });
   return { ok: true };
@@ -751,4 +773,92 @@ export async function markClosed(venueId: number, admin: Staff): Promise<Result<
     body: t("vc.alert.closed.b", { venue: open.state.venueName }),
   }));
   return { ok: true, state: (await closeDownState(venueId))! };
+}
+
+// ------------------------------------------------------------ calling it off
+
+export interface StoppedRenewal {
+  membershipId: number;
+  code: string;
+  holderName: string;
+}
+
+/**
+ * The platform owner calls off a close-down started by mistake, with a reason: only on or before the closing date, and only while
+ * nothing of it has been settled or marked settled (what was cancelled, voided or refunded cannot be put back: `VC_CALL_OFF_SETTLED`;
+ * after the date, `VC_CALL_OFF_PASSED`). The closing state is cleared, so the venue sells again and is back in every list. Renewals the
+ * start stopped at the gateway are not started again (a cancelled Stripe subscription cannot be revived): they are answered, for the
+ * owner to ask those members to renew. Each customer who was sent the closing notice is told once that the venue is staying open, and
+ * its staff are told. Logged by the route.
+ */
+export async function callOffCloseDown(
+  venueId: number,
+  reason: string
+): Promise<Result<{ state: CloseDownState; told: number; renewalsNotRestarted: StoppedRenewal[] }>> {
+  const open = await closing(venueId);
+  if (!open.ok) return open;
+  const ENGLISH = translator("en");
+  const { errorText } = await import("./i18n");
+  if (!open.state.mayCallOff) {
+    const code = open.state.afterClosingDate ? "VC_CALL_OFF_PASSED" : "VC_CALL_OFF_SETTLED";
+    const vars = { date: open.date };
+    return { ok: false, error: errorText(ENGLISH, code, vars), code, vars, status: 409 };
+  }
+  const why = reason.trim().slice(0, 500);
+  if (why.length < 3) return { ok: false, error: "Say why: their staff are told.", status: 400 };
+  const v = (await venueRow(venueId))!;
+  const db = getDb();
+  const renewalsNotRestarted = (await db
+    .prepare(
+      `SELECT m.id AS "membershipId", m.code, m.holder_name AS "holderName" FROM membership_subscriptions s JOIN memberships m ON m.id = s.membership_id
+        WHERE s.venue_id = ? AND s.status = 'stopped' AND s.stopped_at >= substr(?, 1, 19) ORDER BY m.id`
+    )
+    .all(venueId, v.closing_since)) as StoppedRenewal[];
+  const cleared = await db
+    .prepare(
+      `UPDATE venues SET closed_at = NULL, closing_since = NULL, closing_by = NULL, closing_reason = NULL, closing_told_at = NULL,
+              closing_settled_at = NULL, close_requested_at = NULL, close_requested_by = NULL, close_request_note = NULL
+        WHERE id = ? AND closed_at IS NOT NULL AND closing_settled_at IS NULL AND closed_marked_at IS NULL RETURNING id`
+    )
+    .get(venueId);
+  if (!cleared) return { ok: false, error: "This venue is not closing.", code: "VC_NOT_CLOSING", status: 409 };
+
+  // Everybody the closing notice went to, once, in the language it was written in.
+  const told = (await db
+    .prepare("SELECT DISTINCT ON (lower(recipient)) recipient, locale FROM messages WHERE kind = 'venue_closing_notice' AND dedupe_key LIKE ? ORDER BY lower(recipient), id")
+    .all(`venue-closing:${venueId}:${v.closing_since}:%`)) as { recipient: string; locale: string | null }[];
+  for (const r of told) {
+    const locale: Locale = isLocale(r.locale) ? r.locale : "en";
+    const t = translator(locale, siteName());
+    const vars = { venue: v.name, date: v.closed_at ?? "", phone: v.phone };
+    await enqueue({
+      venueId,
+      kind: "venue_staying_open_notice",
+      channel: "email",
+      recipient: r.recipient,
+      locale,
+      subject: "msg.programmeSubject",
+      body: "msg.programmeBody",
+      vars: { subject: t("vc.stay.subject", vars), text: `${t("vc.stay.body", vars)}\n\n${siteName()}` },
+      dedupeKey: `venue-staying:${venueId}:${v.closing_since}:${r.recipient.toLowerCase()}`,
+      expiresMinutes: 30 * 24 * 60,
+    });
+  }
+  const { tellVenueStaffEach } = await import("./owner-alerts");
+  await tellVenueStaffEach(venueId, (t) => ({
+    subject: t("vc.alert.calledOff.s", { venue: v.name }),
+    body: t("vc.alert.calledOff.b", { venue: v.name, why, n: renewalsNotRestarted.length }),
+  }));
+  return { ok: true, state: (await closeDownState(venueId))!, told: told.length, renewalsNotRestarted };
+}
+
+/** A manager takes back their request to close the venue, while the owner has not started a close-down. */
+export async function withdrawCloseRequest(venueId: number): Promise<Result<object>> {
+  const v = await venueRow(venueId);
+  if (!v) return { ok: false, error: "Venue not found.", status: 404 };
+  if (v.closed_at) return { ok: false, error: "This venue is already closing.", code: "VC_ALREADY", status: 409 };
+  const done = await getDb()
+    .prepare("UPDATE venues SET close_requested_at = NULL, close_requested_by = NULL, close_request_note = NULL WHERE id = ? AND close_requested_at IS NOT NULL RETURNING id")
+    .get(venueId);
+  return done ? { ok: true } : { ok: false, error: "There is no request to take back.", status: 409 };
 }

@@ -143,6 +143,12 @@ It is a state after live: **closing** from the moment it starts, **closed** once
   *This venue has closed* page and nothing to book; its staff can still sign in and read its records, kept for the retention period.
   A customer's account erasure is no longer refused for credit, a pass or a membership there
   ([privacy](../architecture/privacy.md#erasure-keeps-the-books)).
+- **Calling it off.** A close-down started by mistake can be called off by the owner (*Call it off*, with a reason) on or before
+  the closing date, while nothing of it has been settled or marked settled; otherwise it is refused with the reason
+  (`VC_CALL_OFF_SETTLED`, `VC_CALL_OFF_PASSED`). The venue sells again and is back in every list; everybody sent the closing notice
+  is told once that it is staying open ([messaging](../integrations/messaging.md#a-venue-closing-for-good)), and its staff are
+  told. **Memberships whose renewal was stopped at the gateway are not restarted**: the screen lists them, for the owner to ask
+  those members to renew. A manager can take back their own request (*Take back the request*) while no close-down has started.
 - **Logged.** Each step is in the [staff activity log](../features/reporting.md#staff-activity-log) with the owner's name, as is each
   booking, class, membership and pass it settled.
 - **Not yet:** see [known limitations](../roadmap/known-limitations.md#closing-a-venue-for-good), including the question for a

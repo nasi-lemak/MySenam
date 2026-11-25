@@ -113,4 +113,37 @@ describe("a venue's close-down", () => {
     expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/api/admin/close-down/request", body: { venueId: 4, note: "We are retiring" } });
     expect(screen.getByText("Your request has been sent to the platform owner.")).toBeTruthy();
   });
+
+  it("lets the owner call it off while nothing is settled, with a reason, and names the renewals not restarted", async () => {
+    vi.spyOn(window, "prompt").mockReturnValue("Started by mistake");
+    route = (u, m) => {
+      if (u === "/api/admin/close-down?venueId=4") return json({ ...closing, state: { ...closing.state, mayCallOff: true } });
+      if (u === "/api/admin/close-down" && m === "POST") return json({ ok: true, told: 4, renewalsNotRestarted: [{ membershipId: 2, code: "MB-1", holderName: "Wei" }] });
+      return undefined;
+    };
+    await show(<CloseDownPanel venueId={4} venueName="Dewan Tutup" isOwner onChanged={() => undefined} />);
+    await act(async () => void fireEvent.click(screen.getByText("Call it off")));
+    await settle();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ venueId: 4, action: "callOff", reason: "Started by mistake" });
+    expect(screen.getByText(/Dewan Tutup is staying open; 4 customer\(s\) told\. Renewals stopped at the gateway are not restarted; ask these members to renew: MB-1 \(Wei\)/)).toBeTruthy();
+  });
+
+  it("offers no call-off once something is settled", async () => {
+    route = (u) => (u === "/api/admin/close-down?venueId=4" ? json({ ...closing, state: { ...closing.state, mayCallOff: false } }) : undefined);
+    await show(<CloseDownPanel venueId={4} venueName="Dewan Tutup" isOwner onChanged={() => undefined} />);
+    expect(screen.queryByText("Call it off")).toBeNull();
+  });
+
+  it("lets a manager take back their request", async () => {
+    route = (u, m) => {
+      if (u === "/api/admin/close-down?venueId=4") return json({ state: state({ request: { at: "2026-12-01 10:00:00", by: "Kay", note: null } }), lines: [], holders: [], mayClose: false });
+      if (u === "/api/admin/close-down/request?venueId=4" && m === "DELETE") return json({ ok: true });
+      return undefined;
+    };
+    await show(<CloseDownPanel venueId={4} venueName="Dewan Tutup" isOwner={false} onChanged={() => undefined} />);
+    await act(async () => void fireEvent.click(screen.getByText("Take back the request")));
+    await settle();
+    expect(calls.find((c) => c.method === "DELETE")?.url).toBe("/api/admin/close-down/request?venueId=4");
+    expect(screen.getByText("Your request has been taken back.")).toBeTruthy();
+  });
 });
