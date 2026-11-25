@@ -200,7 +200,8 @@ takes money out of the financial records.**
   ([lights, the change feed and test keys](../integrations/external-api.md#lights-occupancy-the-change-feed-and-test-keys));
   they are listed here for clearing like any other.
 - **A manager clears them**, from the go-live banner (*Clear all test
-  bookings*), or by ticking *Also clear my test bookings* when sending the
+  bookings*; the banner then says how many were cleared, and the day list and
+  schedule read themselves again at once), or by ticking *Also clear my test bookings* when sending the
   venue to go live (unticked until asked). Each test booking still standing
   is cancelled with everything paid given back the way it was paid (credit
   to credit, a pass's entry to the pass, money paid online owed back on the

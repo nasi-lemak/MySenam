@@ -227,7 +227,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
       </ul>
       <div className="mt-2 flex flex-wrap gap-2">
         <input className={input} placeholder={t("int.keyNamePlaceholder")} value={keyForm.name} onChange={(e) => setKeyForm({ ...keyForm, name: e.target.value })} aria-label={t("int.keyName")} />
-        <select className={input} value={keyForm.scope} onChange={(e) => setKeyForm({ ...keyForm, scope: e.target.value })} aria-label={t("int.keyScope")}>
+        <select className={`max-w-full ${input}`} value={keyForm.scope} onChange={(e) => setKeyForm({ ...keyForm, scope: e.target.value })} aria-label={t("int.keyScope")}>
           <option value="availability">{t("int.optionAvailability")}</option>
           <option value="occupancy">{t("int.optionOccupancy")}</option>
           <option value="read">{t("int.optionRead")}</option>

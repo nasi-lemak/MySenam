@@ -340,9 +340,9 @@ const rows = [
   // ---------------------------------------------------------------- the longer explanation of each step (`gs.more.<step id>`)
   [
     "gs.more.details",
-    "Your opening hours decide which times appear for booking. The usual hours are shown here; hours that differ by day of the week, closed days and holidays are set in Venue details. To change hours from a later date, use the section below. Saying the hours are right as they are counts as having checked them.",
-    "Waktu operasi anda menentukan masa yang dipaparkan untuk tempahan. Waktu biasa dipaparkan di sini; waktu yang berbeza mengikut hari, hari tutup dan cuti ditetapkan dalam Butiran pusat. Untuk mengubah waktu dari tarikh kemudian, gunakan bahagian di bawah. Menyatakan waktu itu betul seperti sedia ada dikira sebagai telah menyemaknya.",
-    "营业时间决定哪些时段可以预订。这里显示的是通常的营业时间；按星期几不同的时间、休息日和假日在“场馆资料”中设置。若要从之后某日起更改营业时间，请使用下面的部分。确认“现在的时间没问题”即视为已核对。",
+    "Your opening hours decide which times appear for booking. The usual hours are shown here; hours that differ by day of the week, closed days and holidays are set in {place}. To change hours from a later date, use the section below. Saying the hours are right as they are counts as having checked them.",
+    "Waktu operasi anda menentukan masa yang dipaparkan untuk tempahan. Waktu biasa dipaparkan di sini; waktu yang berbeza mengikut hari, hari tutup dan cuti ditetapkan dalam {place}. Untuk mengubah waktu dari tarikh kemudian, gunakan bahagian di bawah. Menyatakan waktu itu betul seperti sedia ada dikira sebagai telah menyemaknya.",
+    "营业时间决定哪些时段可以预订。这里显示的是通常的营业时间；按星期几不同的时间、休息日和假日在“{place}”中设置。若要从之后某日起更改营业时间，请使用下面的部分。确认“现在的时间没问题”即视为已核对。",
   ],
   [
     "gs.more.copied-branch",
@@ -466,15 +466,15 @@ const rows = [
   ],
   [
     "gs.more.online-payment",
-    "Customers can pay online to hold a booking, with your own account at the payment provider: the money goes to you. Connect it in Venue details. A connection is only proven by a real payment, so until one has been taken treat it as untested.",
-    "Pelanggan boleh membayar dalam talian untuk menahan tempahan, dengan akaun anda sendiri pada penyedia pembayaran: wang masuk kepada anda. Sambungkannya dalam Butiran pusat. Sambungan hanya dibuktikan oleh pembayaran sebenar, jadi sehingga satu diterima anggap ia belum diuji.",
-    "顾客可以在线付款以保留预订，使用您在支付服务商处的账户：款项归您所有。请在“场馆资料”中连接。只有真实付款才能证明连接有效，在收到第一笔之前请视为未经测试。",
+    "Customers can pay online to hold a booking, with your own account at the payment provider: the money goes to you. Connect it in {place}. A connection is only proven by a real payment, so until one has been taken treat it as untested.",
+    "Pelanggan boleh membayar dalam talian untuk menahan tempahan, dengan akaun anda sendiri pada penyedia pembayaran: wang masuk kepada anda. Sambungkannya dalam {place}. Sambungan hanya dibuktikan oleh pembayaran sebenar, jadi sehingga satu diterima anggap ia belum diuji.",
+    "顾客可以在线付款以保留预订，使用您在支付服务商处的账户：款项归您所有。请在“{place}”中连接。只有真实付款才能证明连接有效，在收到第一笔之前请视为未经测试。",
   ],
   [
     "gs.more.einvoicing",
-    "Switch e-invoicing on in Venue details once you and your accountant have decided it applies. MySenam keeps a record of each e-invoice sent. Its link to LHDN has not been checked against the live service.",
-    "Hidupkan e-invois dalam Butiran pusat setelah anda dan akauntan anda memutuskan ia terpakai. MySenam menyimpan rekod setiap e-invois yang dihantar. Pautannya kepada LHDN belum disemak dengan perkhidmatan sebenar.",
-    "当您和会计师确定适用后，请在“场馆资料”中开启电子发票。MySenam 会记录每张已发送的电子发票。其与 LHDN 的连接尚未对照正式服务验证。",
+    "Switch e-invoicing on in {place} once you and your accountant have decided it applies. MySenam keeps a record of each e-invoice sent. Its link to LHDN has not been checked against the live service.",
+    "Hidupkan e-invois dalam {place} setelah anda dan akauntan anda memutuskan ia terpakai. MySenam menyimpan rekod setiap e-invois yang dihantar. Pautannya kepada LHDN belum disemak dengan perkhidmatan sebenar.",
+    "当您和会计师确定适用后，请在“{place}”中开启电子发票。MySenam 会记录每张已发送的电子发票。其与 LHDN 的连接尚未对照正式服务验证。",
   ],
   [
     "gs.more.classes",
@@ -611,8 +611,8 @@ const rows = [
   ["gs.act.hours.saved", "Opening hours saved.", "Waktu operasi disimpan.", "营业时间已保存。"],
   ["gs.act.hours.confirmed", "Noted: your hours are right as they are.", "Dicatat: waktu anda betul seperti sedia ada.", "已记录：您的营业时间无需更改。"],
   ["gs.act.hours.today", "Today's usual hours: {from} to {to}.", "Waktu biasa hari ini: {from} hingga {to}.", "今天的通常营业时间：{from} 至 {to}。"],
-  ["gs.act.hours.own", "Some days have their own hours or are closed every week: change those in Venue details.", "Sesetengah hari mempunyai waktu sendiri atau tutup setiap minggu: ubah dalam Butiran pusat.", "有些日子有自己的营业时间或每周休息：请在“场馆资料”中修改。"],
-  ["gs.act.hours.details", "Different hours on some days: Venue details", "Waktu berbeza pada sesetengah hari: Butiran pusat", "部分日子的时间不同：场馆资料"],
+  ["gs.act.hours.own", "Some days have their own hours or are closed every week: change those in {place}.", "Sesetengah hari mempunyai waktu sendiri atau tutup setiap minggu: ubah dalam {place}.", "有些日子有自己的营业时间或每周休息：请在“{place}”中修改。"],
+  ["gs.act.hours.details", "Different hours on some days: {place}", "Waktu berbeza pada sesetengah hari: {place}", "部分日子的时间不同：{place}"],
   ["gs.act.hours.fromDate", "Change hours from a later date", "Ubah waktu dari tarikh kemudian", "按之后的日期更改营业时间"],
   ["gs.act.resources.have", "You have {n} courts or other facilities set up.", "Anda mempunyai {n} gelanggang atau kemudahan lain yang disediakan.", "您已设置 {n} 个场地或其他设施。"],
   [

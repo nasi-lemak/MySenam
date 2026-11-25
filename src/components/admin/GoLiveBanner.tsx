@@ -7,6 +7,7 @@ import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { formatHour } from "@/lib/time";
+import { bookingsChanged } from "./place";
 
 interface GoLiveStatus {
   state: "draft" | "live" | "unlisted";
@@ -51,6 +52,8 @@ export function GoLiveBanner({
   const [tests, setTests] = useState<TestBooking[]>([]);
   const [clearOnSend, setClearOnSend] = useState(false);
   const [testsChanged, setTestsChanged] = useState(0);
+  // What clearing or keeping test bookings did, said here too: once the last is dealt with the panel goes, and its own message with it (B90).
+  const [testsDone, setTestsDone] = useState<string | null>(null);
   // Whether real money was taken on them, asked where a counter payment is on one (lib/test-bookings.ts); no default.
   const [moneyTaken, setMoneyTaken] = useState<MoneyAnswer>("");
   const asks = tests.some((b) => b.counterPaid === true);
@@ -89,11 +92,17 @@ export function GoLiveBanner({
         body: JSON.stringify({ venueId, ...(clearing ? { clearTests: true, ...(asks && moneyTaken ? { moneyTaken } : {}) } : {}) }),
       });
       const data = await readJson(res);
-      // Cleared before it was refused (kit still out): the list has changed.
-      if (data.cleared) setTestsChanged((n) => n + 1);
+      // Cleared before it was refused (kit still out): the list has changed, and so has the day list under it.
+      if (data.cleared) {
+        setTestsChanged((n) => n + 1);
+        bookingsChanged();
+      }
       if (!res.ok) throw new Error(t.err(data, t("live.couldNotSend")));
       setStatus(data.status);
-      if (data.cleared) setTestsChanged((n) => n + 1);
+      if (data.cleared) {
+        setTestsChanged((n) => n + 1);
+        bookingsChanged();
+      }
       if (data.live) onChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("live.couldNotSend"));
@@ -103,10 +112,27 @@ export function GoLiveBanner({
   }
 
   const testPanel = (
-    <TestBookingsPanel venueId={venueId} bookings={tests} tip={status?.state === "live"} onDone={() => setTestsChanged((n) => n + 1)} />
+    <TestBookingsPanel
+      venueId={venueId}
+      bookings={tests}
+      tip={status?.state === "live"}
+      onDone={(said) => {
+        setTestsDone(said);
+        setTestsChanged((n) => n + 1);
+        // The day list and the schedule show test bookings too: they read themselves again now, not on a reload (B90).
+        bookingsChanged();
+      }}
+    />
   );
+  // Once none is left, what was done is still said, where the panel was.
+  const testsNotice =
+    tests.length === 0 && testsDone ? (
+      <p role="status" data-testid="test-bookings-done" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        {testsDone}
+      </p>
+    ) : null;
   if (!status) return null;
-  if (status.state === "live") return tests.length > 0 ? testPanel : null;
+  if (status.state === "live") return tests.length > 0 ? testPanel : testsNotice;
   const name = venueName ?? t("live.yourVenue");
 
   if (status.state === "unlisted" && status.suspension?.by === "owner")
@@ -184,7 +210,7 @@ export function GoLiveBanner({
         </div>
       </div>
     </section>
-    {tests.length > 0 && testPanel}
+    {tests.length > 0 ? testPanel : testsNotice}
     </>
   );
 }
@@ -230,7 +256,7 @@ function MoneyQuestion({ id, value, onChange }: { id: string; value: MoneyAnswer
  * clear them all or keep one as a real booking. Shown until none is left,
  * after going live too.
  */
-function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId: number; bookings: TestBooking[]; /** A live venue's has the tip; a draft's banner above it has it already. */ tip?: boolean; onDone: () => void }) {
+function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId: number; bookings: TestBooking[]; /** A live venue's has the tip; a draft's banner above it has it already. */ tip?: boolean; onDone: (said: string) => void }) {
   const t = useStaffT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -254,16 +280,15 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
       if (!res.ok) throw new Error(t.err(data, t("r9c.test.failed")));
       const refused = (data.refused ?? []) as { code: string; error: string }[];
       const done = (data.done ?? []) as string[];
-      setMessage(
-        [
-          action === "clear" ? t.plural("r9c.test.cleared", done.length) : done.length > 0 ? t("r9c.test.kept") : "",
-          action === "clear" && asks && moneyTaken === "real" && done.length > 0 ? t("r10a.test.owedNote") : "",
-          refused.length ? t("r9c.test.notDone", { list: refused.map((r) => `${r.code}: ${t.err(r.error)}`).join("; ") }) : "",
-        ]
-          .filter(Boolean)
-          .join(" ")
-      );
-      onDone();
+      const said = [
+        action === "clear" ? t.plural("r9c.test.cleared", done.length) : done.length > 0 ? t("r9c.test.kept") : "",
+        action === "clear" && asks && moneyTaken === "real" && done.length > 0 ? t("r10a.test.owedNote") : "",
+        refused.length ? t("r9c.test.notDone", { list: refused.map((r) => `${r.code}: ${t.err(r.error)}`).join("; ") }) : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      setMessage(said);
+      onDone(said);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : t("r9c.test.failed"));
     } finally {

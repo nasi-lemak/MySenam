@@ -423,7 +423,9 @@ New staff choose their own password; nobody who adds them ever knows it
 remove whom is in [tenancy](tenancy.md#who-manages-staff-accounts).
 
 - Adding a member of staff under *Venues & staff* (name, address, where they
-  work and their role, and their language where known) emails them an
+  work and their role, and their language where known; a business with one
+  branch starts the form on that branch's front desk, one with several on the
+  business, for its manager to choose) emails them an
   **invitation** in their own staff language. Its link opens
   `/reset-password?kind=invite`, works **once**, for **seven days**
   (`INVITE_DAYS`), and only a keyed hash of it is stored

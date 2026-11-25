@@ -80,6 +80,12 @@ describe("the staff dictionaries", () => {
     const zh = staffTranslator("zh", "MySenam");
     expect(zh.plural("c.days", 3)).toBe("3 天");
     expect(staffTranslator("ms", "MySenam").plural("c.days", 1)).toBe("1 hari");
+    // A new venue's first report counts one booking in the singular (found by the acceptance scenario First day BE).
+    const en = staffTranslator("en", "MySenam");
+    expect(en.plural("rpt.acrossBookings", 1)).toBe("across 1 booking");
+    expect(en.plural("rpt.acrossBookings", 2)).toBe("across 2 bookings");
+    expect(en.plural("cust.each", 1)).toBe("1 booking each");
+    expect(en.plural("cust.each", 1.5)).toBe("1.5 bookings each");
     expect(zh("c.via.qr")).toContain("/");
     // A refusal with a code reads in the staff language; one without stays as sent.
     expect(staffTranslator("ms", "MySenam").err({ error: "That time slot has already passed.", code: "SLOT_PAST" })).toBe("Waktu itu sudah berlalu.");

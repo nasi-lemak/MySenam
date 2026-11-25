@@ -191,6 +191,14 @@ function checkOverlap(week: WeekHours | null, usual: { openMin: number; closeMin
   return { ok: true, week };
 }
 
+/**
+ * Open round the clock: from midnight to the next midnight. Said as such on a venue's page, never as
+ * "12:00 AM – 12:00 AM", which reads as no hours at all (B93).
+ */
+export function allDay(open: number, close: number): boolean {
+  return open === 0 && close === DAY_MINUTES;
+}
+
 /** Whether any day differs from the usual hours, for showing the week rather than one line. */
 export function variesByDay(week: WeekHours | null | undefined): boolean {
   return !!week && week.some((d) => d !== null);

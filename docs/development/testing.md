@@ -167,8 +167,9 @@ node scripts/verify.mjs release --pg docker      # about 1½ hours on 4 CPUs / 1
 node scripts/verify.mjs check            # VERIFIED / NOT VERIFIED for the checkout
 ```
 
-One acceptance scenario (*Accounts AG*, `tests/uat/round7.uat.ts`) books the next hour of the day at the venue and invoices it, and from 23:00
-Malaysian time there is no such hour (an account is invoiced for what is dated up to today, and nothing is booked in an hour already begun). The
+Some acceptance scenarios need an hour of today still to come at the venue: *Accounts AG* (`tests/uat/round7.uat.ts`) books the next hour and
+invoices it, and *First day BC* and *BD* (`tests/uat/first-day.uat.ts`) book it and check the customer in. From 23:00 Malaysian time there is no
+such hour (an account is invoiced for what is dated up to today, and nothing is booked in an hour already begun). The
 release profile therefore waits, idle, from 22:15 until just after midnight there before it starts the acceptance scenarios, and the report records
 the wait (`waitedForMidnightSeconds`); run by hand, start the scenarios outside that time.
 
@@ -406,6 +407,10 @@ is checked to fit the screen without scrolling sideways (`fitsScreen`).
 | Support AR | A customer on a phone sees the venue's number and WhatsApp chat on *My Booking*, follows *Report a problem* (her booking code and email carried in) and gets a case number by email; the owner sees the venue's open case on *Platform overview* and the case in *Support cases*, emails a reply (read from the outbox's log) and closes it; the overview then shows no open case |
 | Emergency AS | A guardian gives her daughter's aunt as emergency contact on her account; the coach's roll call at his link shows it on the lesson's day, not the day before nor after the lesson ends. Clocked server, as Door AP |
 | Coach pay AT | A coach takes a roll call at his link; two days later his *Past 60 days* shows the two lessons with their registers (counts, no names) and *What you are owed* the month's two lessons that went ahead, one to come and each lesson; the manager's *Coaches: lessons and fees* for the month says the same. Clocked server |
+| First day BB | On a phone, a badminton centre's owner finds *List your venue* at the foot of the home page, signs up pinned from where she stands, and on the dashboard follows the checklist, which names the venue's tab *Branches & staff* as her tab bar does (B92): two courts at RM20 and RM30, hours from midnight to midnight, Billplz stand-in keys in sandbox, a test booking on the preview page (*Open 24 hours, every day*); she asks to go live and the platform owner approves; she clears the test booking, told *1 test booking cleared.* while the day list shows it cancelled at once (B90); every tab of her dashboard fits the phone's screen (B94) |
+| First day BC | On a phone, the first customer taps *Near me* on the home page and opens the centre (*Open 24 hours, every day*, B93), books the next free hour on Court 1 today, pays online through the Billplz stand-in and is told it is received; the confirmation email's link opens *My Booking* showing it paid online |
+| First day BD | The owner adds the front desk on her phone: the form starts on the venue's front desk (B91) and an invitation is emailed; the desk person follows it on a tablet, chooses a password and is on the dashboard as front desk (no Reports); checks the customer in (paid online), then takes a walk-in on Court 2 at the counter, the number first, *Check them in now*, *Cash*, and is back on the day list with it paid and checked in |
+| First day BE | On her phone the owner reads this week's report (collected the two bookings' total, online and cash apart, nothing still owed, *across 2 bookings*) and today's cash-up (cash by Dina Desk, online apart, the till to hold the cash; it fits the screen, B94); the customer books Court 2 three days on, pays online and cancels from *My Booking*, told the venue refunds it by a date a week on; the owner finds it under *Refunds owed*, marks it refunded with a transfer reference, and the customer reads it refunded today |
 
 The acceptance server runs as a marketplace (`MYSENAM_MARKETPLACE=on`, in
 `tests/uat/setup.ts`), since only a marketplace has `/list-your-venue`; a
@@ -430,6 +435,14 @@ only by being sent to LHDN, and there is no MyInvois stand-in, so showing one
 would be a live call to LHDN's sandbox. The app's output is kept as
 `server.log` beside the evidence (`E2E_SERVER_LOG`); the server sends with
 `MYSENAM_SEND=log`, so that file is where scenarios read the emails sent.
+
+A venue's first day, from listing it to its first week, is `tests/uat/first-day.uat.ts` (*First day BB* to *BE*): one
+venue followed through four scenarios, so they run as a file, in order. Its people are on a phone, and the desk on a
+tablet; a page there is checked against the device's own screen (`fitsDevice`), since a phone's browser widens its
+window to a page wider than the screen, which `fitsScreen` then passes. The venue is open round the clock so that the
+next hour today can be booked and checked in whenever the scenarios run, except from 23:00 Malaysian time, which the
+release profile waits out (above). They sign a venue up, pay through the Billplz stand-in and read emails from the
+server's log, so they are skipped against a deployment.
 
 The venue guide ([venue guide](../features/venue-guide.md)) has nine scenarios in
 `tests/uat/guide.uat.ts` (*Guide A* a small badminton venue set up from nothing

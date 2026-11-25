@@ -287,7 +287,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
         <input required type="email" placeholder={t("acc.email")} aria-label={t("acc.email")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
         <input placeholder={t("acc.address")} aria-label={t("acc.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={input} />
         <input placeholder={t("acc.taxNo")} aria-label={t("acc.taxNo")} value={form.taxNo} onChange={(e) => setForm({ ...form, taxNo: e.target.value })} className={input} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <label className="flex flex-1 flex-col text-xs text-slate-500">
             {t("acc.daysToPay")}
             <input type="number" min={0} max={90} value={form.termsDays} onChange={(e) => setForm({ ...form, termsDays: e.target.value })} className={input} />

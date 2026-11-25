@@ -17,7 +17,8 @@ import {
   updateVenue,
 } from "../src/lib/store";
 import { addDays, dayOfWeek, isPastSlot, slotStartsAt, todayISO } from "../src/lib/time";
-import { hoursOn, validateWeekHours, weekLines } from "../src/lib/week-hours";
+import { allDay, hoursOn, validateWeekHours, weekLines } from "../src/lib/week-hours";
+import { translator } from "../src/lib/i18n";
 
 /**
  * Hours that differ by weekday, a weekday closed every week, and hours that
@@ -80,6 +81,21 @@ describe("a week of hours", () => {
       { from: 0, to: 0, hours: "closed" },
     ]);
     expect(hoursOn(venue, next(FRIDAY))).toEqual({ openMin: 16 * 60, closeMin: 26 * 60, closed: false });
+  });
+});
+
+describe("open round the clock (B93)", () => {
+  it("is midnight to the next midnight, and is said as 24 hours in every customer language, never 12:00 AM – 12:00 AM", () => {
+    expect(allDay(0, 24 * 60)).toBe(true);
+    expect(allDay(0, 23 * 60)).toBe(false);
+    expect(allDay(8 * 60, 32 * 60)).toBe(false);
+    expect(translator("en")("venue.openAllDay")).toBe("Open 24 hours, every day");
+    expect(translator("ms")("venue.openAllDay")).toBe("Dibuka 24 jam, setiap hari");
+    for (const locale of ["en", "ms", "zh", "ta"] as const) {
+      const t = translator(locale);
+      expect(t("venue.openAllDay")).toMatch(/24/);
+      expect(t("venue.allDay")).toMatch(/24/);
+    }
   });
 });
 

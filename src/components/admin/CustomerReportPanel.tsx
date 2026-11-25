@@ -35,7 +35,7 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
         <div className={tile}>
           <div className="text-xs text-slate-500">{t("cust.title")}</div>
           <div className="text-xl font-bold tabular-nums">{report.customers}</div>
-          <div className="text-xs text-slate-500">{t("cust.each", { n: report.perCustomer })}</div>
+          <div className="text-xs text-slate-500">{t.plural("cust.each", report.perCustomer)}</div>
         </div>
         <div className={tile}>
           <div className="text-xs text-slate-500">{t("cust.newHere")}</div>

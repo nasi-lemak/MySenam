@@ -39,10 +39,16 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
   const isOwner = admin.venueId === null && admin.businessId === null;
   const isManager = admin.businessId !== null;
   const branchManager = admin.venueId !== null && admin.role === "manager";
-  // "" another platform owner, "business" a manager of the whole business, an id that branch.
-  const staffDefault = branchManager ? String(admin.venueId) : isManager ? "business" : "";
+  // "" another platform owner, "business" a manager of the whole business, an id that branch. A business with one branch starts
+  // on that branch's front desk, the least a new person needs, never on a manager of everything (B91); with several, the
+  // manager chooses, starting from the business as before.
+  const staffDefault = branchManager ? String(admin.venueId) : isManager ? (venues.length === 1 ? String(venues[0].id) : "business") : "";
   const blank = { name: "", email: "", password: "", venueId: staffDefault, role: "desk", locale: "" };
   const [newStaff, setNewStaff] = useState(blank);
+  // The branches can arrive after the form: an untouched form follows the default they give.
+  useEffect(() => {
+    setNewStaff((n) => (n.name === "" && n.email === "" ? { ...n, venueId: staffDefault } : n));
+  }, [staffDefault]);
   const [admins, setAdmins] = useState<Account[] | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [options, setOptions] = useState<{ invitations: boolean; typedPassword: boolean }>({ invitations: true, typedPassword: false });

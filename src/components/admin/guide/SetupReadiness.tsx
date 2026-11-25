@@ -6,7 +6,7 @@ import type { ReadinessItem } from "@/lib/guide/readiness";
 import type { DashboardTab } from "@/lib/guide/shell";
 import { useStaffT } from "../StaffLanguage";
 import { useStaffMay } from "../StaffMay";
-import { TAB_PHRASES } from "./setup/tabs";
+import { useTabName } from "../TabNames";
 import { renderSay } from "./setup/say";
 
 /**
@@ -28,6 +28,8 @@ const GROUPS: { key: keyof SetupView["readiness"]; title: StaffPhrase; help: Sta
 
 export function SetupReadiness({ view, onGo, onStep }: { view: SetupView; onGo: (tab: DashboardTab) => void; onStep: (id: string) => void }) {
   const t = useStaffT();
+  // A screen by the name on this account's tab bar (B92).
+  const tabName = useTabName();
   const may = useStaffMay();
   return (
     <div className="space-y-3" data-readiness>
@@ -56,7 +58,7 @@ export function SetupReadiness({ view, onGo, onStep }: { view: SetupView; onGo: 
                       )}
                       {item.configure && (!item.staffAction || may(item.staffAction)) && (
                         <button type="button" onClick={() => onGo(item.configure!.tab)} className="min-h-8 rounded-md px-2 underline hover:text-brand-700">
-                          {t("gd.openScreen", { screen: t(TAB_PHRASES[item.configure.tab]) })}
+                          {t("gd.openScreen", { screen: tabName(item.configure.tab) })}
                         </button>
                       )}
                       {item.configure && item.staffAction && !may(item.staffAction) && <span className="text-slate-500">{t("gd.managerChanges")}</span>}

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { GoLiveBanner } from "../../src/components/admin/GoLiveBanner";
 import { BranchRequestPanel } from "../../src/components/admin/BusinessPanels";
 import { StaffMayProvider } from "../../src/components/admin/StaffMay";
+import { BOOKINGS_CHANGED, useAutoRefresh } from "../../src/components/admin/place";
 
 /**
  * X1-16 and X1-15 on screen: test bookings left from setting up are listed on
@@ -63,6 +64,50 @@ describe("test bookings on the go-live banner", () => {
     });
     expect(posts[1].body).toEqual({ venueId: 7, action: "clear" });
     expect(screen.getByText("2 test bookings cleared.")).toBeTruthy();
+  });
+
+  it("B90: once the last is cleared the panel goes, but what was done is still said, and the day list is told to read itself again", async () => {
+    TESTS = [UNPAID[0]];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push({ url, body: JSON.parse(String(init.body)) });
+        TESTS = [];
+        return json({ done: ["TST001"], refused: [] });
+      }
+      if (url.startsWith("/api/admin/test-bookings")) return json({ live: false, bookings: TESTS });
+      return json({});
+    });
+    const changed = vi.fn();
+    window.addEventListener(BOOKINGS_CHANGED, changed);
+    render(<GoLiveBanner venueId={7} refreshKey="x" onChange={() => {}} live />);
+    await act(async () => {});
+    expect(screen.getByText("1 test booking from setting up")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear all test bookings" }));
+    });
+    await act(async () => {});
+    // The panel has gone with the last test booking; the notice stays where it was.
+    expect(screen.queryByText("1 test booking from setting up")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("1 test booking cleared.");
+    expect(changed).toHaveBeenCalledTimes(1);
+    window.removeEventListener(BOOKINGS_CHANGED, changed);
+  });
+
+  it("B90: the day list and the schedule read themselves again when another panel changed bookings", async () => {
+    const load = vi.fn();
+    function DayList() {
+      useAutoRefresh(load);
+      return null;
+    }
+    render(<DayList />);
+    expect(load).not.toHaveBeenCalled();
+    await act(async () => {
+      window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+    cleanup();
+    window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it("front desk sees them and is offered nothing to press", async () => {

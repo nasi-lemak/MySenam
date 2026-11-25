@@ -357,7 +357,7 @@ export function ReportsTab({
                 {ringgit(report.revenue.outstanding)}
               </div>
               <div className="mt-0.5 text-xs text-slate-500">
-                {t("rpt.acrossBookings", { n: report.bookings.confirmed })}
+                {t.plural("rpt.acrossBookings", report.bookings.confirmed)}
               </div>
               {previous && before(report.revenue.outstanding, previous.outstanding, ringgit)}
             </div>

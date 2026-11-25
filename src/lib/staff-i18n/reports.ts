@@ -105,7 +105,8 @@ const en = {
   "rpt.notRecorded": "Not recorded",
   "rpt.counterSales": "Plus counter sales:",
   "rpt.stillOwed": "Still owed",
-  "rpt.acrossBookings": "across {n} bookings",
+  "rpt.acrossBookings_one": "across {n} booking",
+  "rpt.acrossBookings_other": "across {n} bookings",
   "rpt.howFull": "How full",
   "rpt.floor": "of the courts' floor — {sold} of {sellable} hours, a pitch and the courts under it counted once",
   "rpt.perHour": "{amount} taken per hour of floor",
@@ -245,7 +246,8 @@ const en = {
 
   // Customer report
   "cust.title": "Customers",
-  "cust.each": "{n} bookings each",
+  "cust.each_one": "{n} booking each",
+  "cust.each_other": "{n} bookings each",
   "cust.newHere": "New here",
   "cust.cameBack": "{n} came back",
   "cust.noShows": "No-shows",
@@ -656,7 +658,8 @@ const ms: Record<keyof typeof en, string> = {
   "rpt.notRecorded": "Tidak direkodkan",
   "rpt.counterSales": "Tambah jualan kaunter:",
   "rpt.stillOwed": "Masih tertunggak",
-  "rpt.acrossBookings": "bagi {n} tempahan",
+  "rpt.acrossBookings_one": "bagi {n} tempahan",
+  "rpt.acrossBookings_other": "bagi {n} tempahan",
   "rpt.howFull": "Tahap penggunaan",
   "rpt.floor": "daripada ruang gelanggang — {sold} daripada {sellable} jam; padang dan gelanggang di bawahnya dikira sekali sahaja",
   "rpt.perHour": "{amount} diterima bagi setiap jam ruang",
@@ -795,7 +798,8 @@ const ms: Record<keyof typeof en, string> = {
 
   // Customer report
   "cust.title": "Pelanggan",
-  "cust.each": "{n} tempahan seorang",
+  "cust.each_one": "{n} tempahan seorang",
+  "cust.each_other": "{n} tempahan seorang",
   "cust.newHere": "Pelanggan baharu",
   "cust.cameBack": "{n} datang semula",
   "cust.noShows": "Tidak hadir",
@@ -1205,7 +1209,8 @@ const zh: Record<keyof typeof en, string> = {
   "rpt.notRecorded": "未记录",
   "rpt.counterSales": "另加柜台销售：",
   "rpt.stillOwed": "尚欠款",
-  "rpt.acrossBookings": "共 {n} 个预订",
+  "rpt.acrossBookings_one": "共 {n} 个预订",
+  "rpt.acrossBookings_other": "共 {n} 个预订",
   "rpt.howFull": "使用率",
   "rpt.floor": "场地使用率 — {sold} / {sellable} 小时，大场与其下的小场只计一次",
   "rpt.perHour": "每小时场地收入 {amount}",
@@ -1344,7 +1349,8 @@ const zh: Record<keyof typeof en, string> = {
 
   // Customer report
   "cust.title": "顾客",
-  "cust.each": "每人 {n} 个预订",
+  "cust.each_one": "每人 {n} 个预订",
+  "cust.each_other": "每人 {n} 个预订",
   "cust.newHere": "新顾客",
   "cust.cameBack": "{n} 位回头客",
   "cust.noShows": "未到场",

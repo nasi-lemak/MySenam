@@ -8,7 +8,7 @@ import type { DashboardTab } from "@/lib/guide/shell";
 import { useStaffClock, useStaffT } from "../StaffLanguage";
 import { ACTIONS, ALWAYS_SHOWN } from "./setup/actions";
 import { renderSay } from "./setup/say";
-import { TAB_PHRASES } from "./setup/tabs";
+import { useTabName } from "../TabNames";
 
 /**
  * One step of the setup plan as a card (docs/features/venue-guide.md#the-setup-journey):
@@ -61,6 +61,8 @@ export function SetupStepCard({
   onReviewed: (id: string) => void;
 }) {
   const t = useStaffT();
+  // A screen by the name on this account's tab bar (B92).
+  const tabName = useTabName();
   const clock = useStaffClock();
   const heading = useRef<HTMLHeadingElement>(null);
   const Action = item.action ? ACTIONS[item.action] : null;
@@ -109,7 +111,7 @@ export function SetupStepCard({
       )}
       <details className="mt-2">
         <summary className="min-h-8 cursor-pointer text-sm font-medium text-brand-700">{t("gs.card.more")}</summary>
-        <p className="mt-1 text-slate-700">{t(`gs.more.${item.id}` as StaffPhrase)}</p>
+        <p className="mt-1 text-slate-700">{t(`gs.more.${item.id}` as StaffPhrase, { place: tabName("venues") })}</p>
       </details>
       {item.state.note && <p className="mt-2 text-slate-700">{renderSay(t, item.state.note)}</p>}
       {unverified && !item.state.note && <p className="mt-2 text-slate-700">{t("gd.unverified")}</p>}
@@ -146,7 +148,7 @@ export function SetupStepCard({
                 onClick={() => onGo(item.configure!.tab, item.id)}
                 className={`min-h-10 rounded-md px-4 text-sm font-medium ${Action ? "border border-slate-300 hover:border-brand-400" : "bg-brand-600 text-white hover:bg-brand-700"}`}
               >
-                {t("gd.openScreen", { screen: t(TAB_PHRASES[item.configure.tab]) })}
+                {t("gd.openScreen", { screen: tabName(item.configure.tab) })}
               </button>
             )}
             {item.kind === "review" && item.state.status !== "done" && (

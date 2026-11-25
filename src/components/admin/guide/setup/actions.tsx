@@ -16,6 +16,7 @@ import { CancelPolicyEditor } from "../../CancelPolicyEditor";
 import { CourtChangesFromDate, HoursFromDate, strandedText } from "../../DatedChanges";
 import { PeakHoursEditor } from "../../PeakHoursEditor";
 import { useStaffT } from "../../StaffLanguage";
+import { useTabName } from "../../TabNames";
 import { SetupReadiness } from "../SetupReadiness";
 import { SetupTryIt } from "../SetupTryIt";
 import { friendlyDate } from "./say";
@@ -101,6 +102,8 @@ function PriceExample({ view, onRefresh }: { view: JourneyView; onRefresh?: () =
 /** The venue's usual opening hours: `PATCH /api/admin/venues/:id` as the Venue details screen sends it, and the checklist's own "they are right as they are". */
 function HoursAction({ venueId, view, onChanged, onGo }: ActionProps) {
   const t = useStaffT();
+  // The venue's tab by the name on this account's tab bar (B92).
+  const place = useTabName()("venues");
   const venue = view.extras.venue;
   const [openMin, setOpenMin] = useState(venue.openMin);
   const [closeMin, setCloseMin] = useState(venue.closeMin);
@@ -152,10 +155,10 @@ function HoursAction({ venueId, view, onChanged, onGo }: ActionProps) {
         </button>
       </div>
       <p className="text-xs text-slate-600">{t("gs.act.hours.today", { from: formatMinute(venue.openMin, t.locale), to: formatMinute(venue.closeMin, t.locale) })}</p>
-      {own && <p className="text-xs text-slate-600">{t("gs.act.hours.own")}</p>}
+      {own && <p className="text-xs text-slate-600">{t("gs.act.hours.own", { place })}</p>}
       <p className="text-xs">
         <button type="button" onClick={() => onGo("venues")} className="min-h-8 underline hover:text-brand-700">
-          {t("gs.act.hours.details")}
+          {t("gs.act.hours.details", { place })}
         </button>
       </p>
       <Message error={error} notice={notice} />

@@ -322,7 +322,7 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
     });
 
     await s.step(operator, "switches online payment on from Venue details with the sandbox stand-in's keys (Billplz-sandbox-like, not Billplz): saved, in test mode", async () => {
-      await page.getByRole("button", { name: "Branches & staff", exact: true }).click();
+      await page.getByRole("navigation", { name: "Dashboard sections" }).getByRole("button", { name: "Branches & staff", exact: true }).click();
       const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Online payment", level: 2 }) });
       await panel.scrollIntoViewIfNeeded();
       await panel.getByLabel("API secret key").fill(BILLPLZ_STAND_IN.apiKey);
