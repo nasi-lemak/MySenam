@@ -50,8 +50,15 @@ describe("the venue guide for established venues, branches and roles", () => {
         const r = (await managerApi.api("GET", `/api/admin/bookings?date=${d}`)).body as { bookings: { code: string; status: string; paymentStatus: string; totalPrice: number }[] };
         bookings[d] = r.bookings.map((b) => `${b.code}:${b.status}:${b.paymentStatus}:${b.totalPrice}`).sort();
       }
-      const { venues } = (await (await fetch(`${url}/api/venues`)).json()) as { venues: { id: number; courts: { id: number; name: string; sport: string; offPeakRate: number; peakRate: number }[] }[] };
-      const courts = venues.find((v) => v.id === venue.venueId)!.courts.map((c) => `${c.id}:${c.name}:${c.sport}:${c.offPeakRate}/${c.peakRate}`).sort();
+      // The list is paged, and a full run holds more venues than one page: look through it for this one.
+      type Listed = { id: number; courts: { id: number; name: string; sport: string; offPeakRate: number; peakRate: number }[] };
+      let listed: Listed | undefined;
+      for (let n = 1; !listed; n++) {
+        const { venues } = (await (await fetch(`${url}/api/venues?page=${n}&pageSize=100`)).json()) as { venues: Listed[] };
+        if (venues.length === 0) throw new Error(`venue ${venue.venueId} is not in the public list`);
+        listed = venues.find((v) => v.id === venue.venueId);
+      }
+      const courts = listed.courts.map((c) => `${c.id}:${c.name}:${c.sport}:${c.offPeakRate}/${c.peakRate}`).sort();
       const receipts = JSON.stringify((await managerApi.api("GET", `/api/admin/receipts?venueId=${venue.venueId}`)).body);
       const cashUp = JSON.stringify((await managerApi.api("GET", `/api/admin/cash-up?venueId=${venue.venueId}`)).body);
       const setup = (await managerApi.api("GET", `/api/admin/guide/setup?venueId=${venue.venueId}`)).body as {
