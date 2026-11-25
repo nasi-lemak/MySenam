@@ -20,7 +20,7 @@ import { explainGuard } from "@/components/ManagedPeople";
 import { NeedsLabel, PeoplePerCourt, takingParam, useManagedPeople, useStartingWho, useTaking, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import { customerAnywhere, groupRequest, namedOn, splitByCourt, type CourtOf } from "@/lib/people-per-court";
 import type { EligibilityLine } from "@/lib/eligibility";
-import { ParticipantPicker, type PickedParticipant } from "@/components/admin/ParticipantPicker";
+import type { PickedParticipant } from "@/components/admin/ParticipantPicker";
 import { useT } from "@/components/Language";
 import { errorText, translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -32,6 +32,11 @@ import PayOnline from "@/components/PayOnline";
 
 /** The venue's own staff at the counter are given the explanation beside a refusal (contextual help); loaded only then, so a customer's page does not carry it. */
 const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").then((m) => ({ default: m.HelpTip })));
+/**
+ * Who a booking at the counter is for: staff only, so loaded only then. Statically it brought the staff dashboard's
+ * dictionaries in every language (over 600 kB compressed) into every customer's venue page (mobile audit, 25 November 2026).
+ */
+const ParticipantPicker = lazy(() => import("@/components/admin/ParticipantPicker").then((m) => ({ default: m.ParticipantPicker })));
 import { SplitCost } from "@/components/SplitCost";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
@@ -279,6 +284,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
   const [guestsOfMembers, setGuestsOfMembers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selection, setSelection] = useState<Selection | null>(null);
+  /** Set when a cell chosen from the keyboard opens the form, which then takes focus (components/BookingBoard.tsx `BookingForm`). */
+  const formTakesFocus = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // Why the last booking did not go through. Kept apart from a load error,
   // since the grid reloads after a refusal and must not wipe the reason.
@@ -526,8 +533,10 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
    * the start stretches the booking to end with that cell, as far as the
    * court's lengths and what is free allow; a cell inside it lets it go.
    */
-  function tapCell(courtId: number, minute: number) {
+  function tapCell(courtId: number, minute: number, byKeyboard = false) {
     setError(null);
+    // Opened from the keyboard (a click with no pointer): focus goes to the form, not left among the grid's other cells.
+    if (byKeyboard && !selection) formTakesFocus.current = true;
     const starts = courtId === ANY_COURT ? anyStarts(availability ?? []) : (availability?.find((a) => a.court.id === courtId)?.starts ?? []);
     const policy = (courtId === ANY_COURT ? availability?.[0] : availability?.find((a) => a.court.id === courtId))?.policy;
     if (!policy) return;
@@ -568,7 +577,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           <button
             key={s}
             onClick={() => setSport(s)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+            className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition sm:min-h-0 ${
               s === sport
                 ? "bg-brand-600 text-white shadow"
                 : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
@@ -642,7 +651,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                 <tr className="border-b border-slate-200 bg-brand-50/40">
                   <td className="sticky left-0 z-10 whitespace-nowrap bg-brand-50 px-3 py-2 font-medium">
                     {onArrival ? t("bowl.anyLane") : t("board.anyCourt")}
-                    <span className="block text-xs font-normal text-slate-500">
+                    <span className="block text-xs font-normal text-slate-600">
                       {onArrival ? t("bowl.anyLaneHint") : t("board.anyCourtHint")}
                     </span>
                   </td>
@@ -653,7 +662,16 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                       <td key={slot.minute} className="p-1 text-center">
                         <button
                           disabled={!slot.available && !isSelected}
-                          onClick={() => tapCell(ANY_COURT, slot.minute)}
+                          onClick={(e) => tapCell(ANY_COURT, slot.minute, e.detail === 0)}
+                          aria-label={
+                            slot.available || isSelected
+                              ? t("board.cellName", {
+                                  row: onArrival ? t("bowl.anyLane") : t("board.anyCourt"),
+                                  time: formatMinute(slot.minute, t.locale),
+                                  shows: onArrival ? slot.courts : slot.rate === 0 ? t("price.free") : plainAmount(slot.rate),
+                                })
+                              : undefined
+                          }
                           title={
                             slot.available
                               ? onArrival
@@ -665,7 +683,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                               : t("board.anyNone")
                           }
                           aria-pressed={isSelected}
-                          className={`h-9 w-11 rounded-md text-xs font-medium transition ${
+                          className={`h-11 w-11 rounded-md text-xs font-medium transition sm:h-9 ${
                             isSelected ? SLOT_PICKED : !slot.available ? SLOT_TAKEN : SLOT_FREE
                           }`}
                         >
@@ -739,14 +757,34 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                     const queue = !policy.gameMinutes && canQueue(slot, date, zone);
                     // Partly held: a booking may still start in it, or run into it.
                     const pickable = slot.available || (slot.partly === true && !slot.outside);
+                    // What the cell shows, which begins its name (WCAG 2.5.3); its row and time come first in the name.
+                    const shows = slot.partly
+                      ? "½"
+                      : !slot.available
+                        ? queue
+                          ? "+"
+                          : "—"
+                        : shared
+                          ? String(left)
+                          : policy.gameMinutes
+                            ? "✓"
+                            : slot.rate === 0
+                              ? t("price.free")
+                              : plainAmount(slot.rate);
+                    const badge = slot.available && slot.lastMinute ? t("lm.badge", { n: slot.lastMinute }) : "";
                     return (
                       <td key={slot.minute} className="p-1 text-center">
                         <button
                           disabled={!pickable && !queue && !isSelected}
-                          onClick={() =>
+                          onClick={(e) =>
                             pickable || isSelected
-                              ? tapCell(court.id, slot.minute)
+                              ? tapCell(court.id, slot.minute, e.detail === 0)
                               : setWaitlistSlot({ court, minute: slot.minute, length: grid })
+                          }
+                          aria-label={
+                            pickable || isSelected
+                              ? t("board.cellName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows: badge ? `${shows} ${badge}` : shows })
+                              : undefined
                           }
                           title={
                             slot.partly
@@ -775,7 +813,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                     })
                           }
                           aria-pressed={isSelected}
-                          className={`h-9 w-11 rounded-md text-xs font-medium transition ${
+                          className={`h-11 w-11 rounded-md text-xs font-medium transition sm:h-9 ${
                             isSelected
                               ? SLOT_PICKED
                               : slot.partly
@@ -790,22 +828,10 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                           }`}
                         >
                           {isSelected && <PickedTick />}
-                          {slot.partly
-                            ? "½"
-                            : !slot.available
-                              ? queue
-                                ? "+"
-                                : "—"
-                              : shared
-                                ? left
-                                : policy.gameMinutes
-                                  ? "✓"
-                                  : slot.rate === 0
-                                    ? t("price.free")
-                                    : plainAmount(slot.rate)}
-                          {slot.available && slot.lastMinute && (
+                          {shows}
+                          {badge && (
                             <span className={`block text-[9px] font-semibold leading-none ${isSelected ? "text-on-accent" : "text-amber-700"}`}>
-                              {t("lm.badge", { n: slot.lastMinute })}
+                              {badge}
                             </span>
                           )}
                         </button>
@@ -894,6 +920,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             setBookingError(msg);
             loadAvailability();
           }}
+          takeFocus={formTakesFocus}
         />
       )}
 
@@ -944,6 +971,7 @@ function BookingForm({
   codeWithConcession = false,
   onBooked,
   onError,
+  takeFocus,
 }: {
   t: T;
   venueName: string;
@@ -991,11 +1019,19 @@ function BookingForm({
   codeWithConcession?: boolean;
   onBooked: (c: Confirmation) => void;
   onError: (msg: string) => void;
+  /** True when the form was opened from the keyboard: it takes focus once, on opening, so the next Tab is inside it. */
+  takeFocus?: React.MutableRefObject<boolean>;
 }) {
   const { start, length } = selection;
   const end = start + length;
   // Online only, on a court of the ladder's sport.
   const forChallenge = !atCounter && challenge && court.sport === challenge.sport ? challenge : null;
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!takeFocus?.current) return;
+    takeFocus.current = false;
+    formRef.current?.focus();
+  }, [takeFocus]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -1179,7 +1215,8 @@ function BookingForm({
             setEmail((v) => v || guest.email);
             setRemembered(guest.name);
           }
-          return;
+          // Signed out: no wallet and no passes to ask about (asking was a refused request with every guest's form).
+          return null;
         }
         setSignedIn(true);
         setName((v) => v || data.user.name);
@@ -1194,15 +1231,20 @@ function BookingForm({
           .then((res) => (res.ok ? readJson(res) : null))
           .then((data) => data && setPeople(data.people))
           .catch(() => {});
-        return fetch(`/api/my/wallet?venueId=${court.venueId}`, { cache: "no-store" });
+        // The wallet and the passes together, not one after the other: each is a round trip on mobile data.
+        return Promise.all([
+          fetch(`/api/my/wallet?venueId=${court.venueId}`, { cache: "no-store" })
+            .then((res) => (res?.ok ? readJson(res) : null))
+            .catch(() => null),
+          fetch("/api/my/passes", { cache: "no-store" })
+            .then((res) => (res?.ok ? readJson(res) : null))
+            .catch(() => null),
+        ]);
       })
-      .then((res) => (res && res.ok ? readJson(res) : null))
-      .then((wallet) => {
+      .then((both) => {
+        if (!both) return;
+        const [wallet, data] = both;
         if (wallet) setBalance(wallet.balance);
-        return fetch("/api/my/passes", { cache: "no-store" });
-      })
-      .then((res) => (res && res.ok ? readJson(res) : null))
-      .then((data) => {
         if (!data) return;
         // Only passes that could actually pay for this court.
         setMyPasses(
@@ -1399,6 +1441,8 @@ function BookingForm({
 
   return (
     <form
+      ref={formRef}
+      tabIndex={-1}
       onSubmit={submit}
       aria-label={t("q8b.form.label")}
       data-testid="booking-form"
@@ -1416,7 +1460,7 @@ function BookingForm({
               onClick={onClose}
               aria-label={t("q8b.form.close")}
               title={t("q8b.form.close")}
-              className="-mr-1 -mt-1 rounded-full px-2 text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              className="-mr-2 -mt-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:-mr-1 sm:-mt-1 sm:min-h-0 sm:min-w-0"
             >
               ×
             </button>
@@ -1780,19 +1824,21 @@ function BookingForm({
         />
       )}
       {atCounter && (
-        <ParticipantPicker
-          venueId={court.venueId}
-          phone={phone}
-          guardianName={name}
-          many={{
-            values: counterPeople,
-            holderTakesPart: holderToo,
-            onChange: (values, holder) => {
-              setCounterPeople(values);
-              setHolderToo(holder);
-            },
-          }}
-        />
+        <Suspense fallback={null}>
+          <ParticipantPicker
+            venueId={court.venueId}
+            phone={phone}
+            guardianName={name}
+            many={{
+              values: counterPeople,
+              holderTakesPart: holderToo,
+              onChange: (values, holder) => {
+                setCounterPeople(values);
+                setHolderToo(holder);
+              },
+            }}
+          />
+        </Suspense>
       )}
       {groupIds && (
         <PeoplePerCourt
@@ -1998,7 +2044,7 @@ function BookingForm({
         <button
           type="submit"
           disabled={submitting || withExtras === null || (quote !== null && !quote.allowed && !override) || codeRefusal !== null}
-          className="flex-1 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50 sm:flex-none"
+          className="min-h-11 flex-1 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50 sm:flex-none"
         >
           {submitting
             ? t("form.booking")

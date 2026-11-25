@@ -131,7 +131,8 @@ export function DateStrip({
                   type="button"
                   data-date={date}
                   aria-pressed={on}
-                  aria-label={n === null ? long : `${long}: ${n}`}
+                  // Named by what it shows, so speech control can say it (WCAG 2.5.3); the full date is its description.
+                  title={n === null ? long : `${long}: ${n}`}
                   onClick={() => onChange(date)}
                   className={`${cell(on, n === 0)} ${n === 0 && !on ? "opacity-70" : ""}`}
                 >

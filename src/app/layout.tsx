@@ -65,16 +65,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </header>
           <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+          {/* Its links are not fetched ahead (`prefetch={false}`): on a short page the footer is in view at once, and each
+              link's page was fetched over mobile data nobody had asked for (mobile audit, 25 November 2026). */}
           <footer className="print:hidden border-t border-slate-200 py-6 text-center text-sm text-slate-500">
             <p>{t("footer.tagline")}</p>
             <p className="mt-1.5">
               <Link
+                prefetch={false}
                 href="/privacy"
                 className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.privacy")}
               </Link>
               <Link
+                prefetch={false}
                 href="/terms"
                 className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
@@ -82,6 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </Link>
               {isMarketplace() && !storefront && (
                 <Link
+                  prefetch={false}
                   href="/list-your-venue"
                   className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
@@ -90,6 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
               {isMarketplace() && !storefront && (
                 <Link
+                  prefetch={false}
                   href="/pricing"
                   className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
@@ -97,12 +103,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Link>
               )}
               <Link
+                prefetch={false}
                 href="/support"
                 className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("sup.footer")}
               </Link>
               <Link
+                prefetch={false}
                 href="/admin"
                 className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >

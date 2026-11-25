@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { securityHeaders } from "./src/lib/security-headers";
+import { DEFERRED_DICTIONARY, deferDictionaries } from "./src/lib/dictionary-split";
 
 const nextConfig: NextConfig = {
   // Loaded from node_modules at run time rather than bundled: PGlite finds its
@@ -9,6 +10,11 @@ const nextConfig: NextConfig = {
   // Content security policy, framing, HSTS and the rest (lib/security-headers.ts).
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders() }];
+  },
+  // The Chinese and Tamil dictionaries leave the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).
+  webpack(config, { isServer, webpack }) {
+    if (!isServer) config.plugins.push(new webpack.NormalModuleReplacementPlugin(DEFERRED_DICTIONARY, deferDictionaries));
+    return config;
   },
 };
 

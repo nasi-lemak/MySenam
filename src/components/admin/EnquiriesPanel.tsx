@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Enquiry, EnquiryStatus } from "@/lib/enquiries";
 import { internationalNumber } from "@/lib/phone";
 import { translator } from "@/lib/i18n";
+import { dictionaryLoaded, loadDictionary } from "@/lib/i18n-deferred";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 
@@ -29,7 +30,8 @@ const STATUS: Record<EnquiryStatus, StaffPhrase> = {
  * it (their account's, or the one they asked in), else the staff member's.
  */
 export function replySubject(e: Pick<Enquiry, "replyLocale" | "venueName">, staffSubject: string): string {
-  return e.replyLocale ? translator(e.replyLocale)("pre.enquiryReply", { venue: e.venueName }) : staffSubject;
+  // In the browser a Chinese or Tamil dictionary comes when asked for (lib/i18n-deferred.ts): until it has, the staff's own.
+  return e.replyLocale && dictionaryLoaded(e.replyLocale) ? translator(e.replyLocale)("pre.enquiryReply", { venue: e.venueName }) : staffSubject;
 }
 
 /**
@@ -45,7 +47,11 @@ export function EnquiriesPanel() {
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/enquiries", { cache: "no-store" });
-    if (res.ok) setEnquiries((await readJson(res)).enquiries ?? []);
+    if (!res.ok) return;
+    const list: Enquiry[] = (await readJson(res)).enquiries ?? [];
+    // The languages the replies are written in, before they are shown.
+    await Promise.all([...new Set(list.flatMap((e) => (e.replyLocale ? [e.replyLocale] : [])))].map(loadDictionary));
+    setEnquiries(list);
   }, []);
 
   useEffect(() => {

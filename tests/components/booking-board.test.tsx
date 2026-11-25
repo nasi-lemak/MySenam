@@ -271,9 +271,10 @@ describe("kinds of kit", () => {
     await tap(HOURS.length);
     await priced();
     expect(screen.getByText("Add other kinds at the same time")).toBeTruthy();
-    // The doubles are offered beside the singles; the whole court is not.
-    expect(screen.queryByLabelText(/Badminton Court 1/)).toBeNull();
-    await act(async () => void fireEvent.click(screen.getByLabelText(/Double kayaks/)));
+    // The doubles are offered beside the singles; the whole court is not (in the form: the grid's cells are named by their row too).
+    const form = within(screen.getByTestId("booking-form"));
+    expect(form.queryByLabelText(/Badminton Court 1/)).toBeNull();
+    await act(async () => void fireEvent.click(form.getByLabelText(/Double kayaks/)));
     const count = screen.getByTestId("more-count-12") as HTMLInputElement;
     expect(count.max).toBe("3");
     await act(async () => void fireEvent.change(count, { target: { value: "2" } }));

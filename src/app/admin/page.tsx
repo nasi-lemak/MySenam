@@ -38,6 +38,7 @@ import { safePath } from "@/lib/safe-path";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
+import { rememberStaffRole } from "@/components/admin/useStaffRole";
 import { StaffMayProvider } from "@/components/admin/StaffMay";
 import { BranchChooser, type HeldBranchChoice } from "@/components/admin/BranchChooser";
 import type { StaffActionName } from "@/lib/roles";
@@ -79,6 +80,7 @@ export default function AdminPage() {
   const refreshVenues = useCallback(async () => {
     const res = await fetch("/api/admin/auth/me", { cache: "no-store" });
     const data = await readJson(res);
+    if (res.ok) rememberStaffRole(data.admin);
     setAdmin(data.admin);
     setVenues(data.venues);
     setTwoFactor(data.twoFactor ?? null);

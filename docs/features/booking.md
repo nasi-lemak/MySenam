@@ -1857,6 +1857,27 @@ Shift+Tab, closed by Escape, and given back to what opened them where that is
 still on the page (`tests/components/booking-dialogs.test.tsx`, with the
 phone layout checked in Chromium at 390 × 844 in English and Malay).
 
+### The grid without sight or a mouse
+
+Each free cell of the grid is named by its row, its time and what it shows
+(*Badminton Court 1, 8:00 AM: 15*; *Any court* for that row), in the page's
+language, so a screen reader says which court and when, and speech control
+can say what is written on it (WCAG 2.5.3); the time and price with its
+currency are its description. A taken cell is named by what it shows (*+*
+where the waiting list is offered, *—* otherwise: B99). A cell chosen from the
+keyboard (Enter or Space) opens the form with the focus on it, so the next
+Tab is the form's ×, then its fields and *Book*; a tap or a click leaves the
+focus where it was. Every field shows a ring in the focus colour when it has
+the keyboard's focus. On a phone the cells, the activity tabs, *Book* and the
+form's × are 44 pixels tall; on a wider screen as before. Each day on the
+date strip is named by what it shows (*Thu 26*), its full date its
+description. (`tests/components/booking-grid-access.test.tsx`,
+`tests/components/date-strip.test.tsx`; measured in a browser by
+`scripts/mobile-audit.mjs`, [mobile audit](../audits/mobile-speed-and-accessibility-2026-11-25.md).)
+
+The form asks the server who is signed in when it opens; for somebody signed
+in it then asks their credit and passes together, and for a guest neither.
+
 ## Who a venue is for: public, members only, private
 
 Each venue chooses under *Venues & staff → Who it is for* (`src/lib/access.ts`):

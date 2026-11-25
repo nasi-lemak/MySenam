@@ -100,7 +100,7 @@ export default function BookingTermsNotice({ venueId, sport }: { venueId: number
               <li key={l}>{l}</li>
             ))}
           </ul>
-          <button type="button" onClick={dismiss} className="mt-1.5 font-medium text-amber-900 underline">
+          <button type="button" onClick={dismiss} className="mt-1.5 inline-flex min-h-6 items-center font-medium text-amber-900 underline">
             {t("terms.dismiss")}
           </button>
           <span className="text-amber-800"> · {t("terms.dismissNote")}</span>

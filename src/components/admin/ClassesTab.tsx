@@ -404,7 +404,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         session.status === "scheduled"
                           ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-500"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       {STATUS[session.status] ? t(STATUS[session.status]) : session.status}
@@ -742,7 +742,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                           className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                             b.checkedInAt
                               ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-100 text-slate-500"
+                              : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {b.checkedInAt ? t("cls.checkedIn") : t("cls.expected")}

@@ -1848,7 +1848,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           b.status === "confirmed"
                             ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-500"
+                            : "bg-slate-100 text-slate-600"
                         }`}
                       >
                         {b.releasedUnpaid ? t("bk.releasedUnpaid") : statusLabels(t)[b.status]}
@@ -2421,7 +2421,7 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
     );
   // Nothing to take: a free court (a condominium's, say) owes nothing.
   if (b.totalPrice === 0 && b.paymentStatus !== "paid")
-    return <span className={`${CHIP} bg-slate-100 text-slate-500`}>{t("bk.free")}</span>;
+    return <span className={`${CHIP} bg-slate-100 text-slate-600`}>{t("bk.free")}</span>;
   const paid = b.paymentStatus === "paid";
   // The money is in the venue's gateway account, not the till: undoing it is
   // a refund there, not a click here.
@@ -2678,7 +2678,7 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.toggleNoShow(b.code, !b.noShow)}
           title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
-          className={`${CHIP} ${b.noShow ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}
+          className={`${CHIP} ${b.noShow ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
         >
           {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
         </button>
@@ -2695,7 +2695,7 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         }
         className={`${CHIP} ${
           b.checkedOutAt
-            ? "bg-slate-100 text-slate-500"
+            ? "bg-slate-100 text-slate-600"
             : "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
         }`}
       >
@@ -2729,7 +2729,7 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         className={`${CHIP} ${
           b.noShow
             ? "bg-red-100 text-red-700 hover:bg-red-200"
-            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
         }`}
       >
         {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
@@ -2893,7 +2893,7 @@ function KitChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         (b.hire.note ?? t("bk.noNote")) + (b.hire.withheld ? ` ${t("bk.keptBackNote", { amount: money(b.hire.withheld) })}` : "")
       }
       className={`${CHIP} ${
-        b.hire.condition === "ok" ? "bg-slate-100 text-slate-500" : "bg-red-100 text-red-700"
+        b.hire.condition === "ok" ? "bg-slate-100 text-slate-600" : "bg-red-100 text-red-700"
       }`}
     >
       {b.hire.condition === "ok"

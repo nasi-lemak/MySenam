@@ -184,7 +184,8 @@ export default async function HomePage({
                 key={f}
                 href={link({ area, has: on ? has.filter((x) => x !== f) : [...has, f] })}
                 scroll={false}
-                aria-pressed={on}
+                // A link, so not "pressed" (not allowed on a link); the filters chosen are the current ones.
+                aria-current={on ? "true" : undefined}
                 className={`rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
               >
                 {FILTER_ICONS[f]} {t(chipPhrase(f))}

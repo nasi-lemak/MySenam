@@ -807,7 +807,7 @@ function CourtRow({
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
             court.unmanned
               ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-              : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
           }`}
         >
           {court.unmanned ? t("ct.unmanned") : t("ct.staffed")}
