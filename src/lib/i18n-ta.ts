@@ -791,6 +791,8 @@ export const TA: Record<Phrase, string> = {
   "classes.none": "வரவிருக்கும் வகுப்புகள் இல்லை.",
   "classes.noneFor": "{sport} க்கு வரவிருக்கும் வகுப்புகள் இல்லை.",
   "classes.seeAll": "எல்லா வகுப்புகளையும் பார்க்கவும்",
+  "classes.hostBody": "வகுப்புகள் அல்லது பயிற்சி நடத்துகிறீர்களா? மையங்களும் பயிற்றுநர்களும் தங்கள் வகுப்புகளை இங்கே பட்டியலிடுகிறார்கள், மக்கள் இணையத்தில் சேருகிறார்கள்.",
+  "classes.hostAction": "உங்கள் வகுப்புகளைப் பட்டியலிடுங்கள்",
   "classes.to": "{time} வரை",
   "classes.with": "{instructor} உடன் · {venue} ({area})",
   "classes.full": "நிரம்பியது",

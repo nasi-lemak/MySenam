@@ -117,7 +117,22 @@ describe("each day's count, for the date strip (ADR 0083)", () => {
   });
 });
 
-describe("Classes in the site's navigation", () => {
+describe("inviting whoever runs classes to list theirs (ADR 0095)", () => {
+  it("is asked of the classes page on MySenam's own site, not on an install of one business", async () => {
+    const was = process.env.MYSENAM_MARKETPLACE;
+    try {
+      process.env.MYSENAM_MARKETPLACE = "on";
+      expect(((await ask()) as { listYourClasses?: boolean }).listYourClasses).toBe(true);
+      process.env.MYSENAM_MARKETPLACE = "off";
+      expect(((await ask()) as { listYourClasses?: boolean }).listYourClasses).toBe(false);
+    } finally {
+      if (was === undefined) delete process.env.MYSENAM_MARKETPLACE;
+      else process.env.MYSENAM_MARKETPLACE = was;
+    }
+  });
+});
+
+describe("Classes in the navigation of a storefront or an install of one business", () => {
   it("is offered while a class is coming up at a venue customers may reach, and not otherwise", async () => {
     expect(await hasUpcomingClasses()).toBe(true);
     // A storefront's own venues only.

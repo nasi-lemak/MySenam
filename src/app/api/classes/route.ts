@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getClass, listClasses, readNear } from "@/lib/store";
 import { mayShowVenue } from "@/lib/listing";
 import { storefrontForRequest } from "@/lib/storefront";
+import { isMarketplace } from "@/lib/mode";
 import { addDays, isValidDateString, todayISO } from "@/lib/time";
 import type { ClassSession, Sport } from "@/lib/types";
 import { CLASS_AGE_MAX, hasAgeRange, suitsAge, suitsLevel } from "@/lib/class-details-shared";
@@ -85,7 +86,8 @@ export async function GET(req: NextRequest) {
   const venueId = venueParam ? Number(venueParam) : undefined;
   // One venue's own page shows its classes to whoever may see the page; the
   // classes listing shows only venues customers may reach.
-  const venueIds = (await storefrontForRequest(req))?.venueIds;
+  const storefront = await storefrontForRequest(req);
+  const venueIds = storefront?.venueIds;
   if (venueId) {
     if (!(await mayShowVenue(venueId, req)).show) return NextResponse.json({ classes: [] });
     return NextResponse.json({ classes: await listClasses({ venueId, venueIds, sport: (sportParam as Sport) ?? undefined, from, to }) });
@@ -121,5 +123,7 @@ export async function GET(req: NextRequest) {
     days: Object.fromEntries(counted(all.filter((c) => ofSport(c) && inArea(c) && suits(c)), (c) => c.date).map(({ value, count }) => [value, count])),
     levels,
     ageRanged: all.some((c) => ofSport(c) && inArea(c) && onDay(c) && ofLevel(c) && hasAgeRange(c)),
+    // On MySenam's own listing, not a venue's storefront: the page invites whoever runs classes to list theirs (ADR 0095).
+    listYourClasses: isMarketplace() && !storefront,
   });
 }

@@ -46,7 +46,8 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
 
   // Four, not seven: booking, classes, playing with others (games,
   // tournaments, leagues — under /play), and your booking. The logo is home.
-  // Classes only while there is one to find (ADR 0082): the page itself stays.
+  // Classes always on MySenam's own site; on a storefront or an install of one business only while there is one to find
+  // (ADR 0095): the page itself stays.
   const links = [
     { href: "/search", label: t("nav.find") },
     ...(classes ? [{ href: "/classes", label: t("nav.classes") }] : []),

@@ -122,8 +122,13 @@ on the shared date strip of [ADR 0083](../architecture/decisions/0083-one-date-s
 is more than one), and *near me* or near a place typed, which shows how far each
 class is. Each choice's counts take the others into account. With nothing for
 the choices made, the page says so and offers every class instead, and a court
-for the activity chosen. The site's navigation offers *Classes* only while a
-class is coming up in those fourteen days; the page itself stays reachable.
+for the activity chosen. On MySenam's own site the navigation always offers
+*Classes*, and with no class at all coming up the page also says that venues and
+coaches list their classes here and offers *List your classes*
+(`/list-your-venue`); on a venue's storefront, or an install of one business, the
+navigation offers it only while a class is coming up in those fourteen days, and
+the page itself stays reachable
+([ADR 0095](../architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)).
 Where classes say them ([what a class says about
 itself](#what-a-class-says-about-itself)), the page also offers a **level** (only
 levels some class says; a class for all levels counts for each, and one that says

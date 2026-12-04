@@ -788,6 +788,8 @@ export const ZH: Record<Phrase, string> = {
   "classes.none": "暂无即将开始的课程。",
   "classes.noneFor": "暂无即将开始的{sport}课程。",
   "classes.seeAll": "查看所有课程",
+  "classes.hostBody": "您开设课程或提供教练服务吗？场馆和教练在这里发布课程，大家可在线报名。",
+  "classes.hostAction": "发布您的课程",
   "classes.to": "至 {time}",
   "classes.with": "教练：{instructor} · {venue}（{area}）",
   "classes.full": "已满",

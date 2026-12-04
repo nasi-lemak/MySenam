@@ -61,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <span>{site}</span>
                 )}
               </Link>
-              <SiteNav listVenue={isMarketplace() && !storefront} classes={await hasUpcomingClasses(storefront?.venueIds).catch(() => true)} />
+              <SiteNav listVenue={isMarketplace() && !storefront} classes={(isMarketplace() && !storefront) || (await hasUpcomingClasses(storefront?.venueIds).catch(() => true))} />
             </div>
           </header>
           <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>

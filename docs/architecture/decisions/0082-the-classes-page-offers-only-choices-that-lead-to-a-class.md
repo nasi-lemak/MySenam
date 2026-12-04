@@ -1,6 +1,7 @@
 # ADR 0082: The classes page offers only choices that lead to a class, and the navigation offers it only while there is one
 
-- **Status:** current, decided 2026-11-19 by the owner, from their finding that choosing *Badminton* on the classes page always ended in *No upcoming
+- **Status:** current, decided 2026-11-19 by the owner; its navigation part amended by
+  [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md) (always offered on MySenam's own site), from their finding that choosing *Badminton* on the classes page always ended in *No upcoming
   classes*. No migration. The page is described in [programmes](../../features/programmes.md#finding-a-class); the route in [the HTTP API](../http-api.md).
 - **Context:** the classes page listed the next fourteen days' classes across venues, with a sport button for every activity any venue had a *court* for
   (`/api/sports`), not for those with *classes*: most buttons led to an empty page. It had no day, area or distance choice, though the route took dates. During

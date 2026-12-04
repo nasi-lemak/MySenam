@@ -6,7 +6,8 @@ Status: [feature status](../product/feature-status.md#marketplace-and-discovery)
 ## Finding a court from the front page
 
 Above the search, **Not booking a court?** leads to *Join a class* (`/classes`,
-shown while a venue in view has a class in the next 14 days) and *Find a game or
+always on MySenam's own site; on a venue's storefront, while it has a class in the next 14 days:
+[ADR 0095](../architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)) and *Find a game or
 a tournament* (`/play`), so a parent or somebody looking for players finds the
 way in on a phone, where the menu hides them. Somebody signed in who has played
 sees [Your usual](booking.md#your-usual) above all of it.

@@ -58,6 +58,7 @@ export default function ClassesPage() {
   const [ageRanged, setAgeRanged] = useState(false);
   const [sports, setSports] = useState<{ sport: Sport; count: number }[]>([]);
   const [areas, setAreas] = useState<{ area: string; count: number }[]>([]);
+  const [listYourClasses, setListYourClasses] = useState(false);
   const [days, setDays] = useState<Record<string, number> | null>(null);
   const [classes, setClasses] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +110,7 @@ export default function ClassesPage() {
       setClasses(data.classes);
       setSports(data.sports ?? []);
       setAreas(data.areas ?? []);
+      setListYourClasses(data.listYourClasses === true);
       setDays(data.days ?? null);
       setLevels(data.levels ?? []);
       setAgeRanged(data.ageRanged === true);
@@ -226,6 +228,7 @@ export default function ClassesPage() {
           title={sport ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.none")}
           sport={sport || undefined}
           glyph="category/studio"
+          body={!filtered && listYourClasses ? t("classes.hostBody") : undefined}
           actions={
             filtered
               ? [
@@ -235,6 +238,7 @@ export default function ClassesPage() {
               : [
                   { label: t("acct.bookOne"), href: "/search" },
                   { label: t("games.title"), href: "/games" },
+                  ...(listYourClasses ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
                 ]
           }
         />

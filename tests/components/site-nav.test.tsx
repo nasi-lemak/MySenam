@@ -9,7 +9,7 @@ vi.mock("@/components/AuthNav", () => ({ default: () => null }));
 import SiteNav from "../../src/components/SiteNav";
 import { LanguageProvider } from "../../src/components/Language";
 
-/** The site's navigation offers *Classes* only while there is a class to find (ADR 0082); the page itself stays. */
+/** The site's navigation offers *Classes* when told to: always on MySenam's own site, elsewhere only while there is a class to find (ADR 0095). */
 
 afterEach(cleanup);
 

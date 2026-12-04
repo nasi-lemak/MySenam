@@ -9,6 +9,7 @@ import { NoticeBar } from "@/components/NoticeBar";
 import { showingFor, siteNotice } from "@/lib/notices";
 import { serverT } from "@/lib/locale";
 import { currentStorefront } from "@/lib/storefront";
+import { isMarketplace } from "@/lib/mode";
 import { withSource } from "@/lib/booking-source";
 import { sportLabel } from "@/lib/i18n";
 import { chipPhrase, FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type FilterChip } from "@/lib/facilities";
@@ -81,9 +82,10 @@ export default async function HomePage({
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
   // Somebody signed in sees where they usually play first; nobody else is asked for it.
   const signedIn = !!(await cookies()).get(SESSION_COOKIE)?.value;
-  // What else people come for, beside a court: a class (when there is one to join) and a game or a competition. On a phone
-  // the menu hides them, so a parent or somebody looking for players is shown the way in here.
-  const classes = await hasUpcomingClasses(venueIds).catch(() => true);
+  // What else people come for, beside a court: a class and a game or a competition. On a phone the menu hides them, so a
+  // parent or somebody looking for players is shown the way in here. Classes always on MySenam's own site, so people learn
+  // it has them; on a venue's storefront, or an install of one business, only while one is coming (ADR 0095).
+  const classes = (isMarketplace() && !storefront) || (await hasUpcomingClasses(venueIds).catch(() => true));
 
   return (
     <div className="space-y-10">

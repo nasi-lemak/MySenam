@@ -122,4 +122,21 @@ describe("the classes page", () => {
     expect(screen.getByText(/Morning yoga/)).toBeTruthy();
     expect(screen.queryByTestId("empty-state")).toBeNull();
   });
+
+  it("with no class at all on MySenam's own site, invites whoever runs classes to list theirs (ADR 0095)", async () => {
+    await page(() => ({ classes: [], sports: [], areas: [], listYourClasses: true }));
+    expect(screen.getByText("No upcoming classes.")).toBeTruthy();
+    expect(screen.getByText(/Run classes or coaching\?/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "List your classes" }).getAttribute("href")).toBe("/list-your-venue");
+  });
+
+  it("on a venue's storefront, or with classes filtered away, invites nobody to list classes", async () => {
+    await page(() => ({ classes: [], sports: [], areas: [], listYourClasses: false }));
+    expect(screen.getByText("No upcoming classes.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "List your classes" })).toBeNull();
+    cleanup();
+    await page((url) => ({ classes: url.includes("sport=badminton") ? [] : [yoga], sports: [{ sport: "badminton", count: 1 }], areas: [], listYourClasses: true }));
+    await act(async () => void fireEvent.click(screen.getByTestId("class-sport-badminton")));
+    expect(screen.queryByRole("link", { name: "List your classes" })).toBeNull();
+  });
 });
