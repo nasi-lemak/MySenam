@@ -1042,6 +1042,34 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 4 December 2026, commit `cbbf29a` (UI/UX fixes across the customer and staff screens; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`cbbf29aa1e64ed0b82e06ef9cf4701ed806748ef`, tree clean, source digest `327ca707750a71cdd71a7e319537dfdc9ee27b05d93f56956fd12405e8724a41` (the same before
+and after the run). Started 16:20 UTC (00:20 Malaysian time, 5 December) on 4 December, 6823 seconds; the disk was 89.5% used at the start (the
+warning is at 80%, the block at 95%). Report: `artifacts/verify/cbbf29aa1e64-1796401236075.json` (not committed). It verifies everything since
+`10e4bed`: nothing treating today as open once its hours are over (the venue's page, search's empty state, walking in and the front page's *Drop in*,
+the account's upcoming bookings), search's activities beside their kind's label and folding above eight, `/register` with no link, the games page's
+filters folding on a phone, *Book* with no price while pricing, the Play page's empty cards and the staff dashboard's oversight panels under the tab
+(`tests/components/late-in-the-day.test.tsx` and the tests named in [feature status](../product/feature-status.md)). Its build:
+`mysenam-build.tar.gz`, 21,755,319 bytes, SHA-256 `4bf15c6a5fb822c02ec22ae72e387a425e57fc6eca668b6123665adf970794c7`, build digest
+`ab7ed554993d91b18a31b2bd7bf97b7c9c58c50caa7cda1d9e6431d824637c28`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 202 of 202 passed |
+| Suite on PGlite | 8191 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8206 |
+| Suite on PostgreSQL 19 | 8207 passed, 0 failed, **0 skipped**, of 8207; the server committed 2988 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, confirmation emails to the outbox only |
+
 #### 4 December 2026, commit `10e4bed` (the front page's four ways in and its discovery, dropping the whole-hour staffed columns; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
