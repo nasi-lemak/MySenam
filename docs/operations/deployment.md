@@ -253,7 +253,7 @@ Restore the backup into a scratch database first to know it works
 
 A new major version of PostgreSQL is not a deploy: the data is copied into a
 new cluster, once, on purpose. On the DigitalOcean kit that is
-`upgrade-postgres.sh`, from 16 to 19
+`upgrade-postgres.sh`, from an older version (16 or 17) to 19
 ([upgrading PostgreSQL](../../deploy/digitalocean/README.md#upgrading-postgresql),
 [ADR 0088](../architecture/decisions/0088-postgresql-19-in-production.md)).
 

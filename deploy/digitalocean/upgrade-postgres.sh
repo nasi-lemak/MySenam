@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Move this server's database from PostgreSQL 16 (Ubuntu's own) to PostgreSQL
-# 19 (from the PostgreSQL project's apt repository, apt.postgresql.org). Run it
+# Move this server's database from an older PostgreSQL (16 is Ubuntu 24.04's
+# own; 17 is a later Ubuntu's) to PostgreSQL 19, from the PostgreSQL project's
+# apt repository (apt.postgresql.org). Run it
 # once, as root, after deploying a version of MySenam that is verified on 19,
 # preferably inside tmux:
 #
@@ -9,8 +10,9 @@
 #
 # What it does, in order, stopping at the first thing that goes wrong:
 #
-#   1. Checks: the 16 cluster is there and running, nothing is on 19 yet, and
-#      the disk has room for a second copy of the database.
+#   1. Checks: the cluster on port 5432 is an older version and running,
+#      the repository serves this Ubuntu release, and the disk has room for a
+#      second copy of the database.
 #   2. Takes a backup with the app, as a deploy does.
 #   3. Adds the PostgreSQL apt repository (signed; pgdg.sh), installs
 #      postgresql-19, keeps Postgres patched by unattended-upgrades from it,
@@ -20,14 +22,13 @@
 #      gives it the kit's settings.
 #   5. Starts the app on 19 and checks the site answers.
 #
-# The 16 cluster is kept, stopped, on another port, untouched: if the app does
-# not come back on 19 the script puts 16 back itself. To go back later by hand,
+# The old cluster is kept, stopped, on another port, untouched: if the app does
+# not come back on 19 the script puts the old one back itself. To go back later by hand,
 # or to remove 16 once you are content, see "Upgrading PostgreSQL" in
 # deploy/digitalocean/README.md. Safe to run again: a server already on 19 is
 # left as it is.
 set -euo pipefail
 
-OLD=16
 CLUSTER=main
 
 [[ $EUID -eq 0 ]] || { echo "Run this as root." >&2; exit 1; }
@@ -45,8 +46,18 @@ if pg_lsclusters -h 2>/dev/null | awk -v v="$NEW" -v c="$CLUSTER" '$1 == v && $2
   echo "PostgreSQL $NEW is already the database on port 5432: nothing to do."
   exit 0
 fi
-pg_lsclusters -h | awk -v v="$OLD" -v c="$CLUSTER" '$1 == v && $2 == c' | grep -q . \
-  || { echo "There is no PostgreSQL $OLD cluster '$CLUSTER' here to upgrade." >&2; exit 1; }
+# The version to move from is the one holding the database: cluster '$CLUSTER' on port 5432.
+OLD=$(pg_lsclusters -h | awk -v c="$CLUSTER" '$2 == c && $3 == 5432 {print $1; exit}')
+if [[ -z "$OLD" ]]; then
+  echo "There is no PostgreSQL cluster '$CLUSTER' on port 5432 here to upgrade. pg_lsclusters shows:" >&2
+  pg_lsclusters >&2
+  exit 1
+fi
+if ! [[ "$OLD" =~ ^[0-9]+$ ]] || (( OLD >= NEW )); then
+  echo "Port 5432 runs PostgreSQL $OLD, which this script does not move to $NEW." >&2
+  exit 1
+fi
+echo "PostgreSQL $OLD '$CLUSTER' holds the database; moving it to $NEW."
 pg_lsclusters -h | awk -v v="$OLD" -v c="$CLUSTER" '$1 == v && $2 == c && $3 == 5432 && $4 == "online"' | grep -q . \
   || { echo "PostgreSQL $OLD '$CLUSTER' is not running on port 5432; start it first (systemctl start postgresql@$OLD-$CLUSTER)." >&2; exit 1; }
 DB_BYTES=$(runuser -u postgres -- psql -p 5432 -tAc "SELECT COALESCE(SUM(pg_database_size(datname)), 0) FROM pg_database")
@@ -56,6 +67,10 @@ NEED_BYTES=$(( DB_BYTES * 2 + 1024 * 1024 * 1024 ))
 echo "Database: $(( DB_BYTES / 1024 / 1024 )) MB; free: $(( FREE_BYTES / 1024 / 1024 )) MB; needed: $(( NEED_BYTES / 1024 / 1024 )) MB."
 (( FREE_BYTES >= NEED_BYTES )) || { echo "Not enough free disk for a second copy of the database. Free some space first." >&2; exit 1; }
 systemctl is-active --quiet mysenam || { echo "The app is not running: deploy first (mysenam-deploy), then run this." >&2; exit 1; }
+# shellcheck source=/dev/null
+CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
+curl -fsS -o /dev/null "https://apt.postgresql.org/pub/repos/apt/dists/${CODENAME}-pgdg/Release" \
+  || { echo "The PostgreSQL repository has no packages for this Ubuntu release ($CODENAME); nothing was changed." >&2; exit 1; }
 
 step "Backup"
 mysenam-run npm run backup || { echo "The backup failed; nothing was changed." >&2; exit 1; }
@@ -117,7 +132,7 @@ echo "Port 5432 now runs PostgreSQL $VERSION."
 [[ "$VERSION" == "$NEW".* ]] || { echo "Port 5432 is not PostgreSQL $NEW." >&2; put_back; exit 1; }
 systemctl start mysenam
 for _ in $(seq 1 60); do
-  curl -fsS -o /dev/null http://127.0.0.1:3000/api/health && break
+  curl -fsS -o /dev/null http://127.0.0.1:3000/api/health 2>/dev/null && break
   sleep 1
 done
 if ! curl -fsS -o /dev/null http://127.0.0.1:3000/api/health; then

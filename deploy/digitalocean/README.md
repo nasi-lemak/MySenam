@@ -246,7 +246,8 @@ go; nothing reads it again.
 
 ## Upgrading PostgreSQL
 
-A server set up before 21 November 2026 runs PostgreSQL 16; releases are
+A server set up before 21 November 2026 runs an older PostgreSQL: 16 on
+Ubuntu 24.04, 17 on a later Ubuntu (`pg_lsclusters` shows which); releases are
 verified on 19 ([ADR 0088](../../docs/architecture/decisions/0088-postgresql-19-in-production.md)).
 Moving it is done once, on purpose, and takes the site down for as long as the
 database takes to copy (seconds for a pilot's database; about a minute per
@@ -257,7 +258,10 @@ gigabyte). Deploy a release verified on 19 first, then, as root, preferably in
 bash /srv/mysenam/current/deploy/digitalocean/upgrade-postgres.sh
 ```
 
-It checks that 16 is running and the disk has room for a second copy, takes a
+It finds the version holding the database (the cluster `main` on port 5432;
+below, *16* stands for it), checks that it is running, that the PostgreSQL
+apt repository serves this Ubuntu release and that the disk has room for a
+second copy, takes a
 backup, installs PostgreSQL 19 from the PostgreSQL apt repository, stops the
 app, copies the database into a new 19 cluster on the same port
 (`pg_upgradecluster`, a dump and reload), gives it the kit's settings, starts
