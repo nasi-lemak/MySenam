@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { findGames } from "@/lib/games";
 import { publicLeagues } from "@/lib/leagues";
 import { serverT } from "@/lib/locale";
+import { playCount } from "@/lib/play-cards";
 import { currentStorefront } from "@/lib/storefront";
 import { publicTournaments } from "@/lib/tournaments";
 import { sportsOfferedAt } from "@/lib/store";
@@ -35,9 +36,9 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   ]);
   const upcoming = tournaments.filter((x) => x.status === "open" || x.status === "closed" || x.status === "drawn");
   const cards = [
-    { href: "/games", glyph: "feature/games", title: t("nav.games"), body: t("games.intro"), count: t("play.games", { n: games.length }) },
-    { href: "/tournaments", glyph: "feature/tournaments", title: t("nav.tournaments"), body: t("tour.intro"), count: t("play.tournaments", { n: upcoming.length }) },
-    { href: "/leagues", glyph: "feature/leagues", title: t("nav.leagues"), body: t("leag.intro"), count: t("play.leagues", { n: leagues.length }) },
+    { href: "/games", glyph: "feature/games", title: t("nav.games"), body: t("games.intro"), count: playCount(t, "games", games.length) },
+    { href: "/tournaments", glyph: "feature/tournaments", title: t("nav.tournaments"), body: t("tour.intro"), count: playCount(t, "tournaments", upcoming.length) },
+    { href: "/leagues", glyph: "feature/leagues", title: t("nav.leagues"), body: t("leag.intro"), count: playCount(t, "leagues", leagues.length) },
   ];
   return (
     <div className="space-y-6">

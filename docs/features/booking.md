@@ -2223,10 +2223,18 @@ replaced in place, with nothing written until something is chosen
 being sent to add a phone number or say which games one plays in, reopens the
 same choice; a private or members' venue's sign-in comes back to it too.
 
+Opened with no day asked for after every court on today's grid has started, the
+page shows the next day it takes bookings and says so (*Today's hours here are
+over, so this shows tomorrow.*); *Today* stays one tap away. A day asked for in
+the address (a link, a search) is shown as asked
+(`tests/components/late-in-the-day.test.tsx`).
+
 Signed out, the form offers *Sign in to use your credit or passes*, back to the
 same choice. On a phone the total and *Book* stay at the foot of the booking
 sheet, in reach without scrolling the form; on a wider screen they sit under
-it. A failed read of the times says so with *Try again*. Booked, the
+it. *Book* shows the total once the price is known, and just *Book* while it
+is being worked out, never a price of nothing. A failed read of the times says
+so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
 `POST /api/bookings` answers `link`), and a weekly booking's calendar file
 holds every session, each with its code. Joined to a waiting list, a signed-in
@@ -2290,7 +2298,9 @@ proved its email address (made by the emailed sign-up link, given a password
 by a reset link, or signed in with Google with an address Google verified:
 `users.email_confirmed_at`), the bookings made without an account under that
 address (`ACCOUNT_BOOKING` in `src/lib/store.ts`; index in migration 0245). Upcoming bookings
-come first on the page, before credit, passes and memberships, **soonest first**,
+(confirmed and not yet ended, in the venue's own time: `stillToCome`, so one
+that ended earlier today is past, with no *Change* or *Cancel*;
+`tests/components/late-in-the-day.test.tsx`) come first on the page, before credit, passes and memberships, **soonest first**,
 the next one at the top; past and cancelled ones are listed below them, newest first
 (`src/lib/booking-order.ts`: the page sorts what `GET /api/my/bookings` returns, whose
 own order, newest date first, other screens read as it is). What happens

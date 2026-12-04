@@ -66,6 +66,8 @@ export default function GamesPage() {
   const sports = useOfferedSports();
   const [date, setDate] = useState("");
   const [level, setLevel] = useState<Level | "">("");
+  // On a phone, the level and who may join stay folded until asked for.
+  const [moreOpen, setMoreOpen] = useState(false);
   const [who, setWho] = useState<Who>("anyone");
   const [near, setNear] = useState<NearChoice | null>(null);
   const [games, setGames] = useState<OpenGame[] | null>(null);
@@ -349,25 +351,41 @@ export default function GamesPage() {
           ))}
         </div>
         <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} anyLabel={t("games.anyDay")} counts={days} today={today} />
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setLevel("")} className={chip(level === "")}>
-            {t("games.anyLevel")}
-          </button>
-          {LEVELS.map((l) => (
-            <button key={l} onClick={() => setLevel(l)} className={chip(level === l)} title={t(levelHintPhrase(l, sport || null))}>
-              {levelLabel(t, l)}
-            </button>
-          ))}
-        </div>
-        <LevelHint level={level} sport={sport} />
-        <div className="flex flex-wrap items-center gap-2">
-          {WHO.map((w) => (
-            <button key={w} onClick={() => setWho(w)} className={chip(who === w)}>
-              {w === "anyone" ? t("who.all") : t(`who.${w}`)}
-            </button>
-          ))}
-        </div>
         <NearPicker value={near} onChange={setNear} />
+        {/* On a phone the level and who may join fold away until asked for, as search's narrower filters do: the games come
+            into view sooner. */}
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(!moreOpen)}
+          className="min-h-9 text-sm font-medium text-brand-700 underline sm:hidden"
+        >
+          {moreOpen
+            ? t("search.fewerFilters")
+            : (level ? 1 : 0) + (who !== "anyone" ? 1 : 0) > 0
+              ? t("search.moreFiltersOn", { n: (level ? 1 : 0) + (who !== "anyone" ? 1 : 0) })
+              : t("search.moreFilters")}
+        </button>
+        <div className={`${moreOpen ? "block" : "hidden sm:block"} space-y-3`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setLevel("")} className={chip(level === "")}>
+              {t("games.anyLevel")}
+            </button>
+            {LEVELS.map((l) => (
+              <button key={l} onClick={() => setLevel(l)} className={chip(level === l)} title={t(levelHintPhrase(l, sport || null))}>
+                {levelLabel(t, l)}
+              </button>
+            ))}
+          </div>
+          <LevelHint level={level} sport={sport} />
+          <div className="flex flex-wrap items-center gap-2">
+            {WHO.map((w) => (
+              <button key={w} onClick={() => setWho(w)} className={chip(who === w)}>
+                {w === "anyone" ? t("who.all") : t(`who.${w}`)}
+              </button>
+            ))}
+          </div>
+        </div>
         {signedIn && sport && (
           <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
             {t("games.yourLevel", { sport: sportLabel(t, sport).toLowerCase() })}

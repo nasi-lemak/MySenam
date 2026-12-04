@@ -34,8 +34,12 @@ whether a full game keeps a waiting list, whether it is adults only, and
 whether it is public or private. Others find public games by sport, day,
 area, level, who can join, or *Near me* (the next 14 days by default; a full
 game is listed only if it keeps a waiting list), and ask to join; the host
-accepts or declines from the same page, or lets anybody straight in. The
-`/play` page gathers games, tournaments and leagues, and teams
+accepts or declines from the same page, or lets anybody straight in. On a
+phone, the level and who may join fold under *More filters* (which says how
+many are on), so the games come into view sooner; sport, day and place stay
+in view (`tests/components/games-screens.test.tsx`). The
+`/play` page gathers games, tournaments and leagues, each card saying how many
+there are, or in words that there are none yet (`src/lib/play-cards.ts`), and teams
 [looking for an opponent](#finding-an-opponent). Everything needs an
 account; signing in from a game comes back to that game (`/games?game=<id>`,
 which opens a public game by its number alone), and what happens on *Join* is

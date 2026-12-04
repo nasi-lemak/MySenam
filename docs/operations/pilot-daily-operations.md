@@ -47,13 +47,18 @@ The first real run should correct this document.
 | **Backups** (state, each snapshot *Whole* or not, the last off-site copy, *Back up now*) | *Venues & staff* | Owner only |
 | **System health** (the **Scheduler** line: healthy, stale, no heartbeat yet, starting or off, with the time since; outstanding alerts, *Dealt with*; the **Email** section: configuration, *Queued*, *Accepted by provider*, *Failed*, *Abandoned*, *Delivery verified (separately confirmed)*, recent failure reasons, warnings) | Top of the admin dashboard | Owner only; the Scheduler line and the Email section are always there (the Email section amber while it warns), the red box only while something is wrong |
 | **Errors** | Top of the admin dashboard | Owner only |
-| **Booking integrity check** | Admin dashboard | Managers (their venues) and the owner (all); not the front desk |
+| **Booking integrity check** | Foot of the admin dashboard, under every tab | Managers (their venues) and the owner (all); not the front desk |
 | **Cash-up** (counts, variance, *Print the cash-up*) | *Credit & passes* tab | Front desk its own shift; manager anybody's |
 | Period report, including **Held for customers, in ringgit**, unspent pass hours and lapsing memberships; **Staff activity** | *Reports* tab | Managers and the owner |
 | **Reviews** | *Venues & staff* | Venue staff |
-| **Platform overview** (every venue: status, bookings made in 7 and 30 days, staff last seen, open support cases, the two 14-day flags; sortable) | Top of the admin dashboard | Owner only ([platform overview](#platform-overview)) |
-| **Support cases** (*Open*, *Waiting for them*, *Closed*; reply, internal note, close, reopen) | Top of the admin dashboard | Owner only ([support cases](#support-cases)) |
-| **Contact MySenam** (the site's name on another install) | Top of the admin dashboard | Venue staff, front desk included |
+| **Platform overview** (every venue: status, bookings made in 7 and 30 days, staff last seen, open support cases, the two 14-day flags; sortable) | Foot of the admin dashboard, under every tab | Owner only ([platform overview](#platform-overview)) |
+| **Support cases** (*Open*, *Waiting for them*, *Closed*; reply, internal note, close, reopen) | Foot of the admin dashboard, under every tab | Owner only ([support cases](#support-cases)) |
+| **Contact MySenam** (the site's name on another install) | Foot of the admin dashboard, under every tab | Venue staff, front desk included |
+
+Only what needs acting on now sits above the dashboard's tabs: **System health**, **Errors** and the set-up checklist. What is
+looked at from time to time (two-step sign-in, assistants, **Platform overview**, **Support cases**, **Contact MySenam**, the
+**Booking integrity check**, players' and messages' reports, no-show marks, youth groups) is at the foot, under whichever tab is
+open, so the day's work in a tab is not pushed down the page (`data-testid="dashboard-oversight"` in `src/app/admin/page.tsx`).
 
 The email numbers are the **Email** section under **System health** (owner only; what each word means is in
 [monitoring](monitoring.md#email-on-system-health)). *Accepted by provider* is the provider taking the message, **not** proof it

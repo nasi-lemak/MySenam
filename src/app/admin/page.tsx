@@ -368,34 +368,10 @@ export default function AdminPage() {
           />
         ))}
 
-      {twoFactor && (
-        <details className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
-          <summary className="cursor-pointer font-medium text-slate-700">
-            {twoFactor.enabled ? t("sh.tfaOn") : t("sh.tfaOff")}
-          </summary>
-          <div className="mt-2">
-            <TwoFactorPanel status={twoFactor} onChange={setTwoFactor} />
-          </div>
-        </details>
-      )}
-      {/* AI assistants signed in as this account, and a manager's venues' (docs/integrations/mcp.md#revoking). */}
-      <AssistantsPanel />
-
+      {/* What needs the staff's attention now stays above the tab; the account's own settings and the oversight panels come
+          after the tab's work (below), so the day's bookings are not under them (docs/operations/pilot-daily-operations.md). */}
       {isOwner && <SystemHealth />}
-      {/* Every venue in counts, and the support cases customers and venues' staff sent (lib/platform-overview.ts, lib/support.ts). */}
-      {isOwner && <PlatformOverview />}
-      {isOwner && <SupportQueue />}
-      {/* A venue's staff, front desk included, telling the platform's operator about a problem (lib/support.ts). */}
-      {!isOwner && venues.length > 0 && <ContactMySenam venues={venues} email={admin.email} />}
       {isOwner && <ErrorsPanel />}
-      {/* The owner for every venue; a manager for their own (front desk is refused). */}
-      {!desk && <IntegrityCheck venues={venues} own={!isOwner} />}
-      {isOwner && <PlayerReportsPanel />}
-      {/* Reports of messages between players: a venue's manager for its own conversations, the owner for those with no venue (lib/message-moderation.ts). */}
-      {!desk && <MessageReportsPanel />}
-      {/* Hosts' no-show marks in open games, and players' answers to them: a venue's manager for its own venues, the owner for all (lib/no-show-marks.ts). */}
-      {!desk && <NoShowMarksPanel />}
-      {!desk && <YouthGroupsPanel />}
       {isOwner && <FirstRun onSeeded={refreshVenues} />}
       {/* Where customers book: to copy, share or print, for each venue that is live. */}
       {!isOwner && tab === "bookings" && (
@@ -450,6 +426,36 @@ export default function AdminPage() {
           {tab === "guide" && <GuideTab venues={venues} role={desk ? "desk" : "manager"} onGo={setTab} />}
         </>
       )}
+
+      {/* The account's own settings and the oversight panels, after the tab's work. */}
+      <div className="space-y-3 border-t border-slate-200 pt-4" data-testid="dashboard-oversight">
+        {twoFactor && (
+          <details className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
+            <summary className="cursor-pointer font-medium text-slate-700">
+              {twoFactor.enabled ? t("sh.tfaOn") : t("sh.tfaOff")}
+            </summary>
+            <div className="mt-2">
+              <TwoFactorPanel status={twoFactor} onChange={setTwoFactor} />
+            </div>
+          </details>
+        )}
+        {/* AI assistants signed in as this account, and a manager's venues' (docs/integrations/mcp.md#revoking). */}
+        <AssistantsPanel />
+
+        {/* Every venue in counts, and the support cases customers and venues' staff sent (lib/platform-overview.ts, lib/support.ts). */}
+        {isOwner && <PlatformOverview />}
+        {isOwner && <SupportQueue />}
+        {/* A venue's staff, front desk included, telling the platform's operator about a problem (lib/support.ts). */}
+        {!isOwner && venues.length > 0 && <ContactMySenam venues={venues} email={admin.email} />}
+        {/* The owner for every venue; a manager for their own (front desk is refused). */}
+        {!desk && <IntegrityCheck venues={venues} own={!isOwner} />}
+        {isOwner && <PlayerReportsPanel />}
+        {/* Reports of messages between players: a venue's manager for its own conversations, the owner for those with no venue (lib/message-moderation.ts). */}
+        {!desk && <MessageReportsPanel />}
+        {/* Hosts' no-show marks in open games, and players' answers to them: a venue's manager for its own venues, the owner for all (lib/no-show-marks.ts). */}
+        {!desk && <NoShowMarksPanel />}
+        {!desk && <YouthGroupsPanel />}
+      </div>
     </div>
     </StaffZones>
     </TabNamesProvider>

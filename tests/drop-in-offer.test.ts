@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { updatePolicy } from "../src/lib/booking-policy";
 import { createResources } from "../src/lib/resources";
-import { createVenue, dropInOffer, forgetDropInOffer } from "../src/lib/store";
-import { todayISO } from "../src/lib/time";
+import { createVenue, dropInOffer, forgetDropInOffer, searchShape } from "../src/lib/store";
+import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
 
 /**
  * What the front page offers to *Drop in* for (ADR 0096, lib/store.ts `dropInOffer`): only activities some venue really
@@ -62,5 +62,24 @@ describe("dropping in, on the front page", () => {
     expect((await dropInOffer()).sports).toEqual(["gym"]);
     forgetDropInOffer();
     expect((await dropInOffer()).sports.sort()).toEqual(["climbing", "gym"]);
+  });
+
+  it("leaves out a place once it has shut for the day: tomorrow is offered instead", async () => {
+    const early = await createVenue({ name: "Early Pool", area: "Bangsar", address: "2 Early", phone: "0355550001", openMin: 7 * 60, closeMin: 20 * 60 });
+    if (!early.ok) throw new Error(early.error);
+    const lanes = await resource(early.venue.id, "swimming", 12);
+    expect((await updatePolicy({ court: lanes }, { entryMode: true, entryPrice: 5 })).ok).toBe(true);
+    const today = todayISO();
+    vi.useFakeTimers({ toFake: ["Date"], now: slotStartsAt(today, 19) });
+    try {
+      expect((await searchShape({ sport: "swimming", date: today })).walkIns.map((w) => w.venue.id)).toEqual([early.venue.id]);
+      vi.setSystemTime(slotStartsAt(today, 20.5));
+      expect((await searchShape({ sport: "swimming", date: today })).walkIns).toEqual([]);
+      forgetDropInOffer();
+      const pool = (await dropInOffer({ venueIds: [early.venue.id] })).places;
+      expect(pool.map((p) => [p.venue.id, p.date])).toEqual([[early.venue.id, addDays(today, 1)]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

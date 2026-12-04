@@ -2171,6 +2171,8 @@ export async function searchShape(
   for (const row of rows) {
     const day = days.get(row.id)!;
     if (!day.policy.entryMode || day.court.capacity <= 1 || day.court.classesOnly || day.closed) continue;
+    // Closed for the day already (today, after its hours): nobody walks in now.
+    if (minutesUntil(input.date, day.closeMin, day.zone) <= 0) continue;
     if (!isBookableDate(input.date, day.zone, Math.min(row.v_ahead ?? MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS))) continue;
     let distanceKm: number | undefined;
     if (input.near) distanceKm = Math.round(distanceM(input.near, { lat: row.v_lat!, lng: row.v_lng! }) / 100) / 10;

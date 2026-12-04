@@ -531,6 +531,12 @@ describe("the dashboard", () => {
       // pointer about to click one (the acceptance run on 034a5f3 lost a click on Tournaments that way).
       const tabs = asManager.getByRole("navigation", { name: TABS_LABEL });
       expect(tabs.compareDocumentPosition(asManager.getByRole("button", { name: /go live/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The oversight panels (here the integrity check) come after the tab's own work, not above it
+      // (docs/operations/pilot-daily-operations.md).
+      const oversight = asManager.getByTestId("dashboard-oversight");
+      expect(tabs.compareDocumentPosition(oversight) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(oversight.textContent).toContain("Booking integrity check");
+      expect(oversight.nextElementSibling).toBeNull();
     } finally {
       await getDb().prepare("UPDATE venues SET published_at = datetime('now') WHERE id = ?").run(venueId);
     }

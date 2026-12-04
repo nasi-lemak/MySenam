@@ -551,7 +551,12 @@ export default function SearchClient({
         })()
       ) : (
         <EmptyState
-          title={near ? t("near.none", { km: near.km }) : t("search.none", { sport: sportLabel(t, sport).toLowerCase() })}
+          title={
+            near
+              ? t("near.none", { km: near.km })
+              : // Today over the whole day: nothing is left today, so a wider time is not the answer.
+                t(date === today && wholeDay ? "search.noneToday" : "search.none", { sport: sportLabel(t, sport).toLowerCase() })
+          }
           sport={sport}
           actions={emptyActions}
         />
@@ -824,6 +829,9 @@ function VenueResults({
   );
 }
 
+/** More activities than this, and the picker shows the chosen one's kind until all are asked for. */
+const FOLD_ABOVE = 8;
+
 /** The Classes page with an activity chosen (it reads `?sport=`). */
 const classesHref = (k: Sport) => `/classes?sport=${encodeURIComponent(k)}`;
 
@@ -856,6 +864,10 @@ function ActivityChooser({
     cat,
     keys: offered.filter((k) => activity(k).category === cat),
   })).filter((g) => g.keys.length > 0);
+  // Many activities: the chosen one's kind only, until all are asked for (or a box search is typed).
+  const [all, setAll] = useState(false);
+  const folded = !all && offered.length > FOLD_ABOVE && groups.length > 1 && groups.some((g) => g.keys.includes(sport));
+  const shownGroups = folded ? groups.filter((g) => g.keys.includes(sport)) : groups;
   const pick = (k: Sport) => {
     onPick(k);
     setQuery("");
@@ -911,16 +923,25 @@ function ActivityChooser({
           )}
         </p>
       )}
-      {groups.map(({ cat, keys }) => (
-        <div key={cat} className="flex flex-wrap items-center gap-2" role="group" aria-label={t(`activity.cat.${cat}`)}>
-          {groups.length > 1 && <span className="w-full text-xs font-medium uppercase tracking-wide text-slate-500">{t(`activity.cat.${cat}`)}</span>}
-          {keys.map((k) => (
-            <button key={k} type="button" aria-pressed={k === sport} onClick={() => pick(k)} className={chipClass(k === sport)}>
-              <ActivityGlyph sport={k} /> {sportLabel(t, k)}
-            </button>
-          ))}
-        </div>
-      ))}
+      {/* Each kind's label beside its activities, the kinds flowing on from each other: seven activities take two lines, not
+          eleven. With many, only the chosen one's kind shows until *All activities* is asked for. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {shownGroups.map(({ cat, keys }) => (
+          <div key={cat} className="flex flex-wrap items-center gap-2" role="group" aria-label={t(`activity.cat.${cat}`)}>
+            {groups.length > 1 && <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{t(`activity.cat.${cat}`)}</span>}
+            {keys.map((k) => (
+              <button key={k} type="button" aria-pressed={k === sport} onClick={() => pick(k)} className={chipClass(k === sport)}>
+                <ActivityGlyph sport={k} /> {sportLabel(t, k)}
+              </button>
+            ))}
+          </div>
+        ))}
+        {folded && (
+          <button type="button" onClick={() => setAll(true)} aria-expanded={false} className="min-h-9 text-sm font-semibold text-brand-700 underline-offset-2 hover:underline">
+            {t("search.allActivities", { n: offered.length })}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -258,6 +258,12 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     initial?.date && dates.includes(initial.date) ? initial.date : dates[0]
   );
   // Applied once, after the first availability load resolves.
+  // Opened on today with no day asked for, once today's hours are over everywhere here: tomorrow instead, saying so, rather
+  // than a grid of nothing but past hours with no word why. Looked at on the first load only.
+  const todayLooked = useRef(Boolean(initial?.date));
+  const firstDay = dates[0];
+  const nextDay = dates[1] as string | undefined;
+  const [movedFromToday, setMovedFromToday] = useState(false);
   const pendingInitial = useRef(
     initial?.courtId && initial.start !== undefined ? { courtId: initial.courtId, start: initial.start, minutes: initial.minutes } : null
   );
@@ -343,6 +349,16 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("board.loadFailed"));
       const courts: CourtAvailability[] = data.availability;
+      if (!todayLooked.current) {
+        todayLooked.current = true;
+        const clock = typeof data.timeZone === "string" ? data.timeZone : region().timeZone;
+        const over = courts.length > 0 && courts.every((a) => a.slots.every((s) => isPastSlot(date, (s.minute + a.grid) / 60, clock)));
+        if (over && date === firstDay && date === todayISO(clock) && nextDay) {
+          setMovedFromToday(true);
+          setDate(nextDay);
+          return;
+        }
+      }
       setAvailability(courts);
       setEligibility(data.eligibility ?? null);
       setClosure(data.closure ?? null);
@@ -381,7 +397,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     } finally {
       setLoading(false);
     }
-  }, [venueId, date, sport, taking, t]);
+  }, [venueId, date, sport, taking, t, firstDay, nextDay]);
 
   useEffect(() => {
     setSelection(null);
@@ -590,6 +606,11 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
 
       {/* Date strip (components/DateStrip.tsx, ADR 0083) */}
       <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} weekend={weekend} today={dates[0]} />
+      {movedFromToday && date === dates[1] && (
+        <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="board-day-over">
+          {t("board.dayOver")}
+        </p>
+      )}
 
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -2048,7 +2069,10 @@ function BookingForm({
         >
           {submitting
             ? t("form.booking")
-            : weeks > 1
+            : withExtras === null
+              ? // No price yet (it is being worked out): never "RM0".
+                t("search.book")
+              : weeks > 1
               ? t(atCounter ? "fd.form.bookWeeksUnpaid" : "form.bookWeeks", { weeks, amount: withExtras ?? 0 })
               : t(atCounter ? "fd.form.bookUnpaid" : "form.book", { amount: withExtras ?? 0 })}
         </button>

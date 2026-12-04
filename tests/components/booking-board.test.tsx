@@ -125,6 +125,16 @@ describe("choosing a time", () => {
     expect(cells().map((b) => b.textContent)).toEqual(["15", "15", "15", "15", "15"]);
   });
 
+  it("says Book, never a price of nothing, until the server has priced the time", async () => {
+    await act(async () => void board());
+    await tap(0);
+    const book = screen.getByRole("button", { name: /^Book( ·|$)/ });
+    expect(book.textContent).toBe("Book");
+    expect((book as HTMLButtonElement).disabled).toBe(true);
+    await priced();
+    expect(book.textContent).toMatch(/^Book · RM15/);
+  });
+
   it("picks the court's usual length from the time tapped, priced by the server", async () => {
     await act(async () => void board());
     await tap(0);

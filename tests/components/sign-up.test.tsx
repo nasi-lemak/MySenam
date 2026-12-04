@@ -208,7 +208,7 @@ describe("the page the emailed link opens", () => {
     expect(screen.getByLabelText(ms("auth.name"))).toBeTruthy();
   });
 
-  it("says the link is incomplete when it carries no token", async () => {
+  it("says the link is incomplete when it carries no token, with the ways on: signing in, or asking for a new link", async () => {
     window.history.replaceState({}, "", "/register");
     render(
       <LanguageProvider locale="en">
@@ -216,6 +216,8 @@ describe("the page the emailed link opens", () => {
       </LanguageProvider>
     );
     expect(await screen.findByText(en("su7.noToken"))).toBeTruthy();
+    expect(screen.getByRole("link", { name: en("su7.signIn") }).getAttribute("href")).toBe("/login");
+    expect(screen.getByRole("link", { name: en("su7.startAgain") }).getAttribute("href")).toBe("/login?mode=register");
     expect(calls.some((c) => c.path === "/api/auth/register/link")).toBe(false);
   });
 });

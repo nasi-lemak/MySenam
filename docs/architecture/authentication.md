@@ -214,7 +214,10 @@ one rather than the other.
   account by now (another link, Google, staff) makes nothing, and every link
   that cannot be used gets one answer, `REGISTRATION_INVALID`, which says to
   sign in or ask for a new link. Whoever holds a link was sent it at the
-  address, so that says nothing they could not find out.
+  address, so that says nothing they could not find out. The page says the
+  same, with *Sign in* and *Ask for a new link* to follow, for a link that
+  cannot be used and for `/register` opened with no link at all
+  (`tests/components/sign-up.test.tsx`).
 - **Limits.** Asking counts against the registration limit per client
   address ([rate limiting](security.md#rate-limiting)); an address is sent at
   most 3 emails an hour and 5 a day, links and notices together

@@ -71,12 +71,11 @@ export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">{t("su7.finishTitle")}</h1>
-      {token === "" ? (
-        <p role="alert" className="text-sm text-red-600">{t("su7.noToken")}</p>
-      ) : dead ? (
+      {token === "" || dead ? (
+        // No link, or one that no longer works: say so, and the two ways on (signing in, or asking for a new link).
         <div className="space-y-4">
           <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            {dead}
+            {token === "" ? t("su7.noToken") : dead}
           </p>
           <a href="/login" className="block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700">
             {t("su7.signIn")}

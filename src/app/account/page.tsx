@@ -5,7 +5,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
+import { formatHour, hoursUntilSlot } from "@/lib/time";
 
 import type { User } from "@/lib/auth";
 import type { PhoneStatus } from "@/lib/phone-check";
@@ -45,7 +45,7 @@ import VenueContact from "@/components/VenueContact";
 import { CantCome } from "@/components/CantCome";
 import MyMakeups from "@/components/MyMakeups";
 import FamilySessions from "@/components/FamilySessions";
-import { pastNewestFirst, upcomingSoonestFirst } from "@/lib/booking-order";
+import { pastNewestFirst, stillToCome, upcomingSoonestFirst } from "@/lib/booking-order";
 
 /**
  * One of the account's bookings, with what My Booking says of it while it is
@@ -161,10 +161,9 @@ export default function AccountPage() {
     );
   }
 
-  const today = todayISO();
   // Soonest first, the next one at the top; past and cancelled ones below, newest first (lib/booking-order.ts).
-  const upcoming = upcomingSoonestFirst((bookings ?? []).filter((b) => b.status === "confirmed" && b.date >= today));
-  const past = pastNewestFirst((bookings ?? []).filter((b) => b.status !== "confirmed" || b.date < today));
+  const upcoming = upcomingSoonestFirst((bookings ?? []).filter(stillToCome));
+  const past = pastNewestFirst((bookings ?? []).filter((b) => !stillToCome(b)));
   // Each weekly series' last week still to come: where renewing it is offered.
   const lastOfSeries = new Map<string, number>();
   for (const b of upcoming) if (b.seriesCode) lastOfSeries.set(b.seriesCode, b.id);

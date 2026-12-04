@@ -57,7 +57,8 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   yet started, with the coach, venue, level, places left and price.
 - **Drop in**: up to four places that let people walk in, today (else
   tomorrow), with their hours and the price at the desk (or *members only*),
-  never how full; each opens the venue's page at its entry
+  never how full, and none whose hours today are already over; each opens the
+  venue's page at its entry
   (`dropInOffer` in `src/lib/store.ts`, kept ten minutes).
 - **Venues**: the venue list as before (below), then *How MySenam works* in
   three steps and, on MySenam's own site, *List your venue*.
@@ -69,7 +70,9 @@ address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and
 `where` or `area`, then `has` and `sort`, then `people` and `way`;
 `src/app/search/search-address.ts`),
 so Back from a venue, a refresh or a shared link keeps the search; a value it
-does not understand is ignored. With nothing free, the search offers one tap
+does not understand is ignored. With nothing free, the search says so —
+over the whole of today it says nothing is left to book today, rather than
+asking for a wider time — and offers one tap
 on: *Next day* (within how far ahead venues take bookings), *Any time* (when
 the window is narrower than the day), *Wider area* (5, 10, 25, 50 km) or
 *Anywhere* (when an area is chosen), and *Find a game*; a failed search has
@@ -88,8 +91,10 @@ The search page works the same way: the time of day is one tap — *Any time*,
 *Morning*, *Afternoon*, *Evening* — and *Custom…* opens the from and until
 hours for anyone who wants an exact window. The activities to pick from are
 the ones somebody here has a court for, grouped by kind (racket sports, team
-sports, the pool, the water, fitness, studios, specialist) and folded to the
-chosen one's group when there are many; a box finds one by any of its names
+sports, the pool, the water, fitness, studios, specialist), each kind's label
+beside its activities rather than on a row of its own, and, with more than
+eight to pick from, folded to the chosen one's group with *All activities (n)*
+to show the rest (`tests/components/late-in-the-day.test.tsx`); a box finds one by any of its names
 or the words people use for it here (*takraw*, *ping pong*, *bulu tangkis*),
 and `?q=` does the same in the address
 ([activities](activities.md#search-and-discovery)). How long is 30, 45, 60,
@@ -150,7 +155,8 @@ open, how full it is now as a level (*Quiet*, *Filling up*, *Busy*, *Full*,
 the roomiest of them), never who is there; and *How to get in*, to the
 venue's *No booking needed* section with what lets somebody in. Search sells
 nothing here: the membership, pass, day pass or desk does. A venue that
-lets nobody walk in is not listed, and with none found there is no choice:
+lets nobody walk in, or whose hours that day are over, is not listed
+(`tests/drop-in-offer.test.ts`), and with none found there is no choice:
 the times, as ever. Nearest first near somewhere, else by name
 (`searchShape` in `src/lib/store.ts`).
 

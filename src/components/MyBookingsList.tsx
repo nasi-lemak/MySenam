@@ -4,7 +4,8 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { isHeld } from "@/components/BookingPayment";
 import type { T } from "@/lib/i18n";
 import { shortDate } from "@/lib/region";
-import { formatHour, todayISO } from "@/lib/time";
+import { formatHour } from "@/lib/time";
+import { stillToCome } from "@/lib/booking-order";
 import type { UserBookingRow } from "@/lib/store";
 
 /**
@@ -17,7 +18,7 @@ import type { UserBookingRow } from "@/lib/store";
  */
 export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBookingRow[]; onOpen: (b: UserBookingRow) => void }) {
   const upcoming = bookings
-    .filter((b) => b.status === "confirmed" && b.date >= todayISO(b.venueTimeZone))
+    .filter(stillToCome)
     .sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour);
   const earlier = bookings
     .filter((b) => !upcoming.includes(b))

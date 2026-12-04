@@ -120,6 +120,23 @@ describe("the /games page, signed out", () => {
     expect(calls.filter((c) => c.url.startsWith("/api/games?")).map((c) => c.url).at(-1)).toBe("/api/games?sport=pickleball&level=beginner");
   });
 
+  it("folds the level and who may join under More filters on a phone, saying how many are on (docs/features/matchmaking.md#hosting-and-joining)", async () => {
+    render(<GamesPage />);
+    await settle();
+    const toggle = screen.getByRole("button", { name: "More filters" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    // Hidden below the small breakpoint only: a wider screen shows them as before.
+    const folded = screen.getByRole("button", { name: "Beginner" }).closest("div.space-y-3")!;
+    expect(folded.className).toContain("hidden sm:block");
+    fireEvent.click(toggle);
+    expect(folded.className).not.toContain("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Beginner" }));
+    await settle();
+    expect(screen.getByRole("button", { name: "Fewer filters" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Fewer filters" }));
+    expect(screen.getByRole("button", { name: "More filters (1 on)" })).toBeTruthy();
+  });
+
   it("says what the level chosen means, in the words of the sport chosen (docs/features/matchmaking.md#what-each-level-means)", async () => {
     render(<GamesPage />);
     await settle();

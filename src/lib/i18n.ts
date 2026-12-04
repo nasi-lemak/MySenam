@@ -92,6 +92,9 @@ const EN = {
   "play.games": "{n} open now",
   "play.tournaments": "{n} coming up",
   "play.leagues": "{n} taking players",
+  "play.leaguesNone": "None taking players yet",
+  "play.tournamentsNone": "None coming up yet",
+  "play.gamesNone": "None open right now",
   "nav.menu": "Menu",
   "nav.games": "Games",
   "nav.tournaments": "Tournaments",
@@ -596,6 +599,7 @@ const EN = {
 
   // Booking board
   "board.loadFailed": "Failed to load availability",
+  "board.dayOver": "Today's hours here are over, so this shows tomorrow.",
   "board.closed": "Closed on {date}.",
   "board.pickAnother": "Pick another date.",
   "board.memberTitle": "Member prices.",
@@ -910,6 +914,8 @@ const EN = {
   "search.fromPrice": "from",
   "search.perPlayer": "per player",
   "search.book": "Book",
+  "search.allActivities": "All activities ({n})",
+  "search.noneToday": "No {sport} courts left to book today. Try tomorrow, or another area.",
   "search.sort": "Sort",
   "search.sort.soonest": "Soonest",
   "search.sort.nearest": "Nearest",
@@ -6184,6 +6190,9 @@ const MS: Record<Phrase, string> = {
   "play.games": "{n} dibuka sekarang",
   "play.tournaments": "{n} akan datang",
   "play.leagues": "{n} menerima pemain",
+  "play.leaguesNone": "Belum ada yang menerima pemain",
+  "play.tournamentsNone": "Belum ada yang akan datang",
+  "play.gamesNone": "Tiada yang dibuka sekarang",
   "nav.menu": "Menu",
   "nav.games": "Permainan",
   "nav.tournaments": "Kejohanan",
@@ -6687,6 +6696,7 @@ const MS: Record<Phrase, string> = {
 
   // Papan tempahan
   "board.loadFailed": "Gagal memuatkan kekosongan",
+  "board.dayOver": "Waktu hari ini di sini sudah tamat, jadi ini menunjukkan esok.",
   "board.closed": "Tutup pada {date}.",
   "board.pickAnother": "Sila pilih tarikh lain.",
   "board.memberTitle": "Harga ahli.",
@@ -7002,6 +7012,8 @@ const MS: Record<Phrase, string> = {
   "search.fromPrice": "dari",
   "search.perPlayer": "seorang",
   "search.book": "Tempah",
+  "search.allActivities": "Semua aktiviti ({n})",
+  "search.noneToday": "Tiada lagi gelanggang {sport} untuk ditempah hari ini. Cuba esok, atau kawasan lain.",
   "search.sort": "Susun",
   "search.sort.soonest": "Paling awal",
   "search.sort.nearest": "Paling dekat",
