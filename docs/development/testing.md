@@ -1042,6 +1042,34 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 4 December 2026, commit `d79776e` (deploying the build the release verification tested; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`d79776e69cc3c7105e6a35b3df591030f0e542fe`, tree clean, source digest `cc5df6687ecb791c0bed563525372acb537f0041449ff69dbcbca9566a530ef6` (the same before
+and after the run). Started 05:26 UTC (13:26 Malaysian time) on 4 December, 6534 seconds; the disk was 73% used at the start. Report:
+`artifacts/verify/d79776e69cc3-1796361974094.json` (not committed). It verifies everything since `1129c57`: a release run packing the build it tests,
+publishing it for the record's commit and `mysenam-deploy` unpacking it only when it is of the same code, building on the server only when none was
+published ([ADR 0094](../architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md), S35 in
+[known limitations](../roadmap/known-limitations.md)). It is the first run to pack its build: `mysenam-build.tar.gz`, 21,727,954 bytes, SHA-256
+`fdec41af2541f6b663828f87c5b92169e1a88e70246d6b119f3579d6bdaa4a32`, build digest `e87cb5121ebb68af2b1051269a18285a45ea458f115365fea2e18030d37a1e60`. No new
+migrations. An earlier run of the same commit was cut off when the development container restarted during the acceptance scenarios, every step
+before them having passed; this run was started again from the beginning. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 200 of 200 passed |
+| Suite on PGlite | 8156 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8171 |
+| Suite on PostgreSQL 19 | 8172 passed, 0 failed, **0 skipped**, of 8172; the server committed 2969 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, confirmation emails to the outbox only; the speed figures are the lab's, not a real phone's |
+
 #### 26 November 2026, commit `1129c57` (closing a venue for good, where bookings came from, phone speed and accessibility, a new venue's first day on a phone; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
