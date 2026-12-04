@@ -234,7 +234,8 @@ days. Each is a launch check below.
 
 ## Upgrading
 
-Migrations run when the app starts, so a deploy is build, restart, done.
+Migrations run when the app starts, so a deploy is the build, a restart, done. The DigitalOcean kit deploys the build the release
+verification tested rather than building on the server ([ADR 0094](../architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md)).
 **Take a backup first** (`npm run backup`; see [backups](backups.md)), because a migration cannot be undone
 from inside the app. The DigitalOcean kit's deploy script takes one with the
 live version, just before it switches to the new one, and puts the old version

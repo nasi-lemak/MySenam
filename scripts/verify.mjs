@@ -50,6 +50,7 @@ import os from "node:os";
 import path from "node:path";
 import { INTEGRATIONS, PGLITE_EXPECTED_SKIPS } from "./lib/expected-skips.mjs";
 import { ROOT, sourceState } from "./lib/source.mjs";
+import { RECORD_FILES, packBuild } from "./lib/tested-build.mjs";
 
 const args = process.argv.slice(2);
 const profile = args[0] ?? "fast";
@@ -68,8 +69,6 @@ const REPORTS = path.join(ROOT, "artifacts", "verify");
 const MAJOR = 19;
 /** The Postgres suite's step: named by the version it runs on, as reports record it. */
 const PG_STEP = `tests (Postgres ${MAJOR})`;
-/** The only files a commit may change after a release was verified: the record of the verification itself. */
-const RECORD_FILES = ["docs/development/testing.md"];
 /** Release grade: every mandatory phase, Postgres included, fresh build, nothing skipped unexpectedly, a clean tree. */
 const releaseGrade = profile === "release" || profile === "ci";
 const strict = releaseGrade || profile === "full" || profile === "pg";
@@ -138,6 +137,8 @@ let current = null;
 let interrupted = null;
 let postgresInfo = null;
 let finished = false;
+/** A release's build, packed for `mysenam-deploy` (scripts/lib/tested-build.mjs): set once the build passes. */
+let packedBuild = null;
 
 async function cleanup() {
   while (cleanups.length) {
@@ -233,6 +234,7 @@ function writeReport() {
     node: process.version,
     host: hostInfo(),
     postgres: postgresInfo,
+    build: packedBuild,
     verdict,
     reasons,
     steps,
@@ -581,6 +583,19 @@ async function build() {
   }
   const ok = await plainStep("build", npx("next"), ["build"]);
   if (ok) fs.writeFileSync(stamp, JSON.stringify({ ...source, builtAt: new Date().toISOString() }, null, 2));
+  // A release packs the build at once, before the browser tests and the acceptance scenarios run against it: what they
+  // test is what `scripts/publish-build.mjs` ships. A tree with changes has nothing to pack (and fails as a release).
+  if (ok && releaseGrade && !source.dirty) {
+    try {
+      const nextVersion = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", "next", "package.json"), "utf8")).version;
+      const m = packBuild(ROOT, runDir, { builtFrom: source.commit, nextVersion });
+      packedBuild = { file: path.relative(ROOT, path.join(runDir, "mysenam-build.tar.gz")), sha256: m.sha256, bytes: m.bytes, buildDigest: m.buildDigest };
+      console.log(`  packed the build: ${packedBuild.file} (${(m.bytes / 1_048_576).toFixed(1)} MB)`);
+    } catch (err) {
+      note("build", "failed", `the build could not be packed: ${err instanceof Error ? err.message : err}`);
+      return false;
+    }
+  }
   return ok;
 }
 const e2e = async () => (diskBlocks("browser tests (e2e)") ? false : testStep("browser tests (e2e)", ["--config", "vitest.e2e.config.mts"], { skips: strict ? "none" : "any" }));

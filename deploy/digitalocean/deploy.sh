@@ -5,10 +5,14 @@
 #   mysenam-deploy             the branch in /etc/mysenam/deploy.conf
 #   mysenam-deploy v1.4.0      a tag, branch or commit
 #
-# Builds the new version beside the live one, so the site stays up while it
-# does; takes a backup; switches over; and checks the site answers. If it does
-# not, the previous version goes straight back. The last three versions are
-# kept for that.
+# Puts the new version beside the live one, so the site stays up meanwhile:
+# the build its release verification tested, fetched from the branch
+# claude/build-<commit> with this server's deploy key and checked to be of
+# the same code (scripts/fetch-build.mjs, ADR 0094); only when none was
+# published does it build here, which needs about 3 GB of memory and swap.
+# Then it takes a backup, switches over and checks the site answers. If it
+# does not, the previous version goes straight back. The last three versions
+# are kept for that.
 #
 # The database schema moves forward when the new version starts, and does not
 # move back with a rollback — so a migration has to leave the database usable
@@ -39,9 +43,38 @@ runuser -u mysenam -- git -C "$RELEASE" fetch -q --depth 1 origin "$REF"
 runuser -u mysenam -- git -C "$RELEASE" checkout -q FETCH_HEAD
 echo "   $(runuser -u mysenam -- git -C "$RELEASE" log -1 --format='%h %s')"
 
-echo "== Building"
-if ! build "npm ci --no-audit --no-fund --loglevel=error && npm run build >/dev/null"; then
-  echo "Build failed; nothing changed." >&2
+COMMIT="$(runuser -u mysenam -- git -C "$RELEASE" rev-parse HEAD)"
+if ! cmp -s "$RELEASE/deploy/digitalocean/deploy.sh" "$0"; then
+  echo "   Note: this version's deploy script differs from the installed one. After this deploy, install it:"
+  echo "         install -m 750 $CURRENT/deploy/digitalocean/deploy.sh /usr/local/sbin/mysenam-deploy"
+fi
+
+echo "== Installing packages"
+if ! build "npm ci --no-audit --no-fund --loglevel=error"; then
+  echo "Installing the packages failed; nothing changed." >&2
+  rm -rf "$RELEASE"
+  exit 1
+fi
+
+echo "== Fetching the tested build"
+got=3
+if [[ -f "$RELEASE/scripts/fetch-build.mjs" ]]; then
+  set +e
+  build "node scripts/fetch-build.mjs"
+  got=$?
+  set -e
+else
+  echo "   This version predates published builds."
+fi
+if [[ $got -eq 3 ]]; then
+  echo "== Building here (needs about 3 GB of memory and swap)"
+  if ! build "npm run build >/dev/null"; then
+    echo "Build failed; nothing changed." >&2
+    rm -rf "$RELEASE"
+    exit 1
+  fi
+elif [[ $got -ne 0 ]]; then
+  echo "Not deploying ${COMMIT:0:12}; nothing changed." >&2
   rm -rf "$RELEASE"
   exit 1
 fi

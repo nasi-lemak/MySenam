@@ -137,11 +137,28 @@ Caddy gets the certificate. Sign in at `/admin`.
 | Check the malware scanner and its signature updates | On demand: `journalctl -u mysenam \| grep 'malware scanner'` (starts and stops), `journalctl -u mysenam-freshclam`, `systemctl list-timers mysenam-freshclam`. Always on: `systemctl status clamav-daemon`, `journalctl -u clamav-freshclam`. The owner's *Supporting documents* panel shows the same |
 | Update the signatures now (on demand) | `systemctl start mysenam-freshclam` (it waits for clamd to stop first) |
 
-**Deploying** builds the new version beside the live one, so the site stays up
-while it builds. It takes a backup with the live version, switches, and checks
-the site answers within a minute. If it does not, the previous version goes
-straight back and the deploy fails with the app's last log lines. The last three
-versions are kept in `/srv/mysenam/releases`.
+**Deploying** puts the new version beside the live one, so the site stays up
+meanwhile. It installs the packages, then fetches the build the release
+verification tested from the branch `claude/build-<commit>` with the server's
+deploy key, and uses it only if it is of the same code as the commit being
+deployed, undamaged and made with the same Node
+([ADR 0094](../../docs/architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md));
+a published build that fails a check stops the deploy with nothing changed. With
+none published it builds on the server instead, which needs about 3 GB of
+memory and swap: more than a 2 GB Droplet has without extra swap. Then it takes
+a backup with the live version, switches, and checks the site answers within a
+minute. If it does not, the previous version goes straight back and the deploy
+fails with the app's last log lines. The last three versions are kept in
+`/srv/mysenam/releases`.
+
+Each published build is a branch of about 21 MB: delete old `claude/build-…`
+branches on GitHub (*Branches*, the bin) from time to time; a rollback uses the
+versions kept on the server, not the branches.
+
+**The deploy script itself** is the copy setup installed as
+`/usr/local/sbin/mysenam-deploy`. When the version being deployed has a
+different one, the deploy says so; install it after the deploy with
+`install -m 750 /srv/mysenam/current/deploy/digitalocean/deploy.sh /usr/local/sbin/mysenam-deploy`.
 
 **Backups** are taken by the app every night at 03:00 local time with
 `pg_dump`, checked by reading them back, and kept in `/var/lib/mysenam/backups`

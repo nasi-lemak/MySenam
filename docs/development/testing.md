@@ -155,6 +155,14 @@ providers above, and every item in the
 [launch checklist](../operations/deployment.md#before-going-live-what-only-a-live-account-can-prove),
 need their own real-service checks.
 
+**The tested build is the one deployed** ([ADR 0094](../architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md)).
+A release run packs `.next`, without its cache, as soon as the build passes, before the browser tests and the acceptance scenarios run
+against it; the report's `build` names the package (`artifacts/verify/<run>/mysenam-build.tar.gz`, beside its manifest `mysenam-build.json`),
+its SHA-256 and its *build digest* (the commit's tree without the release record). Once the release record is committed and pushed,
+`node scripts/publish-build.mjs` checks `verify.mjs check` says VERIFIED and the package is the run's and of this code, pushes it to the
+branch `claude/build-<commit>` and prints the deploy command; `mysenam-deploy` fetches and checks it
+([deploying](../../deploy/digitalocean/README.md#day-to-day)).
+
 #### Reproducing a verification on the AI VM
 
 ```bash
@@ -165,6 +173,8 @@ sudo dockerd >/tmp/dockerd.log 2>&1 &    # only if `docker info` fails; the imag
 docker info >/dev/null && echo docker-ok
 node scripts/verify.mjs release --pg docker      # about 1½ hours on 4 CPUs / 16 GB; the exit code is the verdict
 node scripts/verify.mjs check            # VERIFIED / NOT VERIFIED for the checkout
+# after committing and pushing the release record:
+node scripts/publish-build.mjs           # pushes the tested build to claude/build-<commit>; prints the deploy command
 ```
 
 Some acceptance scenarios need an hour of today still to come at the venue: *Accounts AG* (`tests/uat/round7.uat.ts`) books the next hour and
