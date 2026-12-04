@@ -1042,6 +1042,34 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 4 December 2026, commit `10e4bed` (the front page's four ways in and its discovery, dropping the whole-hour staffed columns; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`10e4bedb25b446f09ee934dad464c3502fa6f897`, tree clean, source digest `44fb64f69c216b5970364d3ff69059c5c0e494de723aacd8ded97eb7efe99790` (the same before
+and after the run). Started 11:38 UTC (19:38 Malaysian time) on 4 December, 7017 seconds; the disk was 83% used at the start. Report:
+`artifacts/verify/10e4bedb25b4-1796384315626.json` (not committed). It verifies everything since `d79776e`: the front page's four ways in and the
+discovery below its search ([ADR 0096](../architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md)), the classes and
+games pages opening from their address, and migration `0387_drop_whole_hour_staffed_times.sql`. Its build: `mysenam-build.tar.gz`, 21,760,258 bytes,
+SHA-256 `3b98cee8f5152ec7a384a1e246b91950666432e362d51d9af24310c9aeca6e11`, build digest `f72b050a34be743e4b27fb0690e2333adcf7c97803bf10fe4dc72761e0e5238e`;
+the front page's own script is 6.42 kB (3.76 kB before), 379 kB on first load with what every page shares (376 kB before). A run of `b8f778f` before
+it failed one test on both databases (the site's name written into two of the front page's phrases, `tests/site.test.ts`), every other step passing;
+`10e4bed` fixes it. **This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real
+Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 202 of 202 passed |
+| Suite on PGlite | 8180 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8195 |
+| Suite on PostgreSQL 19 | 8196 passed, 0 failed, **0 skipped**, of 8196; the server committed 2991 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, confirmation emails to the outbox only; the speed figures are the lab's, not a real phone's |
+
 #### 4 December 2026, commit `d79776e` (deploying the build the release verification tested; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
