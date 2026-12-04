@@ -212,7 +212,7 @@ nothing, and availability is each kind's own
 (`groupByHeading` and `headedRows` in `src/lib/court-activities.ts`). Search
 shows the heading too, with each kind under it as itself — its price, places
 left and any sign-off it needs — and links to the venue's page with the
-heading marked ([discovery](discovery.md#finding-a-court-from-the-front-page)).
+heading marked ([discovery](discovery.md#the-front-page)).
 
 **Turning kit and floors over.** A kind of kit's units are fungible: a
 booking takes so many single kayaks, not kayak number 3, and nothing invents
@@ -643,13 +643,14 @@ a change to the catalogue entry, not to the code that shows it.
   the length asked for, where they asked.
 - The court filters offered are the chosen activity's (no floodlit filter for
   a pool); amenity filters are offered for every activity.
-- The home page's quick search shows eight activities as buttons and every
-  other one in a list beside them. The eight are the most booked over the
-  last 30 days at the venues in view (a storefront's, or every venue on the
-  marketplace), then those most venues offer, then the catalogue's order
-  (`activitiesByPopularity`). Choosing an area on the home page does not
-  reorder them: the buttons stay where they were rather than shuffling
-  under the customer's finger.
+- The front page's search lists the activities most booked first: the most
+  booked over the last 30 days at the venues in view (a storefront's, or
+  every venue on the marketplace), then those most venues offer, then the
+  catalogue's order (`activitiesByPopularity`); the first is where a court
+  search starts, and *Explore sports* shows the first eight
+  ([the front page](discovery.md#the-front-page)). Choosing an area on the
+  front page does not reorder them: the list stays where it was rather than
+  shuffling under the customer's finger.
 - Venue pages, Google feeds and the public API list every activity a
   resource offers.
 

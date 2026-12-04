@@ -3,21 +3,68 @@
 Authoritative for how customers find courts: the front page, search, courts near me, facilities and photos, reviews, notices, search engines and installing as an app.
 Status: [feature status](../product/feature-status.md#marketplace-and-discovery).
 
-## Finding a court from the front page
+## The front page
 
-Above the search, **Not booking a court?** leads to *Join a class* (`/classes`,
-always on MySenam's own site; on a venue's storefront, while it has a class in the next 14 days:
-[ADR 0095](../architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)) and *Find a game or
-a tournament* (`/play`), so a parent or somebody looking for players finds the
-way in on a phone, where the menu hides them. Somebody signed in who has played
-sees [Your usual](booking.md#your-usual) above all of it.
+Somebody signed in who has played sees [Your usual](booking.md#your-usual)
+first. Then one search with up to four ways in
+([ADR 0096](../architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md);
+`src/app/HomeSearch.tsx`, `src/lib/home-modes.ts`):
 
-The home page starts the search: tap an activity (the eight most venues
-offer are buttons, the rest a list), a day (today, tomorrow, or
-another), a time of day (morning, afternoon, evening) and, if wanted, *Near
-me*, then *Show free courts*. That opens the search with all of it filled in
-— `/search?sport=badminton&date=…&from=17&to=23&near=…` — so a search can be
-shared or bookmarked too. Every choice on the search page is kept in its
+| Way in | Offered | Asks | *Find* opens |
+|---|---|---|---|
+| *Book a venue* (*Reserve courts & facilities*) | always | activity, where, day, time of day; *More options*: how long | `/search?sport=…&date=…&from=…&to=…&minutes=…` |
+| *Join a class* (*Learn, train & improve*) | on MySenam's own site always; on a storefront while one of its venues has a class in the next 14 days | activity (or any), where, day (or any), level | `/classes?sport=…&date=…&level=…` |
+| *Find a game* (*Meet people & play together*) | on MySenam's own site always; on a storefront while one of its games is open | activity (or any), where, day (or any), level | `/games?sport=…&date=…&level=…` |
+| *Drop in* (*Walk in & get active*) | while a venue in view lets people walk in (a resource with places and its entry on) | activity, where, day | `/search?sport=…&date=…&way=walkIn` |
+
+Each search page is the one that already searches it, so the results, their
+rules and their links are those pages' own. A way with nothing behind it is
+left out, never shown as *coming soon*; with one way there is no choice to
+make. The ways are a radio group: the arrow keys move between them and the
+chosen one is the only tab stop. Changing the way changes the fields in
+place and keeps the place, the day and a chosen activity where the new way
+has them. The court search starts at the most popular activity
+([activities](activities.md#search-and-discovery)); classes and games start
+at any activity unless one was chosen; dropping in starts at the activity
+most venues let people walk in for. *Drop in* says the venue decides on the
+day whether there is room: a day pass is bought on the venue's page, not
+here.
+
+*Where* is a place typed (looked up on the map when *Find* is pressed; a
+place not found says so and goes nowhere) or *Near me*, the phone's
+location (where the phone will not say, the panel says so and a place can
+be typed instead). Either is handed over as `near`, `km` (10) and `where`.
+The choices are written into the front page's own address as they change
+(`for`, `sport`, `date`, `time`, `level`, beside the venue list's `area`,
+`near`, `km` and `has`), without a new history entry, so Back from a search,
+a refresh or a shared link finds them; an activity left at its default is
+not written. This browser remembers the last way, a chosen activity and a
+place (`localStorage`), used when the address names neither the way nor the
+activity. The classes and games pages read `sport`, `date`, `level` and
+`near`, `km`, `where` from their own address on arriving
+(`src/lib/list-start.ts`), so a search handed over, or a link, opens with
+them chosen.
+
+Below the search, only what is really there, each part drawn only when it
+has something (`src/components/home/HomeDiscovery.tsx`):
+
+- **Explore sports**: up to eight activities here, most popular first, each
+  with its ways (*Book*, *Classes*, *Games*, *Drop in*) as links.
+- **Games you can join**: the four soonest open games not yet started, with
+  the day and time, the venue, the level, places left (or the waiting list)
+  and each player's share.
+- **Classes coming up**: the four soonest classes in the next fortnight not
+  yet started, with the coach, venue, level, places left and price.
+- **Drop in**: up to four places that let people walk in, today (else
+  tomorrow), with their hours and the price at the desk (or *members only*),
+  never how full; each opens the venue's page at its entry
+  (`dropInOffer` in `src/lib/store.ts`, kept ten minutes).
+- **Venues**: the venue list as before (below), then *How MySenam works* in
+  three steps and, on MySenam's own site, *List your venue*.
+
+The front page has no dark version ([roadmap](../roadmap/roadmap.md)).
+
+Every choice on the search page is kept in its
 address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and
 `where` or `area`, then `has` and `sort`, then `people` and `way`;
 `src/app/search/search-address.ts`),
@@ -196,8 +243,8 @@ grid's label, each language).
 
 On the home page and the search page, *Near me* uses the phone's location,
 or a place typed (Bangsar, KLCC, a postcode) is looked up on the map. Where the
-phone will not say, the home page's quick search offers a place to type right
-there, under the refusal (`tests/components/quick-search-place.test.tsx`). The
+phone will not say, the front page's search offers a place to type right
+there, under the refusal (`tests/components/home-search.test.tsx`). The
 venue list is then nearest first, with how far each is; search finds free
 courts within 5, 10, 25 or 50 km, nearest first at each time. The address can
 be shared: `/?near=3.146,101.67&km=10`, and `/api/venues` and `/api/search`

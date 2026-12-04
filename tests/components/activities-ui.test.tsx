@@ -6,7 +6,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { AddResourcesForm } from "../../src/components/admin/ResourcesEditor";
 import SearchClient from "../../src/app/search/SearchClient";
-import { QuickSearch } from "../../src/app/QuickSearch";
 import { allActivities } from "../../src/lib/activity-registry";
 
 /**
@@ -123,11 +122,4 @@ describe("finding an activity", () => {
     expect(screen.getByRole("button", { name: /Floodlit/ })).toBeTruthy();
   });
 
-  it("keeps the home page to eight buttons, with the rest one pick away", () => {
-    const many = allActivities().map((a) => a.key);
-    render(<QuickSearch sports={many} />);
-    const chooser = screen.getByRole("group", { name: /sport|activity/i });
-    expect(chooser.querySelectorAll("button")).toHaveLength(8);
-    expect(screen.getByRole("combobox", { name: /More activities/ })).toBeTruthy();
-  });
 });

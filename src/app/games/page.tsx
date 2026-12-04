@@ -6,6 +6,7 @@ import { WHO, type Who } from "@/lib/who-shared";
 import { accountDetour } from "@/lib/phone-detour";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { readListStart } from "@/lib/list-start";
 import { useT } from "@/components/Language";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { sportLabel, translateError } from "@/lib/i18n";
@@ -92,7 +93,20 @@ export default function GamesPage() {
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
 
+  // The address may start the choice (`?sport=badminton&date=…&level=beginner&near=lat,lng&km=10&where=Bangsar`), as the
+  // front page hands a search over (ADR 0096): read once, before the first load.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const start = readListStart(new URLSearchParams(window.location.search), 15);
+    if (start.sport) setSport(start.sport as Sport);
+    if (start.date) setDate(start.date);
+    if (start.level) setLevel(start.level);
+    if (start.near) setNear(start.near);
+    setReady(true);
+  }, []);
+
   const load = useCallback(async () => {
+    if (!ready) return;
     const params = new URLSearchParams();
     if (sport) params.set("sport", sport);
     if (date) params.set("date", date);
@@ -139,7 +153,7 @@ export default function GamesPage() {
       }
     }
     setRefreshKey((k) => k + 1);
-  }, [sport, date, level, who, near]);
+  }, [sport, date, level, who, near, ready]);
 
   useEffect(() => {
     void load();

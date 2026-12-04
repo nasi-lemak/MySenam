@@ -1210,7 +1210,7 @@ day. **This is not CI** (no GitHub Actions job was started) **and not production
 `a0b7fed66fa4a75256b2c7500f4391e3e385d7f7`, tree clean, source digest `b641d29fbdcfc5358739f688838c5e70c0bae0b1e2805ccc23fa34b2fc86cba4` (the same before
 and after the run). Started 11:22 UTC (19:22 Malaysian time), 6681 seconds; the disk was 82% used at the start. Report:
 `artifacts/verify/a0b7fed66fa4-1795346528993.json` (not committed). It verifies everything since `6a5507a`: the home page's *Not booking a court?*
-leading to classes and games ([the front page](../features/discovery.md#finding-a-court-from-the-front-page)); extending a paid booking at the desk on
+leading to classes and games ([the front page](../features/discovery.md#the-front-page)); extending a paid booking at the desk on
 a receipt of its own ([more time on a booking](../features/venue-operations.md#more-time-on-a-booking)); a ladder challenge's booking that attaches
 itself once confirmed; a calendar feed of *Your matches*; a doubles partner with their own account in box leagues and adult ladders
 ([tournaments](../features/tournaments.md)); a customer moving their own class place to another session

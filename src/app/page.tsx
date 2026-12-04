@@ -1,16 +1,20 @@
 import { sportsOf } from "@/lib/court-activities";
-import { ActivityGlyph, Glyph } from "@/components/Glyph";
+import { ActivityGlyph, ActivityTile } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { listAreaCounts, listVenuePage, readNear, activitiesByPopularity, hasUpcomingClasses } from "@/lib/store";
+import { listAreaCounts, listVenuePage, readNear, activitiesByPopularity, listClasses, dropInOffer, sportsOfferedAt, type DropInOffer } from "@/lib/store";
+import { findGames } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
-import { QuickSearch } from "./QuickSearch";
+import { HomeSearch } from "./HomeSearch";
+import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
+import { readHomeChoice, type HomeModeOffer } from "@/lib/home-modes";
+import { addDays, isPastSlot, todayISO } from "@/lib/time";
 import { NoticeBar } from "@/components/NoticeBar";
 import { showingFor, siteNotice } from "@/lib/notices";
 import { serverT } from "@/lib/locale";
 import { currentStorefront } from "@/lib/storefront";
 import { isMarketplace } from "@/lib/mode";
-import { withSource } from "@/lib/booking-source";
+import { sourceQuery, withSource } from "@/lib/booking-source";
 import { sportLabel } from "@/lib/i18n";
 import { chipPhrase, FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type FilterChip } from "@/lib/facilities";
 import { Highlights } from "@/components/VenueFacilities";
@@ -28,7 +32,7 @@ const AREA_CHIPS = 12;
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ area?: string; page?: string; near?: string; km?: string; where?: string; has?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const storefront = await currentStorefront();
   // A one-venue storefront is that venue's website: straight to its booking page.
@@ -82,46 +86,106 @@ export default async function HomePage({
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
   // Somebody signed in sees where they usually play first; nobody else is asked for it.
   const signedIn = !!(await cookies()).get(SESSION_COOKIE)?.value;
-  // What else people come for, beside a court: a class and a game or a competition. On a phone the menu hides them, so a
-  // parent or somebody looking for players is shown the way in here. Classes always on MySenam's own site, so people learn
-  // it has them; on a venue's storefront, or an install of one business, only while one is coming (ADR 0095).
-  const classes = (isMarketplace() && !storefront) || (await hasUpcomingClasses(venueIds).catch(() => true));
+
+  // What there really is to do here (ADR 0096): each way in is offered from what venues have, never made up.
+  // MySenam's own site always offers classes (ADR 0095) and games (anybody with a booking can open one); a
+  // storefront, or an install of one business, offers each only while there is one to find.
+  const marketplace = isMarketplace() && !storefront;
+  const today = todayISO();
+  const [listed, found, dropIn, anyOffered] = await Promise.all([
+    listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
+    findGames({ venueIds, limit: 60 }).catch(() => []),
+    dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
+    sportsOfferedAt(venueIds),
+  ]);
+  // Only what can still be joined: a class or game that started earlier today is gone from here.
+  const classes = listed.filter((c) => !isPastSlot(c.date, c.startMin / 60));
+  const games = found.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone));
+  const byPopularity = (list: string[]) => {
+    const rank = (s: string) => (sportsOffered.indexOf(s) + 1 || 999) * 1000 + anyOffered.indexOf(s);
+    return [...new Set(list)].sort((a, b) => rank(a) - rank(b));
+  };
+  const classSports = byPopularity(classes.map((c) => c.sport));
+  const gameSports = byPopularity(games.map((g) => g.sport));
+  const offers: HomeModeOffer[] = [
+    { mode: "venue" as const, sports: sportsOffered },
+    ...(marketplace || classes.length > 0 ? [{ mode: "class" as const, sports: classSports }] : []),
+    ...(marketplace || games.length > 0 ? [{ mode: "game" as const, sports: byPopularity([...gameSports, ...sportsOffered]) }] : []),
+    ...(dropIn.sports.length > 0 ? [{ mode: "dropin" as const, sports: dropIn.sports }] : []),
+  ];
+  const start = readHomeChoice(new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => typeof e[1] === "string")), offers.map((o) => o.mode));
+  // Every activity somebody can do here, with each way to do it.
+  const ways: SportWays[] = byPopularity([...sportsOffered, ...classSports, ...dropIn.sports])
+    .slice(0, 8)
+    .map((sport) => ({
+      sport,
+      courts: sportsOffered.includes(sport),
+      classes: classSports.includes(sport),
+      games: gameSports.includes(sport),
+      dropIn: dropIn.sports.includes(sport),
+    }));
+  const source = marketplace ? `&${sourceQuery("marketplace")}` : "";
+  const heroSports = ways.slice(0, 4).map((w) => w.sport);
 
   return (
     <div className="space-y-10">
       {signedIn && <YourUsual />}
-      {/* The sky field with court lines (ADR 0081): ink on it, never white; on a storefront, the venue's palest tint. */}
-      <section className="rounded-2xl bg-field sm:bg-court-lines px-4 py-8 text-on-field sm:px-6 sm:py-10">
-        <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">{storefront?.name ?? t("home.heroTitle")}</h1>
-        <p className="mt-3 max-w-xl font-medium">
-          {storefront ? (storefront.tagline ?? t("home.heroTitle")) : t("home.heroBody")}
-        </p>
+      {/* The sky field with court lines (ADR 0081): ink on it, never white; compact, so the search is in view at once (ADR 0096). */}
+      <section className="rounded-2xl bg-field px-3 pb-3 pt-5 text-on-field sm:bg-court-lines sm:px-5 sm:pb-5 sm:pt-6">
+        <div className="flex items-start justify-between gap-4 px-1">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t("home.hero.title")}</h1>
+            <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{storefront ? (storefront.tagline ?? t("home.hero.body")) : t("home.hero.body")}</p>
+          </div>
+          {heroSports.length > 0 && (
+            <div aria-hidden="true" className="hidden shrink-0 -space-x-2 sm:flex">
+              {heroSports.map((s, i) => (
+                <ActivityTile key={s} sport={s} size={44} className={`shadow-sm ${i % 2 ? "translate-y-2" : ""}`} />
+              ))}
+            </div>
+          )}
+        </div>
         {notices.length > 0 && (
-          <div className="mt-4 space-y-2">
+          <div className="mt-3 space-y-2">
             {notices.slice(0, 3).map((n) => (
               <NoticeBar key={n.id} notice={n} more={t("notice.more")} tone="field" />
             ))}
           </div>
         )}
-        {/* Not every visitor wants a court: a parent or somebody looking for players is shown the way in, above the fold. */}
-        <nav className="mt-4 flex flex-wrap items-center gap-2 text-sm" aria-label={t("home.intent.or")}>
-          <span className="font-medium">{t("home.intent.or")}</span>
-          {classes && (
-            <Link href="/classes" className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-brand-700 hover:border-brand-500">
-              {t("home.intent.classes")}
-            </Link>
-          )}
-          <Link href="/play" className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-brand-700 hover:border-brand-500">
-            <Glyph name="feature/games" /> {t("home.intent.play")}
-          </Link>
-        </nav>
-        {/* The search starts here: tap a sport, a day, a time — straight to what is free. */}
-        <QuickSearch sports={sportsOffered} />
+        <HomeSearch offers={offers} start={start} />
       </section>
 
-      <section>
-        <h2 className="text-2xl font-bold">{t("home.venuesTitle")}</h2>
-        <p className="mt-1 text-slate-600">
+      {ways.length > 1 && (
+        <section aria-labelledby="home-sports-title">
+          <SectionHead id="home-sports-title" title={t("home.sports.title")} />
+          <SportExplorer t={t} sports={ways} source={source} />
+        </section>
+      )}
+
+      {games.length > 0 && (
+        <section aria-labelledby="home-games-title">
+          <SectionHead id="home-games-title" title={t("home.games.title")} all={{ href: "/games", label: t("home.games.all") }} />
+          <GameCards t={t} games={games.slice(0, 4)} />
+        </section>
+      )}
+
+      {classes.length > 0 && (
+        <section aria-labelledby="home-classes-title">
+          <SectionHead id="home-classes-title" title={t("home.classes.title")} all={{ href: "/classes", label: t("home.classes.all") }} />
+          <ClassCards t={t} classes={classes.slice(0, 4)} />
+        </section>
+      )}
+
+      {dropIn.places.length > 0 && (
+        <section aria-labelledby="home-dropin-title">
+          <SectionHead id="home-dropin-title" title={t("home.dropin.title")} />
+          <DropInCards t={t} places={dropIn.places} marketplace={marketplace} />
+        </section>
+      )}
+
+      <section aria-labelledby="home-venues-title">
+        <h2 id="home-venues-title" className="text-xl font-bold">{t("home.venuesTitle")}</h2>
+        <p className="mt-1 text-sm text-slate-600">
           {t("home.venuesIntro")}{" "}
           <Link href="/search" className="font-medium text-brand-700 underline">
             {t("home.venuesSearchLink")}
@@ -310,14 +374,39 @@ export default async function HomePage({
         )}
       </section>
 
-      <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 sm:grid-cols-3">
-        {(["home.step1", "home.step2", "home.step3"] as const).map((step) => (
-          <div key={step}>
-            <div className="font-semibold text-brand-700">{t(`${step}Title`)}</div>
-            <p className="mt-1 text-sm text-slate-600">{t(`${step}Body`)}</p>
-          </div>
-        ))}
+      <section aria-labelledby="home-how-title" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 id="home-how-title" className="text-xl font-bold">{t("home.how.title")}</h2>
+        <ol className="mt-3 grid gap-4 sm:grid-cols-3">
+          {(["1", "2", "3"] as const).map((n) => (
+            <li key={n} className="flex gap-3">
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-extrabold text-on-accent">
+                {n}
+              </span>
+              <span>
+                <span className="block font-semibold">{t(`home.how.step${n}Title`)}</span>
+                <span className="mt-0.5 block text-sm text-slate-600">{t(`home.how.step${n}Body`)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
+
+      {marketplace && (
+        <section className="flex flex-col items-start gap-3 rounded-xl bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h2 className="text-lg font-bold">{t("home.list.title")}</h2>
+            <p className="mt-0.5 text-sm text-slate-700">{t("home.list.body")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/list-your-venue" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover">
+              {t("nav.listVenue")}
+            </Link>
+            <Link href="/for-venues" className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:border-brand-500">
+              {t("home.list.more")}
+            </Link>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

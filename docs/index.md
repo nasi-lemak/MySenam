@@ -165,8 +165,9 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0091 A booked pitch can look for an opposing team, for adults only, with the booking always the booker's](architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md) ·
 [0092 One login for somebody who works at several branches of one business, with a role at each](architecture/decisions/0092-one-login-for-several-branches.md) ·
 [0093 A venue closes for good through an owner-run close-down that settles what customers hold with the existing paths](architecture/decisions/0093-a-venues-close-down.md) ·
-[0094 Deploy the build the release verification tested](architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md)
-[0095 Classes are always offered on MySenam's own site, and an empty classes page invites whoever runs them](architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)
+[0094 Deploy the build the release verification tested](architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md) ·
+[0095 Classes are always offered on MySenam's own site, and an empty classes page invites whoever runs them](architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md) ·
+[0096 The front page offers four ways in, each searched where it already is, and shows only what is really there](architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md)
 
 ## Integrations
 

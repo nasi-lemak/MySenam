@@ -10,8 +10,9 @@ import { staffingDuring } from "../src/lib/types";
  * Migration 0365 (staffed times to the minute; docs/features/venue-operations.md, "Resources nobody is standing next
  * to") on venues with whole-hour staffed hours: each is carried over exactly, times 60 (always, never, a daytime window,
  * one past midnight, one across midnight), so every booking is judged as it was; the hour columns stay, obsolete, for a
- * release still serving while it migrates (dropped in a later release); running it again changes nothing and never
- * brings stale hours back over minutes set since; a half window or a time past 4 AM is refused from then on.
+ * release still serving while it migrates; running it again changes nothing and never brings stale hours back over
+ * minutes set since; a half window or a time past 4 AM is refused from then on. Migration 0387 then drops the hour
+ * columns, leaving every venue's minutes as they were.
  */
 
 const DIR = path.join(__dirname, "..", "db", "migrations");
@@ -92,6 +93,15 @@ describe("migration 0365 on venues with staffed hours in whole hours", () => {
     await expect(db.query("UPDATE venues SET staffed_from_min = 450, staffed_to_min = NULL WHERE id = $1", [id])).rejects.toThrow();
     await expect(db.query("UPDATE venues SET staffed_from_min = 450, staffed_to_min = 1681 WHERE id = $1", [id])).rejects.toThrow();
     await db.query("UPDATE venues SET staffed_from_min = 450, staffed_to_min = 1335 WHERE id = $1", [id]);
+
+    // A later release drops the hour columns; the minutes stay as they were.
+    const kept = JSON.stringify((await db.query("SELECT id, staffed_from_min, staffed_to_min FROM venues ORDER BY id")).rows);
+    await run(db, FILES.filter((f) => f > MIGRATION));
+    const left = (await db.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = 'venues' AND column_name LIKE 'staffed%'"
+    )).rows.map((r) => r.column_name).sort();
+    expect(left).toEqual(["staffed_from_min", "staffed_to_min"]);
+    expect(JSON.stringify((await db.query("SELECT id, staffed_from_min, staffed_to_min FROM venues ORDER BY id")).rows)).toBe(kept);
     await db.close();
   });
 });

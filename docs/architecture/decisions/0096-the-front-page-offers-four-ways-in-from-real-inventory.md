@@ -1,0 +1,46 @@
+# ADR 0096: The front page offers four ways in, each searched where it already is, and shows only what is really there
+
+- **Status:** current, decided 4 December 2026 by the owner (the homepage redesign brief), with the choices below marked as the team's where
+  the brief left them open. Supersedes the front-page part of the decision recorded in the roadmap on 22 November 2026 (the court search
+  alone, with *Not booking a court?* beside it) and the front-page part of
+  [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md). The page is described in
+  [discovery](../../features/discovery.md#the-front-page).
+
+## Context
+
+The front page was a court search with two links above it (*Join a class*, *Find a game or a tournament*) and the venue list below. A
+visitor who came to join a class, find players or walk into a gym had to notice a link, and nothing on the page showed the games, classes or
+places to walk in that were there. The owner's brief asked for one search with four intentions (book a venue, join a class, find a game, day
+passes or drop in), fields that change with the intention, discovery built from real inventory only, nothing made up, and every existing
+link and search kept working.
+
+## Decision
+
+- **One panel, four ways in.** *Book a venue*, *Join a class*, *Find a game* and *Drop in* are one radio group (arrow keys move it, the
+  chosen one is the only tab stop) above one form whose fields change in place: each way asks only what its search reads
+  (`HOME_MODE_SPECS` in `src/lib/home-modes.ts`). *Find* hands the choices to the page that already searches them, with the names that page
+  reads: court search (`/search`, with `way=walkIn` for dropping in), the classes page or the games page. No new search engine.
+- **Offered from what there is.** *Book a venue* always. On MySenam's own site, *Join a class* and *Find a game* always (ADR 0095's reason:
+  a visitor must be able to learn the site does them); on a storefront or an install of one business, each only while there is one to find.
+  *Drop in* only while a venue in view lets people walk in (a resource with places and its entry on); it is left out rather than shown as
+  *coming soon*. With one way, there is no choice to make, and none is drawn.
+- **Drop in, not day passes.** A day pass is sold on the venue's page only; search finds where to walk in, not passes to buy. The fourth way
+  is called *Drop in* (*Walk in & get active*), and says the venue decides on the day whether there is room.
+- **The front page's address keeps the choices** (`for`, `sport`, `date`, `time`, `level`, beside the venue list's own `area`, `near`, `has`),
+  written as they change without a new history entry, so Back, a refresh or a shared link finds them. This browser remembers the last way,
+  a chosen activity and a place (`localStorage`), used only when the address says neither the way nor the activity. A default activity (the
+  most popular, for a court) is neither written nor carried to another way: a game or class search starts at any activity unless one was
+  chosen.
+- **Discovery is real inventory.** Below the search: the activities here with each way to do them, the soonest open games, the soonest classes,
+  places to drop in (today, else tomorrow, with hours and the desk price, never how full), then the venue list as before. Each section is
+  drawn only when it has something; nothing is invented, ranked by a model or paid for.
+- **The brand stays.** The brief's orange selected state is the brand's own (sky border and tint, ADR 0081), on the owner's word; dark mode
+  is a separate piece of work ([roadmap](../../roadmap/roadmap.md)).
+
+## Consequences
+
+- The games and classes pages read `sport`, `date`, `level` and `near`/`km`/`where` from their address on arriving (`src/lib/list-start.ts`),
+  so a search handed over from the front page, or a link, opens already chosen.
+- The front page asks for open games, the next fortnight's classes and the drop-in offer on each view; the drop-in offer is kept ten minutes
+  (`dropInOffer` in `src/lib/store.ts`), like the activities' popularity.
+- Not built, and on the roadmap: a next free time per venue card, favourites, a list of recent searches, the mascot's artwork and dark mode.

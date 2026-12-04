@@ -2205,6 +2205,71 @@ export async function searchShape(
   return { counted, walkIns: out.slice(0, Math.min(Math.max(input.limit ?? 60, 1), 200)) };
 }
 
+const DROP_IN_MS = 10 * 60_000;
+const dropInCache = new Map<string, { at: number; offer: DropInOffer }>();
+
+/** Where people may walk in, for the front page's *Drop in* (ADR 0096): its activities, and a few places for each day looked at. */
+export interface DropInOffer {
+  /** The activities some venue lets people walk in for, today or tomorrow, most popular first. */
+  sports: Sport[];
+  /** A few of those places, today's first; without how full (that changes by the minute, and this is kept ten minutes). */
+  places: (Omit<WalkInResult, "level"> & { date: string })[];
+}
+
+/**
+ * What the front page offers to *Drop in* for: the activities with a resource that lets people in with no set time
+ * (its booking rules' `entryMode`), found as court search finds them (`searchShape`), today and else tomorrow, so a
+ * venue closed today still counts. Only resources with places can take entries, so only activities somebody offers
+ * on one are looked at. Kept ten minutes per set of venues.
+ */
+export async function dropInOffer(opts: { venueIds?: number[]; places?: number } = {}): Promise<DropInOffer> {
+  const key = opts.venueIds ? opts.venueIds.join(",") : "*";
+  const kept = dropInCache.get(key);
+  if (kept && Date.now() - kept.at < DROP_IN_MS) return kept.offer;
+  const candidates = await sportsWithPlaces(opts.venueIds);
+  const order = candidates.length > 0 ? await activitiesByPopularity({ venueIds: opts.venueIds }) : [];
+  const ranked = [...candidates].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
+  const today = todayISO();
+  const sports: Sport[] = [];
+  const places: DropInOffer["places"] = [];
+  const seenVenue = new Set<number>();
+  for (const sport of ranked) {
+    for (const date of [today, addDays(today, 1)]) {
+      const { walkIns } = await searchShape({ sport, date, venueIds: opts.venueIds, limit: 6 });
+      if (walkIns.length === 0) continue;
+      sports.push(sport);
+      for (const w of walkIns) {
+        if (seenVenue.has(w.venue.id)) continue;
+        seenVenue.add(w.venue.id);
+        // How full is left out: it is now's, and this is kept ten minutes.
+        const { level: _now, ...rest } = w;
+        places.push({ ...rest, date });
+      }
+      break;
+    }
+  }
+  const offer = { sports, places: places.sort((a, b) => a.date.localeCompare(b.date)).slice(0, opts.places ?? 4) };
+  if (dropInCache.size > 500) dropInCache.clear();
+  dropInCache.set(key, { at: Date.now(), offer });
+  return offer;
+}
+
+/** The activities offered on a resource with places (capacity above one), not only as classes, at venues listed. */
+async function sportsWithPlaces(venueIds?: number[]): Promise<Sport[]> {
+  if (venueIds && venueIds.length === 0) return [];
+  const sql = `SELECT DISTINCT ca.sport FROM court_activities ca JOIN courts c ON c.id = ca.court_id JOIN venues v ON v.id = c.venue_id
+    WHERE ${listRule(venueIds)} AND NOT c.classes_only AND c.capacity > 1${venueIds ? ` AND v.id IN (${venueIds.map(() => "?").join(",")})` : ""}`;
+  const rows = (await getDb()
+    .prepare(sql)
+    .all(...(venueIds ?? []))) as { sport: Sport }[];
+  return rows.map((r) => r.sport);
+}
+
+/** Forgets what `dropInOffer` kept (tests, and a venue changing its entry rules can wait ten minutes). */
+export function forgetDropInOffer(): void {
+  dropInCache.clear();
+}
+
 /**
  * What court time from `span.start` to `span.end` costs at the court's
  * rates, pro rata to the minute (lib/pricing.ts), with none of a policy's

@@ -1,8 +1,9 @@
 # ADR 0095: Classes are always offered on MySenam's own site, and an empty classes page invites whoever runs them
 
-- **Status:** current, decided 4 December 2026 by the owner. Amends the navigation part of
+- **Status:** current, decided 4 December 2026 by the owner; its front-page part (*Not booking a court?*) is superseded by
+  [ADR 0096](0096-the-front-page-offers-four-ways-in-from-real-inventory.md), which offers *Join a class* the same way. Amends the navigation part of
   [ADR 0082](0082-the-classes-page-offers-only-choices-that-lead-to-a-class.md). The page is described in
-  [programmes](../../features/programmes.md#finding-a-class), the front page in [discovery](../../features/discovery.md#finding-a-court-from-the-front-page).
+  [programmes](../../features/programmes.md#finding-a-class), the front page in [discovery](../../features/discovery.md#the-front-page).
 
 ## Context
 

@@ -180,7 +180,7 @@ tests fail without it.
 - **Public guide** (`/for-venues`): a tile beside each kind of business (its
   boxes and its cards, and the heading of a kind's own page), a glyph beside
   each activity and beside each activity whose support is limited.
-- **Customers**: the activity chips in search and quick search, the sport
+- **Customers**: the activity chips in search, the front page's ways in and *Explore sports*, the sport
   buttons on a venue's booking board, open games, classes, tournaments and
   leagues; a venue's activities on its page and in search results; a venue
   card without a photo shows up to three of its activities; passes and

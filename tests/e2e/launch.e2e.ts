@@ -97,13 +97,19 @@ describe("every page", () => {
 });
 
 describe("a customer", () => {
-  it("is offered a game or a tournament from the home page, beside the court search, and is taken there", async () => {
-    const { page } = await watchedPage();
+  it("searches from the home page's panel, and finds games and tournaments under Play", async () => {
+    const { page, blocked } = await watchedPage();
     await page.goto(`${url}/`);
-    const play = page.getByRole("link", { name: "Find a game or a tournament" });
-    expect(await play.getAttribute("href")).toBe("/play");
-    await play.click();
+    // Booking a venue is always offered, and is the way in chosen first (ADR 0096).
+    await page.getByTestId("home-search").waitFor();
+    const go = page.getByTestId("home-go");
+    expect(await go.textContent()).toContain("Find available slots");
+    await go.click();
+    await page.waitForURL(/\/search\?/);
+    await page.goto(`${url}/`);
+    await page.getByRole("navigation").getByRole("link", { name: "Play", exact: true }).click();
     await page.getByRole("heading", { name: "Play with others" }).waitFor();
+    expect(blocked).toEqual([]);
     await page.close();
   });
 

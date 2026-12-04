@@ -1,0 +1,402 @@
+"use client";
+
+import { GlyphTile } from "@/components/Glyph";
+import { useT } from "@/components/Language";
+import { DAY_PARTS, type DayPart } from "@/lib/day-parts";
+import {
+  HOME_LEVELS,
+  HOME_MODE_SPECS,
+  homeQuery,
+  homeSearchHref,
+  readHomeChoice,
+  sportForMode,
+  type HomeChoice,
+  type HomeLevel,
+  type HomeMode,
+  type HomeModeOffer,
+  type HomeNearChoice,
+} from "@/lib/home-modes";
+import { sportLabel } from "@/lib/i18n";
+import { lengthLabel } from "@/lib/length-label";
+import { readJson } from "@/lib/read-response";
+import { intlTag } from "@/lib/region";
+import { addDays, todayISO } from "@/lib/time";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+
+/** Days offered, today first: the classes and games pages look two weeks ahead, and so does this. */
+const DAYS = 14;
+/** Lengths offered under *More options*; longer ones are on the search page. */
+const LENGTHS = [60, 90, 120, 150, 180];
+/** What this browser remembers of the last search made here: its mode, activity and place (never sent anywhere). */
+const MEMORY = "mysenam.home";
+
+interface Remembered {
+  mode?: HomeMode;
+  sport?: string;
+  near?: HomeNearChoice | null;
+}
+
+function remembered(): Remembered {
+  try {
+    const raw = window.localStorage.getItem(MEMORY);
+    return raw ? (JSON.parse(raw) as Remembered) : {};
+  } catch {
+    return {};
+  }
+}
+
+function remember(c: HomeChoice) {
+  try {
+    window.localStorage.setItem(MEMORY, JSON.stringify({ mode: c.mode, sport: c.sport, near: c.near } satisfies Remembered));
+  } catch {
+    // A private window or blocked storage: the next visit starts afresh.
+  }
+}
+
+/**
+ * The front page's ways in and its search, one panel (ADR 0096): choosing what to do (book a venue, join a class,
+ * find a game, drop in) changes the fields below it in place, keeping the activity, place and day where the new
+ * mode has them; *Find* hands the choices to the page that searches them. The choices are written into the front
+ * page's address as they change, so Back, a refresh or a shared link finds them again.
+ */
+export function HomeSearch({ offers, start }: { offers: HomeModeOffer[]; start: Partial<HomeChoice> }) {
+  const t = useT();
+  const router = useRouter();
+  const today = todayISO();
+  const enabled = offers.map((o) => o.mode);
+  const offerFor = (m: HomeMode) => offers.find((o) => o.mode === m)?.sports ?? [];
+  const firstChoice = (from: Partial<HomeChoice>): HomeChoice => {
+    const mode = from.mode && enabled.includes(from.mode) ? from.mode : (enabled[0] ?? "venue");
+    const spec = HOME_MODE_SPECS[mode];
+    const date = from.date && from.date >= today && from.date <= addDays(today, DAYS - 1) ? from.date : "";
+    return {
+      mode,
+      sport: sportForMode(from.sport ?? "", offerFor(mode), spec.anyActivity),
+      date,
+      time: from.time ?? "any",
+      minutes: null,
+      level: from.level ?? "",
+      near: from.near ?? null,
+    };
+  };
+  const [choice, setChoice] = useState<HomeChoice>(() => firstChoice(start));
+  const [place, setPlace] = useState(start.near?.where ?? "");
+  const [status, setStatus] = useState<null | "locating" | "locationFailed" | "notFound" | "searching">(null);
+  const [more, setMore] = useState(false);
+  const wrote = useRef(false);
+  // Whether the activity is somebody's choice (picked here, or from the address or this browser's memory) rather than
+  // the court search's default: only a choice is carried to another way in; otherwise one that allows any takes any.
+  const picked = useRef(Boolean(start.sport));
+  const ids = useId();
+
+  // On arriving (and on coming Back, when the page may be the one kept from before): the address first, then what
+  // this browser remembers, then the defaults: a court search, the most popular activity.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const fromAddress = readHomeChoice(q, enabled);
+    const memory = q.has("for") || q.has("sport") ? {} : remembered();
+    const merged: Partial<HomeChoice> = {
+      ...(memory.mode ? { mode: memory.mode } : {}),
+      ...(memory.sport !== undefined ? { sport: memory.sport } : {}),
+      ...(memory.near ? { near: memory.near } : {}),
+      ...fromAddress,
+    };
+    const next = firstChoice(merged);
+    picked.current = Boolean(merged.sport);
+    setChoice(next);
+    setPlace(next.near?.where ?? "");
+    // Only the address read once; the choices write it from here on.
+    wrote.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arriving
+  }, []);
+
+  // The address follows the choices, without a reload or a new history entry for each one.
+  useEffect(() => {
+    if (!wrote.current) return;
+    // A default activity is not written: it would come back as a choice.
+    const qs = homeQuery(picked.current ? choice : { ...choice, sport: "" }, new URLSearchParams(window.location.search));
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, "", url);
+  }, [choice]);
+
+  const spec = HOME_MODE_SPECS[choice.mode];
+  const sports = offerFor(choice.mode);
+  const has = (f: (typeof spec.fields)[number]) => spec.fields.includes(f);
+
+  function pickMode(mode: HomeMode) {
+    setChoice((c) => {
+      const s = HOME_MODE_SPECS[mode];
+      return { ...c, mode, sport: sportForMode(picked.current ? c.sport : "", offerFor(mode), s.anyActivity) };
+    });
+  }
+
+  // A radio group moves with the arrow keys, and only the chosen card is a tab stop.
+  function onModeKey(e: React.KeyboardEvent, i: number) {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = enabled[(i + step + enabled.length) % enabled.length];
+    pickMode(next);
+    document.getElementById(`${ids}-mode-${next}`)?.focus();
+  }
+
+  function locate() {
+    if (choice.near && choice.near.where === null) {
+      setChoice((c) => ({ ...c, near: null }));
+      return;
+    }
+    if (!navigator.geolocation) return setStatus("locationFailed");
+    setStatus("locating");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setStatus(null);
+        setPlace("");
+        setChoice((c) => ({ ...c, near: { lat: pos.coords.latitude, lng: pos.coords.longitude, km: c.near?.km ?? 10, where: null } }));
+      },
+      () => setStatus("locationFailed"),
+      { timeout: 10_000 }
+    );
+  }
+
+  async function go(e: React.FormEvent) {
+    e.preventDefault();
+    let near = choice.near;
+    const typed = place.trim();
+    // A place typed and not yet looked up is looked up now; an empty one means anywhere, unless it is the phone's own.
+    if (typed && near?.where !== typed) {
+      setStatus("searching");
+      try {
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(typed)}`);
+        const data = (await readJson(res)) as { found?: { lat: number; lng: number } | null };
+        if (!res.ok || !data.found) return setStatus("notFound");
+        near = { lat: data.found.lat, lng: data.found.lng, km: near?.km ?? 10, where: typed };
+      } catch {
+        return setStatus("notFound");
+      }
+    } else if (!typed && near?.where) near = null;
+    const final = { ...choice, near };
+    setChoice(final);
+    remember(picked.current ? final : { ...final, sport: "" });
+    setStatus(null);
+    router.push(homeSearchHref(final, today));
+  }
+
+  const dayName = (d: string) =>
+    new Date(`${d}T00:00:00Z`).toLocaleDateString(intlTag(t.locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
+  const field = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-500";
+  const label = "mb-1 block text-xs font-semibold text-slate-600";
+  const cols = enabled.length === 4 ? "grid-cols-2 lg:grid-cols-4" : enabled.length === 3 ? "grid-cols-3" : "grid-cols-2";
+  const hereNow = choice.near !== null && choice.near.where === null;
+
+  return (
+    <div className="mt-4 rounded-2xl bg-white p-3 text-slate-900 shadow-lg sm:p-4" data-testid="home-search">
+      {enabled.length > 1 && (
+        <div role="radiogroup" aria-label={t("home.mode.label")} className={`grid gap-2 ${cols}`}>
+          {enabled.map((m, i) => {
+            const on = m === choice.mode;
+            const s = HOME_MODE_SPECS[m];
+            return (
+              <button
+                key={m}
+                id={`${ids}-mode-${m}`}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                tabIndex={on ? 0 : -1}
+                onClick={() => pickMode(m)}
+                onKeyDown={(e) => onModeKey(e, i)}
+                data-testid={`home-mode-${m}`}
+                className={`flex min-h-16 items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-colors motion-reduce:transition-none sm:p-3 ${
+                  on ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white hover:border-brand-300"
+                }`}
+              >
+                <GlyphTile name={s.glyph} tone={s.tone} size={36} className={on ? "ring-2 ring-brand-600" : ""} />
+                <span className="min-w-0">
+                  <span className={`block text-sm font-bold leading-tight ${on ? "text-brand-800" : "text-slate-900"}`}>{t(`home.mode.${m}`)}</span>
+                  <span className="mt-0.5 hidden text-xs leading-snug text-slate-600 sm:block">{t(`home.mode.${m}Body`)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <form onSubmit={go} className={`${enabled.length > 1 ? "mt-3" : ""} grid grid-cols-2 gap-x-2 gap-y-2.5 lg:grid-cols-12 lg:items-end`} aria-label={t(`home.mode.${choice.mode}`)}>
+        {has("activity") && (
+          <div className="col-span-2 lg:col-span-2">
+            <label htmlFor={`${ids}-sport`} className={label}>
+              {t("home.field.activity")}
+            </label>
+            <select
+              id={`${ids}-sport`}
+              value={choice.sport}
+              onChange={(e) => {
+                picked.current = true;
+                setChoice((c) => ({ ...c, sport: e.target.value }));
+              }}
+              className={field}
+            >
+              {spec.anyActivity && <option value="">{t("home.field.anyActivity")}</option>}
+              {sports.map((s) => (
+                <option key={s} value={s}>
+                  {sportLabel(t, s)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {has("where") && (
+          <div className="col-span-2 lg:col-span-3">
+            <label htmlFor={`${ids}-where`} className={label}>
+              {t("home.field.where")}
+            </label>
+            <div className="flex gap-1.5">
+              {hereNow ? (
+                <span className={`${field} flex items-center font-medium`} data-testid="home-near-you">
+                  {t("home.field.nearYou")}
+                </span>
+              ) : (
+                <input
+                  id={`${ids}-where`}
+                  value={place}
+                  onChange={(e) => {
+                    setPlace(e.target.value);
+                    if (status === "notFound" || status === "locationFailed") setStatus(null);
+                  }}
+                  placeholder={t("home.field.wherePh")}
+                  autoComplete="off"
+                  className={`${field} min-w-0`}
+                />
+              )}
+              <button
+                type="button"
+                onClick={locate}
+                aria-pressed={hereNow}
+                aria-label={hereNow ? t("home.field.anywhere") : t("near.me")}
+                title={hereNow ? t("home.field.anywhere") : t("near.me")}
+                className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold ${
+                  hereNow ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-300 bg-white text-slate-700 hover:border-brand-500"
+                }`}
+              >
+                {hereNow ? "×" : <LocateIcon />}
+              </button>
+            </div>
+          </div>
+        )}
+        {has("date") && (
+          <div className={has("time") || has("level") ? "col-span-1 lg:col-span-2" : "col-span-2 lg:col-span-4"}>
+            <label htmlFor={`${ids}-date`} className={label}>
+              {t("home.field.when")}
+            </label>
+            <select id={`${ids}-date`} value={choice.date || (spec.anyDay ? "" : today)} onChange={(e) => setChoice((c) => ({ ...c, date: e.target.value }))} className={field}>
+              {spec.anyDay && <option value="">{t("games.anyDay")}</option>}
+              {days.map((d, i) => (
+                <option key={d} value={d}>
+                  {i === 0 ? t("search.today") : i === 1 ? t("quick.tomorrow") : dayName(d)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {has("time") && (
+          <div className="col-span-1 lg:col-span-2">
+            <label htmlFor={`${ids}-time`} className={label}>
+              {t("home.field.time")}
+            </label>
+            <select id={`${ids}-time`} value={choice.time} onChange={(e) => setChoice((c) => ({ ...c, time: e.target.value as DayPart }))} className={field}>
+              {(Object.keys(DAY_PARTS) as DayPart[]).map((k) => (
+                <option key={k} value={k}>
+                  {t(`quick.time.${k}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {has("level") && (
+          <div className="col-span-1 lg:col-span-2">
+            <label htmlFor={`${ids}-level`} className={label}>
+              {t("home.field.level")}
+            </label>
+            <select id={`${ids}-level`} value={choice.level} onChange={(e) => setChoice((c) => ({ ...c, level: e.target.value as HomeLevel | "" }))} className={field}>
+              <option value="">{t("cdt.filter.anyLevel")}</option>
+              {HOME_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {t(`games.level.${l}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="col-span-2 lg:col-span-3">
+          <button
+            type="submit"
+            disabled={status === "searching" || status === "locating"}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-70"
+            data-testid="home-go"
+          >
+            <SearchIcon />
+            {t(`home.go.${choice.mode}`)}
+          </button>
+        </div>
+        {(has("length") || status) && (
+          <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs lg:col-span-12">
+            {status === "locating" && <span className="text-slate-600">{t("near.locating")}</span>}
+            {status === "locationFailed" && (
+              <span className="text-slate-700" role="status">
+                {t("near.locationFailed")}
+              </span>
+            )}
+            {status === "notFound" && (
+              <span className="font-medium text-danger" role="alert">
+                {t("near.notFound")}
+              </span>
+            )}
+            {has("length") && (
+              <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline-offset-2 hover:underline lg:min-h-8">
+                {more ? t("home.fewer") : t("home.more")}
+              </button>
+            )}
+            {has("length") && more && (
+              <label className="flex items-center gap-2 text-slate-700">
+                {t("home.field.length")}
+                <select
+                  value={choice.minutes ?? ""}
+                  onChange={(e) => setChoice((c) => ({ ...c, minutes: e.target.value ? Number(e.target.value) : null }))}
+                  className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm"
+                >
+                  <option value="">{t("home.field.usualLength")}</option>
+                  {LENGTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {lengthLabel(t, m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {choice.mode === "dropin" && <p className="col-span-2 text-xs text-slate-600 lg:col-span-12">{t("home.dropin.note")}</p>}
+      </form>
+    </div>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </svg>
+  );
+}
+
+function LocateIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+    </svg>
+  );
+}

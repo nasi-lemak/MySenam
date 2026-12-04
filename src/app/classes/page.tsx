@@ -7,6 +7,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import WaiverTick from "@/components/WaiverTick";
 import { useCallback, useEffect, useState } from "react";
+import { readListStart } from "@/lib/list-start";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
 import { rememberBooking } from "@/lib/device-bookings";
@@ -16,7 +17,7 @@ import ClassIncluded from "@/components/ClassIncluded";
 import PayOnline from "@/components/PayOnline";
 import Dialog from "@/components/Dialog";
 import WaitlistLeaveLink from "@/components/WaitlistLeaveLink";
-import { addDays, formatHour, isValidDateString, todayISO } from "@/lib/time";
+import { addDays, formatHour, todayISO } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { downloadIcs, googleCalendarUrl, type BookingShareInfo } from "@/lib/booking-links";
@@ -67,13 +68,12 @@ export default function ClassesPage() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const first = todayISO();
-    const asked = q.get("sport");
-    if (asked && /^[a-z0-9_-]{1,40}$/.test(asked)) setSport(asked as Sport);
-    const day = q.get("date");
-    if (day && isValidDateString(day) && day >= first && day <= addDays(first, 13)) setDate(day);
-    const lv = q.get("level");
-    if (lv && ["beginner", "intermediate", "advanced", "competitive"].includes(lv)) setLevel(lv as Level);
+    const start = readListStart(q, 14);
+    if (start.sport) setSport(start.sport as Sport);
+    if (start.date) setDate(start.date);
+    if (start.level) setLevel(start.level);
+    // A place, as the front page hands a search over (ADR 0096).
+    if (start.near) setNear(start.near);
     const a = q.get("age");
     if (a && /^\d{1,2}$/.test(a)) setAge(a);
     // One class, from a link to it (the next term's email): opened to enrol, wherever it is in the diary.

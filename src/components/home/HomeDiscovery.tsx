@@ -1,0 +1,178 @@
+/**
+ * The front page's discovery, below its search (ADR 0096): the sports to explore, and the games, classes and places
+ * to drop in that are really there, each card with what matters for joining it. Server components: plain links,
+ * no script. Nothing here is made up: a section with nothing in it is not drawn (the page leaves it out).
+ */
+import Link from "next/link";
+import { ActivityGlyph, ActivityTile } from "@/components/Glyph";
+import type { DropInOffer } from "@/lib/store";
+import type { OpenGame } from "@/lib/games";
+import type { ClassSession } from "@/lib/types";
+import { sportLabel, type T } from "@/lib/i18n";
+import { formatHour, todayISO, addDays } from "@/lib/time";
+import { formatMinute } from "@/lib/interval";
+import { money, shortDate } from "@/lib/region";
+import { sourceQuery } from "@/lib/booking-source";
+
+/** "Today", "Tomorrow" or the day itself. */
+export function dayWord(t: T, date: string): string {
+  const today = todayISO();
+  if (date === today) return t("search.today");
+  if (date === addDays(today, 1)) return t("quick.tomorrow");
+  return shortDate(date, t.locale, true);
+}
+
+/** A section's heading, with a way to all of its kind. */
+export function SectionHead({ id, title, all }: { id: string; title: string; all?: { href: string; label: string } }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 id={id} className="text-xl font-bold">
+        {title}
+      </h2>
+      {all && (
+        <Link href={all.href} className="shrink-0 text-sm font-semibold text-brand-700 hover:underline">
+          {all.label} →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+const card = "flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-500 motion-reduce:transition-none";
+
+/** The ways somebody can take part in one activity here, as links: no activity is assumed to mean a court. */
+export interface SportWays {
+  sport: string;
+  courts: boolean;
+  classes: boolean;
+  games: boolean;
+  dropIn: boolean;
+}
+
+export function SportExplorer({ t, sports, source }: { t: T; sports: SportWays[]; source: string }) {
+  return (
+    <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-sports">
+      {sports.map((s) => {
+        const ways = [
+          s.courts && { href: `/search?sport=${s.sport}${source}`, label: t("home.sports.courts") },
+          s.classes && { href: `/classes?sport=${s.sport}`, label: t("home.sports.classes") },
+          s.games && { href: `/games?sport=${s.sport}`, label: t("home.sports.games") },
+          s.dropIn && { href: `/search?sport=${s.sport}&way=walkIn${source}`, label: t("home.sports.dropIn") },
+        ].filter((w): w is { href: string; label: string } => Boolean(w));
+        return (
+          <li key={s.sport} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+            <ActivityTile sport={s.sport} size={40} />
+            <div className="min-w-0">
+              <div className="text-sm font-bold">{sportLabel(t, s.sport)}</div>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {ways.map((w) => (
+                  <Link
+                    key={w.href}
+                    href={w.href}
+                    className="inline-flex min-h-11 items-center rounded-full bg-brand-50 px-3 text-xs sm:min-h-8 sm:px-2.5 font-semibold text-brand-800 hover:bg-brand-100"
+                  >
+                    {w.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Open games with room: when, where, the level asked, places left and each player's share. */
+export function GameCards({ t, games }: { t: T; games: OpenGame[] }) {
+  return (
+    <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-games">
+      {games.map((g) => {
+        const left = Math.max(0, g.spots - g.joined - g.held);
+        return (
+          <li key={g.id}>
+            <Link href={`/games?game=${g.id}`} className={`${card} h-full`}>
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <ActivityGlyph sport={g.sport} /> {sportLabel(t, g.sport)}
+                <span className="ml-auto rounded-full bg-tile-racket px-2 py-0.5 text-xs font-semibold text-tile-racket-ink">
+                  {g.level ? t(`games.level.${g.level}`) : t("home.games.anyLevel")}
+                </span>
+              </div>
+              <div className="mt-2 text-sm font-semibold text-slate-900">
+                {dayWord(t, g.date)} · {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
+              </div>
+              <div className="mt-0.5 text-sm text-slate-600">
+                {g.venueName} · {g.area}
+              </div>
+              <div className="mt-auto flex items-center justify-between pt-3 text-sm">
+                <span className="font-medium text-slate-700">{left > 0 ? t.plural("home.left", left) : t("home.games.waitlist")}</span>
+                <span className="font-bold text-brand-700">{g.share === 0 ? t("games.free") : t("games.share", { amount: g.share.toFixed(2) })}</span>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Classes coming up: what, with whom, when, the level, places left and the price. */
+export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
+  return (
+    <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-classes">
+      {classes.map((c) => {
+        const left = Math.max(0, c.capacity - c.enrolled);
+        return (
+          <li key={c.id}>
+            <Link href={`/classes?class=${c.id}`} className={`${card} h-full`}>
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <ActivityGlyph sport={c.sport} /> <span className="truncate">{c.name}</span>
+              </div>
+              <div className="mt-2 text-sm font-semibold text-slate-900">
+                {dayWord(t, c.date)} · {formatMinute(c.startMin, t.locale)}–{formatMinute(c.endMin, t.locale)}
+              </div>
+              <div className="mt-0.5 text-sm text-slate-600">{t("classes.with", { instructor: c.instructor, venue: c.venueName, area: c.venueArea })}</div>
+              {c.level && <div className="mt-1 text-xs font-semibold text-tile-studio-ink">{c.level === "all" ? t("cdt.level.all") : t(`games.level.${c.level}`)}</div>}
+              <div className="mt-auto flex items-center justify-between pt-3 text-sm">
+                <span className="font-medium text-slate-700">{left > 0 ? t.plural("home.left", left) : t("home.classes.full")}</span>
+                <span className="font-bold text-brand-700">{c.price === 0 ? t("price.free") : money(c.price)}</span>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Places that let people walk in: the day, its hours, and what it costs at the desk (or that only members come in). Never how full: that is now's, on the venue's page. */
+export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOffer["places"]; marketplace: boolean }) {
+  return (
+    <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-dropins">
+      {places.map((w) => (
+        <li key={w.venue.id}>
+          <Link href={`/venue/${w.venue.id}?date=${w.date}&sport=${w.sport}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#entry`} className={`${card} h-full`}>
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <ActivityGlyph sport={w.sport} /> {w.venue.name}
+            </div>
+            <div className="mt-0.5 text-sm text-slate-600">
+              {w.venue.area} · {w.names.join(", ")}
+            </div>
+            <div className="mt-2 text-sm text-slate-900">
+              {dayWord(t, w.date)} · {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
+            </div>
+            <div className="mt-auto pt-3 text-sm">
+              {w.price === null ? (
+                <span className="font-medium text-slate-700">{t("nbk.membersOnly")}</span>
+              ) : (
+                <span className="font-bold text-brand-700">
+                  {w.price === 0 ? t("walkin.free") : money(w.price)} <span className="text-xs font-medium text-slate-600">{t("walkin.atDesk")}</span>
+                </span>
+              )}
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
