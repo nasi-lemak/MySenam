@@ -1042,6 +1042,35 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 5 December 2026, commit `15e1c0f` (the booking sheet's codes folded, the grid's key, dates written out, phone layouts for classes, games and past bookings; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`15e1c0f161911ddc7b8049ae493d30b5eb0cf3f5`, tree clean, source digest `70b3d34cbbf09c90b6efacf0a913eb5eccab1e9e65312e524168eb9c99c59e8f` (the same before
+and after the run). Started 07:53 UTC (15:53 Malaysian time) on 5 December, 5956 seconds; the disk was 66.3% used at the start. Report:
+`artifacts/verify/15e1c0f16191-1796457191018.json` (not committed). It verifies everything since `cbbf29a`: B106 to B110 (the promo code and pass
+folded behind one link, the availability grid's key drawn as cells, a facility's price kept whole, a date field's date written out beside it, a
+class card on a phone), the open games' share and join on one row on a phone, the account's past bookings stacked on a phone, and the wallet
+staying hidden on an answer without a balance (`tests/components/dates-and-cards.test.tsx`, `tests/components/customer-bits.test.tsx` and the
+tests named in [feature status](../product/feature-status.md)). An earlier run of `c824f34` failed one test on PGlite, the account page's wallet
+throwing on the test's empty answer when it loaded before the test ended; `15e1c0f` fixes the wallet. Its build: `mysenam-build.tar.gz`,
+21,766,436 bytes, SHA-256 `d686843ac2a66a731a500124825cc9fde555b4891f3cc7045a0a3fb248427bfe`, build digest
+`bd6cc2dab68b6cc79d77ea2bc6bb33370a6b45295cb27bbcd12b26e7041d30fc`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 202 of 202 passed |
+| Suite on PGlite | 8202 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8217 |
+| Suite on PostgreSQL 19 | 8218 passed, 0 failed, **0 skipped**, of 8218; the server committed 2984 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, confirmation emails to the outbox only |
+
 #### 4 December 2026, commit `cbbf29a` (UI/UX fixes across the customer and staff screens; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
