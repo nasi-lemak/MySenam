@@ -18,10 +18,11 @@ import { acceptInvitation, createInviteLink, createTeam, teamView } from "../src
 import { closeTeamLeague, createTeamLeague, enterTeam, generateFixtures } from "../src/lib/team-leagues";
 import { myMatches } from "../src/lib/my-matches";
 import { pastCompetitions } from "../src/lib/past-competitions";
+import { answer, challenge, confirm, createLadder, endSeason as endLadderSeason, join as joinLadder, leave, report } from "../src/lib/ladders";
 import * as route from "../src/app/api/my/competitions/route";
 
 /**
- * "Past competitions" (lib/past-competitions.ts): the tournaments, box-league seasons and team leagues an account played in,
+ * "Past competitions" (lib/past-competitions.ts): the tournaments, box-league and ladder seasons and team leagues an account played in,
  * or entered somebody it acts for in, once they are over, the latest first, each with where it finished as the event's own
  * page ranks it, the matches won and lost, and its results page; a child's under the child's name, to the guardian alone.
  */
@@ -206,6 +207,62 @@ describe("past competitions", () => {
       expect(mine).toMatchObject([{ event: "Liga Malam", forName: null, outcome: { kind: "place", of: 2 }, link: `/team-leagues/${tl.value.id}` }]);
     }
     expect(await pastCompetitions((await adult("Never On It")).id)).toEqual([]);
+  });
+
+  it("says how far each side of a group-and-knockout event went, and makes up no place its results page does not give", async () => {
+    const id = await tournament("Groups Cup", { format: "groups", groupSize: 3, advance: 2 } as Partial<TournamentInput>);
+    const people = [];
+    for (let i = 0; i < 6; i++) people.push(await adult(`Group Player ${i}`));
+    for (const p of people) expect(await enter(p, id)).toMatchObject({ ok: true });
+    expect(await makeDraw(id, () => 0.3)).toMatchObject({ ok: true });
+    const d = await playOut(id);
+    expect(d.status).toBe("finished");
+    expect(d.groups).toHaveLength(2);
+    // Its page lists no placings for this format (ADR 0032).
+    expect(d.placings).toBeNull();
+    const outcomes = await Promise.all(people.map(async (p) => (await pastCompetitions(p.id)).find((c) => c.link === `/tournaments/${id}`)!.outcome));
+    const kinds = outcomes.map((o) => (o.kind === "place" ? (o.group === undefined ? `place ${o.place} of ${o.of}` : `group ${o.place} of ${o.of}`) : o.kind === "knocked_out" ? `out in ${o.round} of ${o.rounds}` : o.kind));
+    // Four through to two semi-finals and a final: the winner, the runner-up, two out in the semi-finals, two out in the groups.
+    expect(kinds.sort()).toEqual(["group 3 of 3", "group 3 of 3", "out in 1 of 2", "out in 1 of 2", "place 1 of 6", "place 2 of 6"]);
+    const groupsOut = outcomes.filter((o) => o.kind === "place" && o.group !== undefined).map((o) => (o.kind === "place" ? o.group : 0));
+    expect(new Set(groupsOut)).toEqual(new Set(d.groups.map((g) => g.groupNo)));
+  });
+
+  it("lists each ended ladder season with the rank in its final order, the record, and who came off during it", async () => {
+    const l = await createLadder({ venueId, name: "Club Ladder", sport: "badminton", teamSize: 1, level: null }, ownerId);
+    if (!l.ok) throw new Error(l.error);
+    const [top, second, third, quitter] = [await adult("Ladder One"), await adult("Ladder Two"), await adult("Ladder Three"), await adult("Ladder Four")];
+    const place = new Map<number, number>();
+    for (const p of [top, second, third, quitter]) {
+      const j = await joinLadder(p, l.value.id, { adult: true });
+      if (!j.ok) throw new Error(j.error);
+      place.set(p.id, j.value.playerId);
+    }
+    // Ladder Two challenges Ladder One and wins: they swap.
+    const c = await challenge(second.id, l.value.id, place.get(second.id)!, place.get(top.id)!);
+    if (!c.ok) throw new Error(c.error);
+    expect(await answer(top.id, c.value.id, { accept: true })).toMatchObject({ ok: true });
+    const r = await report(second.id, c.value.id, { winner: place.get(second.id)!, score: "21-10, 21-12" });
+    if (!r.ok) throw new Error(r.error);
+    expect(await confirm(top.id, c.value.id, { version: r.value.version })).toMatchObject({ ok: true });
+    expect(await leave(place.get(quitter.id)!)).toMatchObject({ ok: true });
+    // Nothing is past while the season runs.
+    expect((await pastCompetitions(second.id)).filter((x) => x.kind === "ladder")).toEqual([]);
+    expect(await endLadderSeason(l.value.id)).toMatchObject({ ok: true });
+    expect(await endLadderSeason(l.value.id, { close: true })).toMatchObject({ ok: true });
+
+    const ladderLines = async (u: User) => (await pastCompetitions(u.id)).filter((x) => x.kind === "ladder");
+    const winner = await ladderLines(second);
+    expect(winner.map((x) => x.season).sort()).toEqual([1, 2]);
+    const first = winner.find((x) => x.season === 1)!;
+    expect(first).toMatchObject({ event: "Club Ladder", venueName: "Arena Lama", forName: null, asPartner: false, outcome: { kind: "place", place: 1, of: 3 }, record: { won: 1, drawn: 0, lost: 0 }, link: `/ladders/${l.value.id}?season=1` });
+    expect(winner.find((x) => x.season === 2)!.record).toEqual({ won: 0, drawn: 0, lost: 0 });
+    expect((await ladderLines(top)).find((x) => x.season === 1)).toMatchObject({ outcome: { kind: "place", place: 2, of: 3 }, record: { won: 0, drawn: 0, lost: 1 } });
+    expect((await ladderLines(third)).find((x) => x.season === 1)!.outcome).toEqual({ kind: "place", place: 3, of: 3 });
+    // The one who left: off the ladder in the season they left, and not in a season after.
+    const gone = await ladderLines(quitter);
+    expect(gone).toHaveLength(1);
+    expect(gone[0]).toMatchObject({ season: 1, outcome: { kind: "off_ladder" } });
   });
 
   it("is the latest to end first, and the route is for the signed-in account only", async () => {

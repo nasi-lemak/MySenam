@@ -11,30 +11,39 @@ import { ACTS_FOR } from "./participants";
  *   that never got in left out;
  * - a box league's finished seasons, each on its own, of its places, those it holds for people it acts for, and a pair's
  *   place it is the partner on (lib/place-partners.ts);
- * - a team league finished or closed, of a team the account was on (a member who has since left included) or put a child on.
+ * - a team league finished or closed, of a team the account was on (a member who has since left included) or put a child on;
+ * - a ladder's ended seasons, each on its own, of its places (a team's on a ladder of teams, as for a team league), those it
+ *   holds for people it acts for, and a pair's place it is the partner on: the rank in the season's archived final order, or
+ *   that the place came off the ladder during the season (its log says so).
  *
  * Read from each competition's own functions, as its pages read them, so a place here is the place on its page. Nobody else
  * is named: no opponent, and the person the account acts for to it alone (`forName`). Nothing here changes anything.
- * Ladders are not listed: a ladder is a standing order with no finish (known limitations).
  */
 
-export type PastKind = "tournament" | "league" | "team_league";
+export type PastKind = "tournament" | "league" | "ladder" | "team_league";
 
 /** How it ended for this side. */
 export type PastOutcome =
-  /** Where they finished, of how many; `box` for a box-league season (the place is in that box), and the move it earned. */
-  | { kind: "place"; place: number; of: number; box?: number; move?: "up" | "down" | "stay" | null }
-  /** Finished with no overall place (out in a group-and-knockout event before its final, or a performance with no result). */
+  /**
+   * Where they finished, of how many; `box` for a box-league season (the place is in that box), and the move it earned;
+   * `group` for an entry of a group-and-knockout event out in the groups (the place is in that group's table, none across groups).
+   */
+  | { kind: "place"; place: number; of: number; box?: number; move?: "up" | "down" | "stay" | null; group?: number }
+  /** Went out in a group-and-knockout event's knockout before its final: the round (of `rounds`, the last being the final). */
+  | { kind: "knocked_out"; round: number; rounds: number }
+  /** Finished with no place shown (a performance with no result, or an event whose results are under review). */
   | { kind: "played" }
   /** Withdrew, or was taken out by the organiser (`retired` or `disqualified`). */
   | { kind: "withdrew" }
   | { kind: "retired" }
   | { kind: "disqualified" }
+  /** Came off a ladder before its season ended (left it, or taken off by the venue). */
+  | { kind: "off_ladder" }
   /** The organiser called the whole event off. */
   | { kind: "called_off" };
 
 export interface PastCompetition {
-  /** Unique in the list: "tournament-12", "league-4-2" (league 4, season 2), "team_league-7". */
+  /** Unique in the list: "tournament-12-30" (tournament 12, entry 30), "league-4-2-9" (league 4, season 2, place 9), "ladder-3-1-5", "team_league-7-2". */
   key: string;
   kind: PastKind;
   event: string;
@@ -47,7 +56,7 @@ export interface PastCompetition {
   forName: string | null;
   /** On a pair's entry or place held by somebody else, as the partner who accepted. */
   asPartner: boolean;
-  /** A box-league season's number. */
+  /** A box-league or ladder season's number. */
   season: number | null;
   outcome: PastOutcome;
   /** Matches decided with this side in them; null where the event has no matches (a performance event). */
@@ -103,6 +112,8 @@ async function pastTournaments(userId: number): Promise<PastCompetition[]> {
     else if (entry.status === "withdrawn" || entry.out?.reason === "withdrawn") outcome = { kind: "withdrew" };
     else if (entry.out?.reason === "retired") outcome = { kind: "retired" };
     else if (entry.out?.reason === "disqualified") outcome = { kind: "disqualified" };
+    // While a correction's open issue is under review its page shows no places, so neither does this.
+    else if (d.issues.some((i) => i.status === "open")) outcome = { kind: "played" };
     else outcome = placeIn(d, entryId, field);
     out.push({
       key: `tournament-${d.id}-${entryId}`,
@@ -144,10 +155,20 @@ function placeIn(d: Detail, entryId: number, field: number): PastOutcome {
       return at(ranking.find((r) => r.entryId === entryId)?.rank, ranking.length);
     }
     default: {
-      // Groups, then a knockout: the final's winner first and its loser second; anybody else has no overall place.
-      const final = d.matches.find((m) => m.stage === "knockout" && m.bracket === "main" && m.next === null && m.placement === null && m.winner !== null);
+      // Groups, then a knockout. Its page gives no places (ADR 0032 places a knockout and a double elimination only), so none is
+      // made up here: the final's winner and its loser, then the knockout round anybody else went out in, or their place in their
+      // own group's table.
+      const main = d.matches.filter((m) => m.stage === "knockout" && m.bracket === "main" && m.placement === null);
+      const rounds = Math.max(0, ...main.map((m) => m.round));
+      const final = main.find((m) => m.round === rounds && m.winner !== null);
       if (final && final.winner === entryId) return { kind: "place", place: 1, of: field };
       if (final && (final.a === entryId || final.b === entryId)) return { kind: "place", place: 2, of: field };
+      const lost = main.find((m) => m.winner !== null && m.winner !== entryId && (m.a === entryId || m.b === entryId));
+      if (lost) return { kind: "knocked_out", round: lost.round, rounds };
+      for (const g of d.groups) {
+        const i = g.table.findIndex((s) => s.entryId === entryId);
+        if (i >= 0) return { kind: "place", place: i + 1, of: g.table.length, group: g.groupNo };
+      }
       return { kind: "played" };
     }
   }
@@ -254,8 +275,94 @@ async function pastTeamLeagues(userId: number): Promise<PastCompetition[]> {
   return out;
 }
 
+async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
+  const db = getDb();
+  const { ladderById } = await import("./ladders");
+  const { partneredPlaces } = await import("./place-partners");
+  // Its own places (left ones too: a season they finished stays theirs), those it holds for people it acts for, a team's it was
+  // on or put a child on (as for a team league), then a pair's place it is the partner on.
+  const held = (await db
+    .prepare(
+      `SELECT lp.id, lp.ladder_id, lp.participant_id, p.display_name FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id
+        WHERE lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})`
+    )
+    .all(userId, userId, userId)) as { id: number; ladder_id: number; participant_id: number | null; display_name: string | null }[];
+  const mine = new Map<number, { ladderId: number; forName: string | null; asPartner: boolean }>(
+    held.map((p) => [p.id, { ladderId: p.ladder_id, forName: p.participant_id !== null ? p.display_name : null, asPartner: false }])
+  );
+  const teamRows = (await db
+    .prepare(
+      `SELECT DISTINCT lp.id, lp.ladder_id, m.user_id, p.display_name FROM ladder_players lp
+         JOIN team_members m ON m.team_id = lp.team_id AND m.status IN ('member', 'left') LEFT JOIN participants p ON p.id = m.participant_id
+        WHERE lp.team_id IS NOT NULL AND (m.user_id = ? OR (m.acting_user_id = ? AND (m.participant_id IS NULL OR ${ACTS_FOR("p")})))`
+    )
+    .all(userId, userId, userId, userId)) as { id: number; ladder_id: number; user_id: number | null; display_name: string | null }[];
+  for (const r of teamRows) {
+    const before = mine.get(r.id);
+    const forName = r.user_id === userId || (before && before.forName === null) ? null : before ? `${before.forName}, ${r.display_name ?? ""}` : (r.display_name ?? null);
+    mine.set(r.id, { ladderId: r.ladder_id, forName, asPartner: false });
+  }
+  for (const p of await partneredPlaces(userId, "ladder")) if (!mine.has(p.playerId)) mine.set(p.playerId, { ladderId: p.eventId, forName: null, asPartner: true });
+  if (mine.size === 0) return [];
+
+  const ids = [...mine.keys()];
+  const marks = ids.map(() => "?").join(", ");
+  const seasons = (await db
+    .prepare(
+      `SELECT s.id, s.ladder_id, s.number, s.started_on, s.ended_on, s.final_ranks FROM ladder_seasons s
+        WHERE s.ended_on IS NOT NULL AND s.final_ranks IS NOT NULL AND s.ladder_id IN (SELECT ladder_id FROM ladder_players WHERE id IN (${marks}))`
+    )
+    .all(...ids)) as { id: number; ladder_id: number; number: number; started_on: string; ended_on: string; final_ranks: string }[];
+  if (seasons.length === 0) return [];
+  // Who came off the ladder in a season (left, or taken off by the venue): that season's own log says so.
+  const offIn = new Set(
+    ((await db
+      .prepare(`SELECT DISTINCT season_id, player_id FROM ladder_events WHERE kind IN ('leave', 'remove') AND season_id IN (${seasons.map(() => "?").join(", ")}) AND player_id IN (${marks})`)
+      .all(...seasons.map((s) => s.id), ...ids)) as { season_id: number; player_id: number }[]).map((r) => `${r.season_id}-${r.player_id}`)
+  );
+  const decided = (await db
+    .prepare(
+      `SELECT season_id, challenger, challenged, winner FROM ladder_challenges
+        WHERE status IN ('confirmed', 'walkover') AND winner IS NOT NULL AND season_id IN (${seasons.map(() => "?").join(", ")})`
+    )
+    .all(...seasons.map((s) => s.id))) as { season_id: number; challenger: number; challenged: number; winner: number }[];
+
+  const out: PastCompetition[] = [];
+  const ladders = new Map<number, Awaited<ReturnType<typeof ladderById>>>();
+  for (const s of seasons) {
+    if (!ladders.has(s.ladder_id)) ladders.set(s.ladder_id, await ladderById(s.ladder_id));
+    const ladder = ladders.get(s.ladder_id);
+    if (!ladder) continue;
+    const ranks = JSON.parse(s.final_ranks) as { rank: number; playerId: number }[];
+    for (const [playerId, p] of mine) {
+      if (p.ladderId !== s.ladder_id) continue;
+      const ranked = ranks.find((r) => r.playerId === playerId);
+      // On the final order, or came off during the season; a season before they joined or after they came off is not theirs.
+      const cameOff = !ranked && offIn.has(`${s.id}-${playerId}`);
+      if (!ranked && !cameOff) continue;
+      const sides: Side[] = decided.filter((c) => c.season_id === s.id).map((c) => ({ a: c.challenger, b: c.challenged, winner: c.winner, drawn: false }));
+      out.push({
+        key: `ladder-${s.ladder_id}-${s.number}-${playerId}`,
+        kind: "ladder",
+        event: ladder.name,
+        sport: ladder.sport,
+        venueName: ladder.venueName,
+        startsOn: s.started_on,
+        endsOn: s.ended_on,
+        forName: p.forName,
+        asPartner: p.asPartner,
+        season: s.number,
+        outcome: ranked ? { kind: "place", place: ranked.rank, of: ranks.length } : { kind: "off_ladder" },
+        record: recordOf(sides, playerId),
+        link: `/ladders/${s.ladder_id}?season=${s.number}`,
+      });
+    }
+  }
+  return out;
+}
+
 /** Every competition this account, or somebody it acts for, played in that is over: the latest to end first. */
 export async function pastCompetitions(userId: number): Promise<PastCompetition[]> {
-  const all = [...(await pastTournaments(userId)), ...(await pastLeagueSeasons(userId)), ...(await pastTeamLeagues(userId))];
+  const all = [...(await pastTournaments(userId)), ...(await pastLeagueSeasons(userId)), ...(await pastLadderSeasons(userId)), ...(await pastTeamLeagues(userId))];
   return all.sort((a, b) => b.endsOn.localeCompare(a.endsOn) || b.startsOn.localeCompare(a.startsOn) || a.key.localeCompare(b.key));
 }

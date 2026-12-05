@@ -38,7 +38,11 @@ const clock = (m: number | null) => (m === null ? "" : `${String(Math.floor(m / 
 export default function LadderPage() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
-  const [season, setSeason] = useState<number | null>(null);
+  // An earlier season to open on, as linked from *Past competitions* (`?season=2`).
+  const [season, setSeason] = useState<number | null>(() => {
+    const asked = typeof window === "undefined" ? null : Number(new URLSearchParams(window.location.search).get("season"));
+    return asked && Number.isInteger(asked) && asked > 0 ? asked : null;
+  });
   const [data, setData] = useState<{
     ladder: LadderDetail;
     mine: MyPlace[];

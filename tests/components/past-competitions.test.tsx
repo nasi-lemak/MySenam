@@ -53,13 +53,17 @@ describe("past competitions on the account page", () => {
         past({ key: "league-4-2-9", kind: "league", event: "Box Ladder", season: 2, outcome: { kind: "place", place: 1, of: 4, box: 3, move: "up" }, record: { won: 2, drawn: 1, lost: 0 }, link: "/leagues/4?season=2" }),
         past({ key: "tournament-2-5", event: "Junior Cup", forName: "Nur Iman", outcome: { kind: "withdrew" }, record: { won: 0, drawn: 0, lost: 0 }, link: "/tournaments/2" }),
         past({ key: "tournament-3-6", event: "Rained Off", outcome: { kind: "called_off" }, record: null, link: "/tournaments/3" }),
+        past({ key: "tournament-5-7", event: "Groups Cup", outcome: { kind: "knocked_out", round: 2, rounds: 3 }, link: "/tournaments/5" }),
+        past({ key: "tournament-5-8", event: "Groups Cup", outcome: { kind: "place", place: 1, of: 4, group: 2 }, link: "/tournaments/5" }),
+        past({ key: "ladder-6-3-1", kind: "ladder", event: "Club Ladder", season: 3, outcome: { kind: "off_ladder" }, record: { won: 1, drawn: 0, lost: 0 }, link: "/ladders/6?season=3" }),
       ],
     };
     render(<PastCompetitions />);
     expect(await screen.findByRole("heading", { name: "Past competitions" })).toBeTruthy();
     expect(asked).toEqual(["/api/my/competitions"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
     const rows = screen.getAllByTestId("past-competition");
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(7);
     const outcome = (i: number) => rows[i].querySelector('[data-testid="past-outcome"]')!;
     expect(outcome(0).textContent).toBe("Winner");
     expect(outcome(0).className).toContain("bg-accent");
@@ -73,7 +77,14 @@ describe("past competitions on the account page", () => {
     // No matches played: no record line.
     expect(rows[2].textContent).not.toContain("won");
     expect(outcome(3).textContent).toBe("Called off by the organiser");
-    expect(rows.map((r) => r.querySelector("a")!.getAttribute("href"))).toEqual(["/tournaments/1", "/leagues/4?season=2", "/tournaments/2", "/tournaments/3"]);
+    expect(outcome(4).textContent).toBe("Knocked out: Semi-finals");
+    // First in a group is not winning the event: no lime.
+    expect(outcome(5).textContent).toBe("Out in group 2: 1 of 4");
+    expect(outcome(5).className).not.toContain("bg-accent");
+    expect(outcome(6).textContent).toBe("Off the ladder before the season ended");
+    expect(rows[6].textContent).toContain("Ladder");
+    expect(rows[6].textContent).toContain("Season 3");
+    expect(rows.map((r) => r.querySelector("a")!.getAttribute("href"))).toEqual(["/tournaments/1", "/leagues/4?season=2", "/tournaments/2", "/tournaments/3", "/tournaments/5", "/tournaments/5", "/ladders/6?season=3"]);
   });
 
   it("shows the latest few, and the rest on asking", async () => {

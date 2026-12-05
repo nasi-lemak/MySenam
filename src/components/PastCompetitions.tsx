@@ -19,6 +19,7 @@ export function outcomeText(t: T, o: PastOutcome): string {
         const box = t("pc.box", { box: o.box, place: o.place, of: o.of });
         return o.move === "up" || o.move === "down" ? `${box} · ${t(`pc.move.${o.move}`)}` : box;
       }
+      if (o.group !== undefined) return t("pc.group", { group: o.group, place: o.place, of: o.of });
       return o.place === 1 ? t("pc.winner") : t("pc.place", { place: o.place, of: o.of });
     case "withdrew":
       return t("pc.withdrew");
@@ -28,6 +29,12 @@ export function outcomeText(t: T, o: PastOutcome): string {
       return t("pc.disqualified");
     case "called_off":
       return t("pc.calledOff");
+    case "knocked_out": {
+      const round = o.round === o.rounds - 1 ? t("tour.semis") : o.round === o.rounds - 2 ? t("tour.quarters") : t("tour.round", { n: o.round });
+      return t("pc.knockedOut", { round });
+    }
+    case "off_ladder":
+      return t("pc.offLadder");
     default:
       return t("pc.played");
   }
@@ -43,7 +50,7 @@ function daysText(t: T, from: string, to: string): string {
 }
 
 /**
- * "Past competitions" on the account page (lib/past-competitions.ts): every tournament, box-league season and team league
+ * "Past competitions" on the account page (lib/past-competitions.ts): every tournament, box-league or ladder season and team league
  * the account played in, or entered somebody it acts for in, that is over, the latest first, with how it ended, the matches
  * won and lost, and a link to its results. The latest few are shown, the rest on asking. Nothing shown when there is none.
  */
@@ -68,7 +75,7 @@ export function PastCompetitions() {
       <p className="mt-1 text-sm text-slate-600">{t("pc.intro")}</p>
       <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
         {shown.map((c) => {
-          const won = c.outcome.kind === "place" && c.outcome.place === 1 && c.outcome.box === undefined;
+          const won = c.outcome.kind === "place" && c.outcome.place === 1 && c.outcome.box === undefined && c.outcome.group === undefined;
           return (
             <li key={c.key} data-testid="past-competition" className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm">
               <div className="min-w-[12rem] flex-1 space-y-0.5">

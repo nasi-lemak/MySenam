@@ -1218,12 +1218,14 @@ a weekly or several-court booking carries the challenge on its first booking onl
 without the link is still attached by its code, and a booking the venue moves after it was attached shows its new time
 with nothing re-checked (as for a code). The emails go through the
 outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is machine-assisted; tested on PGlite, with no
-browser scenario. **Past competitions** lists tournaments, box-league seasons and team leagues, not ladders: a ladder is a
-standing order with no finish, so a player's place on one is on its page. A group-and-knockout event places only its
-final's two sides (the others *took part*: no place across groups is worked out). A pair's partner whose partnership has
-ended (ended by either side, or by a withdrawal before the draw) and a guardian who no longer acts for a child no longer
-see that entry, as they no longer see its matches. A tournament at a venue the account can no longer see is still listed,
-and its link answers as the page does. Tested on PGlite, with no browser scenario.
+browser scenario. **Past competitions** gives a group-and-knockout event no overall places, as its page gives none (ADR 0032): the
+final's two sides, the knockout round anybody else went out in, or a place in their own group. A ladder season is listed
+only once it has ended, from the final order archived then; a place that came off the ladder during a season is listed
+for that season without a rank. A pair's partner whose partnership has ended (ended by either side, or by a withdrawal
+before the draw) and a guardian who no longer acts for a child no longer see that entry, as they no longer see its
+matches: the partner rule is the partnership's own (it is how ending one works), and the guardian rule keeps a child's
+record from an account that no longer acts for them. A tournament
+at a venue the account can no longer see is still listed, and its link answers as the page does. Tested on PGlite, with no browser scenario.
 
 ### Archiving past claims
 
