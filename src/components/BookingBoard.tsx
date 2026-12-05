@@ -11,7 +11,9 @@ import { concessionWords } from "@/lib/concessions-shared";
 import { concessionOff, priceWithConcession, pricedByQuantity } from "@/lib/pricing";
 import { formatMinute, parseClock } from "@/lib/interval";
 import { LAUNCH_REASON_PHRASE } from "@/lib/launch-day";
-import { isPastSlot, todayISO } from "@/lib/time";
+import { addDays, isPastSlot, todayISO } from "@/lib/time";
+import { passToOffer, planPassSpends, planTotals } from "@/lib/pass-rules";
+import { phoneKey } from "@/lib/phone";
 import { CounterLookup, CounterPayButtons, counterNavigation, dayListUrl, fromDesk } from "@/components/CounterDesk";
 import { gameHold, gamesUpTo, lengthsUpTo, startLengths, startTakes } from "@/lib/booking-rules";
 import PassAllocation, { passCodesOf } from "@/components/PassAllocation";
@@ -52,7 +54,7 @@ import MembershipEligibility, { type MemberLine } from "@/components/MembershipE
 import { lengthLabel } from "@/lib/length-label";
 import { promoDiscount } from "@/lib/promo-math";
 import type { PromoKind } from "@/lib/types";
-import { money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
+import { longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
 import { DateStrip } from "@/components/DateStrip";
 import type { LinkChannel } from "@/lib/booking-source";
 
@@ -197,6 +199,11 @@ const SLOT_PICKED = "relative bg-accent font-semibold text-on-accent ring-2 ring
 const SLOT_TAKEN = "cursor-not-allowed bg-hatch text-slate-500";
 
 /** A key under the grid: a small cell like the grid's own (docs/features/booking.md#on-the-venue-page). */
+/** An amount of what a pass holds, in the reader's words: "3 entries", "1 h 30 min". */
+function passWords(t: T, pass: Pick<Pass, "kind">, units: number): string {
+  return pass.kind === "time" ? lengthLabel(t, units) : t.plural("form.passEntries", units);
+}
+
 function LegendCell({ className, children }: { className: string; children: ReactNode }) {
   return (
     <span aria-hidden="true" data-testid="legend-cell" className={`inline-flex h-5 w-8 shrink-0 items-center justify-center rounded-md text-[10px] leading-none ${className}`}>
@@ -1219,6 +1226,8 @@ function BookingForm({
   }, [codesAsked]);
   // Which pass pays for whom (components/PassAllocation.tsx): one for the whole booking, or each person's own for their place.
   const [passChoice, setPassChoice] = useState<string[]>([]);
+  // Whether the customer has chosen for themselves (a pass, another, or none): the form then stops choosing for them.
+  const [passTouched, setPassTouched] = useState(false);
   // The passes to pay with: those chosen from the account's, or a code typed by a guest.
   const passCodes = myPasses.length > 0 ? passCodesOf(passChoice) : passCode.trim() !== "" ? [passCode.trim()] : [];
   // Company or school accounts here this customer may charge to (lib/accounts.ts).
@@ -1241,6 +1250,44 @@ function BookingForm({
   const hasExtras = pickedList(picked).length > 0;
   const promoOffered = !concession || codeWithConcession;
   const passOffered = chargeTo === null && !hasExtras;
+  // The places a pass may pay for, as the plan reads them (lib/pass-rules.ts), and what the booking takes.
+  const passPlaces = whoCanHave.map((w) => ({ placeId: null, customer: w.id === null, participantId: w.id, name: w.id === null ? name || w.name : w.name }));
+  const passPlayers = counted ? players : 1;
+  // The pass the form chooses for the customer (ADR 0097): the one ending soonest that pays for the whole booking by itself,
+  // for every week of it, on this booking's own number. Not at the counter, not with another court, extras or an account.
+  const offer =
+    !atCounter && passOffered && moreChosen.length === 0
+      ? passToOffer(myPasses, {
+          venueId: court.venueId,
+          sport: court.sport,
+          lastDate: addDays(date, 7 * (Math.max(1, weeks) - 1)),
+          minutes: length,
+          weeks,
+          places: passPlaces,
+          players: passPlayers,
+          soldByPlace: pricedByQuantity(court),
+          bookerName: name,
+          phone,
+          samePhone: (a, b) => phoneKey(a) === phoneKey(b),
+        })
+      : null;
+  const offerCode = offer?.pass.code ?? "";
+  useEffect(() => {
+    if (passTouched || atCounter) return;
+    setPassChoice(offerCode ? [offerCode] : []);
+  }, [offerCode, passTouched, atCounter]);
+  // What the chosen pass (or each person's) spends, and whether that pays for the whole booking: then nothing is to pay.
+  const chosenPasses = passCodes.map((c) => myPasses.find((p) => p.code === c)).filter((p): p is Pass => !!p);
+  const chosenPlan =
+    passOffered && chosenPasses.length > 0 && chosenPasses.length === passCodes.length
+      ? planPassSpends({ passes: chosenPasses, places: passPlaces, players: passPlayers, minutes: length, soldByPlace: pricedByQuantity(court), bookerName: name })
+      : null;
+  const chosenTotals = chosenPlan?.ok ? planTotals(chosenPlan.spends.map((s) => ({ ...s, units: s.units * Math.max(1, weeks) }))) : [];
+  const lastDate = addDays(date, 7 * (Math.max(1, weeks) - 1));
+  const paidByPass =
+    moreChosen.length === 0 && chosenTotals.length > 0 && chosenTotals.every((x) => x.enough && x.pass.expiresOn >= lastDate) ? chosenTotals : null;
+  // What is left to pay once the pass pays: nothing; otherwise the total.
+  const payable = paidByPass ? 0 : withExtras;
 
   // Prefill contact details: from the account, or from this device's last booking.
   useEffect(() => {
@@ -1992,7 +2039,10 @@ function BookingForm({
             soldByPlace={pricedByQuantity(court)}
             bookerName={name}
             codes={passChoice}
-            onChange={setPassChoice}
+            onChange={(codes) => {
+              setPassTouched(true);
+              setPassChoice(codes);
+            }}
             words={{
               title: t("stk.pass.title"),
               whole: t("form.passLabel"),
@@ -2021,6 +2071,33 @@ function BookingForm({
           />
         )}
       </div>
+      )}
+      {/* The pass that pays, before anything is spent (ADR 0097): what it uses, what is left after, until when, and nothing to pay. */}
+      {paidByPass && chosenPasses.length === 1 && !atCounter && (
+        <div className="mt-2 rounded-lg border border-accent bg-accent-soft px-3 py-2 text-sm" data-testid="pass-use">
+          <div className="font-semibold text-slate-900">{t("form.passUse", { name: paidByPass[0].pass.name })}</div>
+          <div className="mt-0.5 text-xs text-slate-700">
+            {t("form.passUseDetail", {
+              uses: passWords(t, paidByPass[0].pass, paidByPass[0].units),
+              after: passWords(t, paidByPass[0].pass, paidByPass[0].pass.remaining - paidByPass[0].units),
+              date: longDate(paidByPass[0].pass.expiresOn, t.locale),
+            })}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-900">{t("form.passToPay", { amount: money(0) })}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setPassTouched(true);
+                setPassChoice([]);
+              }}
+              className="font-medium text-brand-700 underline"
+              data-testid="pass-pay-another-way"
+            >
+              {t("form.passOtherWay")}
+            </button>
+          </div>
+        </div>
       )}
       {/* Signed out: their credit and passes are on their account, a sign-in away, and back to this choice. */}
       {signedOut && !atCounter && (
@@ -2074,7 +2151,7 @@ function BookingForm({
         <div className="min-w-0 sm:hidden" data-testid="booking-footer-total">
           <div className="text-xs text-slate-500">{t("done.total")}</div>
           <div className="font-semibold text-slate-900">
-            {withExtras === null ? t("quote.loading") : withExtras === 0 ? t("price.free") : money(withExtras)}
+            {payable === null ? t("quote.loading") : paidByPass ? money(0) : payable === 0 ? t("price.free") : money(payable)}
           </div>
         </div>
         {/* At the counter: paid as it is booked, by the method pressed (never one assumed), or booked unpaid; checked in now, where asked. */}
@@ -2108,6 +2185,8 @@ function BookingForm({
             : withExtras === null
               ? // No price yet (it is being worked out): never "RM0".
                 t("search.book")
+              : paidByPass && !atCounter
+              ? t("form.bookWithPass")
               : weeks > 1
               ? t(atCounter ? "fd.form.bookWeeksUnpaid" : "form.bookWeeks", { weeks, amount: withExtras ?? 0 })
               : t(atCounter ? "fd.form.bookUnpaid" : "form.book", { amount: withExtras ?? 0 })}

@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./src/lib/security-headers";
+import { securityHeaders, STAFF_CAMERA_SOURCE, staffCameraHeaders } from "./src/lib/security-headers";
 import { DEFERRED_DICTIONARY, deferDictionaries } from "./src/lib/dictionary-split";
 
 const nextConfig: NextConfig = {
@@ -9,7 +9,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   // Content security policy, framing, HSTS and the rest (lib/security-headers.ts).
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders() }];
+    // The staff dashboard alone may use the camera, to scan a customer's QR code (the later entry wins for its header).
+    return [
+      { source: "/:path*", headers: securityHeaders() },
+      { source: STAFF_CAMERA_SOURCE, headers: staffCameraHeaders() },
+    ];
   },
   // The Chinese and Tamil dictionaries leave the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).
   webpack(config, { isServer, webpack }) {

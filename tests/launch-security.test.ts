@@ -13,7 +13,7 @@ import {
 import { hashPassword } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { crossSiteRefusal, type RequestFacts } from "../src/lib/same-origin";
-import { contentSecurityPolicy, newNonce, securityHeaders } from "../src/lib/security-headers";
+import { contentSecurityPolicy, newNonce, securityHeaders, STAFF_CAMERA_SOURCE, staffCameraHeaders } from "../src/lib/security-headers";
 
 /**
  * What the market research called trust blockers before any venue sees the
@@ -83,6 +83,15 @@ describe("security headers", () => {
     expect(h.get("X-Content-Type-Options")).toBe("nosniff");
     expect(h.get("Strict-Transport-Security")).toBe("max-age=31536000");
     expect(h.get("Permissions-Policy")).toContain("geolocation=(self)");
+    expect(h.get("Permissions-Policy")).toContain("camera=()");
+  });
+
+  it("let the staff dashboard alone use this site's camera, to scan a customer's QR code, after the headers every page gets", async () => {
+    const staff = new Map(staffCameraHeaders().map((x) => [x.key, x.value]));
+    expect(staff.get("Permissions-Policy")).toBe("camera=(self), microphone=(), geolocation=(self), payment=()");
+    expect(STAFF_CAMERA_SOURCE).toBe("/admin/:path*");
+    const rules = await (await import("../next.config")).default.headers!();
+    expect(rules.map((r) => r.source)).toEqual(["/:path*", "/admin/:path*"]);
   });
 
   it("makes a fresh, unguessable nonce for each response", () => {

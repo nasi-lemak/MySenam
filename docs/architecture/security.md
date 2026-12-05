@@ -11,7 +11,7 @@ Every response carries (`src/lib/security-headers.ts`; the policy from `src/midd
 | `Content-Security-Policy` | Scripts only those carrying this response's nonce, and what they load (`'strict-dynamic'`); styles and requests from this site only; images from here or any HTTPS address (photo buckets, OpenStreetMap tiles); no plugins; forms post only here; `frame-ancestors 'none'` so no other site can frame a booking or payment screen |
 | `X-Frame-Options` | `DENY`, for browsers that do not read `frame-ancestors` |
 | `Strict-Transport-Security` | A year, not preloaded, and not for sub-domains (a storefront may be a venue's own domain, whose other sites are not ours to bind); ignored over plain HTTP |
-| `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`; `strict-origin-when-cross-origin`; only geolocation, for *near me* |
+| `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`; `strict-origin-when-cross-origin`; only geolocation, for *near me*, and the camera on the staff dashboard (`/admin`) alone, for [scanning customers in](../features/venue-operations.md#scanning-a-customers-qr-code) |
 
 The middleware makes a fresh nonce for every request and names it in the
 policy, on the request (so Next.js puts it on its own scripts) and on the

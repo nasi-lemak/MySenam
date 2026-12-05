@@ -30,6 +30,7 @@
     "@electric-sql/pglite": "^0.5.10",
     "@photostructure/tz-lookup": "11.7.0",
     "better-sqlite3": "^11.10.0",
+    "jsqr": "1.4.0",
     "leaflet": "^1.9.4",
     "next": "^15.5.2",
     "nodemailer": "^10.1.2",

@@ -275,7 +275,14 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
           ))}
         </ul>
       )}
-      {resource.selfCheckIn && <p className="mt-3 text-xs text-slate-500">{t("nbk.desk.selfCode", { path: `/checkin/entry/${resource.courtId}` })}</p>}
+      {resource.selfCheckIn && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          <span>{t("nbk.desk.selfCode", { path: `/checkin/entry/${resource.courtId}` })}</span>
+          <a href={`/checkin/entry/${resource.courtId}/poster`} target="_blank" rel="noopener" className="font-semibold text-brand-700 underline" data-testid="entry-poster-link">
+            {t("nbk.desk.poster")}
+          </a>
+        </p>
+      )}
       <TravelVisits venueId={venueId} />
     </section>
   );

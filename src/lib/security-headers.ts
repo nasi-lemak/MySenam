@@ -45,14 +45,28 @@ export function securityHeaders(): { key: string; value: string }[] {
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    // Where it is near: the only device feature the site asks for.
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
+    // Where it is near: the only device feature the site asks for (and the camera, on the staff dashboard only: below).
+    { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
     // A year of HTTPS only. Browsers ignore it over plain HTTP, so a local
     // install is unaffected. Not for sub-domains: a storefront may be a
     // venue's own domain, whose other sites are not ours to bind. Not
     // preloaded: that is a choice for the owner.
     { key: "Strict-Transport-Security", value: "max-age=31536000" },
   ];
+}
+
+/** Device features: where it is near (geolocation, for *near me*), and nothing else. */
+const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(self), payment=()";
+
+/** The staff dashboard's pages, where the desk scans a customer's QR code with the device's camera (ADR 0097). */
+export const STAFF_CAMERA_SOURCE = "/admin/:path*";
+
+/**
+ * The same device features on the staff dashboard, with this site's own use of the camera added for *Scan to check in*;
+ * every other page keeps the camera off. Sent after `securityHeaders`, so it replaces that one header there.
+ */
+export function staffCameraHeaders(): { key: string; value: string }[] {
+  return [{ key: "Permissions-Policy", value: PERMISSIONS_POLICY.replace("camera=()", "camera=(self)") }];
 }
 
 /**

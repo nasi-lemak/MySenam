@@ -635,6 +635,50 @@ only shown on their phone is not a reason to refuse or to take a refund. Staff
 cancel from the counter, on the record, whatever was given
 ([cancelling after the customer has arrived](booking.md#cancelling-after-the-customer-has-arrived)).
 
+### Scanning a customer's QR code
+
+*Scan to check in*, beside the search on the Bookings tab, opens the
+phone's or tablet's camera on the desk's own check-in
+([ADR 0097](../architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md);
+`src/components/admin/QrCheckIn.tsx`). Staff point it at the QR code on a
+customer's booking (the same code the customer could scan themselves,
+[above](#self-service-check-in)); the booking is checked in as soon as it is
+read, and the camera stays on for the next customer. Where the browser has no
+camera, or it is not allowed, the booking code is typed instead; that is the
+same check-in. The camera works on a secure page only (HTTPS) and is allowed
+on the staff dashboard alone ([security](../architecture/security.md#response-headers)).
+The code is read by the browser's own detector where it has one, else by
+jsQR, loaded only once the camera starts.
+
+It is one request, `POST /api/admin/check-in` with the code's `token` (or a
+typed `code`) and `via` (`scan` or `code`), and the same rules as *check in*
+on a booking's row: this member of staff's venue only, the
+[window](#self-service-check-in), a cancelled booking or a refused number
+refused with the reason, a membership that no longer covers the session to
+decide on (*Admit and check in*, with the reason kept), and a customer's own
+check-in confirmed. Nothing has to be paid to check in, as at the desk: what
+is still to pay is shown, and taken there by the method staff press (as
+*unpaid → method*). What staff see after each customer:
+
+- **Checked in**, in the lime accent, with whose booking, where and when;
+- **Already checked in**, in blue, with when, how and by whom; nothing
+  changes, however many times it is scanned;
+- **Not checked in**, in red, with why (too early, cancelled, another
+  venue's booking, a code that is not a booking's, the venue's
+  [poster](#the-self-check-in-poster) in place of the customer's code).
+
+The same code is read again only once it has been out of view for four
+seconds (until then it is the same customer still holding up their phone),
+and nothing is read while one is being checked, so the next customer can step up at once. Two scans at once check in
+once (the second is *Already checked in*). Every desk check-in keeps who made
+it (`check_ins.checked_in_by_admin_id`, `checked_in_by_name`, migration 0388);
+the scanner also keeps how (`verified_via`) and logs `checkin.verified`.
+Tested: `tests/qr-check-in.test.ts` (the route: token and typed code, another
+venue's staff and nobody signed in refused, the window, a cancelled booking,
+two scans at once, a self check-in confirmed, the record and the log) and
+`tests/components/qr-check-in.test.tsx` (no camera, a typed code, payment,
+in already, refusals, the membership warning, every staff language).
+
 ## Entry with no set time
 
 A climbing wall, a bouldering room or a gym floor can let people in as they
@@ -715,8 +759,8 @@ their own), *Admit*, and everybody in now with *Check out*. Admitting and
 checking out are logged (`entry.admitted`, `entry.checked_out`).
 
 **Letting yourself in.** Where the resource allows it, its page
-`/checkin/entry/<court>` (linked from the venue's page; staff can print it as
-a QR code like any link) lets a signed-in customer check themself in on their
+`/checkin/entry/<court>` (linked from the venue's page; staff print it as a
+[poster](#the-self-check-in-poster)) lets a signed-in customer check themself in on their
 own membership (on their proved number), pass or day pass. Nothing is paid
 there, and only the account holder is let in that way: a child is let in at
 the desk. Where the resource does not allow it, the page says to go to the
@@ -785,6 +829,29 @@ the desk unchanged; a day pass bought online and then used; the venue page's
 level without names; live occupancy and the grid; the activity log; the
 venue API; the guide) and `tests/entry-devices.test.ts` (the induction when
 nobody is on the counter, asked by the page and a door alike, not by the desk).
+
+### The self check-in poster
+
+A resource that lets customers check themselves in has a poster to print and
+put up beside it (`/checkin/entry/<court>/poster`, linked as *Print the self
+check-in poster* under *Entry without booking*;
+[ADR 0097](../architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md)).
+It carries the QR code of the resource's check-in page on the venue's
+storefront domain, the address to type where a camera will not read it, the
+three steps (scan, sign in, choose a membership or pass), *No booking needed*,
+and that checking in there records the customer's own arrival. It is in
+English with one more of the site's languages under it (Malay unless another
+is chosen, or English alone), on A4 or A5, in the storefront's blue with the
+lime accent.
+
+It carries nothing of anybody's: no customer, booking, token or staff
+credential, the same code for everybody. So it proves nobody was there: a
+check-in made from it is the customer's own (`entries.channel` `self`), shown
+to the desk as *self*, and never taken for one the desk saw, as with any
+[self check-in](#self-check-in-is-not-verified-attendance). Where the booking
+rules do not let customers check themselves in on the resource, the poster
+has no code and says to check in at the desk (`NBK_SELF_OFF`); a resource
+that takes no entries has no poster. Tested: `tests/checkin-poster.test.tsx`.
 
 ### Travel visits
 

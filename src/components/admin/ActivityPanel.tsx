@@ -107,6 +107,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "checkin.membership_admitted": "mb6.act.memberAdmitted",
   "membership.flag_resolved": "mb6.act.flagResolved",
   "checkin.confirmed": "fx9.act.checkinConfirmed",
+  "checkin.verified": "qr.act.verified",
   "safety.flag_resolved": "fx9.act.flagResolved",
   "signoff.bookings_flagged": "fx9.act.signoffFlagged",
   "lesson.coach_changed": "mb6.act.coachChanged",

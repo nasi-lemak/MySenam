@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
-import { checkIn, checkInOnLane, checkOut, getCourt, getVenueIdForBookingCode, markPlace } from "@/lib/store";
+import { arrivalRecord, checkIn, checkInOnLane, checkOut, getCourt, getVenueIdForBookingCode, markPlace, type StaffVerification } from "@/lib/store";
 import { logAction } from "@/lib/activity";
 import { getDb } from "@/lib/db";
 import { participationLapses, type MemberCover } from "@/lib/entitlements";
@@ -25,6 +25,13 @@ export const dynamic = "force-dynamic";
  * way, as `POST /api/admin/payments` marks it (lib/counter-pay.ts), in the
  * same request. Refused, nothing is paid; checked in but the payment refused,
  * the answer carries the booking and `paymentError`, and it stays unpaid.
+ *
+ * *Scan to check in* (ADR 0097) is this same check-in: `{ token }` in place of
+ * `code` is what the customer's QR code carries (`/checkin/<token>`), found
+ * here and checked by the same rules, and `via` (`scan` or `code`) says how
+ * staff verified it, kept on the check-in with who did it and logged
+ * (`checkin.verified`). A booking in already is `CHECKIN_ALREADY` (409) with
+ * its `arrival` (when, how, by whom), so a second scan changes nothing.
  */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -36,7 +43,17 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { code, out, placeId, mark, admit, note, laneId, paidVia } = (body ?? {}) as Record<string, unknown>;
+  const { code: given, token, out, placeId, mark, admit, note, laneId, paidVia, via } = (body ?? {}) as Record<string, unknown>;
+  if (via !== undefined && via !== null && ((via !== "scan" && via !== "code") || out === true || placeId !== undefined || (laneId !== undefined && laneId !== null)))
+    return NextResponse.json({ error: "via must be scan or code, with a check-in." }, { status: 400 });
+  // The customer's QR code carries the booking's check-in token, not its code: the same booking, found by it.
+  let code = given;
+  if ((code === undefined || code === null) && typeof token === "string") {
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(token.trim())) return NextResponse.json({ error: "Booking not found.", code: "BOOKING_NOT_FOUND" }, { status: 404 });
+    const found = (await getDb().prepare("SELECT code FROM bookings WHERE check_in_token = ?").get(token.trim())) as { code: string } | undefined;
+    if (!found) return NextResponse.json({ error: "Booking not found.", code: "BOOKING_NOT_FOUND" }, { status: 404 });
+    code = found.code;
+  }
   if (typeof code !== "string" || code.trim() === "")
     return NextResponse.json({ error: "code is required." }, { status: 400 });
   if (paidVia !== undefined && paidVia !== null && (!COUNTER_METHODS.includes(paidVia as CounterMethod) || out === true || placeId !== undefined))
@@ -90,9 +107,28 @@ export async function POST(req: NextRequest) {
   const onLane = out !== true && Number.isInteger(laneId) ? await checkInOnLane(code, laneId as number, admitting) : null;
   // Somebody the customer checked in themselves (QR code or door code), unconfirmed: the desk's check-in is the confirmation (ADR 0058).
   const unconfirmed = out !== true && onLane === null && (await selfCheckInWaiting(code));
-  const result = onLane ?? (out === true ? await checkOut(code) : await checkIn(code, { ...admitting, by: { adminId: admin.id, name: admin.name } }));
-  if (!result.ok) return warned(result);
+  const verified = via === "scan" || via === "code" ? (via as StaffVerification) : undefined;
+  const result =
+    onLane ?? (out === true ? await checkOut(code) : await checkIn(code, { ...admitting, by: { adminId: admin.id, name: admin.name }, ...(verified ? { via: verified } : {}) }));
+  if (!result.ok) {
+    // In already: what the scanner shows instead of an error, and nothing changed.
+    if (result.code === "CHECKIN_ALREADY") {
+      const bookingId = await bookingIdOf(code);
+      return NextResponse.json(
+        { error: result.error, code: result.code, ...(bookingId !== null ? { arrival: await arrivalRecord(bookingId), booking: await scannedBooking(code) } : {}) },
+        { status: 409 }
+      );
+    }
+    return warned(result);
+  }
   if (unconfirmed) await logAction(admin, { venueId, action: "checkin.confirmed", bookingCode: result.booking.code, detail: "Staff confirmed a self check-in as attendance" });
+  if (verified)
+    await logAction(admin, {
+      venueId,
+      action: "checkin.verified",
+      bookingCode: result.booking.code,
+      detail: verified === "scan" ? "Scanned the customer's QR code" : "Typed the booking code into the scanner",
+    });
   // Given another lane on arrival: on the record as a move.
   if (onLane?.ok && onLane.moved)
     await logAction(admin, { venueId, action: "booking.moved", bookingCode: result.booking.code, detail: `${onLane.moved.from.name} to ${onLane.moved.to.name}, given on arrival` });
@@ -105,7 +141,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ booking: result.booking, paymentError: { error: taken.error, ...(taken.code ? { code: taken.code } : {}), ...(taken.vars ? { vars: taken.vars } : {}) } });
     return NextResponse.json({ booking: taken.booking });
   }
+  if (verified) return NextResponse.json({ booking: result.booking, scanned: await scannedBooking(code), arrival: await arrivalRecord(result.booking.id) });
   return NextResponse.json({ booking: result.booking });
+}
+
+async function bookingIdOf(code: string): Promise<number | null> {
+  const row = (await getDb().prepare("SELECT id FROM bookings WHERE UPPER(code) = UPPER(?)").get(code.trim())) as { id: number } | undefined;
+  return row?.id ?? null;
+}
+
+/** What the scanner shows of a booking: whose, where, when, and what is still to pay. */
+async function scannedBooking(code: string): Promise<{ code: string; name: string; courtName: string; date: string; startMin: number; endMin: number; totalPrice: number; paymentStatus: string; players: number | null } | null> {
+  const row = (await getDb()
+    .prepare(
+      "SELECT b.code, b.name, c.name AS court_name, b.date, b.start_min, b.end_min, b.total_price, b.payment_status, b.players FROM bookings b JOIN courts c ON c.id = b.court_id WHERE UPPER(b.code) = UPPER(?)"
+    )
+    .get(code.trim())) as
+    | { code: string; name: string; court_name: string; date: string; start_min: number; end_min: number; total_price: number; payment_status: string; players: number | null }
+    | undefined;
+  if (!row) return null;
+  return { code: row.code, name: row.name, courtName: row.court_name, date: row.date, startMin: Number(row.start_min), endMin: Number(row.end_min), totalPrice: Number(row.total_price), paymentStatus: row.payment_status, players: row.players };
 }
 
 /** Did the customer check this booking in themselves, with staff yet to confirm it? */

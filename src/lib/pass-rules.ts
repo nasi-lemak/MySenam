@@ -134,3 +134,63 @@ export function planTotals<P extends PlanPass>(spends: PlannedSpend<P>[]): { pas
   for (const s of spends) out.set(s.pass.id, { pass: s.pass, units: (out.get(s.pass.id)?.units ?? 0) + s.units });
   return [...out.values()].map((t) => ({ ...t, enough: t.pass.remaining >= t.units }));
 }
+
+/** What a pass needs for the booking form to choose it by itself (`passToOffer`). */
+export type OfferablePass = PlanPass &
+  Pick<Pass, "venueId" | "sport" | "expiresOn" | "holderPhone"> &
+  Partial<Pick<Pass, "coachId" | "dayPass" | "unusableReason">>;
+
+/**
+ * The one pass the booking form chooses for the customer before they book (the owner's decision of 5 December 2026,
+ * ADR 0097): of the account's own passes, the one that ends soonest (`comparePassesForUse`; one with no end date last)
+ * among those that pay for the whole booking by themselves — this venue, this activity, not a lesson pack or a day pass,
+ * good on the booking's last date, the booking's own phone number, and enough left for every week of it by the plan the
+ * server pays by (`planPassSpends`). Never two passes together: a booking that only several passes could cover gets
+ * none chosen. The customer may choose another or none; the server decides again when it spends (lib/store.ts
+ * `payBookingWithPasses`, under the booking's lock). Browser-safe; `samePhone` compares numbers the way the server does.
+ */
+export function passToOffer<P extends OfferablePass>(
+  passes: P[],
+  booking: {
+    venueId: number;
+    sport: string;
+    /** The booking's last date: its own, or the last week's of a weekly booking. */
+    lastDate: string;
+    minutes: number;
+    weeks: number;
+    places: PlanPlace[];
+    players: number;
+    soldByPlace: boolean;
+    bookerName: string;
+    phone: string;
+    samePhone: (a: string, b: string) => boolean;
+  }
+): { pass: P; units: number; left: number } | null {
+  const fits = passes
+    .filter(
+      (p) =>
+        !p.unusableReason &&
+        !p.dayPass &&
+        !p.coachId &&
+        p.venueId === booking.venueId &&
+        (p.sport === null || p.sport === booking.sport) &&
+        (p.expiresOn ?? "9999-12-31") >= booking.lastDate &&
+        booking.phone.trim() !== "" &&
+        !!p.holderPhone && booking.samePhone(p.holderPhone, booking.phone)
+    )
+    .sort(comparePassesForUse);
+  for (const pass of fits) {
+    const plan = planPassSpends({
+      passes: [pass],
+      places: booking.places,
+      players: booking.players,
+      minutes: booking.minutes,
+      soldByPlace: booking.soldByPlace,
+      bookerName: booking.bookerName,
+    });
+    if (!plan.ok) continue;
+    const units = plan.spends.reduce((n, s) => n + s.units, 0) * Math.max(1, booking.weeks);
+    if (units > 0 && pass.remaining >= units) return { pass, units, left: pass.remaining - units };
+  }
+  return null;
+}

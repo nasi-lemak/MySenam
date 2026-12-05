@@ -37,6 +37,7 @@ import { HistoricalRefunds } from "./HistoricalRefunds";
 import { SeriesMovePanel } from "./SeriesMovePanel";
 import { SeriesEndingPanel } from "./SeriesEndingPanel";
 import { EntryDesk } from "./EntryDesk";
+import { memberWarningLines, QrCheckIn } from "./QrCheckIn";
 import { RegisterButton } from "./AttendancePanels";
 import { SessionMessageButton } from "./SessionMessages";
 import { StatusPill } from "@/components/StatusPill";
@@ -151,6 +152,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   const [date, setDate] = useAddressed("date", todayLocal, isDay);
   // A customer at the desk asking about a booking: by code, number, email or name.
   const [query, setQuery] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [hits, setHits] = useState<BookingHit[] | null>(null);
   // The booking a search led to, or that a schedule cell or the counter form came back to (`&found=` in the
   // address, as the day is): picked out in the day's list, and scrolled to once it is there.
@@ -866,16 +868,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
    * check-in). Null: not that warning.
    */
   function admissionLines(data: { code?: string; warnings?: { name: string; date: string; lapse?: { kind: string; until?: string } }[] }): string[] | null {
-    if (data.code !== "MV6_DESK_WARNING" || !Array.isArray(data.warnings)) return null;
-    return data.warnings.map((w) =>
-      w.lapse?.kind === "ended"
-        ? t("mv6.bk.warnEnded", { name: w.name, until: w.lapse.until ?? "", date: w.date })
-        : w.lapse?.kind === "cancelled"
-          ? t("mv6.bk.warnCancelled", { name: w.name })
-          : w.lapse?.kind === "suspended"
-            ? t("ms7.bk.warnSuspended", { name: w.name, date: w.date })
-            : t("mv6.bk.warnNone", { name: w.name, date: w.date })
-    );
+    return memberWarningLines(t, data);
   }
 
   /** Checked in (or out); with `paidVia`, *In & paid*: checked in and marked paid that way in the same request. */
@@ -1178,7 +1171,20 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         <button type="submit" className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
           {t("bk.findButton")}
         </button>
+        <button
+          type="button"
+          onClick={() => setScanning(true)}
+          title={t("qr.openTitle")}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent shadow-sm hover:bg-accent-hover"
+          data-testid="qr-open"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" />
+          </svg>
+          {t("qr.open")}
+        </button>
       </form>
+      {scanning && <QrCheckIn onClose={() => setScanning(false)} onCheckedIn={load} />}
       {hits && (
         <div className="rounded-lg border border-slate-200 bg-white text-sm shadow-sm">
           {hits.length === 0 ? (

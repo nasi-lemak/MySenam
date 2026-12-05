@@ -596,6 +596,13 @@ What the counter's one-screen tools ([check in & paid](../features/venue-operati
 [the day list](../features/venue-operations.md#the-day-list),
 [more time on a booking](../features/venue-operations.md#more-time-on-a-booking)) do not do:
 
+- **Scanning customers in** ([the scanner](../features/venue-operations.md#scanning-a-customers-qr-code)),
+  as accepted on 5 December 2026: the camera needs a secure page (HTTPS) and
+  the browser's permission, else the booking code is typed; it checks in
+  single bookings (a weekly booking's `SR-` code is not one: scan or type
+  that week's own code), not people on an entry with no set time; it takes
+  no payment by itself. Reading a code from a camera has been tested with a
+  fake camera only, not yet on a real iPhone or Android phone at a desk.
 - **A part-paid or account booking is not extended** (a workflow not
   finished): *Extend* works on a booking nothing is paid towards yet and, at
   the desk, on one paid in full (the difference taken on a receipt of its
@@ -676,10 +683,13 @@ What the [activity catalogue](../features/activities.md) does not yet do:
   minutes to 0
   ([booking](../features/booking.md#by-the-game-and-a-lane-given-on-arrival)).
 - **Entry with no set time** (accepted restrictions): self check-in admits
-  only the account holder (children at the desk); its page carries no
+  only the account holder (children at the desk); its page and its printed
+  [poster](../features/venue-operations.md#the-self-check-in-poster) carry no
   secret, so a signed-in customer could check in from elsewhere on their own
-  membership or pass; the desk finds people by phone number, not a scanned
-  code; a booking made for now is not refused for people already in on
+  membership or pass (recorded as their own check-in, never as seen by
+  staff); the entry desk finds people by phone number, not a scanned code
+  (the [scanner](../features/venue-operations.md#scanning-a-customers-qr-code)
+  checks in bookings only); a booking made for now is not refused for people already in on
   entry, so the floor can briefly pass its places; the occupancy grid counts
   entries as people and the report's utilisation leaves them out; a plan's
   single activity is set through the route, not the screen; the self

@@ -5850,10 +5850,39 @@ export async function ownArrivalRefusal(booking: Booking): Promise<Refusal | nul
  * staff are warned (`MV6_DESK_WARNING`, with who and why) and decide; with
  * `admit` the decision is kept and they are checked in.
  */
-export async function checkIn(code: string, opts: { admit?: MembershipAdmit; by?: { adminId: number | null; name: string } } = {}): Promise<DeskCheckInResult> {
+export async function checkIn(
+  code: string,
+  opts: { admit?: MembershipAdmit; by?: { adminId: number | null; name: string }; via?: StaffVerification } = {}
+): Promise<DeskCheckInResult> {
   const booking = await bookingByCode(code);
   if (!booking) return refuse("BOOKING_NOT_FOUND");
-  return await checkInBooking(booking, { desk: true, ...(opts.admit ? { admit: opts.admit } : {}), ...(opts.by ? { by: opts.by } : {}) });
+  return await checkInBooking(booking, { desk: true, ...(opts.admit ? { admit: opts.admit } : {}), ...(opts.by ? { by: opts.by } : {}), ...(opts.via ? { via: opts.via } : {}) });
+}
+
+/**
+ * How staff verified an arrival from *Scan to check in* (ADR 0097): the customer's QR code scanned (`scan`) or the booking
+ * code typed (`code`). Kept on the check-in (`check_ins.verified_via`); the desk's other buttons leave it empty.
+ */
+export type StaffVerification = "scan" | "code";
+
+/** A booking's arrival as recorded: when, how (`desk`, or the customer's own `self`, `door`, `device`), by whom, and whether staff confirmed it. */
+export interface ArrivalRecord {
+  at: string;
+  source: string;
+  byName: string | null;
+  via: StaffVerification | null;
+  confirmedAt: string | null;
+  confirmedByName: string | null;
+}
+
+export async function arrivalRecord(bookingId: number): Promise<ArrivalRecord | null> {
+  const row = (await getDb()
+    .prepare("SELECT checked_in_at, source, checked_in_by_name, verified_via, confirmed_at, confirmed_by_name FROM check_ins WHERE booking_id = ?")
+    .get(bookingId)) as
+    | { checked_in_at: string; source: string; checked_in_by_name: string | null; verified_via: StaffVerification | null; confirmed_at: string | null; confirmed_by_name: string | null }
+    | undefined;
+  if (!row) return null;
+  return { at: row.checked_in_at, source: row.source, byName: row.checked_in_by_name, via: row.verified_via, confirmedAt: row.confirmed_at, confirmedByName: row.confirmed_by_name };
 }
 
 /**
@@ -5906,25 +5935,30 @@ export async function accessGivenTo(bookingId: number): Promise<AccessGiven> {
 }
 
 /** Staff confirm a customer's own check-in as attendance: on the record, and a no-show the desk had marked is cleared with it. */
-async function confirmSelfCheckIn(booking: Booking, by: { adminId: number | null; name: string }): Promise<boolean> {
+async function confirmSelfCheckIn(booking: Booking, by: { adminId: number | null; name: string }, via?: StaffVerification): Promise<boolean> {
   const db = getDb();
   const done = await db
-    .prepare("UPDATE check_ins SET confirmed_at = datetime('now'), confirmed_by_admin_id = ?, confirmed_by_name = ? WHERE booking_id = ? AND source <> 'desk' AND confirmed_at IS NULL")
-    .run(by.adminId, by.name, booking.id);
+    .prepare(
+      "UPDATE check_ins SET confirmed_at = datetime('now'), confirmed_by_admin_id = ?, confirmed_by_name = ?, verified_via = ? WHERE booking_id = ? AND source <> 'desk' AND confirmed_at IS NULL"
+    )
+    .run(by.adminId, by.name, via ?? null, booking.id);
   if (done.changes === 0) return false;
   if (booking.noShow) await db.prepare("UPDATE bookings SET no_show = 0 WHERE id = ?").run(booking.id);
   return true;
 }
 
-async function checkInBooking(booking: Booking, how: { desk: boolean; admit?: MembershipAdmit; by?: { adminId: number | null; name: string } }): Promise<DeskCheckInResult> {
+async function checkInBooking(
+  booking: Booking,
+  how: { desk: boolean; admit?: MembershipAdmit; by?: { adminId: number | null; name: string }; via?: StaffVerification }
+): Promise<DeskCheckInResult> {
   if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");
   // A number the venue refuses is admitted by nobody (ADR 0058, ADR 0064): not the QR code, and not the desk either.
   if (await numberRefusedAt(booking.courtId, booking.phone)) return how.desk ? (await deskBlockedRefusal(booking))! : refuse("FX9_DOOR_BLOCKED");
   if (booking.checkedInAt) {
     // The desk meeting somebody who checked themselves in is the confirmation: the one tap on Arrived.
-    if (how.desk && (await confirmSelfCheckIn(booking, how.by ?? { adminId: null, name: "Front desk" })))
+    if (how.desk && (await confirmSelfCheckIn(booking, how.by ?? { adminId: null, name: "Front desk" }, how.via)))
       return { ok: true, booking: (await bookingByCode(booking.code))! };
-    return { ok: false, error: "Already checked in." };
+    return refuse("CHECKIN_ALREADY");
   }
   // The customer's own: the window, and (revalidated before taking part, the owner's decision of 27 October 2026) a
   // membership cancelled, voided or ended for this date since it was booked. Nobody admits them unattended.
@@ -5938,17 +5972,28 @@ async function checkInBooking(booking: Booking, how: { desk: boolean; admit?: Me
   if (lapses.length > 0 && !how.admit) return { ok: false, error: deskWarning(lapses), code: "MV6_DESK_WARNING", warnings: lapses };
 
   const db = getDb();
-  const cancelledMeanwhile = await db.transaction(async () => {
-    // Asked again in this transaction (ADR 0069, DEC-45): a customer cancelling at the same moment either sees this arrival (and
-    // goes to staff, `customerCancel`) or this sees the cancellation, never neither.
-    const live = (await db.prepare("SELECT status FROM bookings WHERE id = ?").get(booking.id)) as { status: string } | undefined;
-    if (!live || live.status === "cancelled") return true;
-    await db.prepare("INSERT INTO check_ins (booking_id, source) VALUES (?, ?)").run(booking.id, how.desk ? "desk" : "self");
-    // Staff seeing somebody arrive contradicts a no-show, so clear any stale flag; a customer's own tap does not (ADR 0058).
-    if (how.desk && booking.noShow) await db.prepare("UPDATE bookings SET no_show = 0 WHERE id = ?").run(booking.id);
-    if (lapses.length > 0 && how.admit) await recordAdmission(booking.id, lapses, how.admit);
-    return false;
-  })();
+  let cancelledMeanwhile: boolean;
+  try {
+    cancelledMeanwhile = await db.transaction(async () => {
+      // Asked again in this transaction (ADR 0069, DEC-45): a customer cancelling at the same moment either sees this arrival (and
+      // goes to staff, `customerCancel`) or this sees the cancellation, never neither.
+      const live = (await db.prepare("SELECT status FROM bookings WHERE id = ?").get(booking.id)) as { status: string } | undefined;
+      if (!live || live.status === "cancelled") return true;
+      // Who at the desk, and how they verified it (ADR 0097); the customer's own arrival names nobody.
+      await db
+        .prepare("INSERT INTO check_ins (booking_id, source, checked_in_by_admin_id, checked_in_by_name, verified_via) VALUES (?, ?, ?, ?, ?)")
+        .run(booking.id, how.desk ? "desk" : "self", how.desk ? (how.by?.adminId ?? null) : null, how.desk ? (how.by?.name ?? null) : null, how.desk ? (how.via ?? null) : null);
+      // Staff seeing somebody arrive contradicts a no-show, so clear any stale flag; a customer's own tap does not (ADR 0058).
+      if (how.desk && booking.noShow) await db.prepare("UPDATE bookings SET no_show = 0 WHERE id = ?").run(booking.id);
+      if (lapses.length > 0 && how.admit) await recordAdmission(booking.id, lapses, how.admit);
+      return false;
+    })();
+  } catch (err) {
+    // Two scans (or a scan and a tap) at the same moment: the booking's one check-in row is the first's, and the second is
+    // told it is in already, as if it had come a moment later.
+    if (isUniqueViolation(err, "check_ins")) return refuse("CHECKIN_ALREADY");
+    throw err;
+  }
   if (cancelledMeanwhile) return refuse("BOOKING_WAS_CANCELLED");
   return { ok: true, booking: (await bookingByCode(booking.code))! };
 }

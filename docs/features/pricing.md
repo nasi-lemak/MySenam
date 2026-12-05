@@ -1423,12 +1423,47 @@ the screen that the server does not decide again.
 **Which pass comes first** is one rule on every path where the order decides the
 default (`comparePassesForUse`, `PASS_USE_ORDER_SQL`: the booking form's list
 and the counter's *Passes…*, and the entry desk): the pass that ends **soonest**
-first, so it is spent before it lapses, then the **older** (the lower id). A
-customer or the desk who chooses another pass keeps that choice; nothing is
-chosen for them. The entry desk keeps one exception: a day pass already used
+first, so it is spent before it lapses, then the **older** (the lower id); a pass
+with no end date would come last. A customer or the desk who chooses another pass
+keeps that choice. The booking form chooses one for the customer
+([below](#the-pass-the-booking-form-chooses)); the counter and the entry desk
+choose none. The entry desk keeps one exception: a day pass already used
 today comes first, as it costs nothing more today. The customer's own list of
 passes stays newest first, as a history. Option labels say the name and what is
 left, not the date it ends (a [known limitation](../roadmap/known-limitations.md)).
+
+### The pass the booking form chooses
+
+A signed-in customer booking online who holds a pass that pays for the whole
+booking by itself finds it already chosen, as *Use your 5-session pass*
+([ADR 0097](../architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md);
+`passToOffer` in `src/lib/pass-rules.ts`). Of the account's passes it is the
+first, in the order above, that:
+
+- is for this venue and this activity (or any activity), is not a lesson pack
+  or a day pass, and is not void, spent or ended;
+- is good on the booking's last date (the last week's, for a weekly booking);
+- is held on the booking's own phone number, as the server requires;
+- has enough left for every week of the booking by the engine's own plan
+  (`planPassSpends`), within any longest booking it allows.
+
+Two passes are never put together for the customer: a booking that only
+several passes could cover (each child's own pass) gets none chosen, and the
+customer chooses *A pass for each person* themselves. None is chosen with
+extras, a company or school account, another court booked with it, or at the
+counter. Under the choice the form says what the pass uses, what it will have
+left after, the day it ends and *To pay now: RM0*, and the Book button reads
+*Book with your pass*. *Pay another way* (or another pass, or *No* in the list)
+is the customer's choice and is kept as they change the booking; until they
+choose, the form chooses again as the time, length, weeks or people change.
+Stored credit is never ticked for them, and is offered only once no pass is
+chosen.
+
+Nothing is spent on the screen: the server spends the pass when the booking is
+made, under the booking's lock, re-reading the balance (below). Two bookings
+sent at once with the same last entry: one is paid by it, the other is booked
+unpaid and says why; cancelling gives the entry back
+(`tests/pass-preselect.test.ts`, `tests/components/pass-preselect.test.tsx`).
 
 Entries and minutes are an append-only ledger (`pass_entries`), the same shape as the credit
 wallet: `remaining = entries + SUM(delta)`, spends negative and refunds
