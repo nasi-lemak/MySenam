@@ -1042,6 +1042,32 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 5 December 2026, commit `c65d9b0` (a signed-in customer's front-page search on their usual activity; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`c65d9b00bbfeee9d87ed3b5e021c8a747a5159cf`, tree clean, source digest `3ba2ef6b886adf609b79deed2ec893653f6f41c8017da67ad20b26409160a437` (the same before
+and after the run). Started 09:52 UTC (17:52 Malaysian time) on 5 December, 6485 seconds; the disk was 67.1% used at the start. Report:
+`artifacts/verify/c65d9b00bbfe-1796464367386.json` (not committed). It verifies everything since `15e1c0f`: a signed-in customer's court search
+and drop-in starting at the activity they play most here, where offered (ADR 0096 as amended; `tests/home-modes.test.ts`,
+`tests/components/home-search.test.tsx`; the page's own lookup of the usual activity was seen by hand on the development server, not by a test).
+Its build: `mysenam-build.tar.gz`, 21,771,613 bytes, SHA-256 `3f89efa9a1079ee9f878291070da76a12e55a7de7c0b1286b7711288aecc6a63`, build digest
+`320f73b85e7d4e6da12c4659c1ff5b185a531ae0208d19e643179a9f2e997935`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 202 of 202 passed |
+| Suite on PGlite | 8205 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8220 |
+| Suite on PostgreSQL 19 | 8221 passed, 0 failed, **0 skipped**, of 8221; the server committed 3012 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, confirmation emails to the outbox only |
+
 #### 5 December 2026, commit `15e1c0f` (the booking sheet's codes folded, the grid's key, dates written out, phone layouts for classes, games and past bookings; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
