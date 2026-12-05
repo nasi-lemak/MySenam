@@ -1042,6 +1042,35 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 5 December 2026, commit `371b797` (the booking form choosing a pass, staff scanning customers in, the self check-in poster; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`371b797307b38d708c20686b9864922fb0ea3811`, tree clean, source digest `daa04346477dd5e97861a1499ef28eb3dd893ef1cdfb280b4bcdaef17d4473c5` (the same before
+and after the run). Started 14:51 UTC (22:51 Malaysian time) on 5 December, 6789 seconds; the disk was 78.2% used at the start. Report:
+`artifacts/verify/371b797307b3-1796482268842.json` (not committed). It verifies everything since `c65d9b0`: the booking form choosing the pass that
+ends soonest among those paying for the whole booking alone, staff checking customers in by their QR code or a typed booking code, with who and how
+recorded (migration 0388), and the printable self check-in poster (ADR 0097; `tests/pass-preselect.test.ts`, `tests/components/pass-preselect.test.tsx`,
+`tests/qr-check-in.test.ts`, `tests/components/qr-check-in.test.tsx`, `tests/launch-security.test.ts`, `tests/checkin-poster.test.tsx`). The camera
+was exercised in headless Chromium with a fake camera playing a booking's QR code, not on a real iPhone or Android phone. The run before it, of
+`d903e71`, failed one acceptance scenario (*Passes N* looked for *Book · RM…* where the form now says *Book with your pass*); `371b797` changes
+that scenario only. Its build: `mysenam-build.tar.gz`, 27,302,156 bytes, SHA-256 `806c8fb6d0eba940dcbcdd06d69ae606f20840969bf3471911c72a338b51dd9d`,
+build digest `48346e0a3b062c2272f9a9717cfde4182e681e4c300a2ac10af6892e273d4ca8`. **This is not CI** (no GitHub Actions job was started), **not
+production readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 203 of 203 passed |
+| Suite on PGlite | 8238 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8253 |
+| Suite on PostgreSQL 19 | 8254 passed, 0 failed, **0 skipped**, of 8254; the server committed 3028 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 5 December 2026, commit `c65d9b0` (a signed-in customer's front-page search on their usual activity; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
