@@ -234,6 +234,18 @@ export function shortDate(date: string, locale: string, weekday = false): string
 }
 
 /**
+ * A date with its year, as `shortDate` writes the day and month ("Sat, 5 Dec 2026"; Tamil put together from its parts, day
+ * before month, for the reason above): beside a date field, whose own format is the browser's, so 05/12 cannot be read two
+ * ways (`src/components/DateWords.tsx`).
+ */
+export function longDate(date: string, locale: string, weekday = true): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  if (locale === "ta") return `${shortDate(date, locale, weekday)} ${d.getUTCFullYear()}`;
+  return d.toLocaleDateString(intlTag(locale), { ...(weekday ? { weekday: "short" } : {}), day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/**
  * A time of day as each language writes it, by the one formatter every page,
  * email and message uses (Intl.DateTimeFormat): English "6:30 PM", as the
  * pages have always written it; Malay "6:30 PTG"; Chinese "下午6:30"; Tamil

@@ -588,6 +588,7 @@ export const TA: Record<Phrase, string> = {
   "form.book": "முன்பதிவு செய் · {cur}{amount}",
   "form.payFromCredit": "என் கிரெடிட் இருப்பிலிருந்து செலுத்து ({cur}{amount} உள்ளது)",
   "form.promoLabel": "ப்ரோமோ குறியீடு உள்ளதா?",
+  "form.codesAsk": "ப்ரோமோ குறியீடு அல்லது பாஸ் உள்ளதா?",
   "form.promoChecked": "முன்பதிவு செய்யும்போது சரிபார்க்கப்படும்; அப்போது மொத்தத் தொகை புதுப்பிக்கப்படும்.",
   "form.passLabel": "பாஸ் பயன்படுத்துகிறீர்களா?",
   "form.passNone": "இல்லை — கவுண்டரில் செலுத்துகிறேன்",

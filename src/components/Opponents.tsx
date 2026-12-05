@@ -13,6 +13,7 @@ import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import type { Level } from "@/lib/games";
 import type { BookerListing, MyOpponentRequest, OpponentListing, OpponentMoney } from "@/lib/opponents";
+import { DateWords } from "@/components/DateWords";
 
 /**
  * Finding an opposing team for a booked pitch (docs/features/matchmaking.md#finding-an-opponent; lib/opponents.ts):
@@ -285,6 +286,7 @@ export function OpponentFinder({ sharedId = null, sports = [] }: { sharedId?: nu
             <label>
               {t("opp.filter.date")}
               <input type="date" className="ml-1 rounded-md border border-slate-300 px-2 py-1" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("opp.filter.date")} />
+              <DateWords value={date} />
             </label>
           </div>
           {listings === null ? null : listings.length === 0 ? (

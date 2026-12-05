@@ -126,7 +126,11 @@ search no queries: the kinds are worked out from the courts, claims and
 prices it has already read (`searchAvailability` in `src/lib/store.ts`,
 `tests/search-groups.test.ts`). On a phone, *Area* and the
 must-haves (showers, parking and so on) fold under *More filters*, which says
-how many are on; *Near me* stays in view.
+how many are on; *Near me* stays in view. *Or another day* writes the day
+chosen beside its field ([dates](../product/regions-and-tax.md)). On a venue's
+page, *Facilities* gives each activity's cheapest hour on the first line at
+the right, its details wrapping beside it
+(`tests/components/dates-and-cards.test.tsx`).
 
 **Returning guests.** After a booking, class or waiting-list place made without
 an account, the name, phone and email are kept in that browser only

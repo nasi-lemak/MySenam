@@ -99,7 +99,12 @@ table in `src/lib/region.ts`:
   booking's *when*, the waiting-list offer and joined emails) all use it;
   how long a booking is held while it is paid online is written by
   `clockTime` in the reader's language too. What is stored, exported or sent
-  to software keeps `YYYY-MM-DD`.
+  to software keeps `YYYY-MM-DD`. A date field the customer fills in (a day to
+  search, a date of birth, a freeze's first and last day) is the browser's
+  own, in the browser's order (*12/05/2026* in an English-US browser), so the
+  date chosen is written out beside it in the site's language, with its year
+  (*Sat, 5 Dec 2026*; `longDate` in `src/lib/region.ts`,
+  `src/components/DateWords.tsx`; `tests/components/dates-and-cards.test.tsx`).
 - **The staff dashboard** is in English, Malay and Chinese, not Tamil (the
   owner's decision of 24 October 2026): the install's languages less Tamil,
   and the language switch on the dashboard offers only those. Its phrases are

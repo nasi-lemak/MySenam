@@ -4,7 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, type ReactNode, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Booking, busyness, COUNTER_METHODS, Court, CourtAvailability, hireDeposit, hiredByItem, isHire, isShared, MAX_RECUR_WEEKS, MAX_GROUP_COURTS, Sport, Pass, PublicPolicy, StartOption, VenueClosure, type CounterMethod } from "@/lib/types";
 import { headedRows, placesPerBooking } from "@/lib/court-activities";
 import { concessionWords } from "@/lib/concessions-shared";
@@ -195,6 +195,15 @@ interface Concession {
 const SLOT_FREE = "bg-white text-slate-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-50 hover:ring-brand-500";
 const SLOT_PICKED = "relative bg-accent font-semibold text-on-accent ring-2 ring-slate-900";
 const SLOT_TAKEN = "cursor-not-allowed bg-hatch text-slate-500";
+
+/** A key under the grid: a small cell like the grid's own (docs/features/booking.md#on-the-venue-page). */
+function LegendCell({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span aria-hidden="true" data-testid="legend-cell" className={`inline-flex h-5 w-8 shrink-0 items-center justify-center rounded-md text-[10px] leading-none ${className}`}>
+      {children}
+    </span>
+  );
+}
 
 /** The tick in the corner of the time picked. */
 function PickedTick() {
@@ -865,26 +874,28 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             </tbody>
           </table>
           <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-            <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-white align-middle ring-1 ring-inset ring-brand-400" />
+            {/* Each key is a small cell drawn as the grid draws its own, wider than tall and with what the cell shows inside, so
+                none reads as a checkbox to tick. */}
+            <span className="inline-flex items-center gap-1.5">
+              <LegendCell className="bg-white text-slate-900 ring-1 ring-inset ring-brand-300">12</LegendCell>
               {t("board.legendCell", { len: lengthLabel(t, grid) })}
             </span>
-            <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-brand-50 align-middle ring-1 ring-inset ring-brand-300" />
+            <span className="inline-flex items-center gap-1.5">
+              <LegendCell className="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300">12</LegendCell>
               {t("board.legendPartly")}
             </span>
             {hasShared && (
-              <span>
-                <span className="mr-1 inline-block h-3 w-3 rounded bg-amber-100 align-middle ring-1 ring-inset ring-amber-400" />
+              <span className="inline-flex items-center gap-1.5">
+                <LegendCell className="bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-400">3</LegendCell>
                 {t("board.legendShared")}
               </span>
             )}
-            <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-accent align-middle ring-2 ring-slate-900" />
-              {t("board.legendSelected")} ✓
+            <span className="inline-flex items-center gap-1.5">
+              <LegendCell className="bg-accent font-semibold text-on-accent ring-2 ring-slate-900">✓</LegendCell>
+              {t("board.legendSelected")}
             </span>
-            <span>
-              <span className="mr-1 inline-block h-3 w-3 rounded bg-hatch align-middle ring-1 ring-inset ring-slate-300" />
+            <span className="inline-flex items-center gap-1.5">
+              <LegendCell className="bg-hatch text-slate-500">—</LegendCell>
               {t("board.legendTaken")}
             </span>
             {hasUnsupervised && <span>{t("sv1.slotNoSupervisor")}</span>}
@@ -1197,6 +1208,15 @@ function BookingForm({
   const [acceptedTotal, setAcceptedTotal] = useState<number | null>(null);
   const [passCode, setPassCode] = useState("");
   const [myPasses, setMyPasses] = useState<Pass[]>([]);
+  // The promo code and the pass fold behind one link, for most have neither; open when the account holds a pass, once
+  // something is typed in either, or when asked for (docs/features/booking.md#on-the-venue-page).
+  const [codesAsked, setCodesAsked] = useState(false);
+  const codesShown = codesAsked || myPasses.length > 0 || promoCode !== "" || passCode !== "";
+  const promoField = useRef<HTMLInputElement>(null);
+  const passField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (codesAsked) (promoField.current ?? passField.current)?.focus();
+  }, [codesAsked]);
   // Which pass pays for whom (components/PassAllocation.tsx): one for the whole booking, or each person's own for their place.
   const [passChoice, setPassChoice] = useState<string[]>([]);
   // The passes to pay with: those chosen from the account's, or a code typed by a guest.
@@ -1219,6 +1239,8 @@ function BookingForm({
   const extras = pickedTotal(offered, picked);
   const withExtras = totalPrice === null ? null : Math.round((totalPrice + extras) * 100) / 100;
   const hasExtras = pickedList(picked).length > 0;
+  const promoOffered = !concession || codeWithConcession;
+  const passOffered = chargeTo === null && !hasExtras;
 
   // Prefill contact details: from the account, or from this device's last booking.
   useEffect(() => {
@@ -1912,11 +1934,23 @@ function BookingForm({
 
       {/* One discount at a time unless the venue allows a code with a concession price, and the code does (lib/discounts.ts). */}
       {concession && !codeWithConcession && <p className="mt-2 text-xs text-slate-500">{t("stk.form.oneDiscount")}</p>}
-      {(!concession || codeWithConcession) && (
+      {!codesShown && (promoOffered || passOffered) && (
+        <button
+          type="button"
+          onClick={() => setCodesAsked(true)}
+          aria-expanded={false}
+          className="mt-2 min-h-9 text-xs font-medium text-brand-700 underline"
+          data-testid="codes-ask"
+        >
+          {promoOffered && passOffered ? t("form.codesAsk") : promoOffered ? t("form.promoLabel") : t("form.passLabel")}
+        </button>
+      )}
+      {codesShown && promoOffered && (
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
         <label htmlFor="promo-code">{t("form.promoLabel")}</label>
         <input
           id="promo-code"
+          ref={promoField}
           value={promoCode}
           onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
           placeholder="RAYA20"
@@ -1945,7 +1979,7 @@ function BookingForm({
         (myPasses.length > 0 || passCode.trim() !== "") && (
           <p className="mt-2 text-xs text-slate-500">{t("err.PASS_NOT_FOR_EXTRAS")}</p>
         )
-      ) : (
+      ) : !codesShown ? null : (
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
         <span>{t("form.passLabel")}</span>
         {myPasses.length > 0 ? (
@@ -1978,6 +2012,8 @@ function BookingForm({
           />
         ) : (
           <input
+            ref={passField}
+            aria-label={t("form.passLabel")}
             value={passCode}
             onChange={(e) => setPassCode(e.target.value.toUpperCase())}
             placeholder="PS-XXXXXX"

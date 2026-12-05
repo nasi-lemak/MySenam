@@ -460,6 +460,9 @@ describe("a promo code checked before booking (X2-5)", () => {
     await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
   };
   const typeCode = async (code: string) => {
+    // The code and the pass fold behind one link until asked for (docs/features/booking.md#on-the-venue-page).
+    const ask = screen.queryByTestId("codes-ask");
+    if (ask) await act(async () => void fireEvent.click(ask));
     await act(async () => void fireEvent.change(screen.getByLabelText("Promo code?"), { target: { value: code } }));
     await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
     await act(async () => void (await new Promise((r) => setTimeout(r, 0))));

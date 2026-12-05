@@ -28,14 +28,15 @@ export function VenueFacilities({ t, venue }: { t: T; venue: Venue & { courts: C
             ...(activity(s.sport).surfaced ? s.surfaces.map((x) => t(`surface.${x}`)) : []),
           ].filter(Boolean);
           return (
-            <li key={s.sport} className="flex flex-wrap justify-between gap-x-3">
-              <span>
+            <li key={s.sport} className="flex items-baseline justify-between gap-x-3">
+              {/* The details wrap in their own column; the price keeps its place at the right of the first line. */}
+              <span className="min-w-0">
                 <span className="font-medium">
                   <ActivityGlyph sport={s.sport} /> {sportLabel(t, s.sport)}
                 </span>{" "}
                 <span className="text-slate-500">· {parts.join(" · ")}</span>
               </span>
-              <span className="font-medium text-brand-700">{s.from === 0 ? t("price.free") : t("home.fromRate", { rate: s.from })}</span>
+              <span className="shrink-0 whitespace-nowrap font-medium text-brand-700" data-testid="facility-from">{s.from === 0 ? t("price.free") : t("home.fromRate", { rate: s.from })}</span>
             </li>
           );
         })}

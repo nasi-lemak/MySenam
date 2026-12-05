@@ -585,6 +585,7 @@ export const ZH: Record<Phrase, string> = {
   "form.book": "预订 · {cur}{amount}",
   "form.payFromCredit": "用我的储值余额付款（可用 {cur}{amount}）",
   "form.promoLabel": "有优惠码？",
+  "form.codesAsk": "有优惠码或次卡？",
   "form.promoChecked": "预订时验证，届时总额会更新。",
   "form.passLabel": "使用次卡？",
   "form.passNone": "不用，在柜台付款",

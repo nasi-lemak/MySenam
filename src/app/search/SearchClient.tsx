@@ -27,6 +27,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
 import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
+import { DateWords } from "@/components/DateWords";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -290,6 +291,7 @@ export default function SearchClient({
               onChange={(e) => e.target.value && setDate(e.target.value)}
               className={`rounded-lg border px-2 py-1 text-sm ${dates.includes(date) ? "border-slate-200" : "border-brand-600 ring-1 ring-brand-600"}`}
             />
+            <DateWords value={date} />
           </label>
         </div>
 

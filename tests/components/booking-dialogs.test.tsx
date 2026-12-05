@@ -114,8 +114,47 @@ describe("the booking form on a phone", () => {
     const buttons = form.querySelectorAll("button");
     const book = within(form).getByRole("button", { name: /^Book · / });
     expect(buttons[buttons.length - 1]).toBe(book);
+    // The promo code and the pass are folded behind one link until asked for (docs/features/booking.md#on-the-venue-page).
+    const ask = within(form).getByTestId("codes-ask");
+    expect(ask.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(form).queryByLabelText(/promo/i)).toBeNull();
+    await act(async () => void fireEvent.click(ask));
     const promo = within(form).getByLabelText(/promo/i);
+    expect(document.activeElement).toBe(promo);
     expect(promo.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(form).getByLabelText(/pass/i)).toBeTruthy();
+  });
+
+  it("opens with the pass already showing for an account that holds one that pays here", async () => {
+    const base = fetchMock.getMockImplementation() as (url: string, init?: { method?: string }) => Promise<unknown>;
+    const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+    fetchMock.mockImplementation(async (url: string, init?: { method?: string }) => {
+      const u = String(url);
+      if (u.includes("/api/auth/me")) return answer({ user: { id: 3, name: "Siti", phone: "0123456789", email: "siti@example.test" } });
+      if (u.includes("/api/my/passes"))
+        return answer({ passes: [{ id: 1, code: "PS-TEN", venueId: 1, venueName: "Dialog Hall", sport: null, name: "10 sessions", kind: "session", entryMinutes: null, maxMinutes: null, entries: 10, remaining: 7, price: 100, holderName: "Siti", holderPhone: "0123456789" }] });
+      if (u.includes("/api/my/people")) return answer({ people: [] });
+      if (u.includes("/api/my/wallet")) return answer({ balance: 0 });
+      if (u.includes("/api/my/")) return answer({ accounts: [], people: [] });
+      return base(url, init);
+    });
+    const form = await openForm();
+    await settle();
+    expect(within(form).queryByTestId("codes-ask")).toBeNull();
+    expect(within(form).getByText("Using a pass?")).toBeTruthy();
+    expect(within(form).getByLabelText(/promo/i)).toBeTruthy();
+  });
+
+  it("keys the grid's colours with small cells like its own, wider than tall, never boxes to tick", async () => {
+    await board();
+    const keys = screen.getAllByTestId("legend-cell");
+    expect(keys.length).toBeGreaterThanOrEqual(4);
+    for (const k of keys) {
+      expect(k.className).toContain("w-8");
+      expect(k.className).toContain("h-5");
+      expect(k.getAttribute("aria-hidden")).toBe("true");
+      expect(k.textContent).not.toBe("");
+    }
   });
 
   it("says why a booking was refused inside the form, by the button, with the venue's number, and gives it the focus", async () => {

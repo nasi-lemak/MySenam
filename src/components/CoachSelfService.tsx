@@ -7,6 +7,7 @@ import { translateError } from "@/lib/i18n";
 import { intlTag } from "@/lib/region";
 import { todayISO } from "@/lib/time";
 import { ClockField } from "@/components/ClockField";
+import { DateWords } from "@/components/DateWords";
 
 interface Stretch {
   weekday: number;
@@ -140,10 +141,12 @@ export default function CoachSelfService({ token, hours: initial, timeOff: initi
           <label className="text-xs text-slate-600">
             {t("coachpage.offFrom")}
             <input type="date" required min={todayISO()} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`mt-1 block ${select}`} />
+            <DateWords value={form.from} />
           </label>
           <label className="text-xs text-slate-600">
             {t("coachpage.offUntil")}
             <input type="date" min={form.from || todayISO()} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} className={`mt-1 block ${select}`} />
+            <DateWords value={form.until} />
           </label>
           <label className="text-xs text-slate-600">
             {t("coachpage.offReason")}

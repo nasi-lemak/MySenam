@@ -2,7 +2,7 @@ import fs from "fs";
 import net from "net";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { freeSlot, gone, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { applyFor, archeryRange, confirmedCode, decideApi, family, laneLink, STAFF_PASSWORD, staffApi, staffSignIn, type Child, type Range } from "./families";
 
 /**
@@ -858,7 +858,8 @@ describe("places: one person's place on a booking of several", () => {
       await page.goto(slotLink(centre.venueId, "swimming", centre.pool, slot.date, slot.hour));
       await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
       await forChildren(page, ["Amani", "Bella"], ["Amani", "Bella"]);
-      await page.getByLabel("Promo code?").waitFor();
+      // The code and the pass fold behind one link (docs/features/booking.md#on-the-venue-page).
+      await openPromoCode(page);
       await page.getByLabel("Price").selectOption({ label: "Junior swimmer, 50% off" });
       await page.getByText("This price is for one person's place.").waitFor();
       await page.getByLabel("Whose price is it?").selectOption({ label: "Amani" });

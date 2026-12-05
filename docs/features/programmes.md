@@ -129,6 +129,9 @@ coaches list their classes here and offers *List your classes*
 navigation offers it only while a class is coming up in those fourteen days, and
 the page itself stays reachable
 ([ADR 0095](../architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)).
+On a phone each class's card puts its time beside the class and its price,
+places left and *Enrol* at its foot, the button at the right; on a wider
+screen they are one row (`tests/components/dates-and-cards.test.tsx`).
 Where classes say them ([what a class says about
 itself](#what-a-class-says-about-itself)), the page also offers a **level** (only
 levels some class says; a class for all levels counts for each, and one that says

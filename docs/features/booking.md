@@ -2233,7 +2233,13 @@ Signed out, the form offers *Sign in to use your credit or passes*, back to the
 same choice. On a phone the total and *Book* stay at the foot of the booking
 sheet, in reach without scrolling the form; on a wider screen they sit under
 it. *Book* shows the total once the price is known, and just *Book* while it
-is being worked out, never a price of nothing. A failed read of the times says
+is being worked out, never a price of nothing. The promo code and the pass
+fold behind one link (*Have a promo code or a pass?*, or the one of them the
+booking can take), since most bookings have neither; the form opens with them
+showing for a signed-in account holding a pass that pays here, and stays open
+once either is typed in (`tests/components/booking-dialogs.test.tsx`). Under
+the grid, its key shows each kind of cell as a small cell like the grid's own
+(free, partly free, selected, booked or past), never a box to tick. A failed read of the times says
 so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
 `POST /api/bookings` answers `link`), and a weekly booking's calendar file

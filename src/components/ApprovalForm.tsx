@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ApprovalQuestion } from "@/lib/approvals";
 import { hasPhrase, sportLabel, translateError, type Phrase, type T } from "@/lib/i18n";
 import { useT } from "@/components/Language";
+import { DateWords } from "@/components/DateWords";
 
 /** What the venue asks, as GET /api/my/approvals?venueId&sport gives it. */
 export interface ApplyInfo {
@@ -82,6 +83,7 @@ export function SlotFields({
       <label>
         {t("apr.slotDate")}
         <input type="date" value={value.date} onChange={(e) => onChange({ ...value, date: e.target.value })} className={field} />
+        <DateWords value={value.date} />
       </label>
       <label>
         {t("apr.slotFrom")}
@@ -218,6 +220,7 @@ export function ApprovalForm({ info, onDone, initialFor }: { info: ApplyInfo; on
           <label className="block text-xs text-slate-600">
             {t("apr.certExpires")}
             <input type="date" required value={certExpiresOn} onChange={(e) => setCertExpiresOn(e.target.value)} className="mt-1 block rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+            <DateWords value={certExpiresOn} weekday={false} />
           </label>
         </div>
       )}

@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { dayAhead, freeSlot, gone, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 import { IDLE_KEEP_MS } from "../e2e/server";
 
@@ -220,6 +220,7 @@ describe("discounts together", () => {
       await page.getByText("A code goes with a concession price only if the code allows it.").waitFor();
       await page.getByRole("button", { name: "Book · RM25" }).waitFor();
       // The code is checked with the price as it is typed: what it takes off, and the total with it, before booking.
+      await openPromoCode(page);
       await page.getByLabel("Promo code?").fill("SPLASH10");
       await page.getByText("SPLASH10 takes RM2.50 off; the total includes it.").waitFor();
       await page.getByRole("button", { name: "Book · RM22.50" }).waitFor();
@@ -283,7 +284,8 @@ describe("discounts together", () => {
       await page.goto(slotLink(centre.venueId, "swimming", centre.pool, third.date, third.hour));
       await page.getByRole("button", { name: /^Book · RM/ }).waitFor();
       await forChildren(page, ["Amani", "Chloe"], ["Amani", "Bella", "Chloe"]);
-      await page.getByLabel("Promo code?").waitFor();
+      // The code and the pass fold behind one link (docs/features/booking.md#on-the-venue-page).
+      await openPromoCode(page);
       await page.getByLabel("Price").selectOption({ label: "Junior swimmer, 50% off" });
       await page.getByLabel("Whose price is it?").selectOption({ label: "Amani" });
       await page.getByText("One discount at a time here: a promo code does not go with a concession price.").waitFor();

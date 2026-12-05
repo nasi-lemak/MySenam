@@ -34,6 +34,7 @@ import { DateStrip } from "@/components/DateStrip";
 import { agesWords, ClassFacts } from "@/components/ClassFacts";
 import { CLASS_AGE_MAX, hasAgeRange } from "@/lib/class-details-shared";
 import type { Level } from "@/lib/games";
+import { DateWords } from "@/components/DateWords";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
@@ -255,15 +256,19 @@ export default function ClassesPage() {
                   return (
                     <li
                       key={session.id}
-                      className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex sm:items-center sm:gap-3"
+                      data-testid="class-card"
                     >
-                      <div className="w-28 shrink-0 font-semibold text-brand-700">
+                      {/* On a phone the time sits in a narrow column beside the class, and the price and Enrol share the
+                          foot of the card, the button at the right; from the small breakpoint all four are one row. */}
+                      <div className="flex gap-3 sm:contents">
+                      <div className="w-20 shrink-0 font-semibold text-brand-700 sm:w-28">
                         {formatHour(session.startHour, t.locale)}
                         <div className="text-xs font-normal text-slate-500">
                           {t("classes.to", { time: formatHour(session.endHour, t.locale) })}
                         </div>
                       </div>
-                      <div className="min-w-[12rem] flex-1">
+                      <div className="min-w-0 flex-1 sm:min-w-[12rem]">
                         <div className="font-medium">
                           <ActivityGlyph sport={session.sport} /> {session.name}
                           {session.who !== "anyone" && (
@@ -282,7 +287,9 @@ export default function ClassesPage() {
                         </div>
                         <ClassFacts t={t} session={session} today={today} />
                       </div>
-                      <div className="text-right text-sm">
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:mt-0 sm:justify-end sm:border-0 sm:pt-0">
+                      <div className="text-sm sm:text-right">
                         <div className="font-bold">{session.price === 0 ? t("price.free") : `${money(session.price)}`}</div>
                         <div className={left === 0 ? "text-xs text-red-600" : "text-xs text-slate-500"}>
                           {left === 0
@@ -292,7 +299,7 @@ export default function ClassesPage() {
                       </div>
                       <button
                         onClick={() => setEnrolling(session)}
-                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                        className={`min-h-11 rounded-lg px-5 py-2 text-sm font-semibold transition sm:min-h-0 sm:px-4 ${
                           left === 0
                             ? "border border-brand-600 text-brand-700 hover:bg-brand-50"
                             : "bg-brand-600 text-white hover:bg-brand-700"
@@ -300,6 +307,7 @@ export default function ClassesPage() {
                       >
                         {left === 0 ? t("classes.joinWaitlist") : t("classes.enrol")}
                       </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -670,6 +678,7 @@ function EnrolModal({
                         onChange={(e) => setBirthDates({ ...birthDates, [String(id)]: e.target.value })}
                         className={inputClass}
                       />
+                      <DateWords value={birthDates[String(id)] ?? ""} weekday={false} />
                     </label>
                   ))}
                   {(meToo || forIds.length === 0) && (
@@ -684,6 +693,7 @@ function EnrolModal({
                           className={inputClass}
                           data-testid="self-birth-date"
                         />
+                        <DateWords value={birthDates.self ?? ""} weekday={false} />
                       </label>
                       {!birthDates.self && (
                         <label className="flex items-start gap-2">

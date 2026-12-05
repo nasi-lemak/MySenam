@@ -369,6 +369,18 @@ export async function gone(locator: import("playwright-core").Locator, timeout =
   }
 }
 
+/**
+ * The booking form's promo code (and pass), folded behind one link until asked for, or open already when the account holds
+ * a pass (docs/features/booking.md#on-the-venue-page): opens it if it is folded, and waits for the code's field.
+ */
+export async function openPromoCode(page: import("playwright-core").Page): Promise<void> {
+  const field = page.getByLabel("Promo code?");
+  const ask = page.getByTestId("codes-ask");
+  await field.or(ask).first().waitFor();
+  if ((await field.count()) === 0) await ask.click();
+  await field.waitFor();
+}
+
 const claimed = new Set<string>();
 
 /**

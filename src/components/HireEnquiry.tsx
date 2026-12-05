@@ -7,6 +7,7 @@ import { translateError } from "@/lib/i18n";
 import { ENQUIRY_KINDS, type EnquiryKind } from "@/lib/enquiries-shared";
 import { todayISO } from "@/lib/time";
 import { knownContact } from "@/lib/known-contact";
+import { DateWords } from "@/components/DateWords";
 
 /**
  * Private hire and events (lib/enquiries.ts): not a slot on the grid but a
@@ -91,6 +92,7 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
           <label className={label}>
             {t("hire.date")}
             <input type="date" min={todayISO()} value={form.wantedOn} onChange={(e) => setForm({ ...form, wantedOn: e.target.value })} className={input} />
+            <DateWords value={form.wantedOn} />
           </label>
           <label className={label}>
             {t("hire.people")}

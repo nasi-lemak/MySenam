@@ -12,6 +12,7 @@ import { MAX_ADVANCE_DAYS } from "@/lib/types";
 import { money } from "@/lib/region";
 import type { MovePreview } from "@/lib/game-moves";
 import type { DifferenceChoice, MoveMoney } from "@/lib/move-money";
+import { DateWords } from "@/components/DateWords";
 
 /** What a change does to the price, said before it is confirmed (lib/move-money.ts): the price now and at the new time, and where the difference goes. */
 function moneyLines(t: ReturnType<typeof useT>, m: MoveMoney): string[] {
@@ -284,6 +285,7 @@ export function ChangeTime({
           onChange={(e) => e.target.value && setDate(e.target.value)}
           className="ml-1 rounded-md border border-slate-300 px-2 py-1 text-sm"
         />
+        <DateWords value={date} />
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
         {options === null && !error && <p className="text-xs text-slate-500">{t("resched.loading")}</p>}

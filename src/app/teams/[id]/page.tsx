@@ -9,6 +9,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel, translateError } from "@/lib/i18n";
 import type { Team, TeamHistory } from "@/lib/teams";
 import { MessagesLink } from "@/components/MessagesLink";
+import { DateWords } from "@/components/DateWords";
 
 type Person = { id: number; displayName: string };
 
@@ -260,6 +261,7 @@ export default function TeamPage() {
               <label className="flex flex-col text-xs text-slate-500">
                 {t("tm.ui.dob")}
                 <input type="date" value={child.birthDate} onChange={(e) => setChild({ ...child, birthDate: e.target.value })} className={input} name="childBirth" />
+                <DateWords value={child.birthDate} weekday={false} />
               </label>
               <label className="flex flex-col text-xs text-slate-500">
                 {t("tm.ui.gender")}
@@ -413,6 +415,7 @@ function MemberDetails({
       <label className="flex flex-col text-xs text-slate-500">
         {t("tm.ui.dob")}
         <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className={input} name={`dob${m.id}`} />
+        <DateWords value={birthDate} weekday={false} />
       </label>
       <label className="flex flex-col text-xs text-slate-500">
         {t("tm.ui.gender")}

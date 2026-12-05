@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import { addDays, todayISO } from "@/lib/time";
+import { DateWords } from "@/components/DateWords";
 
 interface Request {
   id: number;
@@ -132,10 +133,12 @@ function FreezeCard({ m, onChange }: { m: Freezable; onChange: () => void }) {
             <label className="block text-xs font-medium text-slate-700">
               {t("frz.from")}
               <input type="date" required min={tomorrow} max={m.expiresOn} value={from} onChange={(e) => setFrom(e.target.value)} className={input} />
+              <DateWords value={from} />
             </label>
             <label className="block text-xs font-medium text-slate-700">
               {t("frz.until")}
               <input type="date" required min={from} value={until} onChange={(e) => setUntil(e.target.value)} className={input} />
+              <DateWords value={until} />
             </label>
           </div>
           <label className="block text-xs font-medium text-slate-700">

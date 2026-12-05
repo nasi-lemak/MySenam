@@ -24,6 +24,7 @@ import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { PartnerInvite, PartneredEntries } from "@/components/PartnerInvite";
 import type { PartnerState } from "@/lib/entry-partners";
+import { DateWords } from "@/components/DateWords";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
 
@@ -992,6 +993,7 @@ function EnterBox({
             onChange={(e) => setTeam({ ...team, birth: e.target.value })}
             className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
+          <DateWords value={team.birth} weekday={false} />
         </label>
       )}
       {x.ageRange && x.teamSize === 2 && (
@@ -1004,6 +1006,7 @@ function EnterBox({
             onChange={(e) => setTeam({ ...team, partnerBirth: e.target.value })}
             className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
+          <DateWords value={team.partnerBirth} weekday={false} />
         </label>
       )}
       {x.ageRange && x.entryKind === "team" && (

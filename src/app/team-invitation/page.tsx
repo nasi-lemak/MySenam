@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { sportLabel, translateError } from "@/lib/i18n";
+import { DateWords } from "@/components/DateWords";
 
 type Preview = { team: string; sport: string; by: string; canActFor: { participantId: number; name: string }[] };
 
@@ -100,6 +101,7 @@ export default function TeamInvitationPage() {
                 <label className="flex flex-col text-xs text-slate-500">
                   {t("tm.ui.dob")}
                   <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className={input} name="birthDate" />
+                  <DateWords value={birthDate} weekday={false} />
                 </label>
                 <label className="flex flex-col text-xs text-slate-500">
                   {t("tm.ui.gender")}

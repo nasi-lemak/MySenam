@@ -87,6 +87,7 @@ async function submit() {
 describe("a concession and a code on the booking form", () => {
   it("one discount at a time: choosing a concession takes the code away, says why, and sends no code", async () => {
     await open();
+    fireEvent.click(screen.getByTestId("codes-ask"));
     fireEvent.change(screen.getByLabelText("Promo code?"), { target: { value: "SPLASH10" } });
     fireEvent.change(screen.getByRole("combobox", { name: /Price/ }), { target: { value: "7" } });
     expect(screen.queryByLabelText("Promo code?")).toBeNull();
@@ -100,6 +101,7 @@ describe("a concession and a code on the booking form", () => {
     extra = { discountStacking: "promotion" };
     await open();
     fireEvent.change(screen.getByRole("combobox", { name: /Price/ }), { target: { value: "7" } });
+    fireEvent.click(screen.getByTestId("codes-ask"));
     expect(screen.getByLabelText("Promo code?")).toBeTruthy();
     expect(screen.getByText("A code goes with a concession price only if the code allows it.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Promo code?"), { target: { value: "splash10" } });

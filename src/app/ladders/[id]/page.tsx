@@ -18,6 +18,7 @@ import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { challengeBookingHref } from "@/lib/booking-address";
 import { PartnerInvite } from "@/components/PartnerInvite";
+import { DateWords } from "@/components/DateWords";
 
 const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
 const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
@@ -231,6 +232,7 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
                           onChange={(e) => setProposal({ ...proposal, [tg.playerId]: { date: e.target.value, time: proposal[tg.playerId]?.time ?? "" } })}
                           className={input}
                         />
+                        <DateWords value={proposal[tg.playerId]?.date ?? ""} />
                         <input
                           type="time"
                           aria-label={`${t("ldp.time")}: ${tg.name}`}
@@ -296,6 +298,7 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("ldp.freezeUntil")}
             <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={input} />
+            <DateWords value={until} />
           </label>
           <button className={plain} disabled={!until} onClick={() => void post(base, { action: "freeze", playerId: p.playerId, until })}>
             {t("ldp.freeze")}
@@ -402,6 +405,7 @@ function OpenChallenge({ t, x, p, c, post, asPartner = false }: { t: T; x: Ladde
               </button>
             )}
             <input type="date" aria-label={t("ldp.day")} value={date} onChange={(e) => setDate(e.target.value)} className={input} />
+            <DateWords value={date} />
             <input type="time" aria-label={t("ldp.time")} value={time} onChange={(e) => setTime(e.target.value)} className={input} />
             {x.courtTime.on && date && minutes(time) !== undefined ? (
               // A time of one's own in answer is a counter-proposal (ADR 0051): the court that would be held is shown first, and it is said plainly that this is a proposal and not a reservation.
@@ -556,6 +560,7 @@ function HeldCourt({ t, p, c, url, post, other }: { t: T; p: MyPlace; c: MyPlace
       )}
       <div className="flex flex-wrap items-end gap-2">
         <input type="date" aria-label={t("ldp.day")} value={date} onChange={(e) => setDate(e.target.value)} className={input} />
+        <DateWords value={date} />
         <input type="time" aria-label={t("ldp.time")} value={time} onChange={(e) => setTime(e.target.value)} className={input} />
         {date && minutes(time) !== undefined ? (
           <AgreeAfterLook
