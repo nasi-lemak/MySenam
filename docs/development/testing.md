@@ -1042,6 +1042,33 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 6 December 2026, commit `4e54d46` (past competitions on the account page; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`4e54d4632505d8d1f50becd9283396e515348851`, tree clean, source digest `d421d87fa7e78d8dfa0782f1bc506f8cde3cf31735e0afca39d10ea4d8ec1f1e` (the same before
+and after the run). Started 16:47 UTC on 5 December (00:47 Malaysian time on 6 December), 6319 seconds; the disk was 78.2% used at the start. Report:
+`artifacts/verify/4e54d4632505-1796489272973.json` (not committed). It verifies everything since `371b797`: the account page's *Past competitions*,
+listing each finished or called-off tournament, finished box-league season and finished or closed team league the account played in, entered
+somebody it acts for in, or partnered in, with how it ended, the matches won and lost, and a link to its results (`tests/past-competitions.test.ts`,
+`tests/components/past-competitions.test.tsx`). The section was not looked at in a browser; its rendering is covered by the jsdom component tests
+only. Its build: `mysenam-build.tar.gz`, 27,395,168 bytes, SHA-256 `baf7faf525bb844f8cefd01e7127fb1f5bb19eda8d49b8760192c0df171d09c6`, build digest
+`ec52d13efd20b114a93a36261f238d981feaa150d7cfdb1d3bb2906d91bed0cf`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 203 of 203 passed |
+| Suite on PGlite | 8248 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8263 |
+| Suite on PostgreSQL 19 | 8264 passed, 0 failed, **0 skipped**, of 8264; the server committed 3030 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 5 December 2026, commit `371b797` (the booking form choosing a pass, staff scanning customers in, the self check-in poster; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
