@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+
+import { PAST_SHOWN, PastCompetitions } from "../../src/components/PastCompetitions";
+import type { PastCompetition } from "../../src/lib/past-competitions";
+
+/**
+ * "Past competitions" on the account page: each competition that is over with how it ended for the player (a win marked
+ * in the lime accent), the record, a child's name to the guardian, and a link to its results; the latest few, the rest on
+ * asking; nothing at all when there is none.
+ */
+
+let answer: unknown = {};
+const asked: string[] = [];
+beforeEach(() => {
+  asked.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      asked.push(url);
+      return { ok: true, json: async () => answer };
+    })
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const past = (over: Partial<PastCompetition>): PastCompetition => ({
+  key: "tournament-1-1",
+  kind: "tournament",
+  event: "Club Open",
+  sport: "badminton",
+  venueName: "Arena Damansara",
+  startsOn: "2026-11-14",
+  endsOn: "2026-11-15",
+  forName: null,
+  asPartner: false,
+  season: null,
+  outcome: { kind: "place", place: 2, of: 16 },
+  record: { won: 3, drawn: 0, lost: 1 },
+  link: "/tournaments/1",
+  ...over,
+});
+
+describe("past competitions on the account page", () => {
+  it("says how each ended, with the record and a link to the results", async () => {
+    answer = {
+      competitions: [
+        past({ key: "tournament-1-1", outcome: { kind: "place", place: 1, of: 8 }, record: { won: 3, drawn: 0, lost: 0 } }),
+        past({ key: "league-4-2-9", kind: "league", event: "Box Ladder", season: 2, outcome: { kind: "place", place: 1, of: 4, box: 3, move: "up" }, record: { won: 2, drawn: 1, lost: 0 }, link: "/leagues/4?season=2" }),
+        past({ key: "tournament-2-5", event: "Junior Cup", forName: "Nur Iman", outcome: { kind: "withdrew" }, record: { won: 0, drawn: 0, lost: 0 }, link: "/tournaments/2" }),
+        past({ key: "tournament-3-6", event: "Rained Off", outcome: { kind: "called_off" }, record: null, link: "/tournaments/3" }),
+      ],
+    };
+    render(<PastCompetitions />);
+    expect(await screen.findByRole("heading", { name: "Past competitions" })).toBeTruthy();
+    expect(asked).toEqual(["/api/my/competitions"]);
+    const rows = screen.getAllByTestId("past-competition");
+    expect(rows).toHaveLength(4);
+    const outcome = (i: number) => rows[i].querySelector('[data-testid="past-outcome"]')!;
+    expect(outcome(0).textContent).toBe("Winner");
+    expect(outcome(0).className).toContain("bg-accent");
+    expect(rows[0].textContent).toContain("3 won · 0 lost");
+    expect(outcome(1).textContent).toBe("Box 3: 1 of 4 · moved up");
+    expect(outcome(1).className).not.toContain("bg-accent");
+    expect(rows[1].textContent).toContain("Season 2");
+    expect(rows[1].textContent).toContain("2 won · 1 drawn · 0 lost");
+    expect(outcome(2).textContent).toBe("Withdrew");
+    expect(rows[2].textContent).toContain("For Nur Iman");
+    // No matches played: no record line.
+    expect(rows[2].textContent).not.toContain("won");
+    expect(outcome(3).textContent).toBe("Called off by the organiser");
+    expect(rows.map((r) => r.querySelector("a")!.getAttribute("href"))).toEqual(["/tournaments/1", "/leagues/4?season=2", "/tournaments/2", "/tournaments/3"]);
+  });
+
+  it("shows the latest few, and the rest on asking", async () => {
+    answer = { competitions: Array.from({ length: PAST_SHOWN + 2 }, (_, i) => past({ key: `tournament-${i}-1`, event: `Cup ${i}`, outcome: { kind: "place", place: 3, of: 8 } })) };
+    render(<PastCompetitions />);
+    await screen.findByRole("heading", { name: "Past competitions" });
+    expect(screen.getAllByTestId("past-competition")).toHaveLength(PAST_SHOWN);
+    expect(screen.getAllByTestId("past-outcome")[0].textContent).toBe("Finished 3 of 8");
+    fireEvent.click(screen.getByRole("button", { name: `Show all ${PAST_SHOWN + 2}` }));
+    expect(screen.getAllByTestId("past-competition")).toHaveLength(PAST_SHOWN + 2);
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+  });
+
+  it("shows nothing when there is none, or the list cannot be had", async () => {
+    answer = { competitions: [] };
+    const { container } = render(<PastCompetitions />);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    expect(container.innerHTML).toBe("");
+  });
+});

@@ -1189,7 +1189,7 @@ an event with no age range, and an entrant with no declared age or guardian, sti
 
 ([A partner with their own account](../features/tournaments.md#a-partner-with-their-own-account),
 [in leagues and ladders](../features/tournaments.md#a-partner-with-their-own-account-in-leagues-and-ladders),
-[your matches](../features/tournaments.md#your-matches), [who you play next](../features/tournaments.md#who-you-play-next).)
+[your matches](../features/tournaments.md#your-matches), [past competitions](../features/tournaments.md#past-competitions), [who you play next](../features/tournaments.md#who-you-play-next).)
 Accepted restrictions: a tournament entry a guardian made for a child cannot invite a partner yet (its partner stays the
 typed name; a [roadmap](roadmap.md) row — a guardian's **league** place for a child can, by the decision of 22 November
 2026). A **junior ladder** invites no partner: its pairs' partners would be children, and a child is never invited as a
@@ -1218,7 +1218,12 @@ a weekly or several-court booking carries the challenge on its first booking onl
 without the link is still attached by its code, and a booking the venue moves after it was attached shows its new time
 with nothing re-checked (as for a code). The emails go through the
 outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is machine-assisted; tested on PGlite, with no
-browser scenario.
+browser scenario. **Past competitions** lists tournaments, box-league seasons and team leagues, not ladders: a ladder is a
+standing order with no finish, so a player's place on one is on its page. A group-and-knockout event places only its
+final's two sides (the others *took part*: no place across groups is worked out). A pair's partner whose partnership has
+ended (ended by either side, or by a withdrawal before the draw) and a guardian who no longer acts for a child no longer
+see that entry, as they no longer see its matches. A tournament at a venue the account can no longer see is still listed,
+and its link answers as the page does. Tested on PGlite, with no browser scenario.
 
 ### Archiving past claims
 

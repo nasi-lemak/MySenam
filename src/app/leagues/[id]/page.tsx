@@ -26,7 +26,11 @@ import { PartnerInvite, PartneredPlaces } from "@/components/PartnerInvite";
 export default function LeaguePage() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
-  const [season, setSeason] = useState<number | null>(null);
+  // A season asked for by the address (`?season=2`, as *Past competitions* links to it), else the one being played.
+  const [season, setSeason] = useState<number | null>(() => {
+    const asked = typeof window === "undefined" ? null : Number(new URLSearchParams(window.location.search).get("season"));
+    return asked && Number.isInteger(asked) && asked > 0 ? asked : null;
+  });
   const [data, setData] = useState<{
     league: LeagueDetail;
     mine: MyLeague | null;

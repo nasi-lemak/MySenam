@@ -24,6 +24,7 @@ import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
 import { YourUsual } from "@/components/YourUsual";
 import { MyMatches } from "@/components/MyMatches";
+import { PastCompetitions } from "@/components/PastCompetitions";
 import { MyVenues } from "@/components/MyVenues";
 import { GuestInvites } from "@/components/GuestInvites";
 import ManagedPeople from "@/components/ManagedPeople";
@@ -278,6 +279,8 @@ export default function AccountPage() {
       <EntryPass />
       {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
       <MyMatches />
+      {/* Tournaments, box-league seasons and team leagues that are over, the latest first (components/PastCompetitions.tsx). */}
+      <PastCompetitions />
       {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}
       <FamilySessions />
       {/* Make-ups earned by an absence told in advance, the account's own and its children's (components/MyMakeups.tsx). */}

@@ -2682,6 +2682,32 @@ does not show that account: the other side as the public sees them (a child on t
 a child the account acts for to that account alone. Erasing the account removes its address; the data export says
 whether it has one and until when, never the address ([privacy](../architecture/privacy.md#a-calendar-feed-of-an-accounts-matches)).
 
+## Past competitions
+
+Below *Your matches*, the account page has **Past competitions** (`src/components/PastCompetitions.tsx`,
+`GET /api/my/competitions`, `src/lib/past-competitions.ts`): every competition the account played in, or entered
+somebody it still acts for in, once it is over, the latest to end first —
+
+- a tournament (a division of a competition with the competition's name) finished or called off, of its own entry, an
+  entry it made for somebody it still acts for, and a pair's entry it is the [partner](#a-partner-with-their-own-account)
+  on; a place on a waiting list that never got in is not listed;
+- each finished season of a box league, of its own place, those it holds for people it acts for, and a pair's place it is
+  the [partner](#a-partner-with-their-own-account-in-leagues-and-ladders) on (a player who has left the league since
+  keeps the seasons they played);
+- a team league finished or closed, of a team the account was on (a member who has left the team since included) or put
+  a child on.
+
+Each says the competition, the venue, the season, the days, whose it is where the account acts for somebody (the child's
+name, to that account only), how it ended, the matches won, drawn and lost, and links to its results (a box league's to
+that season, `?season=`). How it ended is the place the event's own page gives: a knockout's or a double elimination's
+placings (level entrants share a place), a round robin's or a Swiss event's table, a performance event's ranking (it has no
+record of matches), a team league's table; a box-league season's place in its box and the move it earned; *Winner* for
+first, marked in the lime accent. A group-and-knockout event places its final's two sides; anybody else in it *took part*.
+An entry that withdrew, retired or was disqualified says so, and an event the organiser called off says *called off*.
+Nobody else is named: no opponent, no other entrant. The latest five are shown, the rest on asking (*Show all*), and
+nothing at all when there is none. Ladders are not listed: a ladder is a standing order with no finish
+([known limitations](../roadmap/known-limitations.md#doubles-partners-your-matches-and-who-you-play-next)).
+
 ## Related capabilities
 
 - **Court time** is held as ordinary blocks, so every booking path treats it
@@ -2717,6 +2743,7 @@ whether it has one and until when, never the address ([privacy](../architecture/
 | A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A league's or ladder's pair's partner with their own account: invited and accepted as above (an adult for themselves), the place's emails, results for the side, a child's league place with an adult partner, ending on leaving, export and erasure | `src/lib/place-partners.ts`, `src/lib/leagues.ts` (`tellPlace`, `sideOf`), `src/lib/ladders.ts` (`tellPlayer`, `partnerPlaces`), `src/lib/my-matches.ts`, `src/components/PartnerInvite.tsx`, `db/migrations/0363_place_partners.sql` | `tests/place-partners.test.ts`, `tests/components/place-partners.test.tsx` |
 | Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
+| Past competitions: tournaments, box-league seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |
 | Entering a tournament as a team, a roster checked per member | `src/lib/teams.ts` (`rosterRefusal`), `src/lib/tournaments.ts` (`enterLocked`), `src/components/TeamEntry.tsx` | `tests/teams.test.ts`, `tests/tournaments.test.ts` (the typed team as before) |
