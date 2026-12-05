@@ -1042,6 +1042,38 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 6 December 2026, commit `10513c7` (past competitions for ladders and group-and-knockout events, former partners keep their history, the venue sales page; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`10513c74b075f1a50bb396ccc2fa8e90fc3cbe1b`, tree clean, source digest `7df7af65eb8bbf91ac494d8e599ff7070088e764c36b854439a712268f16a3a3` (the same before
+and after the run). Started 22:01 UTC on 5 December (06:01 Malaysian time on 6 December), 6028 seconds; the disk was 62.8% used at the start. Report:
+`artifacts/verify/10513c74b075-1796508086965.json` (not committed). It verifies everything since `4e54d46`: *Past competitions* listing ladder
+seasons and how far a group-and-knockout entrant went (`tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx`); former
+doubles partners keeping what they played together after the partnership ends, is blocked or the account is deleted, with partner-only permissions
+and pending invitations ended and confirmed entries kept ([ADR 0098](../architecture/decisions/0098-former-partners-keep-their-history.md),
+`tests/partner-history.test.ts`); and the venue sales page at `/for-venues`, with prices from the price settings and labels from the capability
+registry ([ADR 0099](../architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md),
+`tests/for-venues-sales.test.tsx`, `tests/guide-capabilities.test.ts`, `tests/guide-public-pages.test.tsx`, `tests/guide-public.test.ts`,
+`tests/uat/guide-changes.uat.ts`). The sales page was looked at in a browser at phone, tablet and desktop widths on a local production build; the
+past-competitions and partner-history changes were not, and are covered by the tests named. Its build: `mysenam-build.tar.gz`, 27,864,613 bytes,
+SHA-256 `cbfd18e84788259244d97eee220e9c6c940656ddd0f947500297eb1c031ce92d`, build digest
+`70d2fc68a73be7b4cc73baf1802ef466b994ffc9f08e939f6b9f2358ed84b7e6`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 205 of 205 passed |
+| Suite on PGlite | 8276 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8291 |
+| Suite on PostgreSQL 19 | 8292 passed, 0 failed, **0 skipped**, of 8292; the server committed 3040 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 13 of 13 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 6 December 2026, commit `4e54d46` (past competitions on the account page; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
