@@ -33,7 +33,8 @@ import type { Refusal } from "./types";
  * answer the pair's results as the holder may (lib/match-reports.ts). Nothing else
  * changes: who pays, who withdraws the entry and who is rated stay as they were (a
  * partner is not rated: docs/roadmap/known-limitations.md). Either side may take
- * the partner off; withdrawing the entry ends it. A child accepted as a partner
+ * the partner off; withdrawing the entry ends it, as does a block between the two. Ending it ends those rights only:
+ * what the pair played while it was live stays the former partner's history (ADR 0098, `partnerHistory`). A child accepted as a partner
  * makes the pair a declared minor's on every public surface (lib/public-names.ts).
  *
  * The same invitations and the same rows (migration 0363) also give a box league's or a ladder's pair a partner with their own
@@ -57,14 +58,139 @@ export const tokenHash = (token: string) => keyedHash("entry-partner", token);
 export const emailHash = (email: string) => keyedHash("entry-partner-email", email.trim().toLowerCase());
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+/** SQL: the row `alias` is for no child, or the account that accepted for its child still acts for them (linked, or a guardianship not revoked or paused). */
+const CHILD_STILL_ACTED_FOR = (alias: string) =>
+  `(${alias}.participant_id IS NULL OR EXISTS (
+     SELECT 1 FROM participants pp WHERE pp.id = ${alias}.participant_id AND (pp.linked_user_id = ${alias}.user_id OR EXISTS (
+       SELECT 1 FROM participant_guardians pg WHERE pg.participant_id = pp.id AND pg.user_id = ${alias}.user_id AND pg.revoked_at IS NULL AND pg.suspended_at IS NULL))))`;
+
 /**
  * SQL: the `entry_partners` row `alias` is a partner on its entry now: accepted, not ended, and, for a child, the account that
  * accepted still acts for them (linked, or a guardianship not revoked or paused).
  */
-export const LIVE_PARTNER = (alias: string) =>
-  `(${alias}.accepted_at IS NOT NULL AND ${alias}.ended_at IS NULL AND (${alias}.participant_id IS NULL OR EXISTS (
-     SELECT 1 FROM participants pp WHERE pp.id = ${alias}.participant_id AND (pp.linked_user_id = ${alias}.user_id OR EXISTS (
-       SELECT 1 FROM participant_guardians pg WHERE pg.participant_id = pp.id AND pg.user_id = ${alias}.user_id AND pg.revoked_at IS NULL AND pg.suspended_at IS NULL)))))`;
+export const LIVE_PARTNER = (alias: string) => `(${alias}.accepted_at IS NOT NULL AND ${alias}.ended_at IS NULL AND ${CHILD_STILL_ACTED_FOR(alias)})`;
+
+// ------------------------------------------------------------ what was played under a partnership (ADR 0098)
+
+/** The three places a partnership can be on. */
+export type PartnerPlace = "tournament" | "league" | "ladder";
+export const PLACE_COLUMN: Record<PartnerPlace, "tournament_entry_id" | "league_player_id" | "ladder_player_id"> = {
+  tournament: "tournament_entry_id",
+  league: "league_player_id",
+  ladder: "ladder_player_id",
+};
+
+/**
+ * SQL: the ids, as a JSON array, of the matches of the place `place` (an SQL expression) with a result entered so far: a
+ * tournament match decided, a box-league match or a ladder challenge reported, disputed, confirmed or given as a walkover.
+ */
+function playedJson(kind: PartnerPlace, place: string): string {
+  const [table, a, b, statuses] =
+    kind === "tournament"
+      ? ["tournament_matches", "entry_a", "entry_b", "'done', 'walkover', 'retired'"]
+      : kind === "league"
+        ? ["league_matches", "player_a", "player_b", "'reported', 'confirmed', 'disputed', 'walkover'"]
+        : ["ladder_challenges", "challenger", "challenged", "'reported', 'disputed', 'confirmed', 'walkover'"];
+  return `(SELECT COALESCE(json_agg(pm.id ORDER BY pm.id), '[]'::json)::text FROM ${table} pm WHERE (pm.${a} = ${place} OR pm.${b} = ${place}) AND pm.status IN (${statuses}))`;
+}
+
+/** On a row just accepted (inside the acceptance's transaction): what its place had already played, which is not the partner's. */
+export async function notePlayedBefore(rowId: number, kind: PartnerPlace): Promise<void> {
+  await getDb().prepare(`UPDATE entry_partners SET played_before = ${playedJson(kind, `entry_partners.${PLACE_COLUMN[kind]}`)} WHERE id = ?`).run(rowId);
+}
+
+/**
+ * End live partnerships, the one row `rowId` or every live one on the place `placeId`, noting what the place had played by then:
+ * the partner's history (ADR 0098). Only the partnership changes; the entry, its matches and its results are not touched.
+ */
+export async function endPartnerships(kind: PartnerPlace, which: { rowId: number } | { placeId: number }, reason: "partner_left" | "removed" | "withdrawn" | "blocked"): Promise<number> {
+  const where = "rowId" in which ? "id = ?" : `${PLACE_COLUMN[kind]} = ?`;
+  const done = await getDb()
+    .prepare(
+      `UPDATE entry_partners SET ended_at = datetime('now'), ended_reason = ?, played_through = ${playedJson(kind, `entry_partners.${PLACE_COLUMN[kind]}`)}
+        WHERE ${where} AND ${PLACE_COLUMN[kind]} IS NOT NULL AND accepted_at IS NOT NULL AND ended_at IS NULL`
+    )
+    .run(reason, "rowId" in which ? which.rowId : which.placeId);
+  return done.changes;
+}
+
+/** One place's partnership history for an account: its event, whether it is live, and which of the place's matches were played under it. */
+export interface PartnerHistory {
+  placeId: number;
+  eventId: number;
+  /** A partner on it now (the rights that go with it are the live partnership's, never this record's). */
+  live: boolean;
+  /** The child it was accepted for, to the guardian who still acts for them. */
+  childName: string | null;
+  /** Was this match of the place's played while one of this account's partnerships on it was live? */
+  played: (matchId: number) => boolean;
+}
+
+/**
+ * Every place this account is, or was, the accepted partner on, of one kind: a former partnership's record stays the partner's as
+ * the play it covered (ADR 0098), read from the notes taken when it was accepted and when it ended; a row ended before those were
+ * kept covers nothing. A child's, only while the account still acts for them. Partnerships on the same place again (ended, then
+ * accepted anew) are one place, their play together, so nothing is counted twice. Gives no right to act on the place.
+ */
+export async function partnerHistory(userId: number, kind: PartnerPlace): Promise<PartnerHistory[]> {
+  const [table, event] = kind === "tournament" ? ["tournament_entries", "tournament_id"] : kind === "league" ? ["league_players", "league_id"] : ["ladder_players", "ladder_id"];
+  const rows = (await getDb()
+    .prepare(
+      `SELECT ep.${PLACE_COLUMN[kind]} AS place_id, x.${event} AS event_id, ep.ended_at, ep.played_before, ep.played_through, ep.participant_id, p.display_name
+         FROM entry_partners ep JOIN ${table} x ON x.id = ep.${PLACE_COLUMN[kind]} LEFT JOIN participants p ON p.id = ep.participant_id
+        WHERE ep.user_id = ? AND ep.accepted_at IS NOT NULL AND ${CHILD_STILL_ACTED_FOR("ep")} ORDER BY ep.id`
+    )
+    .all(userId)) as { place_id: number; event_id: number; ended_at: string | null; played_before: string | null; played_through: string | null; participant_id: number | null; display_name: string | null }[];
+  const ids = (json: string | null) => new Set<number>(json ? (JSON.parse(json) as number[]) : []);
+  const byPlace = new Map<number, { eventId: number; live: boolean; childName: string | null; spans: { before: Set<number>; through: Set<number> | null }[] }>();
+  for (const r of rows) {
+    const at = byPlace.get(r.place_id) ?? { eventId: r.event_id, live: false, childName: null, spans: [] };
+    at.live ||= r.ended_at === null;
+    if (r.participant_id !== null) at.childName = r.display_name;
+    // Live: everything since it was accepted. Ended: what was played between, if that was noted; nothing, if not.
+    if (r.ended_at === null) at.spans.push({ before: ids(r.played_before), through: null });
+    else if (r.played_through !== null) at.spans.push({ before: ids(r.played_before), through: ids(r.played_through) });
+    byPlace.set(r.place_id, at);
+  }
+  return [...byPlace].map(([placeId, h]) => ({
+    placeId,
+    eventId: h.eventId,
+    live: h.live,
+    childName: h.childName,
+    played: (matchId: number) => h.spans.some((s) => !s.before.has(matchId) && (s.through === null || s.through.has(matchId))),
+  }));
+}
+
+/**
+ * A block between two accounts (lib/player-safety.ts `blockPlayer`): any live partnership between them, either holding the place
+ * the other partners, ends quietly (what was played under it stays each side's history), and any partner invitation still open
+ * from one to the other's address is withdrawn. Entries and places are not touched: the holder stays entered, the typed name stays.
+ */
+export async function endPartnershipsAcrossBlock(a: number, b: number): Promise<void> {
+  const db = getDb();
+  const live = (await db
+    .prepare(
+      `SELECT ep.id, ep.tournament_entry_id, ep.league_player_id FROM entry_partners ep
+         LEFT JOIN tournament_entries e ON e.id = ep.tournament_entry_id
+         LEFT JOIN league_players lp ON lp.id = ep.league_player_id
+         LEFT JOIN ladder_players dp ON dp.id = ep.ladder_player_id
+        WHERE ep.accepted_at IS NOT NULL AND ep.ended_at IS NULL
+          AND ((ep.user_id = ? AND COALESCE(e.user_id, lp.user_id, dp.user_id) = ?) OR (ep.user_id = ? AND COALESCE(e.user_id, lp.user_id, dp.user_id) = ?))`
+    )
+    .all(a, b, b, a)) as { id: number; tournament_entry_id: number | null; league_player_id: number | null }[];
+  for (const r of live) await endPartnerships(r.tournament_entry_id !== null ? "tournament" : r.league_player_id !== null ? "league" : "ladder", { rowId: r.id }, "blocked");
+  const emails = new Map(((await db.prepare("SELECT id, email FROM users WHERE id IN (?, ?)").all(a, b)) as { id: number; email: string | null }[]).map((u) => [u.id, u.email]));
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const address = emails.get(to);
+    if (address)
+      await db
+        .prepare("UPDATE entry_partners SET cancelled_at = datetime('now') WHERE invited_by = ? AND email_hash = ? AND accepted_at IS NULL AND cancelled_at IS NULL")
+        .run(from, emailHash(address));
+  }
+}
 
 /**
  * What the entry's holder sees of its partner: an invitation out and until when, or that it was accepted. Never who, except
@@ -311,6 +437,7 @@ export async function acceptPartnerInvitation(
       )
       .run(user.id, child?.id ?? null, inv.id);
     if (spent.changes !== 1) return invitationInvalid();
+    await notePlayedBefore(inv.id, "tournament");
     if (child) await participantEvent(child.id, "tournament.partner", { userId: user.id, name: user.name }, { detail: e.t_name });
     return { ok: true, value: null };
   });
@@ -322,8 +449,9 @@ export async function acceptPartnerInvitation(
 }
 
 /**
- * Take the partner off an entry: the holder, or the partner (the guardian, for a child). The typed name stays on the draw;
- * the partner stops seeing the entry and being told about it. The other side is told, without a name.
+ * Take the partner off an entry: the holder, or the partner (the guardian, for a child). The typed name stays on the draw and
+ * the entry stays entered; the partner stops seeing the entry as theirs, acting on it and being told about it, and keeps what
+ * the pair played meanwhile as their history (ADR 0098). The other side is told, without a name.
  */
 export async function endPartner(userId: number, entryId: unknown): Promise<PartnerResult<null>> {
   const id = Number(entryId);
@@ -337,10 +465,7 @@ export async function endPartner(userId: number, entryId: unknown): Promise<Part
     .get(id)) as { id: number; user_id: number; holder: number | null; tournament_id: number } | undefined;
   if (!row || (row.user_id !== userId && row.holder !== userId)) return refuse("PTN_NONE", 404);
   const byPartner = row.user_id === userId;
-  const done = await db
-    .prepare("UPDATE entry_partners SET ended_at = datetime('now'), ended_reason = ? WHERE id = ? AND ended_at IS NULL")
-    .run(byPartner ? "partner_left" : "removed", row.id);
-  if (done.changes !== 1) return refuse("PTN_NONE", 404);
+  if ((await endPartnerships("tournament", { rowId: row.id }, byPartner ? "partner_left" : "removed")) !== 1) return refuse("PTN_NONE", 404);
   const { tellEntrant, tournamentById } = await import("./tournaments");
   const t = await tournamentById(row.tournament_id);
   const other = byPartner ? row.holder : row.user_id;
@@ -358,7 +483,7 @@ export async function endPartnersOfEntry(entryId: number, beforeDraw: boolean): 
   await db.prepare("UPDATE entry_partners SET cancelled_at = datetime('now') WHERE tournament_entry_id = ? AND accepted_at IS NULL AND cancelled_at IS NULL").run(entryId);
   if (!beforeDraw) return;
   const told = await partnerAccounts(entryId);
-  await db.prepare("UPDATE entry_partners SET ended_at = datetime('now'), ended_reason = 'withdrawn' WHERE tournament_entry_id = ? AND accepted_at IS NOT NULL AND ended_at IS NULL").run(entryId);
+  await endPartnerships("tournament", { placeId: entryId }, "withdrawn");
   if (told.length === 0) return;
   const { tellEntrant, tournamentById } = await import("./tournaments");
   const e = (await db.prepare("SELECT tournament_id FROM tournament_entries WHERE id = ?").get(entryId)) as { tournament_id: number };

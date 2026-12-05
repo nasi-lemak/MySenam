@@ -8,6 +8,8 @@ import { declaredAdult } from "./player-profiles";
 import { guardianshipOf, participantEvent } from "./participants";
 import {
   emailHash,
+  endPartnerships,
+  notePlayedBefore,
   firstName,
   invitationInvalid,
   LIVE_PARTNER,
@@ -42,7 +44,8 @@ import {
  * place's emails (lib/leagues.ts `tellPlace`, lib/ladders.ts `tellPlayer`), and reports, confirms and disputes its results as the
  * holder does: either account is that side, so one side never confirms its own report. Nothing else changes: the holder pays,
  * arranges, challenges and answers challenges, and leaves; box-mates' numbers and a match's messages stay the holder's; who is rated
- * stays as it was. Either side may take the partner off; the place leaving ends it.
+ * stays as it was. Either side may take the partner off; the place leaving ends it, as does a block between the two. What the pair
+ * played while it was live stays the former partner's history (ADR 0098, lib/entry-partners.ts `partnerHistory`).
  */
 
 export type PlaceKind = "league" | "ladder";
@@ -230,6 +233,7 @@ export async function acceptPlaceInvitation(user: { id: number; name: string }, 
       )
       .run(user.id, inv.id);
     if (spent.changes !== 1) return invitationInvalid();
+    await notePlayedBefore(inv.id, p.kind);
     // A child's place: who partners them is on their record, for the guardians who act for them.
     if (p.participant_id !== null) await participantEvent(p.participant_id, `${p.kind}.partner`, { userId: user.id, name: user.name }, { venueId: p.venue_id, detail: p.event_name });
     return { ok: true, value: null };
@@ -253,8 +257,9 @@ async function tellAccount(userId: number, p: Pick<PlaceRow, "venue_id" | "event
 }
 
 /**
- * Take the partner off a place: its holder, or the partner. The typed name stays; the partner stops seeing the place and being
- * told about it. The other side is told, without a name.
+ * Take the partner off a place: its holder, or the partner. The typed name stays and the place stays in; the partner stops seeing
+ * the place as theirs, acting on it and being told about it, and keeps what the pair played meanwhile as their history (ADR 0098).
+ * The other side is told, without a name.
  */
 export async function endPlacePartner(userId: number, kind: PlaceKind, playerId: unknown): Promise<PartnerResult<null>> {
   const id = Number(playerId);
@@ -266,8 +271,7 @@ export async function endPlacePartner(userId: number, kind: PlaceKind, playerId:
   const p = row ? await placeRow(kind, id) : undefined;
   if (!row || !p || (row.user_id !== userId && p.user_id !== userId)) return refuse("PTP_NONE", 404);
   const byPartner = row.user_id === userId;
-  const done = await db.prepare("UPDATE entry_partners SET ended_at = datetime('now'), ended_reason = ? WHERE id = ? AND ended_at IS NULL").run(byPartner ? "partner_left" : "removed", row.id);
-  if (done.changes !== 1) return refuse("PTP_NONE", 404);
+  if ((await endPartnerships(kind, { rowId: row.id }, byPartner ? "partner_left" : "removed")) !== 1) return refuse("PTP_NONE", 404);
   const other = byPartner ? p.user_id : row.user_id;
   if (other !== null)
     await tellAccount(other, { ...p, kind }, (tr) => tr("ptp.mail.ended.s", { l: p.event_name }), (tr) => tr(byPartner ? "ptp.mail.ended.left" : "ptp.mail.ended.removed", { l: p.event_name }));
@@ -283,7 +287,7 @@ export async function endPartnersOfPlace(kind: PlaceKind, playerId: number): Pro
   await db.prepare(`UPDATE entry_partners SET cancelled_at = datetime('now') WHERE ${COLUMN[kind]} = ? AND accepted_at IS NULL AND cancelled_at IS NULL`).run(playerId);
   const told = await placePartnerAccounts(kind, playerId);
   if (told.length === 0) return;
-  await db.prepare(`UPDATE entry_partners SET ended_at = datetime('now'), ended_reason = 'withdrawn' WHERE ${COLUMN[kind]} = ? AND accepted_at IS NOT NULL AND ended_at IS NULL`).run(playerId);
+  await endPartnerships(kind, { placeId: playerId }, "withdrawn");
   const p = await placeRow(kind, playerId);
   if (p) for (const u of told) await tellAccount(u, { ...p, kind }, (tr) => tr("ptp.mail.ended.s", { l: p.event_name }), (tr) => tr("ptp.mail.ended.withdrawn", { l: p.event_name }));
 }

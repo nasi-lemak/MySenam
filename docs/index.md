@@ -168,7 +168,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0094 Deploy the build the release verification tested](architecture/decisions/0094-deploy-the-build-the-release-verification-tested.md) ·
 [0095 Classes are always offered on MySenam's own site, and an empty classes page invites whoever runs them](architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md) ·
 [0096 The front page offers four ways in, each searched where it already is, and shows only what is really there](architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md) ·
-[0097 The booking form chooses a pass, staff scan customers in, and a printed poster lets people check themselves in](architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md)
+[0097 The booking form chooses a pass, staff scan customers in, and a printed poster lets people check themselves in](architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md) ·
+[0098 A former doubles partner keeps what they played; ending a partnership ends only what it allowed](architecture/decisions/0098-former-partners-keep-their-history.md)
 
 ## Integrations
 

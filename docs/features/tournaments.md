@@ -1179,7 +1179,9 @@ the entry's account, never the partner, as [known limitations](../roadmap/known-
 ratings are a pure function of the ledger ([ADR 0031](../architecture/decisions/0031-ratings-from-a-ledger-of-results.md)).
 A child accepted as a partner makes the pair a **declared minor's** on every public surface: both are shown by first
 name and initial ([names of minors](#names-of-minors-on-public-pages)). Either side may take the partner off (each
-told, without a name); withdrawing the entry before the draw ends it, and the partner is told. An account erased
+told, without a name); withdrawing the entry before the draw ends it, and the partner is told; a block between the two
+ends it quietly. Ending it ends what it allowed and nothing else: the entry stays entered and what the pair played stays
+the former partner's ([a former partner's history](#a-former-partners-history)). An account erased
 is nobody's partner any more and its invitations go; invitations never accepted are deleted two days after they
 run out; the partner's export lists the entries they were the partner on.
 
@@ -1215,7 +1217,8 @@ Nothing else changes: the holder pays (a partner's emails leave the fee out), ar
 alone challenges, answers a challenge, proposes or agrees a time, attaches a booking and confirms a held court; box-mates'
 numbers and an opponent's number on a ladder, and a match's [messages](player-messages.md), stay the holder's. **Who is
 rated stays as it was** ([ratings and rankings](#ratings-and-rankings)): the place's account, never the partner. Either side
-may take the partner off, each told without a name. **The place leaving** (or staff removing it, or the holder's account
+may take the partner off, each told without a name; a block between the two ends it quietly; what the pair played meanwhile
+stays the former partner's ([a former partner's history](#a-former-partners-history)). **The place leaving** (or staff removing it, or the holder's account
 erased) ends the partner's place and tells them: it is ended rather than kept, so a player who joins again does not bring
 back an old partner. Invitations never accepted are deleted two days after they run out; an account erased is nobody's
 partner any more; the partner's export lists the places they were the partner on (`placePartners`), by league or ladder,
@@ -1239,6 +1242,33 @@ guardian's account; the scheduler keeps one person off two courts at once the
 same way. A guardian closing their account leaves the participant's entry in
 place, without the account; a participant's record erased takes them out of
 what is still to come and their name off every draw and box.
+
+### A former partner's history
+
+Decided 6 December 2026 ([ADR 0098](../architecture/decisions/0098-former-partners-keep-their-history.md)). A partnership
+(a tournament pair's, a box league's or a ladder's, above) and what the pair played are kept apart: the partnership is what
+the partner may do, the play is the event's own record.
+
+**Ending a partnership**, however it ends — either side taking the partner off, the entry withdrawn before the draw, the
+place leaving, or a block between the two — ends, at once, everything it allowed: the former partner no longer sees the
+entry or place as theirs in [Your matches](#your-matches) or on its page, is sent nothing about it, and cannot report or
+answer its results. It changes nothing else: the entry or place stays in, its typed partner name stays on the draw or in the
+boxes, its matches and results stay as they are, and a registration for a later event stays until its holder withdraws it.
+A block ends it **quietly** (neither side is told) and withdraws any partner invitation still open from either to the
+other's address; an invitation cannot be accepted across a block, and can be made again once unblocked. Nothing picks a
+partner automatically: a partner is only ever who the holder invites by address, and a former partner's history is never
+used to suggest or prefill anybody.
+
+**What a former partner keeps.** When a partnership is accepted and when it ends, the place's matches that already had a
+result are noted (migration 0389): the partner's share is what had a result in between. So a former partner keeps, in
+[past competitions](#past-competitions), every event or season they played in with the pair — the matches won, drawn and
+lost **in their share only**, and the pair's place (*Winner*, a rank, a box) when they partnered every match the place
+played there, otherwise *took part*. One they played no match in is not listed. Made again on the same place, their
+partnerships count as one, nothing twice. A result corrected later is shown as it now stands.
+
+**Privacy.** The history names nobody — no holder, partner or opponent, no address or number — and is the account's alone
+(`private, no-store`). A child's partnership, accepted by a guardian, is seen by that guardian only while they still act for
+the child. Erasing the partner's account takes their history with it; erasing the holder's leaves the partner's, nameless.
 
 ## Box leagues
 
@@ -2689,13 +2719,13 @@ Below *Your matches*, the account page has **Past competitions** (`src/component
 somebody it still acts for in, once it is over, the latest to end first —
 
 - a tournament (a division of a competition with the competition's name) finished or called off, of its own entry, an
-  entry it made for somebody it still acts for, and a pair's entry it is the [partner](#a-partner-with-their-own-account)
-  on; a place on a waiting list that never got in is not listed;
+  entry it made for somebody it still acts for, and a pair's entry it is or was the [partner](#a-partner-with-their-own-account)
+  on ([a former partner's history](#a-former-partners-history)); a place on a waiting list that never got in is not listed;
 - each finished season of a box league, of its own place, those it holds for people it acts for, and a pair's place it is
-  the [partner](#a-partner-with-their-own-account-in-leagues-and-ladders) on (a player who has left the league since
-  keeps the seasons they played);
+  or was the [partner](#a-partner-with-their-own-account-in-leagues-and-ladders) on (a player who has left the league
+  since keeps the seasons they played, and a former partner those they played in);
 - each ended season of a [club ladder](#club-ladders), of its own place (one it has since left included), those it holds
-  for people it acts for, a team's on a ladder of teams (as for a team league), and a pair's place it is the partner on;
+  for people it acts for, a team's on a ladder of teams (as for a team league), and a pair's place it is or was the partner on;
 - a team league finished or closed, of a team the account was on (a member who has left the team since included) or put
   a child on.
 
@@ -2708,7 +2738,9 @@ final order archived when it ended, or *off the ladder before the season ended* 
 during it (the season's own log says so); *Winner* for first, marked in the lime accent. A group-and-knockout event's
 page gives no places ([ADR 0032](../architecture/decisions/0032-consolation-draws-and-double-elimination.md): knockouts and double eliminations only), so none is made
 up: its final's winner and runner-up, then the knockout round anybody else went out in (*Knocked out: Semi-finals*), or
-for those out in the groups their place in their own group's table (*Out in group 2: 3 of 3*). While a correction's
+for those out in the groups their place in their own group's table (*Out in group 2: 3 of 3*). A pair's partner, now or
+before, counts only the matches played while partnering it, and has the pair's place only if they partnered all of them
+(otherwise *took part*). While a correction's
 issue is open the event's page shows no places, and nor does this. An entry that withdrew, retired or was disqualified says so, and an event the organiser called off says *called off*.
 Nobody else is named: no opponent, no other entrant. The latest five are shown, the rest on asking (*Show all*), and
 nothing at all when there is none
@@ -2748,6 +2780,7 @@ nothing at all when there is none
 | Who you play next in a knockout, once per pairing; emails linking to the match; the sport's own score hint | `src/lib/tournaments.ts` (`tellKnownOpponents`, `matchLink`), `src/lib/leagues.ts` (`tellPlayer`), `src/lib/result-text.ts` (`scoreExample`), `src/components/useScrollToHash.ts`, `db/migrations/0355_entry_partners.sql` | `tests/next-opponent-mails.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A league's or ladder's pair's partner with their own account: invited and accepted as above (an adult for themselves), the place's emails, results for the side, a child's league place with an adult partner, ending on leaving, export and erasure | `src/lib/place-partners.ts`, `src/lib/leagues.ts` (`tellPlace`, `sideOf`), `src/lib/ladders.ts` (`tellPlayer`, `partnerPlaces`), `src/lib/my-matches.ts`, `src/components/PartnerInvite.tsx`, `db/migrations/0363_place_partners.sql` | `tests/place-partners.test.ts`, `tests/components/place-partners.test.tsx` |
+| A former partner's history: ending a partnership (either side, withdrawal, the place leaving, a block) ends its rights only; the matches played under it kept, counted once, nameless | `src/lib/entry-partners.ts` (`notePlayedBefore`, `endPartnerships`, `partnerHistory`, `endPartnershipsAcrossBlock`), `src/lib/place-partners.ts`, `src/lib/player-safety.ts`, `src/lib/past-competitions.ts`, `db/migrations/0389_partner_play_kept.sql` | `tests/partner-history.test.ts` |
 | Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | Past competitions: tournaments, box-league and ladder seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` and `src/app/ladders/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |

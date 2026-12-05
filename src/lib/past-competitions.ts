@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import type { PartnerHistory } from "./entry-partners";
 import { ACTS_FOR } from "./participants";
 
 /**
@@ -7,14 +8,19 @@ import { ACTS_FOR } from "./participants";
  * ended for them and a link to its results:
  *
  * - a tournament (a division of a competition included) finished or called off, of its own entry, an entry it made for
- *   somebody it acts for, and a pair's entry it is the accepted partner on (lib/entry-partners.ts), a place on a waiting list
+ *   somebody it acts for, and a pair's entry it is or was the accepted partner on (lib/entry-partners.ts), a place on a waiting list
  *   that never got in left out;
  * - a box league's finished seasons, each on its own, of its places, those it holds for people it acts for, and a pair's
- *   place it is the partner on (lib/place-partners.ts);
+ *   place it is or was the partner on (lib/place-partners.ts);
  * - a team league finished or closed, of a team the account was on (a member who has since left included) or put a child on;
  * - a ladder's ended seasons, each on its own, of its places (a team's on a ladder of teams, as for a team league), those it
  *   holds for people it acts for, and a pair's place it is the partner on: the rank in the season's archived final order, or
  *   that the place came off the ladder during the season (its log says so).
+ *
+ * A pair's place partnered counts while partnering it and after: a former partner keeps each event or season they played in,
+ * their record being the matches played while the partnership was live, and the pair's place only if they partnered all of
+ * them (otherwise *took part*); a partnership that never played is not listed once it has ended (ADR 0098,
+ * lib/entry-partners.ts `partnerHistory`).
  *
  * Read from each competition's own functions, as its pages read them, so a place here is the place on its page. Nobody else
  * is named: no opponent, and the person the account acts for to it alone (`forName`). Nothing here changes anything.
@@ -79,10 +85,30 @@ function recordOf(matches: Side[], id: number): { won: number; drawn: number; lo
   return r;
 }
 
+/** A place the account holds (`partner` null) or is, or was, the accepted partner on. */
+interface Held {
+  eventId: number;
+  forName: string | null;
+  partner: PartnerHistory | null;
+}
+
+/**
+ * The part of a place's played matches that is this account's: all of them for its own place; for a pair it partnered, those
+ * played while the partnership was live (ADR 0098), and none listed at all if it played none of them, unless it is still the
+ * partner of a place that played nothing (an event called off, a performance). `whole`: it partnered every one of them, so the
+ * pair's place is theirs too.
+ */
+function shareOf<M extends { id: number }>(partner: PartnerHistory | null, matches: M[]): { matches: M[]; whole: boolean } | null {
+  if (!partner) return { matches, whole: true };
+  const mine = matches.filter((m) => partner.played(m.id));
+  if (mine.length === 0) return partner.live && matches.length === 0 ? { matches: [], whole: true } : null;
+  return { matches: mine, whole: mine.length === matches.length };
+}
+
 async function pastTournaments(userId: number): Promise<PastCompetition[]> {
   const db = getDb();
   const { tournamentDetail } = await import("./tournaments");
-  const { partneredEntries } = await import("./entry-partners");
+  const { partnerHistory } = await import("./entry-partners");
   const held = (await db
     .prepare(
       `SELECT e.id, e.tournament_id, e.participant_id, p.display_name FROM tournament_entries e
@@ -91,24 +117,28 @@ async function pastTournaments(userId: number): Promise<PastCompetition[]> {
           AND (e.participant_id IS NULL OR ${ACTS_FOR("p")})`
     )
     .all(userId, userId, userId)) as { id: number; tournament_id: number; participant_id: number | null; display_name: string | null }[];
-  const mine = new Map(held.map((e) => [e.id, { tournamentId: e.tournament_id, forName: e.participant_id !== null ? e.display_name : null, asPartner: false }]));
-  for (const p of await partneredEntries(userId))
-    if (!mine.has(p.entryId)) mine.set(p.entryId, { tournamentId: p.tournamentId, forName: p.childName, asPartner: true });
+  const mine = new Map<number, Held>(held.map((e) => [e.id, { eventId: e.tournament_id, forName: e.participant_id !== null ? e.display_name : null, partner: null }]));
+  for (const p of await partnerHistory(userId, "tournament")) if (!mine.has(p.placeId)) mine.set(p.placeId, { eventId: p.eventId, forName: p.childName, partner: p });
 
   const out: PastCompetition[] = [];
   const details = new Map<number, Awaited<ReturnType<typeof tournamentDetail>>>();
   for (const [entryId, e] of mine) {
-    if (!details.has(e.tournamentId)) details.set(e.tournamentId, await tournamentDetail(e.tournamentId));
-    const d = details.get(e.tournamentId);
+    if (!details.has(e.eventId)) details.set(e.eventId, await tournamentDetail(e.eventId));
+    const d = details.get(e.eventId);
     if (!d || (d.status !== "finished" && d.status !== "cancelled")) continue;
     const entry = d.entries.find((x) => x.id === entryId);
     if (!entry || entry.status === "waitlisted") continue;
     const field = d.entries.filter((x) => x.status === "entered").length;
     const played = d.matches.filter((m) => m.status === "done" || m.status === "walkover" || m.status === "retired");
-    const sides: Side[] = played.map((m) => ({ a: m.a, b: m.b, winner: m.winner, drawn: m.status === "done" && m.winner === null }));
+    const ofEntry = played.filter((m) => m.a === entryId || m.b === entryId);
+    const share = shareOf(e.partner, ofEntry);
+    if (!share) continue;
+    const sides: Side[] = share.matches.map((m) => ({ a: m.a, b: m.b, winner: m.winner, drawn: m.status === "done" && m.winner === null }));
     const performance = d.format === "performance";
     let outcome: PastOutcome;
     if (d.status === "cancelled") outcome = { kind: "called_off" };
+    // A former partner who played only part of it: they took part, the pair's place being the pair's.
+    else if (!share.whole) outcome = { kind: "played" };
     else if (entry.status === "withdrawn" || entry.out?.reason === "withdrawn") outcome = { kind: "withdrew" };
     else if (entry.out?.reason === "retired") outcome = { kind: "retired" };
     else if (entry.out?.reason === "disqualified") outcome = { kind: "disqualified" };
@@ -124,7 +154,7 @@ async function pastTournaments(userId: number): Promise<PastCompetition[]> {
       startsOn: d.startsOn,
       endsOn: d.endsOn,
       forName: e.forName,
-      asPartner: e.asPartner,
+      asPartner: e.partner !== null,
       season: null,
       outcome,
       record: performance || d.status === "cancelled" ? null : recordOf(sides, entryId),
@@ -174,19 +204,21 @@ function placeIn(d: Detail, entryId: number, field: number): PastOutcome {
   }
 }
 
+type LeagueMatch = { id: number; player_a: number; player_b: number; winner: number | null; status: string };
+
 async function pastLeagueSeasons(userId: number): Promise<PastCompetition[]> {
   const db = getDb();
   const { leagueDetail } = await import("./leagues");
-  const { partneredPlaces } = await import("./place-partners");
+  const { partnerHistory } = await import("./entry-partners");
   const held = (await db
     .prepare(
       `SELECT lp.id, lp.league_id, lp.name, lp.participant_id FROM league_players lp LEFT JOIN participants p ON p.id = lp.participant_id
         WHERE lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})`
     )
     .all(userId, userId, userId)) as { id: number; league_id: number; name: string; participant_id: number | null }[];
-  const mine = new Map(held.map((p) => [p.id, { leagueId: p.league_id, forName: p.participant_id !== null ? p.name : null, asPartner: false }]));
-  for (const p of await partneredPlaces(userId, "league"))
-    if (!mine.has(p.playerId)) mine.set(p.playerId, { leagueId: p.eventId, forName: null, asPartner: true });
+  const mine = new Map<number, Held>(held.map((p) => [p.id, { eventId: p.league_id, forName: p.participant_id !== null ? p.name : null, partner: null }]));
+  // A pair's place partnered (a league never takes a child as the partner): the seasons played while partnering it.
+  for (const p of await partnerHistory(userId, "league")) if (!mine.has(p.placeId)) mine.set(p.placeId, { eventId: p.eventId, forName: null, partner: p });
   if (mine.size === 0) return [];
   const ids = [...mine.keys()];
   const seasons = (await db
@@ -204,6 +236,18 @@ async function pastLeagueSeasons(userId: number): Promise<PastCompetition[]> {
     const box = d.boxes.find((b) => b.boxNo === place.boxNo);
     const standing = box?.table.find((x) => x.entryId === s.player_id);
     const e = mine.get(s.player_id)!;
+    let share: { matches: LeagueMatch[]; whole: boolean } | null = null;
+    if (e.partner) {
+      const played = (await db
+        .prepare(
+          `SELECT m.id, m.player_a, m.player_b, m.winner, m.status FROM league_matches m JOIN league_seasons x ON x.id = m.season_id
+            WHERE x.league_id = ? AND x.number = ? AND (m.player_a = ? OR m.player_b = ?) AND m.status IN ('reported', 'confirmed', 'disputed', 'walkover')`
+        )
+        .all(d.id, s.number, s.player_id, s.player_id)) as LeagueMatch[];
+      share = shareOf(e.partner, played);
+      if (!share || share.matches.length === 0) continue;
+    }
+    const counted = share?.matches.filter((m) => m.status === "confirmed" || m.status === "walkover");
     out.push({
       key: `league-${d.id}-${s.number}-${s.player_id}`,
       kind: "league",
@@ -213,14 +257,23 @@ async function pastLeagueSeasons(userId: number): Promise<PastCompetition[]> {
       startsOn: d.viewing.startsOn,
       endsOn: d.viewing.endsOn,
       forName: e.forName,
-      asPartner: e.asPartner,
+      asPartner: e.partner !== null,
       season: s.number,
-      outcome: place.withdrawn
+      outcome: share && !share.whole
+        ? { kind: "played" }
+        : place.withdrawn
         ? { kind: "withdrew" }
         : place.finish
           ? { kind: "place", place: place.finish, of: box?.table.filter((x) => !d.places.find((p) => p.playerId === x.entryId)?.withdrawn).length ?? place.finish, box: place.boxNo, move: place.move }
           : { kind: "played" },
-      record: standing ? { won: standing.won, drawn: standing.drawn, lost: standing.lost } : null,
+      record: counted
+        ? recordOf(
+            counted.map((m) => ({ a: m.player_a, b: m.player_b, winner: m.winner, drawn: m.status === "confirmed" && m.winner === null })),
+            s.player_id
+          )
+        : standing
+          ? { won: standing.won, drawn: standing.drawn, lost: standing.lost }
+          : null,
       link: `/leagues/${d.id}?season=${s.number}`,
     });
   }
@@ -278,7 +331,7 @@ async function pastTeamLeagues(userId: number): Promise<PastCompetition[]> {
 async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
   const db = getDb();
   const { ladderById } = await import("./ladders");
-  const { partneredPlaces } = await import("./place-partners");
+  const { partnerHistory } = await import("./entry-partners");
   // Its own places (left ones too: a season they finished stays theirs), those it holds for people it acts for, a team's it was
   // on or put a child on (as for a team league), then a pair's place it is the partner on.
   const held = (await db
@@ -287,9 +340,7 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
         WHERE lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})`
     )
     .all(userId, userId, userId)) as { id: number; ladder_id: number; participant_id: number | null; display_name: string | null }[];
-  const mine = new Map<number, { ladderId: number; forName: string | null; asPartner: boolean }>(
-    held.map((p) => [p.id, { ladderId: p.ladder_id, forName: p.participant_id !== null ? p.display_name : null, asPartner: false }])
-  );
+  const mine = new Map<number, Held>(held.map((p) => [p.id, { eventId: p.ladder_id, forName: p.participant_id !== null ? p.display_name : null, partner: null }]));
   const teamRows = (await db
     .prepare(
       `SELECT DISTINCT lp.id, lp.ladder_id, m.user_id, p.display_name FROM ladder_players lp
@@ -300,9 +351,10 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
   for (const r of teamRows) {
     const before = mine.get(r.id);
     const forName = r.user_id === userId || (before && before.forName === null) ? null : before ? `${before.forName}, ${r.display_name ?? ""}` : (r.display_name ?? null);
-    mine.set(r.id, { ladderId: r.ladder_id, forName, asPartner: false });
+    mine.set(r.id, { eventId: r.ladder_id, forName, partner: null });
   }
-  for (const p of await partneredPlaces(userId, "ladder")) if (!mine.has(p.playerId)) mine.set(p.playerId, { ladderId: p.eventId, forName: null, asPartner: true });
+  // A pair's place partnered: the seasons played while partnering it.
+  for (const p of await partnerHistory(userId, "ladder")) if (!mine.has(p.placeId)) mine.set(p.placeId, { eventId: p.eventId, forName: null, partner: p });
   if (mine.size === 0) return [];
 
   const ids = [...mine.keys()];
@@ -322,10 +374,10 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
   );
   const decided = (await db
     .prepare(
-      `SELECT season_id, challenger, challenged, winner FROM ladder_challenges
+      `SELECT id, season_id, challenger, challenged, winner FROM ladder_challenges
         WHERE status IN ('confirmed', 'walkover') AND winner IS NOT NULL AND season_id IN (${seasons.map(() => "?").join(", ")})`
     )
-    .all(...seasons.map((s) => s.id))) as { season_id: number; challenger: number; challenged: number; winner: number }[];
+    .all(...seasons.map((s) => s.id))) as { id: number; season_id: number; challenger: number; challenged: number; winner: number }[];
 
   const out: PastCompetition[] = [];
   const ladders = new Map<number, Awaited<ReturnType<typeof ladderById>>>();
@@ -335,12 +387,17 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
     if (!ladder) continue;
     const ranks = JSON.parse(s.final_ranks) as { rank: number; playerId: number }[];
     for (const [playerId, p] of mine) {
-      if (p.ladderId !== s.ladder_id) continue;
+      if (p.eventId !== s.ladder_id) continue;
       const ranked = ranks.find((r) => r.playerId === playerId);
       // On the final order, or came off during the season; a season before they joined or after they came off is not theirs.
       const cameOff = !ranked && offIn.has(`${s.id}-${playerId}`);
       if (!ranked && !cameOff) continue;
-      const sides: Side[] = decided.filter((c) => c.season_id === s.id).map((c) => ({ a: c.challenger, b: c.challenged, winner: c.winner, drawn: false }));
+      const share = shareOf(
+        p.partner,
+        decided.filter((c) => c.season_id === s.id && (c.challenger === playerId || c.challenged === playerId))
+      );
+      if (!share || (p.partner && share.matches.length === 0)) continue;
+      const sides: Side[] = share.matches.map((c) => ({ a: c.challenger, b: c.challenged, winner: c.winner, drawn: false }));
       out.push({
         key: `ladder-${s.ladder_id}-${s.number}-${playerId}`,
         kind: "ladder",
@@ -350,9 +407,9 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
         startsOn: s.started_on,
         endsOn: s.ended_on,
         forName: p.forName,
-        asPartner: p.asPartner,
+        asPartner: p.partner !== null,
         season: s.number,
-        outcome: ranked ? { kind: "place", place: ranked.rank, of: ranks.length } : { kind: "off_ladder" },
+        outcome: !share.whole ? { kind: "played" } : ranked ? { kind: "place", place: ranked.rank, of: ranks.length } : { kind: "off_ladder" },
         record: recordOf(sides, playerId),
         link: `/ladders/${s.ladder_id}?season=${s.number}`,
       });

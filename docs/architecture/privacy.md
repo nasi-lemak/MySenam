@@ -854,7 +854,10 @@ was sent to is kept only as a keyed hash, with a keyed hash of the link; the hol
 the partner's account deletes their rows and the invitations they sent that were never accepted; erasing a child's
 record deletes theirs; invitations never accepted are deleted two days after they run out or are withdrawn; the
 partner's export lists the entries they were the partner on (`tournamentPartners`)
-([the feature](../features/tournaments.md#a-partner-with-their-own-account)).
+([the feature](../features/tournaments.md#a-partner-with-their-own-account)). The same rows hold a box league's or a
+ladder's partner, and, from migration 0389, the ids of the place's matches that had a result when the partnership was
+accepted and when it ended (no result, name or contact): what a former partner played, kept as theirs until their account
+is erased ([a former partner's history](../features/tournaments.md#a-former-partners-history)).
 
 ### A calendar feed of an account's matches
 

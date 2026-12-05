@@ -513,7 +513,10 @@ other, and neither can join a game the other hosts or plays in, refused in the
 same words as a closed game. Blocking withdraws invitations between them and
 quietly turns down anything the blocked player asked of the blocker's games;
 somebody already in stays until the host removes them, because a paid share
-may hang on it. Reports (no-show, abuse, spam, safety, other) go to the
+may hang on it. A doubles partnership between them on a tournament entry, a box
+league's or a ladder's place ends, quietly, and partner invitations between them
+are withdrawn; the entry or place stays, and what was played together stays each
+side's ([a former partner's history](tournaments.md#a-former-partners-history)). Reports (no-show, abuse, spam, safety, other) go to the
 owner's list (`/api/admin/player-reports`), one open report per person, at
 most ten a day from one player. The platform owner reads them on the
 dashboard under *Reports about players* (`src/components/admin/PlayerReportsPanel.tsx`):

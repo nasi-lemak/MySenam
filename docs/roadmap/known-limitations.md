@@ -1221,10 +1221,13 @@ outbox (the Email row: unverified); the Malay, Chinese and Tamil wording is mach
 browser scenario. **Past competitions** gives a group-and-knockout event no overall places, as its page gives none (ADR 0032): the
 final's two sides, the knockout round anybody else went out in, or a place in their own group. A ladder season is listed
 only once it has ended, from the final order archived then; a place that came off the ladder during a season is listed
-for that season without a rank. A pair's partner whose partnership has ended (ended by either side, or by a withdrawal
-before the draw) and a guardian who no longer acts for a child no longer see that entry, as they no longer see its
-matches: the partner rule is the partnership's own (it is how ending one works), and the guardian rule keeps a child's
-record from an account that no longer acts for them. A tournament
+for that season without a rank. A former partner keeps the events they played in
+([ADR 0098](../architecture/decisions/0098-former-partners-keep-their-history.md)), their share being the matches whose result
+was entered while the partnership was live: a match played under it whose result is entered only after it ended is nobody's
+share, and partnerships that ended before migration 0389 noted nothing, so they show no history. A block ends a partnership,
+but cannot be made from the partnership itself (the holder is never told who accepted): it is made where the two otherwise
+met, or the partnership is ended instead. A guardian who no longer acts for a child no longer sees that entry, which keeps a
+child's record from an account that no longer acts for them. A tournament
 at a venue the account can no longer see is still listed, and its link answers as the page does. Tested on PGlite, with no browser scenario.
 
 ### Archiving past claims

@@ -119,6 +119,9 @@ export async function blockPlayer(blockerId: number, blockedId: number, opts: { 
             AND listing_id IN (SELECT id FROM opponent_listings WHERE booker_id = ?)`
       )
       .run(blockerId, blockedId);
+    // A doubles partnership between them ends, quietly, and partner invitations between them are withdrawn; entries stay, and
+    // what was played together stays each side's history (ADR 0098).
+    await (await import("./entry-partners")).endPartnershipsAcrossBlock(blockerId, blockedId);
   });
   return { ok: true };
 }
