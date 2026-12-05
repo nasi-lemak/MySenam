@@ -131,11 +131,13 @@ export function homeSearchHref(c: HomeChoice, today: string): string {
 
 /**
  * The activity a mode starts on when somebody switches to it: the one already chosen where this mode offers it,
- * else nothing chosen (any) where the mode allows that, else its first.
+ * else nothing chosen (any) where the mode allows that, else the signed-in customer's usual activity where this
+ * mode offers it, else its first (the most popular).
  */
-export function sportForMode(sport: string, offered: readonly string[], anyAllowed: boolean): string {
+export function sportForMode(sport: string, offered: readonly string[], anyAllowed: boolean, usual = ""): string {
   if (sport && offered.includes(sport)) return sport;
   if (anyAllowed) return "";
+  if (usual && offered.includes(usual)) return usual;
   return offered[0] ?? "";
 }
 

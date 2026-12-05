@@ -3,7 +3,8 @@
 - **Status:** current, decided 4 December 2026 by the owner (the homepage redesign brief), with the choices below marked as the team's where
   the brief left them open. Supersedes the front-page part of the decision recorded in the roadmap on 22 November 2026 (the court search
   alone, with *Not booking a court?* beside it) and the front-page part of
-  [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md). The page is described in
+  [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md). Amended 5 December 2026 by the owner: a signed-in customer's default
+  activity is their usual one (see *Changes*). The page is described in
   [discovery](../../features/discovery.md#the-front-page).
 
 ## Context
@@ -28,9 +29,9 @@ link and search kept working.
   is called *Drop in* (*Walk in & get active*), and says the venue decides on the day whether there is room.
 - **The front page's address keeps the choices** (`for`, `sport`, `date`, `time`, `level`, beside the venue list's own `area`, `near`, `has`),
   written as they change without a new history entry, so Back, a refresh or a shared link finds them. This browser remembers the last way,
-  a chosen activity and a place (`localStorage`), used only when the address says neither the way nor the activity. A default activity (the
-  most popular, for a court) is neither written nor carried to another way: a game or class search starts at any activity unless one was
-  chosen.
+  a chosen activity and a place (`localStorage`), used only when the address says neither the way nor the activity. A default activity (a
+  signed-in customer's usual one where the way offers it, else the most popular, for a court or a drop-in) is neither written nor carried to
+  another way: a game or class search starts at any activity unless one was chosen.
 - **Discovery is real inventory.** Below the search: the activities here with each way to do them, the soonest open games, the soonest classes,
   places to drop in (today, else tomorrow, with hours and the desk price, never how full), then the venue list as before. Each section is
   drawn only when it has something; nothing is invented, ranked by a model or paid for.
@@ -44,3 +45,10 @@ link and search kept working.
 - The front page asks for open games, the next fortnight's classes and the drop-in offer on each view; the drop-in offer is kept ten minutes
   (`dropInOffer` in `src/lib/store.ts`), like the activities' popularity.
 - Not built, and on the roadmap: a next free time per venue card, favourites, a list of recent searches, the mascot's artwork and dark mode.
+
+## Changes
+
+- **5 December 2026, the owner:** a signed-in customer's court search and drop-in start at the activity they play most here (the first of
+  their usual places, `usualFor` in `src/lib/usual.ts`, on a storefront only its venues) where that way offers it, rather than the most
+  popular: somebody who plays badminton every week was offered the gym first. It is still a default: the address and this browser's memory
+  come first, and it is not written into the address or carried to a game or class search.

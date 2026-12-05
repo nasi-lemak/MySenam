@@ -47,6 +47,13 @@ describe("switching ways in", () => {
     expect(sportForMode("badminton", ["gym", "swimming"], false)).toBe("gym");
     expect(sportForMode("", [], false)).toBe("");
   });
+
+  it("starts a court search on a signed-in customer's usual activity where it is offered, never over a choice or any", () => {
+    expect(sportForMode("", ["gym", "badminton"], false, "badminton")).toBe("badminton");
+    expect(sportForMode("", ["gym", "futsal"], false, "badminton")).toBe("gym");
+    expect(sportForMode("futsal", ["gym", "futsal", "badminton"], false, "badminton")).toBe("futsal");
+    expect(sportForMode("", ["gym", "badminton"], true, "badminton")).toBe("");
+  });
 });
 
 describe("the front page's address", () => {

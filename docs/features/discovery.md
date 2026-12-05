@@ -26,7 +26,10 @@ place and keeps the place, the day and a chosen activity where the new way
 has them. The court search starts at the most popular activity
 ([activities](activities.md#search-and-discovery)); classes and games start
 at any activity unless one was chosen; dropping in starts at the activity
-most venues let people walk in for. *Drop in* says the venue decides on the
+most venues let people walk in for. For a signed-in customer, the court
+search and dropping in start instead at the activity they play most here
+(the first of [their usual places](booking.md#your-usual)), where that way
+offers it; like the most popular, it is not written into the address. *Drop in* says the venue decides on the
 day whether there is room: a day pass is bought on the venue's page, not
 here.
 

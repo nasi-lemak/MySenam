@@ -23,10 +23,10 @@ const all: HomeModeOffer[] = [
   { mode: "dropin", sports: ["gym"] },
 ];
 
-const show = async (offers = all, start = {}) => {
+const show = async (offers = all, start = {}, usualSport?: string) => {
   render(
     <LanguageProvider locale="en">
-      <HomeSearch offers={offers} start={start} />
+      <HomeSearch offers={offers} start={start} usualSport={usualSport} />
     </LanguageProvider>
   );
   await act(async () => {});
@@ -175,5 +175,30 @@ describe("the address and this browser's memory", () => {
     window.history.replaceState(null, "", "/?for=class");
     await show();
     expect(mode(/Join a class/).getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("a signed-in customer's usual activity", () => {
+  const sport = () => (screen.getByLabelText("Activity") as HTMLSelectElement).value;
+
+  it("starts the court search on it rather than the most popular, without writing it into the address or carrying it to a game", async () => {
+    await show(all, {}, "futsal");
+    expect(sport()).toBe("futsal");
+    expect(new URLSearchParams(window.location.search).get("sport")).toBeNull();
+    await act(async () => void fireEvent.click(mode(/Find a game/)));
+    expect(sport()).toBe("");
+    await act(async () => void fireEvent.click(mode(/Book a venue/)));
+    expect(sport()).toBe("futsal");
+  });
+
+  it("gives way to an activity in the address, and is passed over where the search does not offer it", async () => {
+    window.history.replaceState(null, "", "/?sport=badminton");
+    await show(all, {}, "futsal");
+    expect(sport()).toBe("badminton");
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    window.localStorage.clear();
+    await show(all, {}, "archery");
+    expect(sport()).toBe("badminton");
   });
 });

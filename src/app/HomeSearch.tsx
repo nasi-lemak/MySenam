@@ -60,7 +60,7 @@ function remember(c: HomeChoice) {
  * mode has them; *Find* hands the choices to the page that searches them. The choices are written into the front
  * page's address as they change, so Back, a refresh or a shared link finds them again.
  */
-export function HomeSearch({ offers, start }: { offers: HomeModeOffer[]; start: Partial<HomeChoice> }) {
+export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeModeOffer[]; start: Partial<HomeChoice>; usualSport?: string }) {
   const t = useT();
   const router = useRouter();
   const today = todayISO();
@@ -72,7 +72,7 @@ export function HomeSearch({ offers, start }: { offers: HomeModeOffer[]; start: 
     const date = from.date && from.date >= today && from.date <= addDays(today, DAYS - 1) ? from.date : "";
     return {
       mode,
-      sport: sportForMode(from.sport ?? "", offerFor(mode), spec.anyActivity),
+      sport: sportForMode(from.sport ?? "", offerFor(mode), spec.anyActivity, usualSport),
       date,
       time: from.time ?? "any",
       minutes: null,
@@ -91,7 +91,8 @@ export function HomeSearch({ offers, start }: { offers: HomeModeOffer[]; start: 
   const ids = useId();
 
   // On arriving (and on coming Back, when the page may be the one kept from before): the address first, then what
-  // this browser remembers, then the defaults: a court search, the most popular activity.
+  // this browser remembers, then the defaults: a court search, on a signed-in customer's usual activity, else the most
+  // popular.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const fromAddress = readHomeChoice(q, enabled);
@@ -127,7 +128,7 @@ export function HomeSearch({ offers, start }: { offers: HomeModeOffer[]; start: 
   function pickMode(mode: HomeMode) {
     setChoice((c) => {
       const s = HOME_MODE_SPECS[mode];
-      return { ...c, mode, sport: sportForMode(picked.current ? c.sport : "", offerFor(mode), s.anyActivity) };
+      return { ...c, mode, sport: sportForMode(picked.current ? c.sport : "", offerFor(mode), s.anyActivity, usualSport) };
     });
   }
 

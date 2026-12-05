@@ -21,7 +21,8 @@ import { Highlights } from "@/components/VenueFacilities";
 import { coversFor } from "@/lib/photos";
 import { photoAt, srcSet } from "@/lib/photos-shared";
 import { cookies } from "next/headers";
-import { SESSION_COOKIE } from "@/lib/auth";
+import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
+import { usualFor } from "@/lib/usual";
 import { YourUsual } from "@/components/YourUsual";
 
 export const dynamic = "force-dynamic";
@@ -85,7 +86,15 @@ export default async function HomePage({
   };
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
   // Somebody signed in sees where they usually play first; nobody else is asked for it.
-  const signedIn = !!(await cookies()).get(SESSION_COOKIE)?.value;
+  const sessionToken = (await cookies()).get(SESSION_COOKIE)?.value;
+  const signedIn = !!sessionToken;
+  // A signed-in customer's court search starts on the activity they play most here, rather than the most popular.
+  const usualSport = sessionToken
+    ? await getUserByToken(sessionToken)
+        .then((u) => (u ? usualFor(u.id, { venueIds, limit: 1 }) : []))
+        .then((list) => list[0]?.sport ?? "")
+        .catch(() => "")
+    : "";
 
   // What there really is to do here (ADR 0096): each way in is offered from what venues have, never made up.
   // MySenam's own site always offers classes (ADR 0095) and games (anybody with a booking can open one); a
@@ -154,7 +163,7 @@ export default async function HomePage({
             ))}
           </div>
         )}
-        <HomeSearch offers={offers} start={start} />
+        <HomeSearch offers={offers} start={start} usualSport={usualSport} />
       </section>
 
       {ways.length > 1 && (
