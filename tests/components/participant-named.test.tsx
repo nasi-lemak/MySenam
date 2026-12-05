@@ -27,7 +27,8 @@ const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 400, json: 
 let routes: Record<string, unknown>;
 
 beforeEach(() => {
-  routes = {};
+  // The account page's wallet reads its own route; without an answer it can finish loading mid-test and fail it.
+  routes = { "/api/my/wallet": { balance: 0, entries: [], balances: [] } };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => json(routes[new URL(String(url), "http://localhost").pathname] ?? {}))

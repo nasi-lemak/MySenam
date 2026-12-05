@@ -67,8 +67,10 @@ export default function Wallet() {
       const res = await fetch("/api/my/wallet", { cache: "no-store" });
       if (!res.ok) return;
       const data = await readJson(res);
+      // An answer without a balance leaves the panel hidden rather than half drawn.
+      if (typeof data.balance !== "number") return;
       setBalance(data.balance);
-      setEntries(data.entries);
+      setEntries(data.entries ?? []);
       setBalances(data.balances ?? []);
       setPerVenue(data.scope === "venue");
       setTopUpVenues(data.topUpVenues ?? []);

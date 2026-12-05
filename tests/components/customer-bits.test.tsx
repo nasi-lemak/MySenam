@@ -131,6 +131,13 @@ describe("stored credit", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("stays hidden, rather than breaking the page, on an answer with no balance in it", async () => {
+    fetchMock.mockImplementation(async () => json({}));
+    const { container } = show(<Wallet />);
+    await act(async () => {});
+    expect(container.textContent).toBe("");
+  });
+
   it("shows the balance, and the history only on request", async () => {
     fetchMock.mockImplementation(async () =>
       json({
