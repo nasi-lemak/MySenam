@@ -217,10 +217,11 @@ describe("discounts together", () => {
       await page.getByRole("button", { name: "Book · RM30" }).waitFor();
       await page.getByLabel("Price").selectOption({ label: "Junior swimmer, 50% off" });
       await page.getByLabel("Whose price is it?").selectOption({ label: "Amani" });
-      await page.getByText("A code goes with a concession price only if the code allows it.").waitFor();
       await page.getByRole("button", { name: "Book · RM25" }).waitFor();
-      // The code is checked with the price as it is typed: what it takes off, and the total with it, before booking.
+      // The code's field is folded until asked for; opened, it says a code goes with a concession only where the code allows it.
       await openPromoCode(page);
+      await page.getByText("A code goes with a concession price only if the code allows it.").waitFor();
+      // The code is checked with the price as it is typed: what it takes off, and the total with it, before booking.
       await page.getByLabel("Promo code?").fill("SPLASH10");
       await page.getByText("SPLASH10 takes RM2.50 off; the total includes it.").waitFor();
       await page.getByRole("button", { name: "Book · RM22.50" }).waitFor();
