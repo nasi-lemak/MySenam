@@ -71,6 +71,7 @@ const en = {
   "gh.integ.email": "an email service",
   "gh.integ.whatsapp": "WhatsApp",
   "gh.integ.myinvois": "MyInvois",
+  "gh.integ.entry-device": "your own door or turnstile",
 
   // ---- the areas of the catalogue
   "gh.group.booking": "Booking",
@@ -143,6 +144,7 @@ const ms: Record<keyof typeof en, string> = {
   "gh.integ.email": "perkhidmatan e-mel",
   "gh.integ.whatsapp": "WhatsApp",
   "gh.integ.myinvois": "MyInvois",
+  "gh.integ.entry-device": "pintu atau pintu pusing anda sendiri",
 
   "gh.group.booking": "Tempahan",
   "gh.group.pricing": "Harga dan diskaun",
@@ -213,6 +215,7 @@ const zh: Record<keyof typeof en, string> = {
   "gh.integ.email": "电子邮件服务",
   "gh.integ.whatsapp": "WhatsApp",
   "gh.integ.myinvois": "MyInvois",
+  "gh.integ.entry-device": "您自己的门或闸机",
 
   "gh.group.booking": "预订",
   "gh.group.pricing": "价格与折扣",

@@ -1,6 +1,6 @@
 import { BUILTIN_ACTIVITIES } from "../../activity-catalogue";
 import { MAX_FIT_CHARS, normaliseFit, validatePatch, type GuideAnswers } from "../answer-schema";
-import { BUSINESS_TYPE_IDS, isBusinessTypeId, isCatalogueActivity, type BusinessTypeId } from "../business-types";
+import { BUSINESS_TYPE_IDS, composeTypes, isBusinessTypeId, isCatalogueActivity, type BusinessTypeId } from "../business-types";
 
 /**
  * What a visitor chose in the public guide, and how it travels
@@ -72,9 +72,19 @@ export function encodeFit(sel: Selection): string {
   return [sel.types.length ? `types:${sel.types.join(",")}` : "", sel.activities.length ? `activities:${sel.activities.join(",")}` : ""].filter(Boolean).join("~");
 }
 
+/**
+ * What the application is told the visitor runs: the kinds, and the activities the picker showed ticked, the
+ * visitor's own and those the kinds bring (*Included with …*), so the setup guide never asks again what the page
+ * already showed as chosen. Beyond what an application takes (`MAX_ACTIVITIES`), the visitor's own alone.
+ */
+export function handoffSelection(sel: Selection): Selection {
+  const all = [...new Set([...sel.activities, ...composeTypes(sel.types).activities.map((a) => a.key)])];
+  return { types: sel.types, activities: all.length <= MAX_ACTIVITIES ? all : sel.activities };
+}
+
 /** The application form's address for a selection: `/list-your-venue?fit=…`, or the bare form with no choice. */
 export function applyAddress(sel: Selection): string {
-  const fit = encodeFit(sel);
+  const fit = encodeFit(handoffSelection(sel));
   return fit ? `/list-your-venue?fit=${fit}` : "/list-your-venue";
 }
 

@@ -866,6 +866,14 @@ The public guide, the setup journey, the playbook and the contextual help
 - **Activity and business pictures** are MySenam's own line drawings, made
   to the [image standard](../development/images.md) and not yet reviewed by a
   designer; any can be replaced without code changes (`npm run glyphs:export`).
+- **The sales page** ([the sales page](../features/venue-guide.md#the-sales-page))
+  leaves out what the install does not offer (another country's gateway,
+  MyInvois outside Malaysia), but the tailored guide of a choice still lists
+  the registry as it is, both gateways included. It has no interactive demo
+  (a [roadmap](roadmap.md) proposal), no dark theme (the application has
+  none) and no analytics, so nothing says which sections visitors use. Its
+  three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the
+  screens they show change.
 - **The illustrative examples** on the public guide use a 24-hour
   cancellation cutoff to show a policy; a venue's own default is 2 hours
   ([booking](../features/booking.md)).

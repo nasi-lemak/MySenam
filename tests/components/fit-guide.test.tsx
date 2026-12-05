@@ -187,7 +187,7 @@ describe("an illustrated screen", () => {
 });
 
 describe("the page's controls", () => {
-  const picker = renderToString(<FitPicker selection={{ types: ["swimming"], activities: ["yoga"] }} t={t} showCards />);
+  const picker = renderToString(<FitPicker selection={{ types: ["swimming"], activities: ["yoga"] }} t={t} />);
   const guide = renderToString(<FitGuide view={fitView({ types: ["badminton-and-pickleball", "gym-and-fitness"], activities: ["bowling"] })} t={t} />);
 
   it("keep every box inside the label that names it", () => {
@@ -204,7 +204,7 @@ describe("the page's controls", () => {
   it("are all at least 36 pixels tall: links, buttons, labels and the disclosure", () => {
     for (const markup of [picker, guide]) {
       const doc = new DOMParser().parseFromString(markup, "text/html");
-      const small = [...doc.querySelectorAll("a, button, label, summary")].filter((el) => !/\bmin-h-(9|10|11|12)\b/.test(el.className)).map((el) => el.outerHTML.slice(0, 90));
+      const small = [...doc.querySelectorAll("a, button, label, summary")].filter((el) => !/\bmin-h-(9|1[0-6])\b/.test(el.className)).map((el) => el.outerHTML.slice(0, 90));
       expect(small).toEqual([]);
     }
   });

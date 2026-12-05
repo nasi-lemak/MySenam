@@ -145,14 +145,23 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
 
     await s.step(visitor, "chooses an archery range and a gym, refining by archery, on the public guide", async () => {
       await page.goto(`${url}/for-venues`);
-      await page.getByRole("heading", { name: "How MySenam fits your business", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Run your venue. We'll handle the bookings.", level: 1 }).waitFor();
       await page.getByLabel("Archery or other supervised sport").check();
       await page.getByLabel("Gym or fitness centre").check();
-      await page.getByText("Refine by activity (optional)").click();
-      await page.getByLabel("Archery", { exact: true }).check();
-      await page.getByRole("button", { name: "Show how it fits" }).click();
-      await page.getByRole("heading", { name: "What MySenam does not do", exact: true }).waitFor();
+      await page.getByText("Refine by specific sports or activities (optional)").click();
+      // The range already brings archery: it is shown ticked, as included, and is not sent a second time.
+      const archery = page.locator('#fit-picker input[type="checkbox"][value="archery"]');
+      expect(await archery.isChecked()).toBe(true);
+      expect(await archery.isDisabled()).toBe(true);
+      await page.getByText("Included with Archery or other supervised sport").first().waitFor();
+      // The summary names the kinds in the catalogue's order, whatever order they were ticked in.
+      await page.getByText("Your choice: Gym or fitness centre and Archery or other supervised sport.").waitFor();
+      await page.getByRole("button", { name: "See how MySenam fits your business" }).click();
+      await page.getByRole("heading", { name: "Capabilities and limitations", exact: true }).waitFor();
       expect(page.url()).toContain("types=");
+      // What is not supported is folded under its own heading, and opens.
+      await page.locator("#not summary").click();
+      await page.getByRole("heading", { name: "What MySenam does not do", exact: true }).waitFor();
     });
 
     await s.step(visitor, "reads what MySenam can do for a range: the rostered range officer is among what is available and not among what it does not do; gym entry and day passes are not under what it does not do either", async () => {
@@ -161,7 +170,7 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
       // What is not supported for any venue is still said plainly.
       await not.getByText("Not supported for any venue").waitFor();
       // The groups of what is available: the range officer is in one that is not the unsupported group.
-      const groups = await page.locator("#available > div > div").evaluateAll((divs) => divs.map((d) => ({ heading: d.querySelector("h3")?.textContent ?? "", items: [...d.querySelectorAll("li")].map((li) => li.textContent ?? "") })));
+      const groups = await page.locator("#available > div > div").evaluateAll((divs) => divs.map((d) => ({ heading: d.querySelector("h4")?.textContent ?? "", items: [...d.querySelectorAll("li")].map((li) => li.textContent ?? "") })));
       const listed = groups.filter((x) => !x.heading.includes("Not currently supported")).flatMap((g) => g.items);
       expect(listed.some((i) => i.includes("A rostered supervisor for each session"))).toBe(true);
       for (const g of groups.filter((x) => x.heading.includes("Not currently supported")))
@@ -174,7 +183,8 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
       await page.getByTitle("Bahasa Malaysia", { exact: true }).first().click();
       await page.getByRole("heading", { name: "Bagaimana MySenam sesuai dengan perniagaan anda", level: 1 }).waitFor();
       await page.locator("#available").getByText("Penyelia dalam jadual bagi setiap sesi").waitFor();
-      expect(await page.locator("#not h3").count()).toBeGreaterThan(0);
+      await page.locator("#not summary").click();
+      expect(await page.locator("#not h4").count()).toBeGreaterThan(0);
       const text = (await page.locator("#available").innerText()).replace(/\s+/g, " ");
       expect(text).not.toMatch(/Not currently supported/);
       expect(await page.locator("#not").innerText()).not.toContain("Penyelia dalam jadual bagi setiap sesi");

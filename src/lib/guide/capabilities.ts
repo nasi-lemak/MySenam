@@ -50,9 +50,48 @@ export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
 export const REQUIREMENTS = ["configuration", "integration", "approval"] as const;
 export type Requirement = (typeof REQUIREMENTS)[number];
 
-/** The outside services a capability may depend on (docs/integrations); each is verified against the real service or it is not. */
-export const INTEGRATIONS = ["billplz", "stripe", "email", "whatsapp", "myinvois"] as const;
+/**
+ * The outside services a capability may depend on (docs/integrations); each is verified against the real service or it
+ * is not. `entry-device` is a venue's own door, turnstile or gate calling the entry API.
+ */
+export const INTEGRATIONS = ["billplz", "stripe", "email", "whatsapp", "myinvois", "entry-device"] as const;
 export type Integration = (typeof INTEGRATIONS)[number];
+
+/**
+ * Whether MySenam's connection to each service has been checked against the real service, as
+ * [feature status](docs/product/feature-status.md) records it: a row there is INTEGRATION_VERIFICATION_REQUIRED until
+ * it has. `tests/guide-capabilities.test.ts` holds the two to each other, so a public page cannot call a connection
+ * verified before its row does, nor keep calling it unverified after. A venue's own account with a provider is checked
+ * by the venue's own test payment or message as well (the setup journey's *Try it*); this is MySenam's side only.
+ */
+/** The feature-status row that records each service's live check. */
+export const INTEGRATION_ROWS: Readonly<Record<Integration, string>> = {
+  billplz: "Billplz bill creation",
+  stripe: "Stripe Checkout",
+  email: "Email (SMTP, Amazon SES)",
+  whatsapp: "WhatsApp template messages",
+  myinvois: "MyInvois connection",
+  "entry-device": "A venue's door or turnstile on the entry API",
+};
+
+export const LIVE_VERIFIED: Readonly<Record<Integration, boolean>> = {
+  billplz: false,
+  stripe: false,
+  email: false,
+  whatsapp: false,
+  myinvois: false,
+  "entry-device": false,
+};
+
+/**
+ * What a public page says of how far a capability has been checked: built and tested in MySenam (`tested`), or built
+ * and tested against stand-ins of a service that has not yet been checked for real (`not-live-verified`). Never a claim
+ * about a particular venue's own provider account.
+ */
+export function verificationOf(c: Pick<Capability, "status" | "integrations">): "tested" | "not-live-verified" | null {
+  if (c.status !== "available") return null;
+  return (c.integrations ?? []).some((i) => !LIVE_VERIFIED[i]) ? "not-live-verified" : "tested";
+}
 
 export interface Capability {
   /** Permanent: public pages, steps and playbook modules refer to it. Lower-case words and hyphens. */
@@ -87,6 +126,12 @@ export interface Capability {
   staffAction?: StaffActionName | null;
   /** The resource models it concerns (lib/activity-catalogue.ts). */
   models?: ResourceModel[];
+  /**
+   * For an unsupported one with accepted work to build it: the exact name of its row in
+   * [the roadmap](docs/roadmap/roadmap.md), whose status must be PLANNED. A page then says *Planned*; one blocked,
+   * deferred or only proposed says nothing of the kind.
+   */
+  planned?: string;
 }
 
 const ALL_MODELS: ResourceModel[] = ["exclusive", "lanes", "shared", "class", "hire"];
@@ -191,6 +236,14 @@ const AVAILABLE: Capability[] = [
   // ------------------------------------------------------------ access
   available("check-in", "access", { featureRow: "Check-in, no-shows, live crowd", configure: bookings, staffAction: null, requires: [] }),
   available("unstaffed-access", "access", { featureRow: "Unstaffed hours and door codes", configure: venues, staffAction: "venueDetails" }),
+  // A venue's own door, turnstile or gate asks MySenam who may enter (ADR 0090); the hardware and its integrator are the venue's.
+  available("door-devices", "access", {
+    featureRow: "Doors and turnstiles asking who may enter",
+    requires: ["configuration", "integration"],
+    integrations: ["entry-device"],
+    configure: venues,
+    staffAction: "apiKeys",
+  }),
   available("waivers", "access", { featureRow: "Waivers", configure: venues, staffAction: "waiver" }),
   available("sign-offs", "access", { featureRow: "Activity sign-offs and certifications", configure: courts(), staffAction: "bookingPolicies" }),
   available("activity-approvals", "access", { featureRow: "Online applications for activity approval", configure: courts(), staffAction: "approvalSettings" }),
@@ -268,7 +321,7 @@ const AVAILABLE: Capability[] = [
 
 const UNSUPPORTED: Capability[] = [
   unsupported("venue-whatsapp-number", "communication", { featureRow: "WhatsApp template messages" }),
-  unsupported("web-push", "communication", { featureRow: null, limitation: "integrations-awaiting-live-verification-or-a-partner" }),
+  unsupported("web-push", "communication", { featureRow: null, limitation: "integrations-awaiting-live-verification-or-a-partner", planned: "Web push notifications" }),
   unsupported("native-app", "platform", { featureRow: "Installing as an app" }),
   unsupported("surge-pricing", "pricing", { featureRow: null, limitation: "deliberately-unsupported" }),
   unsupported("referral-credit", "memberships", { featureRow: null, limitation: "deliberately-unsupported" }),

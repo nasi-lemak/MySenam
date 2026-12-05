@@ -25,7 +25,7 @@ The shared model all three guides are built on, in `src/lib/guide/`:
 | Discoveries | `discover.ts` | Up to three capabilities that suit the venue and that it does not use |
 | Routes and shell | `http.ts`, `shell.ts`; `GuideTab.tsx` | Three routes, the dashboard's `guide` tab, roles |
 | Operating playbook | `playbook/` | `buildPlaybook`, the modules and topics, the coach's page ([below](#the-operating-playbook)) |
-| Public guide | `public/` (`workflows.ts`, `steps.ts`, `view.ts`, `select.ts`, `present.ts`); `src/components/fit/`; `src/app/for-venues/` | *How MySenam fits your business*: [the public guide](#the-public-guide) |
+| Public guide | `public/` (`workflows.ts`, `steps.ts`, `view.ts`, `select.ts`, `present.ts`, `install.ts`); `src/components/fit/`; `src/app/for-venues/` | *How MySenam fits your business*: [the public guide](#the-public-guide), and the [sales page](#the-sales-page) around its picker |
 | Contextual help | `help.ts`, `HelpTip.tsx`, `playbook/topics.ts`; `GET /api/admin/guide/topic` | The "?" beside a control: a topic of the playbook, read on demand ([below](#contextual-help-and-discovery)) |
 | Discovery view | `help-catalogue.ts`, `DiscoverView.tsx` | Suggestions with their reasons, and everything MySenam can do, marked in use, available or not currently supported ([below](#contextual-help-and-discovery)) |
 
@@ -936,8 +936,8 @@ rendering every page, its metadata and the sitemap
 
 | Route | What it is |
 | ----- | ---------- |
-| `/for-venues` | The picker: the thirteen kinds of business, several at once, and a refinement by activity (the catalogue's keys). A plain `GET` form, so it works with no script; the choice is in the address, `?types=a,b&activities=x` (a form's repeated boxes and a comma list mean the same; what does not exist is ignored). With a choice it shows the tailored explanation, and the form's answer opens there (`#fit-result`: what was chosen, with *Change your choice* back up to the picker), not at the top of the picker; bare it is the indexed page, and a choice is `noindex` with the bare page as its canonical address |
-| `/for-venues/[type]` | One server-rendered, indexable page for each business type (`BUSINESS_TYPE_IDS`): its own title, description and canonical address, in the visitor's language. `?activities=` refines it; a type that does not exist is `404` |
+| `/for-venues` | Bare, the [sales page](#the-sales-page) with the picker in it. The picker: the thirteen kinds of business, several at once, and a refinement by activity (the catalogue's keys). A plain `GET` form, so it works with no script; the choice is in the address, `?types=a,b&activities=x` (a form's repeated boxes and a comma list mean the same; what does not exist is ignored). With a choice it shows the tailored explanation, and the form's answer opens there (`#fit-result`: what was chosen, with *Change your choice* back up to the picker), not at the top of the picker; bare it is the indexed page, and a choice is `noindex` with the bare page as its canonical address |
+| `/for-venues/[type]` | One server-rendered, indexable page for each business type (`BUSINESS_TYPE_IDS`): its own title, description and canonical address, in the visitor's language, then the [pricing preview](#the-sales-page). `?activities=` refines it; a type that does not exist is `404` |
 | `/sitemap.xml` | Lists `/for-venues` and each type page, in marketplace mode and not on a storefront |
 
 The site navigation has the link (*For venues*, beside *List your venue*), and
@@ -945,9 +945,22 @@ the application form reads the choice back (below). No API route is added.
 
 ### What a page shows
 
-For the selection (`fitView(selection)`, `src/lib/guide/public/view.ts`):
+For the selection (`fitView(selection)`, `src/lib/guide/public/view.ts`), in
+this order, each section an `h2` with a jump link from the first:
 
-1. **Your day in MySenam**: the types' journeys (`WORKFLOW_IDS`), as tabs (one
+1. **Your business at a glance** (`#fit-result`): what was chosen, *Change your
+   choice* back up to the picker, and how many of the capabilities the choice
+   lists work now, need configuration, an integration or someone's approval, or
+   are not supported (`availabilityOf`).
+2. **How MySenam fits**: how many everyday journeys there are; **How these fit
+   together**, when several types, the mixed venue or activities of several
+   resource models are chosen (`composeTypes`): each activity keeps its own
+   rates and rules; booking rules by venue, activity or court; models side by
+   side; one sign-in; branches. Each statement rests on capabilities the
+   selection lists (`COMBINED_CLAIMS`). Then **Where support is partial**: each
+   chosen activity whose catalogue support is not `full`, with the catalogue's
+   own `supportNote` (in English, marked `lang="en"`).
+3. **A typical day**: the types' journeys (`WORKFLOW_IDS`), as tabs (one
    journey at a time) of stepped walkthroughs: for each step who does it, what
    they see, what MySenam checks, the capabilities it relies on, and a small
    *illustrative* screen with made-up sample data, labelled as such. The
@@ -957,34 +970,33 @@ For the selection (`fitView(selection)`, `src/lib/guide/public/view.ts`):
    hire with a deposit, unstaffed entry (only where an activity may be left
    unstaffed), timed sessions, sign-offs, a company account, cancelling and the
    venue cancelling, and several branches: each only where the type uses it.
-2. **How these fit together**, when several types, the mixed venue or
-   activities of several resource models are chosen (`composeTypes`): each
-   activity keeps its own rates and rules; booking rules by venue, activity or
-   court; models side by side; one sign-in; branches. Each statement rests on
-   capabilities the selection lists (`COMBINED_CLAIMS`).
-3. **What you would set up**: the available capabilities, grouped in the order a
+4. **Revenue opportunities**: the ways of selling the choice lists and that are
+   available (`FitView.revenue`, from `REVENUE_CAPABILITIES`), with their
+   blurbs. It promises no income.
+5. **Product demonstration**: the three real screens of the
+   [sales page](#the-sales-page).
+6. **What you would set up**: the available capabilities, grouped in the order a
    venue is set up, with their blurbs.
-4. **What is available**: a chip for each capability, in five groups by
-   `availabilityOf` (available now; with configuration; requires an external
-   integration, naming which; requires the operator's approval; not currently
-   supported). A state is a word and a mark, never a colour alone.
-5. **Good to know**: each chosen activity whose catalogue support is not `full`,
-   with the catalogue's own `supportNote` (in English, marked `lang="en"`).
-6. **What MySenam does not do**: every unsupported capability with what to do
-   instead, those that concern the selection first (a type's own, an activity's
-   `activityNote`, and `LIMITS_WITH`: Billplz refunds by hand, the platform's
-   WhatsApp number, one door code per lock), then the rest.
-7. **The way on**: `/list-your-venue?fit=…` and a link to `/pricing`. The page
-   says nothing of price plans beyond that link.
+7. **Capabilities and limitations**: *What is available*, a chip for each
+   capability in five groups by `availabilityOf` (available now; with
+   configuration; requires an external integration, naming which; requires the
+   operator's approval; not currently supported), a chip whose integration is
+   not live-verified saying so (`verificationOf`). A state is a word and a mark,
+   never a colour alone. Then, folded, *What MySenam does not do*: every
+   unsupported capability with what to do instead, those that concern the
+   selection first (a type's own, an activity's `activityNote`, and
+   `LIMITS_WITH`: Billplz refunds by hand, the platform's WhatsApp number, one
+   door code per lock), then the rest.
+8. **Ready to start?**: `/list-your-venue?fit=…`.
 
-The bare picker page and every choice on it then end with *Use MySenam from
-your AI assistant* (`src/components/fit/AiAssistants.tsx`): the address of the
+Then the [pricing preview](#the-sales-page) and *Connect your favourite AI
+assistant* (`src/components/fit/AiAssistants.tsx`): the address of the
 [MCP server](../integrations/mcp.md), whose public tools need no key and answer
-from this same model (`guide_business_types`, `guide_fit`), and a line on a
-venue's own key kept in an environment variable.
+from this same model (`guide_business_types`, `guide_fit`), and, under *How to
+connect*, a line on a venue's own key kept in an environment variable.
 
 There are no testimonials, savings or statistics; the only figures are the
-made-up sample data in the illustrative screens.
+made-up sample data in the illustrative screens and the counts of capabilities.
 
 ### Where the content lives
 
@@ -1036,7 +1048,10 @@ type** or a workflow id: see
 ### Handing the choice to the application
 
 The call to action goes to `/list-your-venue?fit=types:a,b~activities:x,y`
-(short and readable; never anything personal). `ApplyForm` reads it
+(short and readable; never anything personal). Its activities are the ones the
+picker showed ticked: the visitor's own and those the chosen kinds bring
+(`handoffSelection`), so the setup guide does not ask again what the page
+showed as chosen; beyond the 32 an application takes, the visitor's own alone. `ApplyForm` reads it
 (`decodeFit`, lenient: a value that does not exist is dropped, and JSON of the
 `GuideAnswers` shape is accepted too), says *You told us you run: …* with
 *Change* (back to the guide with the same choice) and *Leave this out*, and
@@ -1047,6 +1062,14 @@ asked it twice (`tests/guide-public-handoff.test.tsx` runs the form's request
 through the real route to `venue_guide`).
 
 ### Phones, keyboards and languages
+
+On a phone the picker shows six kinds of business and *Show all 13 kinds of
+business* opens the rest, read by the style sheet alone (a box with no name the
+form never sends); a chosen kind is never folded away. An activity a chosen
+kind brings is shown ticked and *Included with …*, and is not sent; one the
+visitor had ticked themselves is kept in a hidden field, so taking the kind off
+again never drops it, and with script the summary (*Your choice: …*) is said as
+it changes (`PickerLive.tsx`).
 
 The walkthrough is a plain ordered list until the page has loaded (every step
 open, no controls: what a search engine, a reader without script and a phone
@@ -1065,6 +1088,85 @@ app's do: the `fit.` phrases (about 560, in `src/lib/i18n.ts`, `i18n-zh.ts`,
 `i18n-ta.ts`) and `gcap.day-list.*`; in particular the wording of what MySenam
 checks (money, approvals, guardians). The catalogue's own `supportNote` for
 partly supported activities is English only.
+
+## The sales page
+
+`/for-venues` with nothing chosen is the marketplace's page for the businesses
+it sells to, built around the picker. It says only what the registry, the
+catalogue and the price settings already say; nothing on it is a figure, a
+customer or a quotation that the application does not hold. Its sections, each
+an `h2` with its own anchor (`src/components/fit/`):
+
+| Section | Component | Where it comes from |
+| ------- | --------- | ------------------- |
+| *Built for sports venues*: the headline, *From … a month*, *Set up your venue for free* (`/list-your-venue`) and *See how it fits your venue* (`#fit-picker`), with the front desk's screen | `VenueHero.tsx` | The offer (below). *From* is the fee of a venue with one court or room; with no fee set it says *Free to list while we launch* |
+| The commercial points: no commission, no setup fee, every feature included, paid straight to the venue (with *not yet checked against the live service* while the gateway's row is not live-verified), the free months, month to month | `OfferFacts.tsx` | The offer and [pricing](pricing.md); the points that need a fee are left out when none is set |
+| *Built for your kind of venue* (`#fit`): the picker and *Explore industry guides*, the thirteen type pages as a list of links | `FitPicker.tsx` | [The public guide](#the-public-guide) |
+| *Everything you need to run your venue* (`#everything`): every available capability by group, four shown and the rest folded, each with its label; *What the labels mean*; then, folded (`#limits`), what MySenam does not do | `CapabilityOverview.tsx`, `StatusLabel.tsx` | The registry (`availableCapabilities`, `unsupportedCapabilities`, `availabilityOf`, `verificationOf`, `planned`) |
+| *See it working* (`#see-it`): three real screens, the customer's, the front desk's and the owner's | `ProductTour.tsx`, `shots.ts` | `src/assets/for-venues/`, taken from the application at a demo venue (below) |
+| *Pricing you can check* (`#pricing`): the tiers, an estimate for a number of courts or rooms, what is counted, and who is paid what: the monthly fee, commission (none), the venue's gateway, messages, other companies; *Full pricing and terms* | `PricingPreview.tsx`, `FeeEstimator.tsx` | The offer; the estimate is `priceFor`, the function the invoice uses |
+| *How getting started works* (`#get-started`): the form, the email, a draft, test bookings, going live, the first invoice | `GettingStarted.tsx` | [The marketplace](../product/marketplace.md) and [pricing](pricing.md) |
+| *Works with the services you use* (`#integrations`): the gateways this install offers, email, WhatsApp, MyInvois in Malaysia, a door or turnstile, the public API, each labelled | `IntegrationsOverview.tsx` | The registry |
+| *Connect your favourite AI assistant* (`#ai`) | `AiAssistants.tsx` | [MCP](../integrations/mcp.md) |
+| *Questions venues ask* (`#faq`) and *Ready when you are* | `VenueFaq.tsx`; the page | The offer; a question that is not true of this install is left out (*what counts* without tiers, WhatsApp without a pack, *Can I stop?* when nothing is charged) |
+
+A type page (`/for-venues/[type]`) and a choice end with the same pricing
+preview.
+
+### The offer
+
+`venueOffer()` (`src/lib/venue-offer.ts`) is the one reading of what a venue is
+charged, for every page that states a price: this page, the type pages and
+`/pricing`. It reads what an invoice is worked out from: the tiers the platform
+owner saved (`planTiers`), else the flat fee (`MYSENAM_VENUE_FEE`), else
+nothing; the free months (`MYSENAM_FREE_MONTHS`); the region's gateway; and the
+WhatsApp pack only where the install sends WhatsApp. The suggested tiers are
+never shown as a price. Amounts are in the install's currency (`money`), so a
+Singapore install shows S$ and never RM. `priceFor` lives in
+`src/lib/plan-price.ts` so the estimate in the browser and the invoice on the
+server are the same function.
+
+### What a label says
+
+Each capability carries its state from `availabilityOf` as a word and a mark,
+never colour alone: *Available*, *Needs configuration*, *Integration
+required*, *Needs approval*, *Not supported*. Two more, from the registry:
+
+- **Not yet live-verified**: the capability rests on an outside service
+  (`INTEGRATION_ROWS`) whose feature-status row is still
+  `INTEGRATION_VERIFICATION_REQUIRED`. `LIVE_VERIFIED` records the services
+  checked against the real one; it changes only with that row, and a test holds
+  the two together. Today none is.
+- **Planned**: an unsupported capability with `planned` naming a roadmap row
+  whose status is `PLANNED`; a test checks the row. A proposed or deferred idea
+  is never *Planned*.
+
+What the install does not offer is left out of the sales sections
+(`notOfferedHere`, `public/install.ts`): a gateway it does not let venues
+connect, and what goes with it, and MyInvois outside Malaysia. The tailored
+guide of a choice still lists the registry as it is
+([known limitations](../roadmap/known-limitations.md)).
+
+### The screens
+
+The three screens are the application itself at a demo venue, never a mock-up
+and never a real venue: `node scripts/for-venues-shots.mjs --url <install>`
+signs in as the owner of a development or staging install, fills it with the
+demo fortnight (`src/lib/demo.ts`, which refuses an install that has taken a
+real booking; its customers and bookings are invented), and saves the venue's
+own page, the bookings tab and the reports tab at 1280 × 800 as WebP, each tab
+from its own toolbar down (the install's alerts above it are the platform
+owner's). Each is
+captioned as a demo venue with invented data. There is no live demo to click
+through: the page points to the draft a venue sets up and tests before going
+live (a sandbox is a [roadmap](../roadmap/roadmap.md) proposal). Retake the
+screens when those screens change.
+
+### What it does not do
+
+It writes nothing and measures nothing: no cookie, no analytics, no tracking
+pixel. It has no testimonials, customer logos, savings or statistics. It is in
+the light theme, as the rest of the application is.
 
 ## Interfaces
 
@@ -1163,7 +1265,9 @@ coach's page and link), `tests/components/guide-playbook.test.tsx` (contents,
 search, folding, links, the role preview, the print view). `tests/guide-public.test.ts` (the public guide's content against the registry,
 feature status and the dictionaries), `tests/guide-public-pages.test.tsx` (the
 pages, metadata, the sitemap, no writes), `tests/components/fit-guide.test.tsx`
-(stepper, tabs, labels, targets) and `tests/guide-public-handoff.test.tsx` (the
+(stepper, tabs, labels, targets), `tests/for-venues-sales.test.tsx` (the sales page:
+the offer against the price settings and `/pricing`, a Singapore install, the
+labels, the screens, the questions, the picker's kept activities) and `tests/guide-public-handoff.test.tsx` (the
 choice through the form to `venue_guide`). The
 concurrent-save and tenancy tests, and the playbook's tenancy and change tests,
 are run on Postgres as well as PGlite. A test

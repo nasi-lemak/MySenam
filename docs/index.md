@@ -47,7 +47,7 @@ where something new belongs, is in [documentation](development/documentation.md)
 | Messages between players: the contexts a conversation can be in, adults who opted in, text with no contact details, limits, a digest of notices that never carry the message, blocking, reports, moderation by the venue that owns the context; supervised youth groups (minors, with a guardian's consent, supervisors, never private; guardians who disagree; a reported adult is not told; the interim safeguards pending legal review: the launch switch, recorded custody decisions, restrictions and reviews, evidence and legal holds) | [Messages between players](features/player-messages.md) |
 | Check-in, unstaffed hours, equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
 | Check-in, unstaffed hours, who supervises a session (rosters, qualifications), equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
-| How MySenam fits a kind of venue (public), the adaptive setup journey, the personalised operating playbook, contextual help | [The venue guide](features/venue-guide.md) |
+| The venue sales page (`/for-venues`), how MySenam fits a kind of venue (public), the adaptive setup journey, the personalised operating playbook, contextual help | [The venue guide](features/venue-guide.md) |
 | Search, near me, facilities, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
 | Reports, exports, sales journal, activity log | [Reporting](features/reporting.md) |
 | The marketplace: sign-up, going live, venue billing, suspension, storefronts | [Marketplace](product/marketplace.md) |
@@ -169,7 +169,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0095 Classes are always offered on MySenam's own site, and an empty classes page invites whoever runs them](architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md) ·
 [0096 The front page offers four ways in, each searched where it already is, and shows only what is really there](architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md) ·
 [0097 The booking form chooses a pass, staff scan customers in, and a printed poster lets people check themselves in](architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md) ·
-[0098 A former doubles partner keeps what they played; ending a partnership ends only what it allowed](architecture/decisions/0098-former-partners-keep-their-history.md)
+[0098 A former doubles partner keeps what they played; ending a partnership ends only what it allowed](architecture/decisions/0098-former-partners-keep-their-history.md) ·
+[0099 The venue sales page says only what the capability registry and the price settings say](architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md)
 
 ## Integrations
 

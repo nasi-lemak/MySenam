@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { defaultFee, freeMonths } from "@/lib/billing";
 import { serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
-import { planTiers } from "@/lib/plans";
-import { whatsappConfig } from "@/lib/transports";
-import { packPrice, packSize } from "@/lib/whatsapp-credit";
+import { venueOffer } from "@/lib/venue-offer";
 import { money } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
@@ -20,15 +17,17 @@ const rm = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /**
  * What a venue pays, published: worked out from the same tiers and settings
- * the invoices use, so the page cannot say one thing and the bill another.
+ * the invoices use (`venueOffer`, which the venue pages' prices read too), so
+ * no page can say one thing and the bill another.
  */
 export default async function PricingPage() {
   if (!isMarketplace()) notFound();
   const t = await serverT();
-  const plan = await planTiers();
-  const flat = defaultFee();
-  const months = freeMonths();
-  const whatsapp = whatsappConfig() !== null;
+  const offer = await venueOffer();
+  const plan = offer.pricing.kind === "tiers" ? offer.pricing : { tiers: [], extraEach: 0 };
+  const flat = offer.pricing.kind === "flat" ? offer.pricing.fee : 0;
+  const months = offer.freeMonths;
+  const whatsapp = offer.whatsapp;
 
   const span = (from: number, to: number | null) =>
     to === null ? t("pricing.upward", { from }) : from === to && from === 1 ? t("pricing.one") : t("pricing.range", { from, to });
@@ -45,7 +44,7 @@ export default async function PricingPage() {
       {plan.tiers.length > 0 ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {plan.tiers.map((tier, i) => {
-            const from = i === 0 ? 1 : (plan.tiers[i - 1].upTo ?? 0) + 1;
+            const from = tier.from;
             const last = i === plan.tiers.length - 1;
             return (
               <li key={tier.name} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -89,10 +88,10 @@ export default async function PricingPage() {
           </p>
           {plan.tiers.length > 0 && <p className="mt-1 text-sm text-slate-700">{t("pricing.terms2")}</p>}
         </section>
-        {whatsapp && (
+        {offer.pack && (
           <section>
             <h2 className="font-bold">{t("pricing.extras")}</h2>
-            <p className="mt-2 text-sm text-slate-700">{t("pricing.whatsapp", { price: rm(packPrice()), n: packSize() })}</p>
+            <p className="mt-2 text-sm text-slate-700">{t("pricing.whatsapp", { price: rm(offer.pack.price), n: offer.pack.size })}</p>
           </section>
         )}
       </div>

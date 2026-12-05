@@ -10,7 +10,7 @@ import { BUSINESS_TYPES, BUSINESS_TYPE_IDS, WORKFLOW_IDS, activityFacts, compose
 import { CAPABILITIES, availabilityOf, capability } from "../src/lib/guide/capabilities";
 import { normaliseFit } from "../src/lib/guide/answer-schema";
 import { actorKey, isLiteral, isMoney, stepChecksKey, stepSeesKey, stepTitleKey, tokenKey } from "../src/lib/guide/public/model";
-import { applyAddress, decodeFit, emptySelection, encodeFit, guideAddress, parseSelection, selectionOf } from "../src/lib/guide/public/select";
+import { applyAddress, decodeFit, emptySelection, encodeFit, guideAddress, handoffSelection, parseSelection, selectionOf } from "../src/lib/guide/public/select";
 import { STEPS, SHARED_WORKFLOW_IDS, WORKFLOWS, WORKFLOW_CONTENT_IDS, contentPhraseKeys, screenTokens, shownSteps, stepShown } from "../src/lib/guide/public/workflows";
 import { COMBINED_CLAIMS, LIMITS_WITH, MODEL_CAPABILITIES, MODEL_WORKFLOWS, fitView, viewClaims, workflowApplies } from "../src/lib/guide/public/view";
 import { lineText, presentCapability, presentChip, presentWorkflows, tokenText } from "../src/lib/guide/public/present";
@@ -320,13 +320,22 @@ describe("the choice in the address", () => {
   it("is carried to the application form as a short, readable address that comes back the same", () => {
     const sel = { types: ["badminton-and-pickleball", "gym-and-fitness"] as never, activities: ["yoga"] };
     expect(guideAddress(sel)).toBe("/for-venues?types=badminton-and-pickleball,gym-and-fitness&activities=yoga");
-    expect(applyAddress(sel)).toBe("/list-your-venue?fit=types:badminton-and-pickleball,gym-and-fitness~activities:yoga");
+    // The form is told the activities the picker showed ticked: the visitor's own, then those the kinds bring.
+    expect(applyAddress(sel)).toBe("/list-your-venue?fit=types:badminton-and-pickleball,gym-and-fitness~activities:yoga,badminton,pickleball,gym,pilates");
+    // Every kind at once still fits what an application takes, all its activities carried.
+    const everything = handoffSelection({ types: [...BUSINESS_TYPE_IDS], activities: ["yoga"] });
+    expect(everything.activities.length).toBeGreaterThan(1);
+    expect(normaliseFit(decodeFit(encodeFit(everything))).ok).toBe(true);
     expect(applyAddress(emptySelection())).toBe("/list-your-venue");
     const fit = decodeFit(encodeFit(sel));
     expect(selectionOf(fit)).toEqual(sel);
     // What `submitApplication` takes: the GuideAnswers shape, valid.
     expect(normaliseFit(fit)).toEqual({ ok: true, fit: { v: 1, types: sel.types, activities: ["yoga"] } });
-    for (const t of BUSINESS_TYPE_IDS) expect(applyAddress({ types: [t], activities: [] }).length).toBeLessThan(80);
+    for (const t of BUSINESS_TYPE_IDS) {
+      const address = applyAddress({ types: [t], activities: [] });
+      expect(address.length).toBeLessThan(400);
+      expect(normaliseFit(decodeFit(address.split("fit=")[1])).ok, t).toBe(true);
+    }
   });
 
   it("reads a form address and JSON alike, drops what does not exist, and never throws", () => {

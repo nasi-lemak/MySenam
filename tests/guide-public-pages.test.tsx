@@ -12,7 +12,8 @@ vi.mock("next/headers", () => ({
 }));
 
 import { getDb } from "../src/lib/db";
-import { BUSINESS_TYPE_IDS, BUSINESS_TYPES } from "../src/lib/guide/business-types";
+import { BUSINESS_TYPE_IDS, BUSINESS_TYPES, composeTypes } from "../src/lib/guide/business-types";
+import { decodeFit } from "../src/lib/guide/public/select";
 import { translator } from "../src/lib/i18n";
 import ForVenuesPage, { generateMetadata as indexMetadata } from "../src/app/for-venues/page";
 import ForVenueTypePage, { generateMetadata as typeMetadata } from "../src/app/for-venues/[type]/page";
@@ -59,11 +60,13 @@ describe("the picker page", () => {
     expect(await isNotFound(ForVenuesPage({ searchParams: Promise.resolve({}) }))).toBe(false);
   });
 
-  it("with no choice shows the picker and the thirteen kinds of business, and none of the explanation", async () => {
+  it("with no choice is the sales page: the picker and the thirteen kinds of business, and none of the explanation", async () => {
     marketplace(true);
     const d = await index();
     expect(d.querySelectorAll("h1").length).toBe(1);
-    expect(d.querySelector("h1")!.textContent).toBe("How MySenam fits your business");
+    expect(d.querySelector("h1")!.textContent).toBe("Run your venue. We'll handle the bookings.");
+    // The sales page's sections, in order (docs/features/venue-guide.md#the-sales-page).
+    expect([...d.querySelectorAll("h2")].map((h) => h.id)).toEqual(["fit-h", "everything-h", "see-it-h", "pricing-h", "get-started-h", "integrations-h", "ai-h", "faq-h", "final-h"]);
     const boxes = [...d.querySelectorAll('input[name="types"]')] as HTMLInputElement[];
     expect(boxes.map((b) => b.value)).toEqual([...BUSINESS_TYPE_IDS]);
     expect(boxes.some((b) => b.hasAttribute("checked"))).toBe(false);
@@ -84,8 +87,14 @@ describe("the picker page", () => {
     const d = await index({ types: "badminton-and-pickleball,gym-and-fitness,bogus", activities: "yoga,curling" });
     const checked = [...d.querySelectorAll('input[name="types"]')].filter((b) => b.hasAttribute("checked")).map((b) => (b as HTMLInputElement).value);
     expect(checked).toEqual(["badminton-and-pickleball", "gym-and-fitness"]);
-    const acts = [...d.querySelectorAll('input[name="activities"]')].filter((b) => b.hasAttribute("checked")).map((b) => (b as HTMLInputElement).value);
-    expect(acts).toEqual(["yoga"]);
+    // Yoga is one of a gym's own: shown ticked as included and not sent again, and kept as the visitor's in a hidden field.
+    const yoga = d.querySelector('input[type="checkbox"][value="yoga"]')!;
+    expect(yoga.hasAttribute("checked") && yoga.hasAttribute("disabled") && !yoga.hasAttribute("name")).toBe(true);
+    expect(yoga.closest("label")!.textContent).toContain("Included with Gym or fitness centre");
+    expect([...d.querySelectorAll('input[type="hidden"][name="activities"]')].map((b) => (b as HTMLInputElement).value)).toEqual(["yoga"]);
+    // Badminton comes with the badminton centre; no box the visitor did not tick is sent.
+    expect(d.querySelector('input[type="checkbox"][value="badminton"]')!.hasAttribute("disabled")).toBe(true);
+    expect([...d.querySelectorAll('input[type="checkbox"][name="activities"]')].filter((b) => b.hasAttribute("checked"))).toEqual([]);
     expect(d.querySelector("#day")).not.toBeNull();
     expect(d.querySelector("#combined")).not.toBeNull();
     // Where "Show how it fits" lands: the choice, and the way back up to the picker.
@@ -107,15 +116,17 @@ describe("the picker page", () => {
     const d = await index({ types: "badminton-and-pickleball" });
     expect(d.querySelectorAll("h1").length).toBe(1);
     const h2 = [...d.querySelectorAll("h2")].map((h) => h.id);
-    // Then, at the foot of the guide, using MySenam from an AI assistant (docs/integrations/mcp.md#connecting).
-    expect(h2).toEqual(["day-h", "setup-h", "available-h", "know-h", "not-h", "start-h", "ai-h"]);
+    // The layers of the explanation, then its prices and, at the foot, using MySenam from an AI assistant (docs/integrations/mcp.md#connecting).
+    expect(h2).toEqual(["glance-h", "fits-h", "day-h", "revenue-h", "demo-h", "setup-h", "limits-h", "start-h", "pricing-h", "ai-h"]);
     expect(d.querySelector("#ai")!.textContent).toContain("/api/mcp");
     expect(d.querySelectorAll("h3").length).toBeGreaterThan(5);
     expect(d.querySelectorAll("h4").length).toBeGreaterThan(10);
     // Landmarks and jump links that land on a section.
-    for (const a of d.querySelectorAll("nav a")) expect(d.querySelector(a.getAttribute("href")!), a.getAttribute("href")!).not.toBeNull();
-    // Every box is inside the label that names it.
-    for (const box of d.querySelectorAll("input")) expect(box.closest("label"), box.getAttribute("value") ?? "").not.toBeNull();
+    for (const a of d.querySelectorAll('nav a[href^="#"]')) expect(d.querySelector(a.getAttribute("href")!), a.getAttribute("href")!).not.toBeNull();
+    // The industry guides are the type pages, one link each.
+    expect([...d.querySelectorAll('nav[aria-labelledby="fit-guides-h"] a')].map((a) => a.getAttribute("href"))).toEqual(BUSINESS_TYPES.map((b) => `/for-venues/${b.id}`));
+    // Every box is inside the label that names it (a kept choice is a hidden field, not a box).
+    for (const box of d.querySelectorAll('input:not([type="hidden"])')) expect(box.closest("label"), box.getAttribute("value") ?? "").not.toBeNull();
     // With no script every step is open on the page, and nothing is hidden.
     expect(d.querySelectorAll("[hidden]").length).toBe(0);
     expect(d.querySelectorAll("button").length).toBe(1);
@@ -124,10 +135,12 @@ describe("the picker page", () => {
   it("is indexed bare, and a choice points back to it without asking to be indexed", async () => {
     marketplace(true);
     const bare = await indexMetadata({ searchParams: Promise.resolve({}) });
-    expect(bare.title).toBe("How MySenam fits your business");
+    expect(bare.title).toBe("Booking and management software for sports venues");
+    expect(String(bare.description)).toContain("no commission");
     expect(bare.alternates?.canonical).toBe("https://book.example.my/for-venues");
     expect(bare.robots).toBeUndefined();
     const chosen = await indexMetadata({ searchParams: Promise.resolve({ types: "swimming" }) });
+    expect(chosen.title).toBe("How MySenam fits your business");
     expect(chosen.alternates?.canonical).toBe("https://book.example.my/for-venues");
     expect(chosen.robots).toEqual({ index: false, follow: true });
   });
@@ -146,7 +159,11 @@ describe("a page for each kind of business", () => {
       expect(d.querySelectorAll("h4").length, type.id).toBeGreaterThanOrEqual(6);
       // The way on carries what was chosen to the form.
       const apply = [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("/list-your-venue"));
-      expect(apply, type.id).toEqual([`/list-your-venue?fit=types:${type.id}`]);
+      // The way on carries what was chosen to the form: the kind, and the activities it brings, as the picker showed them.
+      expect(apply.length, type.id).toBe(1);
+      const fit = decodeFit(new URL(apply[0]!, "https://x.my").searchParams.get("fit"));
+      expect(fit?.types, type.id).toEqual([type.id]);
+      expect(new Set(fit?.activities), type.id).toEqual(new Set(composeTypes([type.id]).activities.map((a) => a.key)));
       expect(d.querySelector('a[href="/pricing"]'), type.id).not.toBeNull();
       const meta = await typeMetadata({ params: Promise.resolve({ type: type.id }), searchParams: Promise.resolve({}) });
       expect(meta.title, type.id).toBe(`${name}: how MySenam fits your business`);

@@ -11,12 +11,15 @@ import {
   CAPABILITIES,
   CAPABILITY_GROUPS,
   INTEGRATIONS,
+  INTEGRATION_ROWS,
+  LIVE_VERIFIED,
   REQUIREMENTS,
   availabilityOf,
   availableCapabilities,
   capability,
   requireCapability,
   unsupportedCapabilities,
+  verificationOf,
 } from "../src/lib/guide/capabilities";
 import { DASHBOARD_TABS } from "../src/lib/guide/shell";
 
@@ -169,5 +172,53 @@ describe("the capability registry", () => {
     expect([gym.support, gym.supportNote, gym.entrySuited]).toEqual(["full", null, true]);
     expect(requireCapability("gym-walk-in")).toMatchObject({ status: "available", activityNote: "gym" });
     expect(requireCapability("open-day-pass")).toMatchObject({ status: "available", activityNote: "climbing" });
+  });
+});
+
+describe("what a public page may say of how far something is checked", () => {
+  // The roadmap: | Item | Status | ... |
+  const roadmap = new Map<string, string>();
+  for (const line of read("docs/roadmap/roadmap.md").split("\n")) {
+    if (!/^\|\s*[^-|\s]/.test(line)) continue;
+    const cells = line.split(/(?<!\\)\|/).map((c) => c.trim());
+    if (cells.length > 3) roadmap.set(cells[1], cells[2]);
+  }
+
+  it("calls a service live-verified exactly when its feature-status row no longer waits on a live check", () => {
+    for (const i of INTEGRATIONS) {
+      const row = rows.get(INTEGRATION_ROWS[i]);
+      expect(row, `${i}: no row called ${INTEGRATION_ROWS[i]}`).toBeDefined();
+      expect(LIVE_VERIFIED[i], `${i}: its row is ${row!.status}`).toBe(row!.status === "IMPLEMENTED_AND_TESTED");
+    }
+    // While none is, every capability resting on one says so, and no other does.
+    for (const c of availableCapabilities()) {
+      const waits = (c.integrations ?? []).some((i) => !LIVE_VERIFIED[i]);
+      expect(verificationOf(c), c.id).toBe(waits ? "not-live-verified" : "tested");
+    }
+    expect(verificationOf(requireCapability("pay-online-billplz"))).toBe("not-live-verified");
+    expect(verificationOf(requireCapability("door-devices"))).toBe("not-live-verified");
+    expect(verificationOf(requireCapability("memberships"))).toBe("tested");
+    for (const c of unsupportedCapabilities()) expect(verificationOf(c), c.id).toBeNull();
+  });
+
+  it("says Planned only of something unsupported whose roadmap row is accepted work", () => {
+    const planned = CAPABILITIES.filter((c) => c.planned);
+    expect(planned.map((c) => c.id)).toContain("web-push");
+    for (const c of planned) {
+      expect(c.status, c.id).toBe("unsupported");
+      expect(roadmap.get(c.planned!), `${c.id}: ${c.planned}`).toBe("PLANNED");
+    }
+    // Blocked work is not planned: smart locks wait on a vendor, Reserve with Google on a partner.
+    for (const id of ["smart-locks", "google-booking"]) expect(capability(id)?.planned, id).toBeUndefined();
+  });
+
+  it("offers a venue's own door or turnstile as built, needing the venue's device, and keeps the per-person keypad code unsupported", () => {
+    const door = requireCapability("door-devices");
+    expect(door.status).toBe("available");
+    expect(door.integrations).toEqual(["entry-device"]);
+    expect(availabilityOf(door)).toBe("integration");
+    expect(requireCapability("door-credentials").status).toBe("unsupported");
+    // A door code is shown, not an entry: the words never say the log shows who entered.
+    for (const l of LOCALES) expect(DICTIONARIES[l]["gcap.door-credentials.alt"], l).not.toMatch(/who entered|siapa masuk|谁在何时进入/);
   });
 });

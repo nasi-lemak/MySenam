@@ -107,12 +107,13 @@ describe("the application form", () => {
     expect(screen.getByRole("region", { name: /You told us you run/ }).textContent).toContain("Climbing or bouldering centre");
     await submitForm("roundtrip@guide.my", "Round Trip Climbing");
     await waitFor(() => expect(bodies.length).toBe(1), SLOW);
-    expect(bodies[0].fit).toEqual({ v: 1, types: ["climbing-and-bouldering"], activities: ["bouldering"] });
+    // The activities the picker showed ticked: the visitor's own and the kind's own (*Included with …*).
+    expect(bodies[0].fit).toEqual({ v: 1, types: ["climbing-and-bouldering"], activities: ["climbing", "bouldering"] });
     // The application is stored first and the account opened (the venue made, its guide started) just after: wait for the venue.
     await waitFor(async () => expect((await getDb().prepare("SELECT COUNT(*)::int AS n FROM venue_applications WHERE email = 'roundtrip@guide.my' AND venue_id IS NOT NULL").get() as { n: number }).n).toBe(1), SLOW);
     const row = (await getDb().prepare("SELECT venue_id FROM venue_applications WHERE email = 'roundtrip@guide.my'").get()) as { venue_id: number };
     // The venue's guide is started from the choice just after the application is stored: wait for it, as a slow machine shows.
-    await waitFor(async () => expect((await readGuide(row.venue_id)).answers).toMatchObject({ types: ["climbing-and-bouldering"], activities: ["bouldering"] }), SLOW);
+    await waitFor(async () => expect((await readGuide(row.venue_id)).answers).toMatchObject({ types: ["climbing-and-bouldering"], activities: ["climbing", "bouldering"] }), SLOW);
   });
 
   it("leaves the choice out when the visitor asks, and sends none at all when the address has none", async () => {

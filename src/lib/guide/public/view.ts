@@ -56,6 +56,8 @@ export interface FitView {
   limits: { relevant: Capability[]; others: Capability[] };
   /** Statements about running several kinds of business together, and the capabilities each rests on. */
   combinedClaims: string[];
+  /** The available ways of selling the selection lists (`REVENUE_CAPABILITIES`), in registry order. */
+  revenue: ListedCapability[];
 }
 
 /** The order a venue is set up in: what it is, what it sells, who runs it, how it is paid, how it grows. */
@@ -92,6 +94,38 @@ export const MODEL_WORKFLOWS: Readonly<Record<ResourceModel, readonly WorkflowId
   class: ["class-enrolment", "cancellation-and-refund"],
   hire: ["equipment-hire", "cancellation-and-refund"],
 };
+
+/**
+ * The capabilities that are a way of selling something, for *Revenue opportunities*: prices that vary, things sold
+ * beyond court time, and what brings people back. Only those the selection lists and that are available are shown, and
+ * the page promises no income from any of them.
+ */
+export const REVENUE_CAPABILITIES: readonly string[] = [
+  "peak-pricing",
+  "last-minute-prices",
+  "member-rates",
+  "per-player-pricing",
+  "concessions",
+  "promo-codes",
+  "memberships",
+  "passes",
+  "passes-online",
+  "family-memberships",
+  "open-day-pass",
+  "gym-walk-in",
+  "bowling-by-game",
+  "stored-credit",
+  "gift-vouchers",
+  "company-accounts",
+  "classes",
+  "coaching",
+  "tournaments",
+  "leagues",
+  "team-leagues",
+  "club-ladders",
+  "equipment-hire",
+  "counter-sales",
+];
 
 /** The statements about running several kinds of business together: id, and the capabilities it needs to be true. */
 export const COMBINED_CLAIMS: readonly { id: string; needs: readonly string[] }[] = [
@@ -198,6 +232,7 @@ export function fitView(selection: Selection): FitView {
     partial: [...new Map(facts.filter((f): f is ActivityFacts => f !== undefined && f.support !== "full").map((f) => [f.key, f])).values()],
     limits,
     combinedClaims: COMBINED_CLAIMS.filter((c) => c.needs.every((n) => supported.has(n))).map((c) => c.id),
+    revenue: listed.filter((l) => l.capability.status === "available" && REVENUE_CAPABILITIES.includes(l.capability.id)),
   };
 }
 

@@ -1,5 +1,8 @@
 import { getDb } from "./db";
 import { money as shown, region } from "./region";
+import { priceFor, type PlanTier, type PlanTiers } from "./plan-price";
+
+export { priceFor, type PlanTier, type PlanTiers };
 
 /**
  * What a venue pays by its size: tiers by the number of bookable resources
@@ -14,20 +17,9 @@ import { money as shown, region } from "./region";
  * default, as before; and a venue's own agreed fee beats both.
  */
 
-export interface PlanTier {
-  name: string;
-  /** The most resources it covers; null on a last tier with no limit. */
-  upTo: number | null;
-  monthlyFee: number;
-}
-
-export interface PlanTiers {
-  tiers: PlanTier[];
-  /** What each resource past the last tier's limit adds. */
-  extraEach: number;
-}
-
 export const MAX_TIERS = 8;
+
+const money = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The tiers the owner approved on 20 November 2026 (docs/business/pricing.md),
@@ -74,17 +66,6 @@ export async function planTiers(): Promise<PlanTiers> {
     tiers: rows.map((r) => ({ name: r.name, upTo: r.up_to, monthlyFee: Number(r.monthly_fee) })),
     extraEach: rows.length > 0 ? Number(rows[rows.length - 1].extra_each) : 0,
   };
-}
-
-const money = (n: number) => Math.round(n * 100) / 100;
-
-/** The tier a venue of this size is on, and what it pays; null with no tiers. */
-export function priceFor(count: number, plan: PlanTiers): { name: string; fee: number } | null {
-  if (plan.tiers.length === 0) return null;
-  const tier = plan.tiers.find((t) => t.upTo === null || count <= t.upTo);
-  if (tier) return { name: tier.name, fee: tier.monthlyFee };
-  const last = plan.tiers[plan.tiers.length - 1];
-  return { name: last.name, fee: money(last.monthlyFee + plan.extraEach * (count - (last.upTo ?? count))) };
 }
 
 /** Replace the tiers. An empty list goes back to one flat default fee. */

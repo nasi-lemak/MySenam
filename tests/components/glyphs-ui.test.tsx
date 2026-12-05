@@ -223,12 +223,12 @@ describe("the setup journey's choices", () => {
 describe("the public guide's picker", () => {
   it("puts a tile beside each kind of business and a glyph beside each activity, inside the same labelled boxes", () => {
     const t = translator("en");
-    render(<FitPicker selection={{ types: [], activities: [] }} t={t} showCards />);
+    render(<FitPicker selection={{ types: [], activities: [] }} t={t} />);
     const box = screen.getByRole("checkbox", { name: "Climbing or bouldering centre" });
     expect(box.closest("label")!.querySelector("svg[data-glyph='business/climbing-and-bouldering']")).not.toBeNull();
     const padel = screen.getByRole("checkbox", { name: "Padel" });
     expect(padel.closest("label")!.querySelector("svg[data-glyph='activity/padel']")?.getAttribute("aria-hidden")).toBe("true");
-    // The cards link by name; the tile adds nothing to it.
-    expect(screen.getByRole("link", { name: "Climbing or bouldering centre" }).querySelector("svg")).not.toBeNull();
+    // The industry guides are a list of plain links by name; the tile is on the box that chooses the kind.
+    expect(screen.getByRole("link", { name: "Climbing or bouldering centre" }).getAttribute("href")).toBe("/for-venues/climbing-and-bouldering");
   });
 });

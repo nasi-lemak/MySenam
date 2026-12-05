@@ -1,19 +1,25 @@
 import Link from "next/link";
 import type { Phrase, T } from "@/lib/i18n";
-import type { Availability } from "@/lib/guide/capabilities";
+import { verificationOf, type Availability } from "@/lib/guide/capabilities";
 import { ActivityGlyph } from "@/components/Glyph";
 import { activityName, list, presentCapability, presentChip, presentWorkflows, typeName, type ChipPresentation } from "@/lib/guide/public/present";
 import { applyAddress } from "@/lib/guide/public/select";
 import type { FitView } from "@/lib/guide/public/view";
 import { AVAILABILITY_PHRASE, GROUP_PHRASE } from "@/lib/guide/public/view";
+import ProductTour from "./ProductTour";
+import StatusLabel from "./StatusLabel";
 import Walkthrough, { type WalkthroughText } from "./Walkthrough";
 import WorkflowTabs from "./WorkflowTabs";
 
 /**
- * The tailored explanation for a selection: a day in MySenam as stepped
- * walkthroughs, what would be set up, what is available (by what using it
- * takes), where support is partial, what MySenam does not do, and the way on
- * to the application form (docs/features/venue-guide.md#the-public-guide).
+ * The tailored explanation for a selection, in the order a venue owner reads
+ * it (docs/features/venue-guide.md#the-public-guide): the business at a glance
+ * (what was chosen, and how many of its capabilities each label covers); how
+ * MySenam fits (the journeys, how several kinds run together, where support is
+ * partial); a typical day as stepped walkthroughs; the ways of selling it
+ * supports; real screens; what would be set up; capabilities and limitations
+ * (what using each takes, and, folded, what is not built); and the way on to
+ * the application form.
  *
  * Server-rendered, so it is in the page a search engine reads. Every claim in
  * it comes from the capability registry through `fitView`; the words from the
@@ -32,13 +38,14 @@ const AVAILABILITY_ORDER: Availability[] = ["now", "configuration", "integration
 
 const H2 = "text-xl font-bold text-slate-900";
 
-function Chip({ chip }: { chip: ChipPresentation }) {
+function Chip({ chip, notLive }: { chip: ChipPresentation; notLive: string | null }) {
   return (
     <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${CHIP[chip.availability]}`}>
       <span aria-hidden>{SYMBOL[chip.availability]}</span>
       <span>
         {chip.title}
         {chip.needs && <span className="text-xs"> ({chip.needs})</span>}
+        {notLive && <span className="text-xs font-medium"> · {notLive}</span>}
       </span>
     </li>
   );
@@ -61,39 +68,98 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
   const chosen = list(t, [...view.types.map((id) => typeName(t, id)), ...view.selection.activities.map((k) => activityName(t, k))]);
 
   const sections = [
+    { id: "glance", title: t("fv.res.glance") },
+    { id: "fits", title: t("fv.res.fits") },
     workflows.length > 0 && { id: "day", title: t("fit.sec.day") },
-    view.combined && { id: "combined", title: t("fit.sec.combined") },
+    view.revenue.length > 0 && { id: "revenue", title: t("fv.res.revenue") },
+    { id: "demo", title: t("fv.res.demo") },
     view.setup.length > 0 && { id: "setup", title: t("fit.sec.setup") },
-    { id: "available", title: t("fit.sec.avail") },
-    { id: "know", title: t("fit.sec.know") },
-    { id: "not", title: t("fit.sec.not") },
+    { id: "limits", title: t("fv.limits.title") },
     { id: "start", title: t("fit.sec.cta") },
   ].filter((s): s is { id: string; title: string } => Boolean(s));
 
   const chips = view.byAvailability;
 
   return (
-    <div className="space-y-10">
-      {/* Where "Show how it fits" lands: what was chosen, and the way back to the picker. */}
-      <div id="fit-result" tabIndex={-1} className="scroll-mt-20 space-y-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 focus:outline-none">
+    <div className="space-y-12">
+      {/* Where "See how it fits" lands: what was chosen, what its capabilities take, and the way back up to the picker. */}
+      <section id="fit-result" tabIndex={-1} aria-labelledby="glance-h" className="scroll-mt-20 space-y-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 focus:outline-none sm:p-5">
+        <h2 id="glance-h" className={H2}>
+          <span id="glance" className="scroll-mt-20">
+            {t("fv.res.glance")}
+          </span>
+        </h2>
         <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-slate-900">
           <span>{t("fit.sel.summary", { list: chosen })}</span>
           <a href="#fit-picker" className="inline-flex min-h-9 items-center text-sm font-medium text-brand-800 underline">
             {t("fit.sel.change")}
           </a>
         </p>
+        <dl aria-label={t("fv.res.counts")} className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="fit-counts">
+          {AVAILABILITY_ORDER.map((a) => (
+            <div key={a} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <dt className="text-xs text-slate-600">
+                <span aria-hidden>{SYMBOL[a]} </span>
+                {t(AVAILABILITY_PHRASE(a))}
+              </dt>
+              <dd className="m-0 text-2xl font-bold text-slate-900">{chips[a].length}</dd>
+            </div>
+          ))}
+        </dl>
         <nav aria-label={t("fit.jump")}>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm">
             {sections.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-slate-700 hover:border-brand-600 hover:text-brand-800">
+                <a href={`#${s.id}`} className="inline-flex min-h-9 items-center rounded-full border border-slate-300 bg-white px-3 text-slate-700 hover:border-brand-600 hover:text-brand-800">
                   {s.title}
                 </a>
               </li>
             ))}
           </ul>
         </nav>
-      </div>
+      </section>
+
+      <section id="fits" aria-labelledby="fits-h" className="scroll-mt-20">
+        <h2 id="fits-h" className={H2}>
+          {t("fv.res.fits")}
+        </h2>
+        {workflows.length > 0 && <p className="mt-1 text-slate-700">{t.plural("fv.res.journeys", workflows.length)}</p>}
+        {view.combined && (
+          <div id="combined" className="mt-4 scroll-mt-20">
+            <h3 className="m-0 text-base font-semibold text-slate-800">{t("fit.sec.combined")}</h3>
+            <p className="m-0 mt-1 text-slate-600">{t("fit.combined.lead")}</p>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-slate-700">
+              {view.combinedClaims.map((id) => (
+                <li key={id}>{t(`fit.combined.${id}` as Phrase)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div id="know" className="mt-4 scroll-mt-20">
+          <h3 className="m-0 text-base font-semibold text-slate-800">{t("fv.res.partial")}</h3>
+          {view.partial.length === 0 ? (
+            <p className="m-0 mt-1 text-slate-600">{t("fit.know.none")}</p>
+          ) : (
+            <>
+              <p className="m-0 mt-1 text-slate-600">{t("fit.sec.knowLead")}</p>
+              <ul className="m-0 mt-3 list-none space-y-3 p-0">
+                {view.partial.map((a) => (
+                  <li key={a.key} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+                    <p className="m-0 font-semibold text-slate-900">
+                      <ActivityGlyph sport={a.key} /> {activityName(t, a.key)} <span className="font-normal text-slate-600">· {t(a.support === "specialised" ? "fit.support.specialised" : "fit.support.basic")}</span>
+                    </p>
+                    {a.supportNote && (
+                      <p className="m-0 mt-1 text-slate-700">
+                        <span className="text-slate-500">{t("fit.know.note")}</span> <span lang="en">{a.supportNote}</span>
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </section>
 
       {workflows.length > 0 && (
         <section id="day" aria-labelledby="day-h" className="scroll-mt-20">
@@ -116,19 +182,27 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
         </section>
       )}
 
-      {view.combined && (
-        <section id="combined" aria-labelledby="combined-h" className="scroll-mt-20">
-          <h2 id="combined-h" className={H2}>
-            {t("fit.sec.combined")}
+      {view.revenue.length > 0 && (
+        <section id="revenue" aria-labelledby="revenue-h" className="scroll-mt-20">
+          <h2 id="revenue-h" className={H2}>
+            {t("fv.res.revenue")}
           </h2>
-          <p className="mt-1 text-slate-600">{t("fit.combined.lead")}</p>
-          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-700">
-            {view.combinedClaims.map((id) => (
-              <li key={id}>{t(`fit.combined.${id}` as Phrase)}</li>
+          <p className="mt-1 text-slate-600">{t("fv.res.revenueLead")}</p>
+          <ul className="m-0 mt-4 grid list-none gap-3 p-0 sm:grid-cols-2">
+            {view.revenue.map((l) => (
+              <li key={l.capability.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+                <p className="m-0 font-semibold text-slate-900">{t(l.capability.titleKey)}</p>
+                <p className="m-0 mt-1 text-slate-700">{t(l.capability.blurbKey)}</p>
+                <p className="m-0 mt-2">
+                  <StatusLabel c={l.capability} t={t} />
+                </p>
+              </li>
             ))}
           </ul>
         </section>
       )}
+
+      <ProductTour t={t} id="demo" title={t("fv.res.demo")} />
 
       {view.setup.length > 0 && (
         <section id="setup" aria-labelledby="setup-h" className="scroll-mt-20">
@@ -153,94 +227,69 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
         </section>
       )}
 
-      <section id="available" aria-labelledby="available-h" className="scroll-mt-20">
-        <h2 id="available-h" className={H2}>
-          {t("fit.sec.avail")}
+      <section id="limits" aria-labelledby="limits-h" className="scroll-mt-20">
+        <h2 id="limits-h" className={H2}>
+          {t("fv.limits.title")}
         </h2>
-        <p className="mt-1 text-slate-600">{t("fit.sec.availLead")}</p>
-        <div className="mt-4 space-y-4">
-          {AVAILABILITY_ORDER.map((a) =>
-            chips[a].length === 0 ? null : (
-              <div key={a}>
-                <h3 className="m-0 text-base font-semibold text-slate-800">
-                  <span aria-hidden>{SYMBOL[a]} </span>
-                  {t(AVAILABILITY_PHRASE(a))}
-                </h3>
-                <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
-                  {chips[a].map((l) => (
-                    <Chip key={l.capability.id} chip={presentChip(t, l)} />
-                  ))}
-                </ul>
-              </div>
-            )
-          )}
+        <div id="available" className="mt-3 scroll-mt-20">
+          <h3 className="m-0 text-lg font-semibold text-slate-900">{t("fit.sec.avail")}</h3>
+          <p className="m-0 mt-1 text-slate-600">{t("fit.sec.availLead")}</p>
+          <div className="mt-4 space-y-4">
+            {AVAILABILITY_ORDER.map((a) =>
+              chips[a].length === 0 ? null : (
+                <div key={a}>
+                  <h4 className="m-0 text-base font-semibold text-slate-800">
+                    <span aria-hidden>{SYMBOL[a]} </span>
+                    {t(AVAILABILITY_PHRASE(a))}
+                  </h4>
+                  <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
+                    {chips[a].map((l) => (
+                      <Chip key={l.capability.id} chip={presentChip(t, l)} notLive={verificationOf(l.capability) === "not-live-verified" ? t("fit.verify.notLive") : null} />
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
+          </div>
         </div>
-      </section>
-
-      <section id="know" aria-labelledby="know-h" className="scroll-mt-20">
-        <h2 id="know-h" className={H2}>
-          {t("fit.sec.know")}
-        </h2>
-        {view.partial.length === 0 ? (
-          <p className="mt-1 text-slate-600">{t("fit.know.none")}</p>
-        ) : (
-          <>
-            <p className="mt-1 text-slate-600">{t("fit.sec.knowLead")}</p>
-            <ul className="m-0 mt-3 list-none space-y-3 p-0">
-              {view.partial.map((a) => (
-                <li key={a.key} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
-                  <p className="m-0 font-semibold text-slate-900">
-                    <ActivityGlyph sport={a.key} /> {activityName(t, a.key)} <span className="font-normal text-slate-600">· {t(a.support === "specialised" ? "fit.support.specialised" : "fit.support.basic")}</span>
-                  </p>
-                  {a.supportNote && (
-                    <p className="m-0 mt-1 text-slate-700">
-                      <span className="text-slate-500">{t("fit.know.note")}</span>{" "}
-                      <span lang="en">{a.supportNote}</span>
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-
-      <section id="not" aria-labelledby="not-h" className="scroll-mt-20">
-        <h2 id="not-h" className={H2}>
-          {t("fit.sec.not")}
-        </h2>
-        <p className="mt-1 text-slate-600">{t("fit.sec.notLead")}</p>
-        <div className="mt-4 space-y-5">
-          {[
-            { key: "yours", heading: t("fit.not.yours"), items: view.limits.relevant },
-            { key: "others", heading: t("fit.not.others"), items: view.limits.others },
-          ].map((group) =>
-            group.items.length === 0 ? null : (
-              <div key={group.key}>
-                <h3 className="m-0 text-base font-semibold text-slate-800">{group.heading}</h3>
-                <ul className="m-0 mt-2 list-none space-y-2 p-0">
-                  {group.items.map((c) => {
-                    const p = presentCapability(t, c);
-                    return (
-                      <li key={c.id} className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm">
-                        <p className="m-0 font-semibold text-slate-900">
-                          <span aria-hidden>✕ </span>
-                          {p.title}
-                        </p>
-                        <p className="m-0 mt-1 text-slate-700">{p.blurb}</p>
-                        {p.alternative && (
-                          <p className="m-0 mt-1 text-slate-700">
-                            <span className="font-medium">{t("fit.label.instead")}:</span> {p.alternative}
+        <details id="not" className="mt-6 scroll-mt-20 rounded-xl border border-slate-300 bg-slate-50 p-4">
+          <summary className="min-h-9 cursor-pointer">
+            <h3 className="inline text-lg font-semibold text-slate-900">{t("fit.sec.not")}</h3>
+          </summary>
+          <p className="m-0 mt-1 text-slate-600">{t("fit.sec.notLead")}</p>
+          <div className="mt-4 space-y-5">
+            {[
+              { key: "yours", heading: t("fit.not.yours"), items: view.limits.relevant },
+              { key: "others", heading: t("fit.not.others"), items: view.limits.others },
+            ].map((group) =>
+              group.items.length === 0 ? null : (
+                <div key={group.key}>
+                  <h4 className="m-0 text-base font-semibold text-slate-800">{group.heading}</h4>
+                  <ul className="m-0 mt-2 list-none space-y-2 p-0">
+                    {group.items.map((c) => {
+                      const p = presentCapability(t, c);
+                      return (
+                        <li key={c.id} className="rounded-xl border border-slate-300 bg-white p-3 text-sm">
+                          <p className="m-0 font-semibold text-slate-900">
+                            <span aria-hidden>✕ </span>
+                            {p.title}
+                            {c.planned && <span className="ml-2 rounded-full border border-brand-300 px-2 py-0.5 text-xs font-medium text-brand-900">{t("fit.planned")}</span>}
                           </p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )
-          )}
-        </div>
+                          <p className="m-0 mt-1 text-slate-700">{p.blurb}</p>
+                          {p.alternative && (
+                            <p className="m-0 mt-1 text-slate-700">
+                              <span className="font-medium">{t("fit.label.instead")}:</span> {p.alternative}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )
+            )}
+          </div>
+        </details>
       </section>
 
       <section id="start" aria-labelledby="start-h" className="scroll-mt-20 rounded-2xl border border-brand-200 bg-brand-50 p-5">
@@ -249,7 +298,7 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
         </h2>
         <p className="mt-1 text-slate-700">{t("fit.cta.body")}</p>
         <p className="mt-3 flex flex-wrap items-center gap-3">
-          <Link href={applyAddress(view.selection)} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800">
+          <Link href={applyAddress(view.selection)} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
             {t(view.empty ? "fit.cta.buttonPlain" : "fit.cta.button")}
           </Link>
           <Link href="/pricing" className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">

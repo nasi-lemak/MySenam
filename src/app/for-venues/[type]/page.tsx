@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import FitGuide from "@/components/fit/FitGuide";
+import PricingPreview from "@/components/fit/PricingPreview";
 import { businessType } from "@/lib/guide/business-types";
 import { typeName } from "@/lib/guide/public/present";
 import { guideAddress, parseSelection, type Params } from "@/lib/guide/public/select";
@@ -11,12 +12,15 @@ import { fitView } from "@/lib/guide/public/view";
 import { serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
 import { siteOrigin } from "@/lib/seo";
+import { venueOffer } from "@/lib/venue-offer";
 
 /**
  * One kind of business: its own indexable page, server-rendered in the
  * visitor's language, with its own title, description and canonical address
  * (docs/features/venue-guide.md#the-public-guide). The same content as the
- * picker shows for that choice, from the same model. Writes nothing.
+ * picker shows for that choice, from the same model, in the same layers: at a
+ * glance, how it fits, a typical day, revenue, real screens, what is set up,
+ * capabilities and limitations; then its prices. Writes nothing.
  */
 export const dynamic = "force-dynamic";
 
@@ -44,7 +48,7 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
   const view = fitView(selection);
   const name = typeName(t, known.id);
   return (
-    <div className="mx-auto max-w-4xl space-y-8 py-2">
+    <div className="mx-auto max-w-5xl space-y-10 py-2">
       <header className="max-w-2xl">
         <div className="flex items-center gap-3">
           <GlyphTile name={`business/${known.id}`} tone={BUSINESS_TONES[known.id]} size={48} />
@@ -61,6 +65,7 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
         </p>
       </header>
       <FitGuide view={view} t={t} />
+      <PricingPreview t={t} offer={await venueOffer()} />
     </div>
   );
 }
