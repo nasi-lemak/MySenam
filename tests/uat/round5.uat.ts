@@ -372,7 +372,8 @@ describe("several passes for one booking", () => {
       await passes.getByText("Uses 1 of 5").first().waitFor();
       expect(await passes.getByText("Uses 1 of 5").count()).toBe(2);
       await passes.getByText("Each place is paid by its own pass.").waitFor();
-      await page.getByRole("button", { name: /^Book · RM/ }).click();
+      // Both places paid by passes: nothing is left to pay, so the button books with them (ADR 0097).
+      await page.getByRole("button", { name: "Book with your pass", exact: true }).click();
       return confirmedCode(page);
     });
 
