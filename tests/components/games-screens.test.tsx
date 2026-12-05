@@ -120,6 +120,17 @@ describe("the /games page, signed out", () => {
     expect(calls.filter((c) => c.url.startsWith("/api/games?")).map((c) => c.url).at(-1)).toBe("/api/games?sport=pickleball&level=beginner");
   });
 
+  it("on a phone puts the share and the way to join on one row, the button at the right; the links wrap whole", async () => {
+    render(<GamesPage />);
+    await settle();
+    const row = screen.getByTestId("game-action-12").parentElement!;
+    expect(row.className).toContain("justify-between");
+    expect(row.className).toContain("sm:block");
+    expect(row.textContent).toContain("RM12.50 each");
+    for (const name of ["Groups", "My teams"]) expect(screen.getByRole("link", { name }).className).toContain("whitespace-nowrap");
+    expect(screen.getByRole("link", { name: "Groups" }).parentElement!.className).toContain("flex-wrap");
+  });
+
   it("folds the level and who may join under More filters on a phone, saying how many are on (docs/features/matchmaking.md#hosting-and-joining)", async () => {
     render(<GamesPage />);
     await settle();

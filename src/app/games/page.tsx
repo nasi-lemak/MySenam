@@ -233,20 +233,20 @@ export default function GamesPage() {
       <div>
         <h1 className="text-2xl font-bold">{t("games.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("games.intro")}</p>
-        <p className="mt-1 flex gap-4 text-sm">
-          <Link href="/games/groups" className="text-brand-700 underline">
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <Link href="/games/groups" className="whitespace-nowrap text-brand-700 underline">
             {t("groups.title")}
           </Link>
-          <Link href="/teams" className="text-brand-700 underline">
+          <Link href="/teams" className="whitespace-nowrap text-brand-700 underline">
             {t("tm.ui.title")}
           </Link>
           {signedIn && (
-            <Link href="/messages" className="text-brand-700 underline">
+            <Link href="/messages" className="whitespace-nowrap text-brand-700 underline">
               {t("pmsg.link")}
             </Link>
           )}
           {signedIn && (
-            <Link href="/games/preferences" className="text-brand-700 underline">
+            <Link href="/games/preferences" className="whitespace-nowrap text-brand-700 underline">
               {t("games.preferences")}
             </Link>
           )}
@@ -445,9 +445,11 @@ export default function GamesPage() {
                   </div>
                   {g.note && <p className="mt-2 text-sm text-slate-700">“{g.note}”</p>}
                 </div>
-                <div className="text-right">
+                {/* On a phone the share and Join make one row under the game, Join at the right; on a wider screen they stand at
+                    the card's right. */}
+                <div className="flex w-full items-center justify-between gap-3 sm:block sm:w-auto sm:text-right">
                   <div className="font-bold">{g.share > 0 ? t("games.share", { amount: g.share.toFixed(2) }) : t("games.free")}</div>
-                  <div className="mt-2">{join(g, "list")}</div>
+                  <div className="sm:mt-2" data-testid={`game-action-${g.id}`}>{join(g, "list")}</div>
                 </div>
               </div>
             </li>

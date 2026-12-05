@@ -87,6 +87,26 @@ describe("whose a booking is, on the customer's own pages", () => {
     expect(card("MS-MUM1").textContent).not.toContain("For ");
   });
 
+  it("past bookings on the account are a table on a wider screen and stacked cards on a phone, one set of rows either way", async () => {
+    routes["/api/auth/me"] = { user: { id: 1, name: "Mum Tester", email: "mum@x.test", phone: "0123456789" } };
+    routes["/api/my/bookings"] = { bookings: [{ ...booking(null, "MS-PAST1"), date: addDays(todayISO(), -2), classId: null }], refunds: [] };
+    for (const [k, v] of Object.entries({ "/api/my/people": { people: [], own: null }, "/api/my/waitlist": { entries: [] }, "/api/my/receipts": { receipts: [] }, "/api/my/passes": { passes: [] }, "/api/my/venues": { venues: [] }, "/api/my/guests": { invites: [] } })) routes[k] = v;
+    render(
+      <LanguageProvider locale="en">
+        <AccountPage />
+      </LanguageProvider>
+    );
+    await screen.findByText("MS-PAST1");
+    const table = screen.getByTestId("past-bookings");
+    expect(table.className).toContain("block");
+    expect(table.className).toContain("sm:table");
+    expect(table.querySelector("thead")!.className).toContain("hidden sm:table-header-group");
+    const row = screen.getByText("MS-PAST1").closest("tr")!;
+    expect(row.className).toContain("flex");
+    expect(row.className).toContain("sm:table-row");
+    expect(screen.getAllByText("MS-PAST1")).toHaveLength(1);
+  });
+
   it("a place claimed from the waiting list says whom it was booked for", async () => {
     routes["/api/waitlist/claim"] = { booking: { ...booking("Alya", "MS-CLAIM1"), classId: null }, bookings: [], session: null };
     const params = Promise.resolve({ token: "a".repeat(32) });

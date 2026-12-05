@@ -2307,7 +2307,9 @@ address (`ACCOUNT_BOOKING` in `src/lib/store.ts`; index in migration 0245). Upco
 (confirmed and not yet ended, in the venue's own time: `stillToCome`, so one
 that ended earlier today is past, with no *Change* or *Cancel*;
 `tests/components/late-in-the-day.test.tsx`) come first on the page, before credit, passes and memberships, **soonest first**,
-the next one at the top; past and cancelled ones are listed below them, newest first
+the next one at the top; past and cancelled ones are listed below them, newest first, as a
+table on a wider screen and as stacked rows on a phone, so *Rate your visit* and *Book again* are
+in reach without scrolling sideways (`tests/components/participant-named.test.tsx`)
 (`src/lib/booking-order.ts`: the page sorts what `GET /api/my/bookings` returns, whose
 own order, newest date first, other screens read as it is). What happens
 to one (cancelled, moved) is said on its own card, and a class place's card names

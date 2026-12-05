@@ -37,7 +37,8 @@ game is listed only if it keeps a waiting list), and ask to join; the host
 accepts or declines from the same page, or lets anybody straight in. On a
 phone, the level and who may join fold under *More filters* (which says how
 many are on), so the games come into view sooner; sport, day and place stay
-in view (`tests/components/games-screens.test.tsx`). The
+in view, and each game's share and the way to join share one row under it,
+the button at the right (`tests/components/games-screens.test.tsx`). The
 `/play` page gathers games, tournaments and leagues, each card saying how many
 there are, or in words that there are none yet (`src/lib/play-cards.ts`), and teams
 [looking for an opponent](#finding-an-opponent). Everything needs an

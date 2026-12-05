@@ -336,8 +336,10 @@ export default function AccountPage() {
         <section>
           <h2 className="text-lg font-bold">{t("acct.pastTitle")}</h2>
           <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead>
+            {/* On a phone each row stacks as a small card (no sideways scrolling to find the status or Book again); from the
+                small breakpoint it is a table. One set of rows either way. */}
+            <table className="block w-full text-sm sm:table sm:min-w-[560px]" data-testid="past-bookings">
+              <thead className="hidden sm:table-header-group">
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   {(
                     [
@@ -356,19 +358,19 @@ export default function AccountPage() {
                   <th />
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block sm:table-row-group">
                 {past.map((b) => (
-                  <tr key={b.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-3 py-2 font-mono text-brand-700">{b.code}</td>
-                    <td className="px-3 py-2">
+                  <tr key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 px-4 py-3 last:border-0 sm:table-row sm:p-0">
+                    <td className="font-mono text-xs text-brand-700 sm:table-cell sm:px-3 sm:py-2 sm:text-sm">{b.code}</td>
+                    <td className="order-first basis-full font-medium sm:order-none sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:font-normal">
                       <ActivityGlyph sport={b.sport} /> {b.classTitle ? `${b.classTitle} · ${b.courtName}` : b.courtName}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2">{shortDate(b.date, t.locale, true)}</td>
-                    <td className="whitespace-nowrap px-3 py-2">
+                    <td className="whitespace-nowrap sm:table-cell sm:px-3 sm:py-2">{shortDate(b.date, t.locale, true)}</td>
+                    <td className="whitespace-nowrap sm:table-cell sm:px-3 sm:py-2">
                       {formatHour(b.startHour, t.locale)} – {formatHour(b.endHour, t.locale)}
                     </td>
-                    <td className="px-3 py-2">{b.totalPrice === 0 ? t("price.free") : `${money(b.totalPrice)}`}</td>
-                    <td className="px-3 py-2">
+                    <td className="sm:table-cell sm:px-3 sm:py-2">{b.totalPrice === 0 ? t("price.free") : `${money(b.totalPrice)}`}</td>
+                    <td className="sm:table-cell sm:px-3 sm:py-2">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           b.status === "confirmed"
@@ -381,7 +383,7 @@ export default function AccountPage() {
                           : t("acct.cancelledLower")}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="basis-full sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:text-right">
                       <span className="inline-flex items-center gap-3">
                         {b.reviewUrl && (
                           <a href={b.reviewUrl} className="whitespace-nowrap text-sm font-semibold text-brand-700 underline">
