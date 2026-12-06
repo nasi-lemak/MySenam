@@ -55,9 +55,9 @@ function mulberry32(seed: number): () => number {
 }
 
 const NAMES = [
-  "Aiman Hakim", "Nur Aisyah", "Ravi Kumaran", "Chong Wei Ming", "Siti Nurhaliza",
+  "Aiman Hakim", "Nur Aisyah", "Ravi Kumaran", "Chong Wei Ming", "Siti Aminah Yusof",
   "Tan Mei Ling", "Muhammad Firdaus", "Priya Devi", "Lim Jia Hui", "Arif Danial",
-  "Farah Nabila", "Ganesh Rajan", "Wong Kar Wai", "Nurul Izzati", "Hafiz Rahman",
+  "Farah Nabila", "Ganesh Rajan", "Wong Kai Xuan", "Nurul Izzati", "Hafiz Rahman",
   "Yap Su Lin", "Amirul Asyraf", "Kavitha Menon", "Ong Chee Keong", "Zulaikha Aziz",
 ];
 

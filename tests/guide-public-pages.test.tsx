@@ -116,10 +116,15 @@ describe("the picker page", () => {
     const d = await index({ types: "badminton-and-pickleball" });
     expect(d.querySelectorAll("h1").length).toBe(1);
     const h2 = [...d.querySelectorAll("h2")].map((h) => h.id);
-    // The layers of the explanation (at a glance, what it changes, how it fits, a day, ...), then its prices and, at the foot, using MySenam from an AI assistant (docs/integrations/mcp.md#connecting).
-    expect(h2).toEqual(["glance-h", "outcomes-h", "fits-h", "day-h", "revenue-h", "demo-h", "setup-h", "limits-h", "start-h", "pricing-h", "ai-h"]);
+    // The picker's list of industry guides (an h2 here, under the h1, so no level is skipped), the layers of the
+    // explanation (at a glance, what it changes, how it fits, a day, ...), then its prices and, at the foot, using
+    // MySenam from an AI assistant (docs/integrations/mcp.md#connecting).
+    expect(h2).toEqual(["fit-guides-h", "glance-h", "outcomes-h", "fits-h", "day-h", "revenue-h", "demo-h", "setup-h", "limits-h", "start-h", "pricing-h", "ai-h"]);
     expect(d.querySelector("#ai")!.textContent).toContain("/api/mcp");
     expect(d.querySelectorAll("h3").length).toBeGreaterThan(5);
+    // No heading skips a level after the h1.
+    const levels = [...d.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((h) => Number(h.tagName[1]));
+    levels.forEach((l, i) => i > 0 && expect(l - levels[i - 1]).toBeLessThanOrEqual(1));
     expect(d.querySelectorAll("h4").length).toBeGreaterThan(10);
     // Landmarks and jump links that land on a section.
     for (const a of d.querySelectorAll('nav a[href^="#"]')) expect(d.querySelector(a.getAttribute("href")!), a.getAttribute("href")!).not.toBeNull();

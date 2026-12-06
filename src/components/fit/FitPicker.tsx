@@ -36,7 +36,12 @@ const CARD =
 const BOX =
   "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:border-brand-600 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:disabled]:cursor-default has-[:disabled]:hover:border-brand-600";
 
-export default function FitPicker({ selection, t }: { selection: Selection; t: T }) {
+/**
+ * `guidesHeading` is the level of the guides list's heading: an h3 under the sales page's own h2, an h2 where the
+ * picker sits straight under the page's h1 (a choice's result), so headings never skip a level.
+ */
+export default function FitPicker({ selection, t, guidesHeading = "h3" }: { selection: Selection; t: T; guidesHeading?: "h2" | "h3" }) {
+  const GuidesHeading = guidesHeading;
   const types = new Set<string>(selection.types);
   const own = new Set(selection.activities);
   // What the chosen kinds bring, and the first kind that brings each.
@@ -125,9 +130,9 @@ export default function FitPicker({ selection, t }: { selection: Selection; t: T
         </div>
       </form>
       <nav aria-labelledby="fit-guides-h">
-        <h3 id="fit-guides-h" className="m-0 text-sm font-semibold text-slate-700">
+        <GuidesHeading id="fit-guides-h" className="m-0 text-sm font-semibold text-slate-700">
           {t("fv.guides.title")}
-        </h3>
+        </GuidesHeading>
         <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm">
           {BUSINESS_TYPES.map((b) => (
             <li key={b.id}>

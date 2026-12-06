@@ -90,7 +90,7 @@ export default async function ForVenuesPage({ searchParams }: Props) {
           <h1 className="text-2xl font-bold sm:text-3xl">{t("fit.title")}</h1>
           <p className="mt-2 text-slate-600">{t("fit.lead")}</p>
         </header>
-        <FitPicker selection={selection} t={t} />
+        <FitPicker selection={selection} t={t} guidesHeading="h2" />
         <FitGuide view={view} t={t} />
         <PricingPreview t={t} offer={offer} />
         {ai}
