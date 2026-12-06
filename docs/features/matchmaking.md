@@ -678,6 +678,19 @@ on WhatsApp*: its name, sport and area and its page, where others ask to join
 first names only. A group holds 2 to 60 people, an organiser runs at most
 five, and a closed group no longer counts for invitations.
 
+The groups list (`/games/groups`) filters by sport and area, as its API
+always could (`?sport=&area=`); the filter is kept in the address, so a
+filtered list can be shared and comes back with Back, and *All sports* is the
+filter's own first choice. Starting a group asks which sport: none is chosen
+for the organiser (`tests/components/play-community.test.tsx`). A member of an
+active group is offered *Organise a group game* on its page: it leads to
+opening a game from a court they booked on `/games`, with this group's
+[roll call](#roll-call-for-a-groups-games), the one way a group's game is
+organised; nothing new is booked or paid by the group. A list of *my groups*
+is read from the same page of the list as public groups, so a member's older
+group can fall off it (B119 in
+[known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+
 A group's organiser may mark it a **supervised youth group**, an advanced setting: members
 who have not said they are 18 or over can then write in the group's shared conversation, each
 only with their own opt-in and a linked guardian's consent, with supervisors who can read,
@@ -811,6 +824,56 @@ hourly email, up to three). Each game is told once ever (`match_notices`), and
 the scheduler works through players in the order they were last looked at,
 25 at a time. Each email carries a key, so a run on two servers sends one.
 
+## The sport Play and Games open on
+
+Decided on the server, so the page is drawn once and nothing switches after
+it loads (`src/lib/sport-preference.ts`, `playSportDefault`; decision D2 of
+the Play redesign, 6 December 2026):
+
+1. **The address**: `?sport=` a sport offered there, or `all` (or empty) for
+   all sports.
+2. **The person's own recent play**: the sport they played most over the
+   last half year (183 days, and what is already arranged for the next 60):
+   games joined (a place accepted) or hosted, the tournaments, box leagues,
+   ladders and team leagues they entered themselves, and their own court
+   bookings that were not cancelled, classes, lessons and bookings for
+   somebody they look after apart. It counts once it is played at least twice
+   (`PLAY_HISTORY_MIN`). Worked out afresh each time, as
+   [your usual](booking.md#your-usual) is, from at most one bounded query.
+3. **The last sport they chose by hand** on Play or Games: the `ms_play_sport`
+   preference cookie (a sport's id or `all`, half a year,
+   [privacy](../architecture/privacy.md#the-play-sport-cookie)).
+4. **All sports.**
+
+Every value is checked against the sports offered where the page lists, and
+passed over if it is not one of them (or is not a sport's id at all). There
+is **no stored favourite sport**: keeping one would need the owner's approval.
+It personalises where the page starts, never the choices: every sport offered
+stays one tap away, and *All sports* is always there. The resolver is built
+and tested (`tests/sport-preference.test.ts`); the Play hub is to use it.
+
+## Your play
+
+For a signed-in player, `playDashboard` (`src/lib/play-dashboard.ts`) gathers
+only what waits on them or comes next, never a whole account page: game
+invitations still standing, a freed place offered from a waiting list, people
+asking to join a game they host, results to confirm, ladder challenges to
+answer, matches to arrange or (for a team's captain) report, people asking to
+join a group they organise and a group's standing invitation; then the next
+game they host or play in, the next competition match and their team's next
+fixture. What needs an answer comes first, soonest first, at most eight in
+all; each with its words (a phrase in every language), the page where it is
+answered, and its day. Competitions are read through `myMatches`, as the
+account page reads them (partners and the children an account acts for
+included, the child named to the account alone); games and groups by small
+queries of their own, five rows each, rather than the full `myGames`. Nobody
+else is named: not an opponent, not a player asking. A block already
+withdraws what is outstanding between the two, so nothing across one is
+listed (`tests/play-dashboard.test.ts`). Invitations by email to a group, a
+team or a doubles place are tokens for an address, never matched to an
+account ([no account enumeration](../architecture/security.md#no-account-enumeration)),
+so they are not listed. The Play hub is to show it.
+
 ## What is not here
 
 Players can write to each other only inside a game, team, group or fixture they share,
@@ -851,6 +914,9 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |
+| The sport Play and Games open on | `src/lib/sport-preference.ts`, `src/lib/play-sport-cookie.ts` | `tests/sport-preference.test.ts` |
+| Your play: what waits on a signed-in player | `src/lib/play-dashboard.ts` | `tests/play-dashboard.test.ts` |
+| The groups list's filters, a group's sport chosen, organising a group's game | `src/app/games/groups/page.tsx`, `src/app/games/groups/[id]/page.tsx` | `tests/components/play-community.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
 | How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/page.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |

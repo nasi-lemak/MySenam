@@ -10,6 +10,7 @@ import { sportLabel, translateError } from "@/lib/i18n";
 import type { Team, TeamHistory } from "@/lib/teams";
 import { MessagesLink } from "@/components/MessagesLink";
 import { DateWords } from "@/components/DateWords";
+import { EnterTeam } from "../EnterTeam";
 
 type Person = { id: number; displayName: string };
 
@@ -309,6 +310,9 @@ export default function TeamPage() {
           {t("tm.ui.restore")}
         </button>
       )}
+
+      {/* Entering the team is its captain's: the events taking it now (lib/teams.ts `teamForEntry` checks it again). */}
+      {member && <EnterTeam t={t} teams={[team]} oneTeam />}
 
       {member && history && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

@@ -34,6 +34,9 @@ describe("the sitemap", () => {
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toContain("https://book.example.my");
     expect(urls).toContain("https://book.example.my/search");
+    // Play and every public list under it; never a group's, a team's or a personal page.
+    for (const p of ["/play", "/games", "/tournaments", "/leagues", "/team-leagues", "/ladders"]) expect(urls).toContain(`https://book.example.my${p}`);
+    expect(urls.filter((u) => /\/(games\/groups|teams|account|my-booking|messages)/.test(u))).toEqual([]);
     expect(urls).toContain(`https://book.example.my/venue/${publicId}`);
     expect(urls).not.toContain(`https://book.example.my/venue/${privateId}`);
     expect(await venueIsListed(privateId)).toBe(false);

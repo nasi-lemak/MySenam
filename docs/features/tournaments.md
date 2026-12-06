@@ -1422,6 +1422,17 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
 - **History.** A member (and the guardian of a child on it) reads what the team
   entered and how each match went, tournaments and league fixtures, and nothing
   about who else was in them but the opposing teams' names.
+  Only a current member: a member who left does not, and the rows that tie a
+  former member to the team are deleted 365 days after they left (B118 in
+  [known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+- **Where to enter it.** The teams page (`/teams`) and a team's own page show a
+  captain, for each active team they captain, the team leagues still forming and
+  the team tournaments open for the team's sport whose entries have not closed,
+  each linking to its page, where the entry is made (below); with none, it says so
+  and links to the lists for that sport. These are the public lists, read in the
+  browser; nothing is entered from them. A member who captains no team is told
+  only that the captain enters it. A new team's sport is chosen, never assumed
+  (`tests/components/play-community.test.tsx`).
 
 ### Entering a tournament as a team
 
@@ -2784,7 +2795,7 @@ nothing at all when there is none
 | Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | Past competitions: tournaments, box-league and ladder seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` and `src/app/ladders/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
-| Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |
+| Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy, where a captain enters one | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/teams/EnterTeam.tsx`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx`, `tests/components/play-community.test.tsx` |
 | Entering a tournament as a team, a roster checked per member | `src/lib/teams.ts` (`rosterRefusal`), `src/lib/tournaments.ts` (`enterLocked`), `src/components/TeamEntry.tsx` | `tests/teams.test.ts`, `tests/tournaments.test.ts` (the typed team as before) |
 | Leagues of teams: setting up, entering, results, forfeits, moves, what the public sees | `src/lib/team-leagues.ts`, `src/app/team-leagues`, `src/components/admin/TeamLeaguesPanel.tsx` | `tests/team-leagues.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |
 | Forfeits are a manager's; a captain's or staff's forfeit request, its confirmation or decline, expiry, withdrawal and audit | `src/lib/team-forfeits.ts`, `src/lib/roles.ts`, `src/app/api/admin/team-leagues/[id]/fixtures/[fixtureId]/forfeit`, `.../forfeit-requests`, `src/app/api/admin/team-leagues/[id]/forfeit-requests`, `src/components/admin/TeamLeaguesPanel.tsx`, `src/app/team-leagues/[id]/page.tsx` | `tests/team-forfeit-requests.test.ts` (PGlite and Postgres) |

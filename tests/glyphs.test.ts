@@ -78,6 +78,20 @@ describe("the glyph registry", () => {
     for (const g of GENERIC_GLYPHS) expect(GLYPHS).toHaveProperty(g);
   });
 
+  it("has a feature glyph for each way of playing with others, for /play and the pages under it", () => {
+    const features = NAMES.filter((n) => n.startsWith("feature/"));
+    expect(features).toEqual([
+      "feature/games",
+      "feature/tournaments",
+      "feature/leagues",
+      "feature/ladders",
+      "feature/team-leagues",
+      "feature/groups",
+      "feature/teams",
+      "feature/partners",
+    ]);
+  });
+
   it("names every glyph by its set and a slug, and nothing outside the sets", () => {
     for (const n of NAMES) expect(n).toMatch(/^(activity|business|category|generic|feature)\/[a-z0-9_-]+$/);
     // No glyph is drawn twice under two names.

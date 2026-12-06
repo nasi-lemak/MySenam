@@ -2,16 +2,20 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+let pathname = "/";
+vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 // Signing in has its own tests; here it is only in the way.
 vi.mock("@/components/AuthNav", () => ({ default: () => null }));
 
-import SiteNav from "../../src/components/SiteNav";
+import SiteNav, { currentNav } from "../../src/components/SiteNav";
 import { LanguageProvider } from "../../src/components/Language";
 
 /** The site's navigation offers *Classes* when told to: always on MySenam's own site, elsewhere only while there is a class to find (ADR 0095). */
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  pathname = "/";
+});
 
 const classesLinks = () => screen.queryAllByRole("link", { name: "Classes" });
 
@@ -36,5 +40,43 @@ describe("the site's navigation", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
     expect(classesLinks()).toEqual([]);
     expect(screen.getAllByRole("link", { name: "Play" })).toHaveLength(2);
+  });
+});
+
+describe("where you are", () => {
+  it("is Play on every page of playing with others, and the item's own section elsewhere", () => {
+    for (const p of ["/play", "/games", "/games/groups", "/games/groups/7", "/games/preferences", "/tournaments/3", "/leagues", "/team-leagues/2", "/ladders", "/teams", "/teams/5"])
+      expect(currentNav(p), p).toBe("/play");
+    expect(currentNav("/search")).toBe("/search");
+    expect(currentNav("/classes/12")).toBe("/classes");
+    expect(currentNav("/my-booking")).toBe("/my-booking");
+    for (const p of ["/", "/account", "/playground", "/gamesx", "/venue/1", "/messages"]) expect(currentNav(p), p).toBeNull();
+  });
+
+  it("marks the current item for a screen reader and underlines it, on a wide screen and in the phone's menu", async () => {
+    pathname = "/games/groups";
+    render(
+      <LanguageProvider locale="en">
+        <SiteNav classes />
+      </LanguageProvider>
+    );
+    const play = () => screen.getAllByRole("link", { name: "Play" });
+    expect(play().map((a) => a.getAttribute("aria-current"))).toEqual(["page"]);
+    expect(play()[0].className).toContain("underline");
+    expect(screen.getAllByRole("link", { name: "Find a court" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    expect(play().map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
+    expect(screen.getAllByRole("link", { name: "Classes" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
+  });
+
+  it("marks Find a court, kept outside the phone's menu, on search", () => {
+    pathname = "/search";
+    render(
+      <LanguageProvider locale="en">
+        <SiteNav classes />
+      </LanguageProvider>
+    );
+    expect(screen.getAllByRole("link", { name: "Find a court" }).map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
+    expect(screen.getAllByRole("link", { name: "Play" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
   });
 });

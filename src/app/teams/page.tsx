@@ -8,10 +8,12 @@ import { useOfferedSports } from "@/components/OfferedSports";
 import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel, translateError } from "@/lib/i18n";
 import type { Team } from "@/lib/teams";
+import { EnterTeam } from "./EnterTeam";
 
 /**
- * The teams you are on, or look after a child on, and starting one (lib/teams.ts). A team is a name your players
- * share from event to event; it holds no court and no money.
+ * The teams you are on, or look after a child on, where a team you captain can be entered, and starting one
+ * (lib/teams.ts). A team is a name your players share from event to event; it holds no court and no money. A new
+ * team's sport is chosen, never assumed.
  */
 export default function TeamsPage() {
   const t = useT();
@@ -36,10 +38,11 @@ export default function TeamsPage() {
 
   async function create() {
     setError(null);
+    if (!form.sport) return setError(t("tm.ui.chooseSport"));
     const res = await fetch("/api/teams", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: form.name, sport: form.sport || sports[0], published: form.published }),
+      body: JSON.stringify({ name: form.name, sport: form.sport, published: form.published }),
     });
     const data = await readJson(res);
     if (!res.ok) return setError(translateError(t, data) || data.error);
@@ -82,6 +85,7 @@ export default function TeamsPage() {
           ))}
         </ul>
       )}
+      {signedIn && teams && <EnterTeam t={t} teams={teams} />}
       {signedIn && (
         <form
           onSubmit={(e) => {
@@ -97,7 +101,10 @@ export default function TeamsPage() {
           </label>
           <label className="flex flex-col text-xs text-slate-500">
             {t("tm.ui.sport")}
-            <select value={form.sport || sports[0]} onChange={(e) => setForm({ ...form, sport: e.target.value })} className={input} name="teamSport">
+            <select required value={form.sport} onChange={(e) => setForm({ ...form, sport: e.target.value })} className={input} name="teamSport">
+              <option value="" disabled>
+                {t("tm.ui.chooseSport")}
+              </option>
               {sports.map((s) => (
                 <option key={s} value={s}>
                   {sportLabel(t, s)}
@@ -116,6 +123,10 @@ export default function TeamsPage() {
       <p className="text-sm text-slate-600">
         <Link href="/team-leagues" className="text-brand-700 underline">
           {t("tml.title")}
+        </Link>{" "}
+        ·{" "}
+        <Link href="/tournaments" className="text-brand-700 underline">
+          {t("nav.tournaments")}
         </Link>
       </p>
     </div>
