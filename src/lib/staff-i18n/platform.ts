@@ -3,7 +3,7 @@
 // The platform owner's screens: billing and platform invoices (`bill.`), plan
 // tiers (`tier.`), venue applications (`app.`), businesses and branches
 // (`biz.`), storefronts (`sf.`), system health (`sys.`), errors (`errs.`) and
-// recent photos (`rph.`).
+// recent photos (`rph.`), and the venue sales pages' daily totals (`vsc.`).
 
 const en = {
   "bill.taxInvoice": "Tax invoice",
@@ -341,6 +341,24 @@ const en = {
   "eh.warn.security_mail": "Security mail (sign-up, password reset) was given up or is failing: somebody may not be able to sign in.",
   "eh.procedure": "What to do: docs/operations/email-ses-checklist.md, and docs/operations/monitoring.md (Email).",
   "eh.noData": "No email has been written on this install yet.",
+  // The venue sales pages' daily totals (components/admin/VenueSalesCounts.tsx; ADR 0100)
+  "vsc.title": "Venue sales pages",
+  "vsc.summary": "{n} counted in {days} days",
+  "vsc.intro": "Daily totals from the pages for venues: pages viewed, calls to action clicked, fit results shown, the application form opened with a choice, and applications made. No cookie, identifier or address is kept, and a browser that asks not to be tracked or runs no script is not counted, so these are fewer than the real visits.",
+  "vsc.loadFailed": "Could not load the sales page counts.",
+  "vsc.none": "Nothing counted in the last {days} days.",
+  "vsc.event": "Event",
+  "vsc.subject": "Page, button or kind",
+  "vsc.total": "Total",
+  "vsc.byDay": "By day",
+  "vsc.day": "Day",
+  "vsc.ev.view": "Page viewed",
+  "vsc.ev.cta": "Call to action clicked",
+  "vsc.ev.fit": "Fit result shown",
+  "vsc.ev.registerStart": "Form opened with a choice",
+  "vsc.ev.registerDone": "Application made",
+  "vsc.sub.fit": "with a choice",
+  "vsc.sub.plain": "without a choice",
 } satisfies Record<string, string>;
 
 const ms: Record<keyof typeof en, string> = {
@@ -677,6 +695,23 @@ const ms: Record<keyof typeof en, string> = {
   "eh.warn.security_mail": "E-mel keselamatan (daftar, tetapan semula kata laluan) telah ditinggalkan atau sedang gagal: seseorang mungkin tidak dapat log masuk.",
   "eh.procedure": "Apa yang perlu dibuat: docs/operations/email-ses-checklist.md, dan docs/operations/monitoring.md (Email).",
   "eh.noData": "Belum ada e-mel ditulis pada pemasangan ini.",
+  "vsc.title": "Halaman jualan untuk pusat",
+  "vsc.summary": "{n} dikira dalam {days} hari",
+  "vsc.intro": "Jumlah harian daripada halaman untuk pusat: halaman dilihat, butang tindakan diklik, hasil kesesuaian ditunjukkan, borang permohonan dibuka dengan pilihan, dan permohonan dibuat. Tiada kuki, pengecam atau alamat disimpan, dan pelayar yang meminta untuk tidak dijejak atau tidak menjalankan skrip tidak dikira, jadi jumlah ini kurang daripada lawatan sebenar.",
+  "vsc.loadFailed": "Kiraan halaman jualan tidak dapat dimuatkan.",
+  "vsc.none": "Tiada apa-apa dikira dalam {days} hari lalu.",
+  "vsc.event": "Peristiwa",
+  "vsc.subject": "Halaman, butang atau jenis",
+  "vsc.total": "Jumlah",
+  "vsc.byDay": "Mengikut hari",
+  "vsc.day": "Hari",
+  "vsc.ev.view": "Halaman dilihat",
+  "vsc.ev.cta": "Butang tindakan diklik",
+  "vsc.ev.fit": "Hasil kesesuaian ditunjukkan",
+  "vsc.ev.registerStart": "Borang dibuka dengan pilihan",
+  "vsc.ev.registerDone": "Permohonan dibuat",
+  "vsc.sub.fit": "dengan pilihan",
+  "vsc.sub.plain": "tanpa pilihan",
 };
 
 const zh: Record<keyof typeof en, string> = {
@@ -1013,6 +1048,23 @@ const zh: Record<keyof typeof en, string> = {
   "eh.warn.security_mail": "安全邮件（注册、重设密码）已被放弃或正在失败：可能有人无法登录。",
   "eh.procedure": "处理方法：docs/operations/email-ses-checklist.md，以及 docs/operations/monitoring.md（Email）。",
   "eh.noData": "本系统尚未写入任何电子邮件。",
+  "vsc.title": "场馆销售页面",
+  "vsc.summary": "{days} 天内计数 {n} 次",
+  "vsc.intro": "来自场馆页面的每日总数：页面浏览、行动按钮点击、显示的适配结果、带着选择打开的申请表，以及提交的申请。不保留任何 Cookie、标识符或地址；要求不被追踪或未运行脚本的浏览器不计入，因此这些数字少于实际访问。",
+  "vsc.loadFailed": "无法加载销售页面的计数。",
+  "vsc.none": "过去 {days} 天没有任何计数。",
+  "vsc.event": "事件",
+  "vsc.subject": "页面、按钮或类型",
+  "vsc.total": "总数",
+  "vsc.byDay": "按日",
+  "vsc.day": "日期",
+  "vsc.ev.view": "页面浏览",
+  "vsc.ev.cta": "行动按钮点击",
+  "vsc.ev.fit": "显示适配结果",
+  "vsc.ev.registerStart": "带着选择打开申请表",
+  "vsc.ev.registerDone": "提交申请",
+  "vsc.sub.fit": "带有选择",
+  "vsc.sub.plain": "没有选择",
 };
 
 const area = { en, ms, zh };

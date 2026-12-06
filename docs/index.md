@@ -170,7 +170,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0096 The front page offers four ways in, each searched where it already is, and shows only what is really there](architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md) ·
 [0097 The booking form chooses a pass, staff scan customers in, and a printed poster lets people check themselves in](architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md) ·
 [0098 A former doubles partner keeps what they played; ending a partnership ends only what it allowed](architecture/decisions/0098-former-partners-keep-their-history.md) ·
-[0099 The venue sales page says only what the capability registry and the price settings say](architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md)
+[0099 The venue sales page says only what the capability registry and the price settings say](architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md) ·
+[0100 The venue sales pages count daily totals, with nothing that identifies a visitor](architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md)
 
 ## Integrations
 

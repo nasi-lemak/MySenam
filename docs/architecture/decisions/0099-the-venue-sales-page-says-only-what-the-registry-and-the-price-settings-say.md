@@ -3,7 +3,9 @@
 - **Status:** current, decided 6 December 2026 by the owner (the *For Venues* redesign brief), with the choices below marked
   as the team's where the brief left them open. Builds on [ADR 0028](0028-venue-guide-as-read-models-over-real-configuration.md)
   (the guide is read models over what exists). The page is described in
-  [the sales page](../../features/venue-guide.md#the-sales-page).
+  [the sales page](../../features/venue-guide.md#the-sales-page). Point 6 (*nothing is measured*) is replaced by
+  [ADR 0100](0100-the-sales-pages-count-daily-totals-without-identifiers.md): daily totals, with nothing that
+  identifies a visitor.
 
 ## Context
 

@@ -1120,6 +1120,9 @@ const EN = {
   "privacy.seeNoneLead": "Nobody else.",
   "privacy.seeNoneBody":
     "We do not sell anything to anybody, and there is no advertising or analytics service in this site.",
+  "privacy.countLead": "Counting the pages for venues.",
+  "privacy.countBody":
+    "The pages for venues count visits and clicks as daily totals. No cookie is set and nothing that identifies a visitor is kept, and a browser that asks not to be tracked is not counted.",
   "privacy.doTitle": "What you can do",
   "privacy.doSeeLead": "See it.",
   "privacy.doSeeBody1": "Sign in and use",
@@ -7394,6 +7397,9 @@ const MS: Record<Phrase, string> = {
   "privacy.seeNoneLead": "Tiada sesiapa lagi.",
   "privacy.seeNoneBody":
     "Kami tidak menjual apa-apa kepada sesiapa, dan tiada perkhidmatan pengiklanan atau analitik di laman ini.",
+  "privacy.countLead": "Mengira halaman untuk pusat.",
+  "privacy.countBody":
+    "Halaman untuk pusat mengira lawatan dan klik sebagai jumlah harian. Tiada kuki ditetapkan dan tiada apa-apa yang mengenal pasti pelawat disimpan, dan pelayar yang meminta untuk tidak dijejak tidak dikira.",
   "privacy.doTitle": "Apa yang anda boleh buat",
   "privacy.doSeeLead": "Lihat ia.",
   "privacy.doSeeBody1": "Log masuk dan guna",

@@ -3,6 +3,7 @@ import type { T } from "@/lib/i18n";
 import { currencySymbol, plainAmount } from "@/lib/region";
 import { feeShown, type VenueOffer } from "@/lib/venue-offer";
 import FeeEstimator from "./FeeEstimator";
+import { ctaCount } from "@/lib/venue-sales-events";
 
 /**
  * The pricing preview (docs/features/venue-guide.md#the-sales-page): the tiers or the flat fee from `venueOffer`, the
@@ -70,7 +71,7 @@ export default function PricingPreview({ t, offer }: { t: T; offer: VenueOffer }
         ))}
       </dl>
       <p className="mt-4">
-        <Link href="/pricing" className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
+        <Link href="/pricing" data-count={ctaCount("pricing-full")} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
           {t("fv.price.more")}
         </Link>
       </p>

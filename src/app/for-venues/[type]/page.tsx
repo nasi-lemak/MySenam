@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import FitGuide from "@/components/fit/FitGuide";
 import PricingPreview from "@/components/fit/PricingPreview";
+import SalesCount from "@/components/fit/SalesCount";
 import { businessType } from "@/lib/guide/business-types";
 import { typeName } from "@/lib/guide/public/present";
 import { guideAddress, parseSelection, type Params } from "@/lib/guide/public/select";
@@ -13,6 +14,7 @@ import { serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
 import { siteOrigin } from "@/lib/seo";
 import { venueOffer } from "@/lib/venue-offer";
+import { ctaCount, pageCounts } from "@/lib/venue-sales-events";
 
 /**
  * One kind of business: its own indexable page, server-rendered in the
@@ -20,7 +22,9 @@ import { venueOffer } from "@/lib/venue-offer";
  * (docs/features/venue-guide.md#the-public-guide). The same content as the
  * picker shows for that choice, from the same model, in the same layers: at a
  * glance, how it fits, a typical day, revenue, real screens, what is set up,
- * capabilities and limitations; then its prices. Writes nothing.
+ * capabilities and limitations; then its prices. Writes nothing; with
+ * script, the browser counts the view and the calls to action as daily totals
+ * (`SalesCount`, ADR 0100).
  */
 export const dynamic = "force-dynamic";
 
@@ -56,16 +60,17 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
         </div>
         <p className="mt-2 text-slate-600">{t("fit.type.desc", { type: name })}</p>
         <p className="mt-3 flex flex-wrap gap-x-4 text-sm">
-          <Link href={guideAddress({ types: [known.id], activities: [] })} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
+          <Link href={guideAddress({ types: [known.id], activities: [] })} data-count={ctaCount("type-combine")} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
             {t("fit.type.combine")}
           </Link>
-          <Link href="/for-venues" className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
+          <Link href="/for-venues" data-count={ctaCount("type-all")} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
             {t("fit.type.all")}
           </Link>
         </p>
       </header>
       <FitGuide view={view} t={t} />
       <PricingPreview t={t} offer={await venueOffer()} />
+      <SalesCount beacons={pageCounts(known.id)} />
     </div>
   );
 }

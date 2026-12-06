@@ -10,6 +10,7 @@ import ProductTour from "./ProductTour";
 import StatusLabel from "./StatusLabel";
 import Walkthrough, { type WalkthroughText } from "./Walkthrough";
 import WorkflowTabs from "./WorkflowTabs";
+import { ctaCount } from "@/lib/venue-sales-events";
 
 /**
  * The tailored explanation for a selection, in the order a venue owner reads
@@ -298,10 +299,10 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
         </h2>
         <p className="mt-1 text-slate-700">{t("fit.cta.body")}</p>
         <p className="mt-3 flex flex-wrap items-center gap-3">
-          <Link href={applyAddress(view.selection)} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
+          <Link href={applyAddress(view.selection)} data-count={ctaCount("result-apply")} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
             {t(view.empty ? "fit.cta.buttonPlain" : "fit.cta.button")}
           </Link>
-          <Link href="/pricing" className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
+          <Link href="/pricing" data-count={ctaCount("result-pricing")} className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
             {t("fit.cta.pricing")}
           </Link>
         </p>

@@ -338,6 +338,7 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Support cases to the platform's operator, with replies and internal notes ([above](#support-cases)) | 730 days after closing | deleted |
 | A customer a venue brought across from its old records: name, number, email ([above](#customers-brought-across)) | 730 days after it was brought across | deleted; what it became (bookings, memberships, passes, credit) kept as each is |
 | Draft venues never live, nobody signed in | 90 days | deleted with everything they set up, found from the database's foreign keys (`src/lib/drafts.ts`), unless they hold a customer's pass, membership, credit or payment, **or a record of money taken at the counter in a test booking** (a receipt or credit note, a refund owed or paid back, a counter sale, a booking marked paid, a hire deposit: a receipt is never deleted, [ADR 0064](decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md)); one that cannot be deleted is left, and the owners are told |
+| The sales pages' daily totals (`venue_sales_counts`: a day, an event, a subject, a count; nothing personal, [below](#counting-the-sales-pages)) | 400 days | deleted |
 | Expired sessions | — | deleted |
 
 Door logs go first and shortest: they tie a named person to a time and a
@@ -1227,6 +1228,20 @@ tracking:**
   the two columns beside the customer details it already carries, for the venue's managers.
 - **Retention and erasure:** the two columns are the booking's own and go with it, kept as
   its other fields are; neither names anybody, so erasure leaves them as they are.
+
+### Counting the sales pages
+
+The venue sales pages count visits and clicks as daily totals, with no cookie and nothing that identifies a visitor
+([counting the sales page](../features/venue-guide.md#counting-the-sales-page),
+[ADR 0100](decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md)):
+
+- `venue_sales_counts` holds a day, an event and a subject from a fixed list, and a count. No visitor, address,
+  device, account, referrer or time of day is written, so nothing in it is personal data and nothing joins one count to
+  another.
+- No cookie is read or set, no third party is involved, and a browser that sends `Sec-GPC: 1` or `DNT: 1` is not
+  counted. The address is held in the process's memory for the rate limit's ten minutes and never written down.
+- Only the platform owner sees the totals. **Retention and erasure:** 400 days, then deleted by the daily run; there is
+  nobody in them to export or erase.
 
 ## Where personal data is kept
 

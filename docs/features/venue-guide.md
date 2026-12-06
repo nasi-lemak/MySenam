@@ -927,10 +927,12 @@ the lists are plain lists.
 *How MySenam fits your business* is the first of the three guides, and the
 only one a visitor meets before registering. It is the marketplace's own
 (`isMarketplace()`; any other install answers `404`, as `/list-your-venue`
-does), is in the visitor's language, and **writes nothing**: no cookie, no
-record, no analytics. A test counts the rows of every table before and after
-rendering every page, its metadata and the sitemap
-(`tests/guide-public-pages.test.tsx`).
+does), is in the visitor's language, and **writes nothing** when it is
+drawn: no cookie, no record. A test counts the rows of every table before and
+after rendering every page, its metadata and the sitemap
+(`tests/guide-public-pages.test.tsx`). With script, the browser then counts
+the view, a choice's kinds and the calls to action as daily totals, with
+nothing that identifies the visitor ([counting the sales page](#counting-the-sales-page)).
 
 ### Routes
 
@@ -1162,11 +1164,50 @@ through: the page points to the draft a venue sets up and tests before going
 live (a sandbox is a [roadmap](../roadmap/roadmap.md) proposal). Retake the
 screens when those screens change.
 
+### Counting the sales page
+
+The sales pages count how they are used as daily totals, and nothing about who
+used them ([ADR 0100](../architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md)).
+`venue_sales_counts` holds one row per day (the install's own date), event and
+subject, each count adding one; the list is fixed
+(`src/lib/venue-sales-events.ts`) and anything else is refused:
+
+| Event | Subject | Counted when |
+| ----- | ------- | ------------ |
+| `view` | `for-venues`, or a kind of business's slug | A sales page is shown: `/for-venues` (with or without a choice) or `/for-venues/[type]` |
+| `cta` | `hero-setup`, `hero-fit`, `picker-submit`, `industry-guide`, `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all` | A call to action marked `data-count="cta:<id>"` is clicked |
+| `fit` | Each kind of business chosen, or `activities-only` | `/for-venues` shows a choice's result: once for each kind chosen |
+| `register-start` | `fit` | `/list-your-venue` opens with a choice carried from the pages (`?fit=`) |
+| `register-done` | `fit` or `plain` | A venue application is made (`POST /api/venue-applications`), with or without a choice |
+
+- **How.** `SalesCount` (`src/components/fit/SalesCount.tsx`) sends the
+  page's counts once for each page shown, and a call to action's on its click
+  (one listener on the document), by `navigator.sendBeacon` to
+  `POST /api/venue-sales/count` (`{ event, subject }`; 204, or 400 for anything
+  not on the list). Without script, or `sendBeacon`, nothing is counted, and
+  drawing a page writes nothing. An application is counted by its own route
+  once it is made; a count that fails is logged and never refuses it.
+- **What is never kept.** No cookie is read or set; no address, device,
+  account, referrer or time of day is written. A browser sending `Sec-GPC: 1`
+  or `DNT: 1`, and a request another site made, are answered 204 and not
+  counted. The endpoint is limited per address (`salesCount`) in memory only,
+  even where `MYSENAM_RATE_LIMITS=shared`.
+- **Who sees it.** The platform owner, in the dashboard's oversight:
+  *Venue sales pages* (`VenueSalesCounts`, `GET /api/admin/venue-sales-counts`)
+  shows the last 30 days by event and subject, then each day's totals. Read
+  only, no export; refused to every venue's staff. Only a marketplace has it.
+- **How long.** 400 days, then deleted by the daily retention run
+  ([privacy](../architecture/privacy.md#counting-the-sales-pages)).
+
+The totals are fewer than the real visits and tie no step to the next: see
+[known limitations](../roadmap/known-limitations.md).
+
 ### What it does not do
 
-It writes nothing and measures nothing: no cookie, no analytics, no tracking
-pixel. It has no testimonials, customer logos, savings or statistics. It is in
-the light theme, as the rest of the application is.
+It writes nothing when it is drawn, and has no cookie, analytics service or
+tracking pixel; the only measuring is the daily totals above. It has no
+testimonials, customer logos, savings or statistics. It is in the light theme,
+as the rest of the application is.
 
 ## Interfaces
 

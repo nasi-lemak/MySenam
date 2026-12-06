@@ -394,6 +394,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/venue-access": "manager",
   "GET /api/admin/venue-applications": "owner",
   "POST /api/admin/venue-applications": "owner",
+  // The venue sales pages' daily totals (lib/venue-sales-counts.ts, ADR 0100).
+  "GET /api/admin/venue-sales-counts": "owner",
   "GET /api/admin/venue-tax": "desk",
   "POST /api/admin/venue-tax": "manager",
   "GET /api/admin/venue-time-zone": "desk",

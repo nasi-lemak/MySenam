@@ -7,6 +7,7 @@ import type { Selection } from "@/lib/guide/public/select";
 import { BUSINESS_TONES } from "@/lib/icons/glyphs";
 import { ActivityGlyph, GlyphTile } from "@/components/Glyph";
 import PickerLive from "./PickerLive";
+import { ctaCount } from "@/lib/venue-sales-events";
 
 /**
  * The picker: the kinds of business, several at once, and the activities to
@@ -115,7 +116,7 @@ export default function FitPicker({ selection, t }: { selection: Selection; t: T
           locale={t.locale}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-5 font-semibold text-white hover:bg-brand-800">
+          <button type="submit" data-count={ctaCount("picker-submit")} className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-5 font-semibold text-white hover:bg-brand-800">
             {t("fit.picker.submit")}
           </button>
           <Link href="/for-venues#fit-picker" className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
@@ -130,7 +131,7 @@ export default function FitPicker({ selection, t }: { selection: Selection; t: T
         <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm">
           {BUSINESS_TYPES.map((b) => (
             <li key={b.id}>
-              <Link href={`/for-venues/${b.id}`} className="inline-flex min-h-9 items-center text-brand-800 underline underline-offset-2 hover:text-brand-900">
+              <Link href={`/for-venues/${b.id}`} data-count={ctaCount("industry-guide")} className="inline-flex min-h-9 items-center text-brand-800 underline underline-offset-2 hover:text-brand-900">
                 {t(b.titleKey)}
               </Link>
             </li>

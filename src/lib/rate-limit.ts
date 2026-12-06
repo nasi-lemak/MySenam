@@ -101,6 +101,12 @@ export const POLICIES = {
   messageWrite: { limit: 60, windowMs: 60 * MINUTE },
   /** A browser reporting its errors: a broken page sends a few, a script flooding the log many. */
   clientError: { limit: 20, windowMs: 10 * MINUTE },
+  /**
+   * The venue sales pages counting a view, a click or a fit result (lib/venue-sales-counts.ts), per address and in this
+   * process's memory only, whatever MYSENAM_RATE_LIMITS says, so no address is ever written down for it: a person reading
+   * the pages sends a few a minute, a script inflating the totals many.
+   */
+  salesCount: { limit: 120, windowMs: 10 * MINUTE },
   /** Pricing a booking before it is made: a person changing the length a few times a minute, not a scrape of every price. */
   quote: { limit: 120, windowMs: 10 * MINUTE },
   /** A venue's own systems on the public API, per key: plenty for a front-desk screen polling, not a scrape. */

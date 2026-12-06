@@ -3,6 +3,7 @@ import type { T } from "@/lib/i18n";
 import { feeShown, type VenueOffer } from "@/lib/venue-offer";
 import { monthsText } from "./offer-text";
 import { SHOTS } from "./shots";
+import { ctaCount } from "@/lib/venue-sales-events";
 
 /**
  * The sales page's opening (docs/features/venue-guide.md#the-sales-page): who it is for, what it does, the least a
@@ -28,10 +29,10 @@ export default function VenueHero({ t, offer }: { t: T; offer: VenueOffer }) {
           <span className="mt-1 block text-sm text-slate-600">{t("fv.hero.terms")}</span>
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Link href="/list-your-venue" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent shadow-sm hover:bg-accent-hover">
+          <Link href="/list-your-venue" data-count={ctaCount("hero-setup")} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent shadow-sm hover:bg-accent-hover">
             {t("fv.hero.cta")}
           </Link>
-          <a href="#fit-picker" className="inline-flex min-h-11 items-center rounded-lg border border-brand-600 bg-white px-5 font-semibold text-brand-800 hover:bg-brand-50">
+          <a href="#fit-picker" data-count={ctaCount("hero-fit")} className="inline-flex min-h-11 items-center rounded-lg border border-brand-600 bg-white px-5 font-semibold text-brand-800 hover:bg-brand-50">
             {t("fv.hero.secondary")}
           </a>
         </div>
