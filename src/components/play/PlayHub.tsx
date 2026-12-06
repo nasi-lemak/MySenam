@@ -169,7 +169,6 @@ export function PlayCommunity({ t, signedIn, sport }: { t: T; signedIn: boolean;
       href: signedIn ? "/teams" : `/login?next=${encodeURIComponent("/teams")}`,
       go: signedIn ? t("play.community.teamsGo") : t("play.community.teamsSignIn"),
     },
-    { key: "opponent", glyph: "feature/team-leagues", title: t("opp.title"), body: t("play.community.opponent"), href: "#opponents", go: t("play.community.opponentGo") },
     {
       key: "partners",
       glyph: "feature/partners",

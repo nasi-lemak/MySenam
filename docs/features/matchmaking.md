@@ -981,11 +981,12 @@ when it has something to say, and nothing is counted:
    ([invitations](#invitations-links-and-private-games); one answer for every
    code that does not work).
 8. **Your sporting community**: groups (`/games/groups`, the sport shown
-   carried), teams (`/teams`; signed out, signing in first), finding an
-   opposing team (the [finder](#finding-an-opponent) on this page, `#opponents`)
-   and doubles partners, said where they really are: named when entering a
-   doubles tournament, league or ladder, on its page. `?opponent=ID`, the link
-   a booker shares, opens that request first, above everything but the welcome.
+   carried), teams (`/teams`; signed out, signing in first) and doubles
+   partners, said where they really are: named when entering a doubles
+   tournament, league or ladder, on its page; then the
+   [opponent finder](#finding-an-opponent) itself (`#opponents`), with no
+   shortcut card repeating it. `?opponent=ID`, the link a booker shares, opens
+   that request first, above everything but the welcome.
 9. **How it works**, once: joining a game books no court; each player pays
    their share to the venue, online or at its counter; nobody pays the host;
    competitions are the venues', entered on their pages.

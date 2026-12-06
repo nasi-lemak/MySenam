@@ -247,7 +247,8 @@ describe("the Play hub, signed out", () => {
     const community = screen.getByTestId("play-community");
     expect(within(community).getByRole("link", { name: /Find a group/ }).getAttribute("href")).toBe("/games/groups");
     expect(within(community).getByRole("link", { name: /Sign in to see your teams/ }).getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/teams")}`);
-    expect(within(community).getByRole("link", { name: /Look for an opponent/ }).getAttribute("href")).toBe("#opponents");
+    // The opponent finder itself follows the community, so no shortcut card repeats it.
+    expect(within(community).queryByRole("link", { name: /opponent/i })).toBeNull();
     expect(within(community).getByRole("link", { name: /Doubles tournaments/ }).getAttribute("href")).toBe("/tournaments?format=doubles");
     expect(screen.getByTestId("opponent-finder")).toBeTruthy();
     // The money said once, and never a count.

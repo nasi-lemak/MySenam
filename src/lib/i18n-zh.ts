@@ -64,8 +64,6 @@ export const ZH: Record<Phrase, string> = {
   "play.community.teams": "队伍让球员在一场又一场赛事中保持在一起，可参加团队联赛和比赛。",
   "play.community.teamsGo": "您的队伍",
   "play.community.teamsSignIn": "登录查看您的队伍",
-  "play.community.opponent": "已为您的队伍订好场地？找另一支队伍来比赛，或回应正在寻找对手的队伍。",
-  "play.community.opponentGo": "寻找对手",
   "play.community.partnersTitle": "双打搭档",
   "play.community.partners": "报名双打比赛、联赛或天梯时，在其页面上指定搭档；对方用自己的账户接受。",
   "play.community.partnersGo": "双打比赛",
