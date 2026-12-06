@@ -1049,6 +1049,39 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 6 December 2026, commit `6aeb6d2` (the venue sales page's second round: sharing and search, counts without identifiers, outcomes and layered guides, the guided walkthrough of real screens; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`6aeb6d2ac97f008a5be2e29807e6166a27f3c323`, tree clean, source digest `de13478d715645f17615917542b3cbb0f8f286f1586634ebfc1bd1bc18682b54` (the same before
+and after the run). Started 04:19 UTC on 6 December (12:19 Malaysian time), 6042 seconds; the disk was 67.7% used at the start. Report:
+`artifacts/verify/6aeb6d2ac97f-1796530797391.json` (not committed). It verifies everything since `10513c7`: preview pictures for shared links and
+structured data on the pages for venues (`tests/for-venues-seo.test.tsx`); the sales funnel counted as daily totals with no identifier
+([ADR 0100](../architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md), `tests/venue-sales-counts.test.ts`,
+`tests/components/venue-sales-counts.test.tsx`); an outcome and a theme for every available capability, the groups' *why* and *typical for*, the
+layered tailored guide with its checks folded, and the install filter applied to the tailored guide, type pages and `guide_fit`
+(`tests/guide-capabilities.test.ts`, `tests/guide-public.test.ts`, `tests/for-venues-sales.test.tsx`, `tests/components/fit-guide.test.tsx`); the
+guided walkthrough of ten real screens at the demo venue and the journey steps that show one (`tests/components/for-venues-tour.test.tsx`), with
+axe-core finding no serious or critical violation on the pages for venues in the browser tests (`tests/e2e/for-venues.e2e.ts`); and the demo's
+invented customers no longer bearing famous names. The ten screens and the sales page were looked at on a local production build; the counts'
+beacon was exercised in jsdom only. Its build: `mysenam-build.tar.gz`, 28,507,291 bytes, SHA-256
+`9154d4095b2be327c5cc4be230e8a019eb570574eeece0f7c4b497a873206d15`, build digest
+`83c31ee4ec2801582d563f17ce1c195c74f74c0a48b22ac5244a8358a4a89096`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 206 of 206 passed |
+| Suite on PGlite | 8325 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8340 |
+| Suite on PostgreSQL 19 | 8341 passed, 0 failed, **0 skipped**, of 8341; the server committed 3033 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 6 December 2026, commit `10513c7` (past competitions for ladders and group-and-knockout events, former partners keep their history, the venue sales page; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
