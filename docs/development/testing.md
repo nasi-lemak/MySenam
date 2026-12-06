@@ -1049,6 +1049,37 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 6 December 2026, commit `14e930c` (Play: one hub to find a game, a competition and people to play with; competition cards and statuses; the sport a person plays first; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`14e930caefc007dcbf09ad82a9be974bb154e09a`, tree clean, source digest `290a462f4ffa123ddf94a894cf10abd59117f81cfcf754d96b0e0348b00f6702` (the same before
+and after the run). Started 12:43 UTC on 6 December (20:43 Malaysian time), 5994 seconds; the disk was 83.2% used at the start. Report:
+`artifacts/verify/14e930caefc0-1796561031380.json` (not committed). It verifies everything since `3b04f67`: the Play hub at `/play` with its
+activities, sport chips, *Your play* and the sporting community (`tests/components/play-hub.test.tsx`, `tests/components/play-community.test.tsx`,
+`tests/play-dashboard.test.ts`); the sport Play and Games open on (`tests/sport-preference.test.ts`); game cards, costs and invitation codes
+(`tests/games-play.test.ts`, `tests/components/games-play.test.tsx`); competition cards, statuses and list filters
+(`tests/components/competition-cards.test.tsx`, `tests/competition-status.test.ts`, `tests/competition-lists.test.ts`); a place held while a fee is
+owed (`tests/components/tournament-fee-held.test.tsx`); B111, B112 and B123 fixed. An earlier run of `2bb43c4` failed: the sitemap had gained
+`/ladders` and `/team-leagues` against the ladder rule, and three scenarios and one browser test had not caught up with a new team's or group's
+sport being chosen and the hub's new heading; `14e930c` fixed them before this run. Its build: `mysenam-build.tar.gz`, 28,727,850 bytes, SHA-256
+`d0827b13eb54670d2d6799d1025f999642a0c882b4b993cbf34575e79515bc95`, build digest
+`cb0af7554dde5099ddf209c492f367788152ab88006418fb8849a815585ca141`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 206 of 206 passed |
+| Suite on PGlite | 8443 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8458 |
+| Suite on PostgreSQL 19 | 8459 passed, 0 failed, **0 skipped**, of 8459; the server committed 3109 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 6 December 2026, commit `3b04f67` (staging safeguards: a banner on every page, no search engines, a reset that refuses production; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
