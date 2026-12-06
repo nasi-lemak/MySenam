@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "builtFrom": "3b04f67d45b6f491a4c218f567561385a91a2b8e",
+  "buildDigest": "db67c2be5303966b9a8e60622aa0fca50bcd4228e365aaa8a22b5820787580d2",
+  "node": "22.23.4",
+  "next": "15.5.28",
+  "builtAt": "2026-12-06T07:42:52.066Z",
+  "sha256": "89f205afafa5ec6de811706edeaf14d73e7f634e1724f0c18939d1eb21821381",
+  "bytes": 28491039
+}
