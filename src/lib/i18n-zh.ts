@@ -266,6 +266,7 @@ export const ZH: Record<Phrase, string> = {
   "pay.shareTitle": "分摊费已付",
   "pay.shareBody": "谢谢。{cur}{amount} 已付给场馆，用于场地费用。",
   "pay.shareBack": "返回球局",
+  "site.synthetic": "测试网站：这里的场馆、人员和预订都是虚构的，在这里的预订和付款都不是真实的。",
   "footer.tagline": "{site} — {tagline}。专为羽毛球、网球、匹克球、室内足球、健身和游泳打造。",
   "footer.privacy": "隐私声明",
   "footer.terms": "条款",

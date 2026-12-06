@@ -33,3 +33,12 @@ export function creditScope(): CreditScope {
   if (setting === "venue" || setting === "platform") return setting;
   return isMarketplace() ? "venue" : "platform";
 }
+
+/**
+ * MYSENAM_SYNTHETIC_DATA=on: this install holds invented data and no real account (a staging or acceptance install,
+ * docs/development/configuration.md). Such an install tells search engines to stay away and shows every visitor a
+ * banner saying nothing on it is real (docs/operations/deployment.md#staging-before-a-release).
+ */
+export function isSyntheticInstall(env: Record<string, string | undefined> = process.env): boolean {
+  return (env.MYSENAM_SYNTHETIC_DATA ?? "").trim().toLowerCase() === "on";
+}

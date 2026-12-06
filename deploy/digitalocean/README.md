@@ -129,6 +129,7 @@ Caddy gets the certificate. Sign in at `/admin`.
 | To… | Run, as root |
 | --- | --- |
 | Put the latest version live | `mysenam-deploy` (or `mysenam-deploy <tag or commit>`) |
+| Wipe a staging server back to a fresh start (refused on any other) | `mysenam-reset-staging` ([a staging server](#a-staging-server)) |
 | See what the app is saying | `journalctl -u mysenam -f` |
 | Change a setting | edit `/etc/mysenam/env`, then `systemctl restart mysenam` |
 | Take a backup now | `mysenam-run npm run backup` |
@@ -186,6 +187,35 @@ systemctl start mysenam
 ```
 
 It keeps a snapshot of what it replaced, beside the others.
+
+## A staging server
+
+A second Droplet, set up the same way, to try each release before production
+([staging](../../docs/operations/deployment.md#staging-before-a-release)). It
+holds invented data only.
+
+1. Create it as in step 1 above (2 GB is enough), and point a name such as
+   `staging.example.my` at it (step 2).
+2. Run `setup.sh` with `--domain staging.example.my` and the same `--repo` and
+   `--branch` (step 3), and add the deploy key it prints on GitHub (step 4);
+   production's key cannot be used twice.
+3. In `/etc/mysenam/env` set a new `ADMIN_EMAIL` and `ADMIN_PASSWORD` (not
+   production's), `MYSENAM_SYNTHETIC_DATA=on` and `MYSENAM_SEND=log`. Leave the
+   off-site backup lines off. Never copy production's `MYSENAM_SECRET`, keys or
+   database here.
+4. Deploy with `mysenam-deploy <commit>`, sign in at `/admin`, and press
+   *Load demo data*.
+
+Every page then says it is a test site, and search engines are kept out. To
+start again from nothing:
+
+```bash
+mysenam-reset-staging       # asks for the site's address, then wipes the database
+```
+
+It refuses on an install without `MYSENAM_SYNTHETIC_DATA=on`. A server set up
+before it existed installs it with
+`install -m 750 /srv/mysenam/current/deploy/digitalocean/reset-staging.sh /usr/local/sbin/mysenam-reset-staging`.
 
 ## Storefront domains
 

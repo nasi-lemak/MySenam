@@ -267,6 +267,30 @@ droplet once a spend is agreed ([testing](../development/testing.md#staging-and-
 Never copy a production database into staging, and never keep a database
 with real customers in it as a test fixture.
 
+**A staging server that stays up.** For trying each release by hand before
+production, run a second Droplet set up with the same kit, deployed with the
+same `mysenam-deploy <commit>`: release to staging, try it, then deploy the
+same commit to production. Its `/etc/mysenam/env` says
+`MYSENAM_SYNTHETIC_DATA=on`, with its own `ADMIN_EMAIL` and `ADMIN_PASSWORD`,
+never production's secret, keys or data
+([the kit's README](../../deploy/digitalocean/README.md#a-staging-server)). With
+that setting:
+
+- every page shows a banner saying the venues, people and bookings are
+  invented and nothing booked or paid is real;
+- search engines are kept out: `robots.txt` disallows everything and every
+  page is `noindex`;
+- the four made-up starter venues are made, and *Load demo data* fills a
+  fortnight of invented bookings;
+- `mysenam-reset-staging` wipes the database back to that fresh start. It
+  refuses on any install without the setting, so it cannot touch production,
+  and asks for the site's address to be typed first.
+
+Messages go to the log (`MYSENAM_SEND=log`, allowed only with the setting)
+until a sandbox is tested there: Billplz's sandbox and Stripe's test keys in a
+venue's payment settings, SES in its sandbox (it delivers only to addresses
+verified with it). Never put a live payment key or a live sender on staging.
+
 ## Before going live: what only a live account can prove
 
 The tests run every gateway and API against recorded answers, not the real

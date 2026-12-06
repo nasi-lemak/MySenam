@@ -9,7 +9,7 @@ import { accentCss, currentStorefront } from "@/lib/storefront";
 import { BRAND } from "@/lib/brand-colours";
 import { baseUrl } from "@/lib/outbox";
 import { DEFAULT_SITE_NAME, siteName } from "@/lib/site";
-import { isMarketplace } from "@/lib/mode";
+import { isMarketplace, isSyntheticInstall } from "@/lib/mode";
 import { region } from "@/lib/region";
 import "./globals.css";
 import { hasUpcomingClasses } from "@/lib/store";
@@ -24,6 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
     // Added to a home screen: its icon, and a title bar in the site's colour (app/manifest.ts).
     icons: { apple: "/app-icon/192" },
     appleWebApp: { capable: true, title: siteName() },
+    // A staging or acceptance install (invented data only) is kept out of search engines, page by page as well as in
+    // robots.txt; a page that sets its own `robots` is already noindex.
+    ...(isSyntheticInstall() ? { robots: { index: false, follow: false } } : {}),
   };
 }
 
@@ -44,6 +47,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         <LanguageProvider locale={locale} site={site} country={region().country} activities={activities}>
           <ErrorReporter />
+          {isSyntheticInstall() && (
+            // Never mistaken for the real site: every page of a staging install says nothing on it is real.
+            <p role="note" className="m-0 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm font-medium text-amber-900 print:hidden">
+              {t("site.synthetic")}
+            </p>
+          )}
           <header className="sticky top-0 print:hidden z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
             <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-x-2 px-4 py-3">
               <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand-500">

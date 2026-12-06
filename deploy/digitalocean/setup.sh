@@ -348,6 +348,8 @@ systemctl reload caddy || systemctl restart caddy
 
 install -m 750 "$here/deploy.sh" /usr/local/sbin/mysenam-deploy
 install -m 750 "$here/run.sh" /usr/local/sbin/mysenam-run
+# Refuses to run unless the install says it holds invented data (a staging server); see the README.
+install -m 750 "$here/reset-staging.sh" /usr/local/sbin/mysenam-reset-staging
 
 cat <<EOF
 

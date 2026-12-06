@@ -48,6 +48,17 @@ describe("robots.txt", () => {
     expect(rule.disallow).toEqual(expect.arrayContaining(["/admin", "/api/", "/receipt/", "/account"]));
     expect(r.sitemap).toBe("https://book.example.my/sitemap.xml");
   });
+
+  it("on a staging install (invented data only) keeps every crawler out of everything, with no sitemap", async () => {
+    process.env.MYSENAM_SYNTHETIC_DATA = "on";
+    try {
+      const r = await robots();
+      expect(r.rules).toEqual({ userAgent: "*", disallow: "/" });
+      expect(r.sitemap).toBeUndefined();
+    } finally {
+      delete process.env.MYSENAM_SYNTHETIC_DATA;
+    }
+  });
 });
 
 describe("a venue page", () => {

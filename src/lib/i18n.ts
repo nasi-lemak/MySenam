@@ -332,6 +332,7 @@ const EN = {
   "pay.shareBack": "Back to games",
   "footer.tagline":
     "{site} — {tagline}. Built for badminton, tennis, pickleball, futsal, gym & swimming.",
+  "site.synthetic": "Test site: the venues, people and bookings here are invented, and nothing booked or paid here is real.",
   "footer.privacy": "Privacy notice",
   "footer.terms": "Terms",
   "footer.listVenue": "List your venue",
@@ -6744,6 +6745,7 @@ const MS: Record<Phrase, string> = {
   "pay.shareBack": "Kembali ke permainan",
   "footer.tagline":
     "{site} — {tagline}. Untuk badminton, tenis, pickleball, futsal, gim & renang.",
+  "site.synthetic": "Laman ujian: pusat, orang dan tempahan di sini adalah rekaan, dan tiada tempahan atau bayaran di sini yang sebenar.",
   "footer.privacy": "Notis privasi",
   "footer.terms": "Terma",
   "footer.listVenue": "Senaraikan pusat anda",
