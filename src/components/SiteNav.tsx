@@ -13,6 +13,22 @@ import { LanguageToggle, useT } from "@/components/Language";
  * notices on a mouse.
  */
 const ITEM = "inline-flex min-h-9 items-center rounded-md px-2 transition hover:text-brand-700";
+/** The section you are in: marked for a screen reader and drawn underlined, not by colour alone. */
+const CURRENT = "text-brand-800 underline decoration-2 underline-offset-4";
+
+/** What *Play* covers: playing with others, and the communities and teams you play in. */
+const PLAY_SECTION = ["/play", "/games", "/tournaments", "/leagues", "/team-leagues", "/ladders", "/teams"];
+
+/**
+ * The menu item for the page being shown, if any: *Play* for every page of playing with others (games and their
+ * groups, tournaments, box leagues, team leagues, ladders, teams), else the item whose page or pages below it these are.
+ */
+export function currentNav(pathname: string): "/search" | "/classes" | "/play" | "/my-booking" | null {
+  const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  if (PLAY_SECTION.some(under)) return "/play";
+  for (const href of ["/search", "/classes", "/my-booking"] as const) if (under(href)) return href;
+  return null;
+}
 
 /**
  * The customer's navigation.
@@ -45,9 +61,11 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
     );
 
   // Four, not seven: booking, classes, playing with others (games,
-  // tournaments, leagues — under /play), and your booking. The logo is home.
+  // tournaments, leagues, ladders, groups, teams — under /play), and your
+  // booking. The logo is home. The one for the page shown says so (`currentNav`).
   // Classes always on MySenam's own site; on a storefront or an install of one business only while there is one to find
   // (ADR 0095): the page itself stays.
+  const current = currentNav(pathname);
   const links = [
     { href: "/search", label: t("nav.find") },
     ...(classes ? [{ href: "/classes", label: t("nav.classes") }] : []),
@@ -60,7 +78,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
       {/* Wide screens: everything in one row. */}
       <div className="hidden items-center gap-x-1 lg:flex">
         {links.map((l) => (
-          <Link key={l.href} href={l.href} className={ITEM}>
+          <Link key={l.href} href={l.href} className={l.href === current ? `${ITEM} ${CURRENT}` : ITEM} aria-current={l.href === current ? "page" : undefined}>
             {l.label}
           </Link>
         ))}
@@ -83,7 +101,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
 
       {/* Phones and narrower screens: the one thing most people came for, signing in, and a menu. */}
       <div className="flex items-center gap-x-1 lg:hidden">
-        <Link href="/search" className={ITEM}>
+        <Link href="/search" className={current === "/search" ? `${ITEM} ${CURRENT}` : ITEM} aria-current={current === "/search" ? "page" : undefined}>
           {t("nav.find")}
         </Link>
         <AuthNav />
@@ -104,7 +122,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
           className="absolute inset-x-0 top-full border-b border-slate-200 bg-white px-4 py-2 shadow-sm lg:hidden"
         >
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className={`${ITEM} w-full`}>
+            <Link key={l.href} href={l.href} className={`${ITEM} w-full${l.href === current ? ` ${CURRENT}` : ""}`} aria-current={l.href === current ? "page" : undefined}>
               {l.label}
             </Link>
           ))}

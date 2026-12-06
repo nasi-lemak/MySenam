@@ -355,13 +355,14 @@ describe("the groups list", () => {
     expect(screen.queryByRole("button", { name: "Start a group" })).toBeNull();
   });
 
-  it("starts a group, private when asked, with the first activity offered unless another is chosen; a refusal is shown", async () => {
+  it("starts a group, private when asked, with the activity chosen; a refusal is shown", async () => {
     routes["GET /api/groups"] = { body: { groups: [], signedIn: true } };
     routes["POST /api/groups"] = { status: 400, body: { error: "A group holds 2 to 60 people." } };
     render(<GroupsPage />);
     await settle();
     expect(screen.getByText("No groups yet.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pickle Pals" } });
+    fireEvent.change(within(screen.getByTestId("group-create")).getByLabelText("Sport"), { target: { value: "badminton" } });
     fireEvent.change(screen.getByLabelText("Up to how many people"), { target: { value: "8" } });
     fireEvent.click(screen.getByLabelText("Invite only (not listed)"));
     await act(async () => {

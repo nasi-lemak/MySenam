@@ -115,6 +115,16 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
 
       {group.mine?.status === "member" && group.status === "active" && <MessagesLink kind="group" id={group.id} what="group" />}
 
+      {/* A member hosting a game for the group: the ordinary way, a game opened from their own booking with this group's roll call (lib/roll-call.ts). */}
+      {group.mine?.status === "member" && group.status === "active" && (
+        <p className="text-sm text-slate-600" data-testid="organise-group-game">
+          <Link href="/games#open-game" className="font-semibold text-brand-700 underline">
+            {t("groups.organiseGame")}
+          </Link>{" "}
+          {t("groups.organiseHint")}
+        </p>
+      )}
+
       {group.roster && (
         <ul className="space-y-1 rounded-xl border border-slate-200 bg-white p-3 text-sm" data-testid="roster">
           {group.roster.map((m) => (

@@ -427,7 +427,10 @@ nothing else (`src/lib/seo.ts`):
 
 - `/sitemap.xml` lists the public pages and every venue that is live and
   public, or members-only but kept in search. On a storefront it lists that
-  storefront's venues under its own address.
+  storefront's venues under its own address. Its public pages include Play
+  and each public list under it: `/play`, `/games`, `/tournaments`,
+  `/leagues`, `/team-leagues` and `/ladders`; never a group's, a team's or a
+  game's own page.
 - `/robots.txt` keeps crawlers out of `/admin`, the API, accounts, My Booking,
   receipts, acknowledgement and waitlist links, and sign-in pages, and points
   at the sitemap.

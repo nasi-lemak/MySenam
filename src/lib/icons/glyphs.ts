@@ -134,13 +134,21 @@ export const GLYPHS = {
   "category/specialist":
     '<path d="M12 2.5l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.4l-5.6 3.1 1.3-6.2L3 9l6.3-.7z"/>',
 
-  // ------------------------------------- features (the /play page's cards)
+  // ------------------------- features (playing with others: /play and the pages under it)
   "feature/games":
     '<circle cx="6" cy="4.8" r="2.2"/><circle cx="18" cy="4.8" r="2.2"/><path d="M2.5 12v-.5a3.5 3.5 0 0 1 7 0v.5M14.5 12v-.5a3.5 3.5 0 0 1 7 0v.5"/><circle cx="12" cy="18" r="3.5"/><path d="M12 16.6l1.4 1-.5 1.6h-1.8l-.5-1.6z" fill="currentColor"/>',
   "feature/tournaments":
     '<path d="M7 3h10v5.5a5 5 0 0 1-10 0z"/><path d="M7 5H4.5a3 3 0 0 0 3 4.5M17 5h2.5a3 3 0 0 1-3 4.5M12 13.5V17M8.5 21.5h7M9.5 17h5l.5 4.5h-6z"/>',
   "feature/leagues":
     '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/><circle cx="6" cy="6" r="1" fill="currentColor"/><path d="M12 6h6M12 12h4M12 18h2"/>',
+  "feature/ladders": '<path d="M5.5 2.5v19M12.5 2.5v19M5.5 6.5h7M5.5 11h7M5.5 15.5h7M5.5 20h7"/><path d="M18.5 16V4.5M16 7l2.5-2.5L21 7"/>',
+  "feature/team-leagues":
+    '<path d="M12 2.5 4 5.5V11c0 4.8 3.4 8.8 8 10.5 4.6-1.7 8-5.7 8-10.5V5.5z"/><path d="M7.5 9.5h9M7.5 13h9M12 9.5V17"/>',
+  "feature/groups":
+    '<circle cx="12" cy="7.5" r="3"/><path d="M6.5 19.5v-1a5.5 5.5 0 0 1 11 0v1"/><circle cx="5" cy="9.5" r="2.2"/><circle cx="19" cy="9.5" r="2.2"/><path d="M2.5 17.5V17a3 3 0 0 1 3.5-3M21.5 17.5V17a3 3 0 0 0-3.5-3"/>',
+  "feature/teams": '<path d="M5 21.5V2.5"/><path d="M5 3.5h14.5L16 8l3.5 4.5H5"/><circle cx="10" cy="8" r="1.5" fill="currentColor"/>',
+  "feature/partners":
+    '<circle cx="8" cy="7" r="3"/><circle cx="16" cy="7" r="3"/><path d="M2.5 20v-1a5.5 5.5 0 0 1 11 0v1M10.5 20v-1a5.5 5.5 0 0 1 11 0v1"/>',
 
   // ----------------------------------------- generic, for operators' own
   "generic/ball": '<circle cx="12" cy="12" r="9"/><path d="M3.3 9.7c4.3 2.3 13.1 2.3 17.4 0M5.6 18.3c3-3.2 9.8-3.2 12.8 0"/>',

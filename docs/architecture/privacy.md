@@ -1243,6 +1243,24 @@ The venue sales pages count visits and clicks as daily totals, with no cookie an
 - Only the platform owner sees the totals. **Retention and erasure:** 400 days, then deleted by the daily run; there is
   nobody in them to export or erase.
 
+### The Play sport cookie
+
+The sport somebody last chose by hand on Play or Games is remembered in a **first-party preference cookie**, so the
+next visit can start there ([the sport Play and Games open on](../features/matchmaking.md#the-sport-play-and-games-open-on);
+`src/lib/play-sport-cookie.ts`):
+
+- `ms_play_sport` holds one word: a sport's id (`badminton`) or `all`. Nothing else is written to it, and a value of
+  any other shape is ignored when read. It is set in the browser when a sport is chosen by hand, for the whole site,
+  `SameSite=Lax`, for **183 days** from the last choice; it is read by the server only to choose where the page starts,
+  after the address and the person's own recent play, and never narrows what is offered.
+- It names nobody and is not linked to an account: it is a preference, like the language cookie (`ms_lang`). No third
+  party reads it and nothing is sent anywhere. Clearing it, or choosing *All sports*, undoes it.
+- The person's recent play, the step before it, is read afresh from their own games, entries and bookings each time;
+  nothing about it is stored. **Retention and erasure:** the cookie is in the browser alone, so there is nothing on
+  the server to export or erase; it lapses after 183 days unused. The public privacy notice (`/privacy`) names no cookie
+  yet, this one, the sign-in session's or the language's (B120 in
+  [known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+
 ## Where personal data is kept
 
 Four places are distinct, and none implies another: the **operating

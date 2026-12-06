@@ -168,7 +168,7 @@ A name is a set and a slug:
 | `business/` | One per kind of business, by its id (`business/coaching-academy`): 13 | The setup journey and the public guide |
 | `category/` | `racket`, `team`, `aquatic`, `water`, `fitness`, `studio`, `specialist` | An operator's own activity with no picture chosen |
 | `generic/` | `ball`, `racket`, `goal`, `wave`, `weights`, `mat`, `target`, `wheel`, `mountain`, `whistle`, `stopwatch`, `court` | Operators' own activities |
-| `feature/` | `games`, `tournaments`, `leagues` | The cards of the play page |
+| `feature/` | `games`, `tournaments`, `leagues`, `ladders`, `team-leagues`, `groups`, `teams`, `partners` | Playing with others: the cards of the play page and the pages under it (games, competitions, groups, teams and doubles partners) |
 
 A new built-in activity, kind of business or category needs its glyph: the
 tests fail without it.
@@ -184,7 +184,7 @@ tests fail without it.
   buttons on a venue's booking board, open games, classes, tournaments and
   leagues; a venue's activities on its page and in search results; a venue
   card without a photo shows up to three of its activities; passes and
-  bookings in the account; the three cards of `/play`.
+  bookings in the account; the cards of `/play`.
 - **Dashboard**: every list naming an activity (courts, schedule, bookings,
   classes, occupancy, reports, approvals, passes and credit, sign-offs), and
   the chosen activity when resources are added.
