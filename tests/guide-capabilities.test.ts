@@ -13,6 +13,7 @@ import {
   INTEGRATIONS,
   INTEGRATION_ROWS,
   LIVE_VERIFIED,
+  OUTCOME_THEMES,
   REQUIREMENTS,
   availabilityOf,
   availableCapabilities,
@@ -145,6 +146,46 @@ describe("the capability registry", () => {
       for (const locale of LOCALES)
         for (const key of keys) expect((DICTIONARIES[locale] as Record<string, string>)[key]?.trim(), `${c.id}: ${key} in ${locale}`).toBeTruthy();
     }
+  });
+
+  it("says why each available capability matters, under one of the four themes, in every language; an unsupported one has no outcome", () => {
+    for (const c of availableCapabilities()) {
+      expect(OUTCOME_THEMES, c.id).toContain(c.theme);
+      expect(c.outcomeKey, c.id).toBe(`gcap.${c.id}.outcome`);
+      for (const locale of LOCALES) expect((DICTIONARIES[locale] as Record<string, string>)[c.outcomeKey!]?.trim(), `${c.id}: outcome in ${locale}`).toBeTruthy();
+    }
+    for (const c of unsupportedCapabilities()) expect([c.theme, c.outcomeKey], c.id).toEqual([undefined, undefined]);
+    // Every theme has something under it.
+    for (const theme of OUTCOME_THEMES) expect(availableCapabilities().some((c) => c.theme === theme), theme).toBe(true);
+  });
+
+  it("words an outcome as a consequence of what the capability does, never a promise: no guarantee, figure or promised growth", () => {
+    const promises = [
+      /guarantee/i,
+      /\bensures?\b/i,
+      /\bincreas\w* (your )?(revenue|income|sales|profits?|occupancy|bookings)/i,
+      /\b(more|higher) (revenue|income|sales|profits?|occupancy)\b/i,
+      // "Reduce double bookings" is a consequence; "double your bookings" would be a promise.
+      /\bdoubl\w* (your|the) /i,
+      /\bdoubl\w* (revenue|income|sales|profits?|occupancy)/i,
+      /\bboost/i,
+      /\bmaximi[sz]/i,
+      /\bsav(e|es|ing|ings)\b/i,
+      /\bfull(er)? (courts|venue)/i,
+    ];
+    const bad: string[] = [];
+    for (const c of availableCapabilities()) {
+      const en = DICTIONARIES.en[c.outcomeKey!];
+      for (const p of promises) if (p.test(en)) bad.push(`${c.id}: ${p} in "${en}"`);
+      // An outcome is short, and no language puts a number, a percentage or a guarantee in it (ASCII and Tamil digits).
+      expect(en.length, c.id).toBeLessThanOrEqual(110);
+      for (const locale of LOCALES) {
+        const text = (DICTIONARIES[locale] as Record<string, string>)[c.outcomeKey!];
+        if (/[0-9௦-௯%％]/.test(text)) bad.push(`${c.id}: a figure in ${locale}: "${text}"`);
+        if (/jamin|保证|保證|உத்தரவாத/i.test(text)) bad.push(`${c.id}: a guarantee in ${locale}: "${text}"`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it("names a real staff action, where it says who may use the screen, and a real tab", () => {

@@ -30,8 +30,12 @@ its feature-status row, and the invoices already price a venue from one function
    (`INTEGRATION_ROWS`) is `INTEGRATION_VERIFICATION_REQUIRED`; `LIVE_VERIFIED` changes only with that row, and a test holds
    them together. *Planned*: only with `planned` naming a roadmap row whose status is `PLANNED`.
 3. **What this install does not offer is left out** of the sales sections (`notOfferedHere`): another country's gateway and
-   MyInvois outside Malaysia. The registry stays one list for every install. *The team's:* the tailored guide of a choice is
-   left as it is, listing both gateways, and the gap is a known limitation.
+   MyInvois outside Malaysia. The registry stays one list for every install. *Amended the same day* (the brief's layered
+   guides): the tailored guide of a choice, the type pages and the MCP server's `guide_fit` leave it out too, through
+   `fitView(selection, notOfferedHere())`. It is not listed, so a section, step, note or line that needs it is not shown;
+   a limit about it (Billplz refunds) and an illustrative line naming it (`about`) go with it; a chip names only the
+   providers offered; and a journey whose required step only it made possible is dropped rather than shown with a gap.
+   First the team had left the tailored guide listing both gateways, as a known limitation.
 4. **The demonstration is real screens, not a mock-up or a clickable imitation.** Three screens of the application at the
    demo venue (`src/lib/demo.ts`, which refuses an install that has taken a real booking), taken by
    `scripts/for-venues-shots.mjs`, each captioned as a demo venue with invented data. *The team's:* no interactive demo is
@@ -41,6 +45,16 @@ its feature-status row, and the invoices already price a venue from one function
    the entry API who may enter, built and integration-dependent), and the unsupported `door-credentials` now says what it
    is: one keypad code per person is not built, and revealing a shared code records who was shown it, not who walked in.
 6. **Nothing is measured.** No analytics, cookie or pixel is added to the page, as before.
+7. **Outcomes, not features alone.** *Amended the same day* (the brief's sections 12, 14 and 15): every available
+   capability carries an outcome (`gcap.<id>.outcome`: why it matters to the business) and one of four themes (less
+   administrative work, customers, ways to sell, accountability). An outcome says what the capability is for, a reasonable
+   consequence of what it does, never a saving, an income, an occupancy or a figure; a test bans them. Wherever a capability
+   is listed its outcome leads and its description follows. The tailored guide adds *What it changes for your business*
+   after the opening, folds what MySenam checks in each journey step and folds long lists, keeping every explanation.
+   *The team's:* the brief's *Zero commission* and *Marketplace discovery* are not capabilities of the registry, so they
+   have no outcome there: no commission is the offer's (`venueOffer`, said by the commercial points), and being found
+   rests on the marketplace's cross-venue search, which the registry does not list as a venue's capability (listing it
+   would be a registry row of its own).
 
 ## Consequences
 

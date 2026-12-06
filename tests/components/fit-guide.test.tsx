@@ -56,6 +56,20 @@ describe("the walkthrough", () => {
     }
   });
 
+  it("folds what MySenam checks in each step under its own summary, closed, keeping all of it and the notes", () => {
+    const doc = new DOMParser().parseFromString(renderToString(<Walkthrough steps={booking.steps} text={TEXT} />), "text/html");
+    const folds = [...doc.querySelectorAll("ol > li details")];
+    expect(folds.length).toBe(booking.steps.length);
+    booking.steps.forEach((s, i) => {
+      expect(folds[i].hasAttribute("open")).toBe(false);
+      expect(folds[i].querySelector("summary")!.textContent).toBe("How MySenam checks this");
+      expect(folds[i].textContent).toContain(s.checks);
+      for (const n of s.notes) expect(folds[i].textContent).toContain(n);
+    });
+    // What the person sees stays open.
+    for (const s of booking.steps) expect([...doc.querySelectorAll("ol > li p")].some((p) => p.textContent === s.sees && !p.closest("details"))).toBe(true);
+  });
+
   it("becomes a stepper once loaded: one step open, the headings buttons that say so, Previous disabled at the start", () => {
     const { container } = render(<Walkthrough steps={booking.steps} text={TEXT} />);
     const heads = [...container.querySelectorAll("h4 button")] as HTMLButtonElement[];

@@ -182,6 +182,8 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
     await s.step(visitor, "switches the page to Bahasa Malaysia: the heading and the rostered range officer are in Malay, and nothing says it is not supported", async () => {
       await page.getByTitle("Bahasa Malaysia", { exact: true }).first().click();
       await page.getByRole("heading", { name: "Bagaimana MySenam sesuai dengan perniagaan anda", level: 1 }).waitFor();
+      // Each group of what is available shows a few and folds the rest: open them all to read the whole list.
+      for (const more of await page.locator("#available details > summary").all()) await more.click();
       await page.locator("#available").getByText("Penyelia dalam jadual bagi setiap sesi").waitFor();
       await page.locator("#not summary").click();
       expect(await page.locator("#not h4").count()).toBeGreaterThan(0);

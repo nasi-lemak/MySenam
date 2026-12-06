@@ -1,9 +1,9 @@
 import type { ResourceModel } from "../../activity-catalogue";
-import { CAPABILITIES, CAPABILITY_GROUPS, availabilityOf, capability, type Availability, type Capability, type CapabilityGroup } from "../capabilities";
+import { CAPABILITIES, CAPABILITY_GROUPS, OUTCOME_THEMES, availabilityOf, capability, type Availability, type Capability, type CapabilityGroup, type Integration, type OutcomeTheme } from "../capabilities";
 import { activityFacts, composeTypes, type ActivityFacts, type BusinessTypeId } from "../business-types";
 import type { Phrase } from "../../i18n";
 import type { WorkflowId } from "../business-types";
-import { WORKFLOWS, claimsOf, shownSteps, type ShownStep } from "./workflows";
+import { STEPS, WORKFLOWS, claimsOf, shownSteps, stepShown, type ShownStep } from "./workflows";
 import { isEmptySelection, type Selection } from "./select";
 
 /**
@@ -16,6 +16,10 @@ import { isEmptySelection, type Selection } from "./select";
  * category. Activities the visitor adds beyond the types' own bring the
  * capabilities and journeys their resource model uses, and the limits their
  * catalogue entry names.
+ *
+ * What the install does not offer (`notOfferedHere`, server-only, passed in) is
+ * left out throughout: it is not listed, so no section, journey step, note or
+ * line that needs it is shown, nor a limit about it.
  *
  * Browser-safe: data only.
  */
@@ -58,6 +62,10 @@ export interface FitView {
   combinedClaims: string[];
   /** The available ways of selling the selection lists (`REVENUE_CAPABILITIES`), in registry order. */
   revenue: ListedCapability[];
+  /** The available capabilities the selection lists, by the outcome theme they are grouped under, in registry order. */
+  outcomes: Record<OutcomeTheme, ListedCapability[]>;
+  /** What the install does not offer, left out of everything above (capability ids). */
+  notOffered: string[];
 }
 
 /** The order a venue is set up in: what it is, what it sells, who runs it, how it is paid, how it grows. */
@@ -155,7 +163,20 @@ export function workflowApplies(id: WorkflowId, activities: readonly (ActivityFa
   return known.length === 0 || known.some((a) => !a.supervised);
 }
 
-export function fitView(selection: Selection): FitView {
+/**
+ * The capability that stands for an outside service being offered at all: where the install does not offer it, the
+ * service is not named either (a chip that needs "Billplz or Stripe" says Stripe alone on a Singapore install).
+ */
+const SERVICE_CAPABILITY: Partial<Record<Integration, string>> = { billplz: "pay-online-billplz", stripe: "pay-online-stripe", myinvois: "e-invoicing" };
+
+/** The services a capability depends on that this install offers. */
+export function offeredIntegrations(c: Pick<Capability, "integrations">, notOffered: readonly string[]): Integration[] {
+  return (c.integrations ?? []).filter((i) => !notOffered.includes(SERVICE_CAPABILITY[i] ?? ""));
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+export function fitView(selection: Selection, notOffered: ReadonlySet<string> = NONE): FitView {
   const composed = composeTypes(selection.types);
   const capFrom = new Map<string, Set<Origin>>();
   const wfFrom = new Map<string, Set<Origin>>();
@@ -192,6 +213,9 @@ export function fitView(selection: Selection): FitView {
   }
   for (const [id, from] of capFrom) for (const lim of LIMITS_WITH[id] ?? []) for (const f of from) add(limitFrom, lim, f);
   for (const [id, from] of limitFrom) for (const f of from) add(capFrom, id, f);
+  // What the install does not offer is not listed, so nothing that needs it is shown.
+  const everyListed = new Set(capFrom.keys());
+  for (const id of notOffered) capFrom.delete(id);
 
   const listed: ListedCapability[] = [...capFrom.entries()]
     .map(([id, from]) => ({ capability: capability(id), from: [...from] }))
@@ -202,9 +226,13 @@ export function fitView(selection: Selection): FitView {
   const ids = new Set(listed.map((l) => l.capability.id));
   const supported = new Set(listed.filter((l) => l.capability.status === "available").map((l) => l.capability.id));
 
+  // Before the install's filter: a journey that loses a step it cannot do without (paying online, where the only way
+  // the selection lists is a provider this install does not offer) is left out, not shown with a gap.
+  const supportedAnywhere = new Set([...supported, ...[...notOffered].filter((id) => everyListed.has(id))]);
   const workflows: ShownWorkflow[] = [...wfFrom.entries()]
     .filter(([id]) => id in WORKFLOWS && workflowApplies(id as WorkflowId, facts))
-    .map(([id, from]) => ({ id: id as WorkflowId, from: [...from], steps: shownSteps(id as WorkflowId, supported) }))
+    .filter(([id]) => !lostToInstall(id as WorkflowId, supportedAnywhere, supported))
+    .map(([id, from]) => ({ id: id as WorkflowId, from: [...from], steps: shownSteps(id as WorkflowId, supported, notOffered) }))
     .filter((w) => w.steps.length > 0);
 
   const byAvailability: FitView["byAvailability"] = { now: [], configuration: [], integration: [], approval: [], unsupported: [] };
@@ -213,7 +241,7 @@ export function fitView(selection: Selection): FitView {
   const setup = SETUP_ORDER.map((group) => ({ group, items: listed.filter((l) => l.capability.group === group && l.capability.status === "available") })).filter((g) => g.items.length > 0);
 
   // Everything unsupported that concerns the selection is in `listed` by now; the rest is said once, apart.
-  const unsupported = CAPABILITIES.filter((c) => c.status === "unsupported");
+  const unsupported = CAPABILITIES.filter((c) => c.status === "unsupported" && !notOffered.has(c.id));
   const limits = { relevant: unsupported.filter((c) => ids.has(c.id)), others: unsupported.filter((c) => !ids.has(c.id)) };
 
   const models = new Set(facts.map((f) => f?.model).filter((m): m is ResourceModel => m !== undefined));
@@ -233,7 +261,18 @@ export function fitView(selection: Selection): FitView {
     limits,
     combinedClaims: COMBINED_CLAIMS.filter((c) => c.needs.every((n) => supported.has(n))).map((c) => c.id),
     revenue: listed.filter((l) => l.capability.status === "available" && REVENUE_CAPABILITIES.includes(l.capability.id)),
+    outcomes: Object.fromEntries(OUTCOME_THEMES.map((th) => [th, listed.filter((l) => l.capability.status === "available" && l.capability.theme === th)])) as Record<OutcomeTheme, ListedCapability[]>,
+    notOffered: [...notOffered].sort(),
   };
+}
+
+/** Whether a journey's required step (not `optional`) would be shown but for what the install does not offer. */
+function lostToInstall(id: WorkflowId, anywhere: ReadonlySet<string>, here: ReadonlySet<string>): boolean {
+  if (anywhere.size === here.size) return false;
+  return WORKFLOWS[id].steps.some((sid) => {
+    const step = STEPS.get(sid);
+    return step !== undefined && !step.optional && stepShown(step, anywhere) && !stepShown(step, here);
+  });
 }
 
 /** The capability ids a whole view's journeys rely on (for a test and for the register of claims). */

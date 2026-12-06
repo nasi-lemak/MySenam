@@ -25,7 +25,7 @@ import type { ConfigureTarget } from "./shell";
  *
  * Browser-safe: data only, no database. Add a capability by adding a row to
  * `AVAILABLE` or `UNSUPPORTED` below and its phrases to the customer
- * dictionaries (`gcap.<id>.title`, `.blurb`, and `.alt` for an unsupported one);
+ * dictionaries (`gcap.<id>.title`, `.blurb`, `.outcome` and a `theme` for an available one, `.alt` for an unsupported one);
  * the test says what is missing.
  */
 
@@ -56,6 +56,15 @@ export type Requirement = (typeof REQUIREMENTS)[number];
  */
 export const INTEGRATIONS = ["billplz", "stripe", "email", "whatsapp", "myinvois", "entry-device"] as const;
 export type Integration = (typeof INTEGRATIONS)[number];
+
+/**
+ * What an available capability does for the business, in the four themes the guide groups outcomes under
+ * (docs/features/venue-guide.md#outcomes): less administrative work, a better experience for customers, ways to sell
+ * and bring people back, and control and accountability. Its words are `gcap.<id>.outcome`: a reasonable consequence
+ * of what it does, never a promise of savings, income or occupancy (`tests/guide-capabilities.test.ts`).
+ */
+export const OUTCOME_THEMES = ["admin", "customers", "revenue", "accountability"] as const;
+export type OutcomeTheme = (typeof OUTCOME_THEMES)[number];
 
 /**
  * Whether MySenam's connection to each service has been checked against the real service, as
@@ -102,6 +111,9 @@ export interface Capability {
   /** Customer-dictionary phrases (`gcap.<id>.title` / `.blurb`); staff screens read them through `t.customer`. */
   titleKey: Phrase;
   blurbKey: Phrase;
+  /** For an available one: why it matters to the business (`gcap.<id>.outcome`), and the theme it is grouped under. */
+  outcomeKey?: Phrase;
+  theme?: OutcomeTheme;
   /** For an unsupported one: what to do instead (`gcap.<id>.alt`). */
   alternativeKey?: Phrase;
   requires: Requirement[];
@@ -136,15 +148,16 @@ export interface Capability {
 
 const ALL_MODELS: ResourceModel[] = ["exclusive", "lanes", "shared", "class", "hire"];
 
-type Spec = Omit<Capability, "id" | "group" | "status" | "titleKey" | "blurbKey" | "alternativeKey" | "requires"> & { requires?: Requirement[] };
+type Spec = Omit<Capability, "id" | "group" | "status" | "titleKey" | "blurbKey" | "outcomeKey" | "alternativeKey" | "requires"> & { requires?: Requirement[] };
 
-function available(id: string, group: CapabilityGroup, spec: Spec & { featureRow: string }): Capability {
+function available(id: string, group: CapabilityGroup, spec: Spec & { featureRow: string; theme: OutcomeTheme }): Capability {
   return {
     id,
     group,
     status: "available",
     titleKey: `gcap.${id}.title` as Phrase,
     blurbKey: `gcap.${id}.blurb` as Phrase,
+    outcomeKey: `gcap.${id}.outcome` as Phrase,
     requires: ["configuration"],
     ...spec,
   };
@@ -170,96 +183,99 @@ const bookings: ConfigureTarget = { tab: "bookings" };
 
 const AVAILABLE: Capability[] = [
   // ------------------------------------------------------------ booking
-  available("resources", "booking", { featureRow: "Resource templates and batches", configure: courts(), staffAction: "courts", models: ALL_MODELS }),
-  available("activity-catalogue", "booking", { featureRow: "Activity catalogue", configure: courts(), staffAction: "activities", models: ALL_MODELS }),
-  available("own-activities", "booking", { featureRow: "Operators' own activities", configure: courts(), staffAction: "activities" }),
-  available("shared-facilities", "booking", { featureRow: "Shared facilities (capacity > 1)", configure: courts(), staffAction: "courtChange", models: ["shared", "lanes", "hire"] }),
-  available("linked-courts", "booking", { featureRow: "Courts that share a floor", configure: courts(), staffAction: "courtLinks", models: ["exclusive"] }),
-  available("buffers", "booking", { featureRow: "Buffers", configure: courts(), staffAction: "bookingPolicies" }),
-  available("booking-rules", "booking", { featureRow: "Booking rules (policies)", configure: courts(), staffAction: "bookingPolicies" }),
-  available("opening-hours", "booking", { featureRow: "Opening hours, weekday hours, closures", configure: venues, staffAction: "venueDetails" }),
-  available("hours-from-date", "booking", { featureRow: "Opening hours from a later date", configure: venues, staffAction: "datedHours" }),
-  available("manager-overrides", "booking", { featureRow: "Manager overrides of venue policies", configure: venues, staffAction: "policyOverrides" }),
-  available("outages", "booking", { featureRow: "Courts out of service", configure: courts(), staffAction: "outages" }),
-  available("who-venue-is-for", "booking", { featureRow: "Who a venue is for, residents' guests", configure: venues, staffAction: "venueAccess" }),
-  available("test-bookings", "booking", { featureRow: "Test bookings before going live", configure: bookings, staffAction: "testBookings" }),
-  available("day-list", "booking", { featureRow: "The day list and starting a booking", configure: bookings, staffAction: null, requires: [] }),
+  available("resources", "booking", { theme: "admin", featureRow: "Resource templates and batches", configure: courts(), staffAction: "courts", models: ALL_MODELS }),
+  available("activity-catalogue", "booking", { theme: "admin", featureRow: "Activity catalogue", configure: courts(), staffAction: "activities", models: ALL_MODELS }),
+  available("own-activities", "booking", { theme: "customers", featureRow: "Operators' own activities", configure: courts(), staffAction: "activities" }),
+  available("shared-facilities", "booking", { theme: "revenue", featureRow: "Shared facilities (capacity > 1)", configure: courts(), staffAction: "courtChange", models: ["shared", "lanes", "hire"] }),
+  available("linked-courts", "booking", { theme: "customers", featureRow: "Courts that share a floor", configure: courts(), staffAction: "courtLinks", models: ["exclusive"] }),
+  available("buffers", "booking", { theme: "customers", featureRow: "Buffers", configure: courts(), staffAction: "bookingPolicies" }),
+  available("booking-rules", "booking", { theme: "admin", featureRow: "Booking rules (policies)", configure: courts(), staffAction: "bookingPolicies" }),
+  available("opening-hours", "booking", { theme: "customers", featureRow: "Opening hours, weekday hours, closures", configure: venues, staffAction: "venueDetails" }),
+  available("hours-from-date", "booking", { theme: "admin", featureRow: "Opening hours from a later date", configure: venues, staffAction: "datedHours" }),
+  available("manager-overrides", "booking", { theme: "accountability", featureRow: "Manager overrides of venue policies", configure: venues, staffAction: "policyOverrides" }),
+  available("outages", "booking", { theme: "customers", featureRow: "Courts out of service", configure: courts(), staffAction: "outages" }),
+  available("who-venue-is-for", "booking", { theme: "accountability", featureRow: "Who a venue is for, residents' guests", configure: venues, staffAction: "venueAccess" }),
+  available("test-bookings", "booking", { theme: "admin", featureRow: "Test bookings before going live", configure: bookings, staffAction: "testBookings" }),
+  available("day-list", "booking", { theme: "admin", featureRow: "The day list and starting a booking", configure: bookings, staffAction: null, requires: [] }),
   // ------------------------------------------------------------ pricing
-  available("peak-pricing", "pricing", { featureRow: "Peak bands and holidays", configure: courts(), staffAction: "peakRules" }),
-  available("rates-from-date", "pricing", { featureRow: "Court rates from a later date", configure: courts(), staffAction: "datedCourtChanges" }),
-  available("last-minute-prices", "pricing", { featureRow: "Last-minute prices", configure: courts(), staffAction: "peakRules" }),
-  available("member-rates", "pricing", { featureRow: "Member rates", configure: courts(), staffAction: "courtChange" }),
-  available("per-player-pricing", "pricing", { featureRow: "Per-player pricing", configure: courts(), staffAction: "courtChange" }),
-  available("concessions", "pricing", { featureRow: "Concession prices", configure: courts(), staffAction: "concessions" }),
-  available("promo-codes", "pricing", { featureRow: "Promo codes", configure: credit, staffAction: "promos" }),
-  available("discount-stacking", "pricing", { featureRow: "Discounts together, by the venue's rule", configure: credit, staffAction: "promoStacking" }),
-  available("regular-free-hour", "pricing", { featureRow: "A free hour for regulars", configure: courts(), staffAction: "loyalty" }),
+  available("peak-pricing", "pricing", { theme: "revenue", featureRow: "Peak bands and holidays", configure: courts(), staffAction: "peakRules" }),
+  available("rates-from-date", "pricing", { theme: "admin", featureRow: "Court rates from a later date", configure: courts(), staffAction: "datedCourtChanges" }),
+  available("last-minute-prices", "pricing", { theme: "revenue", featureRow: "Last-minute prices", configure: courts(), staffAction: "peakRules" }),
+  available("member-rates", "pricing", { theme: "revenue", featureRow: "Member rates", configure: courts(), staffAction: "courtChange" }),
+  available("per-player-pricing", "pricing", { theme: "revenue", featureRow: "Per-player pricing", configure: courts(), staffAction: "courtChange" }),
+  available("concessions", "pricing", { theme: "customers", featureRow: "Concession prices", configure: courts(), staffAction: "concessions" }),
+  available("promo-codes", "pricing", { theme: "revenue", featureRow: "Promo codes", configure: credit, staffAction: "promos" }),
+  available("discount-stacking", "pricing", { theme: "accountability", featureRow: "Discounts together, by the venue's rule", configure: credit, staffAction: "promoStacking" }),
+  available("regular-free-hour", "pricing", { theme: "revenue", featureRow: "A free hour for regulars", configure: courts(), staffAction: "loyalty" }),
   // Entry with no set time (lib/entries.ts): a gym floor or a climbing wall letting people in as they come, on a
   // membership whose plan admits, a pass, a day pass or a walk-in at the desk. Off until the venue turns it on.
-  available("gym-walk-in", "access", { featureRow: "Entry with no set time", activityNote: "gym", configure: courts(), staffAction: "bookingPolicies", models: ["shared"] }),
-  available("open-day-pass", "booking", { featureRow: "Day passes", activityNote: "climbing", configure: credit, staffAction: "passProducts", models: ["shared"] }),
-  available("bowling-by-game", "pricing", { featureRow: "Selling by the game, a lane given on arrival", activityNote: "bowling", configure: courts(), staffAction: "bookingPolicies", models: ["lanes"] }),
+  available("gym-walk-in", "access", { theme: "customers", featureRow: "Entry with no set time", activityNote: "gym", configure: courts(), staffAction: "bookingPolicies", models: ["shared"] }),
+  available("open-day-pass", "booking", { theme: "revenue", featureRow: "Day passes", activityNote: "climbing", configure: credit, staffAction: "passProducts", models: ["shared"] }),
+  available("bowling-by-game", "pricing", { theme: "customers", featureRow: "Selling by the game, a lane given on arrival", activityNote: "bowling", configure: courts(), staffAction: "bookingPolicies", models: ["lanes"] }),
   // ------------------------------------------------------------ memberships, passes and credit
-  available("memberships", "memberships", { featureRow: "Membership plans and tiers online", configure: credit, staffAction: "membershipPlans" }),
-  available("passes", "memberships", { featureRow: "Multi-visit passes and lesson packs", configure: credit, staffAction: "passProducts" }),
+  available("memberships", "memberships", { theme: "revenue", featureRow: "Membership plans and tiers online", configure: credit, staffAction: "membershipPlans" }),
+  available("passes", "memberships", { theme: "revenue", featureRow: "Multi-visit passes and lesson packs", configure: credit, staffAction: "passProducts" }),
   available("passes-online", "memberships", {
+    theme: "revenue",
     featureRow: "Multi-visit passes sold online",
     requires: ["configuration", "integration"],
     integrations: ["billplz", "stripe"],
     configure: credit,
     staffAction: "passProducts",
   }),
-  available("family-memberships", "memberships", { featureRow: "Family membership dependants by plan policy", configure: credit, staffAction: "membershipPlans" }),
-  available("membership-suspension", "memberships", { featureRow: "Membership suspension and reactivation", configure: credit, staffAction: "membershipSuspend" }),
-  available("stored-credit", "memberships", { featureRow: "Stored credit and its scope", configure: credit, staffAction: null }),
-  available("gift-vouchers", "memberships", { featureRow: "Gift vouchers", configure: credit, staffAction: null }),
-  available("company-accounts", "memberships", { featureRow: "Company and school accounts", configure: credit, staffAction: "accounts" }),
+  available("family-memberships", "memberships", { theme: "revenue", featureRow: "Family membership dependants by plan policy", configure: credit, staffAction: "membershipPlans" }),
+  available("membership-suspension", "memberships", { theme: "customers", featureRow: "Membership suspension and reactivation", configure: credit, staffAction: "membershipSuspend" }),
+  available("stored-credit", "memberships", { theme: "customers", featureRow: "Stored credit and its scope", configure: credit, staffAction: null }),
+  available("gift-vouchers", "memberships", { theme: "revenue", featureRow: "Gift vouchers", configure: credit, staffAction: null }),
+  available("company-accounts", "memberships", { theme: "admin", featureRow: "Company and school accounts", configure: credit, staffAction: "accounts" }),
   // ------------------------------------------------------------ programmes
-  available("classes", "programmes", { featureRow: "Classes and terms", configure: { tab: "classes" }, staffAction: "classes", models: ["class"] }),
-  available("coaching", "programmes", { featureRow: "One-to-one coaching", configure: { tab: "classes" }, staffAction: "coaches" }),
-  available("tournaments", "programmes", { featureRow: "Tournaments: setup and court time", configure: { tab: "tournaments" }, staffAction: "tournaments" }),
+  available("classes", "programmes", { theme: "revenue", featureRow: "Classes and terms", configure: { tab: "classes" }, staffAction: "classes", models: ["class"] }),
+  available("coaching", "programmes", { theme: "admin", featureRow: "One-to-one coaching", configure: { tab: "classes" }, staffAction: "coaches" }),
+  available("tournaments", "programmes", { theme: "revenue", featureRow: "Tournaments: setup and court time", configure: { tab: "tournaments" }, staffAction: "tournaments" }),
   // The next match announced, a court called when it is free, a live page (lib/tournament-day.ts).
-  available("tournament-day", "programmes", { featureRow: "Tournament day: the next match announced, a court called when it is free", configure: { tab: "tournaments" }, staffAction: "tournamentDay" }),
+  available("tournament-day", "programmes", { theme: "customers", featureRow: "Tournament day: the next match announced, a court called when it is free", configure: { tab: "tournaments" }, staffAction: "tournamentDay" }),
   // Bouldering tops and zones, climbing by height: a performance event ranked by counts (lib/counted-performances.ts).
-  available("counted-performances", "programmes", { featureRow: "Counted performances: bouldering tops and zones, climbing by height", configure: { tab: "tournaments" }, staffAction: "tournaments" }),
-  available("swiss-tournaments", "programmes", { featureRow: "Swiss tournaments: draw, pairing, standings, corrections", configure: { tab: "tournaments" }, staffAction: "tournamentRun" }),
-  available("club-ladders", "programmes", { featureRow: "Club ladders: challenges, ranks, seasons, corrections", configure: { tab: "leagues" }, staffAction: "ladders" }),
-  available("leagues", "programmes", { featureRow: "Box leagues: setup and seasons", configure: { tab: "leagues" }, staffAction: "leagues" }),
-  available("team-leagues", "programmes", { featureRow: "Leagues of teams and fixture lists", configure: { tab: "leagues" }, staffAction: "teamLeagues" }),
-  available("teams", "programmes", { featureRow: "Teams that persist across events", requires: [] }),
-  available("ratings", "programmes", { featureRow: "Ratings from results and rankings across events", configure: { tab: "leagues" }, staffAction: "ratings" }),
-  available("earned-levels", "programmes", { featureRow: "Matchmaking on earned levels", requires: [] }),
-  available("open-games", "programmes", { featureRow: "Open games: hosting", requires: [] }),
-  available("matchmaking", "programmes", { featureRow: "Suggested games (matchmaking)", requires: [] }),
-  available("equipment-hire", "programmes", { featureRow: "Equipment hire and deposits", configure: courts(), staffAction: "courts", models: ["hire"] }),
-  available("counter-sales", "programmes", { featureRow: "Counter sales", configure: credit, staffAction: null, requires: [] }),
+  available("counted-performances", "programmes", { theme: "admin", featureRow: "Counted performances: bouldering tops and zones, climbing by height", configure: { tab: "tournaments" }, staffAction: "tournaments" }),
+  available("swiss-tournaments", "programmes", { theme: "accountability", featureRow: "Swiss tournaments: draw, pairing, standings, corrections", configure: { tab: "tournaments" }, staffAction: "tournamentRun" }),
+  available("club-ladders", "programmes", { theme: "customers", featureRow: "Club ladders: challenges, ranks, seasons, corrections", configure: { tab: "leagues" }, staffAction: "ladders" }),
+  available("leagues", "programmes", { theme: "revenue", featureRow: "Box leagues: setup and seasons", configure: { tab: "leagues" }, staffAction: "leagues" }),
+  available("team-leagues", "programmes", { theme: "admin", featureRow: "Leagues of teams and fixture lists", configure: { tab: "leagues" }, staffAction: "teamLeagues" }),
+  available("teams", "programmes", { theme: "customers", featureRow: "Teams that persist across events", requires: [] }),
+  available("ratings", "programmes", { theme: "customers", featureRow: "Ratings from results and rankings across events", configure: { tab: "leagues" }, staffAction: "ratings" }),
+  available("earned-levels", "programmes", { theme: "customers", featureRow: "Matchmaking on earned levels", requires: [] }),
+  available("open-games", "programmes", { theme: "revenue", featureRow: "Open games: hosting", requires: [] }),
+  available("matchmaking", "programmes", { theme: "customers", featureRow: "Suggested games (matchmaking)", requires: [] }),
+  available("equipment-hire", "programmes", { theme: "revenue", featureRow: "Equipment hire and deposits", configure: courts(), staffAction: "courts", models: ["hire"] }),
+  available("counter-sales", "programmes", { theme: "revenue", featureRow: "Counter sales", configure: credit, staffAction: null, requires: [] }),
   // ------------------------------------------------------------ access
-  available("check-in", "access", { featureRow: "Check-in, no-shows, live crowd", configure: bookings, staffAction: null, requires: [] }),
-  available("unstaffed-access", "access", { featureRow: "Unstaffed hours and door codes", configure: venues, staffAction: "venueDetails" }),
+  available("check-in", "access", { theme: "admin", featureRow: "Check-in, no-shows, live crowd", configure: bookings, staffAction: null, requires: [] }),
+  available("unstaffed-access", "access", { theme: "admin", featureRow: "Unstaffed hours and door codes", configure: venues, staffAction: "venueDetails" }),
   // A venue's own door, turnstile or gate asks MySenam who may enter (ADR 0090); the hardware and its integrator are the venue's.
   available("door-devices", "access", {
+    theme: "accountability",
     featureRow: "Doors and turnstiles asking who may enter",
     requires: ["configuration", "integration"],
     integrations: ["entry-device"],
     configure: venues,
     staffAction: "apiKeys",
   }),
-  available("waivers", "access", { featureRow: "Waivers", configure: venues, staffAction: "waiver" }),
-  available("sign-offs", "access", { featureRow: "Activity sign-offs and certifications", configure: courts(), staffAction: "bookingPolicies" }),
-  available("activity-approvals", "access", { featureRow: "Online applications for activity approval", configure: courts(), staffAction: "approvalSettings" }),
+  available("waivers", "access", { theme: "accountability", featureRow: "Waivers", configure: venues, staffAction: "waiver" }),
+  available("sign-offs", "access", { theme: "accountability", featureRow: "Activity sign-offs and certifications", configure: courts(), staffAction: "bookingPolicies" }),
+  available("activity-approvals", "access", { theme: "accountability", featureRow: "Online applications for activity approval", configure: courts(), staffAction: "approvalSettings" }),
   // ------------------------------------------------------------ people
-  available("guardians", "people", { featureRow: "Applying, booking and agreeing for a child from an adult's account", requires: [] }),
-  available("staff-roles", "people", { featureRow: "Manager and front-desk roles", configure: venues, staffAction: "staff" }),
-  available("staff-invitations", "people", { featureRow: "Staff invited to set their own password", configure: venues, staffAction: "staff" }),
-  available("staff-log", "people", { featureRow: "Staff activity log", configure: { tab: "reports" }, staffAction: "staffLog", requires: [] }),
+  available("guardians", "people", { theme: "customers", featureRow: "Applying, booking and agreeing for a child from an adult's account", requires: [] }),
+  available("staff-roles", "people", { theme: "accountability", featureRow: "Manager and front-desk roles", configure: venues, staffAction: "staff" }),
+  available("staff-invitations", "people", { theme: "admin", featureRow: "Staff invited to set their own password", configure: venues, staffAction: "staff" }),
+  available("staff-log", "people", { theme: "accountability", featureRow: "Staff activity log", configure: { tab: "reports" }, staffAction: "staffLog", requires: [] }),
   // A venue's customers, members, balances and regulars' weekly slots brought across from its old records (lib/customer-import.ts).
-  available("customer-import", "people", { featureRow: "Bringing customers across from another system", configure: venues, staffAction: "customerImport", requires: [] }),
+  available("customer-import", "people", { theme: "admin", featureRow: "Bringing customers across from another system", configure: venues, staffAction: "customerImport", requires: [] }),
   // Roles, qualifications and a weekly roster; an activity needing somebody qualified on shift is bookable only where covered (lib/rosters.ts).
-  available("range-officer", "people", { featureRow: "Supervisor rosters and supervision rules", configure: courts(), staffAction: "roster", models: ["lanes", "shared"] }),
+  available("range-officer", "people", { theme: "accountability", featureRow: "Supervisor rosters and supervision rules", configure: courts(), staffAction: "roster", models: ["lanes", "shared"] }),
   // ------------------------------------------------------------ money
-  available("counter-payments", "money", { featureRow: "Counter payments and the day's takings", configure: bookings, staffAction: null, requires: [] }),
-  available("cash-up", "money", { featureRow: "Cash-up", configure: bookings, staffAction: null, requires: [] }),
+  available("counter-payments", "money", { theme: "admin", featureRow: "Counter payments and the day's takings", configure: bookings, staffAction: null, requires: [] }),
+  available("cash-up", "money", { theme: "accountability", featureRow: "Cash-up", configure: bookings, staffAction: null, requires: [] }),
   available("pay-online-billplz", "money", {
+    theme: "admin",
     featureRow: "Billplz bill creation",
     requires: ["configuration", "integration"],
     integrations: ["billplz"],
@@ -267,6 +283,7 @@ const AVAILABLE: Capability[] = [
     staffAction: "paymentSettings",
   }),
   available("pay-online-stripe", "money", {
+    theme: "admin",
     featureRow: "Stripe Checkout",
     requires: ["configuration", "integration"],
     integrations: ["stripe"],
@@ -274,18 +291,20 @@ const AVAILABLE: Capability[] = [
     staffAction: "paymentSettings",
   }),
   available("pay-to-hold", "money", {
+    theme: "revenue",
     featureRow: "Paying online to hold, and deposit shares",
     requires: ["configuration", "integration"],
     integrations: ["billplz", "stripe"],
     configure: venues,
     staffAction: "holdPolicy",
   }),
-  available("refunds", "money", { featureRow: "Refund when a customer cancels", configure: venues, staffAction: "cancelPolicy" }),
-  available("venue-cancellations", "money", { featureRow: "Refunds when the venue cancels", configure: bookings, staffAction: null, requires: [] }),
-  available("receipts-tax", "money", { featureRow: "Receipts, credit notes, venue tax", configure: venues, staffAction: "venueTax" }),
+  available("refunds", "money", { theme: "accountability", featureRow: "Refund when a customer cancels", configure: venues, staffAction: "cancelPolicy" }),
+  available("venue-cancellations", "money", { theme: "customers", featureRow: "Refunds when the venue cancels", configure: bookings, staffAction: null, requires: [] }),
+  available("receipts-tax", "money", { theme: "accountability", featureRow: "Receipts, credit notes, venue tax", configure: venues, staffAction: "venueTax" }),
   // ------------------------------------------------------------ communication
-  available("email-messages", "communication", { featureRow: "Email (SMTP, Amazon SES)", requires: ["configuration", "integration"], integrations: ["email"] }),
+  available("email-messages", "communication", { theme: "customers", featureRow: "Email (SMTP, Amazon SES)", requires: ["configuration", "integration"], integrations: ["email"] }),
   available("whatsapp-messages", "communication", {
+    theme: "customers",
     featureRow: "WhatsApp template messages",
     requires: ["configuration", "integration", "approval"],
     integrations: ["whatsapp"],
@@ -293,6 +312,7 @@ const AVAILABLE: Capability[] = [
     staffAction: "whatsapp",
   }),
   available("booking-alerts", "communication", {
+    theme: "admin",
     featureRow: "New-booking alerts to the venue",
     requires: ["configuration", "integration"],
     integrations: ["email", "whatsapp"],
@@ -301,6 +321,7 @@ const AVAILABLE: Capability[] = [
   }),
   // ------------------------------------------------------------ compliance
   available("e-invoicing", "compliance", {
+    theme: "accountability",
     featureRow: "MyInvois connection",
     requires: ["configuration", "integration"],
     integrations: ["myinvois"],
@@ -308,15 +329,15 @@ const AVAILABLE: Capability[] = [
     staffAction: "einvoicing",
   }),
   // ------------------------------------------------------------ branches
-  available("branches", "multi-branch", { featureRow: "Businesses and branches", configure: venues, staffAction: "addBranch" }),
-  available("branch-copy", "multi-branch", { featureRow: "Starting a branch from another's set-up", configure: venues, staffAction: "addBranch" }),
-  available("go-live", "multi-branch", { featureRow: "Drafts and going live", requires: ["configuration", "approval"], configure: venues, staffAction: "goLive" }),
+  available("branches", "multi-branch", { theme: "accountability", featureRow: "Businesses and branches", configure: venues, staffAction: "addBranch" }),
+  available("branch-copy", "multi-branch", { theme: "admin", featureRow: "Starting a branch from another's set-up", configure: venues, staffAction: "addBranch" }),
+  available("go-live", "multi-branch", { theme: "accountability", featureRow: "Drafts and going live", requires: ["configuration", "approval"], configure: venues, staffAction: "goLive" }),
   // ------------------------------------------------------------ reports and integrations
-  available("reports", "reporting", { featureRow: "Period reports and occupancy", configure: { tab: "reports" }, staffAction: "reports", requires: [] }),
-  available("exports", "reporting", { featureRow: "Exports and sales journal", configure: { tab: "reports" }, staffAction: "exports", requires: [] }),
-  available("public-api", "integrations", { featureRow: "Public API and keys", configure: venues, staffAction: "apiKeys" }),
+  available("reports", "reporting", { theme: "accountability", featureRow: "Period reports and occupancy", configure: { tab: "reports" }, staffAction: "reports", requires: [] }),
+  available("exports", "reporting", { theme: "admin", featureRow: "Exports and sales journal", configure: { tab: "reports" }, staffAction: "exports", requires: [] }),
+  available("public-api", "integrations", { theme: "admin", featureRow: "Public API and keys", configure: venues, staffAction: "apiKeys" }),
   // ------------------------------------------------------------ platform
-  available("languages", "platform", { featureRow: "English, Malay, Chinese; translated refusals", requires: [] }),
+  available("languages", "platform", { theme: "customers", featureRow: "English, Malay, Chinese; translated refusals", requires: [] }),
 ];
 
 const UNSUPPORTED: Capability[] = [

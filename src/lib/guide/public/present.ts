@@ -4,7 +4,7 @@ import { availabilityOf, capability, type Availability, type Capability, type In
 import { businessType, type BusinessTypeId } from "../business-types";
 import { actorKey, isLiteral, isMoney, stepChecksKey, stepNoteKey, stepSeesKey, stepTitleKey, tokenKey, workflowIntroKey, workflowTitleKey, type ScreenRow, type Tone } from "./model";
 import { claimsOf, type ShownStep } from "./workflows";
-import type { FitView, ListedCapability, Origin, ShownWorkflow } from "./view";
+import { offeredIntegrations, type FitView, type ListedCapability, type Origin, type ShownWorkflow } from "./view";
 import type { Phrase } from "../../i18n";
 
 /**
@@ -86,7 +86,7 @@ function presentStep(t: T, shown: ShownStep, number: number, listed: ReadonlySet
       .map((id) => capability(id))
       .filter((c): c is Capability => c !== undefined)
       .map((c) => ({ id: c.id, title: t(c.titleKey) })),
-    limits: (step.limits ?? [])
+    limits: shown.limits
       .map((id) => capability(id))
       .filter((c): c is Capability => c !== undefined)
       .map((c) => ({ id: c.id, title: t(c.titleKey), alternative: c.alternativeKey ? t(c.alternativeKey) : "" })),
@@ -106,11 +106,13 @@ export function presentWorkflows(view: FitView, t: T): WorkflowPresentation[] {
   }));
 }
 
-/** A capability as a chip: its title, what using it takes and, for an integration, which. */
+/** A capability as a chip: its title, why it matters, what using it takes and, for an integration, which. */
 export interface ChipPresentation {
   id: string;
   title: string;
   blurb: string;
+  /** Why it matters to the business (`gcap.<id>.outcome`); null for an unsupported one. */
+  outcome: string | null;
   availability: Availability;
   label: string;
   needs: string | null;
@@ -119,13 +121,18 @@ export interface ChipPresentation {
 
 const INTEGRATION_PHRASE = (i: Integration): Phrase => `fit.int.${i}` as Phrase;
 
-export function presentChip(t: T, l: ListedCapability): ChipPresentation {
+/** Why a capability matters, in the visitor's language; its blurb for one that has no outcome (an unsupported one). */
+export const outcomeOf = (t: T, c: Capability): string => t(c.outcomeKey ?? c.blurbKey);
+
+/** `notOffered`: what the install does not offer (`FitView.notOffered`); a service it stands for is not named. */
+export function presentChip(t: T, l: ListedCapability, notOffered: readonly string[] = []): ChipPresentation {
   const c = l.capability;
-  const integrations = c.integrations ?? [];
+  const integrations = offeredIntegrations(c, notOffered);
   return {
     id: c.id,
     title: t(c.titleKey),
     blurb: t(c.blurbKey),
+    outcome: c.outcomeKey ? t(c.outcomeKey) : null,
     availability: availabilityOf(c),
     label: t(`fit.avail.${availabilityOf(c)}` as Phrase),
     needs: integrations.length ? t("fit.avail.needs", { list: list(t, integrations.map((i) => t(INTEGRATION_PHRASE(i)))) }) : null,

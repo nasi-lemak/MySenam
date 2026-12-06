@@ -11,6 +11,7 @@ import { breadcrumbJsonLd, shareLocale, sharing } from "@/lib/for-venues-seo";
 import { businessType } from "@/lib/guide/business-types";
 import { typeName } from "@/lib/guide/public/present";
 import { guideAddress, parseSelection, type Params } from "@/lib/guide/public/select";
+import { notOfferedHere } from "@/lib/guide/public/install";
 import { fitView } from "@/lib/guide/public/view";
 import { translator } from "@/lib/i18n";
 import { currentSiteName, serverT } from "@/lib/locale";
@@ -56,7 +57,8 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
   if (!known) notFound();
   const t = await serverT();
   const selection = { types: [known.id], activities: parseSelection(await searchParams).activities };
-  const view = fitView(selection);
+  // What this install does not offer (another country's gateway, MyInvois outside Malaysia) is left out throughout.
+  const view = fitView(selection, notOfferedHere());
   const name = typeName(t, known.id);
   const origin = await siteOrigin();
   return (

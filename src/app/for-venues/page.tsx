@@ -15,6 +15,7 @@ import SalesCount from "@/components/fit/SalesCount";
 import VenueFaq, { venueFaqItems } from "@/components/fit/VenueFaq";
 import VenueHero from "@/components/fit/VenueHero";
 import { applicationJsonLd, faqJsonLd, shareImagePath, shareLocale, sharing } from "@/lib/for-venues-seo";
+import { notOfferedHere } from "@/lib/guide/public/install";
 import { fitView } from "@/lib/guide/public/view";
 import { isEmptySelection, parseSelection, type Params } from "@/lib/guide/public/select";
 import { translator } from "@/lib/i18n";
@@ -76,7 +77,8 @@ export default async function ForVenuesPage({ searchParams }: Props) {
   if (!isMarketplace()) notFound();
   const t = await serverT();
   const selection = parseSelection(await searchParams);
-  const view = fitView(selection);
+  // What this install does not offer (another country's gateway, MyInvois outside Malaysia) is left out throughout.
+  const view = fitView(selection, notOfferedHere());
   const offer = await venueOffer();
   const origin = await siteOrigin();
   const ai = <AiAssistants t={t} url={`${origin}/api/mcp`} />;
