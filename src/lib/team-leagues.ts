@@ -13,6 +13,8 @@ import { parseRules, RANK_KEYS, readRules, type CompetitionRules, type RankKey, 
 import { addDays, isValidDateString, todayISO } from "./time";
 import { rosterRefusal, teamForEntry, teamRefusal, tellMemberById, tellRoster, firstName, type EventRules, type TeamRefusal, type TeamResult } from "./teams";
 import type { Category } from "./who";
+import { listLimit } from "./competition-status";
+import { listRule } from "./listing";
 
 /**
  * Leagues of teams, with fixture lists (docs/features/tournaments.md#team-leagues;
@@ -60,6 +62,8 @@ export interface TeamLeague {
   id: number;
   venueId: number;
   venueName: string;
+  /** The venue's area, for a card. */
+  area: string;
   name: string;
   sport: string;
   template: string | null;
@@ -93,6 +97,7 @@ interface LeagueRow {
   id: number;
   venue_id: number;
   venue_name: string;
+  area: string;
   name: string;
   sport: string;
   template: string | null;
@@ -119,7 +124,7 @@ interface LeagueRow {
   status: TeamLeagueStatus;
 }
 
-const LEAGUE_SELECT = `SELECT l.*, v.name AS venue_name FROM team_leagues l JOIN venues v ON v.id = l.venue_id`;
+const LEAGUE_SELECT = `SELECT l.*, v.name AS venue_name, v.area FROM team_leagues l JOIN venues v ON v.id = l.venue_id`;
 
 function readTable(raw: string): TableRules {
   try {
@@ -136,17 +141,34 @@ function readTable(raw: string): TableRules {
 }
 
 async function toLeague(r: LeagueRow): Promise<TeamLeague> {
+  return (await toLeagues([r]))[0];
+}
+
+/** Leagues read together: their courts, match nights and entered teams in one query each, not three per league (brief §43). */
+async function toLeagues(rows: LeagueRow[]): Promise<TeamLeague[]> {
+  if (rows.length === 0) return [];
   const db = getDb();
-  const courts = (await db
-    .prepare("SELECT c.id, c.name FROM team_league_courts x JOIN courts c ON c.id = x.court_id WHERE x.league_id = ? ORDER BY c.id")
-    .all(r.id)) as { id: number; name: string }[];
-  const nights = (await db.prepare("SELECT id, night_no, date, start_min FROM team_league_nights WHERE league_id = ? ORDER BY night_no").all(r.id)) as {
-    id: number;
-    night_no: number;
-    date: string;
-    start_min: number;
-  }[];
-  const { n } = (await db.prepare("SELECT COUNT(*)::int AS n FROM team_league_teams WHERE league_id = ? AND status = 'entered'").get(r.id)) as { n: number };
+  const ids = rows.map((r) => r.id);
+  const marks = ids.map(() => "?").join(",");
+  const courts = new Map<number, { id: number; name: string }[]>();
+  for (const c of (await db
+    .prepare(`SELECT x.league_id, c.id, c.name FROM team_league_courts x JOIN courts c ON c.id = x.court_id WHERE x.league_id IN (${marks}) ORDER BY x.league_id, c.id`)
+    .all(...ids)) as { league_id: number; id: number; name: string }[])
+    courts.set(c.league_id, [...(courts.get(c.league_id) ?? []), { id: c.id, name: c.name }]);
+  const nights = new Map<number, { id: number; no: number; date: string; startMin: number }[]>();
+  for (const x of (await db
+    .prepare(`SELECT league_id, id, night_no, date, start_min FROM team_league_nights WHERE league_id IN (${marks}) ORDER BY league_id, night_no`)
+    .all(...ids)) as { league_id: number; id: number; night_no: number; date: string; start_min: number }[])
+    nights.set(x.league_id, [...(nights.get(x.league_id) ?? []), { id: x.id, no: x.night_no, date: x.date, startMin: x.start_min }]);
+  const teams = new Map(
+    ((await db
+      .prepare(`SELECT league_id, COUNT(*)::int AS n FROM team_league_teams WHERE league_id IN (${marks}) AND status = 'entered' GROUP BY league_id`)
+      .all(...ids)) as { league_id: number; n: number }[]).map((x) => [x.league_id, x.n])
+  );
+  return rows.map((r) => leagueOf(r, courts.get(r.id) ?? [], nights.get(r.id) ?? [], teams.get(r.id) ?? 0));
+}
+
+function leagueOf(r: LeagueRow, courts: { id: number; name: string }[], nights: { id: number; no: number; date: string; startMin: number }[], n: number): TeamLeague {
   let rubbers: RubberKind[] = ["team"];
   try {
     const parsed = JSON.parse(r.rubbers) as RubberKind[];
@@ -158,6 +180,7 @@ async function toLeague(r: LeagueRow): Promise<TeamLeague> {
     id: r.id,
     venueId: r.venue_id,
     venueName: r.venue_name,
+    area: r.area,
     name: r.name,
     sport: r.sport,
     template: r.template,
@@ -182,7 +205,7 @@ async function toLeague(r: LeagueRow): Promise<TeamLeague> {
     rubberMinutes: r.rubber_minutes,
     status: r.status,
     courts,
-    nights: nights.map((x) => ({ id: x.id, no: x.night_no, date: x.date, startMin: x.start_min })),
+    nights,
     teams: n,
   };
 }
@@ -197,23 +220,53 @@ export async function listTeamLeagues(venueIds: number[]): Promise<TeamLeague[]>
   const rows = (await getDb()
     .prepare(`${LEAGUE_SELECT} WHERE l.venue_id IN (${venueIds.map(() => "?").join(",")}) ORDER BY l.id DESC`)
     .all(...venueIds)) as LeagueRow[];
-  return Promise.all(rows.map(toLeague));
+  return toLeagues(rows);
 }
 
-/** Leagues anybody can see: those taking teams or under way, newest first. */
-export async function publicTeamLeagues(filter: { sport?: string; venueIds?: number[] } = {}): Promise<TeamLeague[]> {
-  const clauses = ["l.status IN ('forming', 'scheduled')"];
+/** What a public list of leagues of teams may be narrowed by (`/team-leagues`, `GET /api/team-leagues`, the Play page). */
+export interface PublicTeamLeagueFilter {
+  sport?: string;
+  /** A storefront's own venues: none means none. */
+  venueIds?: number[];
+  /** At most this many, newest first; 100 when not given (`listLimit`). */
+  limit?: number;
+}
+
+/**
+ * The rule a public list of leagues of teams follows, as SQL over `l` and `v`: the same venue rule as every public list
+ * (`listRule`: no private, unpublished, suspended or closed venue; B111), and null where a storefront has no venues.
+ */
+function publicTeamLeagueWhere(filter: PublicTeamLeagueFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
+  const clauses = [listRule(filter.venueIds), "l.status IN ('forming', 'scheduled')"];
   const params: (string | number)[] = [];
-  if (filter.sport) {
+  if (opts.withSport && filter.sport) {
     clauses.push("l.sport = ?");
     params.push(filter.sport);
   }
-  if (filter.venueIds && filter.venueIds.length > 0) {
+  if (filter.venueIds) {
+    if (filter.venueIds.length === 0) return null;
     clauses.push(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
   }
-  const rows = (await getDb().prepare(`${LEAGUE_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY l.id DESC LIMIT 100`).all(...params)) as LeagueRow[];
-  return Promise.all(rows.map(toLeague));
+  return { where: clauses.join(" AND "), params };
+}
+
+/** Leagues anybody can see: those taking teams or under way, newest first, at venues customers can reach. */
+export async function publicTeamLeagues(filter: PublicTeamLeagueFilter = {}): Promise<TeamLeague[]> {
+  const rule = publicTeamLeagueWhere(filter, { withSport: true });
+  if (!rule) return [];
+  const rows = (await getDb().prepare(`${LEAGUE_SELECT} WHERE ${rule.where} ORDER BY l.id DESC LIMIT ${listLimit(filter.limit)}`).all(...rule.params)) as LeagueRow[];
+  return toLeagues(rows);
+}
+
+/** The sports of the leagues `publicTeamLeagues` would list for any sport: the page's sport chips, in one query. */
+export async function publicTeamLeagueSports(filter: Omit<PublicTeamLeagueFilter, "sport" | "limit"> = {}): Promise<string[]> {
+  const rule = publicTeamLeagueWhere(filter, { withSport: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT l.sport FROM team_leagues l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY l.sport`)
+    .all(...rule.params)) as { sport: string }[];
+  return rows.map((r) => r.sport);
 }
 
 const zoneToday = async (venueId: number) => todayISO((await venueHours(venueId)).zone);

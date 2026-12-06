@@ -18,6 +18,7 @@ import { toWhatsAppNumber } from "./transports";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { type CounterMethod, type Sport } from "./types";
 import { money } from "./region";
+import { listLimit } from "./competition-status";
 import { endPartnersOfPlace, partnersOfPlaces, placePartnerState } from "./place-partners";
 import type { PartnerState } from "./entry-partners";
 
@@ -207,13 +208,29 @@ interface SRow {
 const toSeason = (s: SRow): Season => ({ id: s.id, number: s.number, startsOn: s.starts_on, endsOn: s.ends_on, status: s.status });
 
 async function currentSeason(leagueId: number): Promise<Season | null> {
-  const row = (await getDb()
-    .prepare("SELECT * FROM league_seasons WHERE league_id = ? AND status <> 'finished'")
-    .get(leagueId)) as SRow | undefined;
-  return row ? toSeason(row) : null;
+  return (await currentSeasons([leagueId])).get(leagueId) ?? null;
+}
+
+/** The season forming or being played of each league, in one query (a league has at most one: `uq_league_season_current`). */
+async function currentSeasons(leagueIds: number[]): Promise<Map<number, Season>> {
+  if (leagueIds.length === 0) return new Map();
+  const rows = (await getDb()
+    .prepare(`SELECT * FROM league_seasons WHERE league_id IN (${leagueIds.map(() => "?").join(",")}) AND status <> 'finished'`)
+    .all(...leagueIds)) as SRow[];
+  return new Map(rows.map((s) => [s.league_id, toSeason(s)]));
 }
 
 async function toLeague(r: LRow): Promise<League> {
+  return leagueOf(r, await currentSeason(r.id));
+}
+
+/** Leagues read together: their current seasons in one query, not one each (brief §43). */
+async function toLeagues(rows: LRow[]): Promise<League[]> {
+  const seasons = await currentSeasons(rows.map((r) => r.id));
+  return rows.map((r) => leagueOf(r, seasons.get(r.id) ?? null));
+}
+
+function leagueOf(r: LRow, current: Season | null): League {
   return {
     id: r.id,
     venueId: r.venue_id,
@@ -231,7 +248,7 @@ async function toLeague(r: LRow): Promise<League> {
     description: r.description,
     status: r.status,
     players: r.player_count,
-    current: await currentSeason(r.id),
+    current,
     payOnline: Boolean(r.pay_online),
     rules: readRules(r.rules),
     template: r.template,
@@ -261,26 +278,52 @@ export async function listLeagues(venueIds: number[]): Promise<League[]> {
   const rows = (await getDb()
     .prepare(`${L_SELECT} WHERE l.venue_id IN (${venueIds.map(() => "?").join(",")}) ORDER BY l.status, l.id DESC`)
     .all(...venueIds)) as LRow[];
-  return Promise.all(rows.map(toLeague));
+  return toLeagues(rows);
 }
 
-/** Leagues the public can see and join: still running, at venues customers can reach. */
-export async function publicLeagues(filter: { sport?: Sport; venueIds?: number[] } = {}): Promise<League[]> {
+/** What a public list of box leagues may be narrowed by (`/leagues`, `GET /api/leagues`, the Play page). */
+export interface PublicLeagueFilter {
+  sport?: Sport;
+  /** A storefront's own venues: none means none. */
+  venueIds?: number[];
+  /** At most this many, by name; 100 when not given (`listLimit`). */
+  limit?: number;
+}
+
+/** The rule a public list of box leagues follows, as SQL over `l` and `v`; null where a storefront has no venues. */
+function publicLeagueWhere(filter: PublicLeagueFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
   const clauses = [listRule(filter.venueIds), "l.status = 'running'"];
   const params: (string | number)[] = [];
-  if (filter.sport) {
+  if (opts.withSport && filter.sport) {
     clauses.push("l.sport = ?");
     params.push(filter.sport);
   }
   if (filter.venueIds) {
-    if (filter.venueIds.length === 0) return [];
+    if (filter.venueIds.length === 0) return null;
     clauses.push(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
   }
+  return { where: clauses.join(" AND "), params };
+}
+
+/** Leagues the public can see and join: still running, at venues customers can reach. */
+export async function publicLeagues(filter: PublicLeagueFilter = {}): Promise<League[]> {
+  const rule = publicLeagueWhere(filter, { withSport: true });
+  if (!rule) return [];
   const rows = (await getDb()
-    .prepare(`${L_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY l.name, l.id LIMIT 100`)
-    .all(...params)) as LRow[];
-  return Promise.all(rows.map(toLeague));
+    .prepare(`${L_SELECT} WHERE ${rule.where} ORDER BY l.name, l.id LIMIT ${listLimit(filter.limit)}`)
+    .all(...rule.params)) as LRow[];
+  return toLeagues(rows);
+}
+
+/** The sports of the leagues `publicLeagues` would list for any sport: the page's sport chips, in one query. */
+export async function publicLeagueSports(filter: Omit<PublicLeagueFilter, "sport" | "limit"> = {}): Promise<Sport[]> {
+  const rule = publicLeagueWhere(filter, { withSport: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT l.sport FROM leagues l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY l.sport`)
+    .all(...rule.params)) as { sport: Sport }[];
+  return rows.map((r) => r.sport);
 }
 
 export async function leagueDetail(id: number, opts: { season?: number; forStaff?: boolean } = {}): Promise<LeagueDetail | null> {

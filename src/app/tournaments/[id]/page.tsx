@@ -25,6 +25,7 @@ import { useScrollToHash } from "@/components/useScrollToHash";
 import { PartnerInvite, PartneredEntries } from "@/components/PartnerInvite";
 import type { PartnerState } from "@/lib/entry-partners";
 import { DateWords } from "@/components/DateWords";
+import { tournamentFormatLabel } from "@/components/competitions/labels";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
 
@@ -131,20 +132,7 @@ export default function TournamentPage() {
   const champion = winnerId !== null ? names.get(winnerId) : null;
   const tally = x.rules.scoring.kind === "tally";
   const byPoints = x.rules.scoring.rankBy.includes("points");
-  const formatLabel =
-    x.format === "groups"
-      ? t("tour.groups")
-      : x.format === "round_robin"
-        ? t("tour.roundRobin")
-        : x.format === "performance"
-          ? t("tour.performance")
-          : x.format === "swiss"
-            ? t("tour.swiss")
-            : x.format === "double_elimination"
-              ? t("fm1.doubleElimination")
-              : x.rules.bracket?.consolation
-                ? t("fm1.knockoutConsolation")
-                : t("tour.knockout");
+  const formatLabel = tournamentFormatLabel(t, x);
   // The side of a match this account answers for: its own entry, or one it made for somebody it acts for (never both).
   const ours = new Set([...(data.mine ? [data.mine.id] : []), ...(data.managed ?? []).map((e) => e.id), ...(data.partnered ?? []).map((p) => p.entryId)]);
   const ourSide = (m: Match): number | null => {
@@ -780,6 +768,8 @@ function HeldEntry({
           ) : (
             <span>{t("tour.payAtVenue", { amount: (e.fee ?? x.entryFee).toFixed(2) })}</span>
           ))}
+        {/* Decision D7: an entry holds its place while its fee is owed (unchanged rule), said where its fee is. */}
+        {e.status === "entered" && (e.fee ?? x.entryFee) > 0 && !e.paid && <span className="text-slate-600">{t("cmp.heldWhileOwed")}</span>}
         {(x.status === "open" || x.status === "closed") && (
           <button onClick={() => void act({ action: "withdraw", ...(entryId ? { entryId } : {}) })} className="text-slate-600 underline">
             {t("tour.withdraw")}

@@ -46,6 +46,7 @@ import { type CounterMethod, type Sport } from "./types";
 import type { Level } from "./games";
 import { isCategory, isPartnerGender, type Category } from "./who";
 import { money } from "./region";
+import { listLimit } from "./competition-status";
 import { groupResultsVoid, isFeedIn, parseRules, readRules, swissRefusal, type CompetitionRules, type OutReason, type OutStage } from "./tournament-rules";
 import { clockValue, englishOf, joinSaid, readStaffText, said, type StaffText, type StaffValue } from "./staff-text";
 import type { SwissDetail } from "./swiss";
@@ -439,24 +440,65 @@ export async function listTournaments(venueIds: number[]): Promise<Tournament[]>
   ).map(toTournament);
 }
 
-/** Tournaments the public can see: coming up, or just played, at venues customers can reach. */
-export async function publicTournaments(filter: { sport?: Sport; venueIds?: number[] } = {}): Promise<Tournament[]> {
+/** What a public list of tournaments may be narrowed by (`/tournaments`, `GET /api/tournaments`, the Play page). */
+export interface PublicTournamentFilter {
+  sport?: Sport;
+  /** A storefront's own venues: none means none. */
+  venueIds?: number[];
+  /** One player, a pair, or a team (a tournament from before entry kinds counts a pair of two as a pair). */
+  entryKind?: EntryKind;
+  /**
+   * Taking entries now: open, and its last day for entries (with none set, its first day) not passed today. For the list
+   * only: entering checks again, in the venue's own time zone, under the tournament's lock (`enterLocked`).
+   */
+  open?: boolean;
+  /** At most this many, soonest first; 100 when not given (`listLimit`). */
+  limit?: number;
+}
+
+/** The rule a public list of tournaments follows, as SQL over `t` and `v`; null where a storefront has no venues. */
+function publicTournamentWhere(filter: PublicTournamentFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
   const clauses = [listRule(filter.venueIds), "t.status <> 'cancelled'", "t.ends_on >= ?"];
   const params: (string | number)[] = [addDays(todayISO(), -7)];
-  if (filter.sport) {
+  if (opts.withSport && filter.sport) {
     clauses.push("t.sport = ?");
     params.push(filter.sport);
   }
   if (filter.venueIds) {
-    if (filter.venueIds.length === 0) return [];
+    if (filter.venueIds.length === 0) return null;
     clauses.push(`t.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
   }
+  if (filter.entryKind) {
+    clauses.push("COALESCE(t.entry_kind, CASE WHEN t.team_size = 2 THEN 'pair' ELSE 'player' END) = ?");
+    params.push(filter.entryKind);
+  }
+  if (filter.open) {
+    clauses.push("t.status = 'open' AND COALESCE(t.entries_close_on, t.starts_on) >= ?");
+    params.push(todayISO());
+  }
+  return { where: clauses.join(" AND "), params };
+}
+
+/** Tournaments the public can see: coming up, or just played, at venues customers can reach. */
+export async function publicTournaments(filter: PublicTournamentFilter = {}): Promise<Tournament[]> {
+  const rule = publicTournamentWhere(filter, { withSport: true });
+  if (!rule) return [];
   return (
     (await getDb()
-      .prepare(`${T_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY t.starts_on, t.id LIMIT 100`)
-      .all(...params)) as TRow[]
+      .prepare(`${T_SELECT} WHERE ${rule.where} ORDER BY t.starts_on, t.id LIMIT ${listLimit(filter.limit)}`)
+      .all(...rule.params)) as TRow[]
   ).map(toTournament);
+}
+
+/** The sports of the tournaments `publicTournaments` would list with every other filter but the sport: the page's sport chips, in one query. */
+export async function publicTournamentSports(filter: Omit<PublicTournamentFilter, "sport" | "limit"> = {}): Promise<Sport[]> {
+  const rule = publicTournamentWhere(filter, { withSport: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT t.sport FROM tournaments t JOIN venues v ON v.id = t.venue_id WHERE ${rule.where} ORDER BY t.sport`)
+    .all(...rule.params)) as { sport: Sport }[];
+  return rows.map((r) => r.sport);
 }
 
 export async function tournamentDetail(id: number, opts: { forStaff?: boolean } = {}): Promise<TournamentDetail | null> {

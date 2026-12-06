@@ -36,6 +36,7 @@ import { ACTS_FOR, participantEvent } from "./participants";
 import { venueHours } from "./store";
 import { authorisedParticipants, publicName, shortName } from "./public-names";
 import { addDays, isValidDateString, todayISO } from "./time";
+import { listLimit } from "./competition-status";
 import { parseRules, readRules, type CompetitionRules } from "./tournament-rules";
 import { isPartnerGender, isWho, type Who } from "./who";
 import { toWhatsAppNumber } from "./transports";
@@ -512,7 +513,26 @@ function readRubbers(raw: string | null | undefined): RubberKind[] {
 }
 
 async function toLadder(r: LRow): Promise<Ladder> {
-  const season = await currentSeason(r.id);
+  return ladderOf(r, (await currentSeason(r.id)) ?? null, await ladderCourts(r.id));
+}
+
+/** Ladders read together: their current seasons and named courts in one query each, not one each per ladder (brief §43). */
+async function toLadders(rows: LRow[]): Promise<Ladder[]> {
+  if (rows.length === 0) return [];
+  const db = getDb();
+  const ids = rows.map((r) => r.id);
+  const marks = ids.map(() => "?").join(",");
+  const seasons = new Map<number, SeasonRow>();
+  // Newest first, so each ladder keeps the season `currentSeason` would give it.
+  for (const s of (await db.prepare(`SELECT * FROM ladder_seasons WHERE ladder_id IN (${marks}) AND ended_on IS NULL ORDER BY ladder_id, number DESC`).all(...ids)) as SeasonRow[])
+    if (!seasons.has(s.ladder_id)) seasons.set(s.ladder_id, s);
+  const courts = new Map<number, number[]>();
+  for (const c of (await db.prepare(`SELECT ladder_id, court_id FROM ladder_courts WHERE ladder_id IN (${marks}) ORDER BY ladder_id, court_id`).all(...ids)) as { ladder_id: number; court_id: number }[])
+    courts.set(c.ladder_id, [...(courts.get(c.ladder_id) ?? []), c.court_id]);
+  return rows.map((r) => ladderOf(r, seasons.get(r.id) ?? null, courts.get(r.id) ?? []));
+}
+
+function ladderOf(r: LRow, season: SeasonRow | null, courtIds: number[]): Ladder {
   const teams = r.kind === "teams";
   const team: TeamSettings | null = teams
     ? { rubbers: readRubbers(r.rubbers), rubberMinutes: r.rubber_minutes ?? 40, rosterMin: r.roster_min ?? 2, rosterMax: r.roster_max ?? 12, maxRubbersPerPlayer: r.max_rubbers_per_player ?? 2 }
@@ -536,7 +556,7 @@ async function toLadder(r: LRow): Promise<Ladder> {
     rated: r.rated === true,
     settings: settingsOf(r),
     kind: teams ? "teams" : "players",
-    courtTime: { on: r.court_time_on === true, courtIds: await ladderCourts(r.id), minutes: r.match_minutes ?? null, matchMinutes, needsConfirmation: r.needs_confirmation !== false },
+    courtTime: { on: r.court_time_on === true, courtIds, minutes: r.match_minutes ?? null, matchMinutes, needsConfirmation: r.needs_confirmation !== false },
     team,
     players: r.player_count,
     season: season ? { id: season.id, number: season.number, startedOn: season.started_on } : null,
@@ -554,24 +574,50 @@ export async function listLadders(venueIds: number[]): Promise<Ladder[]> {
   const rows = (await getDb()
     .prepare(`${L_SELECT} WHERE l.venue_id IN (${venueIds.map(() => "?").join(",")}) ORDER BY l.status, l.id DESC`)
     .all(...venueIds)) as LRow[];
-  return Promise.all(rows.map(toLadder));
+  return toLadders(rows);
 }
 
-/** Ladders the public can see and join: open, at venues customers can reach. */
-export async function publicLadders(filter: { sport?: Sport; venueIds?: number[] } = {}): Promise<Ladder[]> {
+/** What a public list of ladders may be narrowed by (`/ladders`, `GET /api/ladders`, the Play page). */
+export interface PublicLadderFilter {
+  sport?: Sport;
+  /** A storefront's own venues: none means none. */
+  venueIds?: number[];
+  /** At most this many, by name; 100 when not given (`listLimit`). */
+  limit?: number;
+}
+
+/** The rule a public list of ladders follows, as SQL over `l` and `v`; null where a storefront has no venues. */
+function publicLadderWhere(filter: PublicLadderFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
   const clauses = [listRule(filter.venueIds), "l.status = 'open'"];
   const params: (string | number)[] = [];
-  if (filter.sport) {
+  if (opts.withSport && filter.sport) {
     clauses.push("l.sport = ?");
     params.push(filter.sport);
   }
   if (filter.venueIds) {
-    if (filter.venueIds.length === 0) return [];
+    if (filter.venueIds.length === 0) return null;
     clauses.push(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
   }
-  const rows = (await getDb().prepare(`${L_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY l.name, l.id LIMIT 100`).all(...params)) as LRow[];
-  return Promise.all(rows.map(toLadder));
+  return { where: clauses.join(" AND "), params };
+}
+
+/** Ladders the public can see and join: open, at venues customers can reach. */
+export async function publicLadders(filter: PublicLadderFilter = {}): Promise<Ladder[]> {
+  const rule = publicLadderWhere(filter, { withSport: true });
+  if (!rule) return [];
+  const rows = (await getDb().prepare(`${L_SELECT} WHERE ${rule.where} ORDER BY l.name, l.id LIMIT ${listLimit(filter.limit)}`).all(...rule.params)) as LRow[];
+  return toLadders(rows);
+}
+
+/** The sports of the ladders `publicLadders` would list for any sport: the page's sport chips, in one query. */
+export async function publicLadderSports(filter: Omit<PublicLadderFilter, "sport" | "limit"> = {}): Promise<Sport[]> {
+  const rule = publicLadderWhere(filter, { withSport: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT l.sport FROM ladders l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY l.sport`)
+    .all(...rule.params)) as { sport: Sport }[];
+  return rows.map((r) => r.sport);
 }
 
 export interface PlayerRow {

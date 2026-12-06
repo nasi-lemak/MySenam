@@ -23,9 +23,10 @@ Design: [ADR 0012](../architecture/decisions/0012-competition-rules-and-correcti
   officials or players, corrections and progression issues, people leaving,
   the court time held; box leagues, season after season; [teams](#teams) that
   persist across events and enter tournaments and leagues by name;
-  [leagues of teams](#team-leagues) with fixture lists; and
+  [leagues of teams](#team-leagues) with fixture lists;
   [ratings and rankings](#ratings-and-rankings) built from the results of the
-  events a venue marks as rated.
+  events a venue marks as rated; and [finding competitions](#finding-competitions)
+  on the public lists.
 - **Not here:** booking courts ([booking](booking.md)); paying fees online
   ([payments and credit](payments-and-credit.md)); women's, men's and mixed
   events ([programmes](programmes.md#women-only-and-men-only)); open games,
@@ -38,6 +39,107 @@ Design: [ADR 0012](../architecture/decisions/0012-competition-rules-and-correcti
   players enter (themselves, or somebody they act for), withdraw before the
   draw, report and confirm their own results where the tournament allows it,
   and run their league matches themselves.
+
+## Finding competitions
+
+Players find the venues' competitions on four public lists: `/tournaments`,
+`/leagues` (box leagues), `/team-leagues` and `/ladders`. Each list links to the
+other three in the same order (*Tournaments · Box leagues · Team leagues ·
+Ladders*, the current one marked with `aria-current`), and a sport chosen goes
+along. Customers never create a competition here: only a venue's staff set one
+up, and no list or empty state suggests otherwise.
+
+- **What is listed.** Every list follows the one venue rule of every public
+  list (`listRule` in `src/lib/listing.ts`): nothing at a private, unpublished,
+  suspended or closed venue, and a members-only venue only where it asked to
+  be listed. A storefront lists its own venues only, and one with no venues
+  lists nothing. Tournaments not called off, until a week after their last day;
+  box leagues running; team leagues taking teams or under way; ladders open.
+  The team leagues' list once skipped the venue rule (B111, fixed).
+- **Bounded and batched.** `publicTournaments`, `publicLeagues`,
+  `publicTeamLeagues` and `publicLadders` take an optional `limit` (1 to 100;
+  100 when not given, as before). A list is read in a fixed number of queries
+  however long it is: the box leagues' current seasons, the ladders' seasons
+  and named courts, and the team leagues' courts, match nights and team counts
+  each in one query for the whole list, with the same results as reading each
+  competition alone. The sport chips come from one `SELECT DISTINCT` per list
+  (`publicTournamentSports`, `publicLeagueSports`, `publicTeamLeagueSports`,
+  `publicLadderSports`), not from reading the list a second time.
+- **Filters are addresses.** Each choice is a link, so back, forward and a
+  shared link give the same list. Every list has sport chips (every sport it
+  lists, and *All sports*; shown when there is a choice, and while a sport is
+  chosen so it can be undone). Tournaments also have `?format=singles|doubles|teams`
+  (the entry kind; a tournament from before entry kinds counts a pair of two
+  as doubles) and `?entries=open` (taking entries now: open, and its last day
+  for entries, or with none its first day, not passed). An unknown value is
+  ignored. No other filter is offered, because no other is in the lists'
+  queries yet ([roadmap](../roadmap/roadmap.md)).
+- **One card per kind, one visual language** (`src/components/competitions/`):
+  a frame, a status badge and dates written the same way, each card leading
+  with what its decision needs. Dates are in the visitor's language
+  (*Sat, 12 Dec*, with the year only when it is not this year's), never as
+  stored. No card counts nobody: before the first entry a tournament says how
+  many places there are, and a league or ladder with no players says nothing
+  of them.
+  - *Tournament*: the last day for entries, then the days and hours; category
+    (when not open), singles, doubles or teams, the format, level, ages and
+    members only where set; the places left, or how many wait once it is full;
+    the entry fee or *Free entry*.
+  - *Box league*: what a season asks (its length, and the matches: everybody
+    else in your box once), the season and its date, *Join now to play from
+    the next season* while one is played, who it is for, singles or doubles,
+    box size, level, the moves up and down; the players and the fee. A league
+    has no limit on players and no closing day, so it shows no places.
+  - *Team league*: the roster's size and the fixtures (once or home and away),
+    the last day for entries, the season; category, ages, members only and
+    level where set; the places left (or *Up to 8 teams* before any enter).
+    A team league takes no fee, so the card names none.
+  - *Ladder*: how far up a player may challenge, the days to answer and to
+    play, how soon the same two meet again, singles or doubles and adults or
+    juniors (or teams), who it is for, level, the season. No rank, challenge
+    or player is shown, and no fee, since a ladder takes none.
+- **One status per competition** (`src/lib/competition-status.ts`), worked out
+  from stored fields only and **for display only**: `enterLocked`,
+  `enterTeam`, a league's join and a ladder's join check again, under their
+  locks and in the venue's own time zone, and a list is never a promise of a
+  place. The status is said in words; its colour only repeats them.
+  - A tournament is *Entries open* while it is open, up to its last day for
+    entries, or with none to the end of its first day (as the scheduler closes
+    it, ADR 0059); *Entries close soon* when that day is within three days
+    (**decision D1, 6 December 2026**: within 3 days, today counted as day 0;
+    it changes no rule); *Full: waiting list open* when every place is taken (a
+    tournament keeps a waiting list); *Entries closed* once its last day for
+    entries has passed or the draw is made before its first day; *In
+    progress* once drawn, from its first day; *Finished*; *Called off*.
+  - A team league is *Taking teams* while forming, *Entries close soon* and
+    *Entries closed* as a tournament, *Full* when it has its most teams (it
+    keeps no waiting list), *In progress* once its fixtures are made and its
+    first day has come, *Finished*, or *Stopped* when the venue closed it early.
+  - A box league is *Taking players* while its next season forms, and *Season
+    under way* while one is played (still taking players, for the next).
+  - A ladder is *Taking players* while it is open.
+- **An entry's fee owed.** On a tournament's page an entry whose fee is unpaid
+  says *Your place is held while the fee is owed* beside the way to pay
+  (**decision D7, 6 December 2026**: the rule is unchanged, an entry holds its
+  place while its fee is owed; it is said where the fee is shown).
+- **Empty lists say which empty.** Nothing listed at all says venues run
+  these and list them here, with *Find a game* and *Find a venue*; nothing for
+  the sport chosen while other sports have some says so, with *All sports* and
+  a game and a venue of that sport; nothing for the tournaments' other filters
+  offers *Clear filters*.
+- **A competition's page for search engines and shared links** (**decision
+  D3, 6 December 2026**): each detail page (`/tournaments/:id`,
+  `/tournaments/:id/live`, `/leagues/:id`, `/team-leagues/:id`,
+  `/ladders/:id`) has a title with the competition's name, a short
+  description from what its public page shows (sport, venue and area, dates,
+  the status, the venue's own description) and its canonical address, written
+  by the server in a layout so the page stays the client component it was.
+  No player is named and no structured data is added (whether pages listing
+  entrants should be indexed at all is an open question for the owner). A
+  competition the visitor would find nothing at (unknown, called off, at a
+  venue hidden from them or not on this storefront) is named nowhere and not
+  indexed; one at a venue kept out of public lists is not indexed. The lists
+  stay indexed, each with its description and its own address as canonical.
 
 ## Tournaments
 
@@ -2771,6 +2873,7 @@ nothing at all when there is none
 | Part | Code | Tests |
 | ---- | ---- | ----- |
 | Tournaments, the draw, results, corrections, leaving | `src/lib/tournaments.ts`, `src/lib/brackets.ts` | `tests/tournaments.test.ts`, `tests/brackets.test.ts`, `tests/fixtures.test.ts` |
+| Finding competitions: the four lists, their venue rule, `limit`, batched reads, sport chips, the tournaments' filters, cards, one status each, empty states, detail pages' metadata, an owed fee holding the place | `src/lib/competition-status.ts`, `publicTournaments` and `publicTournamentSports` in `src/lib/tournaments.ts` (and the same in `src/lib/leagues.ts`, `src/lib/team-leagues.ts`, `src/lib/ladders.ts`), `src/components/competitions/`, `src/app/tournaments/page.tsx`, `src/app/leagues/page.tsx`, `src/app/team-leagues/page.tsx`, `src/app/ladders/page.tsx`, the `layout.tsx` beside each detail page | `tests/competition-lists.test.ts`, `tests/competition-status.test.ts`, `tests/components/competition-cards.test.tsx`, `tests/components/tournament-fee-held.test.tsx` |
 | Templates and rules | `src/lib/competition-templates.ts`, `src/lib/tournament-rules.ts` | `tests/competitions.test.ts` |
 | Competitions with divisions, who may enter | `src/lib/competitions.ts` | `tests/divisions.test.ts`, `tests/components/tournament-entry.test.tsx` |
 | Performance events | `src/lib/performance-math.ts` | `tests/competitions.test.ts` |
