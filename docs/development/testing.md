@@ -1049,6 +1049,34 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 6 December 2026, commit `3b04f67` (staging safeguards: a banner on every page, no search engines, a reset that refuses production; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`3b04f67d45b6f491a4c218f567561385a91a2b8e`, tree clean, source digest `80ad60ac29e927e62b4e2548bb54cefcd000cac68bc2f1da8ad7f778943d6147` (the same before
+and after the run). Started 06:41 UTC on 6 December (14:41 Malaysian time), 6008 seconds; the disk was 72.5% used at the start. Report:
+`artifacts/verify/3b04f67d45b6-1796539265922.json` (not committed). It verifies everything since `6aeb6d2`: an install with
+`MYSENAM_SYNTHETIC_DATA=on` shows a test-site banner on every page, in each language, asks search engines not to index it and disallows everything
+in `robots.txt` (`tests/staging-install.test.tsx`, `tests/seo.test.ts`); and `mysenam-reset-staging` refuses an install without that setting and
+otherwise remakes the database empty and starts the app again (`tests/reset-staging.test.ts`, run as root here with stand-ins for `systemctl`,
+`runuser` and `curl`, so no real database was dropped). Its build: `mysenam-build.tar.gz`, 28,491,039 bytes, SHA-256
+`89f205afafa5ec6de811706edeaf14d73e7f634e1724f0c18939d1eb21821381`, build digest
+`db67c2be5303966b9a8e60622aa0fca50bcd4228e365aaa8a22b5820787580d2`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` or `mysenam-reset-staging` on a real Droplet.**
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 206 of 206 passed |
+| Suite on PGlite | 8332 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8347 |
+| Suite on PostgreSQL 19 | 8348 passed, 0 failed, **0 skipped**, of 8348; the server committed 3069 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 6 December 2026, commit `6aeb6d2` (the venue sales page's second round: sharing and search, counts without identifiers, outcomes and layered guides, the guided walkthrough of real screens; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
