@@ -69,6 +69,8 @@ export default function AccountPage() {
   const [gender, setGender] = useState<string | null>(null);
   const [bookings, setBookings] = useState<AccountBooking[] | null>(null);
   const [refunds, setRefunds] = useState<RefundStatus[]>([]);
+  // The bookings a game can be opened on now, by the server's own rules (lib/games.ts hostableBookings).
+  const [hostable, setHostable] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   // What a cancel, a change of time or a withdrawal did: on the booking it concerns while that is still listed, else above the list.
@@ -91,6 +93,11 @@ export default function AccountPage() {
       if (!res.ok) throw new Error(translateError(t, data) || t("acct.loadFailed"));
       setBookings(data.bookings);
       setRefunds(data.refunds ?? []);
+      // Not waited for: the bookings show at once, and "Open this booking to players" joins those it fits.
+      fetch("/api/games/hostable", { cache: "no-store" })
+        .then((r) => (r.ok ? readJson(r) : null))
+        .then((d) => setHostable(Array.isArray(d?.codes) ? d.codes : []))
+        .catch(() => setHostable([]));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("acct.loadFailed"));
     } finally {
@@ -264,6 +271,7 @@ export default function AccountPage() {
                   b.seriesCode ? () => cancelSeries(b.seriesCode!, b.phone) : undefined
                 }
                 renew={b.seriesCode !== null && b.classId === null && lastOfSeries.get(b.seriesCode) === b.id}
+                hostable={hostable.includes(b.code)}
                 onRenewed={load}
                 onChanged={(message) => {
                   say(message, b.id);
@@ -588,9 +596,12 @@ function BookingCard({
   onChanged,
   renew,
   onRenewed,
+  hostable = false,
 }: {
   t: T;
   booking: AccountBooking;
+  /** A game can be opened on it now (lib/games.ts hostableBookings): offered as "Open this booking to players". */
+  hostable?: boolean;
   /** The last week of a weekly series still to come: its renewal, where it is offered (components/SeriesRenew.tsx). */
   renew?: boolean;
   onRenewed?: () => void;
@@ -753,6 +764,16 @@ function BookingCard({
             {t("resched.button")}
           </button>
         ))}
+      {/* The host's way in to finding players, only where opening a game on it would be accepted (docs/features/matchmaking.md#hosting-and-joining). */}
+      {hostable && !b.openGameId && (
+        <Link
+          href={`/games?booking=${encodeURIComponent(b.code)}`}
+          className="mt-2 block w-full rounded-lg border border-brand-300 py-1.5 text-center text-xs font-semibold text-brand-700 hover:bg-brand-50"
+          data-testid={`open-to-players-${b.code}`}
+        >
+          {t("games.openThisBooking")}
+        </Link>
+      )}
       {/* A class place: can't come is the cancel before the cutoff, a notice to the venue after it (components/CantCome.tsx). */}
       {onChanged && b.classId !== null && <CantCome source={{ bookingId: b.id }} who={b.participantName ?? null} onCancel={onCancel} onDone={onChanged} />}
       {/* Several people on it: one can be taken off, the others staying booked. */}

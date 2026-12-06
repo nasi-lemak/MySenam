@@ -289,7 +289,7 @@ describe("find a game", () => {
     expect(calls.some((c) => c.url === "/api/games/12")).toBe(true);
     const opened = screen.getByTestId("shared-game");
     expect(within(opened).getByText("The game you opened")).toBeTruthy();
-    expect(within(opened).getByText(/Opened Arena/)).toBeTruthy();
+    expect(within(opened).getByRole("link", { name: "Opened Arena" })).toBeTruthy();
   });
 
   describe("signed in", () => {

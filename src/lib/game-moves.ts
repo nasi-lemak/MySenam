@@ -493,5 +493,5 @@ const DATE_LOCALE: Record<string, string> = { en: "en-GB", ms: "ms-MY", zh: "zh-
 
 /** An email to a player about their game's time, in their language. */
 async function tell(userId: number, game: OpenGame, subject: Written, body: Written, dedupeKey: string): Promise<void> {
-  await emailPlayer({ venueId: game.venueId, userId, subject, body, link: `${baseUrl()}/games`, dedupeKey });
+  await emailPlayer({ venueId: game.venueId, userId, subject, body, link: `${baseUrl()}/games?game=${game.id}`, dedupeKey });
 }
