@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { RETENTION } from "@/lib/privacy";
 import { retentionPolicy, type RetentionPolicy, type ScopeKey } from "@/lib/retention-policy";
 import { serverT } from "@/lib/locale";
+import { isMarketplace } from "@/lib/mode";
 import { siteName } from "@/lib/site";
 import { BROAD_MONTHS } from "@/lib/public-name-consents";
 import type { Phrase, T } from "@/lib/i18n";
@@ -134,6 +135,12 @@ export default async function PrivacyPage() {
           <li>
             <strong>{t("privacy.seeNoneLead")}</strong> {t("privacy.seeNoneBody")}
           </li>
+          {/* The sales pages' daily totals (lib/venue-sales-counts.ts, ADR 0100), where there are sales pages: nothing about the visitor. */}
+          {isMarketplace() && (
+            <li>
+              <strong>{t("privacy.countLead")}</strong> {t("privacy.countBody")}
+            </li>
+          )}
           <li>
             <strong>{t("pn1.privacyLead")}</strong> {t("pn1.privacyBody", { months: BROAD_MONTHS, site: siteName() })}
           </li>

@@ -2,8 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { submitApplication, tellExistingApplicant } from "@/lib/applications";
 import { isMarketplace } from "@/lib/mode";
+import { countSalesEventQuietly } from "@/lib/venue-sales-counts";
+import { normaliseFit } from "@/lib/guide/answer-schema";
 
 export const dynamic = "force-dynamic";
+
+/** Whether the application came with a choice from the public guide that the application kept. */
+function carriesFit(raw: unknown): boolean {
+  const fit = normaliseFit(raw);
+  return fit.ok && fit.fit !== null;
+}
 
 /** A venue asking to join. Only a marketplace takes them. */
 export async function POST(req: NextRequest) {
@@ -48,6 +56,9 @@ export async function POST(req: NextRequest) {
   if (!result.ok && result.code === "EMAIL_KNOWN" && (await tellExistingApplicant(input.email as string, input.contactName as string)))
     return NextResponse.json({ ok: true, emailSent: true }, { status: 201 });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+  // One more application in the sales pages' daily totals (ADR 0100), once it is made and apart from it: a count that
+  // fails is logged and never refuses the application. Whether it carried a choice from the pages; nothing about who.
+  await countSalesEventQuietly("register-done", carriesFit(input.fit) ? "fit" : "plain");
   // Whether to tell them to look for a link in their email.
   return NextResponse.json({ ok: true, emailSent: result.emailSent }, { status: 201 });
 }

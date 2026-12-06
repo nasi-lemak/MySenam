@@ -11,6 +11,7 @@ import IntegrationsOverview from "@/components/fit/IntegrationsOverview";
 import OfferFacts from "@/components/fit/OfferFacts";
 import PricingPreview from "@/components/fit/PricingPreview";
 import ProductTour from "@/components/fit/ProductTour";
+import SalesCount from "@/components/fit/SalesCount";
 import VenueFaq, { venueFaqItems } from "@/components/fit/VenueFaq";
 import VenueHero from "@/components/fit/VenueHero";
 import { applicationJsonLd, faqJsonLd, shareImagePath, shareLocale, sharing } from "@/lib/for-venues-seo";
@@ -21,6 +22,7 @@ import { currentSiteName, serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
 import { siteOrigin } from "@/lib/seo";
 import { venueOffer } from "@/lib/venue-offer";
+import { ctaCount, pageCounts } from "@/lib/venue-sales-events";
 
 /**
  * For venues: the marketplace's page for the businesses it sells to
@@ -38,7 +40,9 @@ import { venueOffer } from "@/lib/venue-offer";
  * no cookie, no record. Only a marketplace has it, as it alone takes venues.
  * In the visitor's language, which is why it is rendered for each request
  * rather than built once. The bare page is the one to index; a choice is a
- * view of the same content and points back to it.
+ * view of the same content and points back to it. With script, the browser
+ * counts the view, a choice's kinds and the calls to action as daily totals
+ * (`SalesCount`, ADR 0100); drawing the page counts nothing.
  *
  * A shared link shows the page's own picture (`share-image/`), and the bare
  * page tells search engines what it sells and the questions it answers, from
@@ -88,6 +92,7 @@ export default async function ForVenuesPage({ searchParams }: Props) {
         <FitGuide view={view} t={t} />
         <PricingPreview t={t} offer={offer} />
         {ai}
+        <SalesCount beacons={pageCounts("for-venues", selection)} />
       </div>
     );
 
@@ -132,14 +137,15 @@ export default async function ForVenuesPage({ searchParams }: Props) {
         </h2>
         <p className="mt-2 max-w-2xl text-brand-100">{t("fv.final.body")}</p>
         <p className="mt-5 flex flex-wrap items-center gap-3">
-          <Link href="/list-your-venue" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
+          <Link href="/list-your-venue" data-count={ctaCount("final-setup")} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
             {t("fv.hero.cta")}
           </Link>
-          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-lg border border-white/70 px-5 font-semibold text-white hover:bg-white/10">
+          <Link href="/pricing" data-count={ctaCount("final-pricing")} className="inline-flex min-h-11 items-center rounded-lg border border-white/70 px-5 font-semibold text-white hover:bg-white/10">
             {t("pricing.see")}
           </Link>
         </p>
       </section>
+      <SalesCount beacons={pageCounts("for-venues")} />
     </div>
   );
 }

@@ -33,6 +33,7 @@ import { TwoFactorPanel } from "@/components/admin/TwoFactorPanel";
 import { AssistantsPanel } from "@/components/admin/AssistantsPanel";
 import { ContactMySenam } from "@/components/admin/ContactMySenam";
 import { PlatformOverview } from "@/components/admin/PlatformOverview";
+import { VenueSalesCounts } from "@/components/admin/VenueSalesCounts";
 import { SupportQueue } from "@/components/admin/SupportQueue";
 import { safePath } from "@/lib/safe-path";
 import type { TwoFactorStatus } from "@/lib/two-factor";
@@ -444,6 +445,8 @@ export default function AdminPage() {
 
         {/* Every venue in counts, and the support cases customers and venues' staff sent (lib/platform-overview.ts, lib/support.ts). */}
         {isOwner && <PlatformOverview />}
+        {/* How the venue sales pages are used, as daily totals (lib/venue-sales-counts.ts, ADR 0100). */}
+        {isOwner && <VenueSalesCounts />}
         {isOwner && <SupportQueue />}
         {/* A venue's staff, front desk included, telling the platform's operator about a problem (lib/support.ts). */}
         {!isOwner && venues.length > 0 && <ContactMySenam venues={venues} email={admin.email} />}

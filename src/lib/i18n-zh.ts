@@ -1003,6 +1003,8 @@ export const ZH: Record<Phrase, string> = {
   "privacy.seePlayersBody": "在公开球局中，其他人可看到您的名字和水平。在锦标赛或联赛中，您的姓名会出现在对阵表和积分表上。在联赛中，同一赛季同组的球友也能看到您的手机号码，以便安排比赛——加入前会先告知您。",
   "privacy.seeNoneLead": "其他人都不能。",
   "privacy.seeNoneBody": "我们不会向任何人出售任何资料，本网站也没有任何广告或分析服务。",
+  "privacy.countLead": "统计场馆页面。",
+  "privacy.countBody": "场馆页面以每日总数统计访问和点击。不设置 Cookie，不保留任何能识别访客的信息，要求不被追踪的浏览器不计入。",
   "privacy.doTitle": "您可以怎么做",
   "privacy.doSeeLead": "查看资料。",
   "privacy.doSeeBody1": "登录后，在账户页面使用",

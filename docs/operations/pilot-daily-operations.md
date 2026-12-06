@@ -52,6 +52,7 @@ The first real run should correct this document.
 | Period report, including **Held for customers, in ringgit**, unspent pass hours and lapsing memberships; **Staff activity** | *Reports* tab | Managers and the owner |
 | **Reviews** | *Venues & staff* | Venue staff |
 | **Platform overview** (every venue: status, bookings made in 7 and 30 days, staff last seen, open support cases, the two 14-day flags; sortable) | Foot of the admin dashboard, under every tab | Owner only ([platform overview](#platform-overview)) |
+| **Venue sales pages** (the last 30 days' totals of pages viewed, calls to action clicked, fit results shown, forms opened with a choice and applications made; by day too) | Foot of the admin dashboard, under every tab | Owner only, on a marketplace ([counting the sales page](../features/venue-guide.md#counting-the-sales-page)) |
 | **Support cases** (*Open*, *Waiting for them*, *Closed*; reply, internal note, close, reopen) | Foot of the admin dashboard, under every tab | Owner only ([support cases](#support-cases)) |
 | **Contact MySenam** (the site's name on another install) | Foot of the admin dashboard, under every tab | Venue staff, front desk included |
 

@@ -143,5 +143,23 @@ describe("the application form", () => {
     await waitFor(() => expect(bodies.length).toBe(1), SLOW);
     expect(bodies[0].fit).toEqual({ v: 1, types: ["swimming"] });
   });
+
+  it("counts the form opened with a choice from the sales pages, and not one opened without (ADR 0100)", () => {
+    const beacon = vi.fn(() => true);
+    Object.defineProperty(navigator, "sendBeacon", { value: beacon, configurable: true, writable: true });
+    try {
+      address = "";
+      const plain = render(<ApplyForm />);
+      expect(beacon).not.toHaveBeenCalled();
+      plain.unmount();
+      address = "fit=types:swimming";
+      render(<ApplyForm />);
+      expect(beacon.mock.calls.map((c) => JSON.parse(String((c as unknown[])[1])))).toEqual([{ event: "register-start", subject: "fit" }]);
+      // Nothing of the form or the choice rides with it.
+      expect(String((beacon.mock.calls[0] as unknown[])[1])).not.toContain("swimming");
+    } finally {
+      Object.defineProperty(navigator, "sendBeacon", { value: undefined, configurable: true, writable: true });
+    }
+  });
 });
 

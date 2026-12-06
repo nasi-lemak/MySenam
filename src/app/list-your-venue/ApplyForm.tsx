@@ -10,6 +10,10 @@ import type { MapPoint } from "@/components/PinMap";
 import { sportLabel, translateError } from "@/lib/i18n";
 import { businessType } from "@/lib/guide/business-types";
 import { decodeFit, guideAddress, selectionOf } from "@/lib/guide/public/select";
+import SalesCount from "@/components/fit/SalesCount";
+
+/** The form opened with a choice carried from the sales pages: one more in their daily totals (ADR 0100), nothing about who. */
+const REGISTER_START = [{ event: "register-start", subject: "fit" }];
 
 const EMPTY = {
   businessName: "",
@@ -104,6 +108,7 @@ export default function ApplyForm() {
           </Link>
         </p>
       </div>
+      {fit && <SalesCount beacons={REGISTER_START} />}
       {sendFit && (
         <section aria-labelledby="fit-told" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
           <p id="fit-told" className="m-0 font-medium text-slate-900">

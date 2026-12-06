@@ -870,9 +870,8 @@ The public guide, the setup journey, the playbook and the contextual help
   leaves out what the install does not offer (another country's gateway,
   MyInvois outside Malaysia), but the tailored guide of a choice still lists
   the registry as it is, both gateways included. It has no interactive demo
-  (a [roadmap](roadmap.md) proposal), no dark theme (the application has
-  none) and no analytics, so nothing says which sections visitors use. Its
-  three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the
+  (a [roadmap](roadmap.md) proposal) and no dark theme (the application has
+  none). Its three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the
   screens they show change. Its preview picture for shared links
   ([sharing and search](../features/venue-guide.md#sharing-and-search)) is
   drawn with the one font Next bundles, which writes Latin letters only, in
@@ -883,6 +882,14 @@ The public guide, the setup journey, the playbook and the contextual help
   rich-results validator; search engines decide for themselves whether to
   show a `FAQPage` or an offer, and Google shows FAQ results only for a few
   kinds of site.
+- **The sales page counts** ([counting the sales page](../features/venue-guide.md#counting-the-sales-page))
+  are daily totals only, by design: they are fewer than the real visits (a
+  browser without script or `sendBeacon`, one asking not to be tracked, and
+  visits past the per-address limit from one shared network are not
+  counted), a visitor who comes back counts again, and nothing ties a view to
+  an application, so the funnel is read step by step, not as people moving
+  through it. Sections read, scrolling and time on the page are not counted.
+  The beacon has been checked in a simulated browser only.
 - **The illustrative examples** on the public guide use a 24-hour
   cancellation cutoff to show a policy; a venue's own default is 2 hours
   ([booking](../features/booking.md)).
