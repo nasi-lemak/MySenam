@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
-import GamesPage from "../../src/app/games/page";
+import GamesPage from "../../src/app/games/GamesClient";
 import type { GamePlayer, OpenGame } from "../../src/lib/games";
 import { addDays, todayISO } from "../../src/lib/time";
 

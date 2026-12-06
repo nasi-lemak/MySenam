@@ -86,7 +86,8 @@ where it was, rather than jumping back to the top.
 
 The menu is four items — *Find a court*, *Classes* (while a class is coming up:
 [finding a class](programmes.md#finding-a-class)), *Play* (open games,
-tournaments and leagues together, at `/play`) and *My Booking* — and a
+tournaments, leagues and ladders, and people to play with, at
+[`/play`](matchmaking.md#play-the-hub)) and *My Booking* — and a
 venue's page puts its booking grid straight after the venue's details and what
 changes what can be booked ([on the venue page](booking.md#on-the-venue-page)).
 

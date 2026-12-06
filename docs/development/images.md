@@ -184,7 +184,7 @@ tests fail without it.
   buttons on a venue's booking board, open games, classes, tournaments and
   leagues; a venue's activities on its page and in search results; a venue
   card without a photo shows up to three of its activities; passes and
-  bookings in the account; the cards of `/play`.
+  bookings in the account; the activities and community shortcuts of `/play`.
 - **Dashboard**: every list naming an activity (courts, schedule, bookings,
   classes, occupancy, reports, approvals, passes and credit, sign-offs), and
   the chosen activity when resources are added.

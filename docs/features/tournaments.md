@@ -47,7 +47,10 @@ Players find the venues' competitions on four public lists: `/tournaments`,
 other three in the same order (*Tournaments · Box leagues · Team leagues ·
 Ladders*, the current one marked with `aria-current`), and a sport chosen goes
 along. Customers never create a competition here: only a venue's staff set one
-up, and no list or empty state suggests otherwise.
+up, and no list or empty state suggests otherwise. [Play](matchmaking.md#play-the-hub)
+shows a few of each with the same cards, through the same functions with a
+`limit`: up to four tournaments taking entries (`open`), three box leagues and
+three leagues of teams, and four ladders, each with a link to its full list.
 
 - **What is listed.** Every list follows the one venue rule of every public
   list (`listRule` in `src/lib/listing.ts`): nothing at a private, unpublished,

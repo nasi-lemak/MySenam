@@ -7,7 +7,6 @@ import { LanguageProvider } from "../../src/components/Language";
 import { MyBookingsList } from "../../src/components/MyBookingsList";
 import SearchClient from "../../src/app/search/SearchClient";
 import { stillToCome } from "../../src/lib/booking-order";
-import { playCount } from "../../src/lib/play-cards";
 import { translator } from "../../src/lib/i18n";
 import { region } from "../../src/lib/region";
 import { addDays, slotStartsAt, todayISO } from "../../src/lib/time";
@@ -156,15 +155,5 @@ describe("a booking that ended earlier today", () => {
     const upcoming = screen.getByRole("heading", { name: en("acct.upcoming") }).closest("section")!;
     expect(upcoming.textContent).toContain("MS-9");
     expect(upcoming.textContent).not.toContain("MS-19");
-  });
-});
-
-describe("the Play page's cards", () => {
-  it("count what there is, and with none say so in words, never \"0 open now\"", () => {
-    expect(playCount(en, "games", 3)).toBe("3 open now");
-    expect(playCount(en, "games", 0)).toBe(en("play.gamesNone"));
-    expect(playCount(en, "tournaments", 0)).toBe(en("play.tournamentsNone"));
-    expect(playCount(en, "leagues", 0)).toBe(en("play.leaguesNone"));
-    expect(playCount(translator("ms"), "leagues", 0)).not.toMatch(/^0/);
   });
 });

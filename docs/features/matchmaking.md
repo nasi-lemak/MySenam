@@ -39,10 +39,9 @@ phone, the level and who may join fold under *More filters* (which says how
 many are on), so the games come into view sooner; sport, day and place stay
 in view, and each game's share and the way to join share one row at the foot
 of its card, the button at the right (`tests/components/games-screens.test.tsx`;
-[finding open games](#finding-open-games)). The
-`/play` page gathers games, tournaments and leagues, each card saying how many
-there are, or in words that there are none yet (`src/lib/play-cards.ts`), and teams
-[looking for an opponent](#finding-an-opponent). Everything needs an
+[finding open games](#finding-open-games)). [Play](#play-the-hub) (`/play`)
+shows a few of the games open now with the tournaments, leagues and ladders,
+and teams [looking for an opponent](#finding-an-opponent). Everything needs an
 account; signing in from a game comes back to that game (`/games?game=<id>`,
 which opens a public game by its number alone), and what happens on *Join* is
 said beside that game, not at the top of the page. Joining a game never books a court: the game is the host's booking
@@ -108,7 +107,7 @@ and only that (`src/lib/games.ts`).
 ### Finding open games
 
 `/games` lists public games as cards drawn by one component, the same on the
-front page (and ready for `/play`): the sport, the day and the start and end
+front page and [Play](#play-the-hub): the sport, the day and the start and end
 time, the venue and its area (the court too on `/games`), how far away when a
 place was chosen, the level, women or men only and 18+ where the game says
 so, *x of y players* and the places left, the host's first name (with their
@@ -132,14 +131,16 @@ point; the phone's own position (*Near me*) is written to two decimals, about
 a kilometre, so an address passed on does not say exactly where its sender
 stood.
 
-**The sport.** A sport picked by hand on `/games` (or *All sports*) is kept
-for a year in the cookie `ms_play_sport` (the sport's id, or `all`;
-`SameSite=Lax`), for the default sport on Play and Games. That default is
-decided on the server (decision D2 of the Play redesign, 6 December 2026):
-the address first, then the person's recent games, entries and bookings,
-then this cookie, then all sports, each checked against the sports offered;
-there is no stored favourite sport. On `/games` today only the address
-chooses the sport, until the server's default is wired in. The sport chips
+**The sport.** With no `?sport=` in the address, `/games` opens on
+[the sport Play and Games open on](#the-sport-play-and-games-open-on), worked
+out on the server (`src/app/games/page.tsx`) and handed to the page
+(`src/app/games/GamesClient.tsx`), which shows it from the first load and
+writes it into the address in place, without a step of its own in the
+history. A sport picked by hand (or *All sports*) is remembered in the
+`ms_play_sport` cookie by its one writer (`playSportCookie`, half a year,
+[privacy](../architecture/privacy.md#the-play-sport-cookie)); *All sports*
+picked by hand is kept in the address as `?sport=all`, so a reload, Back or a
+link passed on does not bring a default sport back. The sport chips
 are every activity offered here, gym, swimming and kayak hire included,
 because a game opens on any booking that is not a class place (`openGame`
 refuses classes, not activities); whether a game suits a booking sold per
@@ -496,7 +497,7 @@ never past the game), only the SHA-256 of its secret is kept, and the host
 can withdraw every link at once. A link is a way in, not the host's yes.
 Each link also has a short code, such as `K7Q4-MXR2`, for reading out or
 typing: under *Have an invitation code?* on *Find a game*
-(`src/components/games/InviteCodeEntry.tsx`, ready for `/play`), **Join with
+(`src/components/games/InviteCodeEntry.tsx`, also on [Play](#play-the-hub)), **Join with
 a code** opens the game it leads to, and
 the code then does exactly what the link does. It lasts and is withdrawn with
 its link; only its hash is kept; case, spaces and the dash do not matter, and
@@ -930,6 +931,75 @@ hourly email, up to three). Each game is told once ever (`match_notices`), and
 the scheduler works through players in the order they were last looked at,
 25 at a time. Each email carries a key, so a run on two servers sends one.
 
+## Play: the hub
+
+`/play` (*Play* in the menu, on a phone in its menu) is where somebody finds a
+game, a competition or people to play with, whether or not they already have
+anybody to play with (`src/app/play/page.tsx`, `src/components/play/`). It is
+drawn on the server, once, from what is really there; each part shows only
+when it has something to say, and nothing is counted:
+
+1. **A short welcome**: *Good games. Great company.* and that nobody needs a
+   group to play; *Find a game* (to the games below) and *+ Host a game*
+   (signed in, the form on `/games#open-game`; signed out, signing in and back
+   to it). Low on a phone, so the choice of activity and the first listings
+   are on the first screen.
+2. **Your play**, for somebody signed in with something waiting or coming
+   ([below](#your-play)): the first four, what needs an answer first and
+   marked so in words, each leading to where it is answered; then links to
+   their games (`/games`), matches (the account page), groups and teams.
+   Left out when there is nothing, and for anybody signed out.
+3. **The activity**: *Games · Tournaments · Leagues · Ladders*, links to
+   `?mode=games|tournaments|leagues|ladders` (games when none is given), the
+   current one marked `aria-current` and drawn raised; two by two on a phone,
+   one row wider. Leagues are box leagues and leagues of teams, each with its
+   own cards and full list.
+4. **The sport**: chips for the sports the activity has something for (in
+   the order sports are offered), and *All sports*; the one shown is
+   [the sport Play and Games open on](#the-sport-play-and-games-open-on)
+   (`?sport=`, `all` for all sports). Chips are left out while the activity has
+   nothing at all, or has only one sport and none is chosen. A chip chosen by
+   hand also sets the `ms_play_sport` cookie with the one writer. A sport chosen
+   in the address goes along when the activity changes; a default does not.
+5. **A few real ones, the rest a link away**, each from one bounded query:
+   games, today's and then the next seven days' (at most six; with none in
+   those seven days, the soonest after, within the list's two weeks), drawn with the shared game card and leading to
+   each game's summary, then *See all games* (`/games?sport=`); tournaments
+   taking entries now (`open`, at most four, soonest first); up to three box
+   leagues and three leagues of teams; up to four ladders open; each with its
+   card and a link to its full list. The sports of each activity come from one
+   `SELECT DISTINCT` (for games, from the games read, at most 200 as `/games`
+   reads them; [B121](../roadmap/known-limitations.md#booking-and-availability-b)).
+6. **Empty, said for what it is**: no games at all (*Be the first to get a
+   game going*, with *Host a game* and *Book a court*); none of the sport
+   shown (*There aren't any open badminton games right now*, with *Host a
+   game*, *All sports* and a court for it); no tournament taking entries, at
+   all or of the sport (the full list, which also shows those coming up, all
+   sports, and a game); no league, or no ladder, at all or of the sport.
+   Competitions are run by venues: nothing offers a customer to create one.
+7. **Have an invitation code?**: the private game's code, as on `/games`
+   ([invitations](#invitations-links-and-private-games); one answer for every
+   code that does not work).
+8. **Your sporting community**: groups (`/games/groups`, the sport shown
+   carried), teams (`/teams`; signed out, signing in first), finding an
+   opposing team (the [finder](#finding-an-opponent) on this page, `#opponents`)
+   and doubles partners, said where they really are: named when entering a
+   doubles tournament, league or ladder, on its page. `?opponent=ID`, the link
+   a booker shares, opens that request first, above everything but the welcome.
+9. **How it works**, once: joining a game books no court; each player pays
+   their share to the venue, online or at its counter; nobody pays the host;
+   competitions are the venues', entered on their pages.
+
+Every view is an address (`/play?mode=leagues&sport=tennis`), so it works
+without script, can be passed on, and Back and Forward step through views as
+the browser does; every view's canonical address is `/play`. Decided for the
+redesign (6 December 2026), besides D1 to D7: the hub lists the venues' own
+lists' rows through their own functions (`findGames`, `publicTournaments`,
+`publicLeagues`, `publicTeamLeagues`, `publicLadders`), never a search of its
+own; *Your play* sits above the activities rather than between the sport
+chips and what they choose, so the chips stay beside their listings; one
+default sport for every activity. Tested in `tests/components/play-hub.test.tsx`.
+
 ## The sport Play and Games open on
 
 Decided on the server, so the page is drawn once and nothing switches after
@@ -955,8 +1025,12 @@ Every value is checked against the sports offered where the page lists, and
 passed over if it is not one of them (or is not a sport's id at all). There
 is **no stored favourite sport**: keeping one would need the owner's approval.
 It personalises where the page starts, never the choices: every sport offered
-stays one tap away, and *All sports* is always there. The resolver is built
-and tested (`tests/sport-preference.test.ts`); the Play hub is to use it.
+stays one tap away, and *All sports* is always there. One default serves every
+activity: somebody whose games are badminton and whose tournaments are tennis
+starts on badminton on both ([B122](../roadmap/known-limitations.md#booking-and-availability-b)).
+[Play](#play-the-hub) and `/games` use it (`tests/sport-preference.test.ts`
+for the order itself; `tests/components/play-hub.test.tsx` and
+`tests/components/games-play.test.tsx` through the pages).
 
 ## Your play
 
@@ -978,7 +1052,7 @@ withdraws what is outstanding between the two, so nothing across one is
 listed (`tests/play-dashboard.test.ts`). Invitations by email to a group, a
 team or a doubles place are tokens for an address, never matched to an
 account ([no account enumeration](../architecture/security.md#no-account-enumeration)),
-so they are not listed. The Play hub is to show it.
+so they are not listed. [Play](#play-the-hub) shows it, the first four.
 
 ## What is not here
 
@@ -1015,18 +1089,19 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Blocking and reporting | `src/lib/player-safety.ts` | `tests/matchmaking.test.ts`, `tests/matchmaking-routes.test.ts` |
 | Messages between players (a block can be made from a conversation: `blockPlayer`'s `related` option) | `src/lib/messages.ts`, [messages](player-messages.md) | `tests/player-messages.test.ts` |
 | Weekly games, groups, suggestion emails | `src/lib/game-series.ts`, `src/lib/groups.ts` | `tests/community.test.ts` |
-| A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/page.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0356_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
-| Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/page.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
+| A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0356_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
+| Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/GamesClient.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |
-| The sport Play and Games open on | `src/lib/sport-preference.ts`, `src/lib/play-sport-cookie.ts` | `tests/sport-preference.test.ts` |
-| Your play: what waits on a signed-in player | `src/lib/play-dashboard.ts` | `tests/play-dashboard.test.ts` |
+| Play, the hub: the welcome, the activities and their sports as addresses, a few of each, empty states, Your play, the invitation code, the community | `src/app/play/page.tsx`, `src/components/play/` | `tests/components/play-hub.test.tsx` |
+| The sport Play and Games open on, and its one cookie writer | `src/lib/sport-preference.ts`, `src/lib/play-sport-cookie.ts`, `src/app/games/page.tsx`, `src/app/games/GamesClient.tsx`, `src/components/games/game-filters.ts` | `tests/sport-preference.test.ts`, `tests/components/play-hub.test.tsx`, `tests/components/games-play.test.tsx` |
+| Your play: what waits on a signed-in player | `src/lib/play-dashboard.ts`, `src/components/play/PlayHub.tsx` | `tests/play-dashboard.test.ts`, `tests/components/play-hub.test.tsx` |
 | The groups list's filters, a group's sport chosen, organising a group's game | `src/app/games/groups/page.tsx`, `src/app/games/groups/[id]/page.tsx` | `tests/components/play-community.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
 | How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
-| What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/page.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
-| The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/page.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
+| What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
+| The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The bookings a game opens on (B112), a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx` | `tests/games-play.test.ts` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |
 
@@ -1036,7 +1111,8 @@ Which parts are verified, and how, is in
 ## Open decisions and known issues
 
 - Decided for the Play redesign (6 December 2026): the default sport on Play
-  and Games comes from the server (D2, [above](#finding-open-games)); games
+  and Games comes from the server (D2, [above](#the-sport-play-and-games-open-on));
+  the hub's layout and lists ([Play: the hub](#play-the-hub)); games
   get no title, format or equipment fields in this round (D4); a wrong,
   withdrawn, run-out or closed invitation code keeps its one answer (D5,
   [ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md));

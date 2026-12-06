@@ -1,66 +1,168 @@
-import Link from "next/link";
-import { GlyphTile } from "@/components/Glyph";
 import type { Metadata } from "next";
-import { findGames } from "@/lib/games";
-import { publicLeagues } from "@/lib/leagues";
-import { serverT } from "@/lib/locale";
-import { playCount } from "@/lib/play-cards";
-import { currentStorefront } from "@/lib/storefront";
-import { publicTournaments } from "@/lib/tournaments";
-import { sportsOfferedAt } from "@/lib/store";
+import { cookies } from "next/headers";
+import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { OpponentFinder } from "@/components/Opponents";
+import { PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
+import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
+import { PlaySportChips } from "@/components/play/PlaySportChips";
+import { orderSports, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
+import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
+import { findGames, type OpenGame } from "@/lib/games";
+import { sportLabel } from "@/lib/i18n";
+import { publicLadders, publicLadderSports, type Ladder } from "@/lib/ladders";
+import { publicLeagues, publicLeagueSports, type League } from "@/lib/leagues";
+import { serverT } from "@/lib/locale";
+import { playDashboard } from "@/lib/play-dashboard";
+import { siteOrigin } from "@/lib/seo";
+import { PLAY_SPORT_COOKIE, playSportDefault } from "@/lib/sport-preference";
+import { sportsOfferedAt } from "@/lib/store";
+import { currentStorefront } from "@/lib/storefront";
+import { publicTeamLeagues, publicTeamLeagueSports, type TeamLeague } from "@/lib/team-leagues";
+import { todayISO } from "@/lib/time";
+import { publicTournaments, publicTournamentSports, type Tournament } from "@/lib/tournaments";
+import type { Sport } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+/** Every view of the hub (`?mode=`, `?sport=`, `?opponent=`) is the one page to a search engine. */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await serverT();
-  return { title: t("play.title") };
+  return { title: t("play.title"), description: t("play.metaDescription"), alternates: { canonical: `${await siteOrigin()}/play` } };
+}
+
+/** At most this many of each kind of competition on the hub; the full lists are one link away. */
+const TOURNAMENTS_SHOWN = 4;
+const LEAGUES_SHOWN = 3;
+const LADDERS_SHOWN = 4;
+/** The games read for the hub: as many as the list reads (lib/games.ts), so the sports offered are those really open. */
+const GAMES_READ = 200;
+
+type ModeView =
+  | { mode: "games"; games: OpenGame[]; sports: string[] }
+  | { mode: "tournaments"; list: Tournament[]; sports: string[] }
+  | { mode: "leagues"; box: League[]; team: TeamLeague[]; sports: string[] }
+  | { mode: "ladders"; list: Ladder[]; sports: string[] };
+
+/**
+ * One activity's listings and the sports it has anything for: one bounded query for the listings of each kind and one
+ * for its sports (games: one query for both, as the sports are those of the games read).
+ */
+async function loadMode(mode: PlayMode, venueIds: number[] | undefined, sport: Sport | undefined, viewerId: number | undefined): Promise<ModeView> {
+  if (mode === "tournaments") {
+    const [list, sports] = await Promise.all([
+      publicTournaments({ venueIds, sport, open: true, limit: TOURNAMENTS_SHOWN }),
+      publicTournamentSports({ venueIds, open: true }),
+    ]);
+    return { mode, list, sports };
+  }
+  if (mode === "leagues") {
+    const [box, team, boxSports, teamSports] = await Promise.all([
+      publicLeagues({ venueIds, sport, limit: LEAGUES_SHOWN }),
+      publicTeamLeagues({ venueIds, sport, limit: LEAGUES_SHOWN }),
+      publicLeagueSports({ venueIds }),
+      publicTeamLeagueSports({ venueIds }),
+    ]);
+    return { mode, box, team, sports: [...boxSports, ...teamSports] };
+  }
+  if (mode === "ladders") {
+    const [list, sports] = await Promise.all([publicLadders({ venueIds, sport, limit: LADDERS_SHOWN }), publicLadderSports({ venueIds })]);
+    return { mode, list, sports };
+  }
+  const games = await findGames({ venueIds, limit: GAMES_READ, forUser: viewerId });
+  return { mode, games, sports: games.map((g) => g.sport) };
 }
 
 /**
- * Playing with other people, in one place: a game somebody has a court for,
- * a tournament, a league, and a team with a booked pitch looking for an
- * opponent (`?opponent=ID`, the link a booker shares, opens that one first;
- * components/Opponents.tsx). One menu item instead of four.
+ * Play (docs/features/matchmaking.md#play-the-hub): somewhere to find a game, a competition and people to play with,
+ * for somebody with nobody to play with yet as much as for a regular. A short welcome with *Find a game* and *Host a
+ * game*; for somebody signed in, *Your play*; the four activities (`?mode=games|tournaments|leagues|ladders`, games by
+ * default) and the sports each has (`?sport=`, `all` for all; else the server's default: the person's own recent play,
+ * then the sport last chosen by hand, then all sports); a few real listings of the activity with its full list a link
+ * away, or an empty state that says which empty it is; an invitation code; the sporting community; how the money goes.
+ * `?opponent=ID`, the link a booker shares to find an opposing team, opens that request first (components/Opponents.tsx).
  */
 export default async function PlayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await serverT();
-  const venueIds = (await currentStorefront())?.venueIds;
-  const asked = (await searchParams).opponent;
+  const q = await searchParams;
+  const mode = readPlayMode(q.mode);
+  const asked = q.opponent;
   const sharedId = typeof asked === "string" && /^\d{1,9}$/.test(asked) ? Number(asked) : null;
-  const [games, tournaments, leagues, sports] = await Promise.all([
-    findGames({ venueIds, limit: 200 }),
-    publicTournaments({ venueIds }),
-    publicLeagues({ venueIds }),
-    sportsOfferedAt(venueIds),
+  const venueIds = (await currentStorefront())?.venueIds;
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  const [user, offered] = await Promise.all([token ? getUserByToken(token).catch(() => null) : Promise.resolve(null), sportsOfferedAt(venueIds)]);
+  const signedIn = user !== null;
+  const chosen = await playSportDefault({
+    url: typeof q.sport === "string" ? q.sport : null,
+    viewerId: user?.id ?? null,
+    cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null,
+    offered,
+  });
+  const sport = chosen.sport;
+  // A sport the address chose (all included) goes along to another activity; a default is worked out afresh there.
+  const inAddress = chosen.source === "url" ? sport : undefined;
+  const [dashboard, view] = await Promise.all([
+    user ? playDashboard(user.id).catch(() => null) : Promise.resolve(null),
+    loadMode(mode, venueIds, sport ?? undefined, user?.id),
   ]);
-  const upcoming = tournaments.filter((x) => x.status === "open" || x.status === "closed" || x.status === "drawn");
-  const cards = [
-    { href: "/games", glyph: "feature/games", title: t("nav.games"), body: t("games.intro"), count: playCount(t, "games", games.length) },
-    { href: "/tournaments", glyph: "feature/tournaments", title: t("nav.tournaments"), body: t("tour.intro"), count: playCount(t, "tournaments", upcoming.length) },
-    { href: "/leagues", glyph: "feature/leagues", title: t("nav.leagues"), body: t("leag.intro"), count: playCount(t, "leagues", leagues.length) },
-  ];
+  const today = todayISO();
+
+  // Only sports this activity has something for, and the one shown (so it can be undone); none while it has nothing.
+  const have = orderSports(view.sports, offered);
+  const chipSports = sport && have.length > 0 && !have.includes(sport) ? [...have, sport] : have;
+  const chips =
+    chipSports.length > 1 || (sport && chipSports.length > 0)
+      ? [
+          { sport: null, name: t("games.allSports"), href: playHref(mode, null), on: sport === null },
+          ...chipSports.map((s) => ({ sport: s, name: sportLabel(t, s), href: playHref(mode, s), on: s === sport })),
+        ]
+      : [];
+
+  const findHref = mode === "games" ? "#play-discover" : `${playHref("games", inAddress)}#play-discover`;
+  const finder = <OpponentFinder sharedId={sharedId} sports={offered} />;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("play.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("play.intro")}</p>
+    <div className="space-y-6 sm:space-y-8">
+      <PlayHero t={t} signedIn={signedIn} findHref={findHref} />
+      {/* A shared request for an opposing team is what its link was opened for: first. */}
+      {sharedId !== null && (
+        <div id="opponents" className="scroll-mt-4">
+          {finder}
+        </div>
+      )}
+      {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
+
+      <div id="play-discover" className="scroll-mt-4 space-y-4">
+        <PlayModes t={t} current={mode} sport={inAddress} />
+        {chips.length > 0 && <PlaySportChips label={t("cmp.filter.sport")} chips={chips} />}
+        {view.mode === "games" ? (
+          <PlayGames t={t} games={view.games} anyGames={view.games.length > 0} sport={sport} signedIn={signedIn} today={today} />
+        ) : view.mode === "tournaments" ? (
+          <PlayTournaments t={t} list={view.list} anyOpen={view.sports.length > 0} sport={sport} today={today} />
+        ) : view.mode === "leagues" ? (
+          <PlayLeagues t={t} box={view.box} team={view.team} anyListed={view.sports.length > 0} sport={sport} today={today} />
+        ) : (
+          <PlayLadders t={t} list={view.list} anyListed={view.sports.length > 0} sport={sport} today={today} />
+        )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {cards.map((c) => (
-          <Link
-            key={c.href}
-            href={c.href}
-            className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md"
-          >
-            <GlyphTile name={c.glyph} tone="racket" size={44} />
-            <div className="mt-2 text-lg font-semibold">{c.title}</div>
-            <p className="mt-1 flex-1 text-sm text-slate-600">{c.body}</p>
-            <div className="mt-3 text-sm font-semibold text-brand-700">{c.count} →</div>
-          </Link>
-        ))}
-      </div>
-      <OpponentFinder sharedId={sharedId} sports={sports} />
+
+      <section className="rounded-xl border border-slate-200 bg-white px-4 py-3" aria-label={t("games.code.title")} data-testid="play-invite-code">
+        <InviteCodeEntry />
+      </section>
+
+      <PlayCommunity t={t} signedIn={signedIn} sport={sport} />
+      {sharedId === null && (
+        <div id="opponents" className="scroll-mt-4">
+          {finder}
+        </div>
+      )}
+
+      <section aria-labelledby="play-how-title" className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
+        <h2 id="play-how-title" className="font-semibold text-slate-900">
+          {t("play.how.title")}
+        </h2>
+        <p className="mt-1">{t("play.how.body")}</p>
+      </section>
     </div>
   );
 }

@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 import SearchClient from "../../src/app/search/SearchClient";
 import { readSearchExtras, searchQuery, widerKm } from "../../src/app/search/search-address";
 import ClassesPage from "../../src/app/classes/page";
-import GamesPage from "../../src/app/games/page";
+import GamesPage from "../../src/app/games/GamesClient";
 import { LanguageProvider } from "../../src/components/Language";
 import type { OpenGame } from "../../src/lib/games";
 import { addDays, todayISO } from "../../src/lib/time";

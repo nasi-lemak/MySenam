@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-import GamesPage from "../../src/app/games/page";
+import GamesPage from "../../src/app/games/GamesClient";
 import GroupsPage from "../../src/app/games/groups/page";
 import GroupPage from "../../src/app/games/groups/[id]/page";
 import PreferencesPage from "../../src/app/games/preferences/page";

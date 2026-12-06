@@ -33,10 +33,12 @@ export function readPlaySportCookie(raw: unknown): Sport | typeof PLAY_SPORT_ALL
 
 /**
  * The cookie as `document.cookie` takes it, for a sport chosen by hand (null
- * for all sports): the whole site, first-party only, readable by the server.
+ * for all sports): the whole site, first-party only, readable by the server;
+ * `secure` on a page served over HTTPS. The one writer of this cookie (the
+ * Play hub's chips and the /games list both use it).
  */
-export function playSportCookie(sport: Sport | null): string {
+export function playSportCookie(sport: Sport | null, opts: { secure?: boolean } = {}): string {
   const value = sport === null ? PLAY_SPORT_ALL : readPlaySportCookie(sport);
   if (value === null) throw new Error("Not a sport id.");
-  return `${PLAY_SPORT_COOKIE}=${value}; path=/; max-age=${PLAY_SPORT_COOKIE_DAYS * 24 * 60 * 60}; samesite=lax`;
+  return `${PLAY_SPORT_COOKIE}=${value}; path=/; max-age=${PLAY_SPORT_COOKIE_DAYS * 24 * 60 * 60}; samesite=lax${opts.secure ? "; secure" : ""}`;
 }

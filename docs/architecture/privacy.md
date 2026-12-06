@@ -1250,8 +1250,9 @@ next visit can start there ([the sport Play and Games open on](../features/match
 `src/lib/play-sport-cookie.ts`):
 
 - `ms_play_sport` holds one word: a sport's id (`badminton`) or `all`. Nothing else is written to it, and a value of
-  any other shape is ignored when read. It is set in the browser when a sport is chosen by hand, for the whole site,
-  `SameSite=Lax`, for **183 days** from the last choice; it is read by the server only to choose where the page starts,
+  any other shape is ignored when read. It is set in the browser when a sport is chosen by hand (a chip on Play, a sport on `/games`),
+  by one function (`playSportCookie`), for the whole site, `SameSite=Lax` (and `Secure` on HTTPS), for **183 days**
+  from the last choice; it is read by the server only to choose where the page starts,
   after the address and the person's own recent play, and never narrows what is offered.
 - It names nobody and is not linked to an account: it is a preference, like the language cookie (`ms_lang`). No third
   party reads it and nothing is sent anywhere. Clearing it, or choosing *All sports*, undoes it.

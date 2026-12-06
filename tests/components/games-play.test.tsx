@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-import GamesPage from "../../src/app/games/page";
+import GamesPage from "../../src/app/games/GamesClient";
 import { GameCard, gameAction, gamePlaces } from "../../src/components/games/GameCard";
 import { GameCards } from "../../src/components/home/HomeDiscovery";
 import { GameSummary } from "../../src/components/games/GameSummary";
@@ -154,11 +154,13 @@ describe("the choices in the address", () => {
     await settle();
     expect(window.location.search).toBe("?sport=pickleball&who=women");
     expect(window.history.length).toBe(before + 1);
-    // Chosen by hand: remembered for a year for the default sport (decision D2).
+    // Chosen by hand: remembered for half a year for the default sport (decision D2).
     expect(document.cookie).toContain("ms_play_sport=pickleball");
     fireEvent.click(screen.getByRole("button", { name: "All sports" }));
     await settle();
-    expect(window.location.search).toBe("?who=women");
+    // All sports chosen by hand is kept in the address, so a reload or a link does not bring a default sport back.
+    expect(window.location.search).toBe("?sport=all&who=women");
+    expect(gameCalls().at(-1)).toBe("/api/games?who=women");
     expect(document.cookie).toContain("ms_play_sport=all");
     // Back: the address before, and the choices with it; the games shown stay until the new ones come.
     await act(async () => {
@@ -198,6 +200,38 @@ describe("the choices in the address", () => {
     expect(screen.getByText("No open games match. Open your own booking and players will find you.")).toBeTruthy();
     const host = within(screen.getByTestId("empty-state")).getByRole("link", { name: "Sign in to host a game" });
     expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games#open-game")}`);
+  });
+});
+
+describe("the sport /games opens on (decision D2)", () => {
+  it("is the server's default when the address names no sport: shown at once, written into the address in place", async () => {
+    window.history.replaceState(null, "", "/games?date=" + day + "#open-game");
+    routes["/api/games"] = { body: { games: [game()], days: null, signedIn: false } };
+    const before = window.history.length;
+    render(<GamesPage defaultSport="badminton" />);
+    await settle();
+    // The first load already asks for the default: nothing loads for all sports and then switches.
+    expect(gameCalls()).toEqual([`/api/games?sport=badminton&date=${day}`]);
+    expect(window.location.search).toBe(`?sport=badminton&date=${day}`);
+    expect(window.location.hash).toBe("#open-game");
+    expect(window.history.length).toBe(before);
+    expect(screen.getByRole("button", { name: /Badminton/ }).className).toContain("bg-brand-600");
+  });
+
+  it("gives way to a sport in the address, and to all sports chosen there", async () => {
+    window.history.replaceState(null, "", "/games?sport=pickleball");
+    routes["/api/games"] = { body: { games: [], days: null, signedIn: false } };
+    render(<GamesPage defaultSport="badminton" />);
+    await settle();
+    expect(gameCalls()).toEqual(["/api/games?sport=pickleball"]);
+    cleanup();
+    calls = [];
+    window.history.replaceState(null, "", "/games?sport=all");
+    render(<GamesPage defaultSport="badminton" />);
+    await settle();
+    expect(gameCalls()).toEqual(["/api/games?"]);
+    expect(window.location.search).toBe("?sport=all");
+    expect(screen.getByRole("button", { name: "All sports" }).className).toContain("bg-brand-600");
   });
 });
 

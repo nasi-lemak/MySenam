@@ -10,9 +10,10 @@ import type { NearChoice } from "@/components/NearPicker";
 import type { Level } from "@/lib/rating-math";
 import { readListStart } from "@/lib/list-start";
 import type { Who } from "@/lib/who-shared";
+import { playSportCookie } from "@/lib/play-sport-cookie";
 
-/** The name of the cookie that keeps the sport last chosen by hand on Play or Games (decision D2): a sport's id, or "all". */
-export const PLAY_SPORT_COOKIE = "ms_play_sport";
+/** The cookie that keeps the sport last chosen by hand on Play or Games (decision D2), defined once in lib/play-sport-cookie.ts. */
+export { PLAY_SPORT_COOKIE } from "@/lib/play-sport-cookie";
 
 export interface GameFilters {
   sport: string;
@@ -27,7 +28,7 @@ export const NO_FILTERS: GameFilters = { sport: "", date: "", level: "", who: "a
 /** The parameters this page owns: replaced as a whole whenever the choices change. */
 const OWNED = ["sport", "date", "level", "who", "near", "km", "where"];
 
-/** The choices an address makes, `days` ahead at most (today included). */
+/** The choices an address makes, `days` ahead at most (today included). `?sport=all` reads as the sport "all": all sports, chosen. */
 export function readGameFilters(q: URLSearchParams, days: number): GameFilters {
   const start = readListStart(q, days);
   const who = q.get("who");
@@ -63,12 +64,14 @@ export function narrowed(f: GameFilters): boolean {
   return Boolean(f.sport || f.date || f.level || f.who !== "anyone" || f.near);
 }
 
-/** The sport chosen by hand, kept for a year for the default on Play and Games (decision D2); "all" for every sport. */
+/**
+ * The sport chosen by hand ("" for all sports), remembered for the default on Play and Games (decision D2) by the one
+ * cookie writer (`playSportCookie`: half a year, docs/architecture/privacy.md#the-play-sport-cookie).
+ */
 export function rememberSport(sport: string): void {
   try {
-    const secure = window.location.protocol === "https:" ? "; secure" : "";
-    document.cookie = `${PLAY_SPORT_COOKIE}=${encodeURIComponent(sport || "all")}; path=/; max-age=31536000; samesite=lax${secure}`;
+    document.cookie = playSportCookie(sport && sport !== "all" ? sport : null, { secure: window.location.protocol === "https:" });
   } catch {
-    // No cookies: the choice simply is not remembered.
+    // No cookies, or not a sport's id: the choice simply is not remembered.
   }
 }
