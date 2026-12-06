@@ -363,6 +363,69 @@ export function suggestedShare(totalPrice: number, spots: number): number {
   return Math.ceil((totalPrice / (spots + 1)) * 2) / 2;
 }
 
+/** A booking as opening a game on it is decided: whose it is, its state, and what else it is already used for. */
+type HostableRow = {
+  id: number; code: string; user_id: number | null; date: string; start_min: number; status: string; class_id: number | null;
+  total_price: number; open: boolean; time_zone: string | null; lat: number | null; lng: number | null;
+  hold_until: string | null; payment_status: string;
+  capacity: number; per_player: number; max_players: number | null; participant_id: number | null; sport: Sport;
+  /** Already a game (even one called off), looking for an opposing team, or split with friends. */
+  has_game: boolean; listed: boolean; split: boolean;
+};
+
+const HOSTABLE_SELECT = `
+  SELECT b.id, b.code, b.user_id, b.date, b.start_min, b.status, b.class_id, b.total_price::float AS total_price,
+         b.hold_until, b.payment_status, v.time_zone, v.lat, v.lng, (${OPEN_TO_CUSTOMERS}) AS open,
+         CASE WHEN ${NAMES_PARTICIPANTS("b")} THEN 1 END AS participant_id,
+         c.capacity, c.per_player, c.max_players, b.sport,
+         EXISTS (SELECT 1 FROM open_games og WHERE og.booking_id = b.id) AS has_game,
+         EXISTS (SELECT 1 FROM opponent_listings ol WHERE ol.booking_id = b.id AND ol.status IN ('open', 'matched')) AS listed,
+         EXISTS (SELECT 1 FROM booking_splits bs WHERE bs.booking_id = b.id AND bs.closed_at IS NULL) AS split
+    FROM bookings b JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id`;
+
+/** Why this booking, as it stands, cannot be opened to players by `hostId`, whatever the game would be; null when it can. */
+function bookingRefusal(booking: HostableRow | undefined, hostId: number): Extract<GameResult, { ok: false }> | null {
+  if (!booking || booking.user_id !== hostId) return { ok: false, error: "That is not one of your bookings.", status: 404 };
+  // Booked for somebody other than the host (a child, a participant): never opened to strangers (ADR 0016, 0022, 0023).
+  if (booking.participant_id !== null && booking.participant_id !== undefined)
+    return { ok: false, error: "A booking for somebody you manage is not opened to other players.", code: "GUARD_NO_OPEN_GAME", status: 403 };
+  if (booking.status !== "confirmed") return { ok: false, error: "That booking is cancelled." };
+  if (booking.class_id !== null) return { ok: false, error: "A class place cannot be shared." };
+  if (isPastSlot(booking.date, hoursOf(booking.start_min), venueZoneOf(booking))) return { ok: false, error: "That booking has already started." };
+  if (!booking.open) return { ok: false, error: "That venue is not taking bookings at the moment." };
+  // Held only until paid: players' shares could arrive after it was let go.
+  if (booking.hold_until && booking.payment_status === "unpaid")
+    return { ok: false, error: "Pay for the court first: this venue holds it only until it is paid." };
+  return null;
+}
+
+/**
+ * Why this booking is already used another way: a game of its own, a team looking for an opponent, or friends paying
+ * their share through a split (lib/splits.ts), which in turn refuses a booking with a game (B112).
+ */
+function bookingInUse(booking: HostableRow): Extract<GameResult, { ok: false }> | null {
+  if (booking.has_game) return { ok: false, error: "That booking is already open to other players." };
+  // A booking looking for an opposing team is a match between two teams, not a game to fill (lib/opponents.ts).
+  if (booking.listed)
+    return { ok: false, error: "That booking is looking for an opposing team, so it cannot also be an open game.", code: "OPP_IS_LISTED", status: 409 };
+  // Friends pay their part through the split's own link; a game's players would pay shares of the same court again.
+  if (booking.split)
+    return { ok: false, error: "That booking is split with friends already, so it cannot also be an open game.", code: "GAME_BOOKING_SPLIT", status: 409 };
+  return null;
+}
+
+/**
+ * The codes of the person's bookings still to come that a game could be opened on now, by the same rules `openGame`
+ * applies to the booking itself (what the game would be is checked when it is opened): for "Open this booking to
+ * players" wherever their bookings are listed. One query, bounded by their own bookings from yesterday on.
+ */
+export async function hostableBookings(userId: number): Promise<string[]> {
+  const rows = (await getDb()
+    .prepare(`${HOSTABLE_SELECT} WHERE b.user_id = ? AND b.status = 'confirmed' AND b.class_id IS NULL AND b.date >= ? ORDER BY b.date, b.start_min`)
+    .all(userId, addDays(todayISO(), -1))) as HostableRow[];
+  return rows.filter((b) => !bookingRefusal(b, userId) && !bookingInUse(b)).map((b) => b.code);
+}
+
 export async function openGame(
   hostId: number,
   input: {
@@ -383,34 +446,10 @@ export async function openGame(
   }
 ): Promise<GameResult> {
   const db = getDb();
-  const booking = (await db
-    .prepare(
-      `SELECT b.id, b.user_id, b.date, b.start_min, b.status, b.class_id, b.total_price::float AS total_price,
-              b.hold_until, b.payment_status, v.time_zone, v.lat, v.lng, (${OPEN_TO_CUSTOMERS}) AS open,
-              CASE WHEN ${NAMES_PARTICIPANTS("b")} THEN 1 END AS participant_id,
-              c.capacity, c.per_player, c.max_players, b.sport
-         FROM bookings b JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
-        WHERE UPPER(b.code) = UPPER(?)`
-    )
-    .get(input.bookingCode.trim())) as
-    | {
-        id: number; user_id: number | null; date: string; start_min: number; status: string; class_id: number | null;
-        total_price: number; open: boolean; time_zone: string | null; lat: number | null; lng: number | null;
-        hold_until: string | null; payment_status: string;
-        capacity: number; per_player: number; max_players: number | null; participant_id: number | null; sport: Sport;
-      }
-    | undefined;
-  if (!booking || booking.user_id !== hostId) return { ok: false, error: "That is not one of your bookings.", status: 404 };
-  // Booked for somebody other than the host (a child, a participant): never opened to strangers (ADR 0016, 0022, 0023).
-  if (booking.participant_id !== null && booking.participant_id !== undefined)
-    return { ok: false, error: "A booking for somebody you manage is not opened to other players.", code: "GUARD_NO_OPEN_GAME", status: 403 };
-  if (booking.status !== "confirmed") return { ok: false, error: "That booking is cancelled." };
-  if (booking.class_id !== null) return { ok: false, error: "A class place cannot be shared." };
-  if (isPastSlot(booking.date, hoursOf(booking.start_min), venueZoneOf(booking))) return { ok: false, error: "That booking has already started." };
-  if (!booking.open) return { ok: false, error: "That venue is not taking bookings at the moment." };
-  // Held only until paid: players' shares could arrive after it was let go.
-  if (booking.hold_until && booking.payment_status === "unpaid")
-    return { ok: false, error: "Pay for the court first: this venue holds it only until it is paid." };
+  const found = (await db.prepare(`${HOSTABLE_SELECT} WHERE UPPER(b.code) = UPPER(?)`).get(input.bookingCode.trim())) as HostableRow | undefined;
+  const refused = bookingRefusal(found, hostId);
+  if (refused) return refused;
+  const booking = found!;
   // Ten, or more where the activity's game takes more (futsal, football) or the venue lets one booking here take more.
   const most = mostSpots({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport);
   if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most)
@@ -422,11 +461,8 @@ export async function openGame(
   }
   if (!Number.isFinite(input.share) || input.share < 0 || input.share > booking.total_price)
     return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(booking.total_price)}.` };
-  if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id))
-    return { ok: false, error: "That booking is already open to other players." };
-  // A booking looking for an opposing team is a match between two teams, not a game to fill (lib/opponents.ts).
-  if (await db.prepare("SELECT 1 FROM opponent_listings WHERE booking_id = ? AND status IN ('open', 'matched')").get(booking.id))
-    return { ok: false, error: "That booking is looking for an opposing team, so it cannot also be an open game.", code: "OPP_IS_LISTED", status: 409 };
+  const inUse = bookingInUse(booking);
+  if (inUse) return inUse;
   const who = input.who ?? "anyone";
   if (!isWho(who)) return { ok: false, error: "Anyone, women only or men only." };
   // The host plays too: a women-only game is opened by a woman, so nobody can
@@ -471,34 +507,46 @@ export async function openGame(
 
 /** The host's view of a game: everybody who asked, and how they stand. */
 export async function gamePlayers(gameId: number): Promise<GamePlayer[]> {
+  return (await playersOf([gameId])).get(gameId) ?? [];
+}
+
+/** The host's view of several games, by game, in one query. */
+async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> {
+  const out = new Map<number, GamePlayer[]>();
+  if (gameIds.length === 0) return out;
   const rows = (await getDb()
     .prepare(
-      `SELECT p.id, p.user_id, u.name, pl.level, p.status, p.paid_at, p.no_show, p.no_show_status, p.expires_at, p.invited_by, p.move_id
+      `SELECT p.id, p.game_id, p.user_id, u.name, pl.level, p.status, p.paid_at, p.no_show, p.no_show_status, p.expires_at, p.invited_by, p.move_id
          FROM open_game_players p
          JOIN users u ON u.id = p.user_id
          JOIN open_games g ON g.id = p.game_id
          JOIN bookings b ON b.id = g.booking_id
          JOIN courts c ON c.id = b.court_id
          LEFT JOIN player_levels pl ON pl.user_id = p.user_id AND pl.sport = b.sport
-        WHERE p.game_id = ? ORDER BY p.id`
+        WHERE p.game_id IN (${gameIds.map(() => "?").join(",")}) ORDER BY p.id`
     )
-    .all(gameId)) as {
-    id: number; user_id: number; name: string; level: Level | null; status: PlayerStatus; paid_at: string | null; no_show: number;
+    .all(...gameIds)) as {
+    id: number; game_id: number; user_id: number; name: string; level: Level | null; status: PlayerStatus; paid_at: string | null; no_show: number;
     no_show_status: GamePlayer["noShowStatus"]; expires_at: string | null; invited_by: number | null; move_id: number | null;
   }[];
-  return rows.map((r) => ({
-    id: r.id,
-    userId: r.user_id,
-    name: firstName(r.name),
-    level: r.level,
-    status: r.status,
-    paid: r.paid_at !== null,
-    noShow: r.no_show === 1,
-    noShowStatus: r.no_show_status,
-    expiresAt: r.expires_at,
-    invited: r.invited_by !== null,
-    toConfirm: r.status === "accepted" && r.move_id !== null,
-  }));
+  for (const r of rows) {
+    const list = out.get(Number(r.game_id)) ?? [];
+    list.push({
+      id: r.id,
+      userId: r.user_id,
+      name: firstName(r.name),
+      level: r.level,
+      status: r.status,
+      paid: r.paid_at !== null,
+      noShow: r.no_show === 1,
+      noShowStatus: r.no_show_status,
+      expiresAt: r.expires_at,
+      invited: r.invited_by !== null,
+      toConfirm: r.status === "accepted" && r.move_id !== null,
+    });
+    out.set(Number(r.game_id), list);
+  }
+  return out;
 }
 
 export type PlayerAction = "accept" | "decline" | "remove" | "no_show";
@@ -1316,32 +1364,40 @@ export async function gameForViewer(gameId: number, viewerId: number | null, lin
 
 /** The change of time a game's players are being asked about: pending, or the venue's still to be confirmed by some. */
 export async function moveOf(gameId: number): Promise<GameMove | null> {
-  const r = (await getDb()
+  return (await movesOf([gameId])).get(gameId) ?? null;
+}
+
+/** Each game's change of time being asked about, as `moveOf` gives one, for several games in one query. */
+async function movesOf(gameIds: number[]): Promise<Map<number, GameMove>> {
+  const out = new Map<number, GameMove>();
+  if (gameIds.length === 0) return out;
+  const rows = (await getDb()
     .prepare(
-      `SELECT m.id, m.kind, m.status, m.from_date, m.from_start_min, m.from_end_min, fc.name AS from_court,
+      `SELECT DISTINCT ON (m.game_id) m.game_id, m.id, m.kind, m.status, m.from_date, m.from_start_min, m.from_end_min, fc.name AS from_court,
               m.to_date, m.to_start_min, m.to_end_min, tc.name AS to_court, m.reason, m.expires_at,
               (SELECT COUNT(*)::int FROM open_game_players p WHERE p.move_id = m.id AND p.status = 'accepted') AS waiting
          FROM game_moves m LEFT JOIN courts fc ON fc.id = m.from_court_id LEFT JOIN courts tc ON tc.id = m.to_court_id
-        WHERE m.game_id = ? AND (m.status = 'pending'
+        WHERE m.game_id IN (${gameIds.map(() => "?").join(",")}) AND (m.status = 'pending'
               OR EXISTS (SELECT 1 FROM open_game_players p WHERE p.move_id = m.id AND p.status = 'accepted'))
-        ORDER BY m.id DESC LIMIT 1`
+        ORDER BY m.game_id, m.id DESC`
     )
-    .get(gameId)) as
-    | { id: number; kind: GameMove["kind"]; status: GameMove["status"]; from_date: string; from_start_min: number; from_end_min: number;
-        from_court: string | null; to_date: string; to_start_min: number; to_end_min: number; to_court: string | null;
-        reason: string | null; expires_at: string | Date | null; waiting: number }
-    | undefined;
-  if (!r) return null;
-  return {
-    id: r.id,
-    kind: r.kind,
-    status: r.status,
-    from: { date: r.from_date, startMin: r.from_start_min, endMin: r.from_end_min, courtName: r.from_court ?? "" },
-    to: { date: r.to_date, startMin: r.to_start_min, endMin: r.to_end_min, courtName: r.to_court ?? "" },
-    reason: r.reason,
-    expiresAt: r.expires_at === null ? null : new Date(r.expires_at).toISOString(),
-    waitingFor: r.waiting,
-  };
+    .all(...gameIds)) as {
+    game_id: number; id: number; kind: GameMove["kind"]; status: GameMove["status"]; from_date: string; from_start_min: number; from_end_min: number;
+    from_court: string | null; to_date: string; to_start_min: number; to_end_min: number; to_court: string | null;
+    reason: string | null; expires_at: string | Date | null; waiting: number;
+  }[];
+  for (const r of rows)
+    out.set(Number(r.game_id), {
+      id: r.id,
+      kind: r.kind,
+      status: r.status,
+      from: { date: r.from_date, startMin: r.from_start_min, endMin: r.from_end_min, courtName: r.from_court ?? "" },
+      to: { date: r.to_date, startMin: r.to_start_min, endMin: r.to_end_min, courtName: r.to_court ?? "" },
+      reason: r.reason,
+      expiresAt: r.expires_at === null ? null : new Date(r.expires_at).toISOString(),
+      waitingFor: r.waiting,
+    });
+  return out;
 }
 
 /**
@@ -1384,11 +1440,14 @@ const GAME_ROWS = 200;
 export async function findGames(filter: GameFilter & { forUser?: number; limit?: number }): Promise<OpenGame[]> {
   const games = (await openGamesMatching(filter)).games;
   const shown = games.slice(0, filter.limit ?? 60);
-  if (filter.forUser !== undefined)
+  if (filter.forUser !== undefined) {
+    // Where the viewer stands in each, in one query however many games are shown.
+    const places = await myPlaces(filter.forUser, shown.map((g) => g.id));
     for (const g of shown) {
       g.yours = g.hostId === filter.forUser;
-      g.mine = g.yours ? null : await myPlace(filter.forUser, g.id);
+      g.mine = g.yours ? null : (places.get(g.id) ?? null);
     }
+  }
   return shown;
 }
 
@@ -1466,28 +1525,71 @@ async function openGamesMatching(filter: GameFilter): Promise<{ games: OpenGame[
 }
 
 async function myPlace(userId: number, gameId: number): Promise<OpenGame["mine"]> {
-  const row = (await getDb()
-    .prepare("SELECT id, status, paid_at, expires_at, move_id FROM open_game_players WHERE game_id = ? AND user_id = ?")
-    .get(gameId, userId)) as { id: number; status: PlayerStatus; paid_at: string | null; expires_at: string | null; move_id: number | null } | undefined;
-  return row
-    ? { playerId: row.id, status: row.status, paid: row.paid_at !== null, expiresAt: row.expires_at, toConfirm: row.status === "accepted" && row.move_id !== null }
-    : null;
+  return (await myPlaces(userId, [gameId])).get(gameId) ?? null;
 }
 
-/** A player's own games: those they host, with who asked, and those they are in, asked, invited to or waiting for. */
+/** Where somebody stands in each of these games, by game: one query, whatever the number of games. */
+async function myPlaces(userId: number, gameIds: number[]): Promise<Map<number, NonNullable<OpenGame["mine"]>>> {
+  const out = new Map<number, NonNullable<OpenGame["mine"]>>();
+  if (gameIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(`SELECT id, game_id, status, paid_at, expires_at, move_id FROM open_game_players WHERE user_id = ? AND game_id IN (${gameIds.map(() => "?").join(",")})`)
+    .all(userId, ...gameIds)) as { id: number; game_id: number; status: PlayerStatus; paid_at: string | null; expires_at: string | null; move_id: number | null }[];
+  for (const row of rows)
+    out.set(Number(row.game_id), {
+      playerId: row.id,
+      status: row.status,
+      paid: row.paid_at !== null,
+      expiresAt: row.expires_at,
+      toConfirm: row.status === "accepted" && row.move_id !== null,
+    });
+  return out;
+}
+
+/** Each game's roll call, as `rollCallOf` (lib/roll-call.ts) gives one, for several games in one query. */
+async function rollCallsOf(gameIds: number[]): Promise<Map<number, NonNullable<OpenGame["rollCall"]>>> {
+  const out = new Map<number, NonNullable<OpenGame["rollCall"]>>();
+  if (gameIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT g.id, g.roll_call_group_id AS group_id, cg.name, cg.privacy, g.roll_call_at, g.roll_call_nudged_at FROM open_games g
+         JOIN community_groups cg ON cg.id = g.roll_call_group_id WHERE g.id IN (${gameIds.map(() => "?").join(",")})`
+    )
+    .all(...gameIds)) as { id: number; group_id: number; name: string; privacy: string; roll_call_at: string | null; roll_call_nudged_at: string | null }[];
+  for (const r of rows)
+    out.set(Number(r.id), { groupId: r.group_id, groupName: r.name, groupPublic: r.privacy === "public", sentAt: r.roll_call_at, nudgedAt: r.roll_call_nudged_at });
+  return out;
+}
+
+/** Each game's invitations by email not yet accepted, as `openEmailInvitations` (lib/player-invitations.ts) gives one game's, in one query. */
+async function emailInvitesOf(gameIds: number[]): Promise<Map<number, EmailInvitation[]>> {
+  const out = new Map<number, EmailInvitation[]>();
+  if (gameIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT id, game_id, expires_at, revoked_at IS NOT NULL AS withdrawn FROM player_invitations
+        WHERE game_id IN (${gameIds.map(() => "?").join(",")}) AND used_at IS NULL AND (cancelled_at IS NULL OR revoked_at IS NOT NULL)
+          AND expires_at > datetime('now') ORDER BY id`
+    )
+    .all(...gameIds)) as { id: number; game_id: number; expires_at: string; withdrawn: boolean }[];
+  for (const r of rows) {
+    const list = out.get(Number(r.game_id)) ?? [];
+    list.push({ id: r.id, expiresAt: r.expires_at, ...(r.withdrawn === true ? { withdrawn: true as const } : {}) });
+    out.set(Number(r.game_id), list);
+  }
+  return out;
+}
+
+/**
+ * A player's own games: those they host, with who asked, and those they are in, asked, invited to or waiting for.
+ * A fixed number of queries however many games there are: each kind of detail is read for all the games at once.
+ */
 export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; playing: OpenGame[] }> {
   const since = addDays(todayISO(), -7);
   const db = getDb();
   const hosting = ((await db
     .prepare(`${GAME_SELECT} WHERE g.host_id = ? AND b.date >= ? ORDER BY b.date, b.start_min`)
     .all(userId, since)) as GameRow[]).map(toGame);
-  const { rollCallOf } = await import("./roll-call");
-  for (const g of hosting) {
-    g.players = await gamePlayers(g.id);
-    g.emailInvites = await openEmailInvitations({ gameId: g.id });
-    g.move = await moveOf(g.id);
-    g.rollCall = await rollCallOf(g.id);
-  }
   // Somebody who said they are out of a roll call still sees the game, to say they are in after all (lib/roll-call.ts).
   const playing = ((await db
     .prepare(
@@ -1497,10 +1599,25 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
        ORDER BY b.date, b.start_min`
     )
     .all(since, userId)) as GameRow[]).map(toGame);
+  const hostIds = hosting.map((g) => g.id);
+  const allIds = [...hostIds, ...playing.map((g) => g.id)];
+  const [players, invites, moves, rollCalls, places] = await Promise.all([
+    playersOf(hostIds),
+    emailInvitesOf(hostIds),
+    movesOf(allIds),
+    rollCallsOf(allIds),
+    myPlaces(userId, playing.map((g) => g.id)),
+  ]);
+  for (const g of hosting) {
+    g.players = players.get(g.id) ?? [];
+    g.emailInvites = invites.get(g.id) ?? [];
+    g.move = moves.get(g.id) ?? null;
+    g.rollCall = rollCalls.get(g.id) ?? null;
+  }
   for (const g of playing) {
-    g.mine = await myPlace(userId, g.id);
-    if (g.mine?.status === "accepted") g.move = await moveOf(g.id);
-    if (g.mine?.status === "invited" || g.mine?.status === "left" || g.mine?.status === "accepted") g.rollCall = await rollCallOf(g.id);
+    g.mine = places.get(g.id) ?? null;
+    if (g.mine?.status === "accepted") g.move = moves.get(g.id) ?? null;
+    if (g.mine?.status === "invited" || g.mine?.status === "left" || g.mine?.status === "accepted") g.rollCall = rollCalls.get(g.id) ?? null;
   }
   return { hosting, playing };
 }
@@ -1722,7 +1839,8 @@ export async function remindPlayers(now = new Date()): Promise<number> {
           share(tr),
           tr("mail.game.reminder.leave")
         ),
-      key
+      key,
+      `/games?game=${game.id}`
     );
     sent++;
   }
@@ -1737,6 +1855,9 @@ const when = (g: OpenGame, locale = "en") => `${g.date} ${formatHour(g.startHour
 async function emailUser(userId: number, venueId: number, subject: Written, body: Written, dedupeKey?: string, link = "/games"): Promise<void> {
   await emailPlayer({ venueId, userId, subject, body, link: `${baseUrl()}${link}`, dedupeKey });
 }
+
+/** What tells a player they are out of a game, or that it is off: their email leads to the list of games, not to it. */
+const GONE_FROM_GAME: string[] = ["declined", "removed", "cancelled", "calledOff"];
 
 /** An email to a player about a game, in their language. */
 async function tellPlayer(
@@ -1792,8 +1913,9 @@ async function tellPlayer(
     ],
   };
   const [subject, body] = lines[what];
-  // A reminder to answer opens the game's own card, to answer from.
-  await emailUser(userId, g.venueId, subject, body, opts.dedupeKey, what === "nudged" ? `/games?game=${g.id}` : "/games");
+  // Whoever still has something to do in the game (answer, pay, take a place, keep it at a new time) is taken to its own
+  // card; somebody no longer in it, or a game called off, to the list of games.
+  await emailUser(userId, g.venueId, subject, body, opts.dedupeKey, GONE_FROM_GAME.includes(what) ? "/games" : `/games?game=${g.id}`);
 }
 
 /** A roll call's reminder to one member who has not answered it, once (keyed by `dedupeKey`). */
@@ -1826,5 +1948,5 @@ async function tellHost(g: OpenGame, what: "asked" | "joined" | "left", opts: { 
     );
     return;
   }
-  await emailUser(g.hostId, g.venueId, (tr) => tr(`mail.game.${what}.s`, at(tr)), (tr) => tr(`mail.game.${what}.b`, at(tr)));
+  await emailUser(g.hostId, g.venueId, (tr) => tr(`mail.game.${what}.s`, at(tr)), (tr) => tr(`mail.game.${what}.b`, at(tr)), undefined, `/games?game=${g.id}`);
 }

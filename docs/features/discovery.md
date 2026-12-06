@@ -53,9 +53,9 @@ has something (`src/components/home/HomeDiscovery.tsx`):
 
 - **Explore sports**: up to eight activities here, most popular first, each
   with its ways (*Book*, *Classes*, *Games*, *Drop in*) as links.
-- **Games you can join**: the four soonest open games not yet started, with
-  the day and time, the venue, the level, places left (or the waiting list)
-  and each player's share.
+- **Games you can join**: the four soonest open games not yet started, each
+  the game card `/games` uses ([finding open games](matchmaking.md#finding-open-games)),
+  leading to the game's summary.
 - **Classes coming up**: the four soonest classes in the next fortnight not
   yet started, with the coach, venue, level, places left and price.
 - **Drop in**: up to four places that let people walk in, today (else

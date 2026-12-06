@@ -457,7 +457,8 @@ export async function sendMatchNotices(): Promise<{ checked: number; emailed: nu
       userId: p.user_id,
       subject: (tr) => tr.plural("mail.match.s", fresh.length),
       body: (tr) => tr("mail.match.b", { lines: lines(tr) }),
-      link: `${baseUrl()}/games`,
+      // One game: its own card; several: the list.
+      link: `${baseUrl()}/games${fresh.length === 1 ? `?game=${fresh[0].id}` : ""}`,
       dedupeKey: `match-notice:${p.user_id}:${fresh.map((g) => g.id).join(",")}`,
     });
     emailed++;

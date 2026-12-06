@@ -9,10 +9,11 @@ import type { DropInOffer } from "@/lib/store";
 import type { OpenGame } from "@/lib/games";
 import type { ClassSession } from "@/lib/types";
 import { sportLabel, type T } from "@/lib/i18n";
-import { formatHour, todayISO, addDays } from "@/lib/time";
+import { todayISO, addDays } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
 import { money, shortDate } from "@/lib/region";
 import { sourceQuery } from "@/lib/booking-source";
+import { GameCard } from "@/components/games/GameCard";
 
 /** "Today", "Tomorrow" or the day itself. */
 export function dayWord(t: T, date: string): string {
@@ -83,35 +84,15 @@ export function SportExplorer({ t, sports, source }: { t: T; sports: SportWays[]
   );
 }
 
-/** Open games with room: when, where, the level asked, places left and each player's share. */
+/** Open games with room, each the shared game card (components/games/GameCard.tsx), leading to the game's summary. */
 export function GameCards({ t, games }: { t: T; games: OpenGame[] }) {
   return (
     <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-games">
-      {games.map((g) => {
-        const left = Math.max(0, g.spots - g.joined - g.held);
-        return (
-          <li key={g.id}>
-            <Link href={`/games?game=${g.id}`} className={`${card} h-full`}>
-              <div className="flex items-center gap-2 text-sm font-bold">
-                <ActivityGlyph sport={g.sport} /> {sportLabel(t, g.sport)}
-                <span className="ml-auto rounded-full bg-tile-racket px-2 py-0.5 text-xs font-semibold text-tile-racket-ink">
-                  {g.level ? t(`games.level.${g.level}`) : t("home.games.anyLevel")}
-                </span>
-              </div>
-              <div className="mt-2 text-sm font-semibold text-slate-900">
-                {dayWord(t, g.date)} · {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
-              </div>
-              <div className="mt-0.5 text-sm text-slate-600">
-                {g.venueName} · {g.area}
-              </div>
-              <div className="mt-auto flex items-center justify-between pt-3 text-sm">
-                <span className="font-medium text-slate-700">{left > 0 ? t.plural("home.left", left) : t("home.games.waitlist")}</span>
-                <span className="font-bold text-brand-700">{g.share === 0 ? t("games.free") : t("games.share", { amount: g.share.toFixed(2) })}</span>
-              </div>
-            </Link>
-          </li>
-        );
-      })}
+      {games.map((g) => (
+        <li key={g.id}>
+          <GameCard t={t} game={g} href={`/games?game=${g.id}`} />
+        </li>
+      ))}
     </ul>
   );
 }

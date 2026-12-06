@@ -6,7 +6,6 @@ import { WHO, type Who } from "@/lib/who-shared";
 import { accountDetour } from "@/lib/phone-detour";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { readListStart } from "@/lib/list-start";
 import { useT } from "@/components/Language";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { sportLabel, translateError } from "@/lib/i18n";
@@ -28,6 +27,11 @@ import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
 import { AddExtras } from "@/components/AddExtras";
 import { withSource } from "@/lib/booking-source";
+import { GAME_ACTION_KEY, GameCard, gameAction } from "@/components/games/GameCard";
+import { GameSummary } from "@/components/games/GameSummary";
+import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
+import { CostExplained } from "@/components/games/CostExplained";
+import { gameFiltersSearch, narrowed, readGameFilters, rememberSport } from "@/components/games/game-filters";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -91,21 +95,48 @@ export default function GamesPage() {
   const [series, setSeries] = useState<WeeklyGame[]>([]);
   // The host's weekly bookings not yet any weekly game's: what a weekly game can be carried on into.
   const [weeklyBookings, setWeeklyBookings] = useState<WeeklyBooking[]>([]);
-  // A private game's short code, typed in (ADR 0080): it leads to the game as its link would.
-  const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState<string | null>(null);
 
-  // The address may start the choice (`?sport=badminton&date=…&level=beginner&near=lat,lng&km=10&where=Bangsar`), as the
-  // front page hands a search over (ADR 0096): read once, before the first load.
+  // The choices live in the address (`?sport=badminton&date=…&level=beginner&who=women&near=lat,lng&km=10&where=Bangsar`;
+  // components/games/game-filters.ts), as the front page hands a search over (ADR 0096): read before the first load, and
+  // again when Back or Forward goes to another, so a list can be shared and stepped through; the games already shown
+  // stay until the new ones come, so nothing flickers.
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const start = readListStart(new URLSearchParams(window.location.search), 15);
-    if (start.sport) setSport(start.sport as Sport);
-    if (start.date) setDate(start.date);
-    if (start.level) setLevel(start.level);
-    if (start.near) setNear(start.near);
+    const fromUrl = () => {
+      const q = new URLSearchParams(window.location.search);
+      const f = readGameFilters(q, 15);
+      // TODO(D2, wave 2): with no `?sport=` in the address, the default sport (decision D2: recent participation, then the
+      // `ms_play_sport` cookie, then all sports, each checked against the sports offered) plugs in here, as
+      // `f.sport ||= defaultSport`, the default worked out on the server (lib/sport-preference.ts) and handed to this page.
+      setSport(f.sport as Sport | "");
+      setDate(f.date);
+      setLevel(f.level);
+      setWho(f.who);
+      setNear(f.near);
+    };
+    fromUrl();
     setReady(true);
+    window.addEventListener("popstate", fromUrl);
+    return () => window.removeEventListener("popstate", fromUrl);
   }, []);
+
+  // Each new choice made here is a new entry in the history; an address whose choices are only written differently
+  // (read at the start, or come back to) is tidied in place.
+  useEffect(() => {
+    if (!ready) return;
+    const here = new URLSearchParams(window.location.search);
+    const search = gameFiltersSearch({ sport, date, level, who, near }, here);
+    if (search === window.location.search) return;
+    const url = `${window.location.pathname}${search}`;
+    if (gameFiltersSearch(readGameFilters(here, 15), here) === search) window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState(null, "", url);
+  }, [ready, sport, date, level, who, near]);
+
+  /** A sport picked by hand: shown, and remembered for the default on Play and Games (decision D2). */
+  function pickSport(s: Sport | "") {
+    setSport(s);
+    rememberSport(s);
+  }
 
   const load = useCallback(async () => {
     if (!ready) return;
@@ -165,18 +196,6 @@ export default function GamesPage() {
     if (focus !== null) document.getElementById(`game-${focus}`)?.scrollIntoView?.({ block: "center" });
   }, [focus, mine]);
 
-  async function joinWithCode(e: React.FormEvent) {
-    e.preventDefault();
-    setCodeError(null);
-    const typed = code.trim();
-    if (!typed) return;
-    const res = await fetch(`/api/games/code?code=${encodeURIComponent(typed)}`, { cache: "no-store" });
-    const data = await readJson(res);
-    if (!res.ok) return setCodeError(translateError(t, data) || t("games.codeWrong"));
-    // The code stands where the game's link would: the same page, the game shown on top, asking to join from there.
-    window.location.assign(`/games?game=${data.gameId}&link=${encodeURIComponent(typed)}`);
-  }
-
   /** Do something to a game; with `at`, what came of it is said beside that game rather than at the top. */
   async function act(url: string, body: object, done?: string, at?: string) {
     setError(null);
@@ -226,7 +245,6 @@ export default function GamesPage() {
     `shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium transition ${
       on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
     }`;
-  const dayLabel = (d: string) => shortDate(d, t.locale, true);
 
   return (
     <div className="space-y-6">
@@ -251,50 +269,34 @@ export default function GamesPage() {
             </Link>
           )}
         </p>
-        <form onSubmit={(e) => void joinWithCode(e)} className="mt-3 flex max-w-md flex-wrap items-center gap-2 text-sm">
-          <label htmlFor="game-code" className="text-slate-600">
-            {t("games.codeLabel")}
-          </label>
-          <input
-            id="game-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="K7Q4-MXR2"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={20}
-            className="w-32 rounded-md border border-slate-300 px-2 py-1.5 font-mono uppercase focus:border-brand-500 focus:outline-none"
-          />
-          <button type="submit" disabled={!code.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:border-brand-500 disabled:opacity-50">
-            {t("games.codeGo")}
-          </button>
-          {codeError && (
-            <span role="alert" className="w-full text-red-700">
-              {codeError}
-            </span>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+          {/* Hosting, from the top: the form below for somebody signed in, else signing in first and coming back to it. */}
+          {games !== null && (
+            <Link
+              href={signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}`}
+              className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
+              data-testid="host-game"
+            >
+              + {signedIn ? t("games.host") : t("games.hostSignIn")}
+            </Link>
           )}
-        </form>
+          <InviteCodeEntry />
+        </div>
       </div>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
 
+      {/* A game named in the address, with all it takes to decide (components/games/GameSummary.tsx). Someone else's game,
+          opened from a link to it: a booking at the venue from here came by a shared link (lib/booking-source.ts). */}
       {shared && (
-        <section className="rounded-xl border border-brand-300 bg-white p-4 shadow-sm" data-testid="shared-game">
-          <h2 className="text-sm font-semibold text-brand-900">{shared.link ? t("games.shared") : t("cfx.gameOpened")}</h2>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>
-              <ActivityGlyph sport={shared.game.sport} /> {dayLabel(shared.game.date)}, {formatHour(shared.game.startHour, t.locale)}–{formatHour(shared.game.endHour, t.locale)} ·{" "}
-              {/* Someone else's game, opened from a link to it: a booking at the venue from here came by a shared link (lib/booking-source.ts). */}
-              <Link href={withSource(`/venue/${shared.game.venueId}`, "shared")} className="underline">
-                {shared.game.venueName}
-              </Link>{" "}
-              · {t("games.hostedBy", { name: shared.game.hostName })}
-            </span>
-            {join(shared.game, "shared", shared.link)}
-          </div>
-        </section>
+        <GameSummary
+          t={t}
+          game={shared.game}
+          heading={shared.link ? t("games.shared") : t("cfx.gameOpened")}
+          venueHref={withSource(`/venue/${shared.game.venueId}`, "shared")}
+          action={join(shared.game, "shared", shared.link)}
+        />
       )}
 
       {sharedMissing && (
@@ -341,11 +343,12 @@ export default function GamesPage() {
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setSport("")} className={chip(sport === "")}>
+          <button onClick={() => pickSport("")} className={chip(sport === "")}>
             {t("games.allSports")}
           </button>
+          {/* Every activity offered here: a game opens on any booking that is not a class place (lib/games.ts openGame). */}
           {sports.map((s) => (
-            <button key={s} onClick={() => setSport(s)} className={chip(sport === s)}>
+            <button key={s} onClick={() => pickSport(s)} className={chip(sport === s)}>
               <ActivityGlyph sport={s} /> {sportLabel(t, s)}
             </button>
           ))}
@@ -407,51 +410,41 @@ export default function GamesPage() {
       </div>
 
       {games === null ? null : games.length === 0 ? (
-        <EmptyState title={t("games.none")} glyph="feature/games" actions={[{ label: t("acct.bookOne"), href: "/search" }]} />
+        // Nothing at all to join, or nothing for these choices: said differently, with a way on from each (brief §27).
+        narrowed({ sport, date, level, who, near }) ? (
+          <EmptyState
+            title={t("games.noneMatch")}
+            glyph="feature/games"
+            actions={[
+              ...(date ? [{ label: t("games.anyDay"), onClick: () => setDate("") }] : []),
+              ...(sport ? [{ label: t("games.allSports"), onClick: () => pickSport("") }] : []),
+              ...(near ? [{ label: t("games.anywhere"), onClick: () => setNear(null) }] : []),
+              { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}` },
+            ]}
+          />
+        ) : (
+          <EmptyState
+            title={t("games.none")}
+            body={t("games.noneBody")}
+            glyph="feature/games"
+            actions={[
+              { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}` },
+              { label: t("acct.bookOne"), href: "/search" },
+            ]}
+          />
+        )
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {games.map((g) => (
-            <li key={g.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`game-${g.id}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-semibold">
-                    <ActivityGlyph sport={g.sport} /> {dayLabel(g.date)}, {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
-                  </div>
-                  <div className="text-sm text-slate-600">
-                    <Link href={withSource(`/venue/${g.venueId}`, "marketplace")} className="underline">
-                      {g.venueName}
-                    </Link>{" "}
-                    · {g.courtName} · 📍 {g.area}
-                    {g.distanceKm !== undefined && ` · ${t("near.away", { km: g.distanceKm })}`}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                    <span className="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">
-                      {g.level ? levelLabel(t, g.level) : t("games.allLevels")}
-                    </span>
-                    {g.who !== "anyone" && (
-                      <span className="rounded-full bg-fuchsia-50 px-2 py-0.5 font-medium text-fuchsia-800">{t(`who.badge.${g.who}`)}</span>
-                    )}
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
-                      {g.spots - g.joined - g.held > 0 ? t.plural("games.spotsLeft", g.spots - g.joined - g.held) : t("games.waitingCount", { n: g.waiting })}
-                    </span>
-                    {g.intensity !== "any" && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{t(`games.intensity.${g.intensity}`)}</span>
-                    )}
-                    {g.adultsOnly && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{t("games.adultsOnly")}</span>}
-                    <span className="text-slate-500">
-                      {t("games.hostedBy", { name: g.hostName })}
-                      {g.hostLevel && ` (${levelLabel(t, g.hostLevel)})`}
-                    </span>
-                  </div>
-                  {g.note && <p className="mt-2 text-sm text-slate-700">“{g.note}”</p>}
-                </div>
-                {/* On a phone the share and Join make one row under the game, Join at the right; on a wider screen they stand at
-                    the card's right. */}
-                <div className="flex w-full items-center justify-between gap-3 sm:block sm:w-auto sm:text-right">
-                  <div className="font-bold">{g.share > 0 ? t("games.share", { amount: g.share.toFixed(2) }) : t("games.free")}</div>
-                  <div className="sm:mt-2" data-testid={`game-action-${g.id}`}>{join(g, "list")}</div>
-                </div>
-              </div>
+            <li key={g.id}>
+              <GameCard
+                t={t}
+                game={g}
+                full
+                testId={`game-${g.id}`}
+                venueHref={withSource(`/venue/${g.venueId}`, "marketplace")}
+                action={join(g, "list")}
+              />
             </li>
           ))}
         </ul>
@@ -532,10 +525,12 @@ function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
         </button>
       </span>
     );
-  const full = g.joined + g.held >= g.spots;
+  // Worded as the card words it (components/games/GameCard.tsx): somebody who left or was turned down may ask again.
+  const way = gameAction({ ...g, yours: false, mine: null });
+  if (way === "view") return <span className="text-sm text-slate-500">{t("games.card.full")}</span>;
   return (
     <button onClick={() => void act(`/api/games/${g.id}`, { action: "join", link })} className={button}>
-      {full ? t("games.joinWaitlist") : g.autoAccept ? t("games.join") : t("games.ask")}
+      {t(GAME_ACTION_KEY[way])}
     </button>
   );
 }
@@ -1179,17 +1174,23 @@ function OpenOne({
   // The group whose members are each invited and answer in or out (lib/roll-call.ts); "" none.
   const [groupId, setGroupId] = useState("");
   const groups = useMyGroups();
+  // The codes of the bookings a game can be opened on now, by the server's own rules (lib/games.ts hostableBookings):
+  // a booking split with friends, held until paid or looking for an opponent is not offered. Null until known.
+  const [hostable, setHostable] = useState<string[] | null>(null);
 
   useEffect(() => {
     fetch("/api/my/bookings", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : { bookings: [] }))
       .then((d) => setBookings(d.bookings ?? []));
-    // Come from a booking ("find players or invite your group"): that booking chosen, and the form in view.
+    fetch("/api/games/hostable", { cache: "no-store" })
+      .then((r) => (r.ok ? readJson(r) : null))
+      .then((d) => setHostable(Array.isArray(d?.codes) ? d.codes : null))
+      .catch(() => {});
+    // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
     const named = new URLSearchParams(window.location.search).get("booking");
-    if (named) {
-      setCode(named.toUpperCase());
+    if (named) setCode(named.toUpperCase());
+    if (named || window.location.hash === "#open-game")
       window.setTimeout(() => document.getElementById("open-game")?.scrollIntoView?.({ block: "start" }), 300);
-    }
   }, []);
 
   const now = new Date();
@@ -1198,6 +1199,7 @@ function OpenOne({
       b.status === "confirmed" &&
       b.classId === null &&
       !hosted.includes(b.code) &&
+      (hostable === null || hostable.includes(b.code)) &&
       slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
   );
   const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? upcoming[0];
@@ -1345,9 +1347,11 @@ function OpenOne({
             onChange={(e) => setNote(e.target.value)}
             className={`min-w-0 flex-1 ${input}`}
           />
+          {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spots} share={share === "" ? suggested : Number(share)} />}
           <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("games.openIt")}</button>
         </form>
       )}
     </section>
   );
 }
+

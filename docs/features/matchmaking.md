@@ -37,8 +37,9 @@ game is listed only if it keeps a waiting list), and ask to join; the host
 accepts or declines from the same page, or lets anybody straight in. On a
 phone, the level and who may join fold under *More filters* (which says how
 many are on), so the games come into view sooner; sport, day and place stay
-in view, and each game's share and the way to join share one row under it,
-the button at the right (`tests/components/games-screens.test.tsx`). The
+in view, and each game's share and the way to join share one row at the foot
+of its card, the button at the right (`tests/components/games-screens.test.tsx`;
+[finding open games](#finding-open-games)). The
 `/play` page gathers games, tournaments and leagues, each card saying how many
 there are, or in words that there are none yet (`src/lib/play-cards.ts`), and teams
 [looking for an opponent](#finding-an-opponent). Everything needs an
@@ -95,6 +96,109 @@ and only that (`src/lib/games.ts`).
   booking owes it again (joining moves no money: the venue refunds), and points
   to the game's own card (`/games?game=ID`) for *Suggested players* or a link
   to share. Somebody leaving because their account is closed is not named.
+  Each email about a game leads to the game itself (`/games?game=ID`) for
+  whoever still has something to do in it: the host (somebody asked, joined
+  or left), and a player accepted, invited, offered a freed place, told of a
+  new time or a new share, reminded the day before, or asked to answer a
+  change of time; an email of suggested games naming one game leads to it.
+  One telling a player they were declined or removed, or that the game is
+  off, leads to the list of games (`/games`), since a private game is no
+  longer theirs to open (`tests/games-play.test.ts`).
+
+### Finding open games
+
+`/games` lists public games as cards drawn by one component, the same on the
+front page (and ready for `/play`): the sport, the day and the start and end
+time, the venue and its area (the court too on `/games`), how far away when a
+place was chosen, the level, women or men only and 18+ where the game says
+so, *x of y players* and the places left, the host's first name (with their
+level), the share each player pays *to the venue* or *Free to join*, and the
+way in, worded by what the game does: *Join* where the host lets everybody
+in, *Ask to join* where the host decides, *Join the waiting list* where it is
+full; *View game* where there is nothing to join (yours, already asked, or
+full with no list). The host plays too, so *x of y* counts the host and
+those accepted (`joined + 1` of `spots + 1`); a place held for somebody
+counts as taken, and those waiting are said as *Full, n waiting*, never as
+in. A card shows only what the game holds: no pictures of people, and never
+the booking's code (`src/components/games/GameCard.tsx`).
+
+**The choices are in the address**: `?sport=&date=&level=&who=&near=lat,lng&km=&where=`
+(`src/components/games/game-filters.ts`). They are read when the page opens,
+each new choice is a new step in the browser's history, and Back and Forward
+return to the choices before, the games shown staying until the new ones
+come; so a list can be reloaded and passed on. Other parameters (`game`,
+`link`, `booking`) are kept as they are. A place typed keeps its name and its
+point; the phone's own position (*Near me*) is written to two decimals, about
+a kilometre, so an address passed on does not say exactly where its sender
+stood.
+
+**The sport.** A sport picked by hand on `/games` (or *All sports*) is kept
+for a year in the cookie `ms_play_sport` (the sport's id, or `all`;
+`SameSite=Lax`), for the default sport on Play and Games. That default is
+decided on the server (decision D2 of the Play redesign, 6 December 2026):
+the address first, then the person's recent games, entries and bookings,
+then this cookie, then all sports, each checked against the sports offered;
+there is no stored favourite sport. On `/games` today only the address
+chooses the sport, until the server's default is wired in. The sport chips
+are every activity offered here, gym, swimming and kayak hire included,
+because a game opens on any booking that is not a class place (`openGame`
+refuses classes, not activities); whether a game suits a booking sold per
+place is [known limitation B114](../roadmap/known-limitations.md#booking-and-availability-b).
+
+**When nothing is listed**, the page says which: *No open games match these
+choices*, with *Any day*, *All sports* or *Anywhere* for each choice that
+narrows it, and *Host a game*; or, with no choices, that there are none yet,
+with *Host a game* and *Book a court*. No count of zero is shown
+(`tests/components/games-play.test.tsx`).
+
+### A game's summary
+
+A game named in the address (`/games?game=ID`, from a card, an email, a link
+or an invitation code) is shown on top with what it takes to decide
+(`src/components/games/GameSummary.tsx`): what is played and where, when it
+starts and ends, the host's first name and level, the level and kind of game,
+who can join (and 18 and over, as each player declares), the players and
+places left, and what each player pays: the share to the venue, online once
+they are in where the venue takes payment online, else at its counter,
+towards the court; nobody pays the host, and joining books no court. It says
+how joining works (straight in, the host decides, the waiting list, or full
+with none), shows the host's note, and under *If plans change*: leaving until
+the start with a share paid refunded by the venue and the place passed on;
+a game called off, or its booking cancelled, emailing everybody in it with
+shares refunded; a game that does not fill going ahead with the share
+unchanged, the rest of the court being the host's booking; and that the host
+can change the share only until somebody has paid it. A game no longer open
+says *Not taking players* or *Called off* and offers no way in. Nothing about
+anybody's contact is shown, and nothing about check-in, which is the host's
+booking's own. Who may see a game is unchanged: a private one only through
+its host's invitations, links and codes ([below](#invitations-links-and-private-games)).
+
+### Hosting: where it starts and what it costs
+
+*Host a game* is at the top of `/games`: signed in, it leads to the form
+(`#open-game`); signed out, to signing in and back to it. The account page
+offers *Open this booking to players* on each booking still to come that a
+game could be opened on now, leading to the form with that booking chosen
+(`/games?booking=CODE`); the form's list of bookings is the same set. Both
+ask the server (`GET /api/games/hostable`, `hostableBookings` in
+`src/lib/games.ts`), which applies the rules opening a game applies to the
+booking itself: the person's own, not for somebody they manage, confirmed,
+not a class place, not started, at a venue taking bookings, not held until
+paid, not already a game, not looking for an opposing team, and not split
+with friends. A booking used one way is not used another: a split refuses a
+booking with a game, and opening a game refuses a booking split with friends
+(`409 GAME_BOOKING_SPLIT`, B112). There is no *Organise again* from a past
+game: nothing prefills a new game from an old one.
+
+The form explains the money as it is filled in
+(`src/components/games/CostExplained.tsx`): the court's price, the host's
+booking; how many players pay what share to the venue; the host's part if
+every place fills; that places left empty stay the host's, each adding its
+share, and the game still goes ahead; that a player who leaves or is removed
+is refunded by the venue and the booking owes it again, as for every share
+paid when the game is called off; that the share can change only until
+somebody has paid it; and that nobody pays the host. These are words only:
+the server decides as before (`tests/components/games-play.test.tsx`).
 
 ### A game's note
 
@@ -391,7 +495,9 @@ and links lead to it: a link lasts what the host chooses (at most 14 days,
 never past the game), only the SHA-256 of its secret is kept, and the host
 can withdraw every link at once. A link is a way in, not the host's yes.
 Each link also has a short code, such as `K7Q4-MXR2`, for reading out or
-typing: on *Find a game*, **Join with a code** opens the game it leads to, and
+typing: under *Have an invitation code?* on *Find a game*
+(`src/components/games/InviteCodeEntry.tsx`, ready for `/play`), **Join with
+a code** opens the game it leads to, and
 the code then does exactly what the link does. It lasts and is withdrawn with
 its link; only its hash is kept; case, spaces and the dash do not matter, and
 O, I and L read as 0, 1 and 1. A wrong, withdrawn or run-out code, or one for a
@@ -920,12 +1026,23 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
 | How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/page.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
+| The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/page.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
+| The bookings a game opens on (B112), a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx` | `tests/games-play.test.ts` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |
 
 Which parts are verified, and how, is in
 [feature status](../product/feature-status.md#open-games-and-matchmaking).
 
 ## Open decisions and known issues
+
+- Decided for the Play redesign (6 December 2026): the default sport on Play
+  and Games comes from the server (D2, [above](#finding-open-games)); games
+  get no title, format or equipment fields in this round (D4); a wrong,
+  withdrawn, run-out or closed invitation code keeps its one answer (D5,
+  [ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md));
+  no analytics are added (D6). A player whose share cannot be paid online
+  because the court is already paid in full is told to settle with the host,
+  which these pages do not say ([B113](../roadmap/known-limitations.md#booking-and-availability-b)).
 
 - Moving a game is decided by its owner: a called-off game does not block
   its booking, a game with players moves only as a proposal they answer or
