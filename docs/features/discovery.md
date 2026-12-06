@@ -436,6 +436,9 @@ nothing else (`src/lib/seo.ts`):
   first photo for shared links, and a schema.org `SportsActivityLocation`
   (address, map pin, opening hours, sports). A private venue, a members-only
   one kept out of search, a draft or a suspended one asks not to be indexed.
+- The marketplace's pages for venues (`/for-venues` and its type pages) have
+  their own preview pictures and structured data
+  ([sharing and search](venue-guide.md#sharing-and-search)).
 
 **Installing as an app**: `/manifest.webmanifest` lets a phone, or the front
 desk's tablet, add the site to its home screen and open it full screen in the

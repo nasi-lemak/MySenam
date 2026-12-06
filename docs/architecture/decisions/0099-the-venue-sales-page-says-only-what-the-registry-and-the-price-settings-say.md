@@ -47,3 +47,9 @@ its feature-status row, and the invoices already price a venue from one function
 - A provider checked against its live service changes its feature-status row and `LIVE_VERIFIED` together, and the label goes.
 - The three screens are retaken by script when the screens they show change; they are not regenerated on every build.
 - The page has no dark theme, as the application has none.
+- What search engines and shared links are told follows the same rule
+  ([sharing and search](../../features/venue-guide.md#sharing-and-search)): the structured data's offers come from
+  `venueOffer()` and its questions from the list the page renders, never a rating or a review; the preview picture states
+  no price. *The team's:* the picture is drawn by a route the metadata names at the site's own origin, rather than by
+  Next's `opengraph-image` file, whose address would rest on a `metadataBase` the application does not set and could
+  not follow a storefront's host.

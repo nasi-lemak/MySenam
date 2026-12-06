@@ -1,15 +1,18 @@
 import { GlyphTile } from "@/components/Glyph";
+import JsonLd from "@/components/JsonLd";
 import { BUSINESS_TONES } from "@/lib/icons/glyphs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import FitGuide from "@/components/fit/FitGuide";
 import PricingPreview from "@/components/fit/PricingPreview";
+import { breadcrumbJsonLd, shareLocale, sharing } from "@/lib/for-venues-seo";
 import { businessType } from "@/lib/guide/business-types";
 import { typeName } from "@/lib/guide/public/present";
 import { guideAddress, parseSelection, type Params } from "@/lib/guide/public/select";
 import { fitView } from "@/lib/guide/public/view";
-import { serverT } from "@/lib/locale";
+import { translator } from "@/lib/i18n";
+import { currentSiteName, serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
 import { siteOrigin } from "@/lib/seo";
 import { venueOffer } from "@/lib/venue-offer";
@@ -20,7 +23,9 @@ import { venueOffer } from "@/lib/venue-offer";
  * (docs/features/venue-guide.md#the-public-guide). The same content as the
  * picker shows for that choice, from the same model, in the same layers: at a
  * glance, how it fits, a typical day, revenue, real screens, what is set up,
- * capabilities and limitations; then its prices. Writes nothing.
+ * capabilities and limitations; then its prices. Writes nothing. A shared
+ * link shows its own picture (`share-image/`), and search engines are told
+ * where it sits: under For venues (docs/features/venue-guide.md#sharing-and-search).
  */
 export const dynamic = "force-dynamic";
 
@@ -32,11 +37,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const known = businessType(type);
   if (!known || !isMarketplace()) return { title: t("fit.title"), robots: { index: false, follow: false } };
   const name = typeName(t, known.id);
-  return {
-    title: t("fit.type.title", { type: name }),
-    description: t("fit.type.desc", { type: name }),
-    alternates: { canonical: `${await siteOrigin()}/for-venues/${known.id}` },
-  };
+  const origin = await siteOrigin();
+  const page = `/for-venues/${known.id}`;
+  const title = t("fit.type.title", { type: name });
+  const description = t("fit.type.desc", { type: name });
+  // The picture is in the language it is drawn in (`shareLocale`), and so is what it says.
+  const alt = typeName(translator(shareLocale(), await currentSiteName()), known.id);
+  return { title, description, alternates: { canonical: `${origin}${page}` }, ...sharing(origin, page, title, description, alt) };
 }
 
 export default async function ForVenueTypePage({ params, searchParams }: Props) {
@@ -47,8 +54,15 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
   const selection = { types: [known.id], activities: parseSelection(await searchParams).activities };
   const view = fitView(selection);
   const name = typeName(t, known.id);
+  const origin = await siteOrigin();
   return (
     <div className="mx-auto max-w-5xl space-y-10 py-2">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: t("fit.nav"), url: `${origin}/for-venues` },
+          { name, url: `${origin}/for-venues/${known.id}` },
+        ])}
+      />
       <header className="max-w-2xl">
         <div className="flex items-center gap-3">
           <GlyphTile name={`business/${known.id}`} tone={BUSINESS_TONES[known.id]} size={48} />

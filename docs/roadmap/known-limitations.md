@@ -873,7 +873,16 @@ The public guide, the setup journey, the playbook and the contextual help
   (a [roadmap](roadmap.md) proposal), no dark theme (the application has
   none) and no analytics, so nothing says which sections visitors use. Its
   three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the
-  screens they show change.
+  screens they show change. Its preview picture for shared links
+  ([sharing and search](../features/venue-guide.md#sharing-and-search)) is
+  drawn with the one font Next bundles, which writes Latin letters only, in
+  its regular weight: it is in the install's first language when that is
+  English or Malay and otherwise in English, whatever the visitor reads the
+  page in. The previews and the structured data are tested in code, not yet
+  checked with a social network's link preview or a search engine's
+  rich-results validator; search engines decide for themselves whether to
+  show a `FAQPage` or an offer, and Google shows FAQ results only for a few
+  kinds of site.
 - **The illustrative examples** on the public guide use a 24-hour
   cancellation cutoff to show a policy; a venue's own default is 2 hours
   ([booking](../features/booking.md)).

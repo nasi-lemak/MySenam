@@ -938,6 +938,7 @@ rendering every page, its metadata and the sitemap
 | ----- | ---------- |
 | `/for-venues` | Bare, the [sales page](#the-sales-page) with the picker in it. The picker: the thirteen kinds of business, several at once, and a refinement by activity (the catalogue's keys). A plain `GET` form, so it works with no script; the choice is in the address, `?types=a,b&activities=x` (a form's repeated boxes and a comma list mean the same; what does not exist is ignored). With a choice it shows the tailored explanation, and the form's answer opens there (`#fit-result`: what was chosen, with *Change your choice* back up to the picker), not at the top of the picker; bare it is the indexed page, and a choice is `noindex` with the bare page as its canonical address |
 | `/for-venues/[type]` | One server-rendered, indexable page for each business type (`BUSINESS_TYPE_IDS`): its own title, description and canonical address, in the visitor's language, then the [pricing preview](#the-sales-page). `?activities=` refines it; a type that does not exist is `404` |
+| `/for-venues/share-image`, `/for-venues/[type]/share-image` | The pages' preview pictures for shared links ([sharing and search](#sharing-and-search)) |
 | `/sitemap.xml` | Lists `/for-venues` and each type page, in marketplace mode and not on a storefront |
 
 The site navigation has the link (*For venues*, beside *List your venue*), and
@@ -1162,6 +1163,43 @@ through: the page points to the draft a venue sets up and tests before going
 live (a sandbox is a [roadmap](../roadmap/roadmap.md) proposal). Retake the
 screens when those screens change.
 
+### Sharing and search
+
+A shared link to `/for-venues` or a type page shows a preview picture, and
+search engines are told what the page sells, in schema.org's words, from the
+same sources as the page (`src/lib/for-venues-seo.ts`):
+
+- **The preview picture** (1200 × 630 PNG) is drawn on each request by
+  `/for-venues/share-image` and `/for-venues/[type]/share-image`
+  (`src/components/fit/ShareImage.tsx`): the site's name, the page's own
+  heading and the line under it (for a type page, *For venues*, the type's name
+  and *How … fits your business*), and the page's address, in ink on the sky
+  field with the address on lime. It states no price and no claim the page
+  does not make. It uses only the font Next bundles, so nothing is fetched to
+  draw it; that font writes Latin letters, so the picture is in the install's
+  first language when that is English or Malay, else in English
+  (`shareLocale`). A type that does not exist, or an install that is not the
+  marketplace, gets `404`.
+- **Open Graph and Twitter** (`summary_large_image`) carry the page's title,
+  description, canonical address and the picture at an absolute address on the
+  site's own origin. A chosen combination (`?types=`) has the same fields with
+  the bare page's address and the bare page's picture, and stays `noindex`.
+- **Structured data**, rendered on the server as
+  `<script type="application/ld+json">` with `<` escaped
+  (`src/components/JsonLd.tsx`):
+  - the bare `/for-venues`: a `SoftwareApplication` (`BusinessApplication`,
+    `Web`) whose `offers` come from `venueOffer()` alone, in the install's
+    currency (MYR, SGD): nothing set is an `Offer` at 0; a flat fee is an
+    `Offer` at that fee a month; saved tiers are an `AggregateOffer` with the
+    lowest monthly fee, the number of tiers, and the highest only when the plan
+    has a top (a last tier with no limit, or nothing added per court past it).
+    And a `FAQPage` of exactly the questions the page renders, from the same
+    list (`venueFaqItems`);
+  - each type page: a `BreadcrumbList`, *For venues* then the type.
+
+  A chosen combination has none. There is never an `aggregateRating`, a
+  `review` or a count.
+
 ### What it does not do
 
 It writes nothing and measures nothing: no cookie, no analytics, no tracking
@@ -1267,7 +1305,9 @@ feature status and the dictionaries), `tests/guide-public-pages.test.tsx` (the
 pages, metadata, the sitemap, no writes), `tests/components/fit-guide.test.tsx`
 (stepper, tabs, labels, targets), `tests/for-venues-sales.test.tsx` (the sales page:
 the offer against the price settings and `/pricing`, a Singapore install, the
-labels, the screens, the questions, the picker's kept activities) and `tests/guide-public-handoff.test.tsx` (the
+labels, the screens, the questions, the picker's kept activities), `tests/for-venues-seo.test.tsx` (the preview
+pictures drawn with no fetch, Open Graph and Twitter on the canonical addresses, the structured data against
+`venueOffer()` and the rendered questions, a Singapore install, no rating or review) and `tests/guide-public-handoff.test.tsx` (the
 choice through the form to `venue_guide`). The
 concurrent-save and tenancy tests, and the playbook's tenancy and change tests,
 are run on Postgres as well as PGlite. A test

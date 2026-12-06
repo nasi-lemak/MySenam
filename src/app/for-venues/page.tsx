@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import JsonLd from "@/components/JsonLd";
 import AiAssistants from "@/components/fit/AiAssistants";
 import CapabilityOverview from "@/components/fit/CapabilityOverview";
 import FitGuide from "@/components/fit/FitGuide";
@@ -10,11 +11,13 @@ import IntegrationsOverview from "@/components/fit/IntegrationsOverview";
 import OfferFacts from "@/components/fit/OfferFacts";
 import PricingPreview from "@/components/fit/PricingPreview";
 import ProductTour from "@/components/fit/ProductTour";
-import VenueFaq from "@/components/fit/VenueFaq";
+import VenueFaq, { venueFaqItems } from "@/components/fit/VenueFaq";
 import VenueHero from "@/components/fit/VenueHero";
+import { applicationJsonLd, faqJsonLd, shareImagePath, shareLocale, sharing } from "@/lib/for-venues-seo";
 import { fitView } from "@/lib/guide/public/view";
 import { isEmptySelection, parseSelection, type Params } from "@/lib/guide/public/select";
-import { serverT } from "@/lib/locale";
+import { translator } from "@/lib/i18n";
+import { currentSiteName, serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
 import { siteOrigin } from "@/lib/seo";
 import { venueOffer } from "@/lib/venue-offer";
@@ -36,6 +39,11 @@ import { venueOffer } from "@/lib/venue-offer";
  * In the visitor's language, which is why it is rendered for each request
  * rather than built once. The bare page is the one to index; a choice is a
  * view of the same content and points back to it.
+ *
+ * A shared link shows the page's own picture (`share-image/`), and the bare
+ * page tells search engines what it sells and the questions it answers, from
+ * the same offer and the same list of questions it renders
+ * (docs/features/venue-guide.md#sharing-and-search).
  */
 export const dynamic = "force-dynamic";
 
@@ -44,10 +52,16 @@ type Props = { searchParams: Promise<Params> };
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const t = await serverT();
   const chosen = !isEmptySelection(parseSelection(await searchParams));
+  const origin = await siteOrigin();
+  const title = chosen ? t("fit.title") : t("fv.metaTitle");
+  const description = t("fv.metaDesc");
+  // The picture is in the language it is drawn in (`shareLocale`), and so is what it says.
+  const alt = translator(shareLocale(), await currentSiteName())("fv.hero.title");
   return {
-    title: chosen ? t("fit.title") : t("fv.metaTitle"),
-    description: t("fv.metaDesc"),
-    alternates: { canonical: `${await siteOrigin()}/for-venues` },
+    title,
+    description,
+    alternates: { canonical: `${origin}/for-venues` },
+    ...sharing(origin, "/for-venues", title, description, alt),
     ...(chosen ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -60,7 +74,8 @@ export default async function ForVenuesPage({ searchParams }: Props) {
   const selection = parseSelection(await searchParams);
   const view = fitView(selection);
   const offer = await venueOffer();
-  const ai = <AiAssistants t={t} url={`${await siteOrigin()}/api/mcp`} />;
+  const origin = await siteOrigin();
+  const ai = <AiAssistants t={t} url={`${origin}/api/mcp`} />;
 
   if (!view.empty)
     return (
@@ -78,6 +93,16 @@ export default async function ForVenuesPage({ searchParams }: Props) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-16 py-2">
+      <JsonLd
+        data={applicationJsonLd({
+          name: await currentSiteName(),
+          url: `${origin}/for-venues`,
+          description: t("fv.metaDesc"),
+          image: `${origin}${shareImagePath("/for-venues")}`,
+          offer,
+        })}
+      />
+      <JsonLd data={faqJsonLd(venueFaqItems(t, offer))} />
       <div className="space-y-8">
         <VenueHero t={t} offer={offer} />
         <OfferFacts t={t} offer={offer} />
