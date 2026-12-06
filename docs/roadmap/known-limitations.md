@@ -875,10 +875,18 @@ The public guide, the setup journey, the playbook and the contextual help
   by the data. The capabilities' outcomes (*why it matters*) are written in
   English and machine-assisted in Malay, Chinese and Tamil, awaiting native
   review; they say what a capability is for, never what it will save or earn,
-  and nothing measures whether a venue sees that result. It has no interactive demo
-  (a [roadmap](roadmap.md) proposal) and no dark theme (the application has
-  none). Its three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the
-  screens they show change. Its preview picture for shared links
+  and nothing measures whether a venue sees that result. It has no interactive demo:
+  its walkthrough is screenshots of the application at a demo venue, which a
+  visitor pages through but cannot use (a sandbox is a [roadmap](roadmap.md)
+  proposal), and no dark theme (the application has none). Its ten screens are
+  retaken by hand (`scripts/for-venues-shots.mjs`) when the screens they show
+  change, so a screen can lag the application until then; they are English
+  only, under words in the visitor's language. The staff screens are taken as
+  the install's owner, so the day list shows a column of venues a venue's own
+  staff do not see, and the cash-up shows the demo's invented payments as *Not
+  recorded*, since the demo does not record how they were paid. Its speed is a
+  lab measurement on one machine ([the sales page](../features/venue-guide.md#speed-and-accessibility)),
+  not field data. Its preview picture for shared links
   ([sharing and search](../features/venue-guide.md#sharing-and-search)) is
   drawn with the one font Next bundles, which writes Latin letters only, in
   its regular weight: it is in the install's first language when that is

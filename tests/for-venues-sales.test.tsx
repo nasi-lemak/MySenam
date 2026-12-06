@@ -140,8 +140,9 @@ describe("the page's claims", () => {
 
   it("shows real screens, each said to be a demo venue with invented data, and says there is no live demo", async () => {
     const d = await page();
+    // Every step of the guided walkthrough, all listed as the page is served (tests/components/for-venues-tour.test.tsx).
     const shots = [...d.querySelectorAll("#see-it img")];
-    expect(shots.length).toBe(3);
+    expect(shots.length).toBe(10);
     for (const img of shots) {
       expect(img.getAttribute("alt")!.length).toBeGreaterThan(20);
       expect(img.getAttribute("width")).toBeTruthy();

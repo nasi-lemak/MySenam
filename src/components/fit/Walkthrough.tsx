@@ -4,6 +4,7 @@ import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { fill } from "@/lib/i18n";
 import type { StepPresentation } from "@/lib/guide/public/present";
 import IllustrativeScreen from "./IllustrativeScreen";
+import RealScreenFigure from "./RealScreenFigure";
 
 /**
  * One journey, step by step: who does what, what they see, what MySenam
@@ -32,6 +33,8 @@ export interface WalkthroughText {
   illustration: string;
   /** "Illustrated screen: {title}" */
   screenOf: string;
+  /** "Real screen at a demo venue": the label of a step's real screen, where it has one. */
+  realScreen: string;
 }
 
 /** Whether this is the browser after hydration: false on the server and for the first paint, true after. */
@@ -137,7 +140,11 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
                     </p>
                   )}
                 </div>
-                <IllustrativeScreen title={s.screen.title} lines={s.screen.lines} note={text.illustration} label={fill(text.screenOf, { title: s.screen.title })} />
+                {s.real ? (
+                  <RealScreenFigure name={s.real.name} alt={s.real.alt} label={text.realScreen} />
+                ) : (
+                  <IllustrativeScreen title={s.screen.title} lines={s.screen.lines} note={text.illustration} label={fill(text.screenOf, { title: s.screen.title })} />
+                )}
               </div>
             </li>
           );

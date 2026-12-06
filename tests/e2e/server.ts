@@ -44,10 +44,23 @@ export default async function setup(project: TestProject) {
     project.provide("e2eUrl", process.env.E2E_URL.replace(/\/$/, ""));
     return;
   }
+  const app = await startApp();
+  server = app.server;
+  project.provide("e2eUrl", app.url);
+  return async () => {
+    server?.kill("SIGTERM");
+  };
+}
+
+/**
+ * The built app on a free port, as `setup` starts it; `extra` adds to its environment. A test file that needs the
+ * app run another way (the marketplace's own pages: `for-venues.e2e.ts`) starts its own with this, and stops it.
+ */
+export async function startApp(extra: Record<string, string> = {}): Promise<{ url: string; server: ChildProcess }> {
   if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) throw new Error("Build the app first: npm run build");
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  server = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1", "--keepAliveTimeout", String(IDLE_KEEP_MS)], {
+  const server = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["start", "-p", String(port), "-H", "127.0.0.1", "--keepAliveTimeout", String(IDLE_KEEP_MS)], {
     cwd: ROOT,
     env: {
       ...withoutProviderEnv(process.env),
@@ -65,6 +78,7 @@ export default async function setup(project: TestProject) {
       // password: the one way staff two-factor authentication is left off there (lib/two-factor.ts `staffTwoFactor`, ADR 0064). Said in its log.
       MYSENAM_STAFF_2FA: "off",
       MYSENAM_SYNTHETIC_DATA: "on",
+      ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -89,10 +103,7 @@ export default async function setup(project: TestProject) {
     if (Date.now() > deadline || server.exitCode !== null) throw new Error(`The app did not start:\n${log}`);
     await new Promise((r) => setTimeout(r, 250));
   }
-  project.provide("e2eUrl", url);
-  return async () => {
-    server?.kill("SIGTERM");
-  };
+  return { url, server };
 }
 
 declare module "vitest" {

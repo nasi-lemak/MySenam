@@ -34,6 +34,14 @@ export interface ScreenRow {
   about?: string[];
 }
 
+/**
+ * The real screens of the application at a demo venue (`scripts/for-venues-shots.mjs`, `src/assets/for-venues/`):
+ * the sales page's walkthrough shows them, and a journey step shows the one that is that step.
+ * `components/fit/shots.ts` holds an image for each; `fv.walk.<name>.t|d|alt` are its title, sentence and alt text.
+ */
+export const REAL_SCREENS = ["customer", "customer-sheet", "customer-booking", "desk", "desk-schedule", "desk-counter", "desk-cashup", "owner-prices", "owner", "owner-occupancy"] as const;
+export type RealScreen = (typeof REAL_SCREENS)[number];
+
 export interface StepNote {
   id: string;
   /** Every one must be listed for the note to be shown. */
@@ -55,6 +63,8 @@ export interface WorkflowStep {
   limits?: string[];
   /** The illustrative screen's lines; its title is the step's own. */
   screen: ScreenRow[];
+  /** A real screen at the demo venue that shows this very step, where one was taken; shown beside the illustration's words instead of it. */
+  real?: RealScreen;
 }
 
 export interface Workflow {
@@ -80,6 +90,9 @@ export const stepChecksKey = (id: string): Phrase => key(`fit.s.${id}.c`);
 export const stepNoteKey = (id: string, noteId: string): Phrase => key(`fit.s.${id}.x.${noteId}`);
 export const tokenKey = (id: string): Phrase => key(`fit.tk.${id}`);
 export const actorKey = (a: Actor): Phrase => key(`fit.actor.${a}`);
+export const realTitleKey = (s: RealScreen): Phrase => key(`fv.walk.${s}.t`);
+export const realTextKey = (s: RealScreen): Phrase => key(`fv.walk.${s}.d`);
+export const realAltKey = (s: RealScreen): Phrase => key(`fv.walk.${s}.alt`);
 
 /** A literal token (`#19:00–20:00`) is shown as it is, without the `#`. */
 export const isLiteral = (token: string): boolean => token.startsWith("#");

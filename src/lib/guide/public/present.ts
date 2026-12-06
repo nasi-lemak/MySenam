@@ -2,7 +2,7 @@ import type { T } from "../../i18n";
 import { sportLabel } from "../../i18n";
 import { availabilityOf, capability, type Availability, type Capability, type Integration } from "../capabilities";
 import { businessType, type BusinessTypeId } from "../business-types";
-import { actorKey, isLiteral, isMoney, stepChecksKey, stepNoteKey, stepSeesKey, stepTitleKey, tokenKey, workflowIntroKey, workflowTitleKey, type ScreenRow, type Tone } from "./model";
+import { actorKey, isLiteral, isMoney, realAltKey, stepChecksKey, stepNoteKey, stepSeesKey, stepTitleKey, tokenKey, workflowIntroKey, workflowTitleKey, type RealScreen, type ScreenRow, type Tone } from "./model";
 import { claimsOf, type ShownStep } from "./workflows";
 import { offeredIntegrations, type FitView, type ListedCapability, type Origin, type ShownWorkflow } from "./view";
 import type { Phrase } from "../../i18n";
@@ -34,6 +34,8 @@ export interface StepPresentation {
   /** What the step says is not there, with what to do instead. */
   limits: { id: string; title: string; alternative: string }[];
   screen: { title: string; lines: ScreenLine[] };
+  /** The real screen at the demo venue that shows this step, with its alt text; null where only the illustration does. */
+  real: { name: RealScreen; alt: string } | null;
 }
 
 export interface WorkflowPresentation {
@@ -91,6 +93,7 @@ function presentStep(t: T, shown: ShownStep, number: number, listed: ReadonlySet
       .filter((c): c is Capability => c !== undefined)
       .map((c) => ({ id: c.id, title: t(c.titleKey), alternative: c.alternativeKey ? t(c.alternativeKey) : "" })),
     screen: { title: t(stepTitleKey(step.id)), lines: shown.rows.map((r) => ({ text: lineText(t, r), tone: r.tone, as: r.as })) },
+    real: step.real ? { name: step.real, alt: t(realAltKey(step.real)) } : null,
   };
 }
 

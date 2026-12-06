@@ -1000,7 +1000,9 @@ limits and the prerequisites stay on the page, folded where they are detail.
    journey at a time) of stepped walkthroughs: for each step who does it, what
    they see, what MySenam checks (folded, closed, under *How MySenam checks
    this*, with the step's notes), the capabilities it relies on, and a small
-   *illustrative* screen with made-up sample data, labelled as such. The
+   *illustrative* screen with made-up sample data, labelled as such, or, where
+   one was taken, the [real screen](#the-screens) of that step at the demo
+   venue, labelled as that. The
    journeys: a customer booking a court, staff booking at the counter, paying
    online, membership benefits, passes, class enrolment, a lesson with a coach,
    a parent registering a child, tournaments, leagues, open games, equipment
@@ -1010,8 +1012,8 @@ limits and the prerequisites stay on the page, folded where they are detail.
 5. **Revenue opportunities**: the ways of selling the choice lists and that are
    available (`FitView.revenue`, from `REVENUE_CAPABILITIES`), each its outcome
    then its title and blurb, four shown and the rest folded. It promises no income.
-6. **Product demonstration**: the three real screens of the
-   [sales page](#the-sales-page).
+6. **Product demonstration**: the guided walkthrough of real screens of the
+   [sales page](#the-screens).
 7. **What you would set up**: the available capabilities, grouped in the order a
    venue is set up, each its outcome then its title and blurb, four in a group
    shown and the rest folded.
@@ -1052,8 +1054,9 @@ from this same model (`guide_business_types`, `guide_fit`), and, under *How to
 connect*, a line on a venue's own key kept in an environment variable.
 
 There are no testimonials, savings or statistics; the only figures are the
-made-up sample data in the illustrative screens and the counts of capabilities
-(and, on the sales page, how many kinds of business a group is typical for).
+made-up sample data in the illustrative screens, the demo venue's invented
+data in the real screens, and the counts of capabilities (and, on the sales
+page, how many kinds of business a group is typical for).
 
 ### Where the content lives
 
@@ -1065,7 +1068,8 @@ All of it is data derived from the shared model; none is copied from it.
   names, `optional`, and its screen's lines (`fit.tk.<token>` phrases; `#…` is
   a literal, `$40` an amount in the install's currency; `about` names the
   capabilities a line speaks of by name, so it goes where the install does not
-  offer them).
+  offer them), and `real`, the [real screen](#the-screens) that shows the
+  step, where there is one.
 - `public/workflows.ts`: `WORKFLOWS`, each journey's steps in order;
   `shownSteps` (what a selection's capabilities allow, less a limit or a line
   about what the install does not offer), `claimsOf` (what a shown step claims).
@@ -1165,7 +1169,7 @@ an `h2` with its own anchor (`src/components/fit/`):
 | The commercial points: no commission, no setup fee, every feature included, paid straight to the venue (with *not yet checked against the live service* while the gateway's row is not live-verified), the free months, month to month | `OfferFacts.tsx` | The offer and [pricing](pricing.md); the points that need a fee are left out when none is set |
 | *Built for your kind of venue* (`#fit`): the picker and *Explore industry guides*, the thirteen type pages as a list of links | `FitPicker.tsx` | [The public guide](#the-public-guide) |
 | *Everything you need to run your venue* (`#everything`): every available capability by group, four shown and the rest folded, each with its label and, below its name, its [outcome](#outcomes). Each group says in a line why it matters; which kinds of business it is typical for (every kind in one phrase, up to five by name, more by count, or *any venue that needs it* where no kind lists it); and links to a deeper explanation, the *What you would set up* section of the industry guide that lists most of the group (the services section for the public API and e-invoicing). Then *What the labels mean*; then, folded (`#limits`), what MySenam does not do | `CapabilityOverview.tsx`, `StatusLabel.tsx` | The registry (`availableCapabilities`, `unsupportedCapabilities`, `availabilityOf`, `verificationOf`, `planned`, outcomes and themes) and the business types' capability lists |
-| *See it working* (`#see-it`): three real screens, the customer's, the front desk's and the owner's | `ProductTour.tsx`, `shots.ts` | `src/assets/for-venues/`, taken from the application at a demo venue (below) |
+| *See it working* (`#see-it`): a guided walkthrough of real screens, three people a few steps each: *Try booking* (the customer), *Manage today* (the front desk), *Run the business* (the owner) | `ProductTour.tsx`, `GuidedTour.tsx`, `shots.ts` | `src/assets/for-venues/`, taken from the application at a demo venue ([the screens](#the-screens)) |
 | *Pricing you can check* (`#pricing`): the tiers, an estimate for a number of courts or rooms, what is counted, and who is paid what: the monthly fee, commission (none), the venue's gateway, messages, other companies; *Full pricing and terms* | `PricingPreview.tsx`, `FeeEstimator.tsx` | The offer; the estimate is `priceFor`, the function the invoice uses |
 | *How getting started works* (`#get-started`): the form, the email, a draft, test bookings, going live, the first invoice | `GettingStarted.tsx` | [The marketplace](../product/marketplace.md) and [pricing](pricing.md) |
 | *Works with the services you use* (`#integrations`): the gateways this install offers, email, WhatsApp, MyInvois in Malaysia, a door or turnstile, the public API, each labelled | `IntegrationsOverview.tsx` | The registry |
@@ -1211,18 +1215,78 @@ guide of a choice and the type pages leave it out too
 
 ### The screens
 
-The three screens are the application itself at a demo venue, never a mock-up
-and never a real venue: `node scripts/for-venues-shots.mjs --url <install>`
-signs in as the owner of a development or staging install, fills it with the
-demo fortnight (`src/lib/demo.ts`, which refuses an install that has taken a
-real booking; its customers and bookings are invented), and saves the venue's
-own page, the bookings tab and the reports tab at 1280 × 800 as WebP, each tab
-from its own toolbar down (the install's alerts above it are the platform
-owner's). Each is
-captioned as a demo venue with invented data. There is no live demo to click
-through: the page points to the draft a venue sets up and tests before going
-live (a sandbox is a [roadmap](../roadmap/roadmap.md) proposal). Retake the
-screens when those screens change.
+The walkthrough is the application itself at a demo venue, never a mock-up,
+never a clickable imitation and never a real venue. Each step is a real screen
+and one sentence (`REAL_SCREENS` in `src/lib/guide/public/model.ts`, the images
+in `shots.ts`, the words `fv.walk.<screen>.t|d|alt` in the four customer
+dictionaries):
+
+| Person | Steps (screen) |
+| ------ | -------------- |
+| *Try booking*: your customers | Choose a time (`customer`: the venue's own page, each court's free hours with prices); See the price and book (`customer-sheet`: the booking form of a free hour, unsent); Find the booking again (`customer-booking`: My Booking found by an invented booking's code and phone) |
+| *Manage today*: the front desk | Today's bookings (`desk`: the day list); Every court at a glance (`desk-schedule`: the court schedule); Book at the counter (`desk-counter`: the counter's form with its ways of paying, unsent); Cash up (`desk-cashup`: the day's takings by way of paying) |
+| *Run the business*: owners and managers | Set your prices (`owner-prices`: off-peak and peak rates by court); See your takings (`owner`: the reports); See when you are busy (`owner-occupancy`: how full each hour of the week was, and each court) |
+
+Served as the page is, without script, it lists every step of every person
+with its picture, alt text and words. With script (`GuidedTour.tsx`) the three
+people are tabs (arrow keys, Home and End) and each shows one step at a time
+with *Previous*, *Next* and the steps listed beside it; a picture is loaded
+lazily, only when its step is shown, at its own width and height so nothing
+moves. It is captioned as real screens at a demo venue with invented data.
+There is no live demo to click through: the page points to the draft a venue
+sets up and tests before going live (a sandbox is a
+[roadmap](../roadmap/roadmap.md) proposal).
+
+A journey step of the public guide that one of these screens shows (`real` in
+`STEP_LIST`: choosing a court, the price, the day list, booking at the counter,
+the cash-up, the reports) shows that screen, labelled *Real screen at a demo
+venue*, in place of its illustration (`RealScreenFigure.tsx`); every other step
+keeps the illustration.
+
+**Retaking them.** `node scripts/for-venues-shots.mjs --url <install>` against
+a development or staging install with no real customers (a production build
+on an in-memory database is enough; see the script's head): it signs in as the
+owner (`SHOTS_EMAIL`, `SHOTS_PASSWORD`), fills the install with the demo
+fortnight or moves it onto today (`src/lib/demo.ts`, which refuses an install
+that has taken a real booking; its customers and bookings are invented), and
+saves each screen at 1280 × 800 as WebP, a staff screen from its own toolbar
+down so the install's alerts above it stay out. It books nothing (a booking it
+made would be real and end the demo); for the cash-up it marks three of today's
+invented bookings paid at the counter, which the next reload of the demo
+clears. The staff screens are taken as the install's owner, so the day list
+has the column of venues a venue's own staff do not see. Look at every image
+before committing it: each must show what its words say and nothing from
+outside the demo. Retake them when those screens change;
+`tests/components/for-venues-tour.test.tsx` holds each to 70 KB and to its
+words in four languages.
+
+### Speed and accessibility
+
+`tests/e2e/for-venues.e2e.ts` runs axe-core (WCAG 2.0 and 2.1, A and AA) on
+`/for-venues`, a choice of two kinds and a kind's own page, on a phone and a
+laptop, and on the walkthrough moved to another person and step: no serious or
+critical violation is allowed. It also works the walkthrough by keyboard. The
+end-to-end server is not a marketplace, so the file starts its own copy of the
+build as one.
+
+**A lab measurement, not field data.** `node scripts/mobile-audit.mjs --only
+perf --pages forVenues` on a local production build of this page's walkthrough
+(on top of commit `d26d6e6`), 6 December 2026, on a shared 4-core Intel Xeon
+at 2.3 GHz with 16 GB: a 390 × 844 phone at 2×, CPU slowed 4×, 400 ms added to
+each request, 1.6 Mbit/s down and 750 kbit/s up (about DevTools' *Fast 3G*),
+the cache off, the median of three cold loads of `/for-venues` in English:
+
+| Measure | Result |
+| ------- | ------ |
+| Largest contentful paint | 1.7 s (first paint 1.4 s) |
+| Cumulative layout shift | 0.012 |
+| Transferred | 566 kB in 19 requests: 383 kB of script (1,317 kB decoded), 88 kB of HTML, 15 kB of CSS, 48 kB of image |
+| Total blocking time | 100 ms (one long task); its first button answers a tap at 3.5 s |
+
+The one image fetched on arrival is the hero's; the walkthrough's ten
+screens (28 to 52 kB each) are fetched only when a step is shown. Most of the
+script is the English and Malay dictionaries every page carries (262 kB, B96 in
+[known limitations](../roadmap/known-limitations.md)), not this page's own.
 
 ### Sharing and search
 
@@ -1410,7 +1474,10 @@ pages, metadata, the sitemap, no writes), `tests/components/fit-guide.test.tsx`
 the offer against the price settings and `/pricing`, a Singapore install, the
 labels, the groups' why, *typical for* and deeper links, the screens, the
 questions, the picker's kept activities; the tailored guide's outcomes and
-folds, and a Singapore install's tailored guide and type page), `tests/for-venues-seo.test.tsx` (the preview
+folds, and a Singapore install's tailored guide and type page), `tests/components/for-venues-tour.test.tsx`
+(the real screens, their words in four languages, the walkthrough with and
+without script, the journey steps that show one), `tests/e2e/for-venues.e2e.ts`
+(axe-core on the pages for venues, the walkthrough by keyboard), `tests/for-venues-seo.test.tsx` (the preview
 pictures drawn with no fetch, Open Graph and Twitter on the canonical addresses, the structured data against
 `venueOffer()` and the rendered questions, a Singapore install, no rating or review) and `tests/guide-public-handoff.test.tsx` (the
 choice through the form to `venue_guide`). The
