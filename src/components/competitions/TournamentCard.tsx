@@ -3,7 +3,7 @@ import { formatMinute } from "@/lib/interval";
 import { tournamentStatus } from "@/lib/competition-status";
 import type { Tournament } from "@/lib/tournaments";
 import { entryKindLabel, tournamentFormatLabel } from "./labels";
-import { CompetitionCardFrame, Fact, StatusBadge, agesText, dateRange, placeLine, statusDate } from "./shared";
+import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, agesText, dateRange, placeLine, statusDate } from "./shared";
 
 /** What a tournament card reads: a `Tournament` from `publicTournaments` has it all. */
 export type TournamentCardData = Pick<
@@ -38,7 +38,7 @@ export type TournamentCardData = Pick<
  * enter, the places and the fee. No count of nobody: before the first entry it says how many places there are. The fee is
  * the venue's (ADR 0006); an entry holds its place while the fee is owed.
  */
-export function TournamentCard({ t, tournament: x, today }: { t: T; tournament: TournamentCardData; today: string }) {
+export function TournamentCard({ t, tournament: x, today, heading }: { t: T; heading?: CardHeading; tournament: TournamentCardData; today: string }) {
   const status = tournamentStatus(x, today);
   const when = statusDate(t, status, today);
   const left = x.maxEntries - x.entered;
@@ -46,6 +46,7 @@ export function TournamentCard({ t, tournament: x, today }: { t: T; tournament: 
   const taking = status.state === "open" || status.state === "closing_soon";
   return (
     <CompetitionCardFrame
+      heading={heading}
       href={`/tournaments/${x.id}`}
       testId="tournament-card"
       sport={x.sport}

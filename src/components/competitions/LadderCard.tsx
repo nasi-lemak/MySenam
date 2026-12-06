@@ -1,7 +1,7 @@
 import type { T } from "@/lib/i18n";
 import { ladderStatus } from "@/lib/competition-status";
 import type { Ladder } from "@/lib/ladders";
-import { CompetitionCardFrame, Fact, StatusBadge, placeLine, statusDate } from "./shared";
+import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, placeLine, statusDate } from "./shared";
 
 /** What a ladder card reads: a `Ladder` from `publicLadders` has it all. */
 export type LadderCardData = Pick<Ladder, "id" | "name" | "sport" | "venueName" | "area" | "kind" | "teamSize" | "audience" | "who" | "level" | "players" | "settings" | "season" | "status">;
@@ -11,11 +11,12 @@ export type LadderCardData = Pick<Ladder, "id" | "name" | "sport" | "venueName" 
  * two meet again), who it is for and the season. Who a person may challenge is theirs alone, on the ladder's page once they
  * are on it; a card shows no challenge and no rank. A ladder takes no fee, so the card names none.
  */
-export function LadderCard({ t, ladder: x, today }: { t: T; ladder: LadderCardData; today: string }) {
+export function LadderCard({ t, ladder: x, today, heading }: { t: T; heading?: CardHeading; ladder: LadderCardData; today: string }) {
   const status = ladderStatus(x);
   const when = statusDate(t, status, today);
   return (
     <CompetitionCardFrame
+      heading={heading}
       href={`/ladders/${x.id}`}
       testId="ladder-card"
       sport={x.sport}

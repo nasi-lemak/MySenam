@@ -1,7 +1,7 @@
 import type { T } from "@/lib/i18n";
 import { teamLeagueStatus } from "@/lib/competition-status";
 import type { TeamLeague } from "@/lib/team-leagues";
-import { CompetitionCardFrame, Fact, StatusBadge, agesText, dateRange, placeLine, statusDate } from "./shared";
+import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, agesText, dateRange, placeLine, statusDate } from "./shared";
 
 /** What a team-league card reads: a `TeamLeague` from `publicTeamLeagues` has it all. */
 export type TeamLeagueCardData = Pick<
@@ -31,13 +31,14 @@ export type TeamLeagueCardData = Pick<
  * season, the last day for entries, who may play and the places left. A league of teams takes no fee, so the card names
  * none. No player is named and no count of nobody is shown.
  */
-export function TeamLeagueCard({ t, league: x, today }: { t: T; league: TeamLeagueCardData; today: string }) {
+export function TeamLeagueCard({ t, league: x, today, heading }: { t: T; heading?: CardHeading; league: TeamLeagueCardData; today: string }) {
   const status = teamLeagueStatus(x, today);
   const when = statusDate(t, status, today);
   const ages = agesText(t, x.ageRange);
   const taking = status.state === "open" || status.state === "closing_soon";
   return (
     <CompetitionCardFrame
+      heading={heading}
       href={`/team-leagues/${x.id}`}
       testId="team-league-card"
       sport={x.sport}

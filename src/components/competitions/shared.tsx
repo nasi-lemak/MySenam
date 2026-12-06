@@ -100,8 +100,11 @@ export function agesText(t: T, range: { min: number | null; max: number | null }
 
 /**
  * The frame of a competition card: the whole card is the link to the competition, its name a heading, the status badge
- * beside it, where it is, then the lines the decision needs (`lead`), the facts, and a foot (places, the fee).
+ * beside it, where it is, then the lines the decision needs (`lead`), the facts, and a foot (places, the fee). Its
+ * heading is an h2 on a list page and one level below its section elsewhere (`heading`, the Play hub).
  */
+export type CardHeading = "h2" | "h3" | "h4";
+
 export function CompetitionCardFrame({
   href,
   sport,
@@ -112,6 +115,7 @@ export function CompetitionCardFrame({
   facts,
   foot,
   testId,
+  heading: H = "h2",
 }: {
   href: string;
   sport: string;
@@ -122,6 +126,7 @@ export function CompetitionCardFrame({
   facts: ReactNode;
   foot?: ReactNode;
   testId: string;
+  heading?: CardHeading;
 }) {
   return (
     <Link
@@ -130,9 +135,9 @@ export function CompetitionCardFrame({
       className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">
+        <H className="text-lg font-semibold text-slate-900">
           <ActivityGlyph sport={sport} /> {name}
-        </h2>
+        </H>
         {badge}
       </div>
       <p className="mt-1 text-sm text-slate-600">{place}</p>

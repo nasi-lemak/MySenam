@@ -114,7 +114,7 @@ export function PlayTournaments({ t, list, anyOpen, sport, today }: { t: T; list
         <Cards testId="play-tournament-cards">
           {list.map((x) => (
             <li key={x.id}>
-              <TournamentCard t={t} tournament={x} today={today} />
+              <TournamentCard t={t} tournament={x} today={today} heading="h3" />
             </li>
           ))}
         </Cards>
@@ -157,7 +157,7 @@ export function PlayLeagues({ t, box, team, anyListed, sport, today }: { t: T; b
               <Cards testId="play-league-cards">
                 {box.map((x) => (
                   <li key={x.id}>
-                    <LeagueCard t={t} league={x} today={today} />
+                    <LeagueCard t={t} league={x} today={today} heading="h4" />
                   </li>
                 ))}
               </Cards>
@@ -169,7 +169,7 @@ export function PlayLeagues({ t, box, team, anyListed, sport, today }: { t: T; b
               <Cards testId="play-team-league-cards">
                 {team.map((x) => (
                   <li key={x.id}>
-                    <TeamLeagueCard t={t} league={x} today={today} />
+                    <TeamLeagueCard t={t} league={x} today={today} heading="h4" />
                   </li>
                 ))}
               </Cards>
@@ -205,7 +205,7 @@ export function PlayLadders({ t, list, anyListed, sport, today }: { t: T; list: 
         <Cards testId="play-ladder-cards">
           {list.map((x) => (
             <li key={x.id}>
-              <LadderCard t={t} ladder={x} today={today} />
+              <LadderCard t={t} ladder={x} today={today} heading="h3" />
             </li>
           ))}
         </Cards>

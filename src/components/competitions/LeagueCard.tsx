@@ -1,7 +1,7 @@
 import type { T } from "@/lib/i18n";
 import { leagueStatus } from "@/lib/competition-status";
 import type { League } from "@/lib/leagues";
-import { CompetitionCardFrame, Fact, StatusBadge, placeLine, statusDate } from "./shared";
+import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, placeLine, statusDate } from "./shared";
 
 /** What a box-league card reads: a `League` from `publicLeagues` has it all. */
 export type LeagueCardData = Pick<
@@ -19,11 +19,12 @@ function seasonLength(t: T, days: number): string {
  * box once), who it is for, the moves up and down, the season and the fee. A league takes players at any time and has no
  * limit: one joining while a season is played starts at the next, and the card says so. No count of nobody.
  */
-export function LeagueCard({ t, league: x, today }: { t: T; league: LeagueCardData; today: string }) {
+export function LeagueCard({ t, league: x, today, heading }: { t: T; heading?: CardHeading; league: LeagueCardData; today: string }) {
   const status = leagueStatus(x);
   const when = statusDate(t, status, today);
   return (
     <CompetitionCardFrame
+      heading={heading}
       href={`/leagues/${x.id}`}
       testId="league-card"
       sport={x.sport}

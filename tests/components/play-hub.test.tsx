@@ -396,6 +396,11 @@ describe("the hub's empty states", () => {
     expect(modeLinks()[1].getAttribute("aria-current")).toBe("page");
     expect(within(screen.getByTestId("play-tournament-cards")).getAllByTestId("tournament-card")).toHaveLength(2);
     expect(screen.getByRole("link", { name: /See all tournaments/ }).getAttribute("href")).toBe("/tournaments");
+    // A card's name sits one level under its section's heading, not beside it (B123).
+    const tourSection = screen.getByTestId("play-tournaments");
+    expect(tourSection.querySelector("h2")).not.toBeNull();
+    expect(within(screen.getByTestId("play-tournament-cards")).getAllByRole("heading", { level: 3 })).toHaveLength(2);
+    expect(within(screen.getByTestId("play-tournament-cards")).queryAllByRole("heading", { level: 2 })).toHaveLength(0);
     cleanup();
 
     state.tournaments = [];
@@ -421,6 +426,9 @@ describe("the hub's empty states", () => {
     await open({ mode: "leagues" });
     expect(within(screen.getByTestId("play-box-leagues")).getByRole("link", { name: /See all box leagues/ }).getAttribute("href")).toBe("/leagues");
     expect(screen.queryByTestId("play-team-leagues")).toBeNull();
+    // Under the section's h2 and the kind's h3, each league's name is an h4 (B123).
+    expect(within(screen.getByTestId("play-box-leagues")).getByRole("heading", { level: 3 })).toBeTruthy();
+    expect(within(screen.getByTestId("play-box-leagues")).getAllByRole("heading", { level: 4 })).toHaveLength(1);
     cleanup();
 
     state.leagues = [];
