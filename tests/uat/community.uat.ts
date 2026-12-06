@@ -11,6 +11,8 @@ describe("community", () => {
     const groupUrl = await s.step(organiser, "starts a group on the groups page", async () => {
       await organiser.page.goto(`${url}/games/groups`);
       await organiser.page.locator('input[name="groupName"]').fill("Wednesday doubles");
+      // A new group's sport is chosen: nothing is picked for the organiser.
+      await organiser.page.locator('select[name="groupSport"]').selectOption("badminton");
       await organiser.page.getByRole("button", { name: "Start a group" }).click();
       await organiser.page.waitForURL(/\/games\/groups\/\d+$/);
       await organiser.page.getByRole("heading", { name: /Wednesday doubles/ }).waitFor();

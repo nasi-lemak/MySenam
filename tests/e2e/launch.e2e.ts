@@ -108,7 +108,8 @@ describe("a customer", () => {
     await page.waitForURL(/\/search\?/);
     await page.goto(`${url}/`);
     await page.getByRole("navigation").getByRole("link", { name: "Play", exact: true }).click();
-    await page.getByRole("heading", { name: "Play with others" }).waitFor();
+    await page.getByRole("heading", { name: "Good games. Great company." }).waitFor();
+    expect(await page.title()).toContain("Play with others");
     expect(blocked).toEqual([]);
     await page.close();
   });

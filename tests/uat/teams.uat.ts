@@ -60,6 +60,8 @@ describe("teams", () => {
       await nadia.page.getByRole("heading", { name: "My teams" }).waitFor();
       await nadia.page.getByText("You are not on a team yet.").waitFor();
       await nadia.page.getByLabel("Team name").fill(teamName);
+      // A new team's sport is chosen: nothing is picked for the captain.
+      await nadia.page.locator('select[name="teamSport"]').selectOption("badminton");
       await nadia.page.getByRole("button", { name: "Start a team" }).click();
       await nadia.page.waitForURL(/\/teams\/\d+$/);
       await nadia.page.getByRole("heading", { name: new RegExp(teamName) }).waitFor();
@@ -274,6 +276,9 @@ describe("teams", () => {
     await s.step(kamal, "goes on to the sport, the publish box and the button, in that order", async () => {
       await kamal.page.keyboard.press("Tab");
       expect(await kamal.page.evaluate(() => (document.activeElement as HTMLSelectElement).labels?.[0]?.textContent)).toContain("Sport");
+      // Nothing is chosen for the captain; the sport is picked by typing its name.
+      expect(await kamal.page.evaluate(() => (document.activeElement as HTMLSelectElement).value)).toBe("");
+      await kamal.page.keyboard.type("Badm");
       expect(await kamal.page.evaluate(() => (document.activeElement as HTMLSelectElement).value)).toBe("badminton");
       await kamal.page.keyboard.press("Tab");
       expect(await kamal.page.evaluate(() => (document.activeElement as HTMLInputElement).type)).toBe("checkbox");
