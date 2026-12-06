@@ -10,6 +10,7 @@
  *   node scripts/mobile-audit.mjs --url http://127.0.0.1:3000 --owner-email … --owner-password …
  *   node scripts/mobile-audit.mjs --only perf --lang zh   # the pages' speed in Chinese (or ms, ta)
  *   node scripts/mobile-audit.mjs --serve      # start and fill the app, print its address and accounts, and wait
+ *   node scripts/mobile-audit.mjs --only perf --pages forVenues   # one page's speed (keys as in `pages` below)
  *
  * With no `--url` it starts the build (`next start`) itself on a free port, as
  * the end-to-end tests do (tests/e2e/server.ts): an in-memory database with
@@ -24,8 +25,9 @@
  * The pages: the home page, the venue with the most courts (its booking grid
  * for tomorrow, then a slot chosen, the contact details given and Book
  * pressed: the step where a customer pays, or is told to pay at the counter),
- * My Booking from the booking's link and signed in, and the staff dashboard's
- * day list for today on a tablet (820 × 1180).
+ * My Booking from the booking's link and signed in, the staff dashboard's
+ * day list for today on a tablet (820 × 1180), and the marketplace's sales
+ * page for venues (`/for-venues`), whose screenshots are its largest images.
  *
  * The profile (`--cpu`, `--rtt`, `--down`, `--up` change it): a 390 × 844
  * phone screen at 2× (the most common size in Malaysia, tests/uat/harness.ts),
@@ -38,6 +40,8 @@
  *   - JavaScript transferred (compressed, as sent) and its decoded size (what
  *     the phone parses), and every request by type;
  *   - LCP (largest contentful paint), from the browser's own entries;
+ *   - CLS (cumulative layout shift): the layout shifts not caused by input,
+ *     added up until the page settled;
  *   - long tasks (over 50 ms) and total blocking time, from first paint to
  *     the moment the page answers a tap;
  *   - *ready*: when the page's first real action has its handler attached
@@ -72,6 +76,8 @@ const RUNS = Math.max(1, Number(flag("--runs", 3)));
 /** The speed measurement in another language (the `ms_lang` cookie): `ms`, `zh` or `ta`. The booking itself is walked in English only. */
 const LANG = flag("--lang", "");
 const ONLY = new Set(flag("--only", "perf,axe,keys,taps,lang").split(","));
+/** Only these pages' speed (their keys in `pages`); every page when not given. */
+const PAGES = flag("--pages", "") ? new Set(flag("--pages", "").split(",")) : null;
 const PROFILE = {
   cpu: Number(flag("--cpu", 4)),
   rttMs: Number(flag("--rtt", 400)),
@@ -266,7 +272,8 @@ function pages(data) {
     signIn: "desk",
     ready: { sel: "main button", matches: "MS-[A-Z0-9]{4,}" },
   });
-  return list;
+  list.push({ key: "forVenues", label: "For venues, the sales page", device: PHONE, path: "/for-venues", ready: { sel: "main button" } });
+  return PAGES ? list.filter((p) => PAGES.has(p.key)) : list;
 }
 
 /**
@@ -296,8 +303,9 @@ async function signIn(context, who, data) {
 }
 
 const INIT = `
-  window.__perf = { lcp: null, fcp: null, longtasks: [] };
+  window.__perf = { lcp: null, fcp: null, cls: 0, longtasks: [] };
   try {
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__perf.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__perf.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__perf.longtasks.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.name === "first-contentful-paint") window.__perf.fcp = e.startTime; }).observe({ type: "paint", buffered: true });
@@ -404,6 +412,7 @@ function summarise(reqs, perf, ready) {
     imgKB: Math.round(reqs.filter((r) => r.type === "Image").reduce((n, r) => n + r.encoded, 0) / 1024),
     fcp: perf.fcp === null ? null : Math.round(perf.fcp),
     lcp: perf.lcp === null ? null : Math.round(perf.lcp),
+    cls: Math.round((perf.cls ?? 0) * 1000) / 1000,
     ready: ready === null ? null : Math.round(ready),
     longTasks: perf.longtasks.length,
     longTaskMs: Math.round(perf.longtasks.reduce((n, [, d]) => n + d, 0)),
@@ -537,6 +546,7 @@ async function accessibility(browser, data) {
   await visit("myBookingLink", PHONE, data.guest.link);
   if (data.customer) await visit("myBookingSignedIn", PHONE, "/my-booking", "customer");
   await visit("desk", TABLET, "/admin", "desk");
+  await visit("forVenues", PHONE, "/for-venues");
   return out;
 }
 
@@ -662,12 +672,12 @@ async function main() {
         const pick = (k) => median(runs.map((r) => r[k]));
         report.perf[p.key] = {
           label: p.label,
-          median: Object.fromEntries(["requests", "jsFiles", "jsKB", "jsDecodedKB", "totalKB", "docKB", "cssKB", "imgKB", "fcp", "lcp", "ready", "longTasks", "longTaskMs", "tbt", "apiCalls", "apiChain", "prefetches"].map((k) => [k, pick(k)])),
+          median: Object.fromEntries(["requests", "jsFiles", "jsKB", "jsDecodedKB", "totalKB", "docKB", "cssKB", "imgKB", "fcp", "lcp", "cls", "ready", "longTasks", "longTaskMs", "tbt", "apiCalls", "apiChain", "prefetches"].map((k) => [k, pick(k)])),
           flow: p.key === "venue" ? { formMs: median(runs.map((r) => r.flow?.formMs)), bookMs: median(runs.map((r) => r.flow?.bookMs)), requests: median(runs.map((r) => r.flow?.requests)), api: runs.at(-1).flow?.api } : undefined,
           last: runs.at(-1),
         };
         const m = report.perf[p.key].median;
-        console.log(`${p.label}: JS ${kb(m.jsKB)} kB sent / ${kb(m.jsDecodedKB)} kB parsed, FCP ${ms(m.fcp)}, LCP ${ms(m.lcp)}, ready ${ms(m.ready)}, TBT ${m.tbt} ms, ${m.requests} requests (${m.apiCalls} API, chain ${m.apiChain}, ${m.prefetches} prefetches)`);
+        console.log(`${p.label}: JS ${kb(m.jsKB)} kB sent / ${kb(m.jsDecodedKB)} kB parsed, FCP ${ms(m.fcp)}, LCP ${ms(m.lcp)}, CLS ${m.cls}, ${kb(m.totalKB)} kB in all (images ${kb(m.imgKB)} kB), ready ${ms(m.ready)}, TBT ${m.tbt} ms, ${m.requests} requests (${m.apiCalls} API, chain ${m.apiChain}, ${m.prefetches} prefetches)`);
       }
     }
     if (ONLY.has("axe") || ONLY.has("taps")) report.a11y = await accessibility(browser, data);

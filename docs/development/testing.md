@@ -67,7 +67,11 @@ page to a booking code; the owner refused with the default password and signed
 in with their own; a signed-in request from another site refused; padel found
 at its 90 minutes (`sports.e2e.ts`); golf bays made from a template, a court
 offering a second activity, an activity found by a typed word, and a floor
-sold for one activity at a time (`activities.e2e.ts`). Each
+sold for one activity at a time (`activities.e2e.ts`); the marketplace's pages
+for venues with no serious or critical axe-core violation on a phone and a
+laptop, and their walkthrough worked by keyboard (`for-venues.e2e.ts`, which
+starts its own copy of the build as a marketplace, `startApp` in
+`tests/e2e/server.ts`, since the shared server is not one). Each
 roadmap batch adds the journeys it changes (see the
 [roadmap](../roadmap/roadmap.md#delivered)).
 
@@ -685,6 +689,7 @@ npm run build
 node scripts/mobile-audit.mjs                     # three cold loads a page, then axe, the keyboard, tap targets, languages
 node scripts/mobile-audit.mjs --only perf --lang zh --runs 1
 node scripts/mobile-audit.mjs --serve             # start and fill the app, print its address and accounts, and wait
+node scripts/mobile-audit.mjs --only perf --pages forVenues   # one page's speed
 ```
 
 `scripts/mobile-audit.mjs` (not part of `npm test`; run by hand) starts the
@@ -697,8 +702,10 @@ Chromium, on a 390 × 844 phone (the staff day list on an 820 × 1180 tablet),
 CPU slowed 4× and the network throttled per request to 400 ms, 1.6 Mbit/s
 down and 750 kbit/s up (`--cpu`, `--rtt`, `--down`, `--up` change them), it
 measures the home page, the venue with the most courts through to the
-booking's confirmation, My Booking from its link and signed in, and the
-dashboard's day list: JavaScript sent and decoded, first paint and LCP, long
+booking's confirmation, My Booking from its link and signed in, the
+dashboard's day list, and the sales page for venues (`--pages` picks some by
+key): JavaScript sent and decoded, all bytes sent and the images', first paint,
+LCP and CLS, long
 tasks and blocking time, *ready* (the first action has its handler), every
 request and the API calls' waterfall. Then, unthrottled, axe-core's WCAG 2.0
 and 2.1 A and AA rules on each page and on the open booking form and its

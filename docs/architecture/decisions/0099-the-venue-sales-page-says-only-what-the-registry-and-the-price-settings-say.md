@@ -34,7 +34,11 @@ its feature-status row, and the invoices already price a venue from one function
    demo venue (`src/lib/demo.ts`, which refuses an install that has taken a real booking), taken by
    `scripts/for-venues-shots.mjs`, each captioned as a demo venue with invented data. *The team's:* no interactive demo is
    built; a sandbox with isolated data, no real payments or messages, rate limits and a demo label is a roadmap proposal,
-   and the page sends a visitor to the draft every venue already tests before going live.
+   and the page sends a visitor to the draft every venue already tests before going live. *The team's, the same day:*
+   the three screens became a guided walkthrough of ten (three people, three or four steps each, tabs and
+   *Previous*/*Next* with script, every step listed without), and a journey step of the public guide that one of them
+   shows displays it, labelled as a real screen at a demo venue, in place of its illustration. Still screenshots: the
+   script that takes them books nothing, since a booking it made would be real and end the demo.
 5. **The door wording corrected.** *The team's:* the registry gained `door-devices` (a venue's own door or turnstile asking
    the entry API who may enter, built and integration-dependent), and the unsupported `door-credentials` now says what it
    is: one keypad code per person is not built, and revealing a shared code records who was shown it, not who walked in.
@@ -45,5 +49,5 @@ its feature-status row, and the invoices already price a venue from one function
 - A capability added to the registry appears on the page with its label; one removed disappears; a price saved by the
   platform owner is the price shown, on this page and `/pricing` alike.
 - A provider checked against its live service changes its feature-status row and `LIVE_VERIFIED` together, and the label goes.
-- The three screens are retaken by script when the screens they show change; they are not regenerated on every build.
+- The screens are retaken by script when the screens they show change; they are not regenerated on every build.
 - The page has no dark theme, as the application has none.

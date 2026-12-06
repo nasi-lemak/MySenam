@@ -869,11 +869,19 @@ The public guide, the setup journey, the playbook and the contextual help
 - **The sales page** ([the sales page](../features/venue-guide.md#the-sales-page))
   leaves out what the install does not offer (another country's gateway,
   MyInvois outside Malaysia), but the tailored guide of a choice still lists
-  the registry as it is, both gateways included. It has no interactive demo
-  (a [roadmap](roadmap.md) proposal), no dark theme (the application has
-  none) and no analytics, so nothing says which sections visitors use. Its
-  three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the
-  screens they show change.
+  the registry as it is, both gateways included. It has no interactive demo:
+  its walkthrough is screenshots of the application at a demo venue, which a
+  visitor pages through but cannot use (a sandbox is a [roadmap](roadmap.md)
+  proposal). No dark theme (the application has none) and no analytics, so
+  nothing says which sections or steps visitors use. Its ten screens are
+  retaken by hand (`scripts/for-venues-shots.mjs`) when the screens they show
+  change, so a screen can lag the application until then; they are English
+  only, under words in the visitor's language. The staff screens are taken as
+  the install's owner, so the day list shows a column of venues a venue's own
+  staff do not see, and the cash-up shows the demo's invented payments as *Not
+  recorded*, since the demo does not record how they were paid. Its speed is a
+  lab measurement on one machine ([the sales page](../features/venue-guide.md#speed-and-accessibility)),
+  not field data.
 - **The illustrative examples** on the public guide use a 24-hour
   cancellation cutoff to show a policy; a venue's own default is 2 hours
   ([booking](../features/booking.md)).

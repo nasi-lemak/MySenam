@@ -37,6 +37,7 @@ const TEXT: WalkthroughText = {
   instead: t("fit.label.instead"),
   illustration: t("fit.illustration"),
   screenOf: t("fit.screen.of"),
+  realScreen: t("fv.shot.real"),
 };
 
 /** The panel of each step, in order. */

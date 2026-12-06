@@ -10,7 +10,9 @@ import type { ScreenRow, StepNote, Tone, WorkflowStep } from "./model";
  * dictionaries as `fit.s.<id>.t|s|c` and `fit.s.<id>.x.<note>`; its screen's
  * lines are made of `fit.tk.<token>` phrases.
  *
- * The screens are illustrations: made-up data, never a real venue's.
+ * The screens are illustrations: made-up data, never a real venue's. Where
+ * a real screen of the application at the demo venue shows the step itself,
+ * `real` names it and the step shows that instead (`REAL_SCREENS`, model.ts).
  * Browser-safe: data only.
  */
 
@@ -30,6 +32,7 @@ export const STEP_LIST: WorkflowStep[] = [
   // ------------------------------------------------------- a customer books a court
   {
     id: "choose",
+    real: "customer",
     actor: "customer",
     needs: ["resources", "booking-rules", "opening-hours"],
     notes: [note("linked", "linked-courts"), note("buffers", "buffers")],
@@ -37,6 +40,7 @@ export const STEP_LIST: WorkflowStep[] = [
   },
   {
     id: "price",
+    real: "customer-sheet",
     actor: "system",
     needs: ["resources"],
     notes: [note("peak", "peak-pricing"), note("member", "member-rates"), note("promo", "promo-codes"), note("concession", "concessions")],
@@ -63,6 +67,7 @@ export const STEP_LIST: WorkflowStep[] = [
   },
   {
     id: "day-list",
+    real: "desk",
     actor: "staff",
     needs: ["day-list"],
     notes: [note("alerts", "booking-alerts")],
@@ -77,6 +82,7 @@ export const STEP_LIST: WorkflowStep[] = [
   },
   {
     id: "cash-up",
+    real: "desk-cashup",
     actor: "staff",
     needs: ["cash-up"],
     optional: true,
@@ -84,6 +90,7 @@ export const STEP_LIST: WorkflowStep[] = [
   },
   {
     id: "reports",
+    real: "owner",
     actor: "manager",
     needs: ["reports"],
     optional: true,
@@ -94,6 +101,7 @@ export const STEP_LIST: WorkflowStep[] = [
   // ------------------------------------------------------- staff book at the counter
   {
     id: "counter-start",
+    real: "desk-counter",
     actor: "staff",
     needs: ["day-list", "booking-rules"],
     notes: [note("override", "manager-overrides")],

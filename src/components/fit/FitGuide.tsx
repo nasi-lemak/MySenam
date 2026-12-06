@@ -64,6 +64,7 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
     instead: t("fit.label.instead"),
     illustration: t("fit.illustration"),
     screenOf: t("fit.screen.of"),
+    realScreen: t("fv.shot.real"),
   };
   const chosen = list(t, [...view.types.map((id) => typeName(t, id)), ...view.selection.activities.map((k) => activityName(t, k))]);
 
