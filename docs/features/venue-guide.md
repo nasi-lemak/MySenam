@@ -86,8 +86,9 @@ of what the guide may say MySenam can do. A `Capability` has an `id`; a
 `group` (booking, pricing, memberships, programmes, access, people, money,
 communication, compliance, multi-branch, reporting, integrations, platform);
 a `status` (`available` or `unsupported`); `titleKey` and `blurbKey` (and, for
-an unsupported one, `alternativeKey`: what to do instead) in the customer
-dictionaries as `gcap.<id>.title`, `.blurb`, `.alt`, in all four languages;
+an unsupported one, `alternativeKey`: what to do instead; for an available
+one, `outcomeKey`, [its outcome](#outcomes), and its `theme`) in the customer
+dictionaries as `gcap.<id>.title`, `.blurb`, `.alt`, `.outcome`, in all four languages;
 `requires` (`configuration`, `integration`, `approval`) with `integrations`
 (`billplz`, `stripe`, `email`, `whatsapp`, `myinvois`) when it needs one;
 `featureRow`, `limitation`, `activityNote`; `configure` (the dashboard tab
@@ -142,6 +143,27 @@ the feature-status rows *Entry with no set time* and *Day passes*
 takes entries, the playbook's `during.entry` topic says how the desk admits
 and checks people out, and the setup journey's `entry` step offers it where
 the venue has climbing, bouldering or a gym floor with places.
+
+### Outcomes
+
+Every available capability says why it matters to a venue's business, not
+only what it does: `gcap.<id>.outcome` (*Reduce manual payment verification*
+for paying online; *Improve daily financial accountability* for the cash-up),
+and a `theme`, one of `OUTCOME_THEMES`: `admin` (less administrative work),
+`customers` (a better experience for customers), `revenue` (ways to sell and
+bring people back) and `accountability` (control and accountability). The
+pages group outcomes by theme and lead with the outcome wherever a capability
+is listed, its title and blurb following as the supporting detail.
+
+An outcome is a reasonable consequence of what the capability does, in plain
+words, and never a promise: no saving, income, occupancy, guarantee or figure.
+`tests/guide-capabilities.test.ts` fails on a missing outcome or theme, in any
+language, and on a banned word or a digit in one. English is written first;
+Malay, Chinese and Tamil are machine-assisted and await native review. The
+owner's brief named *Zero commission* and *Marketplace discovery* as well; they
+are not registry capabilities (the first is the [offer](#the-offer), said by
+the commercial points), so they have no outcome
+([ADR 0099](../architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md)).
 
 ## Business types
 
@@ -945,14 +967,25 @@ the application form reads the choice back (below). No API route is added.
 
 ### What a page shows
 
-For the selection (`fitView(selection)`, `src/lib/guide/public/view.ts`), in
-this order, each section an `h2` with a jump link from the first:
+For the selection (`fitView(selection, notOfferedHere())`,
+`src/lib/guide/public/view.ts`), in this order, each section an `h2` with a
+jump link from the first. The page is layered for a venue owner with little
+time: the first two sections say what the business gets; the journeys, the
+screens and what would be set up show it working; what MySenam checks, the
+limits and the prerequisites stay on the page, folded where they are detail.
 
 1. **Your business at a glance** (`#fit-result`): what was chosen, *Change your
    choice* back up to the picker, and how many of the capabilities the choice
    lists work now, need configuration, an integration or someone's approval, or
    are not supported (`availabilityOf`).
-2. **How MySenam fits**: how many everyday journeys there are; **How these fit
+2. **What it changes for your business** (`#outcomes`): the
+   [outcomes](#outcomes) of the available capabilities the choice lists, under
+   the four themes (less administrative work; a better experience for
+   customers; ways to sell and bring people back; control and accountability),
+   three shown in each and the rest folded; capabilities with the same outcome
+   (paying online through either gateway) are said once with both names. It
+   promises no particular result.
+3. **How MySenam fits**: how many everyday journeys there are; **How these fit
    together**, when several types, the mixed venue or activities of several
    resource models are chosen (`composeTypes`): each activity keeps its own
    rates and rules; booking rules by venue, activity or court; models side by
@@ -960,9 +993,10 @@ this order, each section an `h2` with a jump link from the first:
    selection lists (`COMBINED_CLAIMS`). Then **Where support is partial**: each
    chosen activity whose catalogue support is not `full`, with the catalogue's
    own `supportNote` (in English, marked `lang="en"`).
-3. **A typical day**: the types' journeys (`WORKFLOW_IDS`), as tabs (one
+4. **A typical day**: the types' journeys (`WORKFLOW_IDS`), as tabs (one
    journey at a time) of stepped walkthroughs: for each step who does it, what
-   they see, what MySenam checks, the capabilities it relies on, and a small
+   they see, what MySenam checks (folded, closed, under *How MySenam checks
+   this*, with the step's notes), the capabilities it relies on, and a small
    *illustrative* screen with made-up sample data, labelled as such. The
    journeys: a customer booking a court, staff booking at the counter, paying
    online, membership benefits, passes, class enrolment, a lesson with a coach,
@@ -970,24 +1004,43 @@ this order, each section an `h2` with a jump link from the first:
    hire with a deposit, unstaffed entry (only where an activity may be left
    unstaffed), timed sessions, sign-offs, a company account, cancelling and the
    venue cancelling, and several branches: each only where the type uses it.
-4. **Revenue opportunities**: the ways of selling the choice lists and that are
-   available (`FitView.revenue`, from `REVENUE_CAPABILITIES`), with their
-   blurbs. It promises no income.
-5. **Product demonstration**: the three real screens of the
+5. **Revenue opportunities**: the ways of selling the choice lists and that are
+   available (`FitView.revenue`, from `REVENUE_CAPABILITIES`), each its outcome
+   then its title and blurb, four shown and the rest folded. It promises no income.
+6. **Product demonstration**: the three real screens of the
    [sales page](#the-sales-page).
-6. **What you would set up**: the available capabilities, grouped in the order a
-   venue is set up, with their blurbs.
-7. **Capabilities and limitations**: *What is available*, a chip for each
+7. **What you would set up**: the available capabilities, grouped in the order a
+   venue is set up, each its outcome then its title and blurb, four in a group
+   shown and the rest folded.
+8. **Capabilities and limitations**: *What is available*, a chip for each
    capability in five groups by `availabilityOf` (available now; with
    configuration; requires an external integration, naming which; requires the
-   operator's approval; not currently supported), a chip whose integration is
-   not live-verified saying so (`verificationOf`). A state is a word and a mark,
+   operator's approval; not currently supported), six in a group shown and the
+   rest folded; an available one's chip leads with its outcome, its title
+   below; a chip whose integration is not live-verified says so (`verificationOf`). A state is a word and a mark,
    never a colour alone. Then, folded, *What MySenam does not do*: every
    unsupported capability with what to do instead, those that concern the
    selection first (a type's own, an activity's `activityNote`, and
    `LIMITS_WITH`: Billplz refunds by hand, the platform's WhatsApp number, one
    door code per lock), then the rest.
-8. **Ready to start?**: `/list-your-venue?fit=…`.
+9. **Ready to start?**: `/list-your-venue?fit=…`.
+
+A fold is a `<details>`, closed, whose content is on the page for a search
+engine, a reader without script and a find in the page; nothing is removed by
+folding.
+
+**What the install does not offer is left out** throughout, as on the sales
+page (`notOfferedHere`, `public/install.ts`: a gateway the install does not let
+venues connect and what goes with it, and MyInvois outside Malaysia): it is not
+listed, so no count, outcome, revenue item, setup line or chip names it; a step,
+note or illustrative line that needs it is not shown; a step's limit about it
+(Billplz refunds) is not said, nor a line that names it (`about` on a screen
+line); a chip that needs one of several providers names only those offered
+(`offeredIntegrations`); and a journey whose required step only it made
+possible is left out rather than shown with a gap (`lostToInstall` in
+`view.ts`). On a Singapore install a badminton centre's guide names Stripe and
+neither Billplz nor MyInvois, and still shows paying online to hold. The
+[MCP server](../integrations/mcp.md)'s `guide_fit` answers with the same filter.
 
 Then the [pricing preview](#the-sales-page) and *Connect your favourite AI
 assistant* (`src/components/fit/AiAssistants.tsx`): the address of the
@@ -996,7 +1049,8 @@ from this same model (`guide_business_types`, `guide_fit`), and, under *How to
 connect*, a line on a venue's own key kept in an environment variable.
 
 There are no testimonials, savings or statistics; the only figures are the
-made-up sample data in the illustrative screens and the counts of capabilities.
+made-up sample data in the illustrative screens and the counts of capabilities
+(and, on the sales page, how many kinds of business a group is typical for).
 
 ### Where the content lives
 
@@ -1006,14 +1060,18 @@ All of it is data derived from the shared model; none is copied from it.
   `needs` (all) or `any` (one of several ways), its `notes` (each shown only
   where the selection lists the capabilities it needs), unsupported `limits` it
   names, `optional`, and its screen's lines (`fit.tk.<token>` phrases; `#…` is
-  a literal, `$40` an amount in the install's currency).
+  a literal, `$40` an amount in the install's currency; `about` names the
+  capabilities a line speaks of by name, so it goes where the install does not
+  offer them).
 - `public/workflows.ts`: `WORKFLOWS`, each journey's steps in order;
-  `shownSteps` (what a selection's capabilities allow), `claimsOf` (what a
-  shown step claims).
+  `shownSteps` (what a selection's capabilities allow, less a limit or a line
+  about what the install does not offer), `claimsOf` (what a shown step claims).
 - `public/view.ts`: `fitView`, `MODEL_CAPABILITIES` / `MODEL_WORKFLOWS` (what an
   activity added by the visitor brings), `LIMITS_WITH`, `COMBINED_CLAIMS`,
   `workflowApplies` (unstaffed entry is not shown for swimming, water polo or
-  anything on the water: the catalogue's `supervised`).
+  anything on the water: the catalogue's `supervised`), `FitView.outcomes` (by
+  theme), `offeredIntegrations`; `public/install.ts`: `notOfferedHere`
+  (server-only).
 - `public/select.ts`: the address (`parseSelection`, `guideAddress`,
   `encodeFit`, `decodeFit`, `applyAddress`); `public/present.ts`: the words in a
   language.
@@ -1085,8 +1143,9 @@ or dragging.
 English is written first and is authoritative. **Malay, Chinese (Simplified)
 and Tamil are machine-assisted and await native review**, as the rest of the
 app's do: the `fit.` phrases (about 560, in `src/lib/i18n.ts`, `i18n-zh.ts`,
-`i18n-ta.ts`) and `gcap.day-list.*`; in particular the wording of what MySenam
-checks (money, approvals, guardians). The catalogue's own `supportNote` for
+`i18n-ta.ts`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
+sales page's `fv.why.*` and `fv.suits*`; in particular the wording of what
+MySenam checks (money, approvals, guardians). The catalogue's own `supportNote` for
 partly supported activities is English only.
 
 ## The sales page
@@ -1102,7 +1161,7 @@ an `h2` with its own anchor (`src/components/fit/`):
 | *Built for sports venues*: the headline, *From … a month*, *Set up your venue for free* (`/list-your-venue`) and *See how it fits your venue* (`#fit-picker`), with the front desk's screen | `VenueHero.tsx` | The offer (below). *From* is the fee of a venue with one court or room; with no fee set it says *Free to list while we launch* |
 | The commercial points: no commission, no setup fee, every feature included, paid straight to the venue (with *not yet checked against the live service* while the gateway's row is not live-verified), the free months, month to month | `OfferFacts.tsx` | The offer and [pricing](pricing.md); the points that need a fee are left out when none is set |
 | *Built for your kind of venue* (`#fit`): the picker and *Explore industry guides*, the thirteen type pages as a list of links | `FitPicker.tsx` | [The public guide](#the-public-guide) |
-| *Everything you need to run your venue* (`#everything`): every available capability by group, four shown and the rest folded, each with its label; *What the labels mean*; then, folded (`#limits`), what MySenam does not do | `CapabilityOverview.tsx`, `StatusLabel.tsx` | The registry (`availableCapabilities`, `unsupportedCapabilities`, `availabilityOf`, `verificationOf`, `planned`) |
+| *Everything you need to run your venue* (`#everything`): every available capability by group, four shown and the rest folded, each with its label and, below its name, its [outcome](#outcomes). Each group says in a line why it matters; which kinds of business it is typical for (every kind in one phrase, up to five by name, more by count, or *any venue that needs it* where no kind lists it); and links to a deeper explanation, the *What you would set up* section of the industry guide that lists most of the group (the services section for the public API and e-invoicing). Then *What the labels mean*; then, folded (`#limits`), what MySenam does not do | `CapabilityOverview.tsx`, `StatusLabel.tsx` | The registry (`availableCapabilities`, `unsupportedCapabilities`, `availabilityOf`, `verificationOf`, `planned`, outcomes and themes) and the business types' capability lists |
 | *See it working* (`#see-it`): three real screens, the customer's, the front desk's and the owner's | `ProductTour.tsx`, `shots.ts` | `src/assets/for-venues/`, taken from the application at a demo venue (below) |
 | *Pricing you can check* (`#pricing`): the tiers, an estimate for a number of courts or rooms, what is counted, and who is paid what: the monthly fee, commission (none), the venue's gateway, messages, other companies; *Full pricing and terms* | `PricingPreview.tsx`, `FeeEstimator.tsx` | The offer; the estimate is `priceFor`, the function the invoice uses |
 | *How getting started works* (`#get-started`): the form, the email, a draft, test bookings, going live, the first invoice | `GettingStarted.tsx` | [The marketplace](../product/marketplace.md) and [pricing](pricing.md) |
@@ -1143,9 +1202,9 @@ required*, *Needs approval*, *Not supported*. Two more, from the registry:
 
 What the install does not offer is left out of the sales sections
 (`notOfferedHere`, `public/install.ts`): a gateway it does not let venues
-connect, and what goes with it, and MyInvois outside Malaysia. The tailored
-guide of a choice still lists the registry as it is
-([known limitations](../roadmap/known-limitations.md)).
+connect, and what goes with it, and MyInvois outside Malaysia; the tailored
+guide of a choice and the type pages leave it out too
+([what a page shows](#what-a-page-shows)).
 
 ### The screens
 
@@ -1197,7 +1256,8 @@ arrives as a `StaffText` in `say` and is said with `t.say`.
 
 Add a row to `AVAILABLE` or `UNSUPPORTED` in `capabilities.ts` (use the
 `available(...)` and `unsupported(...)` helpers), with the exact `featureRow`;
-add `gcap.<id>.title` and `.blurb` (and `.alt` for an unsupported one) to the
+add `gcap.<id>.title` and `.blurb` (and `.outcome` with a `theme` for an
+available one, `.alt` for an unsupported one) to the
 four customer dictionaries (`src/lib/i18n.ts` EN and MS, `i18n-zh.ts`,
 `i18n-ta.ts`); run `tests/guide-capabilities.test.ts`, which names what is
 missing. If there is no row in feature status, it is not available.
@@ -1238,7 +1298,8 @@ staff log's. Exploring the public guide stores nothing.
 ## Tests
 
 `tests/guide-capabilities.test.ts` (the registry against feature status and the
-register, the dictionaries, staff actions); `tests/guide-model.test.ts`
+register, the dictionaries, staff actions, every outcome and theme, and no
+promise or figure in an outcome); `tests/guide-model.test.ts`
 (business types, answers, the plan's conditional rules and existing-venue rules,
 readiness groups, discoveries, the tab list); `tests/guide-profile.test.ts`
 (the profile against fixture venues and secrets, tenant isolation, answers,
@@ -1263,11 +1324,14 @@ secret), `tests/guide-playbook-venues.test.ts` (the route and its roles, tenant
 isolation, a change showing on the next request, a branch's own guide, the
 coach's page and link), `tests/components/guide-playbook.test.tsx` (contents,
 search, folding, links, the role preview, the print view). `tests/guide-public.test.ts` (the public guide's content against the registry,
-feature status and the dictionaries), `tests/guide-public-pages.test.tsx` (the
+feature status and the dictionaries; what the install does not offer left out
+of every part, and a journey that needs it dropped), `tests/guide-public-pages.test.tsx` (the
 pages, metadata, the sitemap, no writes), `tests/components/fit-guide.test.tsx`
-(stepper, tabs, labels, targets), `tests/for-venues-sales.test.tsx` (the sales page:
+(stepper, tabs, labels, targets, the folded checks), `tests/for-venues-sales.test.tsx` (the sales page:
 the offer against the price settings and `/pricing`, a Singapore install, the
-labels, the screens, the questions, the picker's kept activities) and `tests/guide-public-handoff.test.tsx` (the
+labels, the groups' why, *typical for* and deeper links, the screens, the
+questions, the picker's kept activities; the tailored guide's outcomes and
+folds, and a Singapore install's tailored guide and type page) and `tests/guide-public-handoff.test.tsx` (the
 choice through the form to `venue_guide`). The
 concurrent-save and tenancy tests, and the playbook's tenancy and change tests,
 are run on Postgres as well as PGlite. A test

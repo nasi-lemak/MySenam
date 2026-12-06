@@ -8,6 +8,7 @@ import { BUSINESS_TYPES } from "../guide/business-types";
 import type { Availability } from "../guide/capabilities";
 import { activityName, list, presentCapability, presentChip, presentWorkflows, typeName } from "../guide/public/present";
 import { applyAddress, guideAddress, knownActivities, knownTypes, type Selection } from "../guide/public/select";
+import { notOfferedHere } from "../guide/public/install";
 import { fitView } from "../guide/public/view";
 import { isLocale, translator, type Locale, type T } from "../i18n";
 import { mayShowVenue } from "../listing";
@@ -60,14 +61,15 @@ const AVAILABILITY_ORDER: Availability[] = ["now", "configuration", "integration
 
 /** What the public guide shows for a selection, said in a language: the same model and the same words as the page. */
 export function fitAnswer(selection: Selection, t: T, origin: string): Record<string, unknown> {
-  const view = fitView(selection);
+  // What this install does not offer is left out, as on the page.
+  const view = fitView(selection, notOfferedHere());
   return {
     chosen: [...view.types.map((id) => typeName(t, id)), ...view.selection.activities.map((k) => activityName(t, k))],
     byAvailability: AVAILABILITY_ORDER.filter((a) => view.byAvailability[a].length > 0).map((a) => ({
       availability: a,
       label: t(`fit.avail.${a}`),
       items: view.byAvailability[a].map((l) => {
-        const chip = presentChip(t, l);
+        const chip = presentChip(t, l, view.notOffered);
         return { id: chip.id, title: chip.title, what: chip.blurb, ...(chip.needs ? { needs: chip.needs } : {}), ...(chip.alternative ? { instead: chip.alternative } : {}) };
       }),
     })),

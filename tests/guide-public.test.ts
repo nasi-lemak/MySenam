@@ -11,7 +11,7 @@ import { CAPABILITIES, availabilityOf, capability } from "../src/lib/guide/capab
 import { normaliseFit } from "../src/lib/guide/answer-schema";
 import { actorKey, isLiteral, isMoney, stepChecksKey, stepSeesKey, stepTitleKey, tokenKey } from "../src/lib/guide/public/model";
 import { applyAddress, decodeFit, emptySelection, encodeFit, guideAddress, handoffSelection, parseSelection, selectionOf } from "../src/lib/guide/public/select";
-import { STEPS, SHARED_WORKFLOW_IDS, WORKFLOWS, WORKFLOW_CONTENT_IDS, contentPhraseKeys, screenTokens, shownSteps, stepShown } from "../src/lib/guide/public/workflows";
+import { STEPS, SHARED_WORKFLOW_IDS, WORKFLOWS, WORKFLOW_CONTENT_IDS, claimsOf, contentPhraseKeys, screenTokens, shownSteps, stepShown } from "../src/lib/guide/public/workflows";
 import { COMBINED_CLAIMS, LIMITS_WITH, MODEL_CAPABILITIES, MODEL_WORKFLOWS, fitView, viewClaims, workflowApplies } from "../src/lib/guide/public/view";
 import { lineText, presentCapability, presentChip, presentWorkflows, tokenText } from "../src/lib/guide/public/present";
 
@@ -408,5 +408,50 @@ describe("the words on the page", () => {
     const cancel = fitView({ types: ["multi-sport"], activities: [] }).workflows.find((w) => w.id === "cancellation-and-refund")!;
     expect(cancel.steps.map((s) => s.step.id)).toEqual(["cx-customer", "cx-settle", "cx-staff", "cx-venue"]);
     expect(en(stepChecksKey("cx-venue"))).toMatch(/never reported as refunded before it is/);
+  });
+});
+
+describe("what the install does not offer", () => {
+  // A Singapore install: Stripe, not Billplz, and no MyInvois (`notOfferedHere`, tested against the region in tests/for-venues-sales.test.tsx).
+  const SG = new Set(["pay-online-billplz", "billplz-refunds", "e-invoicing"]);
+  const all = (v: ReturnType<typeof fitView>) => {
+    const listed = new Set(v.listed.map((l) => l.capability.id));
+    return [...listed, ...v.limits.others.map((c) => c.id), ...v.workflows.flatMap((w) => w.steps.flatMap((s) => [...s.limits, ...claimsOf(s, listed)]))];
+  };
+
+  it("is left out of every part of the guide: capabilities, limits, journeys' notes and limits, revenue, setup and outcomes", () => {
+    for (const type of BUSINESS_TYPES) {
+      const view = fitView({ types: [type.id], activities: [] }, SG);
+      const ids = all(view);
+      for (const id of SG) {
+        expect(ids, `${type.id}: ${id}`).not.toContain(id);
+        expect(view.setup.flatMap((g) => g.items).map((l) => l.capability.id), type.id).not.toContain(id);
+        expect(Object.values(view.outcomes).flat().map((l) => l.capability.id), type.id).not.toContain(id);
+      }
+      expect(view.notOffered).toEqual([...SG].sort());
+      // The line that names Billplz is not drawn, and the words of no step or chip name it.
+      const texts = presentWorkflows(view, en).flatMap((w) => w.steps.flatMap((s) => [s.sees, s.checks, ...s.notes, ...s.screen.lines.map((l) => l.text), ...s.limits.map((l) => l.title + l.alternative)]));
+      texts.push(...view.listed.map((l) => JSON.stringify(presentChip(en, l, view.notOffered))));
+      expect(texts.join("\n"), type.id).not.toMatch(/Billplz|MyInvois/);
+    }
+    // Without the filter, the badminton centre lists Billplz and its refunds, as on a Malaysian install.
+    const my = fitView({ types: ["badminton-and-pickleball"], activities: [] });
+    expect(my.listed.map((l) => l.capability.id)).toEqual(expect.arrayContaining(["pay-online-billplz", "billplz-refunds"]));
+    expect(my.notOffered).toEqual([]);
+    const sg = fitView({ types: ["badminton-and-pickleball"], activities: [] }, SG);
+    // Paying online to hold stays, through the provider this install offers, and its chip names that one alone.
+    const hold = sg.listed.find((l) => l.capability.id === "pay-to-hold")!;
+    expect(presentChip(en, hold, sg.notOffered).needs).toBe(en("fit.avail.needs", { list: "Stripe" }));
+    expect(presentChip(en, hold).needs).toContain("Billplz");
+    expect(sg.workflows.map((w) => w.id)).toContain("online-payment-booking");
+  });
+
+  it("drops a journey whose required step it can no longer do, and keeps one that still works another way", () => {
+    // No way to pay online left: the online-payment journey goes; a court booking is still paid at the counter.
+    const view = fitView({ types: ["badminton-and-pickleball"], activities: [] }, new Set(["pay-online-billplz", "pay-to-hold"]));
+    expect(view.workflows.map((w) => w.id)).not.toContain("online-payment-booking");
+    const pay = view.workflows.find((w) => w.id === "court-booking")!.steps.find((s) => s.step.id === "pay")!;
+    expect(pay.notes.map((n) => n.id)).toEqual(["counter"]);
+    expect(pay.rows.map((r) => r.tokens[0])).toEqual(["btnPayCounter"]);
   });
 });

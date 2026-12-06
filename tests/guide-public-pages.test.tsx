@@ -116,8 +116,8 @@ describe("the picker page", () => {
     const d = await index({ types: "badminton-and-pickleball" });
     expect(d.querySelectorAll("h1").length).toBe(1);
     const h2 = [...d.querySelectorAll("h2")].map((h) => h.id);
-    // The layers of the explanation, then its prices and, at the foot, using MySenam from an AI assistant (docs/integrations/mcp.md#connecting).
-    expect(h2).toEqual(["glance-h", "fits-h", "day-h", "revenue-h", "demo-h", "setup-h", "limits-h", "start-h", "pricing-h", "ai-h"]);
+    // The layers of the explanation (at a glance, what it changes, how it fits, a day, ...), then its prices and, at the foot, using MySenam from an AI assistant (docs/integrations/mcp.md#connecting).
+    expect(h2).toEqual(["glance-h", "outcomes-h", "fits-h", "day-h", "revenue-h", "demo-h", "setup-h", "limits-h", "start-h", "pricing-h", "ai-h"]);
     expect(d.querySelector("#ai")!.textContent).toContain("/api/mcp");
     expect(d.querySelectorAll("h3").length).toBeGreaterThan(5);
     expect(d.querySelectorAll("h4").length).toBeGreaterThan(10);
@@ -155,7 +155,7 @@ describe("a page for each kind of business", () => {
       const d = await typePage(type.id);
       expect(d.querySelectorAll("h1").length, type.id).toBe(1);
       expect(d.querySelector("h1")!.textContent, type.id).toBe(`${name}: how MySenam fits your business`);
-      for (const id of ["day", "setup", "available", "know", "not", "start"]) expect(d.querySelector(`#${id}`), `${type.id}: #${id}`).not.toBeNull();
+      for (const id of ["outcomes", "day", "setup", "available", "know", "not", "start"]) expect(d.querySelector(`#${id}`), `${type.id}: #${id}`).not.toBeNull();
       expect(d.querySelectorAll("h4").length, type.id).toBeGreaterThanOrEqual(6);
       // The way on carries what was chosen to the form.
       const apply = [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("/list-your-venue"));

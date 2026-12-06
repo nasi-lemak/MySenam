@@ -868,8 +868,14 @@ The public guide, the setup journey, the playbook and the contextual help
   designer; any can be replaced without code changes (`npm run glyphs:export`).
 - **The sales page** ([the sales page](../features/venue-guide.md#the-sales-page))
   leaves out what the install does not offer (another country's gateway,
-  MyInvois outside Malaysia), but the tailored guide of a choice still lists
-  the registry as it is, both gateways included. It has no interactive demo
+  MyInvois outside Malaysia) everywhere: the sales sections, the tailored
+  guide of a choice, the type pages and the MCP server's `guide_fit`. The
+  filter knows those two cases only (`notOfferedHere`); a step's own words
+  that name a provider are held to it by a test for a Singapore install, not
+  by the data. The capabilities' outcomes (*why it matters*) are written in
+  English and machine-assisted in Malay, Chinese and Tamil, awaiting native
+  review; they say what a capability is for, never what it will save or earn,
+  and nothing measures whether a venue sees that result. It has no interactive demo
   (a [roadmap](roadmap.md) proposal), no dark theme (the application has
   none) and no analytics, so nothing says which sections visitors use. Its
   three screens are retaken by hand (`scripts/for-venues-shots.mjs`) when the

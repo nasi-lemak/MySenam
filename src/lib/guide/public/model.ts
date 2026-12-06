@@ -27,6 +27,11 @@ export interface ScreenRow {
   as: "row" | "action" | "total" | "field";
   /** Shown only where the selection lists at least one of these capabilities. */
   when?: string[];
+  /**
+   * Capabilities the line names a provider of (`fit.tk.byHand` says Billplz): left out where the install does not offer
+   * one of them (`notOfferedHere`), as the capability itself is.
+   */
+  about?: string[];
 }
 
 export interface StepNote {

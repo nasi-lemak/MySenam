@@ -1,10 +1,11 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Phrase, T } from "@/lib/i18n";
-import { verificationOf, type Availability } from "@/lib/guide/capabilities";
+import { OUTCOME_THEMES, verificationOf, type Availability } from "@/lib/guide/capabilities";
 import { ActivityGlyph } from "@/components/Glyph";
-import { activityName, list, presentCapability, presentChip, presentWorkflows, typeName, type ChipPresentation } from "@/lib/guide/public/present";
+import { activityName, list, outcomeOf, presentCapability, presentChip, presentWorkflows, typeName, type ChipPresentation } from "@/lib/guide/public/present";
 import { applyAddress } from "@/lib/guide/public/select";
-import type { FitView } from "@/lib/guide/public/view";
+import type { FitView, ListedCapability } from "@/lib/guide/public/view";
 import { AVAILABILITY_PHRASE, GROUP_PHRASE } from "@/lib/guide/public/view";
 import ProductTour from "./ProductTour";
 import StatusLabel from "./StatusLabel";
@@ -12,18 +13,23 @@ import Walkthrough, { type WalkthroughText } from "./Walkthrough";
 import WorkflowTabs from "./WorkflowTabs";
 
 /**
- * The tailored explanation for a selection, in the order a venue owner reads
- * it (docs/features/venue-guide.md#the-public-guide): the business at a glance
- * (what was chosen, and how many of its capabilities each label covers); how
- * MySenam fits (the journeys, how several kinds run together, where support is
- * partial); a typical day as stepped walkthroughs; the ways of selling it
- * supports; real screens; what would be set up; capabilities and limitations
- * (what using each takes, and, folded, what is not built); and the way on to
- * the application form.
+ * The tailored explanation for a selection, in layers a venue owner with
+ * little time can stop reading at (docs/features/venue-guide.md#what-a-page-shows):
+ * the business at a glance (what was chosen, and how many of its capabilities
+ * each label covers); what it changes for the business (each capability's
+ * outcome, under four themes); how MySenam fits (the journeys, how several
+ * kinds run together, where support is partial); a typical day as stepped
+ * walkthroughs, with what MySenam checks folded in each step; the ways of
+ * selling it supports; real screens; what would be set up; capabilities and
+ * limitations (what using each takes, and, folded, what is not built); and the
+ * way on to the application form. Wherever a capability is listed its outcome
+ * leads and its description follows, and a long list shows a few and folds
+ * the rest.
  *
  * Server-rendered, so it is in the page a search engine reads. Every claim in
- * it comes from the capability registry through `fitView`; the words from the
- * customer dictionaries in the visitor's language.
+ * it comes from the capability registry through `fitView` (less what the
+ * install does not offer); the words from the customer dictionaries in the
+ * visitor's language.
  */
 
 const SYMBOL: Record<Availability, string> = { now: "●", configuration: "◐", integration: "⇄", approval: "✓", unsupported: "✕" };
@@ -37,15 +43,48 @@ const CHIP: Record<Availability, string> = {
 const AVAILABILITY_ORDER: Availability[] = ["now", "configuration", "integration", "approval", "unsupported"];
 
 const H2 = "text-xl font-bold text-slate-900";
+/** How many of a list are shown before the rest is folded: enough to read in a glance. */
+const FEW = { outcomes: 3, revenue: 4, setup: 4, chips: 6 } as const;
+
+/** A list that shows its first few items and folds the rest, closed, under "{n} more" (a `<details>`: it opens with no script). */
+function Folded<I>({ items, shown, more, className, render }: { items: readonly I[]; shown: number; more: (n: number) => string; className: string; render: (item: I) => ReactNode }) {
+  return (
+    <>
+      <ul className={className}>{items.slice(0, shown).map(render)}</ul>
+      {items.length > shown && (
+        <details className="mt-2">
+          <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-medium text-brand-800">{more(items.length - shown)}</summary>
+          <ul className={className}>{items.slice(shown).map(render)}</ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** Capabilities with the same outcome (paying online through either gateway) said once, with each title. */
+function byOutcome(t: T, items: readonly ListedCapability[]): { outcome: string; titles: string[]; key: string }[] {
+  const out = new Map<string, { outcome: string; titles: string[]; key: string }>();
+  for (const l of items) {
+    const outcome = outcomeOf(t, l.capability);
+    const seen = out.get(outcome);
+    if (seen) seen.titles.push(t(l.capability.titleKey));
+    else out.set(outcome, { outcome, titles: [t(l.capability.titleKey)], key: l.capability.id });
+  }
+  return [...out.values()];
+}
 
 function Chip({ chip, notLive }: { chip: ChipPresentation; notLive: string | null }) {
   return (
-    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${CHIP[chip.availability]}`}>
+    <li className={`flex items-start gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${CHIP[chip.availability]}`}>
       <span aria-hidden>{SYMBOL[chip.availability]}</span>
       <span>
-        {chip.title}
-        {chip.needs && <span className="text-xs"> ({chip.needs})</span>}
-        {notLive && <span className="text-xs font-medium"> · {notLive}</span>}
+        {/* The outcome leads; the capability's name, what it needs and how far it is checked support it. */}
+        {chip.outcome && <span className="block font-medium">{chip.outcome}</span>}
+        <span className={chip.outcome ? "block text-xs" : undefined}>
+          {chip.title}
+          {chip.needs && <span className="text-xs"> ({chip.needs})</span>}
+          {notLive && <span className="text-xs font-medium"> · {notLive}</span>}
+        </span>
       </span>
     </li>
   );
@@ -66,9 +105,12 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
     screenOf: t("fit.screen.of"),
   };
   const chosen = list(t, [...view.types.map((id) => typeName(t, id)), ...view.selection.activities.map((k) => activityName(t, k))]);
+  const more = (n: number) => t("fv.all.more", { n });
+  const themes = OUTCOME_THEMES.filter((th) => view.outcomes[th].length > 0);
 
   const sections = [
     { id: "glance", title: t("fv.res.glance") },
+    themes.length > 0 && { id: "outcomes", title: t("fit.out.title") },
     { id: "fits", title: t("fv.res.fits") },
     workflows.length > 0 && { id: "day", title: t("fit.sec.day") },
     view.revenue.length > 0 && { id: "revenue", title: t("fv.res.revenue") },
@@ -118,6 +160,33 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
           </ul>
         </nav>
       </section>
+
+      {themes.length > 0 && (
+        <section id="outcomes" aria-labelledby="outcomes-h" className="scroll-mt-20">
+          <h2 id="outcomes-h" className={H2}>
+            {t("fit.out.title")}
+          </h2>
+          <p className="mt-1 text-slate-600">{t("fit.out.lead")}</p>
+          <ul className="m-0 mt-4 grid list-none gap-3 p-0 sm:grid-cols-2" data-testid="fit-outcomes">
+            {themes.map((th) => (
+              <li key={th} className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+                <h3 className="m-0 text-base font-semibold text-slate-900">{t(`fit.theme.${th}` as Phrase)}</h3>
+                <Folded
+                  items={byOutcome(t, view.outcomes[th])}
+                  shown={FEW.outcomes}
+                  more={more}
+                  className="m-0 mt-2 list-none space-y-2 p-0"
+                  render={(o) => (
+                    <li key={o.key}>
+                      <span className="text-slate-900">{o.outcome}</span> <span className="text-xs text-slate-500">{o.titles.join(" · ")}</span>
+                    </li>
+                  )}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section id="fits" aria-labelledby="fits-h" className="scroll-mt-20">
         <h2 id="fits-h" className={H2}>
@@ -188,17 +257,25 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
             {t("fv.res.revenue")}
           </h2>
           <p className="mt-1 text-slate-600">{t("fv.res.revenueLead")}</p>
-          <ul className="m-0 mt-4 grid list-none gap-3 p-0 sm:grid-cols-2">
-            {view.revenue.map((l) => (
-              <li key={l.capability.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
-                <p className="m-0 font-semibold text-slate-900">{t(l.capability.titleKey)}</p>
-                <p className="m-0 mt-1 text-slate-700">{t(l.capability.blurbKey)}</p>
-                <p className="m-0 mt-2">
-                  <StatusLabel c={l.capability} t={t} />
-                </p>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4">
+            <Folded
+              items={view.revenue}
+              shown={FEW.revenue}
+              more={more}
+              className="m-0 mt-2 grid list-none gap-3 p-0 sm:grid-cols-2"
+              render={(l) => (
+                <li key={l.capability.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+                  <p className="m-0 font-semibold text-slate-900">{outcomeOf(t, l.capability)}</p>
+                  <p className="m-0 mt-1 text-slate-700">
+                    <span className="font-medium">{t(l.capability.titleKey)}:</span> {t(l.capability.blurbKey)}
+                  </p>
+                  <p className="m-0 mt-2">
+                    <StatusLabel c={l.capability} t={t} />
+                  </p>
+                </li>
+              )}
+            />
+          </div>
         </section>
       )}
 
@@ -214,13 +291,20 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
             {view.setup.map((g) => (
               <li key={g.group}>
                 <h3 className="m-0 text-base font-semibold text-slate-800">{t(GROUP_PHRASE(g.group))}</h3>
-                <ul className="m-0 mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
-                  {g.items.map((l) => (
+                <Folded
+                  items={g.items}
+                  shown={FEW.setup}
+                  more={more}
+                  className="m-0 mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-700"
+                  render={(l) => (
                     <li key={l.capability.id}>
-                      <span className="font-medium text-slate-900">{t(l.capability.titleKey)}</span>: {t(l.capability.blurbKey)}
+                      <span className="font-medium text-slate-900">{outcomeOf(t, l.capability)}</span>{" "}
+                      <span className="text-slate-600">
+                        {t(l.capability.titleKey)}: {t(l.capability.blurbKey)}
+                      </span>
                     </li>
-                  ))}
-                </ul>
+                  )}
+                />
               </li>
             ))}
           </ol>
@@ -242,11 +326,13 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
                     <span aria-hidden>{SYMBOL[a]} </span>
                     {t(AVAILABILITY_PHRASE(a))}
                   </h4>
-                  <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
-                    {chips[a].map((l) => (
-                      <Chip key={l.capability.id} chip={presentChip(t, l)} notLive={verificationOf(l.capability) === "not-live-verified" ? t("fit.verify.notLive") : null} />
-                    ))}
-                  </ul>
+                  <Folded
+                    items={chips[a]}
+                    shown={FEW.chips}
+                    more={more}
+                    className="m-0 mt-2 grid list-none gap-2 p-0 sm:grid-cols-2"
+                    render={(l) => <Chip key={l.capability.id} chip={presentChip(t, l, view.notOffered)} notLive={verificationOf(l.capability) === "not-live-verified" ? t("fit.verify.notLive") : null} />}
+                  />
                 </div>
               )
             )}

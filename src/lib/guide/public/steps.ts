@@ -22,6 +22,8 @@ const total = (...tokens: string[]): ScreenRow => ({ tokens, tone: "plain", as: 
 const field = (label: string, ...value: string[]): ScreenRow => ({ tokens: [label, ...value], tone: "plain", as: "field" });
 /** A line shown only where the selection lists one of these capabilities. */
 const when = (ids: string[], r: ScreenRow): ScreenRow => ({ ...r, when: ids });
+/** A line that names a provider: left out where the install does not offer it. */
+const about = (ids: string[], r: ScreenRow): ScreenRow => ({ ...r, about: ids });
 const note = (id: string, ...needs: string[]): StepNote => ({ id, needs });
 
 const ONLINE = ["pay-online-billplz", "pay-online-stripe", "pay-to-hold"];
@@ -511,7 +513,7 @@ export const STEP_LIST: WorkflowStep[] = [
     needs: ["refunds"],
     notes: [note("stripe", "pay-online-stripe")],
     limits: ["billplz-refunds"],
-    screen: [row("ok", "backOrig"), row("plain", "asCredit"), row("wait", "byHand")],
+    screen: [row("ok", "backOrig"), row("plain", "asCredit"), about(["billplz-refunds"], row("wait", "byHand"))],
   },
   {
     id: "cx-staff",

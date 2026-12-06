@@ -7,7 +7,8 @@ import IllustrativeScreen from "./IllustrativeScreen";
 
 /**
  * One journey, step by step: who does what, what they see, what MySenam
- * checks, and a small made-up screen (docs/features/venue-guide.md#the-public-guide).
+ * checks (folded, under *How MySenam checks this*), and a small made-up
+ * screen (docs/features/venue-guide.md#the-public-guide).
  *
  * It is a plain ordered list first. Without script (and before the page has
  * loaded) every step is open and the page reads top to bottom, which is also
@@ -23,6 +24,7 @@ export interface WalkthroughText {
   previous: string;
   next: string;
   sees: string;
+  /** The summary of the folded checks: "How {site} checks this". */
   checks: string;
   relies: string;
   notSupported: string;
@@ -100,8 +102,9 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
                     <h5 className="m-0 text-xs font-semibold uppercase tracking-wide text-slate-500">{text.sees}</h5>
                     <p className="m-0 mt-1">{s.sees}</p>
                   </div>
-                  <div>
-                    <h5 className="m-0 text-xs font-semibold uppercase tracking-wide text-slate-500">{text.checks}</h5>
+                  {/* What MySenam checks is the detail an owner with little time can skip: folded, all of it kept. */}
+                  <details>
+                    <summary className="inline-flex min-h-9 cursor-pointer items-center text-xs font-semibold uppercase tracking-wide text-brand-800">{text.checks}</summary>
                     <p className="m-0 mt-1">{s.checks}</p>
                     {s.notes.length > 0 && (
                       <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -110,7 +113,7 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
                         ))}
                       </ul>
                     )}
-                  </div>
+                  </details>
                   {s.limits.length > 0 && (
                     <ul className="m-0 list-none space-y-1 p-0">
                       {s.limits.map((l) => (

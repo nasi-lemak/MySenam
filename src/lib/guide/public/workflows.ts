@@ -34,7 +34,10 @@ import { STEP_LIST } from "./steps";
  * - a step that is not `optional` is the journey itself: every business type
  *   that has the workflow lists what it needs (`tests/guide-public.test.ts`);
  * - a limitation is named in `limits`, as an unsupported capability the step
- *   says is not there, never as something it relies on.
+ *   says is not there, never as something it relies on;
+ * - what the install does not offer (`notOfferedHere`) is not listed, so a step,
+ *   note or line that needs it is not shown, and neither is a limit or a line
+ *   about it (`about`).
  *
  * Browser-safe: data only.
  */
@@ -96,6 +99,8 @@ export interface ShownStep {
   step: WorkflowStep;
   notes: StepNote[];
   rows: ScreenRow[];
+  /** The unsupported capabilities the step names as limits, less what the install does not offer. */
+  limits: string[];
 }
 
 const has = (listed: ReadonlySet<string>, ids: readonly string[]) => ids.every((id) => listed.has(id));
@@ -106,8 +111,13 @@ export function stepShown(step: WorkflowStep, listed: ReadonlySet<string>): bool
   return has(listed, step.needs) && (!step.any || hasAny(listed, step.any));
 }
 
-/** A workflow's steps for a selection, in order: what its capabilities allow, and the notes and screen lines they allow. */
-export function shownSteps(workflowId: WorkflowId, listed: ReadonlySet<string>): ShownStep[] {
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * A workflow's steps for a selection, in order: what its capabilities allow, and the notes and screen lines they allow.
+ * `notOffered` is what the install does not offer: a limit or a line about it is left out (the selection never lists it).
+ */
+export function shownSteps(workflowId: WorkflowId, listed: ReadonlySet<string>, notOffered: ReadonlySet<string> = NONE): ShownStep[] {
   const out: ShownStep[] = [];
   for (const id of WORKFLOWS[workflowId].steps) {
     const step = STEPS.get(id);
@@ -115,7 +125,8 @@ export function shownSteps(workflowId: WorkflowId, listed: ReadonlySet<string>):
     out.push({
       step,
       notes: (step.notes ?? []).filter((n) => has(listed, n.needs)),
-      rows: step.screen.filter((r) => !r.when || hasAny(listed, r.when)),
+      rows: step.screen.filter((r) => (!r.when || hasAny(listed, r.when)) && !(r.about ?? []).some((a) => notOffered.has(a))),
+      limits: (step.limits ?? []).filter((l) => !notOffered.has(l)),
     });
   }
   return out;

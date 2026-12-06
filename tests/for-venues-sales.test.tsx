@@ -14,10 +14,12 @@ vi.mock("next/headers", () => ({
 import { BUILTIN_ACTIVITIES } from "../src/lib/activity-catalogue";
 import { availableCapabilities, unsupportedCapabilities } from "../src/lib/guide/capabilities";
 import { notOfferedHere } from "../src/lib/guide/public/install";
-import { translator } from "../src/lib/i18n";
+import { translator, type Phrase } from "../src/lib/i18n";
+import { BUSINESS_TYPES } from "../src/lib/guide/business-types";
 import { SUGGESTED_TIERS, priceFor, setPlanTiers } from "../src/lib/plans";
 import { offerFrom, venueOffer } from "../src/lib/venue-offer";
 import ForVenuesPage from "../src/app/for-venues/page";
+import ForVenueTypePage from "../src/app/for-venues/[type]/page";
 import PricingPage from "../src/app/pricing/page";
 import FitPicker from "../src/components/fit/FitPicker";
 import FeeEstimator from "../src/components/fit/FeeEstimator";
@@ -202,6 +204,87 @@ describe("the tailored explanation", () => {
     // Limits are folded, under a heading of their own.
     expect(d.querySelector("details#not h3")!.textContent).toBe("What MySenam does not do");
     expect(text(d, "#know")).not.toContain("fully supported");
+  });
+
+  it("says next what the choice changes for the business: outcomes under four themes, a few shown and the rest folded", async () => {
+    const d = await page({ types: "multi-sport" });
+    const t = translator("en");
+    const outcomes = d.querySelector("#outcomes")!;
+    expect(outcomes.previousElementSibling!.id).toBe("fit-result");
+    expect([...outcomes.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["admin", "customers", "revenue", "accountability"].map((th) => t(`fit.theme.${th}` as Phrase)));
+    expect(text(d, "#outcomes")).toContain(t("gcap.memberships.outcome"));
+    expect(text(d, "#outcomes")).toContain("promises no particular result");
+    // Each theme shows three at most before "… more", folded and closed; nothing is lost by folding.
+    for (const card of outcomes.querySelectorAll('[data-testid="fit-outcomes"] > li')) {
+      expect(card.querySelectorAll(":scope > ul > li").length).toBeLessThanOrEqual(3);
+      for (const more of card.querySelectorAll("details")) expect(more.hasAttribute("open")).toBe(false);
+    }
+    // Where a capability is listed further down, its outcome leads and its description follows.
+    const revenue = [...d.querySelectorAll("#revenue li")].find((li) => li.textContent!.includes(t("gcap.memberships.title")))!;
+    expect(revenue.querySelector("p")!.textContent).toBe(t("gcap.memberships.outcome"));
+    expect(revenue.textContent).toContain(t("gcap.memberships.blurb"));
+    const setup = [...d.querySelectorAll("#setup ol > li li")].find((li) => li.textContent!.includes(t("gcap.booking-rules.title")))!;
+    expect(setup.textContent!.startsWith(t("gcap.booking-rules.outcome"))).toBe(true);
+    expect(setup.textContent).toContain(t("gcap.booking-rules.blurb"));
+    // The journeys keep what MySenam checks, folded under "How MySenam checks this".
+    const checks = [...d.querySelectorAll("#day details > summary")].filter((s) => s.textContent === "How MySenam checks this");
+    expect(checks.length).toBeGreaterThan(5);
+    for (const s of checks) expect(s.parentElement!.hasAttribute("open")).toBe(false);
+  });
+
+  it("leaves out of the tailored guide and the type pages what a Singapore install does not offer", async () => {
+    process.env.MYSENAM_COUNTRY = "SG";
+    window.__MYSENAM_COUNTRY__ = "SG";
+    const hidden = notOfferedHere();
+    const t = translator("en");
+    const pages = [await page({ types: "badminton-and-pickleball,multi-sport" }), dom(renderToStaticMarkup((await ForVenueTypePage({ params: Promise.resolve({ type: "badminton-and-pickleball" }), searchParams: Promise.resolve({}) })) as never))];
+    for (const d of pages) {
+      const body = d.body.textContent!;
+      expect(body).not.toContain("Billplz");
+      expect(body).not.toContain("MyInvois");
+      for (const id of hidden) expect(body, id).not.toContain(t(`gcap.${id}.title` as Phrase));
+      // Paying online to hold is still offered, through the provider this install has, and the journey of paying online with it.
+      expect(text(d, "#available")).toContain(`${t("gcap.pay-to-hold.title")} (${t("fit.avail.needs", { list: "Stripe" })})`);
+      expect(text(d, "#day")).toContain(t("fit.w.online-payment-booking.t"));
+    }
+    // On a Malaysian install the same choice names Billplz, and what goes with it.
+    delete process.env.MYSENAM_COUNTRY;
+    delete window.__MYSENAM_COUNTRY__;
+    const my = await page({ types: "badminton-and-pickleball" });
+    expect(text(my, "#available")).toContain(t("gcap.pay-online-billplz.title"));
+    expect(text(my, "#not")).toContain(t("gcap.billplz-refunds.title"));
+  });
+});
+
+describe("the capability groups", () => {
+  it("say why each matters, which kinds of business each is typical for, and where to read more", async () => {
+    const d = await page();
+    const t = translator("en");
+    const card = (g: string) => d.querySelector(`#everything [data-group="${g}"]`)!;
+    for (const li of d.querySelectorAll("#everything [data-group]")) {
+      const g = li.getAttribute("data-group")!;
+      expect(li.textContent, g).toContain(t(`fv.why.${g}` as Phrase));
+      expect(li.querySelector('[data-testid="fv-suits"]')!.textContent!.length, g).toBeGreaterThan(5);
+    }
+    // Every kind of business lists booking, so it says so once instead of naming thirteen.
+    expect(text(d, '#everything [data-group="booking"] [data-testid="fv-suits"]')).toBe("Typical for every kind of venue");
+    // Messages are typical for three kinds, named; pricing for five, named; people for more, counted.
+    expect(text(d, '#everything [data-group="communication"] [data-testid="fv-suits"]')).toBe(
+      `Typical for: Badminton and pickleball centre, Futsal and football facility, and ${t("gbt.coaching-academy")}`
+    );
+    expect(text(d, '#everything [data-group="people"] [data-testid="fv-suits"]')).toMatch(/^Typical for \d+ of the 13 kinds of venue$/);
+    // Where no kind lists it (the public API), it is for any venue that needs it, and the services section says more.
+    expect(text(d, '#everything [data-group="integrations"] [data-testid="fv-suits"]')).toBe("For any venue that needs it");
+    expect(card("integrations").querySelector('a[href="#integrations"]')).not.toBeNull();
+    // The deeper explanation is the setup section of an industry guide that lists the group's capabilities.
+    const deeper = card("access").querySelector('a[href^="/for-venues/"]')!.getAttribute("href")!;
+    expect(deeper).toMatch(/^\/for-venues\/[a-z-]+#setup$/);
+    const type = BUSINESS_TYPES.find((b) => deeper === `/for-venues/${b.id}#setup`)!;
+    expect(type.capabilities.some((id) => availableCapabilities().find((c) => c.id === id)?.group === "access")).toBe(true);
+    // Each capability says why it matters, under its name.
+    expect(text(d, '#everything [data-group="money"]')).toContain(t("gcap.cash-up.outcome"));
+    // Still compact: four shown in a group, the rest folded.
+    for (const li of d.querySelectorAll("#everything [data-group]")) expect(li.querySelectorAll(":scope > ul > li").length).toBeLessThanOrEqual(4);
   });
 });
 
