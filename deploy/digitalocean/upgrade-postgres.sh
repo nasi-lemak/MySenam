@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Move this server's database from an older PostgreSQL (16 is Ubuntu 24.04's
-# own; 17 is a later Ubuntu's) to PostgreSQL 19, from the PostgreSQL project's
+# Move this server's database from an older PostgreSQL (the system's own:
+# 15 on Debian 12, 16 on Ubuntu 24.04, 17 on Debian 13) to PostgreSQL 19, from the PostgreSQL project's
 # apt repository (apt.postgresql.org). Run it
 # once, as root, after deploying a version of MySenam that is verified on 19,
 # preferably inside tmux:
@@ -11,7 +11,7 @@
 # What it does, in order, stopping at the first thing that goes wrong:
 #
 #   1. Checks: the cluster on port 5432 is an older version and running,
-#      the repository serves this Ubuntu release, and the disk has room for a
+#      the repository serves this system's release, and the disk has room for a
 #      second copy of the database.
 #   2. Takes a backup with the app, as a deploy does.
 #   3. Adds the PostgreSQL apt repository (signed; pgdg.sh), installs
@@ -70,7 +70,7 @@ systemctl is-active --quiet mysenam || { echo "The app is not running: deploy fi
 # shellcheck source=/dev/null
 CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
 curl -fsS -o /dev/null "https://apt.postgresql.org/pub/repos/apt/dists/${CODENAME}-pgdg/Release" \
-  || { echo "The PostgreSQL repository has no packages for this Ubuntu release ($CODENAME); nothing was changed." >&2; exit 1; }
+  || { echo "The PostgreSQL repository has no packages for this system's release ($CODENAME); nothing was changed." >&2; exit 1; }
 
 step "Backup"
 mysenam-run npm run backup || { echo "The backup failed; nothing was changed." >&2; exit 1; }

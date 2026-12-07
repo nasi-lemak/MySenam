@@ -44,7 +44,8 @@ setting to release them unscanned ([deployment](../../docs/operations/deployment
 
 You need a domain you can add DNS records to, and the repository on GitHub.
 
-**1. Create the Droplet.** Ubuntu 24.04 (LTS), Basic, Regular, 2 GB, region
+**1. Create the Droplet.** Debian 12 or 13, or Ubuntu 24.04 (LTS); use the same
+system and version for staging as for production. Basic, Regular, 2 GB, region
 Singapore (SGP1). Authentication: **SSH key**. Tick *Monitoring*. Optionally
 tick *Backups*.
 
@@ -72,7 +73,7 @@ at once with `set: pipefail: invalid option name` (a clone made before, or with
 run `sed -i 's/\r$//' ~/mysenam-kit/*` and run the setup again. Nothing was changed by
 the failed run.
 
-It installs PostgreSQL 19 (from the PostgreSQL project's apt repository; Ubuntu's own stops at 16), Node 22 and Caddy, and turns on the firewall (SSH, HTTP
+It installs PostgreSQL 19 (from the PostgreSQL project's apt repository; the system's own stops at 15, 16 or 17), Node 22 and Caddy, and turns on the firewall (SSH, HTTP
 and HTTPS only) and automatic security updates. It adds 2 GB of swap as a
 safety net, so a build never runs the machine out of memory; it is not
 capacity, and nothing is sized to run in it. It installs ClamAV in the mode
@@ -81,6 +82,11 @@ chosen for the machine's memory (add `--scanner=on-demand`, `always-on` or
 it creates the database with a generated password and writes the app's
 settings to `/etc/mysenam/env`, with a generated `MYSENAM_SECRET`. It finishes
 by printing a deploy key.
+
+On Debian 12 and 13 its package steps were checked by hand in containers on 7 December
+2026: PostgreSQL 19 installed and started with the kit's settings, and Node 22, Caddy, ClamAV
+and the firewall installed. The services, the firewall turned on and the certificate were not,
+and no test has run the whole setup on a real Droplet.
 
 **4. Let the server read the repository.** On GitHub: *Settings → Deploy keys →
 Add deploy key*. Paste the key it printed, and leave *Allow write access*
@@ -194,7 +200,8 @@ A second Droplet, set up the same way, to try each release before production
 ([staging](../../docs/operations/deployment.md#staging-before-a-release)). It
 holds invented data only.
 
-1. Create it as in step 1 above (2 GB is enough), and point a name such as
+1. Create it as in step 1 above, on the same system and version as production
+   (2 GB is enough), and point a name such as
    `staging.example.my` at it (step 2).
 2. Run `setup.sh` with `--domain staging.example.my` and the same `--repo` and
    `--branch` (step 3), and add the deploy key it prints on GitHub (step 4);
@@ -276,8 +283,8 @@ go; nothing reads it again.
 
 ## Upgrading PostgreSQL
 
-A server set up before 21 November 2026 runs an older PostgreSQL: 16 on
-Ubuntu 24.04, 17 on a later Ubuntu (`pg_lsclusters` shows which); releases are
+A server set up before 21 November 2026 runs an older PostgreSQL: the
+system's own: 15 on Debian 12, 16 on Ubuntu 24.04, 17 on Debian 13 (`pg_lsclusters` shows which); releases are
 verified on 19 ([ADR 0088](../../docs/architecture/decisions/0088-postgresql-19-in-production.md)).
 Moving it is done once, on purpose, and takes the site down for as long as the
 database takes to copy (seconds for a pilot's database; about a minute per
@@ -290,7 +297,7 @@ bash /srv/mysenam/current/deploy/digitalocean/upgrade-postgres.sh
 
 It finds the version holding the database (the cluster `main` on port 5432;
 below, *16* stands for it), checks that it is running, that the PostgreSQL
-apt repository serves this Ubuntu release and that the disk has room for a
+apt repository serves this system's release and that the disk has room for a
 second copy, takes a
 backup, installs PostgreSQL 19 from the PostgreSQL apt repository, stops the
 app, copies the database into a new 19 cluster on the same port

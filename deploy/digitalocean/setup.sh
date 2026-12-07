@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Turn a fresh Ubuntu 24.04 Droplet into a MySenam server: Postgres, Node 22,
+# Turn a fresh Debian 12 or 13, or Ubuntu 24.04, Droplet into a MySenam server: Postgres, Node 22,
 # Caddy in front, a firewall, security updates on their own, and a systemd
 # service for the app. Copy this folder to the Droplet and run it once, as
 # root:
@@ -54,7 +54,11 @@ case "$SCANNER" in
 esac
 [[ $EUID -eq 0 ]] || { echo "Run this as root." >&2; exit 1; }
 . /etc/os-release
-[[ "$ID" == "ubuntu" && "$VERSION_ID" == "24.04" ]] || echo "Warning: written for Ubuntu 24.04; this is $PRETTY_NAME." >&2
+# The systems it is written for, each with packages from PostgreSQL, NodeSource and Caddy (README, "Setting it up").
+case "$ID $VERSION_ID" in
+  "debian 12" | "debian 13" | "ubuntu 24.04") ;;
+  *) echo "Warning: written for Debian 12 or 13, or Ubuntu 24.04; this is $PRETTY_NAME." >&2 ;;
+esac
 
 step() { printf '\n== %s\n' "$*"; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -123,7 +127,7 @@ step "Malware scanner for supporting documents (ClamAV): $SCANNER"
 # scans instead of holding two copies in memory; documents wait in quarantine
 # meanwhile.
 #
-# always-on: Ubuntu's clamav-daemon, all the time, and clamav-freshclam keeping
+# always-on: the system's own clamav-daemon, all the time, and clamav-freshclam keeping
 #   the signatures fresh on its own. For 4 GB and more.
 # on-demand: the app starts clamd itself while documents wait (and enough
 #   memory is free), and stops it when idle; freshclam runs from a timer, never

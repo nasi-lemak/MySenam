@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # The PostgreSQL project's apt repository (apt.postgresql.org), for setup.sh and
-# upgrade-postgres.sh: sourced, not run. Ubuntu 24.04's own packages stop at
-# PostgreSQL 16; MySenam runs on 19 (ADR 0088).
+# upgrade-postgres.sh: sourced, not run. The systems' own packages stop short of
+# 19 (Debian 12: 15, Debian 13: 17, Ubuntu 24.04: 16); MySenam runs on 19 (ADR 0088).
 #
 # use_pgdg: add the repository with its signing key; take only the version's own
 # packages from it, never its "postgresql" metapackages (they follow the newest
 # major version and would install the next one, empty, beside this one); and let
-# unattended-upgrades bring its fixes as it brings Ubuntu's.
+# unattended-upgrades bring its fixes as it brings the system's.
 # shellcheck disable=SC2034 # read by the scripts that source this
 PG_MAJOR=19
 

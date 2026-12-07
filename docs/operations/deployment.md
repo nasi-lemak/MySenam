@@ -94,7 +94,7 @@ remove.
   every process in the service. A clamd left running by an app process that
   died elsewhere is stopped by its exact pid (checked against its command
   line) at the next tick.
-- **Installing it.** The DigitalOcean kit's `setup.sh` installs Ubuntu's
+- **Installing it.** The DigitalOcean kit's `setup.sh` installs the system's own
   `clamav-daemon` and `clamav-freshclam` (`--scanner=always-on` or
   `on-demand`), and sets `ConcurrentDatabaseReload no`, `StreamMaxLength 12M`
   and `MaxThreads 2`. Always-on: clamd listens on the loopback only (a systemd
@@ -155,7 +155,7 @@ remove.
   never runs beside clamd. Keep `yes` unless memory forces otherwise.
 - **Signatures.** Always-on, `clamav-freshclam` fetches the official
   signatures from ClamAV's mirrors and checks for new ones every hour
-  (Ubuntu's default `Checks 24`); clamd reloads them by itself. On demand,
+  (the packaged default `Checks 24`); clamd reloads them by itself. On demand,
   `mysenam-freshclam.timer` runs freshclam twice a day (04:17, after the
   nightly backup, and 16:17, Malaysia and Singapore time), through
   `mysenam-freshclam`, which marks that it runs and waits (up to an hour) for
