@@ -1049,6 +1049,35 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 9 December 2026, commit `30192bd` (test accounts on a staging install; Debian 13 in the deploy kit; `setup.sh --marketplace`; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`30192bdd1b39510aef19b7a9291efd8e2c88535c`, tree clean, source digest `558f813ae342c43637ec0bf09b31a07fa6834d3bd3ed0e2e2d24c0dd7b062e5e` (the same before
+and after the run). Started 19:07 UTC on 9 December (03:07 Malaysian time on 10 December), 6556 seconds; the disk was 64.1% used at the start. Report:
+`artifacts/verify/30192bdd1b39-1796843254253.json` (not committed). It verifies everything since `14e930c`: Debian 13 alongside Ubuntu in the
+DigitalOcean deploy kit and `setup.sh --marketplace` (`deploy/digitalocean/README.md`); and the platform owner's *Test accounts* card on an install
+holding invented data, which makes staff and players with something waiting for each, refuses everywhere else, gives a new password when pressed
+again, and logs each press without the password (`tests/personas.test.ts`, `tests/components/admin-panels.test.tsx`,
+`tests/admin-route-classes.test.ts`). An earlier run of `a730bc2` failed: the test accounts route wrote staff accounts and passwords with no line
+in the staff activity log (`tests/staff-log-coverage.test.ts`); `30192bd` logs it before this run. Its build: `mysenam-build.tar.gz`, 28,790,321
+bytes, SHA-256 `b6e51fda839fe806efa6b93a3423586da9f3d7c0c898cc96fec9c0dc8f1a742d`, build digest
+`7e2f61527981feba0b0c025b6be5b1676840f8d2f6d7973d7fd00f743d66ac74`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet**; the test accounts have not yet been made on the staging Droplet.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 206 of 206 passed |
+| Suite on PGlite | 8452 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8467 |
+| Suite on PostgreSQL 19 | 8468 passed, 0 failed, **0 skipped**, of 8468; the server committed 3110 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
 #### 6 December 2026, commit `14e930c` (Play: one hub to find a game, a competition and people to play with; competition cards and statuses; the sport a person plays first; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
