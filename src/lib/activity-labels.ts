@@ -395,4 +395,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "venue.approved": "Approved an application to list a venue (platform)",
   "venue.rejected": "Refused an application to list a venue (platform)",
   "venue.added": "Added a venue (platform)",
+  // Staging only (MYSENAM_SYNTHETIC_DATA=on): lib/personas.ts
+  "personas.made": "Made the test accounts on this staging install (platform)",
+  "personas.renewed": "Gave the test accounts a new password; the old one stopped working (platform)",
 };

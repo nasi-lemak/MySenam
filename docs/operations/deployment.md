@@ -315,7 +315,8 @@ count as confirmed, as if the sign-up link had been followed. Every account has
 the same password, made for this run and shown once in a sheet, in English, to
 copy and hand to whoever walks the site, a person or an AI; only its hash is
 kept. Pressed again, it gives the same accounts a new password (the old one stops
-working) and makes nothing twice. The emails end in `@personas.mysenam.test`, a
+working) and makes nothing twice. Each press is in the staff activity log,
+without the password. The emails end in `@personas.mysenam.test`, a
 reserved name that can never receive mail. On a production marketplace the
 manager is asked to set up two-factor sign-in; to let an AI sign in as staff,
 add `MYSENAM_STAFF_2FA=off`, which only an install holding invented data accepts

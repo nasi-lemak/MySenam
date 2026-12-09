@@ -1,11 +1,18 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
-import { authenticateAdmin, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3000" }),
+  cookies: async () => ({ get: () => undefined }),
+}));
+
+import { NextRequest } from "next/server";
+import { ADMIN_SESSION_COOKIE, authenticateAdmin, createAdminSession, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { authenticate } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { makePersonas, personaState, PERSONA_DOMAIN } from "../src/lib/personas";
+import { POST as personasPost } from "../src/app/api/admin/personas/route";
 
 let adminId: number;
 const SYNTHETIC = process.env.MYSENAM_SYNTHETIC_DATA;
@@ -101,5 +108,20 @@ describe("test accounts for a staging install", () => {
     expect(await count("SELECT COUNT(*)::int AS n FROM admins WHERE email LIKE ?", `%@${PERSONA_DOMAIN}`)).toBe(2);
     expect(await count("SELECT COUNT(*)::int AS n FROM open_games")).toBe(before);
     expect(result.coachLink).toMatch(/\/coach\//);
+  }, MAKING);
+
+  it("pressed on the dashboard, leave a line in the staff activity log without the password", async () => {
+    process.env.MYSENAM_SYNTHETIC_DATA = "on";
+    const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(adminId)).token}`;
+    const res = await personasPost(new NextRequest("http://localhost/api/admin/personas", { method: "POST", headers: { cookie } }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const { password } = (await res.json()) as { password: string };
+    const logged = (await getDb()
+      .prepare("SELECT action, detail, admin_id FROM staff_actions WHERE action LIKE 'personas.%' ORDER BY id DESC")
+      .all()) as { action: string; detail: string; admin_id: number }[];
+    expect(logged[0]).toMatchObject({ action: "personas.renewed", admin_id: adminId });
+    expect(logged[0].detail).toContain("6 test accounts");
+    expect(logged.some((l) => l.detail.includes(password))).toBe(false);
   }, MAKING);
 });

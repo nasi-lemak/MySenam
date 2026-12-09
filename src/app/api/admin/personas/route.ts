@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, requireOwner } from "@/lib/admin-auth";
+import { logAction } from "@/lib/activity";
 import { makePersonas, personaState } from "@/lib/personas";
 
 export const dynamic = "force-dynamic";
@@ -24,5 +25,11 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   const result = await makePersonas({ adminId: admin.id });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: 409, headers: { "Cache-Control": "no-store" } });
+  // Logged without the password: staff accounts were made, or every test account's password changed.
+  await logAction(admin, {
+    venueId: null,
+    action: result.again ? "personas.renewed" : "personas.made",
+    detail: `${result.accounts.length} test accounts${result.missed.length ? `; not made: ${result.missed.join("; ")}` : ""}`,
+  });
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
 }
