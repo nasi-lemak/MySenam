@@ -282,6 +282,7 @@ that setting:
   page is `noindex`;
 - the four made-up starter venues are made, and *Load demo data* fills a
   fortnight of invented bookings;
+- the owner's dashboard offers *Test accounts* (below);
 - `mysenam-reset-staging` wipes the database back to that fresh start. It
   refuses on any install without the setting, so it cannot touch production,
   and asks for the site's address to be typed first.
@@ -290,6 +291,36 @@ Messages go to the log (`MYSENAM_SEND=log`, allowed only with the setting)
 until a sandbox is tested there: Billplz's sandbox and Stripe's test keys in a
 venue's payment settings, SES in its sandbox (it delivers only to addresses
 verified with it). Never put a live payment key or a live sender on staging.
+
+### Test accounts on staging
+
+On an install with `MYSENAM_SYNTHETIC_DATA=on`, the platform owner's dashboard
+has a *Test accounts* card (`src/lib/personas.ts`); it does not appear, and
+`/api/admin/personas` refuses, anywhere else. *Make test accounts* makes, at
+the first venue with a badminton court, through the app's own functions:
+
+| Account | Who | Waiting for them |
+| --- | --- | --- |
+| Maya Manager | Venue manager (signs in at `/admin`) | The day list, prices, the competitions below, reports, staff |
+| Danial Desk | Front desk (`/admin`) | Today's list, check-ins, payments at the counter |
+| Nadia Rahman | A beginner with nobody to play with (`/login`) | Her request to join Hafiz's game; her request to join his group |
+| Hafiz Hamid | A regular (`/login`) | A game he hosts and decides, a group he runs, his team *Shuttle Squad*, a ladder place, a tournament entry |
+| Siti Lim | A competitive player (`/login`) | A game anybody may join, a tournament entry, a box league place, a ladder place, Hafiz's group and team |
+| Priya Krishnan | A parent (`/login`) | Her child Arjun (11) on her account |
+
+It also makes a badminton tournament taking entries (three weeks out, after the
+demo fortnight, so its courts are free), a box league, a ladder, and Coach Kumar,
+who has no sign-in but a private link to his own schedule. The players' emails
+count as confirmed, as if the sign-up link had been followed. Every account has
+the same password, made for this run and shown once in a sheet, in English, to
+copy and hand to whoever walks the site, a person or an AI; only its hash is
+kept. Pressed again, it gives the same accounts a new password (the old one stops
+working) and makes nothing twice. The emails end in `@personas.mysenam.test`, a
+reserved name that can never receive mail. On a production marketplace the
+manager is asked to set up two-factor sign-in; to let an AI sign in as staff,
+add `MYSENAM_STAFF_2FA=off`, which only an install holding invented data accepts
+([ADR 0064](../architecture/decisions/0064-credentials-follow-their-owners-two-factor-by-default-and-counted-attempts.md)).
+`mysenam-reset-staging` removes them with everything else.
 
 ## Before going live: what only a live account can prove
 

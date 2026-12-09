@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { FirstRun } from "../../src/components/admin/FirstRun";
+import { TestAccounts } from "../../src/components/admin/TestAccounts";
 import { MessagesPanel } from "../../src/components/admin/MessagesPanel";
 
 /**
@@ -177,5 +178,39 @@ describe("the messages panel", () => {
     render(<MessagesPanel venues={[VENUE]} />);
     await act(async () => {});
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+  });
+});
+
+describe("the test accounts panel", () => {
+  it("says nothing on an install that does not hold invented data", async () => {
+    fetchMock.mockImplementation(async () => json({ offered: false, made: false }));
+    const { container } = render(<TestAccounts />);
+    await act(async () => {});
+    expect(container.textContent).toBe("");
+  });
+
+  it("makes the accounts and shows the sheet, with its password, once", async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: { method?: string }) =>
+      init?.method === "POST" ? json({ ok: true, sheet: "MySenam test site\nEvery account below has the same password: pw-123", missed: [] }) : json({ offered: true, made: false })
+    );
+    render(<TestAccounts />);
+    await act(async () => {});
+    expect(screen.getByRole("heading", { name: "Test accounts" })).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Make test accounts" }).click());
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/personas", { method: "POST" });
+    const sheet = screen.getByLabelText(/The sheet, in English/) as HTMLTextAreaElement;
+    expect(sheet.value).toContain("pw-123");
+    // Made once: the button now offers a new password, not a second set.
+    expect(screen.getByRole("button", { name: "Give them a new password" })).toBeTruthy();
+  });
+
+  it("says why when it is refused", async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: { method?: string }) =>
+      init?.method === "POST" ? json({ error: "Test accounts are made only on an install holding invented data." }, false) : json({ offered: true, made: true })
+    );
+    render(<TestAccounts />);
+    await act(async () => {});
+    await act(async () => screen.getByRole("button", { name: "Give them a new password" }).click());
+    expect(screen.getByRole("alert").textContent).toMatch(/only on an install holding invented data/);
   });
 });

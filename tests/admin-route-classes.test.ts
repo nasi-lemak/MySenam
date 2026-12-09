@@ -181,6 +181,9 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/data-request": "manager",
   "GET /api/admin/demo": "owner",
   "POST /api/admin/demo": "owner",
+  // Test accounts on a test site only (lib/personas.ts): the owner's, and refused off an install holding invented data.
+  "GET /api/admin/personas": "owner",
+  "POST /api/admin/personas": "owner",
   "GET /api/admin/document-policy": "desk",
   "POST /api/admin/document-policy": "owner",
   "GET /api/admin/einvoicing": "manager",

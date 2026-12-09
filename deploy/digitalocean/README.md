@@ -220,7 +220,8 @@ holds invented data only.
    off-site backup lines off. Never copy production's `MYSENAM_SECRET`, keys or
    database here.
 4. Deploy with `mysenam-deploy <commit>`, sign in at `/admin`, and press
-   *Load demo data*.
+   *Load demo data*, then *Make test accounts* for people to sign in as
+   ([test accounts](../../docs/operations/deployment.md#test-accounts-on-staging)).
 
 Every page then says it is a test site, and search engines are kept out. To
 start again from nothing:

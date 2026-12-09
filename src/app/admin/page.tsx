@@ -9,6 +9,7 @@ import { ClassesTab } from "@/components/admin/ClassesTab";
 import { CourtsTab } from "@/components/admin/CourtsTab";
 import { CreditTab } from "@/components/admin/CreditTab";
 import { FirstRun } from "@/components/admin/FirstRun";
+import { TestAccounts } from "@/components/admin/TestAccounts";
 import { GoLiveBanner } from "@/components/admin/GoLiveBanner";
 import { OccupancyTab } from "@/components/admin/OccupancyTab";
 import { ReportsTab } from "@/components/admin/ReportsTab";
@@ -374,6 +375,8 @@ export default function AdminPage() {
       {isOwner && <SystemHealth />}
       {isOwner && <ErrorsPanel />}
       {isOwner && <FirstRun onSeeded={refreshVenues} />}
+      {/* On a test site only (MYSENAM_SYNTHETIC_DATA=on): people to sign in as (lib/personas.ts). */}
+      {isOwner && <TestAccounts />}
       {/* Where customers book: to copy, share or print, for each venue that is live. */}
       {!isOwner && tab === "bookings" && (
         <div className="grid gap-3 lg:grid-cols-2">
