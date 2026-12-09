@@ -6,7 +6,7 @@ Everything is an environment variable; there is nothing else to configure.
 
 | Variable | Default | What it does |
 | -------- | ------- | ------------ |
-| `MYSENAM_MARKETPLACE` | — | `on` for the shared marketplace: venues apply to join, are invoiced monthly, and stored credit is per venue |
+| `MYSENAM_MARKETPLACE` | — | `on` for the shared marketplace: venues apply to join, are invoiced monthly, and stored credit is per venue. The DigitalOcean kit's `setup.sh --marketplace` writes it |
 | `MYSENAM_CREDIT_SCOPE` | `platform`, or `venue` on a marketplace | Whose stored credit is — see [whose credit it is](../features/payments-and-credit.md#whose-credit-it-is) |
 | `SENTRY_DSN` | — | Also send each error to Sentry or GlitchTip (`https://key@host/project`); the dashboard's list works without it |
 | `MYSENAM_ALERT_WEBHOOK` | — | A Slack, Discord or Google Chat incoming-webhook URL; alerts are posted there as `{"text": ...}` as well as emailed to the platform owners |

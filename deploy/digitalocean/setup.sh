@@ -8,6 +8,7 @@
 #   scp -r deploy/digitalocean root@<droplet>:mysenam-kit
 #   ssh root@<droplet> bash mysenam-kit/setup.sh --domain book.example.my \
 #       --email you@example.my --repo git@github.com:<owner>/<repo>.git --branch <your branch>
+#       [--marketplace]     (the shared marketplace: MySenam's own site and its staging)
 #
 # Safe to run again: it never replaces a password, key or setting it already
 # made. What it writes:
@@ -22,7 +23,7 @@
 # ADMIN_PASSWORD in /etc/mysenam/env, and run deploy.sh.
 set -euo pipefail
 
-DOMAIN="" EMAIL="" REPO="" BRANCH="main" SCANNER=""
+DOMAIN="" EMAIL="" REPO="" BRANCH="main" SCANNER="" MARKETPLACE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --domain) DOMAIN="$2"; shift 2 ;;
@@ -37,11 +38,14 @@ while [[ $# -gt 0 ]]; do
     --scanner=*) SCANNER="${1#--scanner=}"; shift ;;
     --scanner) SCANNER="$2"; shift 2 ;;
     --no-scanner) SCANNER="none"; shift ;;
+    # The shared marketplace (MYSENAM_MARKETPLACE=on: many venues, venues apply to join, two-factor for managers;
+    # ADR 0005). Without it the install is one business's own site. MySenam's own servers, staging included, use it.
+    --marketplace) MARKETPLACE="on"; shift ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 if [[ -z "$DOMAIN" || -z "$EMAIL" || -z "$REPO" ]]; then
-  echo "Usage: bash setup.sh --domain book.example.my --email you@example.my --repo git@github.com:owner/repo.git [--branch main] [--scanner=on-demand|always-on|none]" >&2
+  echo "Usage: bash setup.sh --domain book.example.my --email you@example.my --repo git@github.com:owner/repo.git [--branch main] [--scanner=on-demand|always-on|none] [--marketplace]" >&2
   exit 1
 fi
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
@@ -260,7 +264,7 @@ ADMIN_PASSWORD=
 # (several venues on one site; off for one venue's own site).
 # SITE_NAME=MySenam
 # MYSENAM_COUNTRY=MY
-# MYSENAM_MARKETPLACE=on
+$( [[ "$MARKETPLACE" == "on" ]] && echo "MYSENAM_MARKETPLACE=on" || echo "# MYSENAM_MARKETPLACE=on" )
 # What venues pay is set in the dashboard (Venues & staff, Billing, Plans by
 # size); the launch pilot gives every venue that goes live three months free
 # before its first invoice (docs/business/pricing.md). Back to 1 when it ends.
@@ -333,6 +337,12 @@ elif [[ "$SCANNER" == "on-demand" ]] && ! grep -q '^MYSENAM_CLAMD_ONDEMAND=' /et
   echo "Added MYSENAM_CLAMD_ONDEMAND to /etc/mysenam/env: restart the app (systemctl restart mysenam)."
 elif [[ "$SCANNER" != "on-demand" ]] && grep -q '^MYSENAM_CLAMD_ONDEMAND=' /etc/mysenam/env; then
   echo "Warning: /etc/mysenam/env still sets MYSENAM_CLAMD_ONDEMAND; remove it for --scanner=$SCANNER, then systemctl restart mysenam." >&2
+fi
+
+# --marketplace on a machine set up before: the line added, nothing already there replaced or removed.
+if [[ "$MARKETPLACE" == "on" ]] && ! grep -q '^MYSENAM_MARKETPLACE=' /etc/mysenam/env; then
+  printf '\n# The shared marketplace (added by setup.sh --marketplace).\nMYSENAM_MARKETPLACE=on\n' >> /etc/mysenam/env
+  echo "Added MYSENAM_MARKETPLACE=on to /etc/mysenam/env: restart the app (systemctl restart mysenam)."
 fi
 
 cat > /etc/mysenam/deploy.conf <<EOF

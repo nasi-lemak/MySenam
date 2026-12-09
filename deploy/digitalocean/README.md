@@ -66,6 +66,14 @@ ssh root@<droplet-ip> bash mysenam-kit/setup.sh \
 `--branch` is the branch the server deploys from (`main` if you leave it out); use the
 repository's own, for example the branch that release verification ran on.
 
+Add `--marketplace` for the shared marketplace, MySenam's own site and its staging
+server (`MYSENAM_MARKETPLACE=on`, [ADR 0005](../../docs/architecture/decisions/0005-shared-marketplace-and-own-installs.md)):
+venues apply to join, the menu has *Classes*, *List your venue* and *For venues*, and
+managers must use two-factor sign-in. Without it the install is one business's own
+site, and *Classes* is in the menu only while that business has classes coming up. Run
+on a server set up before, it adds the line to `/etc/mysenam/env` if it is not there and
+changes nothing else; restart the app afterwards.
+
 **From a Windows PC.** The repository's `.gitattributes` keeps every file with Linux line
 endings, so a clone made after it was added copies a kit that runs. If `setup.sh` stops
 at once with `set: pipefail: invalid option name` (a clone made before, or with
@@ -203,11 +211,12 @@ holds invented data only.
 1. Create it as in step 1 above, on the same system and version as production
    (2 GB is enough), and point a name such as
    `staging.example.my` at it (step 2).
-2. Run `setup.sh` with `--domain staging.example.my` and the same `--repo` and
-   `--branch` (step 3), and add the deploy key it prints on GitHub (step 4);
+2. Run `setup.sh` with `--domain staging.example.my` and the same `--repo`,
+   `--branch` and, for the marketplace, `--marketplace` (step 3), and add the deploy key it prints on GitHub (step 4);
    production's key cannot be used twice.
 3. In `/etc/mysenam/env` set a new `ADMIN_EMAIL` and `ADMIN_PASSWORD` (not
-   production's), `MYSENAM_SYNTHETIC_DATA=on` and `MYSENAM_SEND=log`. Leave the
+   production's), `MYSENAM_SYNTHETIC_DATA=on` and `MYSENAM_SEND=log`, and the same
+   `SITE_NAME` and `MYSENAM_COUNTRY` as production if it sets them. Leave the
    off-site backup lines off. Never copy production's `MYSENAM_SECRET`, keys or
    database here.
 4. Deploy with `mysenam-deploy <commit>`, sign in at `/admin`, and press
