@@ -417,7 +417,12 @@ describe("ratings and rankings", () => {
       await page.goto(`${url}/account#people`);
       const panel = page.locator("details").filter({ has: page.locator("summary", { hasText: "Names on public pages" }) }).first();
       await panel.locator("summary").click();
-      await panel.getByText("Draws, results, tables, ladders and live pages show a child by first name and the initial of the next name", { exact: false }).waitFor();
+      await panel
+        .getByText(
+          "Draws, results, tables, ladders and live pages show a child by a short form of their name, unless you allow the full name below: their first name and the initial of the next name",
+          { exact: false }
+        )
+        .waitFor();
       await expect(panel.locator("option", { hasText: `${eventName}, a tournament at ${club.name}` }).count()).resolves.toBe(1);
       await panel.getByLabel("Allow the full name for").selectOption(`tournament:${id}`);
       await panel.getByText("I am Aina Lim's parent or guardian. I understand that their full name will be public on those pages until I withdraw it or it ends.").waitFor();

@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
-import { bookCourt, dayAhead, fitsScreen, gone, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { bookCourt, confirmOnPage, dayAhead, fitsScreen, gone, openAccount, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 import { longDate } from "../../src/lib/region";
 
@@ -455,8 +455,8 @@ describe("classes included in a membership", () => {
 
     await s.step(member, "cancels the first class on My Booking, days before it starts: cancelled, nothing to refund", async () => {
       await openOnMyBooking(p, code, member.phone);
-      nextDialog(p);
       await p.getByRole("button", { name: "Cancel booking" }).click();
+      await confirmOnPage(p);
       await p.getByText("Cancelled", { exact: true }).waitFor();
       expect(await p.getByText(/refund(ed)? RM[1-9]/).count()).toBe(0);
     });
@@ -539,7 +539,7 @@ describe("a member asks to freeze", () => {
     });
 
     await s.step(member, "on her account page: the request approved, frozen from the first day to the last, her membership shown suspended; emailed the suspension", async () => {
-      await p.goto(`${url}/account#money`);
+      await openAccount(p, "money");
       await card().getByText(`Approved: frozen from ${from} until ${until}.`).waitFor();
       const mine = p.locator("section").filter({ has: p.getByRole("heading", { name: "Your memberships" }) });
       // The account writes dates in words, with the year (lib/region.ts longDate).

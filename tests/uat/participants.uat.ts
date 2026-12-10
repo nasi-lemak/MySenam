@@ -100,7 +100,8 @@ describe("participants: children apart from the account that books for them", ()
       }
       await people.locator("li").filter({ hasText: "Alya" }).getByText(/born 2014 · parent/).waitFor();
       await people.locator("li").filter({ hasText: "Bilal" }).getByText(/born 2016 · parent/).waitFor();
-      // Never discoverable, nothing else kept: said where they are added.
+      // Never discoverable, nothing else kept: said where they are added (the form folds again once somebody is added).
+      await people.locator("summary").filter({ hasText: /^Add another person$/ }).click();
       await people.getByText(/no email, phone, photo, school or identity number is kept/).waitFor();
     });
 

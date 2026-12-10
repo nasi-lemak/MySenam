@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, fillContact, fitsScreen, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { confirmOnPage, dayAhead, fillContact, fitsScreen, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { canReadEmails, emailed } from "./uatc-support";
 
 /**
@@ -435,16 +435,14 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await cp.locator(".font-mono").filter({ hasText: later.code }).first().waitFor();
       await cp.getByText("Free cancellation until 2 hours before your slot starts.").waitFor();
       // Asked first, with what comes back, by the figures the cancellation then uses (round 11's follow-ups).
-      let asked = "";
-      cp.once("dialog", (d) => {
-        asked = d.message();
-        void d.accept();
-      });
       await cp.getByRole("button", { name: "Cancel booking" }).tap();
+      const asked = await confirmOnPage(cp);
       // The venue's refund period is the default seven days: Billplz has no refund API, so the venue refunds by hand.
       await cp.getByText(`The venue will refund the RM${later.price} you paid online by ${weekdayDate(dayAhead(7))}. It makes this refund itself, and may contact you for your bank details.`).waitFor();
       await cp.getByText("Cancelled", { exact: true }).waitFor();
-      expect(asked).toBe(`Cancel this booking? The RM${later.price} you paid comes back the way you paid it, as the venue's terms say. The slots will be released.`);
+      expect(asked).toContain("Cancel this booking?");
+      expect(asked).toContain(`You paid online: RM${later.price} goes back the way you paid, as the venue's terms say.`);
+      expect(asked).toContain("Its time is released for somebody else to book.");
       // No longer "✓ paid" as if nothing had happened.
       await cp.getByText(`RM${later.price} paid, refund owed`).waitFor();
       expect(await fitsScreen(cp)).toBeLessThanOrEqual(1);

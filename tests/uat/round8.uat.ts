@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { bookCourt, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { bookCourt, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -334,14 +334,13 @@ describe("customers' own changes", () => {
     });
 
     await s.step(customer, "gives it back: asked first, told nothing is refunded and the venue keeps what she paid; then told it is cancelled, the RM20 she paid kept and nothing refunded", async () => {
-      customer.page.once("dialog", (d) => {
-        expect(d.message()).toBe(
-          "It is past the free-cancellation time: giving the court back refunds nothing, and the venue keeps what you paid. The court is offered to somebody else. Give it back?"
-        );
-        void d.accept();
-      });
       await card(customer.page).getByRole("button", { name: "Give the court back (no refund)" }).click();
-      await customer.page.getByText("Cancelled. The venue kept the RM20 you paid; nothing is refunded.").waitFor();
+      const asked = await confirmOnPage(customer.page);
+      expect(asked).toContain("Give the court back?");
+      expect(asked).toContain(
+        "It is past the free-cancellation time: giving the court back refunds nothing, and the venue keeps what you paid. The court is offered to somebody else."
+      );
+      await customer.page.getByTestId("booking-notice").getByText("Cancelled. The venue kept the RM20 you paid; nothing is refunded.").waitFor();
       expect(await customer.page.getByText("the rest goes back", { exact: false }).count()).toBe(0);
       const mine = (await customer.api("GET", "/api/my/bookings")).body.bookings as { code: string; status: string }[];
       expect(mine.find((b) => b.code === code)?.status).toBe("cancelled");
@@ -397,8 +396,8 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
 
     await s.step(laptop, "cancels the booking from there, after a confirm", async () => {
       const p = laptop.page;
-      p.once("dialog", (d) => void d.accept());
       await p.getByRole("button", { name: "Cancel booking" }).click();
+      await confirmOnPage(p);
       await p.getByText("Cancelled", { exact: true }).waitFor();
       const res = await laptop.api("GET", `/api/bookings?code=${code}&phone=${encodeURIComponent(customer.phone)}`);
       expect((res.body.booking as { status: string }).status).toBe("cancelled");
@@ -533,8 +532,8 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
       const p = customer.page;
       await p.goto(`${url}/account`);
       const card = p.locator("div").filter({ hasText: online }).filter({ has: p.getByRole("button", { name: "Cancel booking" }) }).last();
-      p.once("dialog", (d) => void d.accept());
       await card.getByRole("button", { name: "Cancel booking" }).click();
+      await confirmOnPage(p);
       await gone(p.locator("div").filter({ hasText: online }).getByRole("button", { name: "Cancel booking" }));
     });
 
