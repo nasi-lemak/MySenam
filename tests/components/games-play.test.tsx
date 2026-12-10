@@ -99,7 +99,7 @@ describe("the game card", () => {
     expect(within(card).getByText("♀ Women only")).toBeTruthy();
     expect(within(card).getByText("18+")).toBeTruthy();
     // The host plays too: one accepted besides them makes two of four.
-    expect(within(card).getByTestId("game-places-12").textContent).toBe("2 of 4 players · 2 spots left");
+    expect(within(card).getByTestId("game-places-12").textContent).toBe("2 of 4 players, host included · 2 spots left");
     expect(within(card).getByText(/Hosted by Aina \(Intermediate\)/)).toBeTruthy();
     expect(within(card).getByText("RM12.50 each")).toBeTruthy();
     expect(within(card).getByText("to the venue")).toBeTruthy();
@@ -118,7 +118,7 @@ describe("the game card", () => {
     // A place held for somebody is taken; the waiting are not counted as in.
     expect(gamePlaces(game({ joined: 2, held: 1, waiting: 2 }))).toEqual({ playing: 3, of: 4, left: 0, waiting: 2, full: true });
     render(<GameCard t={t} game={game({ joined: 3, waiting: 2 })} href="/x" testId="full" />);
-    expect(within(screen.getByTestId("full")).getByTestId("game-places-12").textContent).toBe("4 of 4 players · Full, 2 waiting");
+    expect(within(screen.getByTestId("full")).getByTestId("game-places-12").textContent).toBe("4 of 4 players, host included · Full, 2 waiting");
     expect(within(screen.getByTestId("full")).getByTestId("game-action-12").textContent).toBe("Join the waiting list →");
   });
 
@@ -291,7 +291,7 @@ describe("one game's summary", () => {
     expect(text).toContain("HostAina (Intermediate)");
     expect(text).toContain("LevelIntermediate · Casual");
     expect(text).toContain("Who can joinAnyone · 18 and over, as each player declares");
-    expect(within(box).getByTestId("game-places-12").textContent).toBe("2 of 4 players · 2 spots left");
+    expect(within(box).getByTestId("game-places-12").textContent).toBe("2 of 4 players, host included · 2 spots left");
     expect(within(box).getByTestId("game-summary-cost").textContent).toBe(
       "RM12.50 to Arena PJ, online once you are in, towards the court. Nobody pays the host, and joining books no court."
     );

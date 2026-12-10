@@ -201,7 +201,7 @@ describe("the week at a glance", () => {
     expect(screen.getByTestId("glance-40").textContent).toBe("0 in");
     // Later dates, one line each.
     expect(screen.queryByTestId("hosted-32")).toBeNull();
-    expect(screen.getByTestId("hosted-line-32").textContent).toContain("1 of 8 in");
+    expect(screen.getByTestId("hosted-line-32").textContent).toContain("2 of 9 players, host included");
     expect(screen.getByTestId("hosted-line-33").textContent).toContain("Called off");
     await act(async () => fireEvent.click(screen.getByTestId("hosted-line-32")));
     expect(within(screen.getByTestId("hosted-32")).getByTestId("glance-32").textContent).toBe("1 in · 0 paid · RM5.00 still owed");

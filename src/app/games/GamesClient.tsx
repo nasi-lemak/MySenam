@@ -19,7 +19,7 @@ import { momentText, shortDate } from "@/lib/region";
 import type { Intensity } from "@/lib/player-profiles";
 import { Suggested } from "./Suggested";
 import { HostTools, linkMessage, SafetyButtons, TOLD } from "./HostTools";
-import { HostMove, PlayerMove } from "./MoveGame";
+import { HostMove, localTime, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
@@ -27,12 +27,13 @@ import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
 import { AddExtras } from "@/components/AddExtras";
 import { withSource } from "@/lib/booking-source";
-import { GAME_ACTION_KEY, GameCard, gameAction } from "@/components/games/GameCard";
+import { GAME_ACTION_KEY, GameCard, gameAction, gamePlaces, levelGap } from "@/components/games/GameCard";
 import { GameSummary } from "@/components/games/GameSummary";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { CostExplained } from "@/components/games/CostExplained";
 import { gameFiltersSearch, narrowed, readGameFilters, rememberSport } from "@/components/games/game-filters";
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
+import { buttonClass, ButtonLink } from "@/components/ui/Button";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -56,6 +57,14 @@ interface MyBooking {
   seriesCode?: string | null;
   /** The most players a game on it can look for: ten, or more where the venue lets one booking take more. */
   mostSpots?: number;
+  venueId?: number;
+}
+
+/** A booking still to come that cannot take a game, and why (from /api/games/hostable). */
+interface NotHostable {
+  code: string;
+  error: string;
+  errorCode?: string;
 }
 
 /**
@@ -240,6 +249,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
         t={t}
         g={g}
         signedIn={signedIn}
+        myLevel={levels[g.sport] ?? null}
         act={(url, body, done) => act(url, body, done, at)}
         link={link}
         outcome={outcome?.at === at ? outcome : null}
@@ -465,7 +475,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
         </ul>
       )}
 
-      {signedIn && <OpenOne t={t} act={act} hosted={mine?.hosting.map((g) => g.bookingCode) ?? []} />}
+      {signedIn && <OpenOne t={t} act={act} hosted={mine?.hosting.map((g) => g.bookingCode) ?? []} sport={sport} />}
     </div>
   );
 }
@@ -479,6 +489,8 @@ type JoinProps = {
   signedIn: boolean;
   act: (url: string, body: object, done?: string) => Promise<void>;
   link?: string;
+  /** The level the viewer gave for the game's sport, for the word on a level far from the game's (never a block). */
+  myLevel?: Level | null;
 };
 
 /** The way to join a game, and what came of the last try, beside it. */
@@ -500,8 +512,11 @@ function JoinButton({ outcome, ...props }: JoinProps & { outcome: Outcome | null
   );
 }
 
-function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
-  const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700";
+function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) {
+  const button = buttonClass({ variant: "primary", size: "lg" });
+  const quiet = buttonClass({ variant: "quiet", size: "lg" });
+  // A level two or more steps from the game's: said once, before joining, and joining anyway is one tap (DSC-13).
+  const [gapAsked, setGapAsked] = useState(false);
   if (!signedIn)
     return (
       // Back to this game once signed in: by its link where it came with one, else by its number (a public game opens by it).
@@ -514,7 +529,7 @@ function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
     return (
       <span className="text-sm text-slate-600">
         {t("games.asked", { name: g.hostName })}{" "}
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className="underline">
+        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
           {t("games.withdraw")}
         </button>
       </span>
@@ -524,7 +539,7 @@ function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
     return (
       <span className="text-sm text-slate-600">
         {t("games.waitlisted")}{" "}
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className="underline">
+        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
           {t("games.withdraw")}
         </button>
       </span>
@@ -535,7 +550,7 @@ function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
         <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={button}>
           {g.mine.status === "offered" ? t("games.takePlace") : t("games.acceptInvite")}
         </button>
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className="underline">
+        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
           {g.mine.status === "offered" ? t("games.letGo") : t("games.declineInvite")}
         </button>
       </span>
@@ -543,10 +558,66 @@ function JoinControls({ t, g, signedIn, act, link }: JoinProps) {
   // Worded as the card words it (components/games/GameCard.tsx): somebody who left or was turned down may ask again.
   const way = gameAction({ ...g, yours: false, mine: null });
   if (way === "view") return <span className="text-sm text-slate-500">{t("games.card.full")}</span>;
+  const joinIt = () => void act(`/api/games/${g.id}`, { action: "join", link });
+  const gap = levelGap(myLevel, g.level);
+  if (gap && gapAsked)
+    return (
+      <div className="max-w-xs space-y-2 rounded-lg bg-warning-soft p-3 text-sm text-fg" role="group" aria-label={t("games.gap.label")} data-testid={`level-gap-${g.id}`}>
+        <p>{t("games.gap.notice", { game: levelLabel(t, gap.game), mine: levelLabel(t, gap.mine) })}</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={joinIt} className={button}>
+            {t("games.gap.anyway")}
+          </button>
+          <button onClick={() => setGapAsked(false)} className={quiet}>
+            {t("games.gap.notNow")}
+          </button>
+        </div>
+      </div>
+    );
   return (
-    <button onClick={() => void act(`/api/games/${g.id}`, { action: "join", link })} className={button}>
+    <button onClick={() => (gap ? setGapAsked(true) : joinIt())} className={button}>
       {t(GAME_ACTION_KEY[way])}
     </button>
+  );
+}
+
+/**
+ * "Host a game" with no booking a game can be opened on (PLY-03): why each booking still to come cannot take one, in
+ * the words opening one would refuse it with, and *Book a court to host*. It leads to the venue they last booked for
+ * the sport (else to the search for it) with `?host=1`, which the booking's confirmation reads (components/BookingBoard.tsx)
+ * to lead straight back here with that booking chosen.
+ */
+function NoBookingToHost({ t, sport, bookings, refused }: { t: T; sport: Sport | ""; bookings: MyBooking[]; refused: NotHostable[] }) {
+  const byCode = new Map(bookings.map((b) => [b.code, b]));
+  const lines = refused.filter((r) => byCode.has(r.code));
+  // The venue last booked for this sport (or any; the list is newest first), where they book: else the search for the sport.
+  const last = bookings.find((b) => b.venueId !== undefined && (!sport || b.sport === sport));
+  const want = sport || last?.sport || "";
+  const href = last?.venueId
+    ? `/venue/${last.venueId}?${new URLSearchParams({ ...(want ? { sport: want } : {}), host: "1" })}`
+    : `/search${want ? `?sport=${encodeURIComponent(want)}` : ""}`;
+  return (
+    <div className="mt-2 space-y-3 text-sm" data-testid="no-booking-to-host">
+      <p className="text-fg-muted">{lines.length > 0 ? t("games.host.noneUsable") : t("games.noBookings")}</p>
+      {lines.length > 0 && (
+        <ul className="space-y-1" data-testid="not-hostable">
+          {lines.map((r) => {
+            const b = byCode.get(r.code)!;
+            return (
+              <li key={r.code}>
+                <span className="font-medium">
+                  {b.venueName}, {b.courtName}, {shortDate(b.date, t.locale, true)} {formatHour(b.startHour, t.locale)}
+                </span>
+                : {translateError(t, { error: r.error, code: r.errorCode })}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <ButtonLink href={href} variant="primary" size="lg" data-testid="book-to-host">
+        {want ? t("games.host.bookSport", { sport: sportLabel(t, want) }) : t("games.host.book")}
+      </ButtonLink>
+    </div>
   );
 }
 
@@ -633,10 +704,12 @@ function MyGames({
   say: (msg: string | null, error?: string) => void;
   focus?: number | null;
 }) {
-  const when = (g: OpenGame) => `${g.date} ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
+  const when = (g: OpenGame) => `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
   // Local time, whatever the phone's own clock is set to.
   const started = (g: OpenGame) => slotStartsAt(g.date, g.startHour, g.timeZone) <= new Date();
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
+  // An answer to somebody (accept, decline, take a place): 44 px on a phone, as every customer's tap; denser wider.
+  const answer = (variant: "primary" | "secondary") => `${buttonClass({ variant, size: "lg" })} sm:min-h-9 sm:px-3 sm:text-sm`;
   // The week at a glance: games still to come, the next date of each weekly game in full and its later dates one line
   // each, opened on a tap; games that have started out of the way, shown on asking (a no-show is marked there).
   const upcoming = mine.hosting.filter((g) => !started(g));
@@ -661,7 +734,7 @@ function MyGames({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium">
-              {t("games.hosting")}: {g.venueName}, {when(g)} · {t("games.joinedOf", { joined: g.joined, spots: g.spots })}
+              {t("games.hosting")}: {g.venueName}, {when(g)} · {t("games.card.players", { in: gamePlaces(g).playing, of: gamePlaces(g).of })}
               {g.waiting > 0 && ` · ${t("games.waitingCount", { n: g.waiting })}`}
               {g.visibility === "private" && ` · ${t("games.private")}`}
             </span>
@@ -701,10 +774,10 @@ function MyGames({
                     </span>
                     {(p.status === "requested" || (p.status === "waitlisted" && g.joined + g.held < g.spots)) && (
                       <>
-                        <button onClick={() => void act(`/api/games/${g.id}/players/${p.id}`, { action: "accept" })} className={small}>
+                        <button onClick={() => void act(`/api/games/${g.id}/players/${p.id}`, { action: "accept" })} className={answer("primary")}>
                           {t("games.accept")}
                         </button>
-                        <button onClick={() => void act(`/api/games/${g.id}/players/${p.id}`, { action: "decline" })} className={small}>
+                        <button onClick={() => void act(`/api/games/${g.id}/players/${p.id}`, { action: "decline" })} className={answer("secondary")}>
                           {t("games.decline")}
                         </button>
                       </>
@@ -800,7 +873,7 @@ function MyGames({
                 data-testid={`hosted-line-${g.id}`}
               >
                 <span>
-                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: g.joined, spots: g.spots })}
+                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: gamePlaces(g).playing, spots: gamePlaces(g).of })}
                   {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
                 </span>
                 <span aria-hidden="true" className="text-slate-500">›</span>
@@ -837,9 +910,8 @@ function MyGames({
                   : g.mine?.status === "left"
                     ? t("games.rollCall.youSaidOut")
                     : g.mine?.status === "offered"
-                      ? t("games.offered", { time: (g.mine.expiresAt ?? "").slice(11, 16) })
-                      : t("games.in")}{" "}
-            <SafetyButtons t={t} userId={g.hostId} gameId={g.id} done={say} />
+                      ? t("games.offered", { time: localTime(g.mine.expiresAt) })
+                      : t("games.in")}
           </span>
           <span className="flex flex-wrap items-center gap-2">
             {g.mine?.status === "accepted" && <MessagesLink kind="game" id={g.id} what="game" />}
@@ -869,10 +941,7 @@ function MyGames({
                 <span className="text-xs text-slate-600">{t("games.payAtVenue", { amount: g.share.toFixed(2) })}</span>
               ))}
             {!started(g) && (g.mine?.status === "invited" || g.mine?.status === "offered") && (
-              <button
-                onClick={() => void act(`/api/games/${g.id}`, { action: "join" })}
-                className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
-              >
+              <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={answer("primary")}>
                 {g.mine.status === "offered" ? t("games.takePlace") : g.rollCall ? t("games.rollCall.imIn") : t("games.acceptInvite")}
               </button>
             )}
@@ -885,7 +954,7 @@ function MyGames({
               </button>
             )}
             {!started(g) && !g.mine?.toConfirm && g.mine?.status !== "left" && (
-              <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={small}>
+              <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={answer("secondary")}>
                 {g.mine?.status === "invited"
                   ? g.rollCall
                     ? t("games.rollCall.imOut")
@@ -899,6 +968,10 @@ function MyGames({
             )}
           </span>
           {!started(g) && <PlayerMove t={t} g={g} act={act} />}
+          {/* Block and report: apart from the answers, under More. */}
+          <div className="basis-full">
+            <SafetyButtons t={t} userId={g.hostId} gameId={g.id} done={say} />
+          </div>
           {/* Extras for themselves, paid by them on their own receipt; the host's booking is not changed (components/AddExtras.tsx). */}
           {!started(g) && g.mine?.status === "accepted" && (
             <div className="basis-full">
@@ -1168,10 +1241,13 @@ function OpenOne({
   t,
   act,
   hosted,
+  sport = "",
 }: {
   t: T;
   act: (url: string, body: object, done?: string) => Promise<void>;
   hosted: string[];
+  /** The sport the list shows, for "Book a court to host". */
+  sport?: Sport | "";
 }) {
   const [bookings, setBookings] = useState<MyBooking[]>([]);
   const [code, setCode] = useState("");
@@ -1192,6 +1268,7 @@ function OpenOne({
   // The codes of the bookings a game can be opened on now, by the server's own rules (lib/games.ts hostableBookings):
   // a booking split with friends, held until paid or looking for an opponent is not offered. Null until known.
   const [hostable, setHostable] = useState<string[] | null>(null);
+  const [refused, setRefused] = useState<NotHostable[]>([]);
 
   useEffect(() => {
     fetch("/api/my/bookings", { cache: "no-store" })
@@ -1199,7 +1276,10 @@ function OpenOne({
       .then((d) => setBookings(d.bookings ?? []));
     fetch("/api/games/hostable", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : null))
-      .then((d) => setHostable(Array.isArray(d?.codes) ? d.codes : null))
+      .then((d) => {
+        setHostable(Array.isArray(d?.codes) ? d.codes : null);
+        setRefused(Array.isArray(d?.notHostable) ? d.notHostable : []);
+      })
       .catch(() => {});
     // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
     const named = new URLSearchParams(window.location.search).get("booking");
@@ -1226,7 +1306,7 @@ function OpenOne({
     <section id="open-game" className="scroll-mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-4" data-testid="open-game">
       <h2 className="font-semibold">{t("games.openTitle")}</h2>
       {upcoming.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-500">{t("games.noBookings")}</p>
+        <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
       ) : (
         <form
           onSubmit={(e) => {
