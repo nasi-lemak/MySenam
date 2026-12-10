@@ -13,7 +13,7 @@ import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/li
 import { uploaded } from "../src/lib/approval-documents";
 import { apply, linkCoachAccount, saveRequirement } from "../src/lib/approvals";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
-import { coachLessons, coachPayoutsCsv, notifyCoaches, setCoachEmail, setCoachLink } from "../src/lib/coach-schedule";
+import { coachLessons, coachPayoutsCsv, feedToken, notifyCoaches, setCoachEmail, setCoachLink } from "../src/lib/coach-schedule";
 import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { setDocumentScanner } from "../src/lib/document-scanner";
@@ -186,7 +186,7 @@ describe("a coach's own lessons", () => {
   it("their schedule and calendar name the child in their own lesson, never another coach's student or any other child", async () => {
     const lessons = await coachLessons(coach.a.id, day(0), day(30));
     expect(lessons.map((l) => l.student)).toEqual(["Amani"]);
-    const feed = await calendarRoute.GET(new NextRequest(`http://localhost/api/coach-calendar/${coach.a.token}.ics`), { params: Promise.resolve({ token: `${coach.a.token}.ics` }) });
+    const feed = await calendarRoute.GET(new NextRequest(`http://localhost/api/coach-calendar/${feedToken(coach.a.token)}.ics`), { params: Promise.resolve({ token: `${feedToken(coach.a.token)}.ics` }) });
     expect(feed.headers.get("cache-control")).toBe("private, no-store");
     const ics = await feed.text();
     expect(ics).toContain("Amani");

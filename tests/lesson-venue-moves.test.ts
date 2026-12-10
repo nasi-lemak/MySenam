@@ -260,10 +260,11 @@ describe("telling the customer and the coach, and the new time everywhere", () =
     const link = await setCoachLink(ana.id, venueId, true);
     const found = (await coachForToken(link!.link!.pageUrl.split("/coach/")[1]))!;
     const lessons = await coachLessons(ana.id, to, to);
-    expect(lessons.find((x) => x.code === l.code)).toMatchObject({ date: to, startHour: 16 });
-    expect((await coachLessons(ana.id, date, date)).some((x) => x.code === l.code)).toBe(false);
+    expect(lessons.find((x) => x.id === l.id)).toMatchObject({ date: to, startHour: 16 });
+    expect((await coachLessons(ana.id, date, date)).some((x) => x.id === l.id)).toBe(false);
     const ics = await coachCalendar(found, venueId);
-    expect(ics).toContain(`UID:lesson-${l.code}@`);
+    expect(ics).toContain(`UID:lesson-${l.id}@`);
+    expect(ics).not.toContain(l.code);
     expect(ics).toContain(`DTSTART:${to.replace(/-/g, "")}T080000Z`);
     // The customer's own page shows where it was and is, and until when they may cancel with everything back.
     const page = await lookup(new NextRequest(`http://localhost/api/bookings?code=${l.code}&phone=${l.phone}`, { headers: { "x-forwarded-for": ip() } }));

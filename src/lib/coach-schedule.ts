@@ -8,7 +8,7 @@ import { getDb } from "./db";
 import { toCsv } from "./export";
 import { enqueue } from "./outbox";
 import { clockRange, money, roundMoney } from "./region";
-import { isLocale, offeredLocales, translator, type Locale } from "./i18n";
+import { isLocale, offeredLocales, translator, type Locale, type T } from "./i18n";
 import { staffLocales } from "./staff-locales";
 import { siteName } from "./site";
 import { venueBaseUrl } from "./storefront";
@@ -25,11 +25,19 @@ import { venueZoneOf } from "./zones";
  *   places are taken, never who is in it. A manager turns it on, which makes the
  *   link, and can replace or withdraw it. It shows the coach's own lessons
  *   only (`bookings.coach_id`), with each student's name (the participants
- *   taking part, a child among them) and the booker's number, so the coach
- *   can reach them; nothing else of the venue's: no other coach's students,
- *   no other child at the venue, no guardian records. The
- *   link is shown once, when made: only its hash is kept, and it lapses after
- *   `LINK_DAYS` unless replaced. It sets the coach's own hours and days off,
+ *   taking part, a child among them), who booked it where somebody else did
+ *   (their first name and the relationship they declared: parent, guardian),
+ *   whether the student is under 18 by the birth year declared for them, and
+ *   the booker's number, so the coach can reach them; never a booking's code
+ *   (with a number it is a customer's own way into a booking); nothing else of
+ *   the venue's: no other coach's students, no other child at the venue, no
+ *   guardian records. The link is shown once, when made: only its hash is kept,
+ *   and it lapses after `LINK_DAYS` unless replaced.
+ * - **The feed has its own secret** (`feedToken`): derived one way from the
+ *   page's, so the page can show its address and a new link makes a new feed,
+ *   and kept as a hash (`coaches.feed_hash`, migration 0392). It reads the
+ *   calendar and nothing else: the feed's address opens no page, and the page's
+ *   own secret does not open the feed. It sets the coach's own hours and days off,
  *   each change recorded in the venue's activity log under the coach's name;
  *   it decides no applications (that needs an account: lib/approvals.ts).
  * - **An email** when a lesson is booked with them, and when one is
@@ -46,6 +54,15 @@ const DAYS_AHEAD = 90;
 export const LINK_DAYS = 365;
 
 const linkHash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+
+/**
+ * The calendar feed's secret for a page's: an HMAC keyed by the page's secret, so whoever holds the page can work it out and
+ * nobody holding the feed can work back to the page. 43 URL-safe characters.
+ */
+export const feedToken = (pageToken: string): string => crypto.createHmac("sha256", pageToken).update("coach-calendar-feed").digest("base64url");
+
+/** The feed's address on the site, from the page's secret. */
+export const coachFeedPath = (pageToken: string): string => `/api/coach-calendar/${feedToken(pageToken)}.ics`;
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
 
 export interface CoachContact {
@@ -98,16 +115,28 @@ export interface NewCoachLink {
  */
 export async function setCoachLink(coachId: number, venueId: number, on: boolean): Promise<{ link: NewCoachLink | null } | null> {
   const token = on ? crypto.randomBytes(24).toString("base64url") : null;
+  // The page's secret and the feed's, made and withdrawn together.
   const row = (await getDb()
     .prepare(
-      `UPDATE coaches SET link_hash = ?, link_expires_at = ${on ? `now() + interval '${LINK_DAYS} days'` : "NULL"}, calendar_token = NULL
+      `UPDATE coaches SET link_hash = ?, feed_hash = ?, link_expires_at = ${on ? `now() + interval '${LINK_DAYS} days'` : "NULL"}, calendar_token = NULL
         WHERE id = ? AND venue_id = ? RETURNING link_expires_at`
     )
-    .get(token ? linkHash(token) : null, coachId, venueId)) as { link_expires_at: unknown } | undefined;
+    .get(token ? linkHash(token) : null, token ? linkHash(feedToken(token)) : null, coachId, venueId)) as { link_expires_at: unknown } | undefined;
   if (!row) return null;
   if (!token) return { link: null };
   const base = await venueBaseUrl(venueId);
-  return { link: { pageUrl: `${base}/coach/${token}`, calendarUrl: `${base}/api/coach-calendar/${token}.ics`, until: iso(row.link_expires_at)! } };
+  return { link: { pageUrl: `${base}/coach/${token}`, calendarUrl: `${base}${coachFeedPath(token)}`, until: iso(row.link_expires_at)! } };
+}
+
+/**
+ * The feed's address for the coach's own page, opened with its secret: a link made before the feed had its own secret
+ * (migration 0392) has its feed's hash set now, so the address the page shows works from this moment.
+ */
+export async function coachFeedFor(found: CoachByToken, pageToken: string): Promise<string> {
+  await getDb()
+    .prepare("UPDATE coaches SET feed_hash = ? WHERE id = ? AND link_hash = ? AND feed_hash IS NULL")
+    .run(linkHash(feedToken(pageToken)), found.coach.id, linkHash(pageToken));
+  return coachFeedPath(pageToken);
 }
 
 export interface CoachByToken {
@@ -132,55 +161,98 @@ export async function coachForToken(token: string): Promise<CoachByToken | null>
   return coach ? { coach, locale: chosenCoachLocale(row.locale), venueName: row.name, venueAddress: row.address, zone: venueZoneOf(row) } : null;
 }
 
+/** The coach a calendar feed's own secret belongs to, while their link works: the feed only, never the page or a change. */
+export async function coachForFeed(token: string): Promise<CoachByToken | null> {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const row = (await getDb()
+    .prepare(
+      `SELECT k.id, k.locale, v.name, v.address, v.time_zone, v.lat, v.lng FROM coaches k JOIN venues v ON v.id = k.venue_id
+        WHERE k.feed_hash = ? AND k.link_expires_at > now()`
+    )
+    .get(linkHash(token))) as { id: number; locale: string | null; name: string; address: string; time_zone: string | null; lat: number | null; lng: number | null } | undefined;
+  if (!row) return null;
+  const coach = await coachById(row.id);
+  return coach ? { coach, locale: chosenCoachLocale(row.locale), venueName: row.name, venueAddress: row.address, zone: venueZoneOf(row) } : null;
+}
+
 /** A change the coach made at their own link, in the venue's activity log under their name. */
 export async function logCoachChange(found: CoachByToken, detail: string): Promise<void> {
   await logAction({ id: null, name: found.coach.name }, { venueId: found.coach.venueId, action: "settings.changed", detail: `${found.coach.name}, at their own link: ${detail}` });
 }
 
+/** How the person who booked a lesson stands to its student, as they declared it (`participant_guardians.relationship`). */
+export type BookerRole = "parent" | "guardian" | "other";
+
 export interface Lesson {
-  /** The booking's id: what the coach's register of the lesson is kept under (lib/attendance.ts). */
+  /** The booking's id: what the coach's register of the lesson is kept under (lib/attendance.ts). Never its code. */
   id: number;
-  code: string;
   date: string;
   startHour: number;
   endHour: number;
   court: string;
   student: string;
+  /**
+   * Who booked it, where that is somebody other than the student: their first name, and the relationship they declared to the
+   * student where one is recorded (null: staff booked it for them, or none is recorded). Null when the student booked it themself.
+   */
+  bookedBy: { name: string; role: BookerRole | null } | null;
+  /** The student is under 18 on the lesson's day by the birth year declared for them: the guardian's word, never verified. */
+  declaredMinor: boolean;
+  /** The booker's number: a parent's, for a child. */
   phone: string;
   paid: boolean;
 }
+
+/** From this age a student is not marked a declared minor, as everywhere (lib/tournaments.ts `GUARDIAN_AGE`). */
+const ADULT_AGE = 18;
 
 /** A coach's lessons still on, between two dates. */
 export async function coachLessons(coachId: number, from: string, until: string): Promise<Lesson[]> {
   const rows = (await getDb()
     .prepare(
-      `SELECT b.id, b.code, b.date, b.start_min, b.end_min, COALESCE(b.participant_name, b.name) AS name, b.phone, b.payment_status, c.name AS court
-         FROM bookings b JOIN courts c ON c.id = b.court_id
+      `SELECT b.id, b.date, b.start_min, b.end_min, b.participant_name, b.name, b.phone, b.payment_status, c.name AS court, p.birth_year,
+              (SELECT g.relationship FROM participant_guardians g WHERE g.participant_id = b.participant_id AND g.user_id = b.user_id
+                ORDER BY (g.revoked_at IS NULL) DESC, g.id DESC LIMIT 1) AS relationship
+         FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN participants p ON p.id = b.participant_id
         WHERE b.coach_id = ? AND b.status = 'confirmed' AND b.date BETWEEN ? AND ?
         ORDER BY b.date, b.start_min`
     )
     .all(coachId, from, until)) as {
     id: number;
-    code: string;
     date: string;
     start_min: number;
     end_min: number;
+    participant_name: string | null;
     name: string;
     phone: string;
     payment_status: string;
     court: string;
+    birth_year: number | null;
+    relationship: BookerRole | null;
   }[];
   return rows.map((r) => ({
     id: r.id,
-    code: r.code,
     date: r.date,
     startHour: hoursOf(r.start_min),
     endHour: hoursOf(r.end_min),
     court: r.court,
-    student: r.name,
+    student: r.participant_name ?? r.name,
+    bookedBy: r.participant_name !== null && r.participant_name !== r.name ? { name: r.name.trim().split(/\s+/)[0] || r.name, role: r.relationship ?? null } : null,
+    // A birth year only: under 18 for certain while the lesson's year is fewer than 18 years after it.
+    declaredMinor: r.birth_year !== null && Number(r.date.slice(0, 4)) - Number(r.birth_year) < ADULT_AGE,
     phone: r.phone,
     paid: r.payment_status === "paid",
   }));
+}
+
+/**
+ * Who a lesson is with, and whose number to call, as the coach's page and feed say it: "Arjun (under 18, declared) · Booked by
+ * Priya, parent" — the role only where one was declared, the age only where a birth year was. The number is said apart.
+ */
+export function lessonWho(t: T, l: Pick<Lesson, "student" | "bookedBy" | "declaredMinor">): string {
+  const student = l.declaredMinor ? `${l.student} (${t("coachpage.minor")})` : l.student;
+  const by = l.bookedBy ? t(l.bookedBy.role ? `coachpage.bookedBy.${l.bookedBy.role}` : "coachpage.bookedBy", { name: l.bookedBy.name }) : null;
+  return by ? `${student} · ${by}` : student;
 }
 
 /** A coach's calendar's language from its address (`?lang=`): one this install offers, else its first. */
@@ -227,12 +299,13 @@ export async function coachCalendar(found: CoachByToken, venueId: number, locale
     "X-PUBLISHED-TTL:PT30M",
     ...lessons.flatMap((l) => [
       "BEGIN:VEVENT",
-      `UID:lesson-${l.code}@${host}`,
+      // The booking's id, never its code: a code with the booker's number is a customer's own way into the booking.
+      `UID:lesson-${l.id}@${host}`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${toUtcStamp(l.date, l.startHour, found.zone)}`,
       `DTEND:${toUtcStamp(l.date, l.endHour, found.zone)}`,
       `SUMMARY:${icsText(t("tl7.coachCal.lesson", { student: l.student, court: l.court }))}`,
-      `DESCRIPTION:${icsText(`${l.code}, ${formatHour(l.startHour, locale)}–${formatHour(l.endHour, locale)}\n${l.student}, ${l.phone}`)}`,
+      `DESCRIPTION:${icsText(`${formatHour(l.startHour, locale)}–${formatHour(l.endHour, locale)}, ${l.court}\n${lessonWho(t, l)}\n${t("coachpage.phone", { phone: l.phone })}`)}`,
       `LOCATION:${icsText(found.venueAddress)}`,
       "END:VEVENT",
     ]),

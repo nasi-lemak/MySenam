@@ -8,6 +8,9 @@ import { intlTag } from "@/lib/region";
 import { todayISO } from "@/lib/time";
 import { ClockField } from "@/components/ClockField";
 import { DateWords } from "@/components/DateWords";
+import { Button } from "@/components/ui/Button";
+import { FormError, invalidProps } from "@/components/ui/FormError";
+import { announce } from "@/components/ui/Announcer";
 
 interface Stretch {
   weekday: number;
@@ -24,32 +27,61 @@ interface TimeOff {
 
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
 
+/** A row of the hours being edited: its own key for as long as it is on screen, and no day until one is chosen. */
+interface Row {
+  key: number;
+  weekday: number | null;
+  from: number;
+  until: number;
+}
+
+/** The week in order, Monday first: how the rows are laid out when they arrive and once they are saved, never while editing. */
+const inWeekOrder = (hours: Stretch[]): Stretch[] =>
+  [...hours].sort((a, b) => MONDAY_FIRST.indexOf(a.weekday) - MONDAY_FIRST.indexOf(b.weekday) || a.from - b.from);
+
+let nextKey = 0;
+const asRows = (hours: Stretch[]): Row[] => inWeekOrder(hours).map((h) => ({ ...h, key: ++nextKey }));
+
+const HOURS_ERROR = "coach-hours-error";
+
 /**
  * A coach's own week and time off, at their private link (lib/coach-schedule.ts):
- * the hours students can book them, and the days they are away.
+ * the hours students can book them, and the days they are away. A row stays where it is while it is edited (its day
+ * changed, its times typed); a new one is added at the bottom with no day chosen; the week is put in order once saved.
  */
 export default function CoachSelfService({ token, hours: initial, timeOff: initialOff }: { token: string; hours: Stretch[]; timeOff: TimeOff[] }) {
   const t = useT();
-  const [hours, setHours] = useState<Stretch[]>(initial);
+  const [rows, setRows] = useState<Row[]>(() => asRows(initial));
   const [off, setOff] = useState<TimeOff[]>(initialOff);
   const [form, setForm] = useState({ from: "", until: "", reason: "" });
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hoursError, setHoursError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const day = (weekday: number) =>
     new Date(Date.UTC(2026, 0, 4 + weekday)).toLocaleDateString(intlTag(t.locale), { weekday: "long", timeZone: "UTC" });
+  const change = (key: number, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   async function saveHours() {
     setError(null);
+    setHoursError(null);
     setNotice(null);
-    const res = await fetch(`/api/coach/${token}/hours`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hours }),
-    });
-    const data = await readJson(res).catch(() => ({}));
-    if (!res.ok) return setError(translateError(t, data) || data.error);
-    setHours(data.coach.hours);
-    setNotice(t("coachpage.saved"));
+    if (rows.some((r) => r.weekday === null)) return setHoursError(t("coachpage.dayNeeded"));
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/coach/${token}/hours`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hours: rows.map(({ weekday, from, until }) => ({ weekday, from, until })) }),
+      });
+      const data = await readJson(res).catch(() => ({}));
+      if (!res.ok) return setHoursError(translateError(t, data) || data.error);
+      setRows(asRows(data.coach.hours));
+      setNotice(t("coachpage.saved"));
+      announce(t("coachpage.saved"));
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function addOff(e: React.FormEvent) {
@@ -79,45 +111,41 @@ export default function CoachSelfService({ token, hours: initial, timeOff: initi
       <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
         <h2 className="font-semibold">{t("coachpage.hoursTitle")}</h2>
         <p className="mt-1 text-xs text-slate-600">{t("coachpage.hoursBody")}</p>
+        {/* In the order they are in: a row never moves while it is being edited (FAM-17). */}
         <ul className="mt-3 space-y-1.5">
-          {hours
-            .map((h, i) => ({ h, i }))
-            .sort((a, b) => MONDAY_FIRST.indexOf(a.h.weekday) - MONDAY_FIRST.indexOf(b.h.weekday) || a.h.from - b.h.from)
-            .map(({ h, i }) => (
-              <li key={i} className="flex flex-wrap items-center gap-1.5">
-                <select value={h.weekday} onChange={(e) => setHours(hours.map((x, j) => (j === i ? { ...x, weekday: Number(e.target.value) } : x)))} className={select}>
-                  {MONDAY_FIRST.map((d) => (
-                    <option key={d} value={d}>
-                      {day(d)}
-                    </option>
-                  ))}
-                </select>
-                <ClockField label={t("coachpage.from")} value={h.from} onChange={(m) => setHours(hours.map((x, j) => (j === i ? { ...x, from: m } : x)))} className={select} />
-                –
-                <ClockField
-                  label={t("coachpage.until")}
-                  value={h.until}
-                  after={h.from}
-                  onChange={(m) => setHours(hours.map((x, j) => (j === i ? { ...x, until: m } : x)))}
-                  className={select}
-                />
-                <button type="button" onClick={() => setHours(hours.filter((_, j) => j !== i))} className="text-xs text-red-600 underline">
-                  {t("coachpage.remove")}
-                </button>
-              </li>
-            ))}
+          {rows.map((h) => (
+            <li key={h.key} className="flex flex-wrap items-center gap-1.5">
+              <select
+                aria-label={t("coachpage.pickDay")}
+                value={h.weekday ?? ""}
+                onChange={(e) => change(h.key, { weekday: e.target.value === "" ? null : Number(e.target.value) })}
+                className={select}
+                {...(h.weekday === null ? invalidProps(HOURS_ERROR, hoursError) : {})}
+              >
+                {h.weekday === null && <option value="">{t("coachpage.pickDay")}</option>}
+                {MONDAY_FIRST.map((d) => (
+                  <option key={d} value={d}>
+                    {day(d)}
+                  </option>
+                ))}
+              </select>
+              <ClockField label={t("coachpage.from")} value={h.from} onChange={(m) => change(h.key, { from: m })} className={select} />
+              –
+              <ClockField label={t("coachpage.until")} value={h.until} after={h.from} onChange={(m) => change(h.key, { until: m })} className={select} />
+              <Button variant="link" size="sm" onClick={() => setRows((all) => all.filter((r) => r.key !== h.key))} className="text-xs text-danger">
+                {t("coachpage.remove")}
+              </Button>
+            </li>
+          ))}
         </ul>
+        <FormError id={HOURS_ERROR} message={hoursError} className="mt-2" />
         <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setHours([...hours, { weekday: 1, from: 17 * 60, until: 21 * 60 }])}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold"
-          >
+          <Button variant="secondary" onClick={() => setRows((all) => [...all, { key: ++nextKey, weekday: null, from: 17 * 60, until: 21 * 60 }])}>
             + {t("coachpage.addHours")}
-          </button>
-          <button type="button" onClick={() => void saveHours()} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
+          </Button>
+          <Button variant="primary" busy={saving} onClick={() => void saveHours()}>
             {t("coachpage.save")}
-          </button>
+          </Button>
         </div>
       </section>
 

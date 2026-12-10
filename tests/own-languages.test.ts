@@ -14,7 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession, getAdminById, setAdminLocale, type Admin } from "../src/lib/admin-auth";
 import { createSession, registerUser } from "../src/lib/auth";
 import { attachCoach, coachById, saveCoach } from "../src/lib/coaching";
-import { coachContacts, coachLocale, notifyCoaches, notifyLessonMoved, setCoachEmail, setCoachLink, setCoachLocale } from "../src/lib/coach-schedule";
+import { coachContacts, coachLocale, feedToken, notifyCoaches, notifyLessonMoved, setCoachEmail, setCoachLink, setCoachLocale } from "../src/lib/coach-schedule";
 import { apply, saveRequirement } from "../src/lib/approvals";
 import { getDb } from "../src/lib/db";
 import { LOCALE_COOKIE } from "../src/lib/i18n";
@@ -316,8 +316,8 @@ describe("a coach's own language", () => {
     expect(html).toContain("Aminah Coach: kelas di Bahasa Arena");
     expect(html).toContain("Bahasa anda");
     // The feed the page links to, and one subscribed before in English, both say Malay now.
-    expect(html).toContain(`/api/coach-calendar/${token}.ics?lang=ms`);
-    const feed = await coachFeed(req(`/api/coach-calendar/${token}.ics?lang=en`, "GET"), { params: Promise.resolve({ token: `${token}.ics` }) });
+    expect(html).toContain(`/api/coach-calendar/${feedToken(token)}.ics?lang=ms`);
+    const feed = await coachFeed(req(`/api/coach-calendar/${feedToken(token)}.ics?lang=en`, "GET"), { params: Promise.resolve({ token: `${feedToken(token)}.ics` }) });
     expect(await feed.text()).toContain("X-WR-CALNAME:Kelas di Bahasa Arena");
     // None chosen: the page is in the browser's language again.
     expect((await setCoachLocale(coachMs, venueId, null)).ok).toBe(true);

@@ -285,10 +285,10 @@ describe("coaching: the child is the student; the adult books, pays and is told"
     const a = await child(mum, "Amani");
     const res = await book(mum, { courtId: hall2, date: day(29), start: at(15), end: at(16), coachId: coach.coach.id, participantIds: [a.id] });
     expect(res.status).toBe(201);
-    const { booking } = (await res.json()) as { booking: { code: string; coachId: number; participantName: string; name: string } };
+    const { booking } = (await res.json()) as { booking: { id: number; code: string; coachId: number; participantName: string; name: string } };
     expect(booking).toMatchObject({ coachId: coach.coach.id, participantName: "Amani", name: mum.name });
     const lessons = await coachLessons(coach.coach.id, day(29), day(29));
-    expect(lessons.find((l) => l.code === booking.code)).toMatchObject({ student: "Amani", phone: mum.phone });
+    expect(lessons.find((l) => l.id === booking.id)).toMatchObject({ student: "Amani", phone: mum.phone, bookedBy: { name: mum.name.split(" ")[0], role: "parent" } });
   });
 });
 
