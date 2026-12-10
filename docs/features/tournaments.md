@@ -2429,13 +2429,16 @@ to answer, so a repeat run, a second server or an unchanged window reminds nobod
 new last day (a counter-proposal restarts the window) is reminded again; an answered challenge is not
 (ADR 0059). *Accepted:* the two **arrange the
 match privately** (the day suggested is shown; on an adult ladder each sees the other's number and
-WhatsApp link for this challenge only, never on a junior ladder) and play it within the days given, or
+WhatsApp link for this challenge only, never on a junior ladder; joining an adult ladder says so
+beforehand, as joining a box league does) and play it within the days given, or
 it **lapses** with no effect on the ranks. **By default no court time is held for a challenge**; a
 ladder's manager may switch on *the venue holds court time for accepted challenges* (see
 [court time and booking](#court-time-and-booking-for-a-challenge)). *Reported:* either side says who won and the score, their own
 games first (checked by the ladder's scoring rules, `scoreRefusal`, and kept with the challenger's
 first); the other side **confirms** it, or **says it is wrong** and a manager decides; a result nobody
-answers in **3 days** stands. Only a **confirmed** result, a forfeit or a walkover moves ranks.
+answers in **3 days** stands. On the ladder's page, a result once sent folds to *Change your report*,
+so a report already sent does not look unsent (`tests/components/ladder-player-page.test.tsx`).
+Only a **confirmed** result, a forfeit or a walkover moves ranks.
 An answer names the version of the challenge it saw: one that changed since is refused (code
 `LD_CHANGED`), so nobody answers a result they did not see. Everybody concerned is emailed in their
 language at each step (a guardian, for a child, opening with whose place it is).

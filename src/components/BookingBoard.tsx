@@ -274,6 +274,13 @@ function canQueue(slot: CourtAvailability["slots"][number], date: string, zone: 
   return !isPastSlot(date, slot.minute / 60, zone);
 }
 
+/**
+ * Booked to host a game: "Book a court to host" on /games leads here with `?host=1` (the one place it is read), and the
+ * confirmation then leads back to the hosting form with this booking chosen, said as such
+ * (docs/features/matchmaking.md#hosting-where-it-starts-and-what-it-costs).
+ */
+const hostingIntent = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("host") === "1";
+
 export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null, source = null }: Props) {
   const t = useT();
   const [sport, setSport] = useState<Sport>(
@@ -2721,10 +2728,13 @@ function ConfirmationModal({
         {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (
           <a
             href={`/games?booking=${encodeURIComponent(booking.code)}`}
-            className="mt-4 block rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-center text-sm font-semibold text-brand-800 hover:bg-brand-100"
+            className={`mt-4 block rounded-lg px-3 py-2 text-center text-sm font-semibold ${
+              // Booked to host a game ("Book a court to host" on /games, `?host=1`): the way on, said as such.
+              hostingIntent() ? "min-h-11 bg-primary text-white hover:bg-primary-hover" : "border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
+            }`}
             data-testid="find-players"
           >
-            👥 {t("done.findPlayers")}
+            👥 {hostingIntent() ? t("done.hostThis") : t("done.findPlayers")}
           </a>
         )}
         <ChatLink t={t} number={confirmation.chatNumber} code={seriesCode ?? booking.code} />

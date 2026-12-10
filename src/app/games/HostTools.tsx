@@ -301,43 +301,49 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
   );
 }
 
-/** Block or report somebody in a game: shown to its host beside each player, and to players beside the host. */
+/**
+ * Block or report somebody in a game: shown to its host for each player, and to players for the host, under *More*, apart
+ * from the answers (accept, decline, keep a place), so neither is tapped for the other.
+ */
 export function SafetyButtons({ t, userId, gameId, done }: { t: T; userId: number; gameId: number; done: (msg: string | null, error?: string) => void }) {
   const [reporting, setReporting] = useState(false);
-  const small = "rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-500 hover:border-red-400";
+  const small = "inline-flex min-h-11 items-center rounded-md border border-slate-200 px-3 text-sm text-slate-600 hover:border-red-400 sm:min-h-8";
   async function send(url: string, body: object, ok: string) {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await readJson(res);
     done(res.ok ? ok : null, res.ok ? undefined : data.error);
   }
   return (
-    <span className="inline-flex items-center gap-1">
-      <button onClick={() => void send("/api/players/blocks", { userId }, t("games.blockedDone"))} className={small}>
-        {t("games.block")}
-      </button>
-      {reporting ? (
-        <select
-          autoFocus
-          defaultValue=""
-          onChange={(e) => {
-            setReporting(false);
-            if (e.target.value) void send("/api/players/reports", { userId, gameId, reason: e.target.value }, t("games.reportDone"));
-          }}
-          className="rounded border border-slate-300 text-[11px]"
-          aria-label={t("games.reportReason")}
-        >
-          <option value="">{t("games.reportReason")}</option>
-          {(["no_show", "abuse", "spam", "safety", "other"] as const).map((r) => (
-            <option key={r} value={r}>
-              {t(`games.reason.${r}`)}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <button onClick={() => setReporting(true)} className={small}>
-          {t("games.report")}
+    <details className="inline-block text-sm" data-testid="safety-more">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center px-1 text-sm text-slate-600 underline sm:min-h-8">{t("games.more")}</summary>
+      <span className="mt-1 flex flex-wrap items-center gap-2">
+        <button onClick={() => void send("/api/players/blocks", { userId }, t("games.blockedDone"))} className={small}>
+          {t("games.block")}
         </button>
-      )}
-    </span>
+        {reporting ? (
+          <select
+            autoFocus
+            defaultValue=""
+            onChange={(e) => {
+              setReporting(false);
+              if (e.target.value) void send("/api/players/reports", { userId, gameId, reason: e.target.value }, t("games.reportDone"));
+            }}
+            className="min-h-11 rounded border border-slate-300 text-sm sm:min-h-8"
+            aria-label={t("games.reportReason")}
+          >
+            <option value="">{t("games.reportReason")}</option>
+            {(["no_show", "abuse", "spam", "safety", "other"] as const).map((r) => (
+              <option key={r} value={r}>
+                {t(`games.reason.${r}`)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <button onClick={() => setReporting(true)} className={small}>
+            {t("games.report")}
+          </button>
+        )}
+      </span>
+    </details>
   );
 }

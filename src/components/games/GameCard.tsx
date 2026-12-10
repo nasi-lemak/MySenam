@@ -11,6 +11,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ActivityGlyph } from "@/components/Glyph";
+import { StatusPill, type StatusTone } from "@/components/StatusPill";
 import type { OpenGame } from "@/lib/games";
 import { sportLabel, type Phrase, type T } from "@/lib/i18n";
 import { addDays, formatHour, todayISO } from "@/lib/time";
@@ -47,6 +48,18 @@ export function gameAction(g: Pick<OpenGame, "spots" | "joined" | "held" | "wait
   return g.autoAccept ? "join" : "ask";
 }
 
+const LEVEL_ORDER = ["beginner", "intermediate", "advanced", "competitive"] as const;
+
+/**
+ * A level two or more steps from the game's (Beginner for an Advanced game, or Competitive for a Beginner one): what
+ * joining says first, as a word and never a block, since levels are what players say of themselves and only a host's
+ * own rules decide who plays (ADR 0016, DSC-13). Null where either has no level, or they are a step or less apart.
+ */
+export function levelGap(mine: OpenGame["level"] | undefined, game: OpenGame["level"]): { mine: NonNullable<OpenGame["level"]>; game: NonNullable<OpenGame["level"]> } | null {
+  if (!mine || !game) return null;
+  return Math.abs(LEVEL_ORDER.indexOf(mine) - LEVEL_ORDER.indexOf(game)) >= 2 ? { mine, game } : null;
+}
+
 /** The phrase for each way in. */
 export const GAME_ACTION_KEY: Record<GameAction, Phrase> = {
   join: "games.join",
@@ -54,6 +67,28 @@ export const GAME_ACTION_KEY: Record<GameAction, Phrase> = {
   waitlist: "games.joinWaitlist",
   view: "games.card.view",
 };
+
+/**
+ * Where the viewer stands in a game, for a card that is a link (Play, the front page): their own game, in it, asked,
+ * in line, invited or a place held; null where they have no place in it (the way in is said instead).
+ */
+export function viewerStatus(g: Pick<OpenGame, "yours" | "mine">): { label: Phrase; tone: StatusTone } | null {
+  if (g.yours) return { label: "games.yours", tone: "info" };
+  switch (g.mine?.status) {
+    case "accepted":
+      return { label: "games.in", tone: "success" };
+    case "requested":
+      return { label: "games.card.asked", tone: "warning" };
+    case "waitlisted":
+      return { label: "games.waitlisted", tone: "warning" };
+    case "invited":
+      return { label: "games.status.invited", tone: "info" };
+    case "offered":
+      return { label: "games.status.offered", tone: "info" };
+    default:
+      return null;
+  }
+}
 
 /** "Today", "Tomorrow" or the date. */
 function dayText(t: T, date: string): string {
@@ -153,6 +188,10 @@ export function GameCard({
         <ShareLine t={t} g={g} />
         {action !== undefined ? (
           <div data-testid={`game-action-${g.id}`}>{action}</div>
+        ) : viewerStatus(g) ? (
+          <span data-testid={`game-action-${g.id}`}>
+            <StatusPill tone={viewerStatus(g)!.tone}>{t(viewerStatus(g)!.label)}</StatusPill>
+          </span>
         ) : (
           <span className="font-semibold text-brand-700" data-testid={`game-action-${g.id}`}>
             {t(GAME_ACTION_KEY[gameAction(g)])} →

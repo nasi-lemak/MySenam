@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { OpponentFinder } from "@/components/Opponents";
-import { PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
+import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
-import { orderSports, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
+import { orderSports, PLAY_GAMES_SHOWN, perSportShare, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
-import { findGames, type OpenGame } from "@/lib/games";
+import { findGames, openGameCounts, type OpenGame } from "@/lib/games";
 import { sportLabel } from "@/lib/i18n";
 import { publicLadders, publicLadderSports, type Ladder } from "@/lib/ladders";
 import { publicLeagues, publicLeagueSports, type League } from "@/lib/leagues";
@@ -34,8 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
 const TOURNAMENTS_SHOWN = 4;
 const LEAGUES_SHOWN = 3;
 const LADDERS_SHOWN = 4;
-/** The games read for the hub: as many as the list reads (lib/games.ts), so the sports offered are those really open. */
-const GAMES_READ = 200;
+/** The games read for one sport's taste on the hub: the few shown and one more (B121: filtered in the database, never read and then sifted). */
+const GAMES_READ = PLAY_GAMES_SHOWN + 1;
 
 type ModeView =
   | { mode: "games"; games: OpenGame[]; sports: string[] }
@@ -45,7 +45,7 @@ type ModeView =
 
 /**
  * One activity's listings and the sports it has anything for: one bounded query for the listings of each kind and one
- * for its sports (games: one query for both, as the sports are those of the games read).
+ * for its sports (games: the open games counted by sport in the database, then a few of the sport shown, B121).
  */
 async function loadMode(mode: PlayMode, venueIds: number[] | undefined, sport: Sport | undefined, viewerId: number | undefined): Promise<ModeView> {
   if (mode === "tournaments") {
@@ -68,8 +68,13 @@ async function loadMode(mode: PlayMode, venueIds: number[] | undefined, sport: S
     const [list, sports] = await Promise.all([publicLadders({ venueIds, sport, limit: LADDERS_SHOWN }), publicLadderSports({ venueIds })]);
     return { mode, list, sports };
   }
-  const games = await findGames({ venueIds, limit: GAMES_READ, forUser: viewerId });
-  return { mode, games, sports: games.map((g) => g.sport) };
+  if (sport) {
+    const [counts, games] = await Promise.all([openGameCounts({ venueIds }), findGames({ venueIds, sport, limit: GAMES_READ, forUser: viewerId })]);
+    return { mode, games, sports: Object.keys(counts.sports) };
+  }
+  const sports = Object.keys((await openGameCounts({ venueIds })).sports);
+  const games = sports.length === 0 ? [] : await findGames({ venueIds, limit: GAMES_READ, perSport: perSportShare(sports.length), forUser: viewerId });
+  return { mode, games, sports };
 }
 
 /**
@@ -106,6 +111,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     loadMode(mode, venueIds, sport ?? undefined, user?.id),
   ]);
   const today = todayISO();
+  const mine = minePlaces(dashboard?.competitions);
 
   // Only sports this activity has something for, and the one shown (so it can be undone); none while it has nothing.
   const have = orderSports(view.sports, offered);
@@ -136,13 +142,13 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <PlayModes t={t} current={mode} sport={inAddress} />
         {chips.length > 0 && <PlaySportChips label={t("cmp.filter.sport")} chips={chips} />}
         {view.mode === "games" ? (
-          <PlayGames t={t} games={view.games} anyGames={view.games.length > 0} sport={sport} signedIn={signedIn} today={today} />
+          <PlayGames t={t} games={view.games} anyGames={view.sports.length > 0} sport={sport} signedIn={signedIn} today={today} />
         ) : view.mode === "tournaments" ? (
-          <PlayTournaments t={t} list={view.list} anyOpen={view.sports.length > 0} sport={sport} today={today} />
+          <PlayTournaments t={t} list={view.list} anyOpen={view.sports.length > 0} sport={sport} today={today} mine={mine} />
         ) : view.mode === "leagues" ? (
-          <PlayLeagues t={t} box={view.box} team={view.team} anyListed={view.sports.length > 0} sport={sport} today={today} />
+          <PlayLeagues t={t} box={view.box} team={view.team} anyListed={view.sports.length > 0} sport={sport} today={today} mine={mine} />
         ) : (
-          <PlayLadders t={t} list={view.list} anyListed={view.sports.length > 0} sport={sport} today={today} />
+          <PlayLadders t={t} list={view.list} anyListed={view.sports.length > 0} sport={sport} today={today} mine={mine} />
         )}
       </div>
 

@@ -48,11 +48,16 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
     await load();
   }
 
+  // Said in the youth settings themselves, closed until opened: an adult organiser who never looks for them is not told of
+  // something that does not concern their group.
   if (off)
     return (
-      <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="youth-off">
-        {t("err.YG_OFF")}
-      </p>
+      <details className="rounded-xl border border-slate-200 bg-white p-3 text-sm" data-testid="youth-group-panel">
+        <summary className="min-h-8 cursor-pointer font-semibold">{t("pmy.group.summary")}</summary>
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900" data-testid="youth-off">
+          {t("err.YG_OFF")}
+        </p>
+      </details>
     );
   if (!state?.organiser) return null;
   const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";

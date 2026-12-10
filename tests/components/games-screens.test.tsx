@@ -240,7 +240,7 @@ describe("the /games page, signed in", () => {
     render(<GamesPage />);
     await settle();
     const hosted = screen.getByTestId("hosted-15");
-    expect(within(hosted).getByText(/1 of 3 joined/)).toBeTruthy();
+    expect(within(hosted).getByText(/2 of 4 players, host included/)).toBeTruthy();
     expect(within(hosted).getByText(/Bala \(Beginner\) · wants to join/)).toBeTruthy();
     expect(within(hosted).getByText(/Chen · joined, share paid/)).toBeTruthy();
     // Somebody invited by email: nothing about who until they accept; the one thing to do is withdraw it (tests/components/invitation-withdrawals.test.tsx).
@@ -322,6 +322,81 @@ describe("the /games page, signed in", () => {
     await settle();
     const hints = screen.getAllByTestId("level-hint").map((h) => h.textContent);
     expect(hints).toContain("Plays regularly, with good fitness and teamwork");
+  });
+
+  it("says so, never refuses, when the game's level is far from the player's own; Join anyway joins (docs/features/matchmaking.md#hosting-and-joining)", async () => {
+    routes["/api/my/levels"] = { body: { levels: { badminton: "beginner" } } };
+    games = [game({ id: 13, autoAccept: true, level: "advanced" }), game({ id: 18, autoAccept: true, level: "intermediate", venueName: "Near Level" })];
+    routes["POST /api/games/13"] = { body: { ok: true } };
+    routes["POST /api/games/18"] = { body: { ok: true } };
+    render(<GamesPage />);
+    await settle();
+    // One step apart: joined at once, nothing said.
+    await act(async () => fireEvent.click(within(screen.getByTestId("game-18")).getByRole("button", { name: "Join" })));
+    expect(posts("/api/games/18")).toHaveLength(1);
+    expect(screen.queryByTestId("level-gap-18")).toBeNull();
+    // Two steps apart: a notice first, then the player's own choice.
+    await act(async () => fireEvent.click(within(screen.getByTestId("game-13")).getByRole("button", { name: "Join" })));
+    expect(posts("/api/games/13")).toHaveLength(0);
+    const notice = screen.getByTestId("level-gap-13");
+    expect(notice.textContent).toContain("This game is for Advanced players; you said Beginner.");
+    fireEvent.click(within(notice).getByRole("button", { name: "Not now" }));
+    expect(screen.queryByTestId("level-gap-13")).toBeNull();
+    await act(async () => fireEvent.click(within(screen.getByTestId("game-13")).getByRole("button", { name: "Join" })));
+    await act(async () => fireEvent.click(within(screen.getByTestId("level-gap-13")).getByRole("button", { name: "Join anyway" })));
+    expect(posts("/api/games/13")[0].body).toMatchObject({ action: "join" });
+  });
+
+  it("with no booking that can take a game, says why for each and leads to booking a court to host, the sport carried (PLY-03)", async () => {
+    routes["/api/my/bookings"] = {
+      body: {
+        bookings: [
+          { code: "MS-SPLIT", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 50, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueId: 3, venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton" },
+        ],
+      },
+    };
+    routes["/api/games/hostable"] = { body: { codes: [], notHostable: [{ code: "MS-SPLIT", error: "This booking is split with friends, so a game cannot be opened on it." }] } };
+    render(<GamesPage />);
+    await settle();
+    const why = screen.getByTestId("not-hostable");
+    expect(why.textContent).toContain("Arena PJ, Court 1");
+    expect(why.textContent).toContain("This booking is split with friends, so a game cannot be opened on it.");
+    expect(why.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const book = screen.getByTestId("book-to-host");
+    expect(book.textContent).toBe("Book a Badminton court to host");
+    expect(book.getAttribute("href")).toBe("/venue/3?sport=badminton&host=1");
+    expect(book.className).toContain("min-h-11");
+  });
+
+  it("with no bookings at all, leads to the search for a court", async () => {
+    routes["/api/games/hostable"] = { body: { codes: [], notHostable: [] } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.queryByTestId("not-hostable")).toBeNull();
+    expect(screen.getByTestId("book-to-host").getAttribute("href")).toBe("/search");
+  });
+
+  it("keeps Block and Report out of the way under More, and answers a host's new time with big buttons and a deadline (PLY-08)", async () => {
+    const expiresAt = new Date(Date.now() + 6 * 3600_000).toISOString();
+    mine.playing = [
+      game({
+        id: 19,
+        mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null, toConfirm: true },
+        move: { id: 3, kind: "proposal", status: "pending", from: { date: day, startMin: 1200, endMin: 1320, courtName: "Court 2" }, to: { date: day, startMin: 1260, endMin: 1380, courtName: "Court 2" }, reason: null, expiresAt, waitingFor: 1 },
+      }),
+    ];
+    render(<GamesPage />);
+    await settle();
+    const card = screen.getByTestId("playing-19");
+    const more = within(card).getByTestId("safety-more");
+    expect(more.tagName).toBe("DETAILS");
+    expect(more.hasAttribute("open")).toBe(false);
+    expect(within(more).getByText("More")).toBeTruthy();
+    expect(within(more).getByRole("button", { name: "Block" })).toBeTruthy();
+    const asked = within(card).getByTestId("move-asked-19");
+    expect(asked.textContent).toMatch(/Answer by /);
+    expect(asked.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    for (const b of within(asked).getAllByRole("button")) expect(b.className).toContain("min-h-11");
   });
 });
 

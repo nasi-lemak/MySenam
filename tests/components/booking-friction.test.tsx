@@ -249,6 +249,22 @@ describe("the confirmation", () => {
     expect(within(dialog).getByRole("link", { name: /Find players or invite your group/ }).getAttribute("href")).toBe("/games?booking=MS-AAAAA1");
   });
 
+  it("booked to host a game (/games' Book a court to host, ?host=1), leads straight on to hosting it (docs/features/matchmaking.md#hosting-where-it-starts-and-what-it-costs)", async () => {
+    window.history.replaceState(null, "", "/venue/1?sport=badminton&host=1");
+    user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
+    try {
+      const form = await openForm(0);
+      await act(async () => void fireEvent.submit(form));
+      await settle(0);
+      const link = within(screen.getByRole("dialog", { name: "Booking confirmed!" })).getByTestId("find-players");
+      expect(link.getAttribute("href")).toBe("/games?booking=MS-AAAAA1");
+      expect(link.textContent).toContain("Open this booking to players");
+      expect(link.className).toContain("min-h-11");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("shares where to go: the venue's address in the WhatsApp message and the calendar, and directions to it", async () => {
     bookingAnswer = {
       status: 201,

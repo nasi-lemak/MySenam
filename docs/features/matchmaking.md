@@ -110,16 +110,28 @@ and only that (`src/lib/games.ts`).
 front page and [Play](#play-the-hub): the sport, the day and the start and end
 time, the venue and its area (the court too on `/games`), how far away when a
 place was chosen, the level, women or men only and 18+ where the game says
-so, *x of y players* and the places left, the host's first name (with their
+so, *x of y players, host included* and the places left, the host's first name (with their
 level), the share each player pays *to the venue* or *Free to join*, and the
 way in, worded by what the game does: *Join* where the host lets everybody
 in, *Ask to join* where the host decides, *Join the waiting list* where it is
 full; *View game* where there is nothing to join (yours, already asked, or
 full with no list). The host plays too, so *x of y* counts the host and
-those accepted (`joined + 1` of `spots + 1`); a place held for somebody
+those accepted (`joined + 1` of `spots + 1`), and says so; the host's own
+card and the week at a glance count the same way. A place held for somebody
 counts as taken, and those waiting are said as *Full, n waiting*, never as
-in. A card shows only what the game holds: no pictures of people, and never
-the booking's code (`src/components/games/GameCard.tsx`).
+in. Signed in, a card says where they stand in it (*Your game*, *You're in*,
+*Asked*, *On the waiting list*, *Invited*, *Place held*). A card shows only
+what the game holds: no pictures of people, and never the booking's code
+(`src/components/games/GameCard.tsx`).
+
+**A level far from their own.** Joining a game whose level is two or more
+steps from the level the player gave for its sport (a beginner joining an
+advanced game) first says so, beside the game: levels are each player's own
+word, so *Join anyway* joins and *Not now* goes back. It is a notice, never a
+refusal, and says nothing to anybody else (`levelGap`,
+`tests/components/games-screens.test.tsx`). Accepting, declining and keeping
+a place are full-size buttons on a phone; *Block* and *Report* are apart,
+under *More* ([blocking and reporting](#blocking-and-reporting)).
 
 **The choices are in the address**: `?sport=&date=&level=&who=&near=lat,lng&km=&where=`
 (`src/components/games/game-filters.ts`). They are read when the page opens,
@@ -190,6 +202,16 @@ with friends. A booking used one way is not used another: a split refuses a
 booking with a game, and opening a game refuses a booking split with friends
 (`409 GAME_BOOKING_SPLIT`, B112). There is no *Organise again* from a past
 game: nothing prefills a new game from an old one.
+
+With no booking a game can be opened on, the form says why for each booking
+still to come that cannot take one, in the words opening a game on it would
+refuse it with (`notHostable`, the same query, answered as `notHostable` by
+`GET /api/games/hostable`), and offers *Book a badminton court to host*: to
+the venue they last booked for the sport, the sport and `host=1` in the
+address, else to the search for the sport (which does not carry the intent).
+Booked that way, the booking's confirmation leads on with *Open this booking
+to players* as its main button, to the form with that booking chosen
+(`src/components/BookingBoard.tsx` reads `host=1`, in that one place).
 
 The form explains the money as it is filled in
 (`src/components/games/CostExplained.tsx`): the court's price, the host's
@@ -937,7 +959,8 @@ the scheduler works through players in the order they were last looked at,
 game, a competition or people to play with, whether or not they already have
 anybody to play with (`src/app/play/page.tsx`, `src/components/play/`). It is
 drawn on the server, once, from what is really there; each part shows only
-when it has something to say, and nothing is counted:
+when it has something to say, and no listing is counted (the one number is
+how many things a person waits on others for, in *Your play*):
 
 1. **A short welcome**: *Good games. Great company.* and that nobody needs a
    group to play; *Find a game* (to the games below) and *+ Host a game*
@@ -946,9 +969,11 @@ when it has something to say, and nothing is counted:
    are on the first screen.
 2. **Your play**, for somebody signed in with something waiting or coming
    ([below](#your-play)): the first four, what needs an answer first and
-   marked so in words, each leading to where it is answered; then links to
-   their games (`/games`), matches (the account page), groups and teams.
-   Left out when there is nothing, and for anybody signed out.
+   marked *Needs your answer*, each leading to where it is answered; then,
+   closed, *Waiting on others (n)*; then *Your competitions*; then links to
+   their games (`/games`), matches (the account page's *Your matches*, only
+   when it has something; else *My competitions*, to the list above), groups
+   and teams. Left out when there is nothing, and for anybody signed out.
 3. **The activity**: *Games · Tournaments · Leagues · Ladders*, links to
    `?mode=games|tournaments|leagues|ladders` (games when none is given), the
    current one marked `aria-current` and drawn raised; two by two on a phone,
@@ -968,8 +993,17 @@ when it has something to say, and nothing is counted:
    taking entries now (`open`, at most four, soonest first); up to three box
    leagues and three leagues of teams; up to four ladders open; each with its
    card and a link to its full list. The sports of each activity come from one
-   `SELECT DISTINCT` (for games, from the games read, at most 200 as `/games`
-   reads them; [B121](../roadmap/known-limitations.md#booking-and-availability-b)).
+   `SELECT DISTINCT`; for games, from one count in the database of the games
+   open by sport, by the list's own conditions and leaving out games already
+   begun (`openGameCounts` in `src/lib/games.ts`), so a sport with one game
+   among hundreds still has its chip. The games shown are read in the
+   database too: of the sport shown, the first seven; of *All sports*, a fair
+   share of each (two, or six divided among the sports when there are fewer,
+   by `row_number()` per sport), so one busy sport does not hide the rest
+   (`tests/open-game-counts.test.ts`). Each game card says where the person
+   looking stands (*Your game*, *You're in*, *Asked*, *On the waiting list*,
+   *Invited*, *Place held*), and each competition card their own place
+   (*You're entered*, *You're in*, *You're ranked n*).
 6. **Empty, said for what it is**: no games at all (*Be the first to get a
    game going*, with *Host a game* and *Book a court*); none of the sport
    shown (*There aren't any open badminton games right now*, with *Host a
@@ -977,6 +1011,15 @@ when it has something to say, and nothing is counted:
    all or of the sport (the full list, which also shows those coming up, all
    sports, and a game); no league, or no ladder, at all or of the sport.
    Competitions are run by venues: nothing offers a customer to create one.
+   Signed in, an empty sport also offers *Tell me when a tennis game opens
+   near me*: one tap that turns on the [suggestion emails](#emails-of-suggested-games)
+   that already exist, with nothing stored of its own. Suggestions come from
+   the sports a player gave a level for, so the level for the sport is asked
+   in place when there is none; emails left off are turned on as games open
+   (at most hourly), a daily digest already chosen is kept, and where and how
+   far stay as their game preferences say. It is opt-in and for somebody who
+   says they are 18 or over: anybody else is sent to their preferences
+   (`src/components/play/TellMeWhen.tsx`, `tests/components/tell-me-when.test.tsx`).
 7. **Have an invitation code?**: the private game's code, as on `/games`
    ([invitations](#invitations-links-and-private-games); one answer for every
    code that does not work).
@@ -1038,13 +1081,34 @@ for the order itself; `tests/components/play-hub.test.tsx` and
 For a signed-in player, `playDashboard` (`src/lib/play-dashboard.ts`) gathers
 only what waits on them or comes next, never a whole account page: game
 invitations still standing, a freed place offered from a waiting list, people
-asking to join a game they host, results to confirm, ladder challenges to
+asking to join a game they host, a host's new time for a game they are in
+(keep the place or leave, by when the hold on the new time runs out) and a
+venue's change of a game's time (say they are still coming, by the game's
+start), results to confirm, ladder challenges to
 answer, matches to arrange or (for a team's captain) report, people asking to
 join a group they organise and a group's standing invitation; then the next
 game they host or play in, the next competition match and their team's next
 fixture. What needs an answer comes first, soonest first, at most eight in
 all; each with its words (a phrase in every language), the page where it is
-answered, and its day. Competitions are read through `myMatches`, as the
+answered, and when: the day and time it happens (*Today at 8:00 PM*) and,
+where there is a deadline, *Answer by* it; never an ISO date. Answered, an
+item is gone.
+
+Apart, closed under *Waiting on others (n)*: their own asking to join a game
+or place on its waiting list, a result they reported for the other side to
+confirm, and the share they owe for the next game they play in (not host),
+until it is paid: *Pay your RM6.25 share at the venue*, or online where the
+venue takes it. Then *Your competitions* (`myCompetitions`): one row for each
+tournament entry not withdrawn in a tournament still to finish (entered and
+when entries close, on the waiting list, when it starts, or being played),
+each box-league place not left in a league still running (the season
+forming, their box and when the season ends, or signed up), and each ladder
+place on an open ladder (their rank of how many and how many above they may
+challenge now, or frozen until a day). Each is read through the
+competition's own functions, as its page reads it, at most six of each kind;
+the places of children the account acts for are listed with the child's
+name, to that account alone; a doubles partner's place is the holder's to
+show, and team leagues are on the team's page. Competitions are read through `myMatches`, as the
 account page reads them (partners and the children an account acts for
 included, the child named to the account alone); games and groups by small
 queries of their own, five rows each, rather than the full `myGames`. Nobody
@@ -1096,14 +1160,16 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |
 | Play, the hub: the welcome, the activities and their sports as addresses, a few of each, empty states, Your play, the invitation code, the community | `src/app/play/page.tsx`, `src/components/play/` | `tests/components/play-hub.test.tsx` |
+| Games counted and read in the database for Play and the date strip (B121): sports, days, a fair taste of every sport | `src/lib/games.ts` (`openGameCounts`, `findGames`, `gameDays`), `src/app/play/page.tsx` | `tests/open-game-counts.test.ts`, `tests/components/play-hub.test.tsx` |
+| *Tell me when a game opens*, on an empty sport | `src/components/play/TellMeWhen.tsx` | `tests/components/tell-me-when.test.tsx`, `tests/components/play-hub.test.tsx` |
 | The sport Play and Games open on, and its one cookie writer | `src/lib/sport-preference.ts`, `src/lib/play-sport-cookie.ts`, `src/app/games/page.tsx`, `src/app/games/GamesClient.tsx`, `src/components/games/game-filters.ts` | `tests/sport-preference.test.ts`, `tests/components/play-hub.test.tsx`, `tests/components/games-play.test.tsx` |
-| Your play: what waits on a signed-in player | `src/lib/play-dashboard.ts`, `src/components/play/PlayHub.tsx` | `tests/play-dashboard.test.ts`, `tests/components/play-hub.test.tsx` |
+| Your play: what waits on a signed-in player, what they wait on others for, their competitions | `src/lib/play-dashboard.ts` (`playDashboard`, `myCompetitions`), `src/components/play/PlayHub.tsx`, `src/components/play/PlayDiscovery.tsx` | `tests/play-dashboard.test.ts`, `tests/components/play-hub.test.tsx` |
 | The groups list's filters, a group's sport chosen, organising a group's game | `src/app/games/groups/page.tsx`, `src/app/games/groups/[id]/page.tsx` | `tests/components/play-community.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
 | How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
-| The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
-| The bookings a game opens on (B112), a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx` | `tests/games-play.test.ts` |
+| The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained, a level far from the player's own | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
+| The bookings a game opens on (B112) and why the others cannot, *Book a court to host*, a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `notHostable`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx`, `src/components/BookingBoard.tsx` | `tests/games-play.test.ts`, `tests/components/games-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |
 
 Which parts are verified, and how, is in

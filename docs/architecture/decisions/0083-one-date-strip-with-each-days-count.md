@@ -14,13 +14,16 @@
 - **The weekend** is marked by weight (bold), not colour alone. On a venue's grid it is the venue's own weekend days (its peak rules, `peak_weekend_days`;
   Saturday and Sunday unless it keeps others, as some Malaysian states do); on pages across venues, Saturday and Sunday.
 - **How many each day.** Where the page can count it exactly, each day shows how many there are for the other choices made, and a day with none is faded but
-  can still be chosen: classes (counted from the window's classes, as the list is) and *Find a game* (from the same search as the list, at most 200 games; past
-  that no count is shown rather than one too low). Not on the venue's grid or search: free court time per day is not counted ahead.
+  can still be chosen: classes (counted from the window's classes, as the list is) and *Find a game* (counted in the database by the list's own conditions,
+  `openGameCounts` in `src/lib/games.ts`, so every game is counted however many there are). Not on the venue's grid or search: free court time per day is not counted ahead.
 - **Any day**, where a page has it (games, classes), stays at the start and does not scroll away.
 
 ## Consequences
 
-- `GET /api/games` answers `days` (or `null`); `GET /api/classes` answers `days`; both count every day of the window for the choices other than the day, so
+- `GET /api/games` answers `days`; `GET /api/classes` answers `days`; both count every day of the window for the choices other than the day, so
   choosing a day never changes the others' numbers.
 - Search keeps its *Later day* field beside the strip for days past the fortnight.
-- Tests: `tests/components/date-strip.test.tsx`, `tests/class-filters.test.ts` (days), `tests/matchmaking.test.ts` (games' days).
+- Tests: `tests/components/date-strip.test.tsx`, `tests/class-filters.test.ts` (days), `tests/matchmaking.test.ts` and `tests/open-game-counts.test.ts`
+  (games' days).
+- Changed 10 December 2026: games' days were first counted from the list's own read of at most 200 games, `null` past that; they are now
+  counted in the database (known limitation B121), so a count is always given.

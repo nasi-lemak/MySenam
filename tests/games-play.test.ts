@@ -17,7 +17,7 @@ vi.mock("../src/lib/outbox", async (original) => {
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, decide, findGames, hostableBookings, myGames, openGame } from "../src/lib/games";
+import { askToJoin, decide, findGames, hostableBookings, myGames, notHostable, openGame } from "../src/lib/games";
 import { savePaymentSettings } from "../src/lib/payments";
 import { splitBooking } from "../src/lib/splits";
 import { createBooking, listVenues } from "../src/lib/store";
@@ -105,6 +105,11 @@ describe("the bookings a game can be opened on", () => {
     // Each one offered is accepted.
     expect(await open(host, free.code)).toMatchObject({ ok: true });
     expect(await hostableBookings(host.id)).not.toContain(free.code);
+    // The others are said with why, in the words opening one would refuse them with; nobody else's is listed.
+    const refused = await notHostable(host.id);
+    expect(refused.map((r) => r.code).sort()).toEqual([split.code, hosted.code, free.code].sort());
+    expect(refused.find((r) => r.code === split.code)).toMatchObject({ errorCode: "GAME_BOOKING_SPLIT" });
+    expect(await open(host, split.code)).toMatchObject({ ok: false, error: refused.find((r) => r.code === split.code)!.error });
   });
 });
 

@@ -6,9 +6,12 @@ import type { OpenGame } from "@/lib/games";
 import type { Booking } from "@/lib/types";
 import { formatMinute } from "@/lib/interval";
 import { ChangeTime } from "@/components/ChangeTime";
+import { Button } from "@/components/ui/Button";
+import { shortDate } from "@/lib/region";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
-const span = (x: { date: string; startMin: number; endMin: number }, locale: string) => `${x.date} ${formatMinute(x.startMin, locale)}–${formatMinute(x.endMin, locale)}`;
+const span = (x: { date: string; startMin: number; endMin: number }, locale: string) =>
+  `${shortDate(x.date, locale, true)} ${formatMinute(x.startMin, locale)}–${formatMinute(x.endMin, locale)}`;
 const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
 /** A moment as this browser's clock reads it. */
 export const localTime = (iso: string | null | undefined) =>
@@ -80,16 +83,14 @@ export function PlayerMove({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
           ? t("move.asked", { host: g.hostName, when: span(m.to, t.locale), court: m.to.courtName })
           : t("move.venueMoved", { from: span(m.from, t.locale), reason: m.reason ?? "" })}
       </p>
-      <div className="mt-1 flex flex-wrap gap-2">
-        <button
-          onClick={() => void act(`/api/games/${g.id}`, { action: "keepPlace" })}
-          className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
-        >
+      {m.kind === "proposal" && m.expiresAt && <p className="mt-1 font-medium">{t("move.answerBy", { when: localTime(m.expiresAt) })}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button variant="primary" size="lg" onClick={() => void act(`/api/games/${g.id}`, { action: "keepPlace" })}>
           {m.kind === "proposal" ? t("move.keep") : t("move.stillComing")}
-        </button>
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={small}>
+        </Button>
+        <Button variant="secondary" size="lg" onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })}>
           {t("move.leave")}
-        </button>
+        </Button>
       </div>
     </div>
   );

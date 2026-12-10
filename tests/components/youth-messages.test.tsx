@@ -464,6 +464,8 @@ describe("interim safeguards, prepared for legal review (ADR 0052)", () => {
     const organiser = wrap(<YouthGroupPanel groupId={4} />);
     await act(async () => {});
     expect(screen.getByTestId("youth-off").textContent).toBe(off);
+    // Inside the youth settings, closed until opened: not said to an organiser who never looks for them.
+    expect(screen.getByTestId("youth-off").closest("details")?.hasAttribute("open")).toBe(false);
     organiser.unmount();
 
     fetchMock.mockImplementation(async () => json({ groups: [], enabled: false, hidden: 2, reviews: [], holdsView: null }));

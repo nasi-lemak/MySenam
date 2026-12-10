@@ -19,6 +19,7 @@ import { useScrollToHash } from "@/components/useScrollToHash";
 import { challengeBookingHref } from "@/lib/booking-address";
 import { PartnerInvite } from "@/components/PartnerInvite";
 import { DateWords } from "@/components/DateWords";
+import { shortDate } from "@/lib/region";
 
 const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
 const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
@@ -27,6 +28,8 @@ const minutes = (value: string): number | undefined => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(value);
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
 };
+/** A day in words ("Sat, 12 Dec"), never an ISO date; an instant by its date. Empty for none. */
+const day = (t: T, d: string | null | undefined) => (d ? shortDate(d.slice(0, 10), t.locale, true) : "");
 const clock = (m: number | null) => (m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 
 /**
@@ -107,7 +110,7 @@ export default function LadderPage() {
         <p className="mt-1 text-sm text-slate-500">
           {x.kind === "teams" ? t("lad2.ui.audienceTeams") : `${t(`ldp.audience.${x.audience}`)} · ${x.teamSize === 2 ? t("tour.doubles") : t("tour.singles")}`}
           {x.who !== "anyone" && ` · ${t(`who.badge.${x.who}`)}`}
-          {x.level && ` · ${t(`games.level.${x.level}`)}`} · {t("ldp.players", { n: x.players })}
+          {x.level && ` · ${t(`games.level.${x.level}`)}`} · {t.plural("cmp.players", x.players)}
         </p>
         {x.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{x.description}</p>}
         {x.rated && <p className="mt-2 text-sm text-slate-600">{t("rt.ratedNote")}</p>}
@@ -148,7 +151,7 @@ export default function LadderPage() {
             <li key={r.playerId} className={`flex flex-wrap items-baseline gap-x-3 py-1.5 ${mineIds.has(r.playerId) ? "font-semibold text-brand-800" : ""}`}>
               <span className="w-8 text-slate-500">{r.rank}</span>
               <span className="flex-1">{r.name}</span>
-              {r.frozenUntil && <span className="text-xs text-slate-500">{t("ldp.frozenShort", { date: r.frozenUntil })}</span>}
+              {r.frozenUntil && <span className="text-xs text-slate-500">{t("ldp.frozenShort", { date: day(t, r.frozenUntil) })}</span>}
             </li>
           ))}
         </ol>
@@ -210,7 +213,7 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
       <h2 className="font-semibold">{p.rank !== null ? t("ldp.you", { name: p.name, rank: p.rank }) : p.name}</h2>
       {p.frozenUntil ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span>{t("ldp.frozen", { date: p.frozenUntil })}</span>
+          <span>{t("ldp.frozen", { date: day(t, p.frozenUntil) })}</span>
           <button className={plain} onClick={() => void post(base, { action: "thaw", playerId: p.playerId })}>
             {t("ldp.thaw")}
           </button>
@@ -353,18 +356,18 @@ function OpenChallenge({ t, x, p, c, post, asPartner = false }: { t: T; x: Ladde
   const waitingFor = c.status === "pending" ? (c.awaiting === "challenged" ? c.challenged : c.challenger) : null;
   // Every act that answers a proposal names the revision the player saw (ADR 0051): a superseded proposal can never be accepted.
   const act = (body: object) => post(url, { version: c.version, rev: c.rev, ...body });
-  const when = c.proposedOn ? `${c.proposedOn} ${clock(c.proposedMin)}` : "";
+  const when = c.proposedOn ? `${day(t, c.proposedOn)} ${clock(c.proposedMin)}` : "";
   const result = c.winner !== null ? `${c.winner === p.playerId ? t("ldp.iWon") : t("ldp.theyWon", { name: other })} ${c.score ?? ""}`.trim() : "";
   return (
     <li id={`challenge-${c.id}`} className="scroll-mt-20 space-y-2 rounded-lg border border-slate-200 bg-white p-3">
       {!asPartner && <MessagesLink kind="ladder-challenge" id={c.id} what="match" />}
-      {c.status === "pending" && waitingFor === p.playerId && <p>{t("ldp.pendingMine", { name: other, date: c.respondBy ?? "" })}</p>}
-      {c.status === "pending" && when && c.proposedBy !== p.playerId && <p>{t("ldp.counterMine", { name: other, date: c.proposedOn ?? "", time: clock(c.proposedMin) })}</p>}
-      {c.status === "pending" && waitingFor !== p.playerId && <p>{t("ldp.pendingTheirs", { name: other, date: c.respondBy ?? "" })}</p>}
-      {c.status === "pending" && when && c.proposedBy === p.playerId && <p>{t("ldp.counterTheirs", { name: other, date: c.proposedOn ?? "", time: clock(c.proposedMin), by: c.respondBy ?? "" })}</p>}
+      {c.status === "pending" && waitingFor === p.playerId && <p>{t("ldp.pendingMine", { name: other, date: day(t, c.respondBy) })}</p>}
+      {c.status === "pending" && when && c.proposedBy !== p.playerId && <p>{t("ldp.counterMine", { name: other, date: day(t, c.proposedOn), time: clock(c.proposedMin) })}</p>}
+      {c.status === "pending" && waitingFor !== p.playerId && <p>{t("ldp.pendingTheirs", { name: other, date: day(t, c.respondBy) })}</p>}
+      {c.status === "pending" && when && c.proposedBy === p.playerId && <p>{t("ldp.counterTheirs", { name: other, date: day(t, c.proposedOn), time: clock(c.proposedMin), by: day(t, c.respondBy) })}</p>}
       {x.courtTime.on && c.status === "pending" && when && c.proposedMin !== null && c.proposedBy === p.playerId && <p className="text-xs text-slate-600">{t("lad5.ui.mineNote")}</p>}
-      {c.status === "accepted" && <p>{t("ldp.accepted", { name: other, date: c.playBy ?? "" })}</p>}
-      {c.agreedOn && c.status !== "pending" && <p className="text-xs text-slate-500">{t("ldp.agreed", { date: c.agreedOn, time: clock(c.agreedMin) })}</p>}
+      {c.status === "accepted" && <p>{t("ldp.accepted", { name: other, date: day(t, c.playBy) })}</p>}
+      {c.agreedOn && c.status !== "pending" && <p className="text-xs text-slate-500">{t("ldp.agreed", { date: day(t, c.agreedOn), time: clock(c.agreedMin) })}</p>}
       {c.contact && (
         <p className="text-xs text-slate-600">
           {t("ldp.contact", { name: c.contact.name })}:{" "}
@@ -458,19 +461,44 @@ function OpenChallenge({ t, x, p, c, post, asPartner = false }: { t: T; x: Ladde
       </div>
 
       {x.kind !== "teams" && (c.status === "accepted" || (c.status === "reported" && c.reportedBy === p.playerId)) && (
-        <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-2">
-          <span className="w-full text-xs font-medium text-slate-500">{t("ldp.report")}</span>
+        <ReportForm reported={c.status === "reported"} t={t}>
           <select aria-label={t("ldp.winner")} value={winner} onChange={(e) => setWinner(e.target.value)} className={input}>
             <option value="me">{t("ldp.iWon")}</option>
             <option value="them">{t("ldp.theyWon", { name: other })}</option>
           </select>
           <input aria-label={t("ldp.score")} placeholder={scoreExample(x)} value={score} onChange={(e) => setScore(e.target.value)} className={`w-44 ${input}`} />
-          <button className={button} disabled={score.trim().length < 3} onClick={() => void act({ action: "report", winner: winner === "me" ? p.playerId : mineIsChallenger ? c.challenged : c.challenger, score })}>
+          <button
+            className={button}
+            disabled={score.trim().length < 3}
+            onClick={async () => {
+              if (await act({ action: "report", winner: winner === "me" ? p.playerId : mineIsChallenger ? c.challenged : c.challenger, score })) setScore("");
+            }}
+          >
             {t("ldp.send")}
           </button>
-        </div>
+        </ReportForm>
       )}
     </li>
+  );
+}
+
+/**
+ * Reporting a result: open while the match waits for one; once sent (theirs to confirm), folded to *Change your report*,
+ * so a sent report does not look unsent.
+ */
+function ReportForm({ t, reported, children }: { t: T; reported: boolean; children: React.ReactNode }) {
+  if (!reported)
+    return (
+      <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-2" data-testid="ladder-report">
+        <span className="w-full text-xs font-medium text-slate-500">{t("ldp.report")}</span>
+        {children}
+      </div>
+    );
+  return (
+    <details className="border-t border-slate-100 pt-2" data-testid="ladder-report">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-700 underline">{t("ldp.changeReport")}</summary>
+      <div className="mt-2 flex flex-wrap items-end gap-2">{children}</div>
+    </details>
   );
 }
 
@@ -484,7 +512,7 @@ function ChallengeCourt({ t, x, p, c, url, post, other }: { t: T; x: LadderDetai
   if (c.booking)
     return (
       <div className="space-y-1 text-sm">
-        <p className="font-medium">{t("ofc1.lb.booked", { court: c.booking.court, date: c.booking.date, time: clock(c.booking.startMin) })}</p>
+        <p className="font-medium">{t("ofc1.lb.booked", { court: c.booking.court, date: day(t, c.booking.date), time: clock(c.booking.startMin) })}</p>
         <button className={plain} onClick={() => void post(url, { action: "detach_booking" })}>
           {t("ofc1.lb.detach")}
         </button>
@@ -519,9 +547,9 @@ function HeldCourt({ t, p, c, url, post, other }: { t: T; p: MyPlace; c: MyPlace
   const act = (body: object) => post(url, { version: c.version, rev: c.rev, ...body });
   return (
     <div className="space-y-1">
-      <p className="font-medium">{c.hold ? t("lad2.ui.held", { court: c.hold.court, date: c.hold.date, time: clock(c.hold.startMin) }) : t("lad2.ui.notHeld", { name: other })}</p>
+      <p className="font-medium">{c.hold ? t("lad2.ui.held", { court: c.hold.court, date: day(t, c.hold.date), time: clock(c.hold.startMin) }) : t("lad2.ui.notHeld", { name: other })}</p>
       {c.hold?.agreed && !c.hold.tentative && <p className="text-xs text-slate-600">{t("lad4.ui.agreedNote")}</p>}
-      {c.hold?.changed && c.hold.tentative && <p className="text-xs text-amber-800">{t("lad4.ui.changedNote", { oldCourt: c.hold.changed.court ?? "", oldDate: c.hold.changed.date, oldTime: clock(c.hold.changed.startMin) })}</p>}
+      {c.hold?.changed && c.hold.tentative && <p className="text-xs text-amber-800">{t("lad4.ui.changedNote", { oldCourt: c.hold.changed.court ?? "", oldDate: day(t, c.hold.changed.date), oldTime: clock(c.hold.changed.startMin) })}</p>}
       {c.hold?.tentative && (
         <div className="flex flex-wrap items-center gap-2">
           <span>
@@ -538,7 +566,7 @@ function HeldCourt({ t, p, c, url, post, other }: { t: T; p: MyPlace; c: MyPlace
       )}
       {c.move && (
         <div className="flex flex-wrap items-center gap-2">
-          <span>{c.move.by === p.playerId ? t("lad2.ui.moveAskedByMe", { name: other, date: c.move.onDate, time: clock(c.move.minute) }) : t("lad2.ui.moveAskedOfMe", { name: other, date: c.move.onDate, time: clock(c.move.minute) })}</span>
+          <span>{c.move.by === p.playerId ? t("lad2.ui.moveAskedByMe", { name: other, date: day(t, c.move.onDate), time: clock(c.move.minute) }) : t("lad2.ui.moveAskedOfMe", { name: other, date: day(t, c.move.onDate), time: clock(c.move.minute) })}</span>
           {c.move.by === p.playerId ? (
             <button className={plain} onClick={() => void act({ action: "withdraw_move" })}>
               {t("lad2.ui.takeBack")}
@@ -781,6 +809,8 @@ function JoinForm({ t, x, choices, onJoin }: { t: T; x: LadderDetail; choices: {
         </label>
       )}
       <button className={button}>{t("ldp.joinBtn")}</button>
+      {/* An accepted challenge on an adult ladder shows each side the other's number (lib/ladders.ts `placeOf`): said before joining. */}
+      {x.audience === "adults" && <p className="w-full text-xs text-slate-500" data-testid="ladder-share-note">{t("ldp.shareNote")}</p>}
     </form>
   );
 }

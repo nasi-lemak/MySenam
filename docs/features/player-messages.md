@@ -456,7 +456,8 @@ No custody order, identity number or other document is collected, and nothing is
 `youthMessagingEnabled()` (`src/lib/youth-launch.ts`) is **false in production unless
 `YOUTH_MESSAGING_LAUNCH_APPROVED=yes`**, on in development and tests. Off: a group cannot be marked (`YG_OFF`), a minor has no
 seat (`youthSeats` is empty), nothing is read or written in a youth thread (a guardian's read-only view included), and the
-child's first-use screen, the guardian's page, the organiser's group panel and the staff youth panel say *Youth messaging is not
+child's first-use screen, the guardian's page, the organiser's group panel (inside its youth settings, closed until opened, so an
+organiser of adults is not told of it unasked) and the staff youth panel say *Youth messaging is not
 enabled on this install: it needs safeguarding and legal approval first*. A guardian can still switch it **off**, never on.
 **Adults' messaging is unaffected.** Stored data is kept and shown to nobody except safeguarding administrators for an **open case**
 (a report open or its restriction in force, an authority review or a request for a review open, or a legal hold); the staff panel
