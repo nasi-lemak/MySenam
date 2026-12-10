@@ -8,14 +8,22 @@ import type { MyMatch } from "../src/lib/my-matches";
 let matches: MyMatch[] = [];
 vi.mock("../src/lib/my-matches", () => ({ myMatches: vi.fn(async () => matches) }));
 
+import { createAdmin, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { registerUser, type User } from "../src/lib/auth";
+import { guardianEntrant, isEntrantRefusal } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
 import { askToJoin, openGame } from "../src/lib/games";
+import { hostMove, keepPlace, staffMove } from "../src/lib/game-moves";
+import { createLadder, join as joinLadder } from "../src/lib/ladders";
+import { createLeague, join as joinLeague, startSeason } from "../src/lib/leagues";
+import { addManaged } from "../src/lib/managed-people";
+import { saveProfile } from "../src/lib/player-profiles";
+import { createTournament, enter, enterAs, withdraw, type TournamentInput } from "../src/lib/tournaments";
 import { closeGroup, createGroup, joinGroup } from "../src/lib/groups";
 import { myMatches } from "../src/lib/my-matches";
-import { PLAY_DASHBOARD_MAX, playDashboard } from "../src/lib/play-dashboard";
+import { myCompetitions, PLAY_DASHBOARD_MAX, playDashboard } from "../src/lib/play-dashboard";
 import { blockPlayer } from "../src/lib/player-safety";
-import { createBooking, listVenues } from "../src/lib/store";
+import { createBooking, createCourt, createVenue, listVenues, rescheduleOptions } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { translator, type Phrase } from "../src/lib/i18n";
 
@@ -33,6 +41,12 @@ async function player(name = "Player"): Promise<User> {
   const made = await registerUser({ name: `${name} ${n}`, email: `dash${n}@play.my`, phone: `01933${String(n).padStart(5, "0")}`, password: "a long enough password" });
   if (!made.ok) throw new Error(made.error);
   return made.user;
+}
+
+async function adult(name: string): Promise<User> {
+  const u = await player(name);
+  await saveProfile(u.id, { adult: true });
+  return u;
 }
 
 async function hostGame(host: User, daysAhead?: number) {
@@ -77,7 +91,7 @@ beforeEach(() => {
 describe("your play", () => {
   it("is empty for somebody with nothing on, and reads competitions as the account page does", async () => {
     const someone = await player();
-    expect(await playDashboard(someone.id)).toEqual({ items: [], more: false });
+    expect(await playDashboard(someone.id)).toEqual({ items: [], more: false, waiting: [], competitions: [], hasMatches: false });
     expect(myMatches).toHaveBeenCalledWith(someone.id);
   });
 
@@ -154,17 +168,21 @@ describe("your play", () => {
       match({ key: "ladder-9", action: { kind: "waiting" } }),
       match({ key: "ladder-10", action: { kind: "disputed" } }),
     ];
-    const { items, more } = await playDashboard(me.id);
+    const { items, more, waiting, hasMatches } = await playDashboard(me.id);
     expect(more).toBe(false);
-    expect(items.map((i) => [i.kind, i.date])).toEqual([
-      ["result_to_report", todayISO()],
-      ["result_to_confirm", addDays(todayISO(), 1)],
-      ["challenge_to_answer", addDays(todayISO(), 2)],
-      ["match_to_arrange", addDays(todayISO(), 5)],
-      ["next_match", day],
-      ["next_fixture", addDays(day, 2)],
+    expect(hasMatches).toBe(true);
+    // A deadline is a day to answer "by" (an instant on the venue's clock: 10:00 UTC is 6 PM in Kuala Lumpur); a match's own day is when it is played.
+    expect(items.map((i) => [i.kind, i.date, i.dueDate, i.dueMin])).toEqual([
+      ["result_to_report", todayISO(), null, null],
+      ["result_to_confirm", null, addDays(todayISO(), 1), null],
+      ["challenge_to_answer", null, addDays(todayISO(), 2), 18 * 60],
+      ["match_to_arrange", null, addDays(todayISO(), 5), null],
+      ["next_match", day, null, null],
+      ["next_fixture", addDays(day, 2), null, null],
     ]);
     expect(items[1]).toMatchObject({ forName: "Mia", link: "/ladders/1#league-3", vars: { event: "Club Ladder", venue: "Hall" } });
+    // A result they reported, for the other side to confirm, is what they wait on, apart.
+    expect(waiting.map((i) => [i.kind, i.link, i.attention])).toEqual([["result_waiting", "/ladders/1#ladder-9", false]]);
     expect(JSON.stringify(items)).not.toContain("Somebody");
   });
 
@@ -181,5 +199,141 @@ describe("your play", () => {
     expect(items.filter((i) => i.kind === "game_invitation")).toHaveLength(5);
     expect(items.every((i) => i.attention)).toBe(true);
     expect(items.some((i) => i.link === `/games?game=${own.game.id}`)).toBe(false);
+  });
+});
+
+describe("changes of time to answer", () => {
+  /** A game with one player in it, and a later start the same day its court is free. */
+  async function gameAndLater() {
+    const host = await player("Host");
+    const guest = await player("Guest");
+    const { game, booking } = await hostGame(host);
+    await place(game.id, guest.id, "accepted", null, null);
+    const later = (await rescheduleOptions(booking.code, booking.date)).filter((o) => o.courtId === courtId && o.startMin >= booking.startMin + 120);
+    if (later.length === 0) throw new Error("no free time");
+    return { host, guest, game, booking, start: later[0].startMin };
+  }
+
+  it("asks a player about the host's new time, by when the hold runs out; gone once they keep their place", async () => {
+    const { host, guest, game, booking, start } = await gameAndLater();
+    expect(await hostMove(host.id, game.id, { date: booking.date, start })).toMatchObject({ ok: true, outcome: "proposal" });
+    const move = (await playDashboard(guest.id)).items.find((i) => i.kind === "game_move")!;
+    expect(move).toMatchObject({ attention: true, link: `/games?game=${game.id}`, date: booking.date, newTime: { date: booking.date, startMin: start } });
+    expect(move.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(move.dueMin).toEqual(expect.any(Number));
+    // The host is not asked.
+    expect((await playDashboard(host.id)).items.some((i) => i.kind === "game_move")).toBe(false);
+    expect((await keepPlace(guest.id, game.id)).ok).toBe(true);
+    expect((await playDashboard(guest.id)).items.some((i) => i.kind === "game_move")).toBe(false);
+  });
+
+  it("asks a player to confirm the venue's change by the game's start; gone once they do", async () => {
+    await ensureBootstrapAdmin();
+    const { guest, game, booking, start } = await gameAndLater();
+    const manager = await createAdmin({ name: "Mgr", email: `mgr${n}@play.my`, password: "manager-password-1", venueId: (await listVenues())[0].id, role: "manager" });
+    if (!manager.ok) throw new Error(manager.error);
+    expect(await staffMove({ id: manager.admin.id, role: "manager" }, booking.code, { date: booking.date, start, courtId }, "Lights out")).toMatchObject({ ok: true, outcome: "venue" });
+    const change = (await playDashboard(guest.id)).items.find((i) => i.kind === "venue_change")!;
+    expect(change).toMatchObject({ attention: true, link: `/games?game=${game.id}`, date: booking.date, startMin: start, dueDate: booking.date, dueMin: start });
+    expect((await keepPlace(guest.id, game.id)).ok).toBe(true);
+    expect((await playDashboard(guest.id)).items.some((i) => i.kind === "venue_change")).toBe(false);
+  });
+});
+
+describe("waiting on others", () => {
+  it("keeps their own asking apart from what needs them, and the share owed for their next game until it is paid", async () => {
+    const host = await player("Host");
+    const guest = await player("Guest");
+    const asked = await hostGame(host);
+    const playing = await hostGame(host);
+    expect((await askToJoin(guest, asked.game.id)).ok).toBe(true);
+    await place(playing.game.id, guest.id, "accepted", null, null);
+    const { items, waiting } = await playDashboard(guest.id);
+    expect(items.map((i) => i.kind)).toEqual(["next_game"]);
+    expect(waiting.map((i) => [i.kind, i.link])).toEqual(
+      expect.arrayContaining([
+        ["game_asked", `/games?game=${asked.game.id}`],
+        ["share_owed", `/games?game=${playing.game.id}`],
+      ])
+    );
+    const owed = waiting.find((i) => i.kind === "share_owed")!;
+    expect(owed).toMatchObject({ label: "pdash.shareOwedVenue", vars: { amount: "5.00" }, attention: false });
+    expect(translator("en")(owed.label, owed.vars)).toMatch(/^Pay your RM\s?5\.00 share at the venue/);
+    // The host owes no share; paid, it is gone.
+    expect((await playDashboard(host.id)).waiting).toEqual([]);
+    await getDb().prepare("UPDATE open_game_players SET paid_at = now() WHERE game_id = ? AND user_id = ?").run(playing.game.id, guest.id);
+    expect((await playDashboard(guest.id)).waiting.map((i) => i.kind)).toEqual(["game_asked"]);
+  });
+});
+
+describe("your competitions", () => {
+  let ownerId: number;
+  let venueId: number;
+  const courts: number[] = [];
+  beforeAll(async () => {
+    await ensureBootstrapAdmin();
+    ownerId = (await listAdmins())[0].id;
+    const v = await createVenue({ name: "Arena Dash", area: "PJ", address: "x", phone: "0391110077" });
+    if (!v.ok) throw new Error("venue");
+    venueId = v.venue.id;
+    for (const name of ["Court 1", "Court 2"]) {
+      const c = await createCourt({ venueId, name, sport: "badminton", offPeakRate: 20, peakRate: 30 });
+      if (!c.ok) throw new Error("court");
+      courts.push(c.court.id);
+    }
+  });
+
+  async function tournament(name: string, startsIn: number) {
+    const day = addDays(todayISO(), startsIn);
+    const t = await createTournament(
+      { venueId, name, sport: "badminton", format: "knockout", teamSize: 1, level: null, entryFee: 0, maxEntries: 8, startsOn: day, endsOn: day, startHour: 9, endHour: 21, courtIds: courts } as TournamentInput,
+      ownerId
+    );
+    if (!t.ok) throw new Error(t.error);
+    return t.value.id;
+  }
+
+  it("lists a tournament entry until it is withdrawn, a box-league place with its box and a ladder rank; a child's to the guardian, named", async () => {
+    const mum = await adult("Mum");
+    const kid = await addManaged(mum.id, { displayName: "Nur Iman", relationship: "parent", authority: true }, mum.name);
+    if (!kid.ok) throw new Error(kid.error);
+    const entrant = await guardianEntrant(mum, kid.person.id);
+    if (isEntrantRefusal(entrant)) throw new Error(entrant.error);
+
+    const open = await tournament("Dash Open", 10);
+    const mine = await enter(mum, open);
+    if (!mine.ok) throw new Error(mine.error);
+    expect(await enterAs(entrant, await tournament("Junior Dash", 12))).toMatchObject({ ok: true });
+
+    const league = await createLeague({ venueId, name: "Box Dash", sport: "badminton", teamSize: 1, level: null, fee: 0, startsOn: addDays(todayISO(), 1) }, ownerId);
+    if (!league.ok) throw new Error(league.error);
+    expect(await joinLeague(mum, league.value.id)).toMatchObject({ ok: true });
+    for (const o of [await adult("Box Two"), await adult("Box Three")]) expect(await joinLeague(o, league.value.id)).toMatchObject({ ok: true });
+    expect(await startSeason(league.value.id, { startsOn: todayISO() })).toMatchObject({ ok: true });
+
+    const ladder = await createLadder({ venueId, name: "Dash Ladder", sport: "badminton", teamSize: 1, level: null }, ownerId);
+    if (!ladder.ok) throw new Error(ladder.error);
+    const top = await adult("Top");
+    expect(await joinLadder(top, ladder.value.id, { adult: true })).toMatchObject({ ok: true });
+    expect(await joinLadder(mum, ladder.value.id, { adult: true })).toMatchObject({ ok: true });
+
+    const list = await myCompetitions(mum.id);
+    expect(list.map((c) => [c.kind, c.name, c.forName, c.place.kind])).toEqual([
+      ["tournament", "Dash Open", null, "entered"],
+      ["tournament", "Junior Dash", "Nur Iman", "entered"],
+      ["league", "Box Dash", null, "in_box"],
+      ["ladder", "Dash Ladder", null, "ranked"],
+    ]);
+    expect(list[0]).toMatchObject({ link: `/tournaments/${open}`, venueName: "Arena Dash", sport: "badminton" });
+    expect(list[2].place).toMatchObject({ kind: "in_box", box: 1 });
+    expect(list[3].place).toEqual({ kind: "ranked", rank: 2, of: 2, canChallenge: 1, frozenUntil: null });
+    // The child's place is the guardian's to see: nobody else's list names her.
+    expect(JSON.stringify(await myCompetitions(top.id))).not.toContain("Nur Iman");
+    // The dashboard carries the same list.
+    expect((await playDashboard(mum.id)).competitions).toEqual(list);
+
+    // Withdrawn, the entry drops off.
+    expect(await withdraw(mine.value.id)).toMatchObject({ ok: true });
+    expect((await myCompetitions(mum.id)).map((c) => c.name)).not.toContain("Dash Open");
   });
 });

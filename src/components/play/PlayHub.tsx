@@ -6,9 +6,11 @@
 import Link from "next/link";
 import { ActivityGlyph, Glyph, GlyphTile } from "@/components/Glyph";
 import type { Phrase, T } from "@/lib/i18n";
-import type { PlayDashboard } from "@/lib/play-dashboard";
+import { StatusPill } from "@/components/StatusPill";
+import { formatMinute } from "@/lib/interval";
+import type { CompetitionPlace, PlayDashboard, PlayItem } from "@/lib/play-dashboard";
 import { shortDate } from "@/lib/region";
-import { addDays, formatHour } from "@/lib/time";
+import { addDays } from "@/lib/time";
 import { PLAY_MODES, playHref, type PlayMode } from "./play-hub";
 
 /** Where hosting starts: the form on /games for somebody signed in, else signing in first and coming back to it. */
@@ -95,50 +97,151 @@ function dayText(t: T, date: string, today: string): string {
   return shortDate(date, t.locale, true);
 }
 
+/** A day and, where known, its time, in words: "Sat, 12 Dec at 7:00 PM"; never an ISO date. */
+export function whenWords(t: T, date: string, minute: number | null, today: string): string {
+  const day = dayText(t, date, today);
+  return minute === null ? day : t("play.yours.at", { day, time: formatMinute(minute, t.locale) });
+}
+
+/** What an item's second line says: when it is ("at" its start), and by when to answer ("by" its deadline); and whose. */
+function itemLine(t: T, item: PlayItem, today: string): string {
+  return [
+    item.date ? whenWords(t, item.date, item.startMin, today) : null,
+    item.dueDate ? t("play.yours.by", { when: whenWords(t, item.dueDate, item.dueMin, today) }) : null,
+    item.forName ? t("play.yours.for", { name: item.forName }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function ItemRow({ t, item, today }: { t: T; item: PlayItem; today: string }) {
+  const vars = item.newTime ? { ...item.vars, when: whenWords(t, item.newTime.date, item.newTime.startMin, today) } : item.vars;
+  const line = itemLine(t, item, today);
+  return (
+    <li>
+      <Link href={item.link} className="flex min-h-11 items-center gap-3 py-2 hover:text-brand-700">
+        {item.sport && <ActivityGlyph sport={item.sport} size="1.25em" className="shrink-0" />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{t(item.label, vars)}</span>
+          {line && <span className="block text-sm text-fg-muted">{line}</span>}
+        </span>
+        {item.attention && (
+          <span className="shrink-0">
+            <StatusPill tone="warning">{t("play.yours.answer")}</StatusPill>
+          </span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+/** Where a place in a competition stands, and what comes next, in words. */
+export function placeWords(t: T, place: CompetitionPlace): string {
+  const day = (d: string) => shortDate(d, t.locale, true);
+  switch (place.kind) {
+    case "entered":
+      return t("pcomp.entered", { date: day(place.closes) });
+    case "waitlisted":
+      return place.closes ? t("pcomp.waitlistedCloses", { date: day(place.closes) }) : t("pcomp.waitlisted");
+    case "starts":
+      return t("pcomp.starts", { date: day(place.on) });
+    case "playing":
+      return t("pcomp.playing", { date: day(place.ends) });
+    case "season_starts":
+      return t("pcomp.seasonStarts", { n: place.season, date: day(place.on) });
+    case "in_box":
+      return place.box === null ? t("pcomp.nextBox", { date: day(place.ends) }) : t("pcomp.inBox", { box: place.box, date: day(place.ends) });
+    case "signed_up":
+      return t("pcomp.signedUp");
+    case "ranked":
+      return [
+        t("pcomp.ranked", { rank: place.rank, of: place.of }),
+        place.frozenUntil ? t("pcomp.frozen", { date: day(place.frozenUntil) }) : place.canChallenge > 0 ? t.plural("pcomp.canChallenge", place.canChallenge) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    case "on_ladder":
+      return t("pcomp.onLadder");
+  }
+}
+
+/** The short chip for the viewer's own place, on a competition's card. */
+export function placeChip(t: T, place: CompetitionPlace): string {
+  if (place.kind === "ranked") return t("pcomp.chip.ranked", { rank: place.rank });
+  if (place.kind === "waitlisted") return t("pcomp.waitlisted");
+  if (place.kind === "entered" || place.kind === "starts") return t("pcomp.chip.entered");
+  return t("pcomp.chip.in");
+}
+
 /**
  * *Your play*: what waits on a signed-in person, then what comes next (lib/play-dashboard.ts), what needs an answer
- * first. Shown only when there is something; never a count of nothing, never a whole account page.
+ * first; their places in competitions, each with where it stands and what comes next; and, folded away, what they wait
+ * on others for. Shown only when there is something; never a count of nothing, never a whole account page.
  */
 export function YourPlay({ t, dashboard, today }: { t: T; dashboard: PlayDashboard; today: string }) {
-  if (dashboard.items.length === 0) return null;
-  const shown = dashboard.items.slice(0, YOUR_PLAY_SHOWN);
-  // The rest, and everything else of theirs, where it already lives: games on /games, matches on the account page.
+  const { items, waiting, competitions } = dashboard;
+  if (items.length === 0 && waiting.length === 0 && competitions.length === 0) return null;
+  const shown = items.slice(0, YOUR_PLAY_SHOWN);
+  // The rest, and everything else of theirs, where it already lives: games on /games, matches on the account page (only
+  // when it has some, as it shows nothing without), else their competitions here.
   const places = [
     { href: "/games", label: t("play.yours.games") },
-    { href: "/account", label: t("play.yours.matches") },
+    dashboard.hasMatches
+      ? { href: "/account#your-matches", label: t("play.yours.matches") }
+      : competitions.length > 0
+        ? { href: "#your-competitions", label: t("play.yours.competitions") }
+        : null,
     { href: "/games/groups", label: t("play.yours.groups") },
     { href: "/teams", label: t("play.yours.teams") },
-  ];
+  ].filter((p): p is { href: string; label: string } => p !== null);
   return (
     <section aria-labelledby="your-play-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="your-play">
       <h2 id="your-play-title" className="text-lg font-bold">
         {t("play.yours.title")}
       </h2>
-      <ul className="mt-1 divide-y divide-slate-100">
-        {shown.map((item) => {
-          const when = [item.date ? dayText(t, item.date, today) : null, item.startMin !== null ? formatHour(item.startMin / 60, t.locale) : null].filter(Boolean).join(", ");
-          return (
-            <li key={item.key}>
-              <Link href={item.link} className="flex min-h-11 items-center gap-3 py-2 hover:text-brand-700">
-                {item.sport && <ActivityGlyph sport={item.sport} size="1.25em" className="shrink-0" />}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{t(item.label, item.vars)}</span>
-                  {(when || item.forName) && (
-                    <span className="block text-xs text-slate-600">
-                      {[when, item.forName ? t("play.yours.for", { name: item.forName }) : null].filter(Boolean).join(" · ")}
+      {shown.length > 0 && (
+        <ul className="mt-1 divide-y divide-slate-100">
+          {shown.map((item) => (
+            <ItemRow key={item.key} t={t} item={item} today={today} />
+          ))}
+        </ul>
+      )}
+      {competitions.length > 0 && (
+        <div id="your-competitions" className="mt-3 scroll-mt-4" data-testid="your-competitions">
+          <h3 className="text-sm font-semibold text-fg-muted">{t("pcomp.title")}</h3>
+          <ul className="mt-1 divide-y divide-slate-100">
+            {competitions.map((c) => (
+              <li key={c.key} data-testid="your-competition">
+                <Link href={c.link} className="flex min-h-11 items-center gap-3 py-2 hover:text-brand-700">
+                  <ActivityGlyph sport={c.sport} size="1.25em" className="shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">
+                      {c.name} · {c.venueName}
                     </span>
-                  )}
-                </span>
-                {item.attention && <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-fg">{t("play.yours.answer")}</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                    <span className="block text-sm text-fg-muted">
+                      {[placeWords(t, c.place), c.forName ? t("play.yours.for", { name: c.forName }) : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {waiting.length > 0 && (
+        <details className="mt-3 border-t border-slate-100 pt-2" data-testid="your-play-waiting">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-fg">{t("play.yours.waiting", { n: waiting.length })}</summary>
+          <ul className="divide-y divide-slate-100">
+            {waiting.map((item) => (
+              <ItemRow key={item.key} t={t} item={item} today={today} />
+            ))}
+          </ul>
+        </details>
+      )}
       <nav aria-label={t("play.yours.places")} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-sm" data-testid="your-play-places">
-        {dashboard.more || dashboard.items.length > shown.length ? <span className="text-slate-600">{t("play.yours.more")}</span> : null}
+        {dashboard.more || items.length > shown.length ? <span className="text-fg-muted">{t("play.yours.more")}</span> : null}
         {places.map((p) => (
-          <Link key={p.href} href={p.href} className="inline-flex min-h-9 items-center font-semibold text-brand-700 hover:underline">
+          <Link key={p.href} href={p.href} className="inline-flex min-h-11 items-center font-semibold text-brand-700 hover:underline">
             {p.label}
           </Link>
         ))}

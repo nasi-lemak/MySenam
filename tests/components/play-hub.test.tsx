@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   teamLeagueSports: [] as string[],
   ladders: [] as unknown[],
   ladderSports: [] as string[],
-  dashboard: { items: [] as unknown[], more: false },
+  dashboard: { items: [] as unknown[], more: false, waiting: [] as unknown[], competitions: [] as unknown[], hasMatches: false },
   dashboardAsked: [] as number[],
 }));
 
@@ -35,7 +35,14 @@ vi.mock("../../src/lib/auth", () => ({ SESSION_COOKIE: "ms_session", getUserByTo
 vi.mock("../../src/lib/store", () => ({ sportsOfferedAt: async () => state.offered }));
 // The person's recent play (lib/sport-preference.ts `recentPlaySports`) is its one query: answered here.
 vi.mock("../../src/lib/db", () => ({ getDb: () => ({ prepare: () => ({ all: async () => state.history, get: async () => undefined }), close: async () => {} }) }));
-vi.mock("../../src/lib/games", () => ({ findGames: async (f: unknown) => (state.gamesAsked.push(f), state.games) }));
+// The games read in the database (B121): counted by sport, and read for the sport shown (or each sport's soonest).
+vi.mock("../../src/lib/games", () => ({
+  findGames: async (f: { sport?: string }) => (state.gamesAsked.push(f), (state.games as { sport: string }[]).filter((g) => !f.sport || g.sport === f.sport)),
+  openGameCounts: async () => ({
+    sports: Object.fromEntries([...new Set((state.games as { sport: string }[]).map((g) => g.sport))].map((s) => [s, (state.games as { sport: string }[]).filter((g) => g.sport === s).length])),
+    days: {},
+  }),
+}));
 vi.mock("../../src/lib/tournaments", () => ({
   publicTournaments: async (f: unknown) => (state.tournamentsAsked.push(f), state.tournaments),
   publicTournamentSports: async () => state.tournamentSports,
@@ -53,6 +60,7 @@ import GamesServerPage from "../../src/app/games/page";
 import { LanguageProvider } from "../../src/components/Language";
 import { gamesPreview, orderSports, playHref, readPlayMode } from "../../src/components/play/play-hub";
 import type { OpenGame } from "../../src/lib/games";
+import { shortDate } from "../../src/lib/region";
 import { addDays, todayISO } from "../../src/lib/time";
 import { DEFAULT_RULES } from "../../src/lib/tournament-rules";
 
@@ -160,7 +168,7 @@ beforeEach(() => {
   state.teamLeagueSports = [];
   state.ladders = [];
   state.ladderSports = [];
-  state.dashboard = { items: [], more: false };
+  state.dashboard = { items: [], more: false, waiting: [], competitions: [], hasMatches: false };
   state.dashboardAsked = [];
   document.cookie = "ms_play_sport=; path=/; max-age=0";
 });
@@ -236,8 +244,8 @@ describe("the Play hub, signed out", () => {
     expect(within(screen.getByTestId("play-games-today")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/games?game=1"]);
     expect(within(screen.getByTestId("play-games-week")).getAllByRole("link")).toHaveLength(2);
     expect(screen.getByRole("link", { name: /See all games/ }).getAttribute("href")).toBe("/games");
-    // One query for the games and their sports, bounded.
-    expect(state.gamesAsked).toEqual([{ venueIds: undefined, limit: 200, forUser: undefined }]);
+    // The sports counted in the database, then each sport's soonest few, bounded (B121).
+    expect(state.gamesAsked).toEqual([{ venueIds: undefined, limit: 7, perSport: 3, forUser: undefined }]);
 
     // Nobody signed in: no Your play, and nothing asked for it.
     expect(screen.queryByTestId("your-play")).toBeNull();
@@ -345,7 +353,7 @@ describe("Your play", () => {
 
   it("is shown to somebody signed in with something waiting, what needs an answer first, the rest a link away", async () => {
     state.jar = { ms_session: "good" };
-    state.dashboard = { items: [item(1, true), item(2, false), item(3, false), item(4, false), item(5, false)], more: false };
+    state.dashboard = { items: [item(1, true), item(2, false), item(3, false), item(4, false), item(5, false)], more: false, waiting: [], competitions: [], hasMatches: true };
     await open();
     expect(state.dashboardAsked).toEqual([5]);
     const yours = screen.getByTestId("your-play");
@@ -356,7 +364,10 @@ describe("Your play", () => {
     expect(within(yours).queryByText(/Arena 5/)).toBeNull();
     const places = within(screen.getByTestId("your-play-places"));
     expect(places.getByText("More in:")).toBeTruthy();
-    expect(places.getByRole("link", { name: "My matches" }).getAttribute("href")).toBe("/account");
+    expect(places.getByRole("link", { name: "My matches" }).getAttribute("href")).toBe("/account#your-matches");
+    // When, in words: the start "at" its time, never an ISO date.
+    expect(links[0].textContent).toContain("Today at 8:00 PM");
+    expect(yours.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     // Signed in, hosting goes straight to the form.
     expect(within(screen.getByTestId("play-hero")).getByRole("link", { name: /Host a game/ }).getAttribute("href")).toBe("/games#open-game");
   });
@@ -365,6 +376,122 @@ describe("Your play", () => {
     state.jar = { ms_session: "good" };
     await open();
     expect(screen.queryByTestId("your-play")).toBeNull();
+  });
+});
+
+describe("Your play: competitions, what waits on others, and the way to matches", () => {
+  const playItem = (over: Record<string, unknown>) => ({
+    vars: { venue: "Arena PJ" },
+    link: "/games?game=7",
+    date: addDays(today, 2),
+    startMin: 1200,
+    dueDate: null,
+    dueMin: null,
+    sport: "badminton",
+    forName: null,
+    attention: false,
+    ...over,
+  });
+
+  it("lists each current place with where it stands, folds what waits on others, and links competitions when there are no matches", async () => {
+    state.jar = { ms_session: "good" };
+    state.dashboard = {
+      items: [
+        playItem({
+          key: "game_move-7",
+          kind: "game_move",
+          label: "pdash.gameMove",
+          attention: true,
+          dueDate: addDays(today, 1),
+          dueMin: 1140,
+          newTime: { date: addDays(today, 2), startMin: 1260 },
+        }),
+      ],
+      more: false,
+      waiting: [
+        playItem({ key: "game_asked-8", kind: "game_asked", label: "pdash.gameAsked", link: "/games?game=8" }),
+        playItem({ key: "share_owed-7", kind: "share_owed", label: "pdash.shareOwedVenue", vars: { venue: "Arena PJ", amount: "6.25" } }),
+      ],
+      competitions: [
+        { key: "tournament-1", kind: "tournament", id: 1, name: "Open 1", venueName: "Arena Damansara", sport: "badminton", forName: null, link: "/tournaments/1", place: { kind: "entered", closes: addDays(today, 14) } },
+        { key: "league-4", kind: "league", id: 3, name: "Monday Box League", venueName: "Arena Damansara", sport: "badminton", forName: "Mia", link: "/leagues/3", place: { kind: "season_starts", season: 2, on: addDays(today, 7) } },
+        { key: "ladder-9", kind: "ladder", id: 5, name: "Club Ladder", venueName: "Hall", sport: "squash", forName: null, link: "/ladders/5", place: { kind: "ranked", rank: 2, of: 2, canChallenge: 1, frozenUntil: null } },
+      ],
+      hasMatches: false,
+    };
+    await open();
+    const yours = screen.getByTestId("your-play");
+    // The host's new time, said with when it would be and by when to answer.
+    const move = within(yours).getAllByRole("link")[0];
+    expect(move.textContent).toContain(`New time for your game at Arena PJ: ${shortDate(addDays(today, 2), "en", true)} at 9:00 PM`);
+    expect(move.textContent).toContain("Answer by Tomorrow at 7:00 PM");
+    expect(move.getAttribute("href")).toBe("/games?game=7");
+
+    const rows = within(screen.getByTestId("your-competitions")).getAllByTestId("your-competition");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      `Open 1 · Arena DamansaraEntered · entries close ${shortDate(addDays(today, 14), "en", true)}`,
+      `Monday Box League · Arena DamansaraSeason 2 starts ${shortDate(addDays(today, 7), "en", true)} · For Mia`,
+      "Club Ladder · HallRanked 2 of 2 · you may challenge 1 player above you",
+    ]);
+    expect(within(rows[0]).getByRole("link").getAttribute("href")).toBe("/tournaments/1");
+
+    // What they wait on others for: folded away, counted, each with its words.
+    const waiting = screen.getByTestId("your-play-waiting") as HTMLDetailsElement;
+    expect(waiting.open).toBe(false);
+    expect(waiting.querySelector("summary")!.textContent).toBe("Waiting on others (2)");
+    expect(waiting.textContent).toContain("You asked to join a game at Arena PJ");
+    expect(waiting.textContent).toContain("Pay your RM6.25 share at the venue: Arena PJ");
+
+    // No matches yet: My matches would lead to nothing, so their competitions are linked instead.
+    const places = within(screen.getByTestId("your-play-places"));
+    expect(places.queryByRole("link", { name: "My matches" })).toBeNull();
+    expect(places.getByRole("link", { name: "My competitions" }).getAttribute("href")).toBe("#your-competitions");
+    expect(yours.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  it("marks the viewer's own place on a competition's card, never a child's", async () => {
+    state.jar = { ms_session: "good" };
+    state.tournaments = [tournament(1), tournament(2), tournament(3)];
+    state.tournamentSports = ["badminton"];
+    state.dashboard = {
+      items: [],
+      more: false,
+      waiting: [],
+      competitions: [
+        { key: "tournament-11", kind: "tournament", id: 1, name: "Open 1", venueName: "Arena", sport: "badminton", forName: null, link: "/tournaments/1", place: { kind: "entered", closes: addDays(today, 15) } },
+        { key: "tournament-12", kind: "tournament", id: 2, name: "Open 2", venueName: "Arena", sport: "badminton", forName: "Mia", link: "/tournaments/2", place: { kind: "entered", closes: addDays(today, 15) } },
+      ],
+      hasMatches: true,
+    };
+    await open({ mode: "tournaments" });
+    const cards = [...screen.getByTestId("play-tournament-cards").children] as HTMLElement[];
+    expect(cards.map((c) => within(c).queryByTestId("my-place-chip")?.textContent ?? null)).toEqual(["You're entered", null, null]);
+  });
+});
+
+describe("the hub's game cards and empty sport", () => {
+  it("say where the viewer stands in a game rather than View game", async () => {
+    state.jar = { ms_session: "good" };
+    state.games = [
+      { ...game(1, "badminton", today), yours: true, mine: null },
+      { ...game(2, "badminton", today), yours: false, mine: { playerId: 1, status: "accepted", paid: false, expiresAt: null } },
+      { ...game(3, "badminton", today), yours: false, mine: { playerId: 2, status: "requested", paid: false, expiresAt: null } },
+      { ...game(4, "badminton", today), yours: false, mine: null },
+    ];
+    await open({ sport: "badminton" });
+    expect([1, 2, 3, 4].map((id) => screen.getByTestId(`game-action-${id}`).textContent?.trim())).toEqual(["Your game", "You're in", "Asked", "Join →"]);
+    // One count, the host included, as on every card.
+    expect(screen.getByTestId("game-places-1").textContent).toContain("2 of 4 players, host included");
+  });
+
+  it("offers to be told when a game of the sport opens, only to somebody signed in", async () => {
+    state.games = [game(1, "pickleball", today)];
+    await open({ sport: "tennis" });
+    expect(screen.queryByTestId("tell-me-when")).toBeNull();
+    cleanup();
+    state.jar = { ms_session: "good" };
+    await open({ sport: "tennis" });
+    expect(within(screen.getByTestId("tell-me-when")).getByRole("button").textContent).toBe("Tell me when a Tennis game opens near me");
   });
 });
 

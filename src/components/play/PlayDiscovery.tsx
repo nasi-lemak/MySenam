@@ -11,18 +11,43 @@ import { LeagueCard } from "@/components/competitions/LeagueCard";
 import { TeamLeagueCard } from "@/components/competitions/TeamLeagueCard";
 import { TournamentCard } from "@/components/competitions/TournamentCard";
 import { EmptyState } from "@/components/EmptyState";
+import { StatusPill } from "@/components/StatusPill";
 import { GameCard } from "@/components/games/GameCard";
 import { SectionHead } from "@/components/home/HomeDiscovery";
 import type { OpenGame } from "@/lib/games";
 import { sportLabel, type T } from "@/lib/i18n";
 import type { Ladder } from "@/lib/ladders";
 import type { League } from "@/lib/leagues";
+import type { CompetitionPlace, MyCompetition } from "@/lib/play-dashboard";
 import type { TeamLeague } from "@/lib/team-leagues";
 import type { Tournament } from "@/lib/tournaments";
-import { hostHref } from "./PlayHub";
+import { hostHref, placeChip } from "./PlayHub";
+import { TellMeWhen } from "./TellMeWhen";
 import { gamesPreview, playHref } from "./play-hub";
 
 const withSport = (path: string, sport: string | null) => (sport ? `${path}?sport=${encodeURIComponent(sport)}` : path);
+
+/** The viewer's own places, by competition ("league-3"), for the chip on its card. */
+export type MinePlaces = Map<string, CompetitionPlace>;
+
+export function minePlaces(list: readonly MyCompetition[] | undefined): MinePlaces {
+  // A place held for a child is the child's, not the viewer's own: the card's chip is for the viewer's own place only.
+  return new Map((list ?? []).filter((c) => c.forName === null).map((c) => [`${c.kind}-${c.id}`, c.place]));
+}
+
+/** A card, with the viewer's own place in it above, where they have one (PLY-17). */
+function Mine({ t, place, children }: { t: T; place: CompetitionPlace | undefined; children: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-1">
+      {place && (
+        <span data-testid="my-place-chip">
+          <StatusPill tone="success">{placeChip(t, place)}</StatusPill>
+        </span>
+      )}
+      {children}
+    </li>
+  );
+}
 
 function Cards({ children, testId }: { children: ReactNode; testId: string }) {
   return (
@@ -59,13 +84,20 @@ export function PlayGames({ t, games, anyGames, sport, signedIn, today }: { t: T
               actions={[host, { label: t("acct.bookOne"), href: withSport("/search", sport) }]}
             />
           ) : (
-            <EmptyState
-              title={t("play.empty.gamesSport", { sport: sportLabel(t, sport ?? "") })}
-              body={t("play.empty.gamesSportBody")}
-              sport={sport ?? undefined}
-              glyph="feature/games"
-              actions={[host, { label: t("games.allSports"), href: playHref("games", null) }, { label: t("acct.bookOne"), href: withSport("/search", sport) }]}
-            />
+            <>
+              <EmptyState
+                title={t("play.empty.gamesSport", { sport: sportLabel(t, sport ?? "") })}
+                body={t("play.empty.gamesSportBody")}
+                sport={sport ?? undefined}
+                glyph="feature/games"
+                actions={[host, { label: t("games.allSports"), href: playHref("games", null) }, { label: t("acct.bookOne"), href: withSport("/search", sport) }]}
+              />
+              {signedIn && sport && (
+                <div className="mt-3 flex justify-center">
+                  <TellMeWhen sport={sport} />
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -90,7 +122,7 @@ export function PlayGames({ t, games, anyGames, sport, signedIn, today }: { t: T
  * Tournaments taking entries now (soonest first, at most four). Empty, it says none is taking entries (for this sport,
  * or at all) and points to the full list, where those coming up are, and to games; customers never create one.
  */
-export function PlayTournaments({ t, list, anyOpen, sport, today }: { t: T; list: Tournament[]; anyOpen: boolean; sport: string | null; today: string }) {
+export function PlayTournaments({ t, list, anyOpen, sport, today, mine = new Map() }: { t: T; list: Tournament[]; anyOpen: boolean; sport: string | null; today: string; mine?: MinePlaces }) {
   const all = { href: withSport("/tournaments", sport), label: t("play.tour.all") };
   const game = sport ? { label: t("cmp.empty.gamesSport", { sport: sportLabel(t, sport) }), href: playHref("games", sport) } : { label: t("games.title"), href: playHref("games") };
   return (
@@ -113,9 +145,9 @@ export function PlayTournaments({ t, list, anyOpen, sport, today }: { t: T; list
       ) : (
         <Cards testId="play-tournament-cards">
           {list.map((x) => (
-            <li key={x.id}>
+            <Mine key={x.id} t={t} place={mine.get(`tournament-${x.id}`)}>
               <TournamentCard t={t} tournament={x} today={today} heading="h3" />
-            </li>
+            </Mine>
           ))}
         </Cards>
       )}
@@ -127,7 +159,23 @@ export function PlayTournaments({ t, list, anyOpen, sport, today }: { t: T; list
  * Leagues: box leagues and leagues of teams, each with its own cards and its own full list, at most three of each; a
  * kind with none is left out. Empty, it tells none at all from none of this sport.
  */
-export function PlayLeagues({ t, box, team, anyListed, sport, today }: { t: T; box: League[]; team: TeamLeague[]; anyListed: boolean; sport: string | null; today: string }) {
+export function PlayLeagues({
+  t,
+  box,
+  team,
+  anyListed,
+  sport,
+  today,
+  mine = new Map(),
+}: {
+  t: T;
+  box: League[];
+  team: TeamLeague[];
+  anyListed: boolean;
+  sport: string | null;
+  today: string;
+  mine?: MinePlaces;
+}) {
   const games = sport ? { label: t("cmp.empty.gamesSport", { sport: sportLabel(t, sport) }), href: playHref("games", sport) } : { label: t("games.title"), href: playHref("games") };
   const venues = { label: t("cmp.empty.venues"), href: withSport("/search", sport) };
   return (
@@ -156,9 +204,9 @@ export function PlayLeagues({ t, box, team, anyListed, sport, today }: { t: T; b
               <SubHead title={t("cmp.nav.leagues")} href={withSport("/leagues", sport)} label={t("play.leagues.allBox")} />
               <Cards testId="play-league-cards">
                 {box.map((x) => (
-                  <li key={x.id}>
+                  <Mine key={x.id} t={t} place={mine.get(`league-${x.id}`)}>
                     <LeagueCard t={t} league={x} today={today} heading="h4" />
-                  </li>
+                  </Mine>
                 ))}
               </Cards>
             </div>
@@ -193,7 +241,7 @@ function SubHead({ title, href, label }: { title: string; href: string; label: s
 }
 
 /** Club ladders open to join (at most four), or the competition lists' own empty state. */
-export function PlayLadders({ t, list, anyListed, sport, today }: { t: T; list: Ladder[]; anyListed: boolean; sport: string | null; today: string }) {
+export function PlayLadders({ t, list, anyListed, sport, today, mine = new Map() }: { t: T; list: Ladder[]; anyListed: boolean; sport: string | null; today: string; mine?: MinePlaces }) {
   return (
     <section aria-labelledby="play-ladders-title" data-testid="play-ladders">
       <SectionHead id="play-ladders-title" title={t("play.ladders.title")} all={list.length > 0 ? { href: withSport("/ladders", sport), label: t("play.ladders.all") } : undefined} />
@@ -204,9 +252,9 @@ export function PlayLadders({ t, list, anyListed, sport, today }: { t: T; list: 
       ) : (
         <Cards testId="play-ladder-cards">
           {list.map((x) => (
-            <li key={x.id}>
+            <Mine key={x.id} t={t} place={mine.get(`ladder-${x.id}`)}>
               <LadderCard t={t} ladder={x} today={today} heading="h3" />
-            </li>
+            </Mine>
           ))}
         </Cards>
       )}
