@@ -8,8 +8,8 @@
 import Link from "next/link";
 import { ActivityGlyph } from "@/components/Glyph";
 import { Highlights } from "@/components/VenueFacilities";
-import { activityPrices, nounCount, priceText, resourceLine } from "@/lib/activity-prices";
-import { courtSports } from "@/lib/court-activities";
+import { activityPrices, nounCount, priceText, resourceLine, type ActivityPrice } from "@/lib/activity-prices";
+import { courtSports, sportsOf } from "@/lib/court-activities";
 import { highlights } from "@/lib/facilities";
 import { sportLabel, type T } from "@/lib/i18n";
 import { photoAt, srcSet, type Photo } from "@/lib/photos-shared";
@@ -33,11 +33,15 @@ export function VenueCard({
   sport?: string;
 }) {
   const prices = activityPrices(venue.courts);
-  const shown = sport ? prices.filter((p) => p.sport === sport) : prices;
+  // Activities run here only as classes (a studio's yoga): named, with no hourly price.
+  const classesOnly = sportsOf(venue.courts.filter((c) => c.classesOnly)).filter((s) => !prices.some((p) => p.sport === s));
+  const rows: { sport: string; price?: ActivityPrice }[] = sport
+    ? [prices.find((p) => p.sport === sport) ? { sport, price: prices.find((p) => p.sport === sport) } : { sport }]
+    : [...prices.map((p) => ({ sport: p.sport, price: p })), ...classesOnly.map((s) => ({ sport: s }))];
   // The resources that take the chosen activity, for its facts; all of them otherwise.
   const courts = sport ? venue.courts.filter((c) => courtSports(c).includes(sport)) : venue.courts;
-  const glyphs = sport ? [sport] : prices.map((p) => p.sport);
-  const rest = sport ? [] : prices.slice(SHOWN);
+  const glyphs = rows.map((r) => r.sport);
+  const rest = rows.slice(SHOWN);
   return (
     <Link
       href={href}
@@ -77,22 +81,23 @@ export function VenueCard({
           {venue.distanceKm !== undefined && ` · ${t("near.away", { km: venue.distanceKm })}`}
         </div>
         <ul className="mt-3 space-y-1 text-sm" data-testid="venue-card-prices">
-          {(sport ? shown : shown.slice(0, SHOWN)).map((p) => (
-            <li key={p.sport} className="flex items-baseline justify-between gap-x-3">
-              <span className="min-w-0 font-medium text-slate-800">
-                <ActivityGlyph sport={p.sport} /> {sportLabel(t, p.sport)}
-                {sport && <span className="font-normal text-slate-600"> · {nounCount(t, p.noun, p.count)}</span>}
-              </span>
-              <span className="shrink-0 text-right font-semibold text-brand-700">{priceText(t, p)}</span>
-            </li>
-          ))}
-          {/* Chosen, but sold here only as classes: no hourly price to give. */}
-          {sport && shown.length === 0 && (
-            <li className="font-medium text-slate-800">
-              <ActivityGlyph sport={sport} /> {sportLabel(t, sport)} · {t("nav.classes")}
-            </li>
+          {rows.slice(0, SHOWN).map(({ sport: s, price: p }) =>
+            p ? (
+              <li key={s} className="flex items-baseline justify-between gap-x-3">
+                <span className="min-w-0 font-medium text-slate-800">
+                  <ActivityGlyph sport={s} /> {sportLabel(t, s)}
+                  {sport && <span className="font-normal text-slate-600"> · {nounCount(t, p.noun, p.count)}</span>}
+                </span>
+                <span className="shrink-0 text-right font-semibold text-brand-700">{priceText(t, p)}</span>
+              </li>
+            ) : (
+              // Sold here only as classes: no hourly price to give.
+              <li key={s} className="font-medium text-slate-800">
+                <ActivityGlyph sport={s} /> {sportLabel(t, s)} · {t("nav.classes")}
+              </li>
+            )
           )}
-          {rest.length > 0 && <li className="text-slate-600">+ {rest.map((p) => sportLabel(t, p.sport)).join(", ")}</li>}
+          {rest.length > 0 && <li className="text-slate-600">+ {rest.map((r) => sportLabel(t, r.sport)).join(", ")}</li>}
         </ul>
         <div className="mt-3">
           <Highlights t={t} items={highlights(courts, venue.amenities)} />

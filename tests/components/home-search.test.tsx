@@ -248,6 +248,27 @@ describe("a signed-in customer's usual activity", () => {
     expect(sport()).toBe("");
   });
 
+  it("follows the page when one of its own links draws it for another activity, without writing the old one back", async () => {
+    window.history.replaceState(null, "", "/?sport=badminton");
+    const panel = (scope: string) => (
+      <LanguageProvider locale="en">
+        <HomeSearch offers={all} start={{}} usualSport="futsal" scope={scope} />
+      </LanguageProvider>
+    );
+    const { rerender } = render(panel("badminton"));
+    await act(async () => {});
+    expect(sport()).toBe("badminton");
+    // *Show all activities*: the server draws the page for all of them, at sport=all.
+    window.history.replaceState(null, "", "/?sport=all");
+    rerender(panel(""));
+    await act(async () => {});
+    expect(sport()).toBe("");
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "evening" } });
+    await act(async () => {});
+    expect(replace).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get("sport")).toBe("all");
+  });
+
   it("gives way to an activity in the address, and is passed over where the search does not offer it", async () => {
     window.history.replaceState(null, "", "/?sport=badminton");
     await show(all, {}, "futsal");

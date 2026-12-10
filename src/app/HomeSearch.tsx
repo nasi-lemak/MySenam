@@ -66,7 +66,18 @@ function remember(c: HomeChoice) {
  * their usual one (`usualSport`, from the server, shown in the field), and either way a change of activity asks the
  * server to draw the page again for it (the venue list, its prices, the games, classes and places to drop in).
  */
-export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeModeOffer[]; start: Partial<HomeChoice>; usualSport?: string }) {
+export function HomeSearch({
+  offers,
+  start,
+  usualSport = "",
+  scope,
+}: {
+  offers: HomeModeOffer[];
+  start: Partial<HomeChoice>;
+  usualSport?: string;
+  /** The activity the server drew the page for ("" all), so the field follows a link of the page's own (*Show all activities*). */
+  scope?: string;
+}) {
   const t = useT();
   const router = useRouter();
   const today = todayISO();
@@ -92,6 +103,8 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
   // *More options* starts open when the address chose one of them (a length), so a choice is never hidden.
   const [more, setMore] = useState(Boolean(start.minutes));
   const wrote = useRef(false);
+  // The choices from before the address was read: never written back over it.
+  const unread = useRef(choice);
   // Whether the activity is somebody's choice (picked here, or from the address) rather than the default (the usual
   // one, or all): only a choice is carried to another way in; otherwise each way starts on the default again.
   const picked = useRef(start.sport !== undefined);
@@ -123,7 +136,7 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
   // the page's default; a change of activity has the server draw the page again for it (without a jump to the top),
   // anything else only changes the address.
   useEffect(() => {
-    if (!wrote.current) return;
+    if (!wrote.current || choice === unread.current) return;
     const now = new URLSearchParams(window.location.search);
     const qs = homeQuery(choice, now, usualSport);
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
@@ -132,6 +145,17 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
     else window.history.replaceState(window.history.state, "", url);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the choices alone decide the address
   }, [choice]);
+
+  // The page drawn again for another activity by one of its own links, or Back: the field follows it, so the next
+  // change here does not put the old activity back.
+  const drawnFor = useRef(scope);
+  useEffect(() => {
+    if (scope === undefined || drawnFor.current === scope) return;
+    drawnFor.current = scope;
+    picked.current = scope !== usualSport;
+    setChoice((c) => (c.sport === scope ? c : { ...c, sport: sportForMode(scope, offerFor(c.mode), HOME_MODE_SPECS[c.mode].anyActivity, usualSport) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's activity alone
+  }, [scope]);
 
   const spec = HOME_MODE_SPECS[choice.mode];
   const sports = offerFor(choice.mode);

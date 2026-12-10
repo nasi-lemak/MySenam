@@ -2159,13 +2159,15 @@ const ROOMIEST: Busyness[] = ["quiet", "filling", "busy", "full"];
  */
 export async function searchShape(
   input: Pick<SearchInput, "sport" | "date" | "area" | "venueIds" | "near" | "courtFilters" | "amenities"> & { limit?: number }
-): Promise<{ counted: boolean; walkIns: WalkInResult[]; reached: number; mostPeople: number }> {
+): Promise<{ counted: boolean; walkIns: WalkInResult[]; reached: number; mostPeople: number | null }> {
   const reach = await searchRows(input);
-  // The most people one booking of any of them takes, and so whether a booking counts people at all.
-  const mostPeople = reach.reduce((most, r) => Math.max(most, placesPerBooking(courtFor(toCourt(r), input.sport))), 0);
-  const counted = mostPeople > 1;
+  const offered = reach.map((r) => courtFor(toCourt(r), input.sport));
+  const counted = offered.some((c) => placesPerBooking(c) > 1);
   // How many resources of the activity the search reaches at all: none says why nothing was found (DSC-16).
   const reached = reach.length;
+  // The most people one booking takes, where every resource reached has places and so a limit (search finds a resource
+  // held whole, or one place, for any number of people): null where any has none.
+  const mostPeople = offered.length > 0 && offered.every((c) => c.capacity > 1) ? Math.max(...offered.map(placesPerBooking)) : null;
   // Only a resource with places takes entries: a search for courts held whole goes no further.
   const rows = reach.filter((r) => toCourt(r).capacity > 1);
   if (rows.length === 0) return { counted, walkIns: [], reached, mostPeople };

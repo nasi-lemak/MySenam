@@ -75,7 +75,9 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   venue's page at its entry
   (`dropInOffer` in `src/lib/store.ts`, kept ten minutes).
 - **Venues**: the venue list, each card with its activities priced
-  [per activity](#prices-per-activity) (up to three, the rest named) and
+  [per activity](#prices-per-activity) (up to three, the rest named; an
+  activity run there only as classes is named *Classes*, with no price, and a
+  venue running only classes is listed too) and
   its resources counted in their own nouns (*3 courts · 1 lane*); with an
   activity chosen, only that activity, its count and price, and the card
   opens the venue on it. Then *How MySenam works* in three steps and, on
@@ -120,8 +122,9 @@ gone on to another page writes nothing into that page's address
 (`tests/components/search-empty.test.tsx`). With nothing free, the search
 says its real cause where it knows it (`why` from
 [`/api/search`](../architecture/http-api.md)): more people than any booking
-of the activity here takes (*No futsal here takes 14 people in one booking:
-the most is 12*), or no venue in the area, or within the distance, offering
+of the activity here takes, said only where every one of its resources has
+places (a court held whole takes any number; *No swimming here takes 6
+people in one booking: the most is 4*), or no venue in the area, or within the distance, offering
 it at all (asked with no must-haves, which would narrow it;
 `tests/search-why.test.ts`). Otherwise it says nothing is free in that window —
 over the whole of today it says nothing is left to book today, rather than

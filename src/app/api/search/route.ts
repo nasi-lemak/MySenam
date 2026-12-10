@@ -129,7 +129,7 @@ export async function GET(req: NextRequest) {
       ? null
       : reached === 0 && (area || near) && wanted.amenities.length === 0 && wanted.courts.length === 0
         ? "noVenue"
-        : reached > 0 && people > mostPeople
+        : reached > 0 && mostPeople !== null && people > mostPeople
           ? "party"
           : null;
   return json({ date, sport, duration, minutes, people, sort, results, walkIns, counted, areas, covers, needsArea: false, why, ...(why === "party" ? { most: mostPeople } : {}) });

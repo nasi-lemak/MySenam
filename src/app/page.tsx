@@ -196,7 +196,7 @@ export default async function HomePage({
             ))}
           </div>
         )}
-        <HomeSearch offers={offers} start={start} usualSport={usualSport} />
+        <HomeSearch offers={offers} start={start} usualSport={usualSport} scope={scope} />
       </section>
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}

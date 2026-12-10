@@ -26,7 +26,10 @@ const court = (id: number, sport: string, rate: number, more: Record<string, unk
 const rowsOf = () =>
   within(screen.getByTestId("venue-card-prices"))
     .getAllByRole("listitem")
-    .map((r) => (r.children.length > 0 ? [...r.children].map((c) => c.textContent?.trim()).join(" | ") : r.textContent?.trim()));
+    .map((r) => {
+      const price = r.querySelector(":scope > .text-right");
+      return price ? `${r.firstElementChild?.textContent?.trim()} | ${price.textContent?.trim()}` : r.textContent?.trim();
+    });
 const venue = (courts: unknown[]) => ({ id: 7, name: "Laman Sukan", area: "Ipoh", access: "public", amenities: [], courts }) as never;
 
 const SPORTS_CENTRE = [
@@ -56,6 +59,10 @@ describe("a venue card", () => {
   it("says an activity sold here only as classes is classes, with no hourly price", () => {
     render(<VenueCard t={t} venue={venue([court(1, "badminton", 12), court(2, "yoga", 50, { classesOnly: true })])} href="/venue/7" sport="yoga" />);
     expect(screen.getByTestId("venue-card-prices").textContent?.trim()).toBe("Yoga · Classes");
+    cleanup();
+    // With all activities: named after the priced ones, never given a price.
+    render(<VenueCard t={t} venue={venue([court(1, "badminton", 12), court(2, "yoga", 50, { classesOnly: true })])} href="/venue/7" />);
+    expect(rowsOf()).toEqual(["Badminton | RM12 a court-hour", "Yoga · Classes"]);
   });
 });
 

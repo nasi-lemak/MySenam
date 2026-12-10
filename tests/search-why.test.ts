@@ -30,6 +30,9 @@ beforeAll(async () => {
   // Lanes taking four people in one booking.
   const made = await createResources({ venueId: v.venue.id, sport: "swimming", count: 2, offPeakRate: 4, peakRate: 4, capacity: 4, maxPlayers: 4 });
   if (!made.ok) throw new Error(made.error);
+  // A squash court, held whole, at the same venue.
+  const court = await createResources({ venueId: v.venue.id, sport: "squash", count: 1, offPeakRate: 20, peakRate: 20 });
+  if (!court.ok) throw new Error(court.error);
 });
 
 describe("why nothing was found", () => {
@@ -47,6 +50,13 @@ describe("why nothing was found", () => {
     const body = await ask("sport=swimming&people=6");
     expect(body.results).toEqual([]);
     expect(body).toMatchObject({ why: "party", most: 4 });
+  });
+
+  it("never blames the number of people where a court held whole takes any number", async () => {
+    // Before the venue opens: nothing free, but not for being six.
+    const body = await ask("sport=squash&people=6&from=05:00&to=05:00");
+    expect(body.results).toEqual([]);
+    expect(body.why).toBeNull();
   });
 
   it("says nothing when something was found", async () => {
