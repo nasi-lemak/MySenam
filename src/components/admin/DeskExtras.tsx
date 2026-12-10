@@ -118,7 +118,7 @@ export function DeskExtras({
       )}
       {confirmed &&
         (offered === null ? (
-          <button type="button" onClick={() => void openPicker()} className="mt-1 font-medium text-brand-700 underline" data-testid={`desk-extras-add-${code}`}>
+          <button type="button" onClick={() => void openPicker()} className="mt-1 inline-flex min-h-6 items-center font-medium text-brand-700 underline" data-testid={`desk-extras-add-${code}`}>
             {t("xa.bk.add")}
           </button>
         ) : (

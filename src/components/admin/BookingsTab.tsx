@@ -2197,7 +2197,7 @@ function StaffNote({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   if (!b.staffNote)
     return (
-      <button type="button" onClick={() => act.writeNote(b)} className="ml-1 text-xs text-slate-500 hover:text-brand-700" title={t("bk.writeNote")}>
+      <button type="button" onClick={() => act.writeNote(b)} className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-slate-600 hover:text-brand-700" title={t("bk.writeNote")} aria-label={t("bk.writeNote")}>
         📝
       </button>
     );
@@ -2211,7 +2211,7 @@ function StaffNote({ b, act }: { b: AdminBookingRow; act: Act }) {
       >
         📝 {b.staffNote}
       </button>
-      <button type="button" onClick={() => act.showNoteHistory(b)} className="text-xs text-slate-500 hover:text-brand-700" title={t("sec.note.historyButton")}>
+      <button type="button" onClick={() => act.showNoteHistory(b)} className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-slate-600 hover:text-brand-700" title={t("sec.note.historyButton")} aria-label={t("sec.note.historyButton")}>
         🕘
       </button>
     </>

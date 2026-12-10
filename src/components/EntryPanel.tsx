@@ -43,7 +43,7 @@ export function EntryPanel({ entries, t }: { entries: PublicEntry[]; t: T }) {
                 {t("nbk.selfLink")}
               </Link>
             ) : (
-              <p className="mt-1 text-xs text-slate-500">{t("nbk.deskOnly")}</p>
+              <p className="mt-1 text-xs text-slate-600">{t("nbk.deskOnly")}</p>
             )}
           </li>
         ))}
