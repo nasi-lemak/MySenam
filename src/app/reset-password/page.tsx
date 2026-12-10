@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { safePath } from "@/lib/safe-path";
+import { invalidProps } from "@/components/ui/FormError";
+import { Button } from "@/components/ui/Button";
 
 /**
  * Where the emailed link lands: choose a new password, and be signed in.
@@ -82,17 +84,12 @@ export default function ResetPasswordPage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t("auth.passwordHint")}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+              {...invalidProps("reset-error", error)}
             />
           </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {busy ? t("auth.working") : invite ? t("r9a.page.save") : t("reset.save")}
-          </button>
+          {/* An alert as FormError draws one, with the way on (a new link) beside the words. */}
           {error && (
-            <p className="text-sm text-red-600">
+            <p id="reset-error" role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm font-medium text-danger">
               {error}{" "}
               {invite ? (
                 t("r9a.page.expired")
@@ -106,6 +103,9 @@ export default function ResetPasswordPage() {
               )}
             </p>
           )}
+          <Button type="submit" size="lg" full busy={busy} busyLabel={t("auth.working")}>
+            {invite ? t("r9a.page.save") : t("reset.save")}
+          </Button>
         </form>
       )}
     </div>

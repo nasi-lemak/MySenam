@@ -7,6 +7,11 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { REGISTRATION_MINUTES, SIGN_UP_NEXT } from "@/lib/registration-shared";
 import { safePath, signInError } from "@/lib/safe-path";
+import { FormError, invalidProps } from "@/components/ui/FormError";
+import { Button } from "@/components/ui/Button";
+
+/** The id of the sign-in form's error, which its fields point to while there is one. */
+const ERROR_ID = "sign-in-error";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -87,17 +92,20 @@ export default function LoginPage() {
         {mode === "register" && !sentTo && <p className="mt-1 text-sm text-slate-600">{t("su7.intro")}</p>}
       </div>
 
-      <div className="flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
+      {/* Two buttons, the chosen one pressed: said to a screen reader, and shown by more than colour (raised, bold, underlined). */}
+      <div className="flex rounded-lg border border-line bg-canvas p-1 text-sm font-medium" role="group" aria-label={t("auth.chooseMode")}>
         {(["login", "register"] as const).map((m) => (
           <button
             key={m}
+            type="button"
+            aria-pressed={mode === m}
             onClick={() => {
               setMode(m);
               setError(null);
               setSentTo(null);
             }}
-            className={`flex-1 rounded-md py-1.5 transition ${
-              mode === m ? "bg-white text-brand-700 shadow" : "text-slate-500"
+            className={`min-h-11 flex-1 rounded-md transition motion-reduce:transition-none ${
+              mode === m ? "bg-surface font-bold text-primary underline decoration-2 underline-offset-4 shadow-sm" : "text-fg-muted hover:text-fg"
             }`}
           >
             {m === "login" ? t("auth.signIn") : t("auth.register")}
@@ -156,22 +164,19 @@ export default function LoginPage() {
         />
         <label className="block text-sm font-medium text-slate-700">
           {t("auth.email")}
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("auth.emailPlaceholder")} className={inputClass} />
+          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("auth.emailPlaceholder")} className={inputClass} {...invalidProps(ERROR_ID, error)} />
         </label>
         {mode === "login" && (
           <label className="block text-sm font-medium text-slate-700">
             {t("auth.password")}
-            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.password")} className={inputClass} />
+            <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.password")} className={inputClass} {...invalidProps(ERROR_ID, error)} />
           </label>
         )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-        >
-          {busy ? t("auth.working") : mode === "login" ? t("auth.signIn") : t("su7.send")}
-        </button>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {/* Said the moment it appears (role="alert"), the fields marked invalid and pointing to it (SYS-A1). */}
+        <FormError id={ERROR_ID} message={error} />
+        <Button type="submit" size="lg" full busy={busy} busyLabel={t("auth.working")}>
+          {mode === "login" ? t("auth.signIn") : t("su7.send")}
+        </Button>
         {mode === "login" && (
           <a href={forgotHref} className="block text-center text-sm text-brand-700 underline">
             {t("reset.forgot")}
