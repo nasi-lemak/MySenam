@@ -224,7 +224,11 @@ sign-in reset by a manager or from the console, or their account moved to a
 new address, ends every connection of theirs, as it ends their other
 sessions. While the install requires two-factor
 sign-in of an account that has not set it up, its calls are refused. What the
-role may do is the dashboard's own answer at the call (`staffMay`); tools act
+role may do is the dashboard's own answer at the call (`staffMay`): every tool
+that changes something names the dashboard action it follows (`staffAction`),
+or is the desk's work (creating and cancelling a booking) whose dashboard
+request is held open to the front desk (`tests/mcp-writing-tools.test.ts`), so
+there is no second list of what a role may do; tools act
 through the person's record narrowed to the one venue, so the dashboard's
 routes find it there and nowhere else. The platform owner acts as a manager
 of the venue they chose, never as the owner of every one.

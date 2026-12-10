@@ -360,7 +360,10 @@ booking elsewhere (`tests/qr-check-in.test.ts`).
 That is checked by tests rather than by care. `tests/routes.test.ts` globs
 every route under `/api/admin` and `/api/my`, calls each exported method with
 no cookie, and fails on anything that does not answer `401`, so an endpoint
-added without `requireAdmin` fails CI. On top of that sweep, the venue
+added without `requireAdmin` fails CI; `tests/admin-handlers-check-session.test.ts`
+reads every handler's code and fails one that does not reach `requireAdmin`
+or `requireOwner` (itself, through its file, or through a listed library
+guard), with the sign-in routes listed with why. On top of that sweep, the venue
 boundary and owner-only routes are checked with real sessions (own venue
 `200`, another venue `403`, a venue's staff on a platform-wide route `403`),
 `tests/roles.test.ts` checks every `MANAGER_ONLY` line against a real route,
