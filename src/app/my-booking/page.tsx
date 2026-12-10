@@ -21,7 +21,10 @@ import type { MovedLessonOffer } from "@/lib/lesson-venue-moves";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { refundLines, refundStatusLine } from "@/lib/refund-text";
-import { cancelConfirmText, cancelledPaidLine } from "@/lib/cancel-words";
+import { cancelDialogWords, cancelledPaidLine } from "@/lib/cancel-words";
+import { bookingWhat } from "@/lib/booking-words";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { ButtonLink } from "@/components/ui/Button";
 import type { CustomerCancelPreview } from "@/lib/counter-refunds";
 import { money, region, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
@@ -60,6 +63,11 @@ interface Result {
   movedLesson?: MovedLessonOffer | null;
   /** The open game on the booking, where there is one: its players pay their shares there. */
   openGameId?: number | null;
+  /** Players in that game: with any, its time moves through the game, which asks them (lib/game-moves.ts). */
+  openGamePlayers?: number;
+  /** What it is (FAM-10): a class place's class, a lesson's coach. */
+  classTitle?: string | null;
+  coachName?: string | null;
   /** This booking's own signed link (lib/booking-access.ts): put in the address once it is found. */
   link?: string;
   /** The roles supervising it, where the activity asks for somebody on shift: the role, never the person (lib/rosters.ts). */
@@ -100,6 +108,7 @@ export default function MyBookingPage() {
   const [renewAsked, setRenewAsked] = useState(false);
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const optionsUrl = useCallback(
     (date: string) =>
       `/api/bookings/reschedule?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}&date=${date}`,
@@ -263,7 +272,22 @@ export default function MyBookingPage() {
     } catch {
       // The plain question instead.
     }
-    if (!window.confirm(cancelConfirmText(t, { preview, strike, giveBack, askLate, keepPercent: keep }))) return;
+    // Asked in a dialog that says where the money (or the pass entry) goes and the open game it calls off (FAM-07, PLY-06).
+    const words = cancelDialogWords(t, { preview, strike, giveBack, askLate, keepPercent: keep, venue: venue.name });
+    const yes = await ask({
+      title: words.title,
+      body: (
+        <div className="space-y-2" data-testid="cancel-consequences">
+          {words.body.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ),
+      confirmLabel: words.confirmLabel,
+      cancelLabel: words.cancelLabel,
+      tone: "danger",
+    });
+    if (!yes) return;
     setBusy(true);
     setError(null);
     try {
@@ -296,6 +320,17 @@ export default function MyBookingPage() {
         </p>
       </div>
 
+      {confirmDialog}
+      {/* Signed in, the account page holds everything (bookings for everybody on the account, money, family): pointed to
+          first (DSC-12). The list below stays for the emails' links and for those who come here by habit. */}
+      {signedIn && !result && (
+        <div className="rounded-xl border border-brand-200 bg-primary-soft p-4" data-testid="my-booking-to-account">
+          <p className="text-sm text-fg">{t("hub.toAccount")}</p>
+          <ButtonLink href="/account" variant="primary" size="lg" className="mt-3">
+            {t("hub.toAccountGo")}
+          </ButtonLink>
+        </div>
+      )}
       {/* Signed in and looking at one booking: the way back to all of them. */}
       {signedIn && result && (
         <button type="button" onClick={backToList} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
@@ -477,7 +512,8 @@ export default function MyBookingPage() {
             {[
               [t("mine.venue"), `${result.venue.name} (${result.venue.area})`],
               [t("mine.address"), result.venue.address],
-              [t("mine.court"), result.court.name],
+              // What it is: the class and its room, the lesson with its coach, or the court (FAM-10).
+              [result.classTitle || result.coachName ? t("bw.what") : t("mine.court"), bookingWhat(t, { ...b, courtName: result.court.name, classTitle: result.classTitle ?? null, coachName: result.coachName ?? null })],
               ...((b.players ?? 1) > 1 ? [[t("done.players"), String(b.players)]] : []),
               [t("mine.date"), shortDate(b.date, t.locale, true)],
               [t("mine.time"), `${formatHour(b.startHour, t.locale)} – ${formatHour(b.endHour, t.locale)}`],
@@ -500,7 +536,9 @@ export default function MyBookingPage() {
                     : b.paymentStatus === "paid"
                   ? b.paidOnline
                     ? `${t("mine.paid", { amount: b.totalPrice })} · ${t("pay.paidOnline")}`
-                    : t("mine.paid", { amount: b.totalPrice })
+                    : b.paidVia === "pass" || b.paidVia === "credit"
+                      ? `${t("mine.paid", { amount: b.totalPrice })} · ${t(b.paidVia === "pass" ? "bw.paid.pass" : "bw.paid.credit")}`
+                      : t("mine.paid", { amount: b.totalPrice })
                   : t("mine.unpaid", { amount: b.totalPrice }),
               ],
             ].map(([label, value]) => (
@@ -720,7 +758,16 @@ export default function MyBookingPage() {
                 })()}
               </div>
               {changed && <p role="status" className="mt-3 text-sm font-medium text-brand-700">{changed}</p>}
-              {b.classId === null &&
+              {/* Players are in the open game on it: its time changes through the game, which asks them (PLY-07). */}
+              {b.classId === null && (result.openGamePlayers ?? 0) > 0 && result.openGameId ? (
+                <div className="mt-3">
+                  <p className="text-sm text-fg-muted">{t("bw.moveGameNote")}</p>
+                  <ButtonLink href={`/games?game=${result.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid="move-game">
+                    {t("bw.moveGame")}
+                  </ButtonLink>
+                </div>
+              ) : null}
+              {b.classId === null && !((result.openGamePlayers ?? 0) > 0 && result.openGameId) &&
                 (changing ? (
                   <div className="mt-3">
                     {/* A lesson moves with its coach, to times they take lessons and are free (lib/store.ts rescheduleOptions). */}

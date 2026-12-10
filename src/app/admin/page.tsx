@@ -21,6 +21,8 @@ import { MessageReportsPanel } from "@/components/admin/MessageReportsPanel";
 import { YouthGroupsPanel } from "@/components/admin/YouthGroupsPanel";
 import { DASHBOARD_AREAS, areaOf, type DashboardArea } from "@/lib/guide/shell";
 import { safePath } from "@/lib/safe-path";
+import { FormError, invalidProps } from "@/components/ui/FormError";
+import { Button } from "@/components/ui/Button";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
@@ -188,6 +190,7 @@ export default function AdminPage() {
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-center font-mono tracking-widest focus:border-brand-500 focus:outline-none"
+                {...invalidProps("staff-sign-in-error", error)}
               />
               <span className="mt-1 block text-xs font-normal text-slate-500">{t("sh.lostPhone")}</span>
             </label>
@@ -203,6 +206,7 @@ export default function AdminPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@venue.com"
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+              {...invalidProps("staff-sign-in-error", error)}
             />
           </label>
           <label className="block text-sm font-medium text-slate-700">
@@ -213,18 +217,16 @@ export default function AdminPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+              {...invalidProps("staff-sign-in-error", error)}
             />
           </label>
           </>
           )}
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {busy ? t("sh.checking") : t("sh.signIn")}
-          </button>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {/* Said the moment it appears, the fields marked invalid and pointing to it (SYS-A1). */}
+          <FormError id="staff-sign-in-error" message={error} />
+          <Button type="submit" size="lg" full busy={busy} busyLabel={t("sh.checking")}>
+            {t("sh.signIn")}
+          </Button>
           <a href="/forgot-password?kind=admin" className="block text-center text-sm text-brand-700 underline">
             {t("sh.forgot")}
           </a>

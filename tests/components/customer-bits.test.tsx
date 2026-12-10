@@ -6,9 +6,12 @@ import AuthNav from "../../src/components/AuthNav";
 import CheckInQr from "../../src/components/CheckInQr";
 import LiveOccupancy from "../../src/components/LiveOccupancy";
 import MyPasses from "../../src/components/MyPasses";
+import MyMemberships, { benefitWords } from "../../src/components/MyMemberships";
 import MyWaitlist from "../../src/components/MyWaitlist";
 import Wallet from "../../src/components/Wallet";
 import { LanguageProvider } from "../../src/components/Language";
+import { translator } from "../../src/lib/i18n";
+import { addDays, todayISO } from "../../src/lib/time";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
@@ -194,7 +197,7 @@ describe("passes", () => {
     expect(screen.getByText("7")).toBeTruthy();
     expect(screen.getByText("of 10 left")).toBeTruthy();
     expect(screen.getByText("3 used")).toBeTruthy();
-    expect(screen.getByText("Valid until 2027-02-19")).toBeTruthy();
+    expect(screen.getByText("Valid until 19 Feb 2027")).toBeTruthy();
   });
 
   it("says why a pass cannot be used instead of its expiry date", async () => {
@@ -212,6 +215,62 @@ describe("passes", () => {
     show(<MyPasses />, "ms");
     await act(async () => {});
     expect(screen.getByText(/apa-apa sukan/)).toBeTruthy();
+  });
+});
+
+describe("whose place a pass pays (FAM-11)", () => {
+  const pass = { id: 2, code: "PS-FOR001", name: "Junior pass", venueId: 1, venueName: "Arena MySenam", sport: "badminton", entries: 10, remaining: 4, expiresOn: "2027-02-19", unusableReason: null };
+
+  it("names the child a pass pays for, the holder's own place, or a whole booking", async () => {
+    fetchMock.mockImplementation(async () =>
+      json({
+        passes: [
+          { ...pass, id: 2, scope: "participant", holderParticipantName: "Arjun" },
+          { ...pass, id: 3, scope: "participant", holderParticipantName: null },
+          { ...pass, id: 4, scope: "booking" },
+        ],
+      })
+    );
+    show(<MyPasses />);
+    await act(async () => {});
+    expect(screen.getByTestId("pass-for-2").textContent).toBe("Pays Arjun's place only");
+    expect(screen.getByTestId("pass-for-3").textContent).toBe("Pays your own place only");
+    expect(screen.getByTestId("pass-for-4").textContent).toBe("Pays for a whole booking");
+  });
+});
+
+describe("what a membership gives (FAM-12)", () => {
+  const t = translator("en", "MySenam");
+
+  it("lists its benefits in words, or says none are recorded", () => {
+    expect(benefitWords(t, { benefits: undefined, ratePercent: 80, aheadDays: 14 })).toEqual(["20% off courts", "book 14 days ahead"]);
+    expect(benefitWords(t, { benefits: undefined, ratePercent: null, aheadDays: null })).toEqual(["the venue's member prices"]);
+    expect(
+      benefitWords(t, {
+        benefits: { ratePercent: 100, aheadDays: null, admitsEntry: true, classesIncluded: { kind: "monthly", perMonth: 4 } },
+        ratePercent: 100,
+        aheadDays: null,
+      } as Parameters<typeof benefitWords>[1])
+    ).toEqual(["entry without a booking", "4 classes a month included"]);
+    expect(benefitWords(t, { benefits: { ratePercent: 100, aheadDays: null }, ratePercent: 100, aheadDays: null } as Parameters<typeof benefitWords>[1])).toEqual([
+      "no benefits are recorded on it; ask the venue what it includes",
+    ]);
+  });
+
+  it("says them on the membership, its dates in words with the year", async () => {
+    const until = addDays(todayISO(), 90);
+    fetchMock.mockImplementation(async () =>
+      json({
+        memberships: [
+          { id: 6, code: "MB-0006", venueName: "Arena MySenam", status: "active", startsOn: "2026-01-05", expiresOn: until, ratePercent: 90, aheadDays: null, benefits: null, suspensions: [], covers: [] },
+        ],
+      })
+    );
+    show(<MyMemberships />);
+    await act(async () => {});
+    expect(screen.getByTestId("membership-benefits-6").textContent).toBe("It gives: 10% off courts");
+    expect(document.body.textContent).toContain("5 Jan 2026");
+    expect(document.body.textContent).not.toContain("2026-01-05");
   });
 });
 

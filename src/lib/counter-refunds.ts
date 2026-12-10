@@ -21,6 +21,7 @@ import {
   getCourt,
   hasOpenHire,
   paidPartLeft,
+  userBooking,
   venueHours,
   type AccessGiven,
   type CancelResult,
@@ -225,6 +226,11 @@ export interface CustomerCancelPreview {
   /** The share kept of a late cancellation; 100 where the court is given back with nothing refunded. */
   keptPercent: number | null;
   how: PaidHowKind;
+  /**
+   * The open game on it, which cancelling calls off (lib/games.ts `bookingCancelled`): `told`, how many of its players are
+   * told (everybody in it or waiting for it, not those only invited). Null: no game, or one already called off.
+   */
+  game?: { id: number; told: number } | null;
 }
 
 /**
@@ -236,17 +242,29 @@ export interface CustomerCancelPreview {
 export async function previewCustomerCancel(code: string, phone: string): Promise<{ ok: true; preview: CustomerCancelPreview } | Refusal> {
   const b = await findBooking(code, phone);
   if (!b) return policyRefusal("BOOKING_NOT_FOUND_CODE");
+  return previewCancelOf(b);
+}
+
+/** The same, for one of a signed-in account's own bookings, found by the account (lib/store.ts `userBooking`). */
+export async function previewAccountCancel(userId: number, bookingId: number): Promise<{ ok: true; preview: CustomerCancelPreview } | Refusal> {
+  const b = await userBooking(userId, bookingId);
+  if (!b) return policyRefusal("BOOKING_NOT_FOUND");
+  return previewCancelOf(b);
+}
+
+async function previewCancelOf(b: Booking): Promise<{ ok: true; preview: CustomerCancelPreview } | Refusal> {
   if (b.status === "cancelled") return policyRefusal("ALREADY_CANCELLED");
   const terms = await staffCancelTerms(b, "manager");
   const all = terms.options.find((o) => o.outcome === "back")!.refund;
-  if (!terms.late) return { ok: true, preview: { refund: all, kept: 0, late: false, keptPercent: null, how: terms.how } };
+  const game = await (await import("./games")).gameCalledOffBy(b.id);
+  if (!terms.late) return { ok: true, preview: { refund: all, kept: 0, late: false, keptPercent: null, how: terms.how, game } };
   const own = await bookingCancelTerms(b.id);
   const late = own ? lateCancelTerms(own) : null;
   const keep = late?.keep ?? null;
   // The staff preview's own `keep` where it is the same share (it leaves a player's extras whole); else the share of all of it.
   const option = keep !== null && terms.keptPercent === keep ? terms.options.find((o) => o.outcome === "keep") : undefined;
   const refund = keep === null ? all : (option?.refund ?? roundMoney(all * (1 - keep / 100)));
-  return { ok: true, preview: { refund, kept: roundMoney(all - refund), late: true, keptPercent: keep, how: terms.how } };
+  return { ok: true, preview: { refund, kept: roundMoney(all - refund), late: true, keptPercent: keep, how: terms.how, game } };
 }
 
 /** Who is cancelling: recorded with any payout or credit. */

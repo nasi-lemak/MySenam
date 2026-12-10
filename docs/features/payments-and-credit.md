@@ -1128,7 +1128,12 @@ Three guards matter, and each has a test:
 
 Cancelling a wallet-paid booking refunds it automatically, through every path:
 by code, from an account, a whole series, an admin cancellation, and the
-enrolments released when a class is cancelled.
+enrolments released when a class is cancelled. The cancel dialog says so before
+the customer confirms ([cancellation](booking.md#cancellation-and-no-shows)),
+and the booking's receipt, once cancelled, says the credit paid went back to
+their credit at once, naming its credit note, rather than that any refund is
+made by the venue (`creditBack` in `src/lib/receipts.ts`, what the
+cancellation's own refund put back; `tests/receipts.test.ts`).
 
 Credit, a gift voucher (which becomes credit) and a pass are means of paying,
 not discounts: they pay the price as it stands after member prices,

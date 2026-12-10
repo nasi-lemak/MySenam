@@ -101,7 +101,7 @@ export default function Wallet() {
         <ul className="mt-3 space-y-1 text-sm">
           {balances.map((b) => (
             <li key={b.venueId ?? "any"} className="flex justify-between gap-3">
-              <span className="text-slate-600">{b.venueName ?? t("wallet.anyVenue")}</span>
+              <span className="text-slate-600">{b.venueName ? t("hub.creditOf", { venue: b.venueName }) : t("wallet.anyVenue")}</span>
               <span className="font-semibold">{money(b.balance)}</span>
             </li>
           ))}

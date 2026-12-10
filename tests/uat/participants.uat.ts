@@ -82,13 +82,15 @@ describe("participants: children apart from the account that books for them", ()
     const page = parent.page;
 
     await s.step(parent, "adds two children on their account page: same parent, same contact details, two people", async () => {
-      await page.goto(`${url}/account`);
+      // The family section of the account hub, opened by its link; the form to add somebody is folded until asked for.
+      await page.goto(`${url}/account#people`);
       const people = page.locator("section").filter({ has: page.getByRole("heading", { name: "People you manage" }) });
-      await people.getByText("Nobody yet.").waitFor();
+      await people.getByText("Add someone you book for").waitFor();
       for (const [name, year] of [
         ["Alya", "2014"],
         ["Bilal", "2016"],
       ]) {
+        await people.locator("summary").filter({ hasText: /^Add (someone you book for|another person)$/ }).click();
         await people.getByLabel("First name, or what the family calls them").fill(name);
         await people.getByLabel("Birth year (only if an activity needs an age)").fill(year);
         await people.getByLabel(/^You are their/).selectOption("parent");
@@ -251,8 +253,8 @@ describe("participants: children apart from the account that books for them", ()
 
     await s.step(stranger, "cancels their booking from their account, freeing the lane", async () => {
       await stranger.page.goto(`${url}/account`);
-      stranger.page.once("dialog", (d) => void d.accept());
       await stranger.page.locator("div.rounded-xl").filter({ hasText: strangerCode }).getByRole("button", { name: "Cancel booking" }).click();
+      await stranger.page.getByRole("dialog", { name: "Cancel this booking?" }).getByRole("button", { name: "Cancel booking" }).click();
       await gone(stranger.page.locator("div.rounded-xl").filter({ hasText: strangerCode }).getByRole("button", { name: "Cancel booking" }));
     });
 
@@ -467,9 +469,11 @@ describe("participants: children apart from the account that books for them", ()
     const fits = async () => expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
 
     await s.step(parent, "adds Alya on the account page with taps", async () => {
-      await page.goto(`${url}/account`);
+      await page.goto(`${url}/account#people`);
       const people = page.locator("section").filter({ has: page.getByRole("heading", { name: "People you manage" }) });
-      await people.getByText("Nobody yet.").waitFor();
+      const open = people.locator("summary").filter({ hasText: "Add someone you book for" });
+      await tappable(page, open);
+      await open.tap();
       await fits();
       const name = people.getByLabel("First name, or what the family calls them");
       await tappable(page, name);

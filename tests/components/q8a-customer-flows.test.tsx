@@ -12,7 +12,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => 
 import LoginPage from "../../src/app/login/page";
 import MyBookingPage from "../../src/app/my-booking/page";
 import ClaimPage from "../../src/app/waitlist/[token]/page";
-import AccountPage from "../../src/app/account/page";
+import AccountHub from "../../src/app/account/AccountHub";
+import { accountSummaryOf } from "../helpers/account-summary";
 import BookingBoard from "../../src/components/BookingBoard";
 import { LanguageProvider } from "../../src/components/Language";
 import { addDays, todayISO } from "../../src/lib/time";
@@ -23,6 +24,7 @@ import { addDays, todayISO } from "../../src/lib/time";
  * link and keeps it; a waiting-list offer says what it is before the claim
  * and, held, how to pay after; the account says a held booking is held and
  * offers what My Booking offers; and a promo code is checked before booking.
+ * Cancelling is asked in a dialog that says what happens (FAM-07).
  */
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -142,9 +144,11 @@ describe("My Booking from a link (X2-8, X2-4)", () => {
           ? json({ booking: { ...paid, status: "cancelled" }, kept: 22, refunds: [] })
           : undefined;
     await show(<MyBookingPage />);
-    const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
     await act(async () => void screen.getByRole("button", { name: "Give the court back (no refund)" }).click());
-    asked.mockRestore();
+    const dialog = screen.getByRole("dialog", { name: "Give the court back?" });
+    expect(within(dialog).getByTestId("cancel-consequences").textContent).toContain("giving the court back refunds nothing");
+    await act(async () => void within(dialog).getByRole("button", { name: "Give the court back (no refund)" }).click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
     expect(screen.getByText("Cancelled. The venue kept the RM22 you paid; nothing is refunded.")).toBeTruthy();
     expect(document.body.textContent).not.toContain("the rest goes back");
   });
@@ -212,6 +216,28 @@ describe("My Booking, signed in", () => {
     await show(<MyBookingPage />);
     await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
     expect(screen.getByTestId("find-players").getAttribute("href")).toBe("/games?booking=MS-SOON01");
+  });
+
+  it("points to the account page, where everything for the account is, and keeps its own list for the emails' links", async () => {
+    at("/my-booking");
+    const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1) });
+    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [soon], refunds: [] }) : undefined);
+    await show(<MyBookingPage />);
+    expect(within(screen.getByTestId("my-booking-to-account")).getByRole("link", { name: "Open your account" }).getAttribute("href")).toBe("/account");
+    expect(screen.getByTestId("my-booking-MS-SOON01")).toBeTruthy();
+  });
+
+  it("opened, names a class as what it is, and changes the time of a booking carrying a joined game through the game", async () => {
+    at("/my-booking");
+    const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1) });
+    const withGame = { ...found, booking: { ...found.booking, status: "confirmed", paymentStatus: "paid", paidVia: "credit" }, openGameId: 9, openGamePlayers: 2, classTitle: null, coachName: "Ravi" };
+    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [soon], refunds: [] }) : u.startsWith("/api/bookings?") ? json(withGame) : undefined);
+    await show(<MyBookingPage />);
+    await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
+    expect(screen.queryByTestId("my-booking-to-account")).toBeNull();
+    expect(screen.getByText("Lesson with Ravi · Court 1")).toBeTruthy();
+    expect(screen.getByTestId("move-game").getAttribute("href")).toBe("/games?game=9");
+    expect(screen.queryByRole("button", { name: "Change date or time" })).toBeNull();
   });
 
   it("signed out, asks for the code as before and says signing in lists them", async () => {
@@ -337,8 +363,8 @@ describe("the account's bookings (X2-4, X2-11)", () => {
   });
   const account = (bookings: unknown[]) => {
     route = (u) =>
-      u.startsWith("/api/auth/me")
-        ? json({ user: { id: 1, name: "Bala", email: "bala@x.my", phone: "0123000111" } })
+      u.startsWith("/api/my/summary")
+        ? json(accountSummaryOf(bookings))
         : u.startsWith("/api/my/bookings")
           ? json({ bookings, refunds: [] })
           : json({ passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [] });
@@ -346,7 +372,7 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("says a held booking is held, until when, with the same pay and change actions as My Booking", async () => {
     account([row({})]);
-    await show(<AccountPage />);
+    await show(<AccountHub />);
     expect(screen.getByTestId("booking-pill").textContent).toBe("Held");
     expect(document.body.textContent).not.toContain("(pay at counter)");
     expect(screen.getByText("RM22: pay online to keep it")).toBeTruthy();
@@ -358,12 +384,14 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("past the cutoff, where the venue lets a court be given back, offers that, nothing refunded", async () => {
     account([row({ holdUntil: null, paymentStatus: "paid", venueCancelCutoffHours: 1000, venueLateGiveBack: true })]);
-    await show(<AccountPage />);
+    await show(<AccountHub />);
     expect(screen.getByRole("button", { name: "Give the court back (no refund)" })).toBeTruthy();
-    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
     await act(async () => void screen.getByRole("button", { name: "Give the court back (no refund)" }).click());
-    expect(asked.mock.calls[0][0]).toContain("giving the court back refunds nothing");
-    asked.mockRestore();
+    const dialog = screen.getByRole("dialog", { name: "Give the court back?" });
+    expect(within(dialog).getByTestId("cancel-consequences").textContent).toContain("giving the court back refunds nothing");
+    await act(async () => void within(dialog).getByRole("button", { name: "Keep it" }).click());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(called("/api/my/bookings/cancel").length).toBe(1);
   });
 
   it("given back, says the venue kept what was paid and nothing is refunded, never that the rest goes back; a share kept still says the rest goes back", async () => {
@@ -374,11 +402,11 @@ describe("the account's bookings (X2-4, X2-11)", () => {
       account([row({ holdUntil: null, paymentStatus: "paid", venueCancelCutoffHours: 1000, venueLateGiveBack: true })]);
       const answer = route;
       route = (u, init) => (u === "/api/my/bookings/cancel" && init?.method === "POST" ? json({ kept, refunds: [] }) : answer(u, init));
-      await show(<AccountPage />);
-      const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
+      await show(<AccountHub />);
       await act(async () => void screen.getByRole("button", { name: "Give the court back (no refund)" }).click());
+      const dialog = screen.getByRole("dialog", { name: "Give the court back?" });
+      await act(async () => void within(dialog).getByRole("button", { name: "Give the court back (no refund)" }).click());
       await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
-      asked.mockRestore();
       expect(screen.getByText(said)).toBeTruthy();
       expect(document.body.textContent?.includes("the rest goes back")).toBe(kept < 22);
       cleanup();
@@ -387,9 +415,10 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("lists the bookings to come first, before credit, passes, memberships, receipts and refunds", async () => {
     account([row({})]);
-    await show(<AccountPage />);
+    await show(<AccountHub />);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings[0]).toBe("Upcoming bookings");
+    expect(headings[0]).toBe("Coming up");
+    expect(within(screen.getByTestId("coming-up-bookings")).getByText(/MS-HELD01/)).toBeTruthy();
   });
 
   it("says what was done to a booking on that booking's card, not at the top of the page", async () => {
@@ -402,7 +431,7 @@ describe("the account's bookings (X2-4, X2-11)", () => {
     account([row({}), moved]);
     const answer = route;
     route = (u, init) => (u === "/api/my/bookings/cancel-moved" && init?.method === "POST" ? json({ booking: moved, refunds: [] }) : answer(u, init));
-    await show(<AccountPage />);
+    await show(<AccountHub />);
     const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
     await act(async () => void screen.getByRole("button", { name: within(screen.getByTestId("moved-lesson")).getByRole("button").textContent! }).click());
     await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
@@ -415,7 +444,7 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("where it does not, the cancel button is as before", async () => {
     account([row({ holdUntil: null, venueCancelCutoffHours: 1000 })]);
-    await show(<AccountPage />);
+    await show(<AccountHub />);
     expect(screen.queryByRole("button", { name: /Give the court back/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel booking" })).toBeTruthy();
   });

@@ -19,7 +19,8 @@ function askedFor(): number | null {
  * they manage (lib/attendance.ts): the day, the class or coach, the venue and the mark. Never the instructor's note, never public, never
  * anybody else's. A mark is the instructor's own record, checked by nobody; an absence the customer told the venue of online says so.
  * A link from a child's row (`#attendance-<id>`) shows that child's alone, with a way back to everyone's. Nothing is shown to a customer
- * with nothing recorded, unless a child's was asked for.
+ * with nothing recorded, unless a child's was asked for; the place it would be (`#attendance`) is always on the page, and a child's
+ * link scrolls to it once it is drawn, so the link is never dead (FAM-18).
  */
 export default function MyAttendance() {
   const t = useT();
@@ -33,19 +34,24 @@ export default function MyAttendance() {
       .catch(() => setRows([]));
   }, []);
 
+  // Which child the address asks for, read again when a child's link is followed.
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     const read = () => {
-      const id = askedFor();
-      setOnly(id);
-      if (id !== null) document.getElementById("attendance")?.scrollIntoView?.({ block: "start" });
+      setOnly(askedFor());
+      setAsked((n) => n + 1);
     };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
-  }, [rows]);
+  }, []);
+  // Brought into view once it is drawn with that child's marks (or that there are none), not before.
+  useEffect(() => {
+    if (only !== null && rows !== null) document.getElementById("attendance")?.scrollIntoView?.({ block: "start" });
+  }, [only, rows, asked]);
 
-  if (rows === null) return null;
-  if (rows.length === 0 && only === null) return null;
+  // Nothing to show yet, or nothing recorded and nobody asked: only the place a link lands on.
+  if (rows === null || (rows.length === 0 && only === null)) return <div id="attendance" data-testid="my-attendance-anchor" />;
   const shown = only === null ? rows : rows.filter((r) => r.participantId === only);
   return (
     <section id="attendance" data-testid="my-attendance">

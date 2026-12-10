@@ -413,7 +413,7 @@ describe("ratings and rankings", () => {
 
     await s.step(Mother, "opens her daughter's entry under her account: the wording says what becomes public, the button waits for the box to be ticked", async () => {
       const page = Mother.page;
-      await page.goto(`${url}/account`);
+      await page.goto(`${url}/account#people`);
       const panel = page.locator("details").filter({ has: page.locator("summary", { hasText: "Names on public pages" }) }).first();
       await panel.locator("summary").click();
       await panel.getByText("Draws, results, tables, ladders and live pages show a child by first name and the initial of the next name", { exact: false }).waitFor();

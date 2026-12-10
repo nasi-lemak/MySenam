@@ -64,7 +64,7 @@ export default function TournamentPage() {
   const [missing, setMissing] = useState(false);
   const [partner, setPartner] = useState("");
   const [partnerGender, setPartnerGender] = useState<"woman" | "man" | "">("");
-  const [who, setWho] = useState<Who>({ id: "", gender: "" });
+  const [who, setWho] = useState<Who>({ id: NOBODY, gender: "" });
   const [team, setTeam] = useState<TeamForm>(EMPTY_TEAM);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +97,7 @@ export default function TournamentPage() {
     if ((body as { action?: string }).action === "enter") {
       setPartner("");
       setPartnerGender("");
-      setWho({ id: "", gender: "" });
+      setWho({ id: NOBODY, gender: "" });
       setTeam(EMPTY_TEAM);
     }
     if (out.url) {
@@ -729,9 +729,13 @@ function eligibilityLine(t: T, x: TournamentDetail): string {
 
 /** Who is entering: the account holder (`id` ""), or somebody they act for, with that person's gender as declared. */
 interface Who {
+  /** "" the account holder, a participant's id, or NOBODY until chosen. */
   id: string;
   gender: "woman" | "man" | "";
 }
+
+/** Who enters, before anyone is chosen: an account acting for others picks each time, so nobody is entered by default. */
+const NOBODY = "?";
 
 /** One entry the account holds, its own or one it made for somebody: its fee, and withdrawing it before the draw. */
 function HeldEntry({
@@ -842,8 +846,10 @@ function EnterBox({
   const enteredFor = new Set(managed.map((e) => e.participantId));
   const choices = [...(mine ? [] : [{ id: "", name: t("lg5.myself") }]), ...people.filter((p) => !enteredFor.has(p.id)).map((p) => ({ id: String(p.id), name: p.name }))];
   if (choices.length === 0) return held;
-  const chosen = choices.some((c) => c.id === who.id) ? who.id : choices[0].id;
-  const forOther = chosen !== "";
+  // Only one choice: it is the one. More (an account acting for others): nobody until the customer picks.
+  const chosen = choices.length === 1 ? choices[0].id : choices.some((c) => c.id === who.id) ? who.id : NOBODY;
+  const picked = chosen !== NOBODY;
+  const forOther = picked && chosen !== "";
   // Entering somebody they act for: the form asks about that person by name, not "your".
   const theirName = forOther ? (choices.find((c) => c.id === chosen)?.name ?? "") : null;
   const label = (own: Phrase, of: Phrase) => (theirName ? t(of, { name: theirName }) : t(own));
@@ -854,7 +860,7 @@ function EnterBox({
   return (
     <>
     {held}
-    {x.entryKind === "team" && !forOther && !mine && <TeamEntry t={t} sport={x.sport} roster={x.roster} act={act} />}
+    {x.entryKind === "team" && chosen === "" && !mine && <TeamEntry t={t} sport={x.sport} roster={x.roster} act={act} />}
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -881,18 +887,24 @@ function EnterBox({
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("lg5.whoEnters")}
           <select
-            value={chosen}
-            onChange={(e) => setWho({ ...who, id: e.target.value })}
-            className="mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+            required
+            value={!picked ? "" : chosen === "" ? "me" : chosen}
+            onChange={(e) => setWho({ ...who, id: e.target.value === "me" ? "" : e.target.value })}
+            className="mt-1 min-h-11 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           >
+            <option value="" disabled>
+              {t("lg5.choose")}
+            </option>
             {choices.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id === "" ? "me" : c.id}>
                 {c.name}
               </option>
             ))}
           </select>
         </label>
       )}
+      {picked && (
+      <>
       {forOther && x.category !== "open" && (
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("lg5.theyAre")}
@@ -1025,7 +1037,11 @@ function EnterBox({
           </label>
         </>
       )}
-      <button className={button}>{t("tour.enter")}</button>
+      </>
+      )}
+      <button className={button}>
+        {choices.length === 1 && !forOther ? t("tour.enter") : !picked ? t("tour.enter") : theirName ? t("tour.enterFor", { name: theirName }) : t("tour.enterMe")}
+      </button>
       <span className="text-sm text-slate-500">
         {t("tour.entries", { entered: x.entered, max: x.maxEntries })}
         {x.waitlisted > 0 && ` · ${t("tour.waiting", { n: x.waitlisted })}`}

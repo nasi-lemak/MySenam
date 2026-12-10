@@ -1803,6 +1803,21 @@ export async function unpayShare(bookingId: number, amount: number): Promise<voi
 }
 
 /**
+ * What cancelling a booking would do to its open game, said before the customer confirms (lib/counter-refunds.ts
+ * `previewCustomerCancel`): the game still on it, and how many of its players `bookingCancelled` would tell (all in it or
+ * waiting, not those only invited). Null where there is no game on it, or it is already called off. Writes nothing.
+ */
+export async function gameCalledOffBy(bookingId: number): Promise<{ id: number; told: number } | null> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT g.id, (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN (${ACTIVE_SQL}) AND p.status <> 'invited') AS told
+         FROM open_games g WHERE g.booking_id = ? AND g.status <> 'cancelled' ORDER BY g.id DESC LIMIT 1`
+    )
+    .get(bookingId)) as { id: number; told: number } | undefined;
+  return row ? { id: Number(row.id), told: Number(row.told) } : null;
+}
+
+/**
  * The booking under a game was cancelled: the game goes, everybody in it
  * hears, and any share paid is owed back. Called wherever a booking is.
  */

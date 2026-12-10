@@ -7,6 +7,8 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { SIGN_UP_NEXT } from "@/lib/registration-shared";
 import { safePath } from "@/lib/safe-path";
+import { FormError, invalidProps } from "@/components/ui/FormError";
+import { Button } from "@/components/ui/Button";
 
 /**
  * Where an emailed sign-up link lands (lib/registration.ts): the address it
@@ -91,20 +93,20 @@ export default function RegisterPage() {
           <p className="text-sm text-slate-600">{t("su7.finishIntro", { email })}</p>
           <label className="block text-sm font-medium text-slate-700">
             {t("auth.name")}
-            <input required minLength={2} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("auth.namePlaceholder")} className={inputClass} />
+            <input required minLength={2} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("auth.namePlaceholder")} className={inputClass} {...invalidProps("register-error", error)} />
           </label>
           <label className="block text-sm font-medium text-slate-700">
             {t("auth.phone")}
-            <input required type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} />
+            <input required type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} {...invalidProps("register-error", error)} />
           </label>
           <label className="block text-sm font-medium text-slate-700">
             {t("auth.password")}
-            <input type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.passwordHint")} className={inputClass} />
+            <input type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.passwordHint")} className={inputClass} {...invalidProps("register-error", error)} />
           </label>
-          <button type="submit" disabled={busy} className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-            {busy ? t("auth.working") : t("auth.creating")}
-          </button>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          <FormError id="register-error" message={error} />
+          <Button type="submit" size="lg" full busy={busy} busyLabel={t("auth.working")}>
+            {t("auth.creating")}
+          </Button>
         </form>
       )}
     </div>

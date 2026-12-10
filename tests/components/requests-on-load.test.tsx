@@ -3,13 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/venue/1" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/venue/1", useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }) }));
 
+import AccountHub from "../../src/app/account/AccountHub";
 import AuthNav from "../../src/components/AuthNav";
 import BookingBoard from "../../src/components/BookingBoard";
 import { addDays, todayISO } from "../../src/lib/time";
 import { LanguageProvider } from "../../src/components/Language";
 import { forgetStaffRole, rememberStaffRole, useStaffRole } from "../../src/components/admin/useStaffRole";
+import { accountSummaryOf } from "../helpers/account-summary";
 
 /**
  * Requests a page made on loading that it did not need (mobile audit, 25
@@ -117,5 +119,62 @@ describe("opening the booking form", () => {
     expect(wallet && passes).toBeTruthy();
     // The second started before the first had finished.
     expect(Math.max(wallet.at, passes.at)).toBeLessThan(Math.min(wallet.done!, passes.done!));
+  });
+});
+
+describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () => {
+  /** Each request by path, when it started and ended. */
+  function logged(answer: (path: string) => unknown) {
+    const log: { path: string; at: number; done?: number }[] = [];
+    let clock = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const entry: { path: string; at: number; done?: number } = { path: String(url).split("?")[0], at: clock++ };
+        log.push(entry);
+        await new Promise((r) => setTimeout(r, 5));
+        entry.done = clock++;
+        const body = answer(entry.path) ?? {};
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    return log;
+  }
+
+  it("the account asks who is signed in once (the header's), its bookings not at all, and each part's own detail at once, none waiting on another", async () => {
+    const empty = { passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [], sessions: [], copies: [], attendance: [] };
+    const log = logged((path) => (path === "/api/auth/me" ? { user: { id: 7, name: "Aina Rahman" } } : empty));
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <AccountHub initial={accountSummaryOf([], { user: { id: 7, name: "Aina Rahman" } })} />
+        </LanguageProvider>
+      )
+    );
+    await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+    const paths = log.map((e) => e.path);
+    expect(paths.filter((p) => p === "/api/auth/me")).toHaveLength(1);
+    expect(paths).not.toContain("/api/my/summary");
+    expect(paths).not.toContain("/api/my/bookings");
+    // Every part's first request started before any of them had finished: no waterfall.
+    const firsts = log.filter((e, i) => log.findIndex((f) => f.path === e.path) === i);
+    expect(firsts.length).toBeGreaterThan(3);
+    expect(Math.max(...firsts.map((e) => e.at))).toBeLessThan(Math.min(...firsts.map((e) => e.done!)));
+  });
+
+  it("a venue's page asks who is signed in once, the header's, before the booking form is opened", async () => {
+    const log = logged((path) => (path === "/api/auth/me" ? { user: null } : path === "/api/availability" ? { availability: [], closure: null, memberRates: false } : undefined));
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <AuthNav />
+          <BookingBoard venueId={1} sports={["badminton"]} dates={[addDays(todayISO(), 1)]} />
+        </LanguageProvider>
+      )
+    );
+    await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+    expect(log.filter((e) => e.path === "/api/auth/me")).toHaveLength(1);
   });
 });

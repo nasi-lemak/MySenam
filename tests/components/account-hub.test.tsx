@@ -1,0 +1,299 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+
+const { router } = vi.hoisted(() => ({ router: { push: () => {}, replace: vi.fn(), refresh: () => {} } }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/account" }));
+
+import AccountHub from "../../src/app/account/AccountHub";
+import { LazySection } from "../../src/app/account/sections";
+import ManagedPeople from "../../src/components/ManagedPeople";
+import { LanguageProvider } from "../../src/components/Language";
+import { addDays, todayISO } from "../../src/lib/time";
+import { accountSummaryOf } from "../helpers/account-summary";
+
+/**
+ * The account as the customer's hub (docs/features/booking.md#the-account-page; the redesign audit's section 4):
+ * Coming up, Money, Family and Settings & data in that order, with a menu of them; each booking saying who it is for,
+ * what it is and how it is paid, and that it carries an open game, whose time changes through the game (PLY-07);
+ * cancelling asked in a dialog from the cancellation's preview (FAM-07, PLY-06), and the money sections read again
+ * after (FAM-09); Money and Family drawn only near the screen, in space kept for them (FAM-15, SYS-P2); and a person's
+ * consequential choices in a sheet, each asked in a dialog (SYS-A8, FAM-16).
+ */
+
+type Init = { method?: string; body?: string };
+let calls: { url: string; method: string; body: Record<string, unknown> | null }[];
+let route: (url: string, init?: Init) => unknown;
+const json = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) });
+
+beforeEach(() => {
+  calls = [];
+  route = () => undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: Init) => {
+      calls.push({ url: String(url), method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body) : null });
+      return route(String(url), init) ?? json({ passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [] });
+    })
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+const show = async (node: React.ReactNode) => {
+  await act(async () => void render(<LanguageProvider locale="en">{node}</LanguageProvider>));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+};
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const fetched = (part: string) => calls.filter((c) => c.url.includes(part)).length;
+
+const tomorrow = addDays(todayISO(), 1);
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 7,
+  code: "MS-HUB001",
+  courtId: 3,
+  classId: null,
+  date: tomorrow,
+  startHour: 18,
+  endHour: 19,
+  startMin: 1080,
+  endMin: 1140,
+  name: "Bala",
+  phone: "0123000111",
+  email: null,
+  status: "confirmed",
+  paymentStatus: "paid",
+  paidVia: "credit",
+  totalPrice: 20,
+  sharesPaid: 0,
+  holdUntil: null,
+  checkInToken: null,
+  players: 1,
+  courtName: "Court 1",
+  sport: "badminton",
+  venueId: 2,
+  venueName: "Arena",
+  venueArea: "PJ",
+  venueAddress: "1 Jalan",
+  venueTimeZone: "Asia/Kuala_Lumpur",
+  venueCancelCutoffHours: 0,
+  venueLateCancelKeep: null,
+  venueLateGiveBack: false,
+  venueStrikeLimit: null,
+  reviewUrl: null,
+  mostSpots: 4,
+  seriesCode: null,
+  payOnline: true,
+  depositPercent: null,
+  lastDate: addDays(todayISO(), 14),
+  participantName: null,
+  ...over,
+});
+
+describe("the hub's parts", () => {
+  it("are Coming up, Money, Family and Settings & data, in that order, each linked from the menu at the top", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()], { money: { credit: [{ venueId: 2, venueName: "Arena", balance: 35 }], perVenue: true, passes: 1, memberships: 0, receipts: 2 }, family: { people: 2, toAnswer: 1 } })} />);
+    const parts = [...document.querySelectorAll("section#coming-up, section#money, section#family, section#settings")].map((s) => s.id);
+    expect(parts).toEqual(["coming-up", "money", "family", "settings"]);
+    const menu = within(screen.getByRole("navigation", { name: "Parts of this page" }));
+    expect(menu.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Coming up", "#coming-up"],
+      ["Money", "#money"],
+      ["Family", "#family"],
+      ["Settings & data", "#settings"],
+    ]);
+    // The headlines come from the summary, before any section's own detail.
+    expect(screen.getByTestId("money-headline").textContent).toContain("Arena credit RM35");
+    expect(screen.getByTestId("family-headline").textContent).toContain("People you book for: 2");
+    // Nothing asked again of who is signed in, nor of the bookings: the summary had them.
+    expect(fetched("/api/auth/me")).toBe(0);
+    expect(fetched("/api/my/summary")).toBe(0);
+    expect(fetched("/api/my/bookings")).toBe(0);
+  });
+
+  it("says when there is no money on the account, rather than nothing", async () => {
+    await show(<AccountHub initial={accountSummaryOf([])} />);
+    expect(screen.getByTestId("money-headline").textContent).toContain("No credit, passes or memberships on this account yet.");
+  });
+
+  it("reads the summary once when the server did not draw it, and sends somebody signed out to sign in", async () => {
+    route = (u) => (u.startsWith("/api/my/summary") ? json({ error: "Please sign in." }, 401) : undefined);
+    await show(<AccountHub />);
+    expect(fetched("/api/my/summary")).toBe(1);
+    expect(router.replace).toHaveBeenCalledWith("/login");
+  });
+});
+
+describe("a booking on the hub", () => {
+  it("says who it is for, what it is and how it is paid", async () => {
+    await show(
+      <AccountHub
+        initial={accountSummaryOf([row({ participantName: "Arjun", classId: 55, classTitle: "Junior swim", courtName: "Pool 1", paidVia: "credit" })])}
+      />
+    );
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    expect(card.getByText("For Arjun")).toBeTruthy();
+    expect(card.getByText(/Junior swim · Pool 1/)).toBeTruthy();
+    expect(card.getByTestId("booking-paid").textContent).toBe("RM20 · Paid with credit");
+  });
+
+  it("carrying an open game others joined, says so and changes its time through the game, never the booking's own tool", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 2 })])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    expect(card.getByTestId("carries-game-MS-HUB001").getAttribute("href")).toBe("/games?game=4");
+    expect(card.getByTestId("move-game-MS-HUB001").getAttribute("href")).toBe("/games?game=4");
+    expect(card.queryByRole("button", { name: "Change date or time" })).toBeNull();
+  });
+
+  it("with a game nobody has joined yet, keeps its own change of time", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 0 })])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    expect(card.getByTestId("carries-game-MS-HUB001")).toBeTruthy();
+    expect(card.queryByTestId("move-game-MS-HUB001")).toBeNull();
+    expect(card.getByRole("button", { name: "Change date or time" })).toBeTruthy();
+  });
+});
+
+describe("cancelling from the hub", () => {
+  it("asks in a dialog saying where the money goes and the game it calls off; kept, nothing is cancelled", async () => {
+    route = (u, init) =>
+      u === "/api/my/bookings/cancel" && init?.method === "POST"
+        ? json({ preview: { refund: 20, kept: 0, late: false, keptPercent: null, how: "credit", game: { id: 4, told: 2 } } })
+        : undefined;
+    await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 1 })])} />);
+    await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
+    await settle();
+    const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    const said = within(dialog).getByTestId("cancel-consequences").textContent;
+    expect(said).toContain("RM20 goes back to your Arena credit at once, with a credit note.");
+    expect(said).toContain("This also calls off your open game on it: 2 players in it or waiting are told");
+    expect(calls.find((c) => c.url === "/api/my/bookings/cancel")?.body).toEqual({ bookingId: 7, preview: true });
+    await act(async () => void within(dialog).getByRole("button", { name: "Keep it" }).click());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls.filter((c) => c.url === "/api/my/bookings/cancel" && !c.body?.preview)).toEqual([]);
+  });
+
+  it("confirmed, cancels, says so, and reads the bookings and the money sections again", async () => {
+    const before = accountSummaryOf([row()], { money: { credit: [{ venueId: 2, venueName: "Arena", balance: 15 }], perVenue: true, passes: 0, memberships: 0, receipts: 1 } });
+    const after = accountSummaryOf([{ ...row(), status: "cancelled" }], { money: { credit: [{ venueId: 2, venueName: "Arena", balance: 35 }], perVenue: true, passes: 0, memberships: 0, receipts: 1 } });
+    route = (u, init) => {
+      if (u === "/api/my/bookings/cancel" && init?.method === "POST")
+        return JSON.parse(init.body!).preview ? json({ preview: { refund: 20, kept: 0, late: false, keptPercent: null, how: "credit", game: null } }) : json({ kept: 0, refunds: [] });
+      if (u.startsWith("/api/my/summary")) return json(after);
+      return undefined;
+    };
+    await show(<AccountHub initial={before} />);
+    const wallet = fetched("/api/my/wallet");
+    const passes = fetched("/api/my/passes");
+    expect(wallet).toBeGreaterThan(0);
+    await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
+    await settle();
+    await act(async () => void within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel booking" }).click());
+    await settle();
+    await settle();
+    expect(screen.getByTestId("booking-notice").textContent).toBe("Booking cancelled.");
+    expect(fetched("/api/my/summary")).toBe(1);
+    // The credit, passes and memberships read again, so they show the credit back (FAM-09).
+    expect(fetched("/api/my/wallet")).toBeGreaterThan(wallet);
+    expect(fetched("/api/my/passes")).toBeGreaterThan(passes);
+    expect(screen.getByTestId("money-headline").textContent).toContain("Arena credit RM35");
+    expect(screen.queryByTestId("booking-card-MS-HUB001")).toBeNull();
+  });
+});
+
+describe("a part drawn only near the screen", () => {
+  let observers: { callback: IntersectionObserverCallback; el: Element | null }[];
+  beforeEach(() => {
+    observers = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        entry: { callback: IntersectionObserverCallback; el: Element | null };
+        constructor(callback: IntersectionObserverCallback) {
+          this.entry = { callback, el: null };
+          observers.push(this.entry);
+        }
+        observe(el: Element) {
+          this.entry.el = el;
+        }
+        disconnect() {}
+        unobserve() {}
+        takeRecords() {
+          return [];
+        }
+      }
+    );
+  });
+
+  it("keeps its space and fetches nothing until it comes near, then draws its detail", async () => {
+    await show(
+      <LazySection id="money" title="Money" reserve={420} headline={<p>Arena credit RM35</p>}>
+        <p>the detail</p>
+      </LazySection>
+    );
+    const part = screen.getByTestId("hub-money");
+    expect(part.dataset.state).toBe("waiting");
+    expect(part.style.minHeight).toBe("420px");
+    expect(screen.getByRole("heading", { name: "Money" })).toBeTruthy();
+    expect(screen.getByText("Arena credit RM35")).toBeTruthy();
+    expect(screen.queryByText("the detail")).toBeNull();
+    await act(async () => observers[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    expect(part.dataset.state).toBe("shown");
+    expect(part.style.minHeight).toBe("");
+    expect(screen.getByText("the detail")).toBeTruthy();
+  });
+
+  it("is drawn at once when the address asks for it or a place inside it", async () => {
+    window.history.replaceState(null, "", "/account#attendance-12");
+    await show(
+      <LazySection id="family" title="Family" reserve={300} anchors={["people", "attendance"]}>
+        <p>the people</p>
+      </LazySection>
+    );
+    expect(screen.getByText("the people")).toBeTruthy();
+  });
+
+  it("on the hub, Money and Family wait while Coming up is drawn, and nothing of theirs is fetched", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()], { family: { people: 1, toAnswer: 0 } })} />);
+    expect(screen.getByTestId("booking-card-MS-HUB001")).toBeTruthy();
+    expect(screen.getByTestId("hub-money").dataset.state).toBe("waiting");
+    expect(screen.getByTestId("hub-family").dataset.state).toBe("waiting");
+    expect(Number.parseInt(screen.getByTestId("hub-family").style.minHeight)).toBeGreaterThan(0);
+    expect(fetched("/api/my/wallet")).toBe(0);
+    expect(fetched("/api/my/people")).toBe(0);
+  });
+});
+
+describe("a person's consequential choices", () => {
+  const PERSON = { id: 41, displayName: "Aisha", birthYear: 2015, relationship: "parent", authorityDeclaredAt: "", createdAt: "", archivedAt: null, otherGuardians: 0, linked: false, reminderCopy: false };
+  beforeEach(() => {
+    route = (u, init) =>
+      u.startsWith("/api/my/people") && (init?.method ?? "GET") === "GET"
+        ? json({ people: [PERSON], own: null, requests: { toAnswer: [], pending: [], paused: [], changes: [] } })
+        : u === "/api/my/people" && init?.method === "PATCH"
+          ? json({ ok: true })
+          : undefined;
+  });
+
+  it("sit in the person's sheet as buttons, each asked in a dialog; the add form is folded", async () => {
+    await show(<ManagedPeople />);
+    expect(screen.queryByRole("button", { name: "Stop managing" })).toBeNull();
+    expect((screen.getByText("Add another person").closest("details") as HTMLDetailsElement).open).toBe(false);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "More for Aisha" })));
+    const sheet = within(screen.getByRole("dialog", { name: "More for Aisha" }));
+    await act(async () => void fireEvent.click(sheet.getByRole("button", { name: "Stop managing" })));
+    const asked = screen.getByRole("dialog", { name: "Stop managing Aisha?" });
+    await act(async () => void fireEvent.click(within(asked).getByRole("button", { name: "Not now" })));
+    expect(calls.filter((c) => c.method === "PATCH")).toEqual([]);
+
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "More for Aisha" })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog", { name: "More for Aisha" })).getByRole("button", { name: "Stop being their guardian" })));
+    const end = screen.getByRole("dialog", { name: "Stop being Aisha's guardian?" });
+    fireEvent.change(within(end).getByLabelText("Why? (optional, kept with the record)"), { target: { value: "Moved abroad" } });
+    await act(async () => void fireEvent.click(within(end).getByRole("button", { name: "Stop being their guardian" })));
+    await settle();
+    expect(calls.find((c) => c.method === "PATCH")).toEqual({ url: "/api/my/people", method: "PATCH", body: { id: 41, end: true, reason: "Moved abroad" } });
+  });
+});

@@ -361,6 +361,10 @@ function EnrolModal({
   // Who takes the places: the adult, and people they manage, each a place of their own (lib/participant-bookings.ts).
   const people = useManagedPeople(signedIn);
   const { forIds, meToo, choose: chooseWho } = useStartingWho(people);
+  // An account managing people ticks who takes part; with nobody ticked there is no price, and "tick at least
+  // one" waits for an attempt to enrol.
+  const nobody = people.length > 0 && forIds.length === 0 && !meToo;
+  const [triedNobody, setTriedNobody] = useState(false);
   // A class with an age range (lib/class-entry.ts): each person's declared date of birth ("self" or a person's id), or the adult's
   // word that they are within the ages; at the counter, staff's reason for enrolling outside them, offered once a refusal says so.
   const ranged = hasAgeRange(session);
@@ -428,6 +432,10 @@ function EnrolModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (nobody) {
+      setTriedNobody(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -647,6 +655,7 @@ function EnrolModal({
                 ids={forIds}
                 meToo={meToo}
                 onChange={chooseWho}
+                tried={triedNobody}
               />
               {!isFull && <ClassIncluded t={t} classId={session.id} phone={phone} signedIn={signedIn} ids={forIds} meToo={meToo} onFree={setFree} />}
               {paying > 1 && (
@@ -771,7 +780,9 @@ function EnrolModal({
                       : t("classes.enrolling")
                     : isFull
                       ? t("classes.joinWaitlist")
-                      : t("classes.enrolPrice", { price: total })}
+                      : nobody
+                        ? t("classes.enrol")
+                        : t("classes.enrolPrice", { price: total })}
                 </button>
               </div>
             </form>

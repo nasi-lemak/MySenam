@@ -157,6 +157,7 @@ describe("ladders", () => {
       await page.goto(`${url}/account`);
       const row = page.locator("li, div").filter({ hasText: code }).filter({ has: page.getByRole("button", { name: "Cancel booking" }) }).last();
       await row.getByRole("button", { name: "Cancel booking" }).click();
+      await page.getByRole("dialog", { name: "Cancel this booking?" }).getByRole("button", { name: "Cancel booking" }).click();
       await page.getByText(/cancelled/i).first().waitFor();
       await page.goto(`${url}/ladders/${ladderId}`);
       await page.getByText("No court is held for a challenge.", { exact: false }).waitFor();

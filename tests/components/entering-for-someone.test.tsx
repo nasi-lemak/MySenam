@@ -15,7 +15,8 @@ import { DEFAULT_RULES } from "../../src/lib/tournament-rules";
  * that person's date of birth, partner and entry mark by their name, not
  * "your"; the fee of an entry or league place made for them says whose it
  * is; the league's join form asks for their partner by their name. The
- * guardian entering themself is asked as before.
+ * guardian entering themself is asked as before. Nobody is chosen for them:
+ * the form asks who first, and its button names the choice.
  */
 
 const mixedJuniors = {
@@ -95,7 +96,17 @@ describe("a tournament entered for somebody the account acts for", () => {
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "pay", entryId: 9 });
 
-    // Myself first: as before.
+    // Nobody is entered by default: the form asks who first.
+    expect((screen.getByLabelText("Who is entering") as HTMLSelectElement).value).toBe("");
+    expect(screen.queryByLabelText("Your date of birth")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Enter (myself|Aina|Hana)/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    await act(async () => {});
+    expect(posts.filter((p) => p.action === "enter")).toEqual([]);
+
+    // Myself: as before.
+    fireEvent.change(screen.getByLabelText("Who is entering"), { target: { value: "me" } });
+    expect(screen.getByRole("button", { name: "Enter myself" })).toBeTruthy();
     expect(screen.getByLabelText("Your date of birth")).toBeTruthy();
     expect(screen.getByLabelText("Your partner's name")).toBeTruthy();
     expect(screen.getByLabelText("Your partner's date of birth")).toBeTruthy();
@@ -110,7 +121,7 @@ describe("a tournament entered for somebody the account acts for", () => {
     fireEvent.change(screen.getByLabelText("Aina's date of birth"), { target: { value: "2014-02-01" } });
     fireEvent.change(screen.getByLabelText("Aina's partner's date of birth"), { target: { value: "2014-05-01" } });
     fireEvent.click(screen.getByLabelText(/A parent or guardian of each entrant under 18 agrees/));
-    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enter Aina" }));
     await act(async () => {});
     expect(posts.at(-1)).toMatchObject({
       action: "enter",
@@ -133,6 +144,7 @@ describe("a tournament entered for somebody the account acts for", () => {
       </LanguageProvider>
     );
     await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Siapa yang menyertai"), { target: { value: "me" } });
     expect(screen.getByLabelText("Masa atau catatan penyertaan anda (pilihan, untuk penyusunan)")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Siapa yang menyertai"), { target: { value: "4" } });
     expect(screen.getByLabelText("Masa atau catatan penyertaan Hana (pilihan, untuk penyusunan)")).toBeTruthy();
@@ -192,11 +204,14 @@ describe("a league place held for somebody the account acts for", () => {
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "pay", playerId: 11 });
 
-    // Myself first; then Aina.
+    // Nobody by default; myself; then Aina, and the button names her.
+    expect(screen.queryByLabelText("Your partner's name")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Who is joining"), { target: { value: "me" } });
     expect(screen.getByLabelText("Your partner's name")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join the league myself" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Who is joining"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("Aina's partner's name"), { target: { value: "Danial" } });
-    fireEvent.click(screen.getByRole("button", { name: "Join the league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enter Aina in the league" }));
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "join", partnerName: "Danial", participantId: 5 });
   });

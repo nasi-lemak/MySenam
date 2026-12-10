@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { safePath } from "@/lib/safe-path";
+import { FormError, invalidProps } from "@/components/ui/FormError";
+import { Button } from "@/components/ui/Button";
 
 /** Ask for a link to set a new password. `?kind=admin` is for venue staff. */
 export default function ForgotPasswordPage() {
@@ -65,16 +67,13 @@ export default function ForgotPasswordPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+              {...invalidProps("forgot-error", error)}
             />
           </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {busy ? t("auth.working") : t("reset.send")}
-          </button>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          <FormError id="forgot-error" message={error} />
+          <Button type="submit" size="lg" full busy={busy} busyLabel={t("auth.working")}>
+            {t("reset.send")}
+          </Button>
         </form>
       )}
       <a href={kind === "admin" ? "/admin" : next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="block text-center text-sm text-brand-700 underline">
