@@ -12,7 +12,7 @@ import { addDays, formatHour, isPastSlot, slotStartsAt, todayISO } from "./time"
 import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
 import type { Sport } from "./types";
-import { money } from "./region";
+import { money, region } from "./region";
 import { signOffHolds } from "./sign-offs";
 import { NAMES_PARTICIPANTS } from "./participants";
 import { blockedBetween, blockedInGame, related } from "./player-safety";
@@ -246,6 +246,9 @@ interface GameRow {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+/** Where GAME_SELECT's columns end and its tables begin: a search adds columns of its own here (`openGamesMatching`). */
+const GAME_FROM_LINE = "\n    FROM open_games g\n";
+
 const GAME_SELECT = `
   SELECT g.id, g.booking_id, b.code AS booking_code, g.host_id, u.name AS host_name, hl.level AS host_level,
          v.id AS venue_id, v.name AS venue_name, v.area, v.lat, v.lng, v.time_zone, COALESCE(wc.name, c.name) AS court_name, b.sport,
@@ -424,6 +427,24 @@ export async function hostableBookings(userId: number): Promise<string[]> {
     .prepare(`${HOSTABLE_SELECT} WHERE b.user_id = ? AND b.status = 'confirmed' AND b.class_id IS NULL AND b.date >= ? ORDER BY b.date, b.start_min`)
     .all(userId, addDays(todayISO(), -1))) as HostableRow[];
   return rows.filter((b) => !bookingRefusal(b, userId) && !bookingInUse(b)).map((b) => b.code);
+}
+
+/**
+ * The person's bookings still to come that a game cannot be opened on, each with why, in the words opening one would
+ * refuse it with (`error`, and `code` where the refusal has one): so "Host a game" with no booking to use says why each
+ * cannot take a game, rather than nothing. Bookings already begun are left out. The same one query as `hostableBookings`.
+ */
+export async function notHostable(userId: number): Promise<{ code: string; error: string; errorCode?: string }[]> {
+  const rows = (await getDb()
+    .prepare(`${HOSTABLE_SELECT} WHERE b.user_id = ? AND b.status = 'confirmed' AND b.class_id IS NULL AND b.date >= ? ORDER BY b.date, b.start_min LIMIT 20`)
+    .all(userId, addDays(todayISO(), -1))) as HostableRow[];
+  const out: { code: string; error: string; errorCode?: string }[] = [];
+  for (const b of rows) {
+    if (isPastSlot(b.date, hoursOf(b.start_min), venueZoneOf(b))) continue;
+    const no = bookingRefusal(b, userId) ?? bookingInUse(b);
+    if (no) out.push({ code: b.code, error: no.error, ...(no.code ? { errorCode: no.code } : {}) });
+  }
+  return out;
 }
 
 export async function openGame(
@@ -1437,35 +1458,30 @@ type GameFilter = {
 /** The most rows one search reads. */
 const GAME_ROWS = 200;
 
-export async function findGames(filter: GameFilter & { forUser?: number; limit?: number }): Promise<OpenGame[]> {
-  const games = (await openGamesMatching(filter)).games;
-  const shown = games.slice(0, filter.limit ?? 60);
-  if (filter.forUser !== undefined) {
-    // Where the viewer stands in each, in one query however many games are shown.
-    const places = await myPlaces(filter.forUser, shown.map((g) => g.id));
-    for (const g of shown) {
-      g.yours = g.hostId === filter.forUser;
-      g.mine = g.yours ? null : (places.get(g.id) ?? null);
-    }
-  }
-  return shown;
+/**
+ * Not begun, on the venue's clock: its start (a day, and minutes into it; past 24:00 is the next morning) still ahead of
+ * now where the venue is, as `isPastSlot` says it, so a count is never of games already begun. The zone is the one staff
+ * chose, else the install's: a venue's pin can only name a zone of the country's, and each country's zones share one
+ * offset (lib/region.ts), so this is the venue's clock to the minute.
+ */
+function notBegunClause(): { sql: string; params: string[] } {
+  const zones = region().timeZones;
+  return {
+    sql: `(COALESCE(g.was_date, b.date)::date + make_interval(mins => COALESCE(g.was_start_min, b.start_min)))
+           > (now() AT TIME ZONE (CASE WHEN v.time_zone IN (${zones.map(() => "?").join(",")}) THEN v.time_zone ELSE ? END))`,
+    params: [...zones, region().timeZone],
+  };
 }
 
 /**
- * How many games each of the next fourteen days has for these choices (any
- * day), for the date strip (ADR 0083); null when there are more than one
- * search reads, so no day is ever shown fewer than it has.
+ * What every search of open games shares: listed, public, open, confirmed, within the two weeks (or the day asked), not
+ * begun, with a place or a waiting list, and the choices given. The list, its counts and the hub's previews all filter
+ * here, in the database, so nothing is lost behind a bound read first (B121). Null when the choices can match nothing.
  */
-export async function gameDays(filter: Omit<GameFilter, "date">): Promise<Record<string, number> | null> {
-  const { games, complete } = await openGamesMatching(filter);
-  if (!complete) return null;
-  const days: Record<string, number> = {};
-  for (const g of games) days[g.date] = (days[g.date] ?? 0) + 1;
-  return days;
-}
-
-async function openGamesMatching(filter: GameFilter): Promise<{ games: OpenGame[]; complete: boolean }> {
+function openGameClauses(filter: GameFilter): { where: string; params: (string | number)[] } | null {
+  if (filter.venueIds && filter.venueIds.length === 0) return null;
   const today = todayISO();
+  const notBegun = notBegunClause();
   const clauses = [
     "g.status = 'open'",
     "g.visibility = 'public'",
@@ -1473,10 +1489,11 @@ async function openGamesMatching(filter: GameFilter): Promise<{ games: OpenGame[
     listRule(filter.venueIds),
     "b.date >= ?",
     "b.date <= ?",
+    notBegun.sql,
     // Full games only where they keep a waiting list.
     "(g.waitlist = 1 OR (SELECT COUNT(*) FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) < g.spots)",
   ];
-  const params: (string | number)[] = [filter.date ?? today, filter.date ?? addDays(today, 14)];
+  const params: (string | number)[] = [filter.date ?? today, filter.date ?? addDays(today, 14), ...notBegun.params];
   if (filter.sport) {
     clauses.push("b.sport = ?");
     params.push(filter.sport);
@@ -1494,7 +1511,6 @@ async function openGamesMatching(filter: GameFilter): Promise<{ games: OpenGame[
     params.push(filter.who);
   }
   if (filter.venueIds) {
-    if (filter.venueIds.length === 0) return { games: [], complete: true };
     clauses.push(`v.id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
   }
@@ -1504,24 +1520,93 @@ async function openGamesMatching(filter: GameFilter): Promise<{ games: OpenGame[
     clauses.push("v.lat BETWEEN ? AND ? AND v.lng BETWEEN ? AND ?");
     params.push(filter.near.lat - dLat, filter.near.lat + dLat, filter.near.lng - dLng, filter.near.lng + dLng);
   }
+  return { where: clauses.join(" AND "), params };
+}
+
+/** How far, where a place was given and the venue is within the distance asked (the database narrows to a box; this is the circle); null when outside it. */
+function withinReach(near: Near | undefined, at: { lat: number | null; lng: number | null }): number | null {
+  if (!near) return 0;
+  const km = Math.round(distanceM(near, { lat: at.lat!, lng: at.lng! }) / 100) / 10;
+  return km > near.km ? null : km;
+}
+
+/**
+ * Open games for these choices, soonest first, read and filtered in the database. `limit`: how many are wanted (at most
+ * `GAME_ROWS`, sixty when not given). `perSport`: at most this many of each sport, each sport's soonest (the Play hub's
+ * all-sports taste, so one busy sport does not hide the rest).
+ */
+export async function findGames(filter: GameFilter & { forUser?: number; limit?: number; perSport?: number }): Promise<OpenGame[]> {
+  const shown = await openGamesMatching(filter, Math.min(filter.limit ?? 60, GAME_ROWS), filter.perSport);
+  if (filter.forUser !== undefined) {
+    // Where the viewer stands in each, in one query however many games are shown.
+    const places = await myPlaces(filter.forUser, shown.map((g) => g.id));
+    for (const g of shown) {
+      g.yours = g.hostId === filter.forUser;
+      g.mine = g.yours ? null : (places.get(g.id) ?? null);
+    }
+  }
+  return shown;
+}
+
+/**
+ * How many open games there are for these choices, by sport and by day (the next fourteen, or the day asked): one query
+ * grouped in the database, so every sport and every day is counted however many games there are (B121). For the Play
+ * hub's sport chips and empty states, and the date strip on /games (ADR 0083).
+ */
+export async function openGameCounts(filter: GameFilter): Promise<{ sports: Partial<Record<Sport, number>>; days: Record<string, number> }> {
+  const out = { sports: {} as Partial<Record<Sport, number>>, days: {} as Record<string, number> };
+  const where = openGameClauses(filter);
+  if (!where) return out;
+  // With a place given, by venue too, so the circle around it is drawn here: a row per sport, day and venue at most.
   const rows = (await getDb()
-    .prepare(`${GAME_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY b.date, b.start_min, g.id LIMIT ${GAME_ROWS + 1}`)
-    .all(...params)) as GameRow[];
-  const complete = rows.length <= GAME_ROWS;
+    .prepare(
+      `SELECT b.sport, COALESCE(g.was_date, b.date) AS date, ${filter.near ? "v.lat, v.lng" : "NULL::float AS lat, NULL::float AS lng"}, COUNT(*)::int AS n
+         FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
+        WHERE ${where.where}
+        GROUP BY 1, 2, 3, 4`
+    )
+    .all(...where.params)) as { sport: Sport; date: string; lat: number | null; lng: number | null; n: number }[];
+  for (const r of rows) {
+    if (withinReach(filter.near, r) === null) continue;
+    out.sports[r.sport] = (out.sports[r.sport] ?? 0) + Number(r.n);
+    out.days[r.date] = (out.days[r.date] ?? 0) + Number(r.n);
+  }
+  return out;
+}
+
+/** How many games each of the next fourteen days has for these choices (any day), for the date strip (ADR 0083). */
+export async function gameDays(filter: Omit<GameFilter, "date">): Promise<Record<string, number>> {
+  return (await openGameCounts(filter)).days;
+}
+
+/** The ranking of each sport's games, soonest first, for `perSport`: added to the columns read. */
+const SPORT_RANK = ", row_number() OVER (PARTITION BY b.sport ORDER BY b.date, b.start_min, g.id) AS sport_rank, b.date AS sort_date, b.start_min AS sort_min";
+
+async function openGamesMatching(filter: GameFilter, limit: number, perSport?: number): Promise<OpenGame[]> {
+  const where = openGameClauses(filter);
+  if (!where) return [];
+  // With a place given, the circle is drawn after the read, so the read is the whole bound; else only what is wanted.
+  const rows = filter.near ? GAME_ROWS : limit;
+  const sql = perSport
+    ? `SELECT * FROM (${GAME_SELECT.replace(GAME_FROM_LINE, `${SPORT_RANK}${GAME_FROM_LINE}`)} WHERE ${where.where}) x
+        WHERE x.sport_rank <= ? ORDER BY x.sort_date, x.sort_min, x.id LIMIT ${rows}`
+    : `${GAME_SELECT} WHERE ${where.where} ORDER BY b.date, b.start_min, g.id LIMIT ${rows}`;
+  const found = (await getDb()
+    .prepare(sql)
+    .all(...where.params, ...(perSport ? [perSport] : []))) as GameRow[];
 
   const games: OpenGame[] = [];
-  for (const r of rows) {
+  for (const r of found) {
+    // Begun in the moment since the database looked: left out.
     if (isPastSlot(r.date, hoursOf(r.start_min), venueZoneOf(r))) continue;
+    const km = withinReach(filter.near, r);
+    if (km === null) continue;
     const game = toGame(r);
-    if (filter.near) {
-      const km = Math.round(distanceM(filter.near, { lat: r.lat!, lng: r.lng! }) / 100) / 10;
-      if (km > filter.near.km) continue;
-      game.distanceKm = km;
-    }
+    if (filter.near) game.distanceKm = km;
     games.push(game);
   }
   if (filter.near) games.sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-  return { games: complete ? games : games.slice(0, GAME_ROWS), complete };
+  return games.slice(0, limit);
 }
 
 async function myPlace(userId: number, gameId: number): Promise<OpenGame["mine"]> {

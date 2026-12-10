@@ -34,6 +34,12 @@ export function orderSports(have: Iterable<string>, offered: readonly string[]):
 /** How many games the hub shows: a taste, with the full list one link away. */
 export const PLAY_GAMES_SHOWN = 6;
 
+/**
+ * All sports: how many of each sport's soonest games the hub reads, so one busy sport does not hide the rest (B121):
+ * at least two of each, all six of the one sport where only one has games.
+ */
+export const perSportShare = (sports: number) => Math.max(2, Math.ceil(PLAY_GAMES_SHOWN / Math.max(sports, 1)));
+
 export interface GamesPreview {
   /** Starting later today. */
   today: OpenGame[];
