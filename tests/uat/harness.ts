@@ -370,6 +370,22 @@ export async function gone(locator: import("playwright-core").Locator, timeout =
 }
 
 /**
+ * The site's own confirmation (src/components/ui/ConfirmDialog.tsx), in place of the browser's `confirm()`: waits for
+ * the dialog, returns what it says (its heading, then the consequence), and answers it: going ahead by default, or
+ * keeping things as they are with `{ choose: false }`. The dialog is gone when this returns.
+ */
+export async function confirmOnPage(page: Page, opts: { choose?: boolean } = {}): Promise<string> {
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  const said = ((await dialog.innerText()) ?? "").replace(/\s+/g, " ").trim();
+  const buttons = dialog.getByRole("button");
+  // The safe choice comes first, the action last (ConfirmDialog's order).
+  await (opts.choose === false ? buttons.first() : buttons.last()).click();
+  await dialog.waitFor({ state: "detached" });
+  return said;
+}
+
+/**
  * The booking form's promo code (and pass), folded behind one link until asked for, or open already when the account holds
  * a pass (docs/features/booking.md#on-the-venue-page): opens it if it is folded, and waits for the code's field.
  */
