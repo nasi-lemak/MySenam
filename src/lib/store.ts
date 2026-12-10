@@ -1616,6 +1616,8 @@ const MAX_VENUE_PAGE_SIZE = 100;
 function venueFilter(opts: {
   area?: string;
   sport?: Sport;
+  /** With `sport`: a venue running it only as classes counts too (the front page, whose activity covers its classes). */
+  classesToo?: boolean;
   venueIds?: number[];
   near?: Near;
   amenities?: AmenityFilter[];
@@ -1645,7 +1647,7 @@ function venueFilter(opts: {
   const features = (opts.courtFilters ?? []).map(courtFilterSql);
   if (opts.sport || features.length > 0) {
     clauses.push(
-      `EXISTS (SELECT 1 FROM courts c WHERE c.venue_id = v.id${opts.sport ? ` AND ${offersSql()} AND NOT c.classes_only` : ""}${features.map((f) => ` AND ${f}`).join("")})`
+      `EXISTS (SELECT 1 FROM courts c WHERE c.venue_id = v.id${opts.sport ? ` AND ${offersSql()}${opts.classesToo ? "" : " AND NOT c.classes_only"}` : ""}${features.map((f) => ` AND ${f}`).join("")})`
     );
     if (opts.sport) params.push(opts.sport);
   }
@@ -1674,6 +1676,7 @@ export async function listVenuePage(
   opts: {
     area?: string;
     sport?: Sport;
+    classesToo?: boolean;
     venueIds?: number[];
     near?: Near;
     amenities?: AmenityFilter[];
@@ -1727,7 +1730,7 @@ export async function listVenuePage(
 
 /** Each area with how many venues are in it, for browsing by area. */
 export async function listAreaCounts(
-  opts: { sport?: Sport; venueIds?: number[] } = {}
+  opts: { sport?: Sport; classesToo?: boolean; venueIds?: number[] } = {}
 ): Promise<{ area: string; venues: number }[]> {
   const filter = venueFilter(opts);
   return (await getDb()
@@ -2156,12 +2159,16 @@ const ROOMIEST: Busyness[] = ["quiet", "filling", "busy", "full"];
  */
 export async function searchShape(
   input: Pick<SearchInput, "sport" | "date" | "area" | "venueIds" | "near" | "courtFilters" | "amenities"> & { limit?: number }
-): Promise<{ counted: boolean; walkIns: WalkInResult[] }> {
+): Promise<{ counted: boolean; walkIns: WalkInResult[]; reached: number; mostPeople: number }> {
   const reach = await searchRows(input);
-  const counted = reach.some((r) => placesPerBooking(courtFor(toCourt(r), input.sport)) > 1);
+  // The most people one booking of any of them takes, and so whether a booking counts people at all.
+  const mostPeople = reach.reduce((most, r) => Math.max(most, placesPerBooking(courtFor(toCourt(r), input.sport))), 0);
+  const counted = mostPeople > 1;
+  // How many resources of the activity the search reaches at all: none says why nothing was found (DSC-16).
+  const reached = reach.length;
   // Only a resource with places takes entries: a search for courts held whole goes no further.
   const rows = reach.filter((r) => toCourt(r).capacity > 1);
-  if (rows.length === 0) return { counted, walkIns: [] };
+  if (rows.length === 0) return { counted, walkIns: [], reached, mostPeople };
   const days = await courtDays(
     rows.map((r) => courtFor(toCourt(r), input.sport)),
     input.date
@@ -2204,7 +2211,7 @@ export async function searchShape(
   }
   const out = [...byVenue.values()];
   out.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.venue.name.localeCompare(b.venue.name) || a.venue.id - b.venue.id);
-  return { counted, walkIns: out.slice(0, Math.min(Math.max(input.limit ?? 60, 1), 200)) };
+  return { counted, walkIns: out.slice(0, Math.min(Math.max(input.limit ?? 60, 1), 200)), reached, mostPeople };
 }
 
 const DROP_IN_MS = 10 * 60_000;

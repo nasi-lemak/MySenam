@@ -23,8 +23,14 @@ function weekdayName(day: number, locale: string): string {
  * each venue and activity with the next free times near their usual one, a
  * tap each to the venue's booking form with it picked, and the venue's other
  * times. Nothing at all signed out, or for somebody with no bookings yet.
+ *
+ * `reserve` (the front page, where the server already knows there is a usual place): its space is kept from the
+ * first paint, one row of cards of a set height that scrolls sideways below a wide screen, so nothing below it moves
+ * when the times arrive (DSC-06 of the product redesign audit, 10 December 2026).
  */
-export function YourUsual({ className = "" }: { className?: string }) {
+const RESERVED_CARD = "min-h-40 w-72 shrink-0 lg:w-auto";
+
+export function YourUsual({ className = "", reserve = false }: { className?: string; reserve?: boolean }) {
   const t = useT();
   const [places, setPlaces] = useState<Place[] | null>(null);
 
@@ -39,15 +45,27 @@ export function YourUsual({ className = "" }: { className?: string }) {
     };
   }, []);
 
+  const list = reserve ? "mt-3 flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible" : "mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
+  if (reserve && places === null)
+    return (
+      <section className={className} data-testid="your-usual" aria-labelledby="your-usual-title" aria-busy="true">
+        <h2 id="your-usual-title" className="text-lg font-bold">
+          {t("usual.title")}
+        </h2>
+        <ul className={list} aria-hidden="true">
+          <li className={`${RESERVED_CARD} rounded-xl border border-slate-200 bg-slate-50`} data-testid="your-usual-reserved" />
+        </ul>
+      </section>
+    );
   if (!places || places.length === 0) return null;
   return (
     <section className={className} data-testid="your-usual" aria-labelledby="your-usual-title">
       <h2 id="your-usual-title" className="text-lg font-bold">
         {t("usual.title")}
       </h2>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className={list}>
         {places.map((p) => (
-          <li key={`${p.venueId}:${p.sport}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`usual-${p.venueId}-${p.sport}`}>
+          <li key={`${p.venueId}:${p.sport}`} className={`${reserve ? `${RESERVED_CARD} ` : ""}rounded-xl border border-slate-200 bg-white p-4 shadow-sm`} data-testid={`usual-${p.venueId}-${p.sport}`}>
             <p className="truncate font-semibold text-slate-900">
               <ActivityGlyph sport={p.sport} /> {p.venueName}
             </p>

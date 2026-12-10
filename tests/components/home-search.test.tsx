@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 import { HomeSearch } from "../../src/app/HomeSearch";
 import { LanguageProvider } from "../../src/components/Language";
@@ -42,6 +43,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   push.mockReset();
+  replace.mockReset();
 });
 
 describe("choosing what to do", () => {
@@ -57,11 +59,13 @@ describe("choosing what to do", () => {
 
   it("changes the fields in place, keeping the activity where the new way has it", async () => {
     await show();
-    // The court search's own default is not carried over: a game of any activity, unless one is chosen.
+    // A guest starts on all activities in every way in, never on the most popular one (decision D-2).
+    expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("option", { name: "All activities" })).toBeTruthy();
     await act(async () => void fireEvent.click(mode(/Find a game/)));
     expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("");
     await act(async () => void fireEvent.click(mode(/Book a venue/)));
-    expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("badminton");
+    expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("");
     fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "futsal" } });
     await act(async () => void fireEvent.click(mode(/Find a game/)));
     expect(mode(/Find a game/).getAttribute("aria-checked")).toBe("true");
@@ -73,9 +77,9 @@ describe("choosing what to do", () => {
     await act(async () => void fireEvent.click(mode(/Join a class/)));
     expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("");
     expect(go().textContent).toContain("Find classes");
-    // Walking in is always for one activity, and says admission is the venue's to give.
+    // Walking in says admission is the venue's to give; all activities until one is chosen.
     await act(async () => void fireEvent.click(mode(/Drop in/)));
-    expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("gym");
+    expect((screen.getByLabelText("Activity") as HTMLSelectElement).value).toBe("");
     expect(screen.getByText(/decides on the day whether there is room/)).toBeTruthy();
   });
 
@@ -91,6 +95,21 @@ describe("choosing what to do", () => {
     expect(mode(/Drop in/).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("stacks the ways in one to a row on a narrow phone in Tamil, where their names are long", async () => {
+    render(
+      <LanguageProvider locale="ta">
+        <HomeSearch offers={all} start={{}} />
+      </LanguageProvider>
+    );
+    await act(async () => {});
+    const grid = screen.getByTestId("home-modes").className;
+    expect(grid).toMatch(/(^| )grid-cols-1( |$)/);
+    expect(grid).toMatch(/min-\[420px\]:grid-cols-2/);
+    cleanup();
+    await show();
+    expect(screen.getByTestId("home-modes").className).not.toMatch(/(^| )grid-cols-1( |$)/);
+  });
+
   it("offers only the ways in there are, and no choice at all where there is one", async () => {
     await show(all.slice(0, 3));
     expect(screen.getAllByRole("radio")).toHaveLength(3);
@@ -103,8 +122,9 @@ describe("choosing what to do", () => {
 });
 
 describe("searching", () => {
-  it("hands a court search over with the day and time of day chosen", async () => {
+  it("hands a court search over with the activity, day and time of day chosen", async () => {
     await show();
+    fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "badminton" } });
     fireEvent.change(screen.getByLabelText("When"), { target: { value: addDays(todayISO(), 1) } });
     fireEvent.change(screen.getByLabelText("Time"), { target: { value: "evening" } });
     await act(async () => void fireEvent.click(go()));
@@ -162,9 +182,32 @@ describe("the address and this browser's memory", () => {
     expect((screen.getByLabelText("Level") as HTMLSelectElement).value).toBe("beginner");
   });
 
+  it("has the page drawn again for a change of activity, scoping it, and only rewrites the address for anything else", async () => {
+    await show();
+    fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "futsal" } });
+    await act(async () => {});
+    expect(replace).toHaveBeenCalledWith("/?sport=futsal", { scroll: false });
+    // What the router would have done.
+    window.history.replaceState(null, "", "/?sport=futsal");
+    replace.mockReset();
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "evening" } });
+    await act(async () => {});
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps a chosen length in the address, and opens More options on it again", async () => {
+    window.history.replaceState(null, "", "/?sport=badminton&minutes=90");
+    await show();
+    expect(screen.getByRole("button", { name: "Fewer options" }).getAttribute("aria-expanded")).toBe("true");
+    expect((screen.getByLabelText("How long") as HTMLSelectElement).value).toBe("90");
+    await act(async () => void fireEvent.click(go()));
+    expect(push.mock.calls[0][0]).toContain("minutes=90");
+  });
+
   it("starts where the last search here left off, unless the address says otherwise", async () => {
     await show();
     await act(async () => void fireEvent.click(mode(/Drop in/)));
+    fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "gym" } });
     await act(async () => void fireEvent.click(go()));
     expect(push).toHaveBeenCalledWith(`/search?sport=gym&date=${todayISO()}&way=walkIn`);
     cleanup();
@@ -181,14 +224,28 @@ describe("the address and this browser's memory", () => {
 describe("a signed-in customer's usual activity", () => {
   const sport = () => (screen.getByLabelText("Activity") as HTMLSelectElement).value;
 
-  it("starts the court search on it rather than the most popular, without writing it into the address or carrying it to a game", async () => {
+  it("starts on it, shown as chosen, in every way in that offers it, without writing it into the address", async () => {
     await show(all, {}, "futsal");
     expect(sport()).toBe("futsal");
     expect(new URLSearchParams(window.location.search).get("sport")).toBeNull();
     await act(async () => void fireEvent.click(mode(/Find a game/)));
+    expect(sport()).toBe("futsal");
+    // Classes here are yoga only: all activities, and the usual one again where it is offered.
+    await act(async () => void fireEvent.click(mode(/Join a class/)));
     expect(sport()).toBe("");
     await act(async () => void fireEvent.click(mode(/Book a venue/)));
     expect(sport()).toBe("futsal");
+  });
+
+  it("gives way to all activities when they are chosen, written as sport=all", async () => {
+    await show(all, {}, "futsal");
+    fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "" } });
+    await act(async () => {});
+    expect(replace).toHaveBeenCalledWith("/?sport=all", { scroll: false });
+    cleanup();
+    window.history.replaceState(null, "", "/?sport=all");
+    await show(all, {}, "futsal");
+    expect(sport()).toBe("");
   });
 
   it("gives way to an activity in the address, and is passed over where the search does not offer it", async () => {
@@ -199,6 +256,6 @@ describe("a signed-in customer's usual activity", () => {
     window.history.replaceState(null, "", "/");
     window.localStorage.clear();
     await show(all, {}, "archery");
-    expect(sport()).toBe("badminton");
+    expect(sport()).toBe("");
   });
 });

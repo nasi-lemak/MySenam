@@ -14,6 +14,7 @@ import { formatMinute } from "@/lib/interval";
 import { money, shortDate } from "@/lib/region";
 import { sourceQuery } from "@/lib/booking-source";
 import { GameCard } from "@/components/games/GameCard";
+import { StatusPill, type StatusTone } from "@/components/StatusPill";
 
 /** "Today", "Tomorrow" or the day itself. */
 export function dayWord(t: T, date: string): string {
@@ -84,15 +85,44 @@ export function SportExplorer({ t, sports, source }: { t: T; sports: SportWays[]
   );
 }
 
-/** Open games with room, each the shared game card (components/games/GameCard.tsx), leading to the game's summary. */
+/**
+ * Where the viewer stands in a game, where the page asked (`findGames` with `forUser`): their own game, in it, asked
+ * and waiting for the host, invited, holding a freed place or on the waiting list. Null for a game they are not in,
+ * which keeps the card's own way in (*Join*, *Ask to join*).
+ */
+export function viewerStatus(t: T, g: Pick<OpenGame, "yours" | "mine" | "hostName">): { tone: StatusTone; text: string } | null {
+  if (g.yours) return { tone: "info", text: t("games.yours") };
+  switch (g.mine?.status) {
+    case "accepted":
+      return { tone: "success", text: t("games.in") };
+    case "requested":
+      return { tone: "warning", text: t("games.asked", { name: g.hostName }) };
+    case "invited":
+      return { tone: "info", text: t("games.status.invited") };
+    case "offered":
+      return { tone: "info", text: t("games.status.offered") };
+    case "waitlisted":
+      return { tone: "warning", text: t("games.status.waitlisted") };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Open games with room, each the shared game card (components/games/GameCard.tsx), leading to the game's summary. For
+ * somebody signed in, a game they host, are in or asked to join says so in place of *Join* or *Ask to join*.
+ */
 export function GameCards({ t, games }: { t: T; games: OpenGame[] }) {
   return (
     <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-games">
-      {games.map((g) => (
-        <li key={g.id}>
-          <GameCard t={t} game={g} href={`/games?game=${g.id}`} />
-        </li>
-      ))}
+      {games.map((g) => {
+        const status = viewerStatus(t, g);
+        return (
+          <li key={g.id}>
+            <GameCard t={t} game={g} href={`/games?game=${g.id}`} action={status ? <StatusPill tone={status.tone}>{status.text}</StatusPill> : undefined} />
+          </li>
+        );
+      })}
     </ul>
   );
 }

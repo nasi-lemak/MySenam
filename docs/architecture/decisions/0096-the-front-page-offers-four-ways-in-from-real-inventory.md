@@ -4,7 +4,8 @@
   the brief left them open. Supersedes the front-page part of the decision recorded in the roadmap on 22 November 2026 (the court search
   alone, with *Not booking a court?* beside it) and the front-page part of
   [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md). Amended 5 December 2026 by the owner: a signed-in customer's default
-  activity is their usual one (see *Changes*). The page is described in
+  activity is their usual one; and 10 December 2026 by the owner: a guest starts on all activities, the activity chosen scopes the
+  whole page, and prices are said per activity in its own unit (see *Changes*). The page is described in
   [discovery](../../features/discovery.md#the-front-page).
 
 ## Context
@@ -52,3 +53,16 @@ link and search kept working.
   their usual places, `usualFor` in `src/lib/usual.ts`, on a storefront only its venues) where that way offers it, rather than the most
   popular: somebody who plays badminton every week was offered the gym first. It is still a default: the address and this browser's memory
   come first, and it is not written into the address or carried to a game or class search.
+- **10 December 2026, the owner (decisions D-2 and D-3 of the product redesign round):**
+  - **No silent default (D-2).** A guest starts on *All activities* in every way in, never on the most popular one picked for them. A
+    signed-in customer's usual activity is pre-selected, visibly in the field, in every way in that offers it (no longer only the court
+    search and dropping in); it is still not written into the address, and choosing *All activities* over it is written `sport=all`.
+    Court search does the same: the activity in its address, else the usual one, else the only one there is, else it asks for one.
+  - **The activity scopes the whole page (D-2, option B).** The venue list with its area counts and card prices, the games, the classes,
+    the places to drop in and the activities to explore all follow the chosen activity, and the page says so with a way back to all.
+    The server draws the page for the activity in the address (or the usual one), so a change of activity redraws it. As a consequence
+    this browser no longer remembers an activity, only the way and a place: a remembered activity would scope the page without anybody
+    seeing why.
+  - **Prices per activity (D-3).** A venue's prices are said per activity with its unit (*from RM12 a court-hour*, *RM4 a person an
+    hour*), worked out from its resources (`src/lib/activity-prices.ts`), never one lowest price across activities.
+  - The front page's address also keeps the length (`minutes`), and the venue list's links carry the search panel's choices.

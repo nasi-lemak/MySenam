@@ -86,4 +86,33 @@ describe("your usual", () => {
     await show();
     expect(screen.queryByTestId("your-usual")).toBeNull();
   });
+
+  it("on the front page, keeps its space while it loads, so the page below does not jump when it arrives", async () => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await held;
+        return { ok: true, status: 200, json: async () => ({ usual: [HALL] }) };
+      })
+    );
+    render(
+      <LanguageProvider locale="en">
+        <YourUsual reserve />
+      </LanguageProvider>
+    );
+    await act(async () => {});
+    // Loading: its heading and a card's height already there, said to be busy.
+    expect(screen.getByTestId("your-usual").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Your usual" })).toBeTruthy();
+    expect(screen.getByTestId("your-usual-reserved").className).toMatch(/(^| )min-h-40( |$)/);
+    release();
+    await act(async () => {});
+    await act(async () => {});
+    // Arrived: the cards take the same height, no longer busy.
+    expect(screen.queryByTestId("your-usual-reserved")).toBeNull();
+    expect(screen.getByTestId("your-usual").getAttribute("aria-busy")).toBeNull();
+    expect(screen.getByTestId("usual-3-badminton").className).toMatch(/(^| )min-h-40( |$)/);
+  });
 });
