@@ -353,6 +353,9 @@ Every admin route calls `requireAdmin` (`src/lib/admin-auth.ts`), which also
 turns front-desk accounts away from the routes in `MANAGER_ONLY`
 (`src/lib/roles.ts`); a route that names a venue then calls `denyVenue`, so
 staff get a `403` for another venue's data even by calling the API directly.
+A booking found by its code calls `denyBookingVenue` instead: another venue's
+code answers `404`, as an unknown one does, so a code never confirms a
+booking elsewhere (`tests/qr-check-in.test.ts`).
 
 That is checked by tests rather than by care. `tests/routes.test.ts` globs
 every route under `/api/admin` and `/api/my`, calls each exported method with

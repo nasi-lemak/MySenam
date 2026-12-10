@@ -229,11 +229,11 @@ describe("the counter", () => {
     // Paid already: asked again, refused.
     const again = await counterRoute.POST(req("http://localhost/api/admin/bookings/passes", "POST", desk.cookie, { code, passCodes: [swimA.code, swimB.code] }));
     expect(await again.json()).toMatchObject({ code: "ALREADY_PAID" });
-    // Another venue's staff: not theirs to see.
+    // Another venue's staff: not theirs to see, nor to know it exists.
     const outsider = await createAdmin({ name: "Out", email: `pa-out${++n}@pa.test`, password: "a long enough password", venueId: 1, role: "desk" });
     if (!outsider.ok) throw new Error(outsider.error);
     const outCookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(outsider.admin.id)).token}`;
-    expect((await counterRoute.GET(req(`http://localhost/api/admin/bookings/passes?code=${code}`, "GET", outCookie))).status).toBe(403);
+    expect((await counterRoute.GET(req(`http://localhost/api/admin/bookings/passes?code=${code}`, "GET", outCookie))).status).toBe(404);
   });
 });
 

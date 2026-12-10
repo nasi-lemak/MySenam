@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { asStaff } from "@/lib/acting-staff";
 import { logAction } from "@/lib/activity";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { refusal } from "@/lib/api";
 import { tickOutbox } from "@/lib/notify";
 import { refundCancelled } from "@/lib/payments";
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code") ?? "";
   const venueId = code ? await getVenueIdForBookingCode(code) : null;
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   const booking = (await findBookingByCode(code))!;
   return NextResponse.json({ options: await withdrawOptions(booking, { kind: "staff", adminId: admin.id, name: admin.name }) }, { headers: { "Cache-Control": "no-store" } });
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (!what) return NextResponse.json({ error: "Say who comes off: participantId, customer, or unnamed places." }, { status: 400 });
   const venueId = await getVenueIdForBookingCode(body.code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   const booking = (await findBookingByCode(body.code))!;
   const reason = typeof body.reason === "string" ? body.reason : null;

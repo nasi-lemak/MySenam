@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { asStaff } from "@/lib/acting-staff";
 import { adjustBookingPrice, adjustmentsFor } from "@/lib/price-adjustments";
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (!code.trim()) return NextResponse.json({ error: "code is required." }, { status: 400 });
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   const b = (await getDb().prepare("SELECT id FROM bookings WHERE UPPER(code) = UPPER(?)").get(code.trim())) as { id: number };
   return NextResponse.json({ adjustments: (await adjustmentsFor([b.id])).get(b.id) ?? [] });
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body.code !== "string" || body.code.trim() === "") return NextResponse.json({ error: "code is required." }, { status: 400 });
   const venueId = await getVenueIdForBookingCode(body.code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   // As the manager, so a credit note it writes says who gave the money back (lib/acting-staff.ts).
   const result = await asStaff(admin, () =>

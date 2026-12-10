@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { canAccessVenue, denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { canAccessVenue, denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { notifyPaid, notifyPaidSeries } from "@/lib/notify";
 import {
   getVenueIdForBookingCode,
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
 
   // Paid, the way staff said (lib/counter-pay.ts): the same payment as *In & paid* and an extension paid for.

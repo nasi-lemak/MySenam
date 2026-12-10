@@ -27,7 +27,10 @@ These hold for every route below unless its row says otherwise.
   one), then the role: the front desk is refused what only a manager does
   (`403`, code `MANAGER_ONLY`; the list is `MANAGER_ONLY` in
   `src/lib/roles.ts`), and anything about a venue its staff do not run is
-  refused (`403`); branch staff see their venue, business managers their
+  refused (`403`), except a booking found by its code (or QR code), which
+  answers `404` exactly as a code that does not exist, so staff at one venue
+  never learn that a code is a booking at another (`denyBookingVenue` in
+  `src/lib/admin-auth.ts`); branch staff see their venue, business managers their
   branches, platform owners everything
   ([tenancy](tenancy.md)). Where the install requires two-factor authentication, an
   account without it is refused everything but setting it up (`403`, code
@@ -54,7 +57,7 @@ These hold for every route below unless its row says otherwise.
   | `400` | The request is malformed: a field missing or of the wrong kind |
   | `401` | Sign in first |
   | `403` | Signed in, but not allowed (role, venue, another site, phone not checked) |
-  | `404` | Not found, or not yours to see: a private game, another customer's booking |
+  | `404` | Not found, or not yours to see: a private game, another customer's booking, another venue's booking code at the staff routes |
   | `409` | Refused by a rule of the business: the time is taken, past the cutoff, the game is full |
   | `429` | Too many requests; `Retry-After` says when to try again ([security](security.md#rate-limiting)) |
   | `503` | Busy (`code: "BUSY"`, `Retry-After: 2`): nothing was kept, so sending it again is safe |

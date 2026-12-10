@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logAction } from "@/lib/activity";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { refusal } from "@/lib/api";
 import { coachById } from "@/lib/coaching";
 import { coachChangeRefusal, coachChangeTerms, collectCoachDifference } from "@/lib/lesson-coaches";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   if (!code || !Number.isInteger(coachId) || coachId <= 0) return NextResponse.json({ error: "code and coachId are required." }, { status: 400 });
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   const booking = (await findBookingByCode(code))!;
   const coach = await coachById(coachId);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { readJsonObject, refusal } from "@/lib/api";
 import { logAction } from "@/lib/activity";
 import { asStaff } from "@/lib/acting-staff";
@@ -12,12 +12,12 @@ import { COUNTER_METHODS, PAID_VIA_LABELS, type CounterMethod } from "@/lib/type
 export const dynamic = "force-dynamic";
 
 /** The booking and its venue, where this member of staff works there: else the answer to give. */
-async function bookingOf(admin: Parameters<typeof denyVenue>[0], code: unknown): Promise<{ id: number; code: string; venueId: number } | NextResponse> {
+async function bookingOf(admin: Parameters<typeof denyBookingVenue>[0], code: unknown): Promise<{ id: number; code: string; venueId: number } | NextResponse> {
   if (typeof code !== "string" || code.trim() === "") return NextResponse.json({ error: "code is required." }, { status: 400 });
   const b = await findBookingByCode(code.trim());
   const id = b ? await getVenueIdForBookingCode(b.code) : null;
   if (!b || id === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  return denyVenue(admin, id) ?? { id: b.id, code: b.code, venueId: id };
+  return denyBookingVenue(admin, id) ?? { id: b.id, code: b.code, venueId: id };
 }
 
 /**

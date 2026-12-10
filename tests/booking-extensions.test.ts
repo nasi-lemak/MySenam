@@ -154,8 +154,8 @@ describe("the desk's routes", () => {
     expect(body.booking).toMatchObject({ endMin: 11 * 60, paymentStatus: "paid", paidVia: "transfer" });
     const log = await listActivity([venueId], { bookingCode: b.code });
     expect(log.map((e) => e.action)).toEqual(expect.arrayContaining(["booking.extended", "payment.paid"]));
-    // Another venue's desk cannot.
-    expect((await extendPost(req("POST", "/api/admin/bookings/extend", { code: b.code, minutes: 30 }, otherDeskCookie))).status).toBe(403);
+    // Another venue's desk cannot: to them the code is not found (OPS-17).
+    expect((await extendPost(req("POST", "/api/admin/bookings/extend", { code: b.code, minutes: 30 }, otherDeskCookie))).status).toBe(404);
   });
 
   it("checks a booking in and takes its payment in one request (In & paid); a method is never assumed", async () => {

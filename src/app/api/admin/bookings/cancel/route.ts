@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { asStaff } from "@/lib/acting-staff";
 import { getVenueIdForBookingCode } from "@/lib/store";
 import { notifyVenueCancelled, tickOutbox } from "@/lib/notify";
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
 
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
 
   if (preview === true) {
