@@ -2252,9 +2252,11 @@ booking looked up by code and phone.
 
 ### Your usual
 
-A signed-in customer who has played sees **Your usual** first: at the top of
-the home page, of *My Booking* and of the account page
-(`src/components/YourUsual.tsx`). It is worked out from the account's own
+A signed-in customer who has played sees **Your usual**: on the home page
+straight after its search, at the top of *My Booking* and of the account page
+(`src/components/YourUsual.tsx`). On the home page its space (its heading and
+a card's height) is kept while it loads, so nothing below moves when it
+arrives; there its places scroll sideways on a phone. It is worked out from the account's own
 bookings of the last six months each time it is shown, never stored or
 learned (`src/lib/usual.ts`, `GET /api/my/usual`): bookings not cancelled,
 classes and lessons apart, at venues open to customers (on a storefront only
@@ -2280,6 +2282,19 @@ The booking grid comes straight after the venue's details and whatever changes
 what can be booked (access notes, launch windows, entries, house rules, the
 notice, closures, outages, approval offers); what else the venue sells or shows
 (memberships, passes, coaches, gift vouchers, rankings, photos) follows it.
+
+Under the venue's details, **What you can do here** lists only what the venue
+has, each a jump to its part of the page: each activity with its price in its
+own unit ([prices per activity](discovery.md#prices-per-activity); with
+several, it opens the grid on that activity), *Walk in*, *Coaching*,
+*Classes*, *Open games* and *Competitions*. **Play here**, after the classes,
+shows the venue's open games (the game card of `/games`, with where a
+signed-in viewer stands) and its public tournaments taking entries, box
+leagues, team leagues and ladders (the cards of `/play`); it is drawn only
+when there is one. *Share on WhatsApp* and *Copy link* share the venue's
+public page with its name, area and activities, the way tournaments and
+classes are shared; they are not offered on a private venue or a preview
+(`src/components/VenueShare.tsx`, `tests/components/venue-share.test.tsx`).
 
 The page keeps the choice in its address as it is made: `sport`, `date`,
 `court` (or `any`), `start` and `minutes` (the start and length in minutes),

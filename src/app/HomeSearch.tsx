@@ -4,6 +4,7 @@ import { GlyphTile } from "@/components/Glyph";
 import { useT } from "@/components/Language";
 import { DAY_PARTS, type DayPart } from "@/lib/day-parts";
 import {
+  HOME_LENGTHS,
   HOME_LEVELS,
   HOME_MODE_SPECS,
   homeQuery,
@@ -26,14 +27,15 @@ import { useEffect, useId, useRef, useState } from "react";
 
 /** Days offered, today first: the classes and games pages look two weeks ahead, and so does this. */
 const DAYS = 14;
-/** Lengths offered under *More options*; longer ones are on the search page. */
-const LENGTHS = [60, 90, 120, 150, 180];
-/** What this browser remembers of the last search made here: its mode, activity and place (never sent anywhere). */
+/**
+ * What this browser remembers of the last search made here: its way in and its place (never sent anywhere). Not the
+ * activity: the activity scopes the whole page, which the server draws from the address, so a choice only this browser
+ * knew would show a panel the page below disagrees with (ADR 0096 as amended on 10 December 2026).
+ */
 const MEMORY = "mysenam.home";
 
 interface Remembered {
   mode?: HomeMode;
-  sport?: string;
   near?: HomeNearChoice | null;
 }
 
@@ -48,7 +50,7 @@ function remembered(): Remembered {
 
 function remember(c: HomeChoice) {
   try {
-    window.localStorage.setItem(MEMORY, JSON.stringify({ mode: c.mode, sport: c.sport, near: c.near } satisfies Remembered));
+    window.localStorage.setItem(MEMORY, JSON.stringify({ mode: c.mode, near: c.near } satisfies Remembered));
   } catch {
     // A private window or blocked storage: the next visit starts afresh.
   }
@@ -59,8 +61,23 @@ function remember(c: HomeChoice) {
  * find a game, drop in) changes the fields below it in place, keeping the activity, place and day where the new
  * mode has them; *Find* hands the choices to the page that searches them. The choices are written into the front
  * page's address as they change, so Back, a refresh or a shared link finds them again.
+ *
+ * The activity is the whole page's (decision D-2, option B): a guest starts on all activities; a signed-in customer on
+ * their usual one (`usualSport`, from the server, shown in the field), and either way a change of activity asks the
+ * server to draw the page again for it (the venue list, its prices, the games, classes and places to drop in).
  */
-export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeModeOffer[]; start: Partial<HomeChoice>; usualSport?: string }) {
+export function HomeSearch({
+  offers,
+  start,
+  usualSport = "",
+  scope,
+}: {
+  offers: HomeModeOffer[];
+  start: Partial<HomeChoice>;
+  usualSport?: string;
+  /** The activity the server drew the page for ("" all), so the field follows a link of the page's own (*Show all activities*). */
+  scope?: string;
+}) {
   const t = useT();
   const router = useRouter();
   const today = todayISO();
@@ -72,10 +89,10 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
     const date = from.date && from.date >= today && from.date <= addDays(today, DAYS - 1) ? from.date : "";
     return {
       mode,
-      sport: sportForMode(from.sport ?? "", offerFor(mode), spec.anyActivity, usualSport),
+      sport: sportForMode(from.sport, offerFor(mode), spec.anyActivity, usualSport),
       date,
       time: from.time ?? "any",
-      minutes: null,
+      minutes: from.minutes ?? null,
       level: from.level ?? "",
       near: from.near ?? null,
     };
@@ -83,43 +100,62 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
   const [choice, setChoice] = useState<HomeChoice>(() => firstChoice(start));
   const [place, setPlace] = useState(start.near?.where ?? "");
   const [status, setStatus] = useState<null | "locating" | "locationFailed" | "notFound" | "searching">(null);
-  const [more, setMore] = useState(false);
+  // *More options* starts open when the address chose one of them (a length), so a choice is never hidden.
+  const [more, setMore] = useState(Boolean(start.minutes));
   const wrote = useRef(false);
-  // Whether the activity is somebody's choice (picked here, or from the address or this browser's memory) rather than
-  // the court search's default: only a choice is carried to another way in; otherwise one that allows any takes any.
-  const picked = useRef(Boolean(start.sport));
+  // The choices from before the address was read: never written back over it.
+  const unread = useRef(choice);
+  // Whether the activity is somebody's choice (picked here, or from the address) rather than the default (the usual
+  // one, or all): only a choice is carried to another way in; otherwise each way starts on the default again.
+  const picked = useRef(start.sport !== undefined);
   const ids = useId();
 
-  // On arriving (and on coming Back, when the page may be the one kept from before): the address first, then what
-  // this browser remembers, then the defaults: a court search, on a signed-in customer's usual activity, else the most
-  // popular.
+  // On arriving (and on coming Back, when the page may be the one kept from before): the address first, then the way
+  // and place this browser remembers, then the defaults: a court search, on all activities, or on a signed-in
+  // customer's usual one.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const fromAddress = readHomeChoice(q, enabled);
     const memory = q.has("for") || q.has("sport") ? {} : remembered();
     const merged: Partial<HomeChoice> = {
       ...(memory.mode ? { mode: memory.mode } : {}),
-      ...(memory.sport !== undefined ? { sport: memory.sport } : {}),
       ...(memory.near ? { near: memory.near } : {}),
       ...fromAddress,
     };
     const next = firstChoice(merged);
-    picked.current = Boolean(merged.sport);
+    picked.current = merged.sport !== undefined;
     setChoice(next);
     setPlace(next.near?.where ?? "");
+    if (next.minutes) setMore(true);
     // Only the address read once; the choices write it from here on.
     wrote.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arriving
   }, []);
 
-  // The address follows the choices, without a reload or a new history entry for each one.
+  // The address follows the choices, without a new history entry for each one. The activity is written where it is not
+  // the page's default; a change of activity has the server draw the page again for it (without a jump to the top),
+  // anything else only changes the address.
   useEffect(() => {
-    if (!wrote.current) return;
-    // A default activity is not written: it would come back as a choice.
-    const qs = homeQuery(picked.current ? choice : { ...choice, sport: "" }, new URLSearchParams(window.location.search));
+    if (!wrote.current || choice === unread.current) return;
+    const now = new URLSearchParams(window.location.search);
+    const qs = homeQuery(choice, now, usualSport);
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
-    if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, "", url);
+    if (url === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+    if ((new URLSearchParams(qs).get("sport") ?? "") !== (now.get("sport") ?? "")) router.replace(url, { scroll: false });
+    else window.history.replaceState(window.history.state, "", url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the choices alone decide the address
   }, [choice]);
+
+  // The page drawn again for another activity by one of its own links, or Back: the field follows it, so the next
+  // change here does not put the old activity back.
+  const drawnFor = useRef(scope);
+  useEffect(() => {
+    if (scope === undefined || drawnFor.current === scope) return;
+    drawnFor.current = scope;
+    picked.current = scope !== usualSport;
+    setChoice((c) => (c.sport === scope ? c : { ...c, sport: sportForMode(scope, offerFor(c.mode), HOME_MODE_SPECS[c.mode].anyActivity, usualSport) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's activity alone
+  }, [scope]);
 
   const spec = HOME_MODE_SPECS[choice.mode];
   const sports = offerFor(choice.mode);
@@ -128,7 +164,7 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
   function pickMode(mode: HomeMode) {
     setChoice((c) => {
       const s = HOME_MODE_SPECS[mode];
-      return { ...c, mode, sport: sportForMode(picked.current ? c.sport : "", offerFor(mode), s.anyActivity, usualSport) };
+      return { ...c, mode, sport: sportForMode(picked.current ? c.sport : undefined, offerFor(mode), s.anyActivity, usualSport) };
     });
   }
 
@@ -178,7 +214,7 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
     } else if (!typed && near?.where) near = null;
     const final = { ...choice, near };
     setChoice(final);
-    remember(picked.current ? final : { ...final, sport: "" });
+    remember(final);
     setStatus(null);
     router.push(homeSearchHref(final, today));
   }
@@ -188,13 +224,15 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
   const field = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-500";
   const label = "mb-1 block text-xs font-semibold text-slate-600";
-  const cols = enabled.length === 4 ? "grid-cols-2 lg:grid-cols-4" : enabled.length === 3 ? "grid-cols-3" : "grid-cols-2";
+  // Tamil's longer words do not fit two tiles to a row on a narrow phone: one to a row there, so no label is cut.
+  const narrow = t.locale === "ta" ? "grid-cols-1 min-[420px]:grid-cols-2" : "grid-cols-2";
+  const cols = enabled.length === 4 ? `${narrow} lg:grid-cols-4` : enabled.length === 3 ? (t.locale === "ta" ? `${narrow} sm:grid-cols-3` : "grid-cols-3") : narrow;
   const hereNow = choice.near !== null && choice.near.where === null;
 
   return (
     <div className="mt-4 rounded-2xl bg-white p-3 text-slate-900 shadow-lg sm:p-4" data-testid="home-search">
       {enabled.length > 1 && (
-        <div role="radiogroup" aria-label={t("home.mode.label")} className={`grid gap-2 ${cols}`}>
+        <div role="radiogroup" aria-label={t("home.mode.label")} className={`grid gap-2 ${cols}`} data-testid="home-modes">
           {enabled.map((m, i) => {
             const on = m === choice.mode;
             const s = HOME_MODE_SPECS[m];
@@ -215,7 +253,7 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
               >
                 <GlyphTile name={s.glyph} tone={s.tone} size={36} className={on ? "ring-2 ring-brand-600" : ""} />
                 <span className="min-w-0">
-                  <span className={`block text-sm font-bold leading-tight ${on ? "text-brand-800" : "text-slate-900"}`}>{t(`home.mode.${m}`)}</span>
+                  <span className={`block break-words text-sm font-bold leading-tight ${on ? "text-brand-800" : "text-slate-900"}`}>{t(`home.mode.${m}`)}</span>
                   <span className="mt-0.5 hidden text-xs leading-snug text-slate-600 sm:block">{t(`home.mode.${m}Body`)}</span>
                 </span>
               </button>
@@ -368,7 +406,7 @@ export function HomeSearch({ offers, start, usualSport = "" }: { offers: HomeMod
                   className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm"
                 >
                   <option value="">{t("home.field.usualLength")}</option>
-                  {LENGTHS.map((m) => (
+                  {HOME_LENGTHS.map((m) => (
                     <option key={m} value={m}>
                       {lengthLabel(t, m)}
                     </option>

@@ -78,6 +78,6 @@ describe("kinds under a heading in search results", () => {
     expect(all.getAttribute("href")).toBe(`/venue/7?date=${DATE}&sport=kayak&start=540&minutes=60&heading=Kayaks&via=marketplace`);
 
     // Of the three others free, two are listed above: one more is counted.
-    expect(screen.getByText(/\+1 more court free/)).toBeTruthy();
+    expect(screen.getByText(/\+1 more free/)).toBeTruthy();
   });
 });

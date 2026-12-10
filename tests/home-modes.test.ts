@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOME_MODE_SPECS, homeQuery, homeSearchHref, readHomeChoice, sportForMode, type HomeChoice } from "../src/lib/home-modes";
+import { HOME_MODE_SPECS, homeQuery, homeScope, homeSearchHref, panelParams, readHomeChoice, sportForMode, type HomeChoice } from "../src/lib/home-modes";
 import { readListStart } from "../src/lib/list-start";
 import { addDays, todayISO } from "../src/lib/time";
 
@@ -48,11 +48,18 @@ describe("switching ways in", () => {
     expect(sportForMode("", [], false)).toBe("");
   });
 
-  it("starts a court search on a signed-in customer's usual activity where it is offered, never over a choice or any", () => {
-    expect(sportForMode("", ["gym", "badminton"], false, "badminton")).toBe("badminton");
-    expect(sportForMode("", ["gym", "futsal"], false, "badminton")).toBe("gym");
-    expect(sportForMode("futsal", ["gym", "futsal", "badminton"], false, "badminton")).toBe("futsal");
+  it("starts on a signed-in customer's usual activity where it is offered, never over a choice, all activities included", () => {
+    // Nothing chosen yet (undefined): the usual one, in any way in that offers it.
+    expect(sportForMode(undefined, ["gym", "badminton"], true, "badminton")).toBe("badminton");
+    expect(sportForMode(undefined, ["gym", "futsal"], true, "badminton")).toBe("");
+    // A choice stands: an activity, or all of them ("").
+    expect(sportForMode("futsal", ["gym", "futsal", "badminton"], true, "badminton")).toBe("futsal");
     expect(sportForMode("", ["gym", "badminton"], true, "badminton")).toBe("");
+  });
+
+  it("starts a guest on all activities, never the most popular (decision D-2)", () => {
+    for (const mode of ["venue", "class", "game", "dropin"] as const) expect(HOME_MODE_SPECS[mode].anyActivity).toBe(true);
+    expect(sportForMode(undefined, ["badminton", "futsal"], HOME_MODE_SPECS.venue.anyActivity)).toBe("");
   });
 });
 
@@ -66,6 +73,36 @@ describe("the front page's address", () => {
     expect(readHomeChoice(q, ["venue", "game"])).toMatchObject({ mode: "game", sport: "tennis", date: "2026-12-05", level: "beginner", near: { lat: 3.13, lng: 101.67, km: 10 } });
     // The court search is the default, so it is not written.
     expect(new URLSearchParams(homeQuery(base, new URLSearchParams())).get("for")).toBeNull();
+  });
+
+  it("writes the activity only where it differs from the page's default, all activities as sport=all", () => {
+    const empty = new URLSearchParams();
+    expect(new URLSearchParams(homeQuery({ ...base, sport: "" }, empty)).get("sport")).toBeNull();
+    expect(new URLSearchParams(homeQuery(base, empty, "badminton")).get("sport")).toBeNull();
+    expect(new URLSearchParams(homeQuery({ ...base, sport: "" }, empty, "badminton")).get("sport")).toBe("all");
+    expect(readHomeChoice(new URLSearchParams("sport=all"), ["venue"]).sport).toBe("");
+  });
+
+  it("keeps a court search's length, so More options opens on it again", () => {
+    const q = new URLSearchParams(homeQuery({ ...base, minutes: 90 }, new URLSearchParams()));
+    expect(q.get("minutes")).toBe("90");
+    expect(readHomeChoice(q, ["venue"]).minutes).toBe(90);
+    // Not for a game, which has no length here.
+    expect(new URLSearchParams(homeQuery({ ...base, mode: "game", minutes: 90 }, new URLSearchParams())).get("minutes")).toBeNull();
+  });
+
+  it("gives the venue list's links the panel's choices alone, so an area or a page keeps them", () => {
+    const q = new URLSearchParams("for=game&sport=all&date=2026-12-05&level=beginner&area=Bangsar&page=2");
+    expect(panelParams(q, ["venue", "game"]).toString()).toBe("for=game&sport=all&date=2026-12-05&level=beginner");
+    expect(panelParams(new URLSearchParams("sport=futsal&time=evening&minutes=120"), ["venue"]).toString()).toBe("sport=futsal&time=evening&minutes=120");
+  });
+
+  it("scopes the whole page by the address, else the usual activity, else all (decision D-2, option B)", () => {
+    expect(homeScope(undefined, ["badminton", "futsal"])).toBe("");
+    expect(homeScope(undefined, ["badminton", "futsal"], "futsal")).toBe("futsal");
+    expect(homeScope("all", ["badminton", "futsal"], "futsal")).toBe("");
+    expect(homeScope("badminton", ["badminton", "futsal"], "futsal")).toBe("badminton");
+    expect(homeScope("squash", ["badminton"], "futsal")).toBe("");
   });
 
   it("leaves out what it does not understand, and a way in not offered here", () => {

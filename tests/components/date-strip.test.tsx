@@ -58,12 +58,15 @@ describe("the date strip", () => {
     expect(day("2026-11-29").querySelector("span")!.className).not.toMatch(/font-extrabold/);
   });
 
-  it("says how many on each day where it is known; a day with none is faded but can still be chosen", async () => {
+  it("says how many on each day where it is known; a day with none is greyed, never faded, and can still be chosen", async () => {
     render(<Strip any counts={{ "2026-11-28": 3, "2026-12-01": 1 }} />);
     expect(screen.getByTestId("count-2026-11-28").textContent).toBe("3");
     expect(screen.getByTestId("count-2026-11-27").textContent).toBe("–");
-    expect(day("2026-11-27").className).toMatch(/opacity-70/);
-    expect(day("2026-11-28").className).not.toMatch(/opacity-70/);
+    // Told apart by its ground, its text slate-600 (at least 4.5:1 on slate-50); nothing on the strip takes opacity.
+    expect(day("2026-11-27").className).toMatch(/bg-slate-50/);
+    expect(day("2026-11-27").className).toMatch(/text-slate-600/);
+    expect(day("2026-11-28").className).toMatch(/bg-white/);
+    expect(document.querySelector('[data-testid="date-strip"] [class*="opacity"]')).toBeNull();
     expect(day("2026-11-28").getAttribute("title")).toBe("Saturday, 28 November: 3");
     await act(async () => void fireEvent.click(day("2026-11-27")));
     expect(screen.getByTestId("chosen").textContent).toBe("2026-11-27");

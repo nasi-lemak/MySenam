@@ -5,7 +5,7 @@ import { activity, activityFilters, activityKeys, findActivities } from "@/lib/a
 import { ActivityGlyph } from "@/components/Glyph";
 import { ACTIVITY_CATEGORIES } from "@/lib/activity-catalogue";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatHour, todayISO, addDays } from "@/lib/time";
 import { CLOSE_HOUR, MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, OPEN_HOUR, Sport } from "@/lib/types";
 import { usualMinutes } from "@/lib/booking-rules";
@@ -124,7 +124,9 @@ export default function SearchClient({
   // A sport asked for in the address stays on offer, to say honestly that nothing was found.
   const known = sports.length > 0 ? sports : activityKeys();
   const offered = start.sport && !known.includes(start.sport) ? [...known, start.sport] : known;
-  const startSport = start.sport ?? offered[0];
+  // No activity is picked for anybody (decision D-2, as on the front page): the address's, a signed-in customer's usual
+  // one (the page passes it as the start), or the only one there is; otherwise the search asks for one ("").
+  const startSport: Sport = start.sport ?? (offered.length === 1 ? offered[0] : "");
   const [sport, setSportOnly] = useState<Sport>(startSport);
   // Two weeks as buttons; further, up to the furthest any venue takes bookings, by picking a day.
   const lastDay = addDays(today, MAX_VENUE_AHEAD_DAYS);
@@ -132,7 +134,7 @@ export default function SearchClient({
   const [fromHour, setFromHour] = useState(start.fromHour ?? OPEN_HOUR);
   const [toHour, setToHour] = useState(start.toHour ?? CLOSE_HOUR - 1);
   // How long, in minutes.
-  const [duration, setDuration] = useState(start.minutes ?? usualMinutes(startSport));
+  const [duration, setDuration] = useState(start.minutes ?? (startSport ? usualMinutes(startSport) : 60));
   // A sport's usual game comes with it: padel's 90 minutes.
   const setSport = (s: Sport) => {
     setSportOnly(s);
@@ -149,7 +151,7 @@ export default function SearchClient({
   const [moreOpen, setMoreOpen] = useState(false);
   const [area, setArea] = useState(start.area ?? "");
   const [near, setNear] = useState<NearChoice | null>(start.near ?? null);
-  const [has, setHas] = useState<SearchChip[]>(() => chipsFor(startSport).filter((f) => start.has?.includes(f)));
+  const [has, setHas] = useState<SearchChip[]>(() => (startSport ? chipsFor(startSport) : [...AMENITY_CHIPS]).filter((f) => start.has?.includes(f)));
   const [covers, setCovers] = useState<Record<string, Photo>>({});
   const [sortChoice, setSort] = useState<SearchSort>(start.sort ?? "soonest");
   // Nearest means nothing without somewhere to be near.
@@ -167,18 +169,34 @@ export default function SearchClient({
   // A whole marketplace is too many courts to search at once; the server says
   // so, and the page asks for an area instead of showing nothing.
   const [needsArea, setNeedsArea] = useState(false);
+  // Why nothing was found, where the search can tell: nobody here has the activity at all, or none of it takes so many
+  // people in one booking (the most one does).
+  const [why, setWhy] = useState<{ cause: "noVenue" } | { cause: "party"; most: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(startSport));
+  // The page this search was opened on: once somebody has gone Back or on, a search still answering writes nothing into
+  // the address of the page they are on now (DSC-17).
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    opened.current = window.location.pathname;
+  }, []);
   // Who is taking part, for an account signed in: this tab only (components/WhoTakesPart.tsx).
   const { chosen, setChosen, signedIn, people } = useTaking();
   const taking = takingParam(chosen);
   // Who is taking part, where chosen, says how many; otherwise the count asked.
   const howMany = taking ? taking.split(",").length : counted ? party : 1;
-  const way: Way = walkIns.length > 0 ? (wayChoice ?? (activity(sport).entrySuited ? "walkIn" : "times")) : "times";
+  const way: Way = walkIns.length > 0 ? (wayChoice ?? (sport && activity(sport).entrySuited ? "walkIn" : "times")) : "times";
 
   const search = useCallback(async () => {
-    setLoading(true);
     setError(null);
+    // Nothing to search until an activity is chosen.
+    if (!sport) {
+      setResults(null);
+      setWalkIns([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const params = new URLSearchParams({
         sport,
@@ -205,9 +223,11 @@ export default function SearchClient({
       setCovers(data.covers ?? {});
       setAreas(data.areas);
       setNeedsArea(Boolean(data.needsArea));
+      setWhy(data.why === "noVenue" ? { cause: "noVenue" } : data.why === "party" && Number.isInteger(data.most) ? { cause: "party", most: data.most } : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("search.failed"));
       setResults(null);
+      setWhy(null);
     } finally {
       setLoading(false);
     }
@@ -220,6 +240,7 @@ export default function SearchClient({
   // Every choice into the address as it is made, so Back from a venue, a
   // refresh or a link shared opens this same search (page.tsx reads it back).
   useEffect(() => {
+    if (opened.current !== null && window.location.pathname !== opened.current) return;
     const query = searchQuery({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice });
     try {
       if (window.location.search !== `?${query}`) window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
@@ -410,7 +431,7 @@ export default function SearchClient({
           aria-label={t("fac.filterTitle")}
         >
           <span className="text-slate-500">{t("fac.filterTitle")}:</span>
-          {[...activityFilters(sport), ...AMENITY_CHIPS].map((f) => {
+          {[...(sport ? activityFilters(sport) : []), ...AMENITY_CHIPS].map((f) => {
             const on = has.includes(f);
             return (
               <button
@@ -442,7 +463,11 @@ export default function SearchClient({
         </div>
       )}
 
-      {loading ? (
+      {!sport ? (
+        <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-700" data-testid="search-choose">
+          {t("search.choose")}
+        </p>
+      ) : loading ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("search.working")}
         </div>
@@ -554,10 +579,18 @@ export default function SearchClient({
       ) : (
         <EmptyState
           title={
-            near
-              ? t("near.none", { km: near.km })
-              : // Today over the whole day: nothing is left today, so a wider time is not the answer.
-                t(date === today && wholeDay ? "search.noneToday" : "search.none", { sport: sportLabel(t, sport).toLowerCase() })
+            // The real cause first, where the search knows it (DSC-16): more people than one booking of it takes
+            // anywhere here, or nobody here offering it at all; a different time would not help either.
+            why?.cause === "party"
+              ? t("search.tooMany", { sport: sportLabel(t, sport).toLowerCase(), n: howMany, most: why.most })
+              : why?.cause === "noVenue"
+                ? near
+                  ? t("search.noVenueNear", { km: near.km, sport: sportLabel(t, sport).toLowerCase() })
+                  : t("search.noVenue", { sport: sportLabel(t, sport).toLowerCase() })
+                : near
+                  ? t("near.none", { km: near.km })
+                  : // Today over the whole day: nothing is left today, so a wider time is not the answer.
+                    t(date === today && wholeDay ? "search.noneToday" : "search.none", { sport: sportLabel(t, sport).toLowerCase() })
           }
           sport={sport}
           actions={emptyActions}

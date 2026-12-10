@@ -17,6 +17,7 @@ import QRCode from "qrcode";
 import { ADMIN_SESSION_COOKIE, authenticateAdmin, createAdmin, createAdminSession, ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { getDb } from "../src/lib/db";
 import { createVenue } from "../src/lib/store";
+import { createResources } from "../src/lib/resources";
 import { saveStorefront } from "../src/lib/storefront";
 import { setWaiver } from "../src/lib/waivers";
 import PosterPage from "../src/app/venue/[id]/poster/page";
@@ -54,6 +55,10 @@ async function venue(name: string, published: boolean): Promise<number> {
 
 beforeAll(async () => {
   live = await venue("Poster Hall", true);
+  for (const sport of ["badminton", "swimming"]) {
+    const made = await createResources({ venueId: live, sport, count: 1, offPeakRate: 10, peakRate: 10 });
+    if (!made.ok) throw new Error(made.error);
+  }
   draft = await venue("Draft Arena", false);
   other = await venue("Other Courts", true);
   await ensureBootstrapAdmin();
@@ -73,8 +78,11 @@ describe("the booking poster", () => {
   it("prints the venue's name, its booking link and a QR code of that link", async () => {
     const html = await poster(live);
     expect(html).toContain("Poster Hall");
-    expect(html).toContain("Book your court online");
-    expect(html).toContain("Tempah gelanggang anda dalam talian");
+    // What is booked here, by name in both languages, never "your court" alone.
+    expect(html).toContain("Book online");
+    expect(html).toContain("Tempah dalam talian");
+    expect(html).not.toContain("court online");
+    expect(html).toMatch(/data-testid="poster-activities">Badminton · Swimming<span[^>]*>Badminton · Renang<\/span>/);
     expect(html).toContain(`https://book.example.my/venue/${live}`);
     // The QR code is the venue's own link, saying it is the venue's own (lib/booking-source.ts), nothing else.
     const qr = await QRCode.toString(`https://book.example.my/venue/${live}?via=venue_link`, {

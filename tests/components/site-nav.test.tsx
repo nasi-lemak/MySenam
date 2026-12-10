@@ -63,20 +63,32 @@ describe("where you are", () => {
     const play = () => screen.getAllByRole("link", { name: "Play" });
     expect(play().map((a) => a.getAttribute("aria-current"))).toEqual(["page"]);
     expect(play()[0].className).toContain("underline");
-    expect(screen.getAllByRole("link", { name: "Find a court" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
+    expect(screen.getAllByRole("link", { name: "Book" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
     expect(play().map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
     expect(screen.getAllByRole("link", { name: "Classes" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
   });
 
-  it("marks Find a court, kept outside the phone's menu, on search", () => {
+  it("marks Book, kept outside the phone's menu, on search", () => {
     pathname = "/search";
     render(
       <LanguageProvider locale="en">
         <SiteNav classes />
       </LanguageProvider>
     );
-    expect(screen.getAllByRole("link", { name: "Find a court" }).map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
+    expect(screen.getAllByRole("link", { name: "Book" }).map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
     expect(screen.getAllByRole("link", { name: "Play" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
+  });
+
+  it("lets the phone's row wrap, so at twice the text size signing in and the menu stay on the screen", () => {
+    pathname = "/";
+    render(
+      <LanguageProvider locale="en">
+        <SiteNav classes />
+      </LanguageProvider>
+    );
+    const row = screen.getByRole("button", { name: "Menu" }).parentElement!;
+    expect(row.className).toMatch(/(^| )flex-wrap( |$)/);
+    expect(row.closest("nav")!.className).toMatch(/(^| )flex-wrap( |$)/);
   });
 });

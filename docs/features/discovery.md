@@ -5,17 +5,17 @@ Status: [feature status](../product/feature-status.md#marketplace-and-discovery)
 
 ## The front page
 
-Somebody signed in who has played sees [Your usual](booking.md#your-usual)
-first. Then one search with up to four ways in
+One search with up to four ways in
 ([ADR 0096](../architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md);
-`src/app/HomeSearch.tsx`, `src/lib/home-modes.ts`):
+`src/app/HomeSearch.tsx`, `src/lib/home-modes.ts`), then, for somebody signed
+in who has played, [Your usual](booking.md#your-usual):
 
 | Way in | Offered | Asks | *Find* opens |
 |---|---|---|---|
-| *Book a venue* (*Reserve courts & facilities*) | always | activity, where, day, time of day; *More options*: how long | `/search?sport=…&date=…&from=…&to=…&minutes=…` |
-| *Join a class* (*Learn, train & improve*) | on MySenam's own site always; on a storefront while one of its venues has a class in the next 14 days | activity (or any), where, day (or any), level | `/classes?sport=…&date=…&level=…` |
-| *Find a game* (*Meet people & play together*) | on MySenam's own site always; on a storefront while one of its games is open | activity (or any), where, day (or any), level | `/games?sport=…&date=…&level=…` |
-| *Drop in* (*Walk in & get active*) | while a venue in view lets people walk in (a resource with places and its entry on) | activity, where, day | `/search?sport=…&date=…&way=walkIn` |
+| *Book a venue* (*Reserve courts & facilities*) | always | activity (or all), where, day, time of day; *More options*: how long | `/search?sport=…&date=…&from=…&to=…&minutes=…` |
+| *Join a class* (*Learn, train & improve*) | on MySenam's own site always; on a storefront while one of its venues has a class in the next 14 days | activity (or all), where, day (or any), level | `/classes?sport=…&date=…&level=…` |
+| *Find a game* (*Meet people & play together*) | on MySenam's own site always; on a storefront while one of its games is open | activity (or all), where, day (or any), level | `/games?sport=…&date=…&level=…` |
+| *Drop in* (*Walk in & get active*) | while a venue in view lets people walk in (a resource with places and its entry on) | activity (or all), where, day | `/search?sport=…&date=…&way=walkIn` |
 
 Each search page is the one that already searches it, so the results, their
 rules and their links are those pages' own. A way with nothing behind it is
@@ -23,27 +23,36 @@ left out, never shown as *coming soon*; with one way there is no choice to
 make. The ways are a radio group: the arrow keys move between them and the
 chosen one is the only tab stop. Changing the way changes the fields in
 place and keeps the place, the day and a chosen activity where the new way
-has them. The court search starts at the most popular activity
-([activities](activities.md#search-and-discovery)); classes and games start
-at any activity unless one was chosen; dropping in starts at the activity
-most venues let people walk in for. For a signed-in customer, the court
-search and dropping in start instead at the activity they play most here
-(the first of [their usual places](booking.md#your-usual)), where that way
-offers it; like the most popular, it is not written into the address. *Drop in* says the venue decides on the
-day whether there is room: a day pass is bought on the venue's page, not
-here.
+has them. A guest starts on **All activities** in every way, never on an
+activity picked for them. A signed-in customer starts on the activity they
+play most here (the first of [their usual places](booking.md#your-usual)),
+shown chosen in the field, in each way that offers it; it is not written into
+the address, and *All activities* is one choice away (written `sport=all`).
+*Book a venue* or *Drop in* with all activities opens court search, which asks
+for one ([search defaults](#search-defaults-and-empty-results)). *Drop in*
+says the venue decides on the day whether there is room: a day pass is bought
+on the venue's page, not here.
+
+**The activity chosen scopes the whole page**, not the search alone: the
+venue list with its area counts and its cards' prices, the games, the classes,
+the places to drop in and the activities to explore follow it, and a line says
+so (*Showing Badminton. Show all activities*). Changing it has the server draw
+the page again for it, keeping where the page was.
 
 *Where* is a place typed (looked up on the map when *Find* is pressed; a
 place not found says so and goes nowhere) or *Near me*, the phone's
 location (where the phone will not say, the panel says so and a place can
 be typed instead). Either is handed over as `near`, `km` (10) and `where`.
 The choices are written into the front page's own address as they change
-(`for`, `sport`, `date`, `time`, `level`, beside the venue list's `area`,
-`near`, `km` and `has`), without a new history entry, so Back from a search,
-a refresh or a shared link finds them; an activity left at its default is
-not written. This browser remembers the last way, a chosen activity and a
-place (`localStorage`), used when the address names neither the way nor the
-activity. The classes and games pages read `sport`, `date`, `level` and
+(`for`, `sport`, `date`, `time`, `level`, `minutes`, beside the venue list's
+`area`, `near`, `km` and `has`), without a new history entry, so Back from a
+search, a refresh or a shared link finds them; an activity left at its default
+is not written, and a length in the address opens *More options* on it. The
+venue list's own links (an area, a must-have, the next page) carry the same
+choices, so choosing one keeps them (`src/components/home/HomeLink.tsx`). This
+browser remembers the last way and a place (`localStorage`), used when the
+address names neither the way nor the activity; it does not remember an
+activity, which would scope the page unseen. The classes and games pages read `sport`, `date`, `level` and
 `near`, `km`, `where` from their own address on arriving
 (`src/lib/list-start.ts`), so a search handed over, or a link, opens with
 them chosen.
@@ -55,7 +64,9 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   with its ways (*Book*, *Classes*, *Games*, *Drop in*) as links.
 - **Games you can join**: the four soonest open games not yet started, each
   the game card `/games` uses ([finding open games](matchmaking.md#finding-open-games)),
-  leading to the game's summary.
+  leading to the game's summary; for somebody signed in, a game they host,
+  are in, asked to join, are invited to or wait for says so in place of
+  *Join*.
 - **Classes coming up**: the four soonest classes in the next fortnight not
   yet started, with the coach, venue, level, places left and price.
 - **Drop in**: up to four places that let people walk in, today (else
@@ -63,17 +74,59 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   never how full, and none whose hours today are already over; each opens the
   venue's page at its entry
   (`dropInOffer` in `src/lib/store.ts`, kept ten minutes).
-- **Venues**: the venue list as before (below), then *How MySenam works* in
-  three steps and, on MySenam's own site, *List your venue*.
+- **Venues**: the venue list, each card with its activities priced
+  [per activity](#prices-per-activity) (up to three, the rest named; an
+  activity run there only as classes is named *Classes*, with no price, and a
+  venue running only classes is listed too) and
+  its resources counted in their own nouns (*3 courts · 1 lane*); with an
+  activity chosen, only that activity, its count and price, and the card
+  opens the venue on it. Then *How MySenam works* in three steps and, on
+  MySenam's own site, *List your venue*.
 
-The front page has no dark version ([roadmap](../roadmap/roadmap.md)).
+The front page has no dark version ([roadmap](../roadmap/roadmap.md)). Its
+headline is balanced over its lines (`text-wrap: balance`), so a Chinese one
+does not leave one character alone; in Tamil the ways in stack one to a row
+on a phone narrower than about 420 pixels.
+
+### Prices per activity
+
+A venue's prices are said per activity, in the activity's own unit, never as
+one lowest price across activities (a pool's entry is not a court's hourly
+rate): *Badminton · from RM12 a court-hour*, *Swimming · RM4 a person an
+hour*, *Gym · RM8 a player an hour* (`src/lib/activity-prices.ts`,
+`tests/activity-prices.test.ts`). The unit comes from the resources
+themselves, never from the activity's name: a resource priced per player is
+*a player an hour*; one with places priced per place is *a person an hour*,
+or a whole *boat-hour* where the activity hires out kit; one held whole, or
+with places at one rate for the whole booking, is *a court-hour* in its own
+noun. *From* is said where some time costs more (peak, or resources at
+different rates). Rooms run only as classes have no hourly price. The same
+words are used on the front page's venue cards, a venue's *Facilities* and
+its *What you can do here*.
+
+### Search defaults and empty results
+
+Court search (*Find a time to book*) starts on the activity in its address,
+else a signed-in customer's usual one where it can be booked here, else the
+only activity there is; with several and none of these, it asks *Choose an
+activity* and searches nothing, rather than picking one, as the front page
+does ([the front page](#the-front-page)).
 
 Every choice on the search page is kept in its
 address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and
 `where` or `area`, then `has` and `sort`, then `people` and `way`;
 `src/app/search/search-address.ts`),
 so Back from a venue, a refresh or a shared link keeps the search; a value it
-does not understand is ignored. With nothing free, the search says so —
+does not understand is ignored. A search still answering once somebody has
+gone on to another page writes nothing into that page's address
+(`tests/components/search-empty.test.tsx`). With nothing free, the search
+says its real cause where it knows it (`why` from
+[`/api/search`](../architecture/http-api.md)): more people than any booking
+of the activity here takes, said only where every one of its resources has
+places (a court held whole takes any number; *No swimming here takes 6
+people in one booking: the most is 4*), or no venue in the area, or within the distance, offering
+it at all (asked with no must-haves, which would narrow it;
+`tests/search-why.test.ts`). Otherwise it says nothing is free in that window —
 over the whole of today it says nothing is left to book today, rather than
 asking for a wider time — and offers one tap
 on: *Next day* (within how far ahead venues take bookings), *Any time* (when
@@ -84,12 +137,23 @@ opened on it (`/classes?sport=…`). The venue list stays below for browsing: ch
 an area or a *Must have* filter there changes the list and keeps the page
 where it was, rather than jumping back to the top.
 
-The menu is four items — *Find a court*, *Classes* (while a class is coming up:
+The menu is four items — *Book* (court search, whatever is booked: a court,
+a lane, a floor), *Classes* (while a class is coming up:
 [finding a class](programmes.md#finding-a-class)), *Play* (open games,
 tournaments, leagues and ladders, and people to play with, at
 [`/play`](matchmaking.md#play-the-hub)) and *My Booking* — and a
 venue's page puts its booking grid straight after the venue's details and what
 changes what can be booked ([on the venue page](booking.md#on-the-venue-page)).
+On a phone the header is one row, the name, *Book*, signing in and the menu;
+at a large text size it wraps to two rather than pushing signing in and the
+menu off the screen (`tests/components/site-nav.test.tsx`). The footer names
+the activities offered here (*For Badminton, Futsal, Swimming, Gym, Yoga and more.*),
+and a venue's printed QR poster says *Book online* with the venue's
+activities in English and Malay, never *your court* alone.
+
+The search page's date strip greys a day with nothing left rather than
+fading it: its text keeps at least 4.5:1 contrast, and nothing on the strip
+takes opacity (`tests/components/date-strip.test.tsx`).
 
 The search page works the same way: the time of day is one tap — *Any time*,
 *Morning*, *Afternoon*, *Evening* — and *Custom…* opens the from and until
@@ -132,9 +196,10 @@ prices it has already read (`searchAvailability` in `src/lib/store.ts`,
 must-haves (showers, parking and so on) fold under *More filters*, which says
 how many are on; *Near me* stays in view. *Or another day* writes the day
 chosen beside its field ([dates](../product/regions-and-tax.md)). On a venue's
-page, *Facilities* gives each activity's cheapest hour on the first line at
-the right, its details wrapping beside it
-(`tests/components/dates-and-cards.test.tsx`).
+page, *Facilities* gives each activity with how many it has in their own
+noun and its price [in its own unit](#prices-per-activity) on the first line
+at the right (*Gym · 1 floor*, *RM8 a player an hour*), its details wrapping
+beside it (`tests/components/dates-and-cards.test.tsx`).
 
 **Returning guests.** After a booking, class or waiting-list place made without
 an account, the name, phone and email are kept in that browser only
@@ -289,8 +354,8 @@ looks at a venue in Johor.
 What a venue has besides its courts, and what each court is like, so players
 can compare venues and search by it.
 
-- **Worked out, never typed:** per sport, how many courts and the cheapest
-  hour, and the opening hours — from the courts themselves, so they cannot
+- **Worked out, never typed:** per activity, how many it has (courts, lanes,
+  a floor) and its price [in its own unit](#prices-per-activity), and the opening hours — from the courts themselves, so they cannot
   go out of date.
 - **Ticked by the venue, from a fixed list** under *Venue details →
   Facilities*: showers, changing rooms, lockers, toilets, free or paid

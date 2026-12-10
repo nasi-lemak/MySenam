@@ -1,13 +1,14 @@
-import { sportsOf } from "@/lib/court-activities";
-import { ActivityGlyph, ActivityTile } from "@/components/Glyph";
+import { ActivityTile } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listAreaCounts, listVenuePage, readNear, activitiesByPopularity, listClasses, dropInOffer, sportsOfferedAt, type DropInOffer } from "@/lib/store";
-import { findGames } from "@/lib/games";
+import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
-import { readHomeChoice, type HomeModeOffer } from "@/lib/home-modes";
+import { HomeLink } from "@/components/home/HomeLink";
+import { VenueCard } from "@/components/home/VenueCard";
+import { ALL_ACTIVITIES, homeScope, panelParams, readHomeChoice, type HomeModeOffer } from "@/lib/home-modes";
 import { addDays, isPastSlot, todayISO } from "@/lib/time";
 import { NoticeBar } from "@/components/NoticeBar";
 import { showingFor, siteNotice } from "@/lib/notices";
@@ -16,10 +17,8 @@ import { currentStorefront } from "@/lib/storefront";
 import { isMarketplace } from "@/lib/mode";
 import { sourceQuery, withSource } from "@/lib/booking-source";
 import { sportLabel } from "@/lib/i18n";
-import { chipPhrase, FILTER_CHIPS, FILTER_ICONS, highlights, readFacilityFilters, type FilterChip } from "@/lib/facilities";
-import { Highlights } from "@/components/VenueFacilities";
+import { chipPhrase, FILTER_CHIPS, FILTER_ICONS, readFacilityFilters, type FilterChip } from "@/lib/facilities";
 import { coversFor } from "@/lib/photos";
-import { photoAt, srcSet } from "@/lib/photos-shared";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { usualFor } from "@/lib/usual";
@@ -39,10 +38,83 @@ export default async function HomePage({
   // A one-venue storefront is that venue's website: straight to its booking page.
   if (storefront?.venueIds.length === 1) redirect(`/venue/${storefront.venueIds[0]}`);
   const query = await searchParams;
+  const address = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => typeof e[1] === "string"));
   const venueIds = storefront?.venueIds;
   // A venue found from MySenam's own listing says so on its link (lib/booking-source.ts); a storefront's is the venue's own, known by its host.
   const fromHere = (path: string) => (storefront ? path : withSource(path, "marketplace"));
-  const areas = await listAreaCounts({ venueIds });
+  const t = await serverT();
+
+  // Somebody signed in: where they usually play (shown after the search, its space kept from the start), the activity
+  // they play most here (the page's default), and where they stand in the games shown.
+  const sessionToken = (await cookies()).get(SESSION_COOKIE)?.value;
+  const user = sessionToken ? await getUserByToken(sessionToken).catch(() => null) : null;
+  const usual = user ? await usualFor(user.id, { venueIds, limit: 1 }).catch(() => []) : [];
+
+  // What there really is to do here (ADR 0096): each way in is offered from what venues have, never made up.
+  // MySenam's own site always offers classes (ADR 0095) and games (anybody with a booking can open one); a
+  // storefront, or an install of one business, offers each only while there is one to find.
+  const marketplace = isMarketplace() && !storefront;
+  const today = todayISO();
+  // Most booked first, for the few buttons; the rest stay one pick away. The venues in view (a storefront's), not the chosen
+  // area's: the buttons keep their order while someone picks an area, rather than shuffling under their finger.
+  const [sportsOffered, anyOffered, listed, found, dropIn] = await Promise.all([
+    activitiesByPopularity({ venueIds }),
+    sportsOfferedAt(venueIds),
+    listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
+    findGames({ venueIds, limit: 60 }).catch((): OpenGame[] => []),
+    dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
+  ]);
+
+  // The activity the whole page is about (decision D-2, option B; ADR 0096 as amended on 10 December 2026): the
+  // address's, else a signed-in customer's usual one, else all activities. A guest is never put on one silently.
+  const usualSport = usual[0] && anyOffered.includes(usual[0].sport) ? usual[0].sport : "";
+  const scope = homeScope(query.sport, anyOffered, usualSport);
+  const sport = scope || undefined;
+
+  // Only what can still be joined: a class or game that started earlier today is gone from here.
+  const classes = listed.filter((c) => !isPastSlot(c.date, c.startMin / 60));
+  const games = found.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone));
+  // The drop-in offer is kept ten minutes: a place that has shut since is left out.
+  const dropInPlaces = dropIn.places.filter((p) => !isPastSlot(p.date, p.closeMin / 60) && (!scope || p.sport === scope));
+  const byPopularity = (list: string[]) => {
+    const rank = (s: string) => (sportsOffered.indexOf(s) + 1 || 999) * 1000 + anyOffered.indexOf(s);
+    return [...new Set(list)].sort((a, b) => rank(a) - rank(b));
+  };
+  const classSports = byPopularity(classes.map((c) => c.sport));
+  const gameSports = byPopularity(games.map((g) => g.sport));
+  const offers: HomeModeOffer[] = [
+    { mode: "venue" as const, sports: sportsOffered },
+    ...(marketplace || classes.length > 0 ? [{ mode: "class" as const, sports: classSports }] : []),
+    ...(marketplace || games.length > 0 ? [{ mode: "game" as const, sports: byPopularity([...gameSports, ...sportsOffered]) }] : []),
+    ...(dropIn.sports.length > 0 ? [{ mode: "dropin" as const, sports: dropIn.sports }] : []),
+  ];
+  const enabled = offers.map((o) => o.mode);
+  const start = readHomeChoice(address, enabled);
+
+  // The games shown, of the chosen activity, with where the viewer stands in each.
+  const shownGames = (
+    scope || user
+      ? await findGames({ venueIds, sport, limit: 4, ...(user ? { forUser: user.id } : {}) })
+          .then((list) => list.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone)))
+          .catch(() => games.filter((g) => !scope || g.sport === scope))
+      : games
+  ).slice(0, 4);
+  const shownClasses = classes.filter((c) => !scope || c.sport === scope).slice(0, 4);
+
+  // Every activity somebody can do here, with each way to do it: the chosen one alone, once one is chosen.
+  const waysFor = (s: string): SportWays => ({
+    sport: s,
+    courts: sportsOffered.includes(s),
+    classes: classSports.includes(s),
+    games: gameSports.includes(s),
+    dropIn: dropIn.sports.includes(s),
+  });
+  const ways: SportWays[] = scope ? [waysFor(scope)] : byPopularity([...sportsOffered, ...classSports, ...dropIn.sports]).slice(0, 8).map(waysFor);
+  const source = marketplace ? `&${sourceQuery("marketplace")}` : "";
+  const heroSports = byPopularity([...sportsOffered, ...classSports, ...dropIn.sports]).slice(0, 4);
+
+  // The venue list, of the chosen activity: its areas counted for it too.
+  const areas = await listAreaCounts({ venueIds, sport, classesToo: true });
   // Near somewhere, nearest first; otherwise by area.
   const near = readNear(query.near, query.km);
   const where = near && query.where ? query.where.slice(0, 80) : null;
@@ -55,6 +127,8 @@ export default async function HomePage({
   const has = FILTER_CHIPS.filter((f) => (wanted.amenities as string[]).includes(f) || (wanted.courts as string[]).includes(f));
   const { venues, total, page, pageSize } = await listVenuePage({
     area,
+    sport,
+    classesToo: true,
     venueIds,
     near: near ?? undefined,
     amenities: wanted.amenities,
@@ -66,12 +140,13 @@ export default async function HomePage({
   // On a venue's own storefront, its notices; on the marketplace, only the
   // platform's own — no venue's promotion leads the front page.
   const notices = storefront ? await showingFor(storefront.venueIds) : [await siteNotice()].filter((n) => n !== null);
-  const t = await serverT();
-  // Most booked first, for the few buttons; the rest stay one pick away. The venues in view (a storefront's), not the chosen
-  // area's: the buttons keep their order while someone picks an area, rather than shuffling under their finger.
-  const sportsOffered = await activitiesByPopularity({ venueIds });
-  const link = (to: { area?: string; page?: number; has?: FilterChip[] }) => {
-    const params = new URLSearchParams();
+
+  // The venue list's own links keep the search panel's choices (DSC-04): the way, the activity, the day, the time, the
+  // level and the length, beside the list's area, must-haves, place and page.
+  const panel = panelParams(address, enabled);
+  const link = (to: { area?: string; page?: number; has?: FilterChip[]; sport?: string }) => {
+    const params = new URLSearchParams(panel);
+    if (to.sport !== undefined) params.set("sport", to.sport);
     if (to.area) params.set("area", to.area);
     const keep = to.has ?? has;
     if (keep.length > 0) params.set("has", keep.join(","));
@@ -85,67 +160,25 @@ export default async function HomePage({
     return qs ? `/?${qs}` : "/";
   };
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
-  // Somebody signed in sees where they usually play first; nobody else is asked for it.
-  const sessionToken = (await cookies()).get(SESSION_COOKIE)?.value;
-  const signedIn = !!sessionToken;
-  // A signed-in customer's court search starts on the activity they play most here, rather than the most popular.
-  const usualSport = sessionToken
-    ? await getUserByToken(sessionToken)
-        .then((u) => (u ? usualFor(u.id, { venueIds, limit: 1 }) : []))
-        .then((list) => list[0]?.sport ?? "")
-        .catch(() => "")
-    : "";
-
-  // What there really is to do here (ADR 0096): each way in is offered from what venues have, never made up.
-  // MySenam's own site always offers classes (ADR 0095) and games (anybody with a booking can open one); a
-  // storefront, or an install of one business, offers each only while there is one to find.
-  const marketplace = isMarketplace() && !storefront;
-  const today = todayISO();
-  const [listed, found, dropIn, anyOffered] = await Promise.all([
-    listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
-    findGames({ venueIds, limit: 60 }).catch(() => []),
-    dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
-    sportsOfferedAt(venueIds),
-  ]);
-  // Only what can still be joined: a class or game that started earlier today is gone from here.
-  const classes = listed.filter((c) => !isPastSlot(c.date, c.startMin / 60));
-  const games = found.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone));
-  // The drop-in offer is kept ten minutes: a place that has shut since is left out.
-  const dropInPlaces = dropIn.places.filter((p) => !isPastSlot(p.date, p.closeMin / 60));
-  const byPopularity = (list: string[]) => {
-    const rank = (s: string) => (sportsOffered.indexOf(s) + 1 || 999) * 1000 + anyOffered.indexOf(s);
-    return [...new Set(list)].sort((a, b) => rank(a) - rank(b));
+  // A venue's page opens on the chosen activity, and says how far it is from the place searched near.
+  const venueHref = (id: number) => {
+    const q = new URLSearchParams();
+    if (scope) q.set("sport", scope);
+    if (near) q.set("near", `${near.lat},${near.lng}`);
+    if (near && where) q.set("where", where);
+    const qs = q.toString();
+    return fromHere(qs ? `/venue/${id}?${qs}` : `/venue/${id}`);
   };
-  const classSports = byPopularity(classes.map((c) => c.sport));
-  const gameSports = byPopularity(games.map((g) => g.sport));
-  const offers: HomeModeOffer[] = [
-    { mode: "venue" as const, sports: sportsOffered },
-    ...(marketplace || classes.length > 0 ? [{ mode: "class" as const, sports: classSports }] : []),
-    ...(marketplace || games.length > 0 ? [{ mode: "game" as const, sports: byPopularity([...gameSports, ...sportsOffered]) }] : []),
-    ...(dropIn.sports.length > 0 ? [{ mode: "dropin" as const, sports: dropIn.sports }] : []),
-  ];
-  const start = readHomeChoice(new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => typeof e[1] === "string")), offers.map((o) => o.mode));
-  // Every activity somebody can do here, with each way to do it.
-  const ways: SportWays[] = byPopularity([...sportsOffered, ...classSports, ...dropIn.sports])
-    .slice(0, 8)
-    .map((sport) => ({
-      sport,
-      courts: sportsOffered.includes(sport),
-      classes: classSports.includes(sport),
-      games: gameSports.includes(sport),
-      dropIn: dropIn.sports.includes(sport),
-    }));
-  const source = marketplace ? `&${sourceQuery("marketplace")}` : "";
-  const heroSports = ways.slice(0, 4).map((w) => w.sport);
+  const chip = (on: boolean) =>
+    `inline-flex min-h-9 items-center rounded-full border px-3 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`;
 
   return (
     <div className="space-y-10">
-      {signedIn && <YourUsual />}
       {/* The sky field with court lines (ADR 0081): ink on it, never white; compact, so the search is in view at once (ADR 0096). */}
       <section className="rounded-2xl bg-field px-3 pb-3 pt-5 text-on-field sm:bg-court-lines sm:px-5 sm:pb-5 sm:pt-6">
         <div className="flex items-start justify-between gap-4 px-1">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t("home.hero.title")}</h1>
+            <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t("home.hero.title")}</h1>
             <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{storefront ? (storefront.tagline ?? t("home.hero.body")) : t("home.hero.body")}</p>
           </div>
           {heroSports.length > 0 && (
@@ -163,27 +196,30 @@ export default async function HomePage({
             ))}
           </div>
         )}
-        <HomeSearch offers={offers} start={start} usualSport={usualSport} />
+        <HomeSearch offers={offers} start={start} usualSport={usualSport} scope={scope} />
       </section>
 
-      {ways.length > 1 && (
+      {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
+      {usual.length > 0 && <YourUsual reserve />}
+
+      {ways.length > (scope ? 0 : 1) && (
         <section aria-labelledby="home-sports-title">
           <SectionHead id="home-sports-title" title={t("home.sports.title")} />
           <SportExplorer t={t} sports={ways} source={source} />
         </section>
       )}
 
-      {games.length > 0 && (
+      {shownGames.length > 0 && (
         <section aria-labelledby="home-games-title">
-          <SectionHead id="home-games-title" title={t("home.games.title")} all={{ href: "/games", label: t("home.games.all") }} />
-          <GameCards t={t} games={games.slice(0, 4)} />
+          <SectionHead id="home-games-title" title={t("home.games.title")} all={{ href: scope ? `/games?sport=${scope}` : "/games", label: t("home.games.all") }} />
+          <GameCards t={t} games={shownGames} />
         </section>
       )}
 
-      {classes.length > 0 && (
+      {shownClasses.length > 0 && (
         <section aria-labelledby="home-classes-title">
-          <SectionHead id="home-classes-title" title={t("home.classes.title")} all={{ href: "/classes", label: t("home.classes.all") }} />
-          <ClassCards t={t} classes={classes.slice(0, 4)} />
+          <SectionHead id="home-classes-title" title={t("home.classes.title")} all={{ href: scope ? `/classes?sport=${scope}` : "/classes", label: t("home.classes.all") }} />
+          <ClassCards t={t} classes={shownClasses} />
         </section>
       )}
 
@@ -198,39 +234,47 @@ export default async function HomePage({
         <h2 id="home-venues-title" className="text-xl font-bold">{t("home.venuesTitle")}</h2>
         <p className="mt-1 text-sm text-slate-600">
           {t("home.venuesIntro")}{" "}
-          <Link href="/search" className="font-medium text-brand-700 underline">
+          <Link href={scope ? `/search?sport=${scope}` : "/search"} className="font-medium text-brand-700 underline">
             {t("home.venuesSearchLink")}
           </Link>
           .
         </p>
+        {scope && (
+          <p className="mt-2 text-sm text-slate-700" data-testid="home-scope">
+            {t("home.showingFor", { sport: sportLabel(t, scope) })}{" "}
+            <HomeLink href={link({ area, sport: ALL_ACTIVITIES })} scroll={false} className="font-medium text-brand-700 underline">
+              {t("home.showAll")}
+            </HomeLink>
+          </p>
+        )}
         <div className="mt-4 max-w-2xl">
           <HomeNear value={near ? { ...near, where } : null} />
         </div>
         {!near &&
           areas.length > 1 &&
           (areas.length <= AREA_CHIPS ? (
-            <nav className="mt-4 flex flex-wrap gap-2 text-sm">
+            <nav className="mt-4 flex flex-wrap gap-2 text-sm" aria-label={t("search.area")}>
               {[{ area: undefined, venues: allVenues, label: t("home.allAreas") }, ...areas.map((a) => ({ ...a, label: a.area }))].map(
                 (a) => (
-                  <Link
+                  <HomeLink
                     key={a.label}
                     href={link({ area: a.area })}
                     // The list changes below; the page stays where the finger is.
                     scroll={false}
-                    className={`rounded-full border px-3 py-1 ${
-                      a.area === area
-                        ? "border-brand-600 bg-brand-600 text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"
-                    }`}
+                    aria-current={a.area === area ? "true" : undefined}
+                    className={chip(a.area === area)}
                   >
-                    {a.label} <span className="opacity-70">{a.venues}</span>
-                  </Link>
+                    {a.label} <span className="ml-1">{a.venues}</span>
+                  </HomeLink>
                 )
               )}
             </nav>
           ) : (
-            // Plain GET form: works before any JavaScript has loaded.
+            // Plain GET form: works before any JavaScript has loaded, and keeps the panel's choices.
             <form action="/" method="get" className="mt-4 flex gap-2 text-sm">
+              {[...panel.entries()].map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={v} />
+              ))}
               {has.length > 0 && <input type="hidden" name="has" value={has.join(",")} />}
               <select
                 name="area"
@@ -253,121 +297,48 @@ export default async function HomePage({
             </form>
           ))}
         <nav className="mt-4 flex flex-wrap items-center gap-2 text-sm" aria-label={t("fac.filterTitle")}>
-          <span className="text-slate-500">{t("fac.filterTitle")}:</span>
+          <span className="text-slate-600">{t("fac.filterTitle")}:</span>
           {FILTER_CHIPS.map((f) => {
             const on = has.includes(f);
             return (
-              <Link
+              <HomeLink
                 key={f}
                 href={link({ area, has: on ? has.filter((x) => x !== f) : [...has, f] })}
                 scroll={false}
                 // A link, so not "pressed" (not allowed on a link); the filters chosen are the current ones.
                 aria-current={on ? "true" : undefined}
-                className={`rounded-full border px-3 py-1 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`}
+                className={chip(on)}
               >
                 {FILTER_ICONS[f]} {t(chipPhrase(f))}
-              </Link>
+              </HomeLink>
             );
           })}
           {has.length > 0 && (
-            <Link href={link({ area, has: [] })} scroll={false} className="text-brand-700 underline">
+            <HomeLink href={link({ area, has: [] })} scroll={false} className="text-brand-700 underline">
               {t("fac.clear")}
-            </Link>
+            </HomeLink>
           )}
         </nav>
         {venues.length === 0 && (
-          <p className="mt-6 text-slate-500">{near ? t("near.none", { km: near.km }) : t("home.noVenues")}</p>
+          <p className="mt-6 text-slate-600">
+            {near ? t("near.none", { km: near.km }) : scope ? t("home.noVenuesFor", { sport: sportLabel(t, scope) }) : t("home.noVenues")}
+          </p>
         )}
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {venues.map((venue) => {
-            const sportsHere = sportsOf(venue.courts);
-            const minRate = Math.min(...venue.courts.map((c) => c.offPeakRate));
-            const cover = covers.get(venue.id);
-            return (
-              <Link
-                key={venue.id}
-                href={fromHere(
-                  near
-                    ? `/venue/${venue.id}?near=${near.lat},${near.lng}${where ? `&where=${encodeURIComponent(where)}` : ""}`
-                    : `/venue/${venue.id}`
-                )}
-                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md"
-              >
-                {/* The same height with a photo or without, so no card looks lesser for having none. */}
-                <div
-                  className="flex aspect-[16/9] items-center justify-center bg-brand-50 text-4xl"
-                  style={cover ? { backgroundColor: cover.color } : undefined}
-                >
-                  {cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photoAt(cover, 400)}
-                      srcSet={srcSet(cover)}
-                      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                      alt={cover.caption ?? venue.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span aria-hidden className="flex gap-2 text-brand-700">
-                      {sportsHere.slice(0, 3).map((s) => (
-                        <ActivityGlyph key={s} sport={s} />
-                      ))}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-1 flex-col p-5">
-                <div className="text-lg font-semibold group-hover:text-brand-700">
-                  {venue.name}
-                  {venue.access === "members" && (
-                    <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 align-middle text-xs font-semibold text-violet-700">
-                      🎟️ {t("access.membersBadge")}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-1 text-sm text-slate-500">
-                  📍 {venue.area}
-                  {venue.distanceKm !== undefined && ` · ${t("near.away", { km: venue.distanceKm })}`}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {sportsHere.map((sport) => (
-                    <span
-                      key={sport}
-                      className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700"
-                    >
-                      <ActivityGlyph sport={sport} /> {sportLabel(t, sport)}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-3">
-                  <Highlights t={t} items={highlights(venue.courts, venue.amenities)} />
-                </div>
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                  <span className="text-slate-500">
-                    {t.plural("home.courts", venue.courts.length)}
-                  </span>
-                  {venue.courts.length > 0 && (
-                    <span className="font-semibold text-brand-700">
-                      {minRate === 0 ? t("price.free") : t("home.fromRate", { rate: minRate })}
-                    </span>
-                  )}
-                </div>
-                </div>
-              </Link>
-            );
-          })}
+          {venues.map((venue) => (
+            <VenueCard key={venue.id} t={t} venue={venue} cover={covers.get(venue.id)} href={venueHref(venue.id)} sport={scope} />
+          ))}
         </div>
         {total > pageSize && (
-          <nav className="mt-6 flex items-center justify-between text-sm">
+          <nav className="mt-6 flex items-center justify-between text-sm" aria-label={t("home.venuesTitle")}>
             {page > 1 ? (
-              <Link href={link({ area, page: page - 1 })} className="font-medium text-brand-700 hover:underline">
+              <HomeLink href={link({ area, page: page - 1 })} className="font-medium text-brand-700 hover:underline">
                 {t("home.previous")}
-              </Link>
+              </HomeLink>
             ) : (
               <span />
             )}
-            <span className="text-slate-500">
+            <span className="text-slate-600">
               {t("home.showing", {
                 from: (page - 1) * pageSize + 1,
                 to: Math.min(page * pageSize, total),
@@ -375,9 +346,9 @@ export default async function HomePage({
               })}
             </span>
             {page * pageSize < total ? (
-              <Link href={link({ area, page: page + 1 })} className="font-medium text-brand-700 hover:underline">
+              <HomeLink href={link({ area, page: page + 1 })} className="font-medium text-brand-700 hover:underline">
                 {t("home.next")}
-              </Link>
+              </HomeLink>
             ) : (
               <span />
             )}
