@@ -13,7 +13,8 @@ import { isMarketplace, isSyntheticInstall } from "@/lib/mode";
 import { region } from "@/lib/region";
 import "./globals.css";
 import { Announcer } from "@/components/ui/Announcer";
-import { hasUpcomingClasses } from "@/lib/store";
+import { hasUpcomingClasses, sportsOfferedAt } from "@/lib/store";
+import { sportLabel } from "@/lib/i18n";
 
 export const viewport: Viewport = { themeColor: BRAND.field };
 
@@ -31,6 +32,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** How many activities the footer names before "and more". */
+const FOOTER_ACTIVITIES = 5;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await currentLocale();
   const t = await serverT();
@@ -38,6 +42,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const site = await currentSiteName();
   // The activity catalogue, for every client component's names and icons.
   const activities = await catalogue();
+  // What is offered here, named in the footer (the first few, in the catalogue's order): what the site is for, said by
+  // what its venues have, not as courts alone.
+  const offered = await sportsOfferedAt(storefront?.venueIds).catch(() => []);
+  const offeredList = offered.slice(0, FOOTER_ACTIVITIES).map((s) => sportLabel(t, s)).join(", ");
 
   return (
     <html lang={locale === "zh" ? "zh-Hans" : locale}>
@@ -60,7 +68,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </p>
           )}
           <header className="sticky top-0 print:hidden z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
-            <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-x-2 px-4 py-3">
+            {/* Wraps rather than overflows: at twice the text size on a phone, signing in and the menu move to a second row and stay reachable (WCAG 1.4.4). */}
+            <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-3">
               <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand-500">
                 {storefront?.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- any https host, sized here
@@ -84,6 +93,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               link's page was fetched over mobile data nobody had asked for (mobile audit, 25 November 2026). */}
           <footer className="print:hidden border-t border-slate-200 py-6 text-center text-sm text-slate-500">
             <p>{t("footer.tagline")}</p>
+            {offered.length > 0 && (
+              <p className="mt-0.5" data-testid="footer-activities">
+                {t(offered.length > FOOTER_ACTIVITIES ? "footer.forMore" : "footer.for", { list: offeredList })}
+              </p>
+            )}
             <p className="mt-1.5">
               <Link
                 prefetch={false}

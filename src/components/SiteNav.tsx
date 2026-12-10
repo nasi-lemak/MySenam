@@ -34,14 +34,14 @@ export function currentNav(pathname: string): "/search" | "/classes" | "/play" |
  * The customer's navigation.
  *
  * Hidden on the dashboard: a member of staff working the counter has no use
- * for "Find a court", and being shown "Sign in" while already signed in as an
+ * for "Book", and being shown "Sign in" while already signed in as an
  * operator reads as a bug. The two are genuinely different logins — the header
  * just has no business implying otherwise. For the same reason the way in for
  * staff is in the footer, not here: "Admin" in a customer's header means
  * nothing to them.
  *
- * On a phone it is one row — the name, finding a court, signing in — with the
- * rest behind a menu, rather than three wrapped rows covering a sixth of the
+ * On a phone it is one row — the name, booking, signing in — with the
+ * rest behind a menu (two rows at a large text size, never off the screen), rather than three wrapped rows covering a sixth of the
  * screen on every page.
  */
 export default function SiteNav({ listVenue = false, classes = true }: { listVenue?: boolean; classes?: boolean }) {
@@ -74,7 +74,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
   ];
 
   return (
-    <nav className="flex items-center gap-x-1 text-sm font-medium text-slate-600">
+    <nav className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm font-medium text-slate-600">
       {/* Wide screens: everything in one row. */}
       <div className="hidden items-center gap-x-1 lg:flex">
         {links.map((l) => (
@@ -100,7 +100,8 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
       </div>
 
       {/* Phones and narrower screens: the one thing most people came for, signing in, and a menu. */}
-      <div className="flex items-center gap-x-1 lg:hidden">
+      {/* Wraps at a large text size rather than pushing signing in and the menu off the screen (WCAG 1.4.4, 1.4.10). */}
+      <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-1 lg:hidden">
         <Link href="/search" className={current === "/search" ? `${ITEM} ${CURRENT}` : ITEM} aria-current={current === "/search" ? "page" : undefined}>
           {t("nav.find")}
         </Link>

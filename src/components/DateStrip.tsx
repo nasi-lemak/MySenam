@@ -82,11 +82,13 @@ export function DateStrip({
     buttons[next].scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
 
+  // A day with nothing left is told apart by its grey ground and its dash, never by fading its text: every label here
+  // keeps at least 4.5:1 against its ground (WCAG 1.4.3).
   const cell = (on: boolean, empty: boolean) =>
     `flex min-w-[3.25rem] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 py-1.5 leading-tight transition ${
       on
         ? "bg-brand-600 text-white shadow"
-        : `bg-white ring-1 ring-inset ring-slate-200 hover:ring-brand-400 ${empty ? "text-slate-500" : "text-slate-900"}`
+        : `ring-1 ring-inset ring-slate-200 hover:ring-brand-400 ${empty ? "bg-slate-50 text-slate-600" : "bg-white text-slate-900"}`
     }`;
 
   return (
@@ -134,9 +136,9 @@ export function DateStrip({
                   // Named by what it shows, so speech control can say it (WCAG 2.5.3); the full date is its description.
                   title={n === null ? long : `${long}: ${n}`}
                   onClick={() => onChange(date)}
-                  className={`${cell(on, n === 0)} ${n === 0 && !on ? "opacity-70" : ""}`}
+                  className={cell(on, n === 0)}
                 >
-                  <span className={`text-[11px] uppercase tracking-wide ${weekend.includes(day) ? "font-extrabold" : "font-medium"} ${on ? "" : "opacity-80"}`}>
+                  <span className={`text-[11px] uppercase tracking-wide ${weekend.includes(day) ? "font-extrabold" : "font-medium"} ${on ? "" : "text-slate-600"}`}>
                     {date === today ? t("search.today") : new Date(`${date}T00:00:00Z`).toLocaleDateString(tag, { weekday: "short", timeZone: "UTC" })}
                   </span>
                   <span className="text-lg font-bold tabular-nums">
