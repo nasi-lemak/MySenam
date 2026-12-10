@@ -167,7 +167,7 @@ describe("cancelling from the hub", () => {
     await settle();
     const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
     const said = within(dialog).getByTestId("cancel-consequences").textContent;
-    expect(said).toContain("The RM20 paid from your credit goes back to your Arena credit at once, with a credit note.");
+    expect(said).toContain("RM20 goes back to your Arena credit at once, with a credit note.");
     expect(said).toContain("This also calls off your open game on it: 2 players in it or waiting are told");
     expect(calls.find((c) => c.url === "/api/my/bookings/cancel")?.body).toEqual({ bookingId: 7, preview: true });
     await act(async () => void within(dialog).getByRole("button", { name: "Keep it" }).click());

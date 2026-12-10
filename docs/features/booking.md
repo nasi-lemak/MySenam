@@ -1423,8 +1423,9 @@ On *My Booking* and the account page, cancelling is asked in a dialog (*Cancel t
 happens, worked out by the figures the cancellation itself uses on the terms the booking was sold on (`POST /api/bookings/cancel`
 or `POST /api/my/bookings/cancel` with `preview: true`, `previewCustomerCancel` and `previewAccountCancel` in
 `src/lib/counter-refunds.ts`; nothing is written; `cancelDialogWords` in `src/lib/cancel-words.ts`): where the money goes by how
-it was paid (*the RM20 paid from your credit goes back to your Arena credit at once, with a credit note*; *the pass entry it used
-goes back on your pass*; *you paid RM20 at the counter: the venue gives it back to you there*; back online the way it was paid;
+it was paid, naming what comes back, which a late cancellation makes less than what was paid (*RM20 goes back to your Arena
+credit at once, with a credit note*; *the pass entry it used goes back on your pass*; *you paid at the counter: the venue gives
+RM20 back to you there*; back online the way it was paid;
 or *nothing has been paid on it*), what the venue keeps of a late one, that its time is released, and, where the booking carries
 an [open game](matchmaking.md), that cancelling also calls it off and how many players in it or waiting are told
 (`gameCalledOffBy` in `src/lib/games.ts`). A late cancellation that counts as a strike, and a court given back with all of it

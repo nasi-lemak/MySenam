@@ -40,18 +40,18 @@ describe("the cancel dialog's words (FAM-07, PLY-06)", () => {
   it("says where the money goes by how it was paid, and that the time is released", () => {
     const words = (p: ReturnType<typeof preview>, venue: string | null = "Arena") => cancelDialogWords(t, { ...base, preview: p, venue }).body;
     expect(words(preview({ how: "credit" }))).toEqual([
-      "The RM30 paid from your credit goes back to your Arena credit at once, with a credit note.",
+      "RM30 goes back to your Arena credit at once, with a credit note.",
       "Its time is released for somebody else to book.",
     ]);
-    expect(words(preview({ how: "credit" }), null)[0]).toBe("The RM30 paid from your credit goes back to your credit at once, with a credit note.");
+    expect(words(preview({ how: "credit" }), null)[0]).toBe("RM30 goes back to your credit at once, with a credit note.");
     expect(words(preview({ how: "pass" }))[0]).toBe("The pass entry it used goes back on your pass. No money changes hands.");
-    expect(words(preview({ how: "counter" }))[0]).toBe("You paid RM30 at the counter: the venue gives it back to you there.");
-    expect(words(preview({ how: "online" }))[0]).toContain("The RM30 you paid online goes back the way you paid");
+    expect(words(preview({ how: "counter" }))[0]).toBe("You paid at the counter: the venue gives RM30 back to you there.");
+    expect(words(preview({ how: "online" }))[0]).toContain("You paid online: RM30 goes back the way you paid");
     expect(words(preview({ how: "none", refund: 0 }))[0]).toBe("Nothing has been paid on it, so nothing comes back.");
     // Late with a share kept: what is kept, then what comes back.
     expect(words(preview({ how: "counter", late: true, kept: 10, refund: 20, keptPercent: 25 }))).toEqual([
       "It is past the free-cancellation time: by the venue's terms it keeps RM10 of what you paid.",
-      "You paid RM20 at the counter: the venue gives it back to you there.",
+      "You paid at the counter: the venue gives RM20 back to you there.",
       "Its time is released for somebody else to book.",
     ]);
     const plain = cancelDialogWords(t, { ...base, preview: preview({}) });
