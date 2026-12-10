@@ -13,6 +13,12 @@ import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { getDb } from "../src/lib/db";
 import { createBooking, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
+import { DEMO_WAIVER } from "../src/lib/demo";
+import { currentWaiver } from "../src/lib/waivers";
+import { rulesForCourts } from "../src/lib/launch-windows";
+import { policyFor } from "../src/lib/booking-policy";
+import { listPassProducts } from "../src/lib/pass-products";
+import { listPlans } from "../src/lib/membership-plans";
 
 let adminId: number;
 
@@ -44,6 +50,8 @@ describe("filling an empty install", () => {
     expect(result.noShows).toBeGreaterThan(0);
     expect(result.classes).toBeGreaterThan(0);
     expect(result.extras.length).toBeGreaterThan(3);
+    // Every optional step was made, so none is reported as not made.
+    expect(result.failed).toEqual([]);
 
     const today = todayISO();
     // Both directions, so the reports tab and the day list both have something.
@@ -64,6 +72,34 @@ describe("filling an empty install", () => {
     expect(await count("SELECT COUNT(*) AS n FROM venue_closures")).toBeGreaterThan(0);
     expect(await count("SELECT COUNT(*) AS n FROM inductions")).toBeGreaterThan(0);
     expect(await count("SELECT COUNT(*) AS n FROM users")).toBeGreaterThan(0);
+  });
+
+  it("files each class under the activity it teaches, with its level", async () => {
+    const rows = (await getDb()
+      .prepare("SELECT DISTINCT cl.name, c.sport, cl.level FROM classes cl JOIN courts c ON c.id = cl.court_id ORDER BY cl.name")
+      .all()) as { name: string; sport: string; level: string | null }[];
+    expect(rows).toEqual([
+      { name: "Beginner badminton drills", sport: "badminton", level: "beginner" },
+      { name: "Beginner strength circuit", sport: "gym", level: "beginner" },
+    ]);
+  });
+
+  it("sets up how the starter venues' activities are usually sold, where the product supports it", async () => {
+    const venues = await listVenues();
+    const lakeside = venues.find((v) => v.courts.some((c) => c.sport === "kayak"))!;
+    const kayak = lakeside.courts.find((c) => c.sport === "kayak")!;
+    // Kayak hire: a waiver to agree to, and a daily launch window.
+    expect((await currentWaiver(lakeside.id))?.text).toBe(DEMO_WAIVER);
+    const rules = (await rulesForCourts([kayak.id])).get(kayak.id) ?? [];
+    expect(rules.map((r) => [r.source, r.strength, r.weekly?.every((d) => d?.from === 480 && d?.to === 1080)])).toEqual([["weekly", "advisory", true]]);
+    // A gym floor: walk-in entry at a counter price, a day pass and a monthly plan that lets members in with no booking.
+    const arena = venues[0];
+    const gym = arena.courts.find((c) => c.sport === "gym")!;
+    expect(await policyFor(gym)).toMatchObject({ entryMode: true, entryPrice: 12 });
+    expect((await listPassProducts(arena.id)).filter((p) => p.dayPass).map((p) => [p.name, p.sport, p.price])).toEqual([["Gym day pass", "gym", 15]]);
+    expect((await listPlans(arena.id)).map((p) => [p.name, p.months, p.price, p.admitsEntry])).toEqual([["Gym monthly", 1, 120, true]]);
+    // Nothing invented where the product has no such setting: no resource made for the pool's lanes.
+    expect(await count("SELECT COUNT(*) AS n FROM courts WHERE sport = 'swimming'")).toBe(1);
   });
 
   it("never sells the same hour twice, however it was written", async () => {
@@ -150,6 +186,12 @@ describe("moving an aged demo onto today", () => {
     // for a given day, so the same day rewritten is the same size exactly.
     expect(await count("SELECT COUNT(*) AS n FROM bookings")).toBe(bookingsBefore);
     expect(await count("SELECT COUNT(*) AS n FROM bookings WHERE demo = 0")).toBe(0);
+    // What it set up for selling is kept as it was, not made twice.
+    expect(await count("SELECT COUNT(*) AS n FROM pass_products")).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM membership_plans")).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM launch_rules")).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM venue_waivers")).toBe(1);
+    expect(again.failed).toEqual([]);
   }, SEEDING);
 
   it("is withdrawn for good once a real customer books", async () => {

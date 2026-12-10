@@ -1298,6 +1298,25 @@ outside the demo. Retake them when those screens change;
 `tests/components/for-venues-tour.test.tsx` holds each to 70 KB and to its
 words in four languages.
 
+**The demo venue.** The demo (`src/lib/demo.ts`, *Load demo data*) writes
+invented trading over the venues the install has and never makes a venue, a
+resource or a staff account. Each class is on a resource of the activity it
+teaches, as a class is filed under its resource's activity: *Beginner strength
+circuit* on the gym floor and *Beginner badminton drills* on a badminton court
+(one place, as a court has one), both at level *beginner*. Where a starter
+venue's activity is usually sold in a way the product supports, it sets that up
+through the same functions a manager uses, only where the venue has not set its
+own, so reloading changes nothing there: kayak hire gets a waiver (invented
+words) and an advisory launch window of 08:00 to 18:00 every day; a gym floor
+gets walk-in entry at a counter price, a gym day pass and a monthly plan whose
+members come in with no booking. It does not set a minimum age for hiring a
+kayak (only a class has ages), lanes for the pool (resources of their own) or a
+lifeguard requirement (which refuses every swim until somebody qualified is
+rostered). The demo customer's credit is bought at the flagship's counter, so a
+marketplace, where credit is a venue's, makes it too; a step that is refused is
+reported as not made (`failed`), never as done (`tests/demo.test.ts`,
+`tests/demo-marketplace.test.ts`).
+
 ### Speed and accessibility
 
 `tests/e2e/for-venues.e2e.ts` runs axe-core (WCAG 2.0 and 2.1, A and AA) on

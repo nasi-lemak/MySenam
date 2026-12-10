@@ -19,10 +19,16 @@ import {
 } from "./store";
 import { registerUser } from "./auth";
 import { Court } from "./types";
+import { detailsOf } from "./class-details-shared";
 import { addDays, todayISO } from "./time";
 import { peakRules } from "./peak";
 import { money, region } from "./region";
 import { englishOf, said, type StaffText } from "./staff-text";
+import { currentWaiver, setWaiver } from "./waivers";
+import { rulesForCourts, saveRule } from "./launch-windows";
+import { policyFor, updatePolicy } from "./booking-policy";
+import { createPlan, listPlans } from "./membership-plans";
+import { createPassProduct, listPassProducts } from "./pass-products";
 
 /**
  * A fortnight of plausible trading, for showing somebody what this does.
@@ -41,6 +47,16 @@ import { englishOf, said, type StaffText } from "./staff-text";
  * **It is deterministic.** The same install always produces the same
  * fortnight, so a screenshot taken today matches the one in the guide, and a
  * bug somebody reports is a bug you can reproduce.
+ *
+ * **It says what it could not do.** Each optional step that is refused (the
+ * credit, the pass, a class) is reported as not made (`failed`), never as done.
+ *
+ * Where the starter venues' activities are usually sold in a way the product
+ * supports, the demo sets that up too, through the same functions a manager's
+ * screens use, and only where the venue has not set its own: a waiver and a
+ * daily launch window for kayak hire, and walk-in entry, a day pass and a
+ * monthly membership plan for a gym floor (docs/features/venue-guide.md#the-screens).
+ * It writes no venue, resource or staff account.
  */
 
 /** Same seed, same demo, every time. */
@@ -124,6 +140,9 @@ export interface DemoResult {
   extras: string[];
   /** The same, as phrases a staff screen says in the staff language. */
   extraPhrases: StaffText[];
+  /** What it tried to make and was refused, said the same way: never reported as made. */
+  failed: string[];
+  failedPhrases: StaffText[];
 }
 
 export type SeedResult = DemoResult | { ok: false; error: string };
@@ -263,6 +282,12 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
   let cancelled = 0;
   let noShows = 0;
   const extras: StaffText[] = [];
+  const failed: StaffText[] = [];
+  /** An optional step: said as made when it was, and as not made when it was refused. */
+  const step = (ok: boolean, phrase: StaffText) => (ok ? extras : failed).push(phrase);
+
+  // How the venues' activities are usually sold, set up before anything is booked so the bookings meet it.
+  await setUpSelling(venues, opts.adminId, step);
 
   /** Each venue's peak hours, looked up once rather than for every booking invented. */
   const rulesOf = new Map<number, Awaited<ReturnType<typeof peakRules>>>();
@@ -329,34 +354,54 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
 
   let who = 0;
   const arena = venues[0];
-  const shared = arena.courts.find((c) => c.capacity > 1) ?? arena.courts[0];
+  const gymFloor = arena.courts.find((c) => c.sport === "gym" && c.capacity > 1) ?? null;
   const racquet = arena.courts.find((c) => c.sport === "badminton") ?? arena.courts[0];
 
-  // A coached term, with a few people on it.
-  const term = await createClassSessions({
-    courtId: shared.id,
-    name: "Beginner badminton drills",
-    instructor: "Coach Rahim",
-    date: addDays(today, 2),
-    startHour: 20,
-    endHour: 21,
-    capacity: Math.min(8, shared.capacity),
-    price: 25,
-    weeks: 4,
-  });
+  // Coached terms. A class is filed under its resource's activity, so each is on a resource of the activity it
+  // teaches: the circuit on the gym floor, with a few people on it; the drills on a badminton court, with its
+  // places (a court's own: one) left for a demo customer to take.
   let classes = 0;
-  if (term.ok) {
-    classes = term.classes.length;
-    for (let i = 0; i < 4; i++) {
-      const person = who++;
-      await enrolInClass({
-        classId: term.classes[0].id,
-        name: NAMES[person % NAMES.length],
-        phone: phoneFor(person),
-      });
+  if (gymFloor) {
+    const term = await createClassSessions({
+      courtId: gymFloor.id,
+      name: "Beginner strength circuit",
+      instructor: "Coach Aina",
+      date: addDays(today, 2),
+      startHour: 20,
+      endHour: 21,
+      capacity: Math.min(8, gymFloor.capacity),
+      price: 25,
+      weeks: 4,
+      details: detailsOf({ level: "beginner" }),
+    });
+    if (term.ok) {
+      classes += term.classes.length;
+      for (let i = 0; i < 4; i++) {
+        const person = who++;
+        await enrolInClass({
+          classId: term.classes[0].id,
+          name: NAMES[person % NAMES.length],
+          phone: phoneFor(person),
+        });
+      }
     }
-    extras.push(said("srv.demo.classes", { n: classes }));
   }
+  if (racquet.sport === "badminton") {
+    const drills = await createClassSessions({
+      courtId: racquet.id,
+      name: "Beginner badminton drills",
+      instructor: "Coach Rahim",
+      date: addDays(today, 2),
+      startHour: 20,
+      endHour: 21,
+      capacity: Math.min(8, racquet.capacity),
+      price: 25,
+      weeks: 4,
+      details: detailsOf({ level: "beginner" }),
+    });
+    if (drills.ok) classes += drills.classes.length;
+  }
+  step(classes > 0, said("srv.demo.classes", { n: classes }));
 
   await db.transaction(async () => {
     for (const [index, venue] of venues.entries()) {
@@ -425,11 +470,12 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
     phone: phoneFor(0),
     password: "demo-password",
   });
-  if (account.ok) {
-    customers++;
-    await topUpWallet({ userId: account.user.id, amount: 80, adminId: opts.adminId, reason: "Counter top-up" });
-    extras.push(said("srv.demo.credit", { amount: money(80) }));
-  }
+  if (account.ok) customers++;
+  // Bought at the flagship's counter: where credit belongs to a venue (a marketplace), it is that venue's.
+  const credit = account.ok
+    ? await topUpWallet({ userId: account.user.id, amount: 80, adminId: opts.adminId, reason: "Counter top-up", venueId: arena.id })
+    : null;
+  step(credit?.ok === true, said("srv.demo.credit", { amount: money(80) }));
 
   const pass = await issuePass({
     venueId: arena.id,
@@ -442,7 +488,7 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
     expiresOn: addDays(today, 120),
     adminId: opts.adminId,
   });
-  if (pass.ok) extras.push(said("srv.demo.pass"));
+  step(pass.ok, said("srv.demo.pass"));
 
   const membership = await sellMembership({
     venueId: arena.id,
@@ -453,7 +499,7 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
     price: 240,
     adminId: opts.adminId,
   });
-  if (membership.ok) extras.push(said("srv.demo.membership"));
+  step(membership.ok, said("srv.demo.membership"));
 
   const promo = await createPromoCode({
     venueId: arena.id,
@@ -466,7 +512,7 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
     maxUses: 50,
     adminId: opts.adminId,
   });
-  if (promo.ok) extras.push(said("srv.demo.promo"));
+  step(promo.ok, said("srv.demo.promo"));
 
   // A court out for repair, and a public holiday coming up.
   await blockSlots(racquet.id, addDays(today, 3), [14, 15, 16], "Net replacement");
@@ -481,7 +527,7 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
     adminId: opts.adminId,
     note: "IC checked, shown the alarm and the AED",
   });
-  if (inducted.ok) extras.push(said("srv.demo.inducted"));
+  step(inducted.ok, said("srv.demo.inducted"));
 
   // Everything here was invented by this function — the guard above means no
   // real booking can have existed when it started — so marking the lot is
@@ -493,5 +539,63 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
   await record.run("demo_seeded_on", today);
   await record.run("demo_runs_to", addDays(today, FUTURE_DAYS));
 
-  return { ok: true, bookings, cancelled, noShows, customers, classes, extras: extras.map(englishOf), extraPhrases: extras };
+  return {
+    ok: true,
+    bookings,
+    cancelled,
+    noShows,
+    customers,
+    classes,
+    extras: extras.map(englishOf),
+    extraPhrases: extras,
+    failed: failed.map(englishOf),
+    failedPhrases: failed,
+  };
+}
+
+/** The waiver a kayak hire asks for in the demo: invented words, for showing the box a customer ticks. */
+export const DEMO_WAIVER =
+  "Demo waiver (invented for this demo). I can swim, I will wear the buoyancy aid I am given, I will stay inside the marked area, and I will be back before the launch window closes.";
+
+/**
+ * How each starter venue's activities are usually sold, where the product supports it and the venue has not set its
+ * own (it is never overwritten, so reloading the demo changes nothing here):
+ *
+ * - kayak hire: a waiver agreed before going out (lib/waivers.ts), and a daily launch window, advisory, of 08:00 to
+ *   18:00 (lib/launch-windows.ts, ADR 0037);
+ * - a gym floor: walk-in entry with no set time at a counter price (`entryMode`, lib/entries.ts), a day pass
+ *   (lib/pass-products.ts) and a monthly membership plan that lets its members in with no booking
+ *   (lib/membership-plans.ts).
+ *
+ * Not set up, as the product has no such setting or the demo would have to invent staff or resources: a minimum age
+ * for hiring a kayak (only a class has ages), a pool's lanes (resources of their own, which the demo never makes) and
+ * a lifeguard requirement (which refuses every swim unless a qualified person is rostered).
+ */
+async function setUpSelling(venues: Awaited<ReturnType<typeof listVenues>>, adminId: number, step: (ok: boolean, phrase: StaffText) => void): Promise<void> {
+  const DAILY = Array.from({ length: 7 }, () => ({ from: 8 * 60, to: 18 * 60 }));
+  for (const venue of venues) {
+    const kayaks = venue.courts.filter((c) => c.sport === "kayak");
+    if (kayaks.length > 0) {
+      const waiver = (await currentWaiver(venue.id)) !== null || (await setWaiver(venue.id, DEMO_WAIVER)).ok;
+      step(waiver, said("srv.demo.waiver"));
+      const rules = await rulesForCourts(kayaks.map((c) => c.id));
+      let windows = true;
+      for (const c of kayaks)
+        if ((rules.get(c.id) ?? []).length === 0) windows = (await saveRule(venue.id, { courtId: c.id, source: "weekly", weekly: DAILY, strength: "advisory" }, adminId)).ok && windows;
+      step(windows, said("srv.demo.launch"));
+    }
+    const gym = venue.courts.find((c) => c.sport === "gym" && c.capacity > 1);
+    if (gym) {
+      const entry = (await policyFor(gym)).entryMode || (await updatePolicy({ court: gym.id }, { entryMode: true, entryPrice: 12 })).ok;
+      step(entry, said("srv.demo.gymEntry", { price: money(12) }));
+      const passes = await listPassProducts(venue.id);
+      const dayPass = passes.some((p) => p.dayPass) || (await createPassProduct(venue.id, { name: "Gym day pass", sport: "gym", dayPass: true, price: 15, validDays: 30 }, adminId)).ok;
+      step(dayPass, said("srv.demo.dayPass"));
+      const plans = await listPlans(venue.id);
+      const plan =
+        plans.some((p) => p.name === "Gym monthly") ||
+        (await createPlan(venue.id, { name: "Gym monthly", months: 1, price: 120, admitsEntry: true, admitsEntrySport: "gym" })).ok;
+      step(plan, said("srv.demo.gymPlan"));
+    }
+  }
 }
