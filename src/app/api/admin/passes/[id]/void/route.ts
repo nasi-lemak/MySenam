@@ -10,7 +10,7 @@ import { oweBackPass } from "@/lib/payments";
 export const dynamic = "force-dynamic";
 
 /**
- * Cancel a pass (managers). Not a refund: the sale stays sold. `{ refund: true }`:
+ * Cancel a pass (managers). `{ refund: false }`: not a refund, the sale stays sold; `{ refund: true }`:
  * staff hand back its unused part, and a credit note is written for that much
  * (`refunded`); what was spent stays sold. Bought online, that much is owed
  * back on its payment in the same change (`owedBack`; lib/payments.ts
@@ -35,10 +35,14 @@ export async function POST(
   if (denied) return denied;
 
   const body = (await req.json().catch(() => null)) as { refund?: unknown } | null;
+  // Whether the unused part goes back is the manager's choice, said each time: an empty request never cancels a pass (OPS-15).
+  const refund = body?.refund;
+  if (typeof refund !== "boolean")
+    return NextResponse.json({ error: "Say whether the unused part goes back: refund true or false.", code: "GIVE_BACK_REQUIRED" }, { status: 400 });
   // As the manager cancelling it, so its credit note says who (lib/acting-staff.ts). Voided and owed back together, or neither.
   const { result, owed } = await asStaff(admin, () =>
     withTransaction(async () => {
-      const voided = await voidPass(passId, { refund: body?.refund === true });
+      const voided = await voidPass(passId, { refund });
       return { result: voided, owed: voided.ok && voided.refunded ? await oweBackPass(passId, voided.refunded) : null };
     })
   );

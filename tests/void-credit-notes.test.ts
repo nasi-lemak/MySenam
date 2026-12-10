@@ -105,7 +105,7 @@ describe("voiding a membership", () => {
 
   it("without the money back, writes no credit note: the sale stays sold", async () => {
     const m = await sold("0197770011");
-    const res = await voidMembershipRoute(post(`http://localhost/api/admin/memberships/${m.id}/void`, {}), { params: Promise.resolve({ id: String(m.id) }) });
+    const res = await voidMembershipRoute(post(`http://localhost/api/admin/memberships/${m.id}/void`, { giveBack: "nothing" }), { params: Promise.resolve({ id: String(m.id) }) });
     expect(res.status).toBe(200);
     expect(await documentFor(`credit:${(await documentFor(`membership:${m.id}`))!.id}`)).toBeNull();
     // Its tax stays in the period's tax, in the report as in the sales journal.

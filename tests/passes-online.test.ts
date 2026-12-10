@@ -468,6 +468,14 @@ describe("refunds", () => {
     const [pass, kids] = await passesOf(who.id);
     // Three of ten entries spent.
     await getDb().prepare("INSERT INTO pass_entries (pass_id, delta, reason) VALUES (?, -3, 'spent')").run(pass.id);
+    // Without an explicit choice nothing is cancelled.
+    for (const body of [undefined, {}, { refund: "yes" }]) {
+      const refused = await voidPass(manager, pass.id, body);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: "GIVE_BACK_REQUIRED" });
+    }
+    expect((await passesOf(who.id))[0].status).not.toBe("void");
+    expect((await paymentRow(bill)).refund_due).toBe(0);
     const res = await voidPass(manager, pass.id, { refund: true });
     expect(await res.json()).toMatchObject({ refunded: 84, owedBack: 84 });
     expect((await paymentRow(bill)).refund_due).toBe(84);
