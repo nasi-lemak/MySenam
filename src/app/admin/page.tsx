@@ -290,8 +290,8 @@ export default function AdminPage() {
   const label = Object.fromEntries(tabs) as Partial<Record<Tab, string>>;
   /*
    * The navigation in five areas, each with its tabs (lib/guide/shell.ts DASHBOARD_AREAS; audit OPS-3). The front desk
-   * is shown the areas it works in, and of Setup the guide (its playbook), under Help; a set-up tab an address sends it
-   * to still opens, read-only as before, and is then shown where it is.
+   * is shown the areas it works in, Setup among them (its door codes, inductions, participants and guests are there);
+   * an area it is shown only in part would show the tab an address opened, and one holding only the guide reads Help.
    */
   const areas = DASHBOARD_AREAS.flatMap((a) => {
     const shown = (desk ? (a.desk ? a.tabs : [...(a.deskTabs ?? []), ...(a.id === area && !(a.deskTabs ?? []).includes(tab) && !a.desk ? [tab] : [])]) : a.tabs).filter(

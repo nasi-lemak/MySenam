@@ -240,7 +240,8 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       // The panel goes with its last test booking; what was done is still said, and the day list reads itself again (B90).
       await page.getByRole("status").filter({ hasText: "1 test booking cleared." }).waitFor();
       await dayRow(page, testCode).getByText("cancelled").waitFor();
-      await page.getByText("Outstanding: RM0").waitFor();
+      // Nothing outstanding, in Today's day in numbers at the top of the day list.
+      await page.getByTestId("today-overview").locator("dt").filter({ hasText: /^Outstanding:$/ }).locator("+ dd").filter({ hasText: /^RM0$/ }).waitFor();
     });
 
     await s.step(bb, "goes through every tab of the dashboard on the phone: none is wider than the screen", async () => {

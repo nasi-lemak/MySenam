@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { describe, expect, inject, vi } from "vitest";
 import type { Page } from "playwright-core";
 import { OWNER } from "../e2e/server";
-import { bookCourt, dayAhead, fitsScreen, freeSlot, gone, openDashboardTab, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor, type Device, type Scenario } from "./harness";
+import { bookCourt, dayAhead, fitsScreen, freeSlot, gone, openDashboardTab, openMoreSettings, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor, type Device, type Scenario } from "./harness";
 import { clockedServer, instantOfDay, rebase, type ClockedServer } from "./day-support";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 import { addCoach } from "./guide-support";
@@ -361,6 +361,8 @@ async function door(s: Scenario, server: ClockedServer): Promise<void> {
     await dashboardSignIn(manager, gym.manager.email, STAFF_PASSWORD, base);
     // A manager's tab (the owner's is *Venues & staff*).
     await p.getByRole("navigation", { name: "Dashboard sections" }).getByRole("button", { name: "Venue details", exact: true }).click();
+    // A gym with no key yet: the integrations are folded under More settings, at the foot of the tab.
+    await openMoreSettings(p);
     await p.getByRole("heading", { name: "API and webhooks" }).waitFor();
     await p.getByLabel("Key name").fill("Front turnstile");
     await p.getByLabel("Key scope").selectOption({ label: "For a door or turnstile (lets people in: no bookings, no customer details)" });
