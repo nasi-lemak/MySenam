@@ -399,12 +399,14 @@ describe("a guardian enters somebody they act for", () => {
     expect(placed).toMatchObject({ ok: true, value: { name: "Puteri" } });
     expect(await myLeague(mum.id, l.id)).toBeNull();
     expect((await managedLeague(mum.id, l.id)).map((p) => p.name)).toEqual(["Puteri"]);
-    expect((await leagueDetail(l.id))!.people.find((p) => p.name === "Puteri")?.level).toBeNull();
+    // The public page names a declared minor by the rule: a one-word name is its first character (FAM-01).
+    expect((await leagueDetail(l.id))!.people.find((p) => p.name === "P.")?.level).toBeNull();
+    expect((await leagueDetail(l.id))!.people.some((p) => p.name === "Puteri")).toBe(false);
     const others = [await adult(), await adult()];
     for (const u of others) await join(u, l.id);
     await startSeason(l.id, { startsOn: today }, today);
     const theirs = (await myLeague(others[0].id, l.id))!;
-    expect(theirs.contacts.find((c) => c.name === "Puteri")?.phone).toBe(mum.phone);
+    expect(theirs.contacts.find((c) => c.name === "P.")?.phone).toBe(mum.phone);
   });
 });
 

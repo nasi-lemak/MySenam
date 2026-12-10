@@ -1048,7 +1048,8 @@ On each coach under *Coaches* (`lib/coach-schedule.ts`):
   with them and when one is cancelled, once each (`notifyCoaches`, every
   scheduler tick, dedupe keys `coach-new:<id>` and `coach-cancel:<id>`), in
   the coach's own language (`coachLocale`), the lesson's hours as it writes
-  them. Every lesson still to come that the coach has not been told of is
+  them. These emails, and the one for a moved lesson, name the participant, day,
+  time and court, never the booking's code (`tests/coach-email-no-code.test.ts`). Every lesson still to come that the coach has not been told of is
   covered, however long ago it was booked: a coach whose address was set later,
   or whose lessons were reassigned, hears of all of them
   ([ADR 0072](../architecture/decisions/0072-a-hosts-no-show-mark-is-told-answered-and-reviewed-and-counts-at-its-venue.md)),
