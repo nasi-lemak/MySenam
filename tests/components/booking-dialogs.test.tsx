@@ -181,12 +181,13 @@ describe("the booking form on a phone", () => {
     expect(screen.queryByRole("form", { name: "Your booking" })).toBeNull();
   });
 
-  it("an answer that is not the app's is said as such, never as a JSON parser error", async () => {
+  it("an answer that is not the app's is said as one that did not arrive, never as a JSON parser error", async () => {
     bookingAnswer = { ok: false, status: 502, body: "html" };
     const form = await openForm();
     await fillAndBook(form);
     const alert = within(form).getByRole("alert");
-    expect(alert.textContent).toContain("The site did not answer properly");
+    // Whether it booked is not known: not confirmed yet, Try again is safe, and My Booking to check (audit DSC-07).
+    expect(alert.textContent).toContain("Your booking is not confirmed yet");
     expect(alert.textContent).not.toMatch(/Unexpected token|JSON/);
   });
 });

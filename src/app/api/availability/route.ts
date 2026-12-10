@@ -1,4 +1,4 @@
-import { isActivity } from "@/lib/activities";
+import { catalogue, isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { seriesWeeks } from "@/lib/house-rules";
 import { listConcessions } from "@/lib/concessions";
@@ -71,9 +71,17 @@ export async function GET(req: NextRequest) {
     eligibility = Object.fromEntries(needs.map((n) => [n, status.lines(venueId, n) ?? []]));
   }
 
+  // What one of each is called ("lane", "boat"; lib/activity-catalogue.ts RESOURCE_NOUNS): its own, else its activity's, for the
+  // grid's words (docs/features/booking.md#the-grid-without-sight-or-a-mouse).
+  const activities = await catalogue();
+  const nouns = Object.fromEntries(
+    availability.map((a) => [a.court.id, a.court.noun ?? activities.find((x) => x.key === (sport ?? a.court.sport))?.template.noun ?? "court"])
+  );
+
   return NextResponse.json({
     date,
     availability,
+    nouns,
     ...(eligibility ? { eligibility } : {}),
     closure: await getVenueClosure(venueId, date),
     memberRates: membership !== null,

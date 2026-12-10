@@ -1,9 +1,10 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { newAttemptKey } from "@/lib/attempt-key";
 import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
 import PayOnline from "@/components/PayOnline";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
@@ -11,7 +12,7 @@ import WaiverTick from "@/components/WaiverTick";
 import BookingAs, { accountGives } from "@/components/BookingAs";
 import { accountDetour } from "@/lib/phone-detour";
 import { sportLabel, translateError } from "@/lib/i18n";
-import { localTimeOf, money } from "@/lib/region";
+import { localTimeOf, money, roundMoney, shortDate } from "@/lib/region";
 import { formatMinute } from "@/lib/interval";
 import { lengthsUpTo } from "@/lib/booking-rules";
 import { MAX_RECUR_WEEKS, type Booking, type PublicPolicy, type Sport, type StartOption } from "@/lib/types";
@@ -35,7 +36,8 @@ export default function CoachBooking({
   venueId: number;
   /** For the waiver's wording. */
   venueName: string;
-  coach: { id: number | null; name: string; sports: Sport[] };
+  /** `rate`: the named coach's fee an hour; `rates`: at a venue that assigns the coach, the fees an hour of its coaches, by sport. */
+  coach: { id: number | null; name: string; sports: Sport[]; rate?: number | null; rates?: Partial<Record<Sport, { min: number; max: number } | null>> };
   dates: string[];
   payOnline: boolean;
   timeZone: string;
@@ -112,6 +114,42 @@ export default function CoachBooking({
   const lengths = option && policy ? lengthsUpTo(policy, option.maxLength) : [];
   const ready = start !== null && lengths.includes(length);
 
+  // The court's part of the price for this time, as the booking would get it (app/api/quote: the court any lesson would be given),
+  // so the whole price is said before *Book*, not first on the confirmation (audit FAM-14).
+  // undefined while it is asked; null where it could not be priced (the time just went).
+  const [courtPrice, setCourtPrice] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    setCourtPrice(undefined);
+    if (!ready) return;
+    let live = true;
+    void fetch(`/api/quote?venueId=${venueId}&sport=${sport}&date=${date}&start=${start}&minutes=${length}`, { cache: "no-store" })
+      .then((r) => readJson(r))
+      .then((d: { total?: number }) => {
+        if (live) setCourtPrice(typeof d.total === "number" ? d.total : null);
+      })
+      .catch(() => live && setCourtPrice(null));
+    return () => {
+      live = false;
+    };
+  }, [ready, venueId, sport, date, start, length]);
+  // The coach's fee for this length (lib/coaching.ts attachCoach: the rate an hour for the minutes): known for a named coach,
+  // a range where the venue gives whichever of its coaches is free.
+  const feeAt = (rate: number) => roundMoney((rate * length) / 60);
+  const rates = assigns ? (coach.rates?.[sport] ?? null) : typeof coach.rate === "number" ? { min: coach.rate, max: coach.rate } : null;
+  const priceLine =
+    courtPrice === null || courtPrice === undefined || !rates
+      ? null
+      : rates.min === rates.max
+        ? t("coach.price", { total: money(roundMoney(feeAt(rates.min) + courtPrice)), coach: money(feeAt(rates.min)), court: money(courtPrice) })
+        : t("coach.priceRange", { court: money(courtPrice), coach: `${money(feeAt(rates.min))}–${money(feeAt(rates.max))}` });
+
+  // One key for this choice of lesson, sent with every try of it (lib/booking-attempts.ts): a lost answer and the lesson sent
+  // again finds the one already booked.
+  const attemptKey = useRef<string>(newAttemptKey());
+  useEffect(() => {
+    attemptKey.current = newAttemptKey();
+  }, [sport, date, start, length, weeks]);
+
   async function book(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -121,6 +159,7 @@ export default function CoachBooking({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          attemptKey: attemptKey.current,
           venueId,
           sport,
           date,
@@ -149,7 +188,9 @@ export default function CoachBooking({
       setDepositPercent(data.depositPercent ?? null);
       if (weeks > 1) setSeries({ count: data.bookings?.length ?? 1, skipped: data.skipped ?? [] });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("pay.failed"));
+      // No answer (offline, a dropped connection): not "Failed to fetch", and whether it booked is not known; the same key
+      // goes with the next try (audit DSC-07, DSC-08).
+      setError(err instanceof TypeError ? `${t("form.notReached")} ${t("form.notReachedCheck")}` : err instanceof Error ? err.message : t("pay.failed"));
     } finally {
       setBusy(false);
     }
@@ -169,13 +210,19 @@ export default function CoachBooking({
             {t("coach.weeksBooked", { n: series.count })}
             {series.skipped.map((s) => (
               <span key={s.date} className="block text-amber-800">
-                {t("coach.weekSkipped", { date: s.date, reason: s.reason })}
+                {t("coach.weekSkipped", { date: shortDate(s.date, t.locale, true), reason: s.reason })}
               </span>
             ))}
           </p>
         )}
+        {/* Whom it is for, and the day written out (audit FAM-14). */}
+        {(booked.participantName || booked.name) && (
+          <p className="font-medium" data-testid="lesson-for">
+            {t("guard.forLine", { name: booked.participantName || booked.name })}
+          </p>
+        )}
         <p>
-          {booked.date} {formatMinute(booked.startMin, t.locale)}–{formatMinute(booked.endMin, t.locale)} ·{" "}
+          {shortDate(booked.date, t.locale, true)} · {formatMinute(booked.startMin, t.locale)}–{formatMinute(booked.endMin, t.locale)} ·{" "}
           {assigns ? t("co6.yourCoach", { name: given ?? "" }) : t("coach.with", { name: coach.name })} ·{" "}
           {money(booked.totalPrice)}
           {all.length > 1 && <> · {t("done.total")} {money(total)}</>}
@@ -213,7 +260,7 @@ export default function CoachBooking({
         <select value={date} onChange={(e) => setDate(e.target.value)} className={input}>
           {dates.map((d) => (
             <option key={d} value={d}>
-              {new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}
+              {shortDate(d, t.locale, true)}
             </option>
           ))}
         </select>
@@ -294,7 +341,20 @@ export default function CoachBooking({
           <BookingTermsNotice venueId={venueId} sport={sport} />
           <WaiverTick venueId={venueId} venueName={venueName} checked={agreeWaiver} onChange={setAgreeWaiver} self={meToo || forIds.length === 0} people={forIds} />
           <p className="text-xs text-slate-500">{t("coach.terms")}</p>
-          {error && <p className="text-sm font-medium text-red-700">{error}</p>}
+          {/* The price before the button: the coach's fee and the court's (audit FAM-14). */}
+          {priceLine ? (
+            <p className="text-sm font-semibold text-slate-900" data-testid="lesson-price">
+              {priceLine}
+              {weeks > 1 ? ` · ${t("coach.eachWeek")}` : ""}
+            </p>
+          ) : rates && courtPrice === undefined ? (
+            <p className="text-sm text-slate-500">{t("coach.priceLoading")}</p>
+          ) : null}
+          {error && (
+            <p role="alert" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
           <button disabled={busy} className="w-full rounded-lg bg-accent py-2.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
             {assigns
               ? t("co6.confirm", { length: t("coach.minutes", { n: length }), time: formatMinute(start!, t.locale) })

@@ -56,7 +56,8 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
         <CoachBooking
           venueId={id}
           venueName={venue.name}
-          coach={{ id: null, name: "", sports }}
+          // Each sport's coaches' fees an hour, so the form can say the price before booking (audit FAM-14).
+          coach={{ id: null, name: "", sports, rates: Object.fromEntries(await Promise.all(sports.map(async (s) => [s, await lessonRates(id, s)]))) }}
           dates={Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i))}
           payOnline={await takesPaymentOnline(id)}
           timeZone={zone}

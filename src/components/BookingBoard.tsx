@@ -1,6 +1,7 @@
 "use client";
 
-import { readJson } from "@/lib/read-response";
+import { isSiteBusy, readJson } from "@/lib/read-response";
+import { newAttemptKey } from "@/lib/attempt-key";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
@@ -24,7 +25,7 @@ import { customerAnywhere, groupRequest, namedOn, splitByCourt, type CourtOf } f
 import type { EligibilityLine } from "@/lib/eligibility";
 import type { PickedParticipant } from "@/components/admin/ParticipantPicker";
 import { useT } from "@/components/Language";
-import { errorText, translateError } from "@/lib/i18n";
+import { errorText, hasPhrase, translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
 import type { Phrase, T } from "@/lib/i18n";
 import { directionsUrl, downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
@@ -56,6 +57,7 @@ import { promoDiscount } from "@/lib/promo-math";
 import type { PromoKind } from "@/lib/types";
 import { longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
 import { DateStrip } from "@/components/DateStrip";
+import { Button } from "@/components/ui/Button";
 import type { LinkChannel } from "@/lib/booking-source";
 
 interface Props {
@@ -88,6 +90,11 @@ interface ForChallenge {
 
 /** What became of the ladder challenge the booking was made for (lib/ladders.ts `ChallengeBookingOutcome`). */
 type ChallengeOutcome = { state: "attached" } | { state: "pending" } | { state: "refused"; code: string; error: string };
+
+/** "Lane" for "lane": a noun at the head of a column. */
+function capitalise(word: string): string {
+  return word.charAt(0).toLocaleUpperCase() + word.slice(1);
+}
 
 /** A selection on the "Any court" row, rather than on a named court. */
 const ANY_COURT = -1;
@@ -144,6 +151,8 @@ interface Confirmation {
   /** Paying from credit or a pass failed: the booking stands unpaid, and why (its code, to say it in the reader's language). */
   walletError?: string | null;
   walletErrorCode?: string | null;
+  /** What paid, where credit or a pass did: the pass and what is left on it, or the credit left at the venue. */
+  paidWith?: { how: "pass"; name: string; kind: string; remaining: number } | { how: "credit"; balance: number } | null;
   /** Total taken off by a promo code, and why one did not apply. */
   discount?: number;
   promoError?: string | null;
@@ -284,6 +293,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     initial?.courtId && initial.start !== undefined ? { courtId: initial.courtId, start: initial.start, minutes: initial.minutes } : null
   );
   const [availability, setAvailability] = useState<CourtAvailability[] | null>(null);
+  // What one of each row is called ("lane", "boat"), by court id, as the server resolved it (app/api/availability).
+  const [nouns, setNouns] = useState<Record<number, string>>({});
   // Who is taking part, as chosen on the search page in this tab: each one's status beside what a court asks for.
   const { chosen, people } = useTaking({ lazy: true });
   const taking = takingParam(chosen);
@@ -315,6 +326,9 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
   // Something else picked: the reason the last try failed no longer applies.
   useEffect(() => setBookingError(null), [selection?.courtId, selection?.start, selection?.length, date]);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  // Where the focus goes once the sheet or the confirmation has closed (WCAG 2.4.3): the time chosen, where it can still
+  // take it, else the page's heading; never left on nothing (audit SYS-A5, SYS-A9).
+  const focusAfter = useRef<{ cell: string | null; queueToo: boolean } | null>(null);
   const [waitlistSlot, setWaitlistSlot] = useState<{
     court: Court;
     minute: number;
@@ -376,6 +390,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
         }
       }
       setAvailability(courts);
+      setNouns(data.nouns && typeof data.nouns === "object" ? data.nouns : {});
       setEligibility(data.eligibility ?? null);
       setClosure(data.closure ?? null);
       setMemberRates(data.memberRates === true);
@@ -406,7 +421,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("board.loadFailed"));
+      // Not reached at all (offline, a dropped connection): said as a sentence, never the browser's "Failed to fetch".
+      setError(e instanceof TypeError ? t("board.loadOffline") : e instanceof Error ? e.message : t("board.loadFailed"));
       setAvailability(null);
       setClosure(null);
       setMemberRates(false);
@@ -460,6 +476,40 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
   /** The width of a column, in minutes: a way of showing the day, not what may be booked. */
   const grid = availability?.[0]?.grid ?? 60;
 
+  /** The cell a selection starts in, as the grid marks its cells (`data-cell`). */
+  const cellOf = (sel: Selection | null): string | null => {
+    if (!sel || !availability) return null;
+    const row = sel.courtId === ANY_COURT ? availability[0] : availability.find((a) => a.court.id === sel.courtId);
+    const cell = row?.slots.find((c) => c.minute <= sel.start && sel.start < c.minute + grid);
+    return cell ? `${sel.courtId}:${cell.minute}` : null;
+  };
+  useEffect(() => {
+    const want = focusAfter.current;
+    if (!want || selection || confirmation || loading) return;
+    focusAfter.current = null;
+    const cell = want.cell ? gridRef.current?.querySelector<HTMLButtonElement>(`[data-cell="${want.cell}"]`) : null;
+    if (cell && !cell.disabled && (want.queueToo || !cell.dataset.queue)) return cell.focus();
+    const heading = document.querySelector<HTMLElement>("main h1");
+    if (heading) {
+      if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+      return heading.focus();
+    }
+    gridRef.current?.focus();
+  }, [selection, confirmation, loading]);
+
+  /** What one of a row is called, in the page's language ("court", "lane"). */
+  const nounOf = (courtId: number): string => {
+    const key = `noun.${nouns[courtId] ?? "court"}`;
+    return t(hasPhrase(key) ? key : "noun.court");
+  };
+  /** The rows' one noun, where they share one: the grid's column heading and its "Any …" row say it. */
+  const sharedNoun = useMemo(() => {
+    const all = [...new Set((availability ?? []).map((a) => nouns[a.court.id] ?? "court"))];
+    return all.length === 1 ? all[0] : null;
+  }, [availability, nouns]);
+  const anyNoun = nounOf(availability?.[0]?.court.id ?? 0);
+  const anyLabel = t("board.anyCourt", { noun: anyNoun });
+
   /**
    * A row standing for "whichever court, pick the cheapest". Worth offering
    * only when there is more than one court to choose between.
@@ -478,6 +528,14 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       };
     });
   }, [availability, onArrival]);
+
+  // A taken time whose waiting list may be joined (its + cell): the key says what the + is for.
+  const hasQueue = useMemo(
+    () =>
+      !onArrival &&
+      (availability ?? []).some((a) => !a.policy.gameMinutes && a.slots.some((s) => !s.available && !(s.partly && !s.outside) && canQueue(s, date, zone))),
+    [availability, date, zone, onArrival]
+  );
 
   /** The starts and rules of the court picked (or of "any court"). */
   const picked = useMemo(() => {
@@ -506,7 +564,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       return {
         id: ANY_COURT,
         venueId: first.venueId,
-        name: onArrival ? t("bowl.anyLane") : t("board.anyCourt"),
+        name: onArrival ? t("bowl.anyLane") : anyLabel,
         sport: first.sport,
         offPeakRate: 0,
         peakRate: 0,
@@ -516,7 +574,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       } as Court;
     }
     return availability?.find((a) => a.court.id === selection?.courtId)?.court ?? null;
-  }, [availability, selection, t, onArrival]);
+  }, [availability, selection, t, onArrival, anyLabel]);
 
   /**
    * Others free for the same start and length, to book with it as one: other
@@ -669,12 +727,15 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           {t("board.loading")}
         </div>
       ) : availability && availability.length > 0 ? (
-        <div ref={gridRef} className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        {/* The grid scrolls sideways on a phone; its key below does not, so it is read whole at any width (audit DSC-21). */}
+        <div ref={gridRef} tabIndex={-1} className="overflow-x-auto rounded-t-xl focus:outline-none" data-testid="board-grid">
           <table className="w-full min-w-[900px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left">
                 <th className="sticky left-0 z-10 bg-slate-50 px-3 py-2 font-semibold">
-                  {t("board.court")}
+                  {/* Each row's own noun where they share one ("Lane", "Boat"), not always "Court" (audit DSC-09, COM-05). */}
+                  {sharedNoun ? capitalise(nounOf(availability[0].court.id)) : t("board.court")}
                 </th>
                 {availability[0].slots.map((slot) => (
                   <th key={slot.minute} data-minute={slot.minute} className="px-1 py-2 text-center font-medium text-slate-500">
@@ -687,7 +748,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
               {anyRow && (
                 <tr className="border-b border-slate-200 bg-brand-50/40">
                   <td className="sticky left-0 z-10 whitespace-nowrap bg-brand-50 px-3 py-2 font-medium">
-                    {onArrival ? t("bowl.anyLane") : t("board.anyCourt")}
+                    {onArrival ? t("bowl.anyLane") : anyLabel}
                     <span className="block text-xs font-normal text-slate-600">
                       {onArrival ? t("bowl.anyLaneHint") : t("board.anyCourtHint")}
                     </span>
@@ -698,12 +759,13 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                     return (
                       <td key={slot.minute} className="p-1 text-center">
                         <button
+                          data-cell={`${ANY_COURT}:${slot.minute}`}
                           disabled={!slot.available && !isSelected}
                           onClick={(e) => tapCell(ANY_COURT, slot.minute, e.detail === 0)}
                           aria-label={
                             slot.available || isSelected
                               ? t("board.cellName", {
-                                  row: onArrival ? t("bowl.anyLane") : t("board.anyCourt"),
+                                  row: onArrival ? t("bowl.anyLane") : anyLabel,
                                   time: formatMinute(slot.minute, t.locale),
                                   shows: onArrival ? slot.courts : slot.rate === 0 ? t("price.free") : plainAmount(slot.rate),
                                 })
@@ -812,6 +874,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                     return (
                       <td key={slot.minute} className="p-1 text-center">
                         <button
+                          data-cell={`${court.id}:${slot.minute}`}
+                          data-queue={!pickable && !isSelected && queue ? "true" : undefined}
                           disabled={!pickable && !queue && !isSelected}
                           onClick={(e) =>
                             pickable || isSelected
@@ -821,7 +885,10 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                           aria-label={
                             pickable || isSelected
                               ? t("board.cellName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows: badge ? `${shows} ${badge}` : shows })
-                              : undefined
+                              : queue
+                                ? // The + is a button of its own: named by what it shows and what it does, not only by its tooltip (audit COM-11).
+                                  t("board.queueName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows })
+                                : undefined
                           }
                           title={
                             slot.partly
@@ -880,12 +947,14 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
               ))}
             </tbody>
           </table>
-          <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+        </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 px-4 py-2 text-xs text-slate-600" data-testid="board-legend">
             {/* Each key is a small cell drawn as the grid draws its own, wider than tall and with what the cell shows inside, so
                 none reads as a checkbox to tick. */}
             <span className="inline-flex items-center gap-1.5">
-              <LegendCell className="bg-white text-slate-900 ring-1 ring-inset ring-brand-300">12</LegendCell>
-              {t("board.legendCell", { len: lengthLabel(t, grid) })}
+              {/* What the number in a free cell is: its price, or for lanes given on arrival how many are free. */}
+              <LegendCell className="bg-white text-slate-900 ring-1 ring-inset ring-brand-300">{onArrival ? "3" : "12"}</LegendCell>
+              {onArrival ? t("board.legendLanes") : t("board.legendCell", { len: lengthLabel(t, grid) })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <LegendCell className="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300">12</LegendCell>
@@ -905,10 +974,17 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
               <LegendCell className="bg-hatch text-slate-500">—</LegendCell>
               {t("board.legendTaken")}
             </span>
+            {hasQueue && (
+              <span className="inline-flex items-center gap-1.5" data-testid="legend-queue">
+                <LegendCell className="bg-hatch text-slate-600">+</LegendCell>
+                {t("board.legendQueue")}
+              </span>
+            )}
             {hasUnsupervised && <span>{t("sv1.slotNoSupervisor")}</span>}
           </div>
         </div>
-      ) : (
+      ) : error ? null : (
+        // Only when the times were read and there are none: a failed read says so above, with Try again (audit DSC-07).
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("board.noCourts", { sport: sportLabel(t, sport).toLowerCase() })}
         </div>
@@ -923,7 +999,11 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           contact={contact}
           here={here}
           error={bookingError}
-          onClose={() => setSelection(null)}
+          onClose={() => {
+            // Escape or the ×: back to the time it was opened from (audit SYS-A9).
+            focusAfter.current = { cell: cellOf(selection), queueToo: true };
+            setSelection(null);
+          }}
           court={selectedCourt}
           date={date}
           startPlaces={initial?.places}
@@ -951,6 +1031,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             setBookingError(null);
             // Opened from the dashboard's day list (`desk=1`): back to it, the new booking picked out, unless the check-in asked for did not go.
             if (c.counter && fromDesk() && !c.counter.notIn) return counterNavigation.to(c.counter.dayList);
+            // Once the confirmation closes: the time booked where it can take the focus (not its waiting list), else the heading.
+            focusAfter.current = { cell: cellOf(selection), queueToo: false };
             setConfirmation(c);
             setSelection(null);
             loadAvailability();
@@ -1288,6 +1370,12 @@ function BookingForm({
     moreChosen.length === 0 && chosenTotals.length > 0 && chosenTotals.every((x) => x.enough && x.pass.expiresOn >= lastDate) ? chosenTotals : null;
   // What is left to pay once the pass pays: nothing; otherwise the total.
   const payable = paidByPass ? 0 : withExtras;
+  // A weekly booking's weeks together, each at this week's price (each is priced on its own date when booked).
+  const seriesTotal = weeks > 1 && withExtras !== null ? Math.round(withExtras * weeks * 100) / 100 : null;
+  // How many of those weeks the credit ticked pays for, a whole week at a time while it lasts; null where no credit is used.
+  const creditUsed = chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet && balance !== null && balance > 0;
+  const creditWeeks =
+    creditUsed && seriesTotal !== null && withExtras !== null && withExtras > 0 ? Math.min(weeks, Math.floor((balance! + 0.001) / withExtras)) : null;
 
   // Prefill contact details: from the account, or from this device's last booking.
   useEffect(() => {
@@ -1394,17 +1482,40 @@ function BookingForm({
     if (error) errorRef.current?.focus();
   }, [error]);
 
+  // One key for this choice, sent with every try of it (lib/booking-attempts.ts): an answer lost on the way back and the
+  // booking sent again finds the booking already made instead of making a second one (audit DSC-01). A new choice of
+  // court, day, start or length is a new attempt with a new key.
+  const attemptKey = useRef<string>(newAttemptKey());
+  useEffect(() => {
+    attemptKey.current = newAttemptKey();
+  }, [court.id, start, length, date]);
+  // The request did not get an answer (offline, a dropped connection, a proxy's error page): nothing here says it was booked,
+  // the form keeps what was typed, and Try again sends the same attempt (audit DSC-07, DSC-08).
+  const [notReached, setNotReached] = useState(false);
+  const lastExtra = useRef<typeof counterExtra>({});
+  const notReachedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notReached) notReachedRef.current?.focus();
+  }, [notReached]);
+
   async function send(extra: typeof counterExtra) {
     if (!atCounter && forIds.length === 0 && !meToo) {
       onError(t("pbk.nobody"));
       return;
     }
+    lastExtra.current = extra;
+    setNotReached(false);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/bookings", {
+      let res: Response;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the answer's shape is read field by field below
+      let data: any;
+      try {
+        res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          attemptKey: attemptKey.current,
           // ANY_COURT means "you pick": send the venue and sport instead.
           ...(court.id === ANY_COURT
             ? { venueId: court.venueId, sport: court.sport }
@@ -1464,8 +1575,20 @@ function BookingForm({
           ...(!atCounter && source?.via ? { via: source.via } : {}),
           ...(!atCounter && source?.tag ? { tag: source.tag } : {}),
         }),
-      });
-      const data = await readJson(res);
+        });
+        data = await readJson(res);
+      } catch {
+        // No answer at all, or one that is not the app's on a success: whether it booked is not known here.
+        setNotReached(true);
+        return;
+      }
+      // An answer that is not the app's (a deploy's restart, an overloaded proxy): as unknown as no answer.
+      if (!res.ok && isSiteBusy(data)) {
+        setNotReached(true);
+        return;
+      }
+      // This attempt's key went with other details (a number changed after a lost answer): the next try is a new attempt.
+      if (!res.ok && data?.code === "ATTEMPT_KEY_TAKEN") attemptKey.current = newAttemptKey();
       if (atCounter)
         setCounterOffer(
           !res.ok && (data?.payNow === true || data?.overridable === true || data?.askManager === true || data?.hard === true)
@@ -1534,6 +1657,12 @@ function BookingForm({
       ref={formRef}
       tabIndex={-1}
       onSubmit={submit}
+      // Escape closes the sheet, as the ×, and the focus goes back to the time (audit SYS-A9). A dialog inside it stops its own.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        onClose();
+      }}
       aria-label={t("q8b.form.label")}
       data-testid="booking-form"
       // A bottom sheet on a phone, scrolling inside and no taller than 60% of the screen, so the grid stays in
@@ -1978,20 +2107,41 @@ function BookingForm({
           {t("form.payFromCredit", { amount: balance })}
         </label>
       )}
+      {/* A weekly booking: what the weeks come to, and what the credit ticked will pay of it. Credit pays a week whole or not
+          at all, week by week in order (lib/store.ts payBookingFromWallet), so it may pay for some weeks and not the rest
+          (audit FAM-20). Said, not changed. */}
+      {weeks > 1 && seriesTotal !== null && !paidByPass && (
+        <div className="mt-2 text-xs text-slate-700" data-testid="series-total">
+          <p>{t("form.seriesTotal", { weeks, total: money(seriesTotal) })}</p>
+          {creditWeeks !== null && (
+            <p className={`mt-0.5 font-medium ${creditWeeks >= weeks ? "text-emerald-800" : "text-amber-800"}`} data-testid="series-credit">
+              {creditWeeks >= weeks
+                ? t("form.creditCovers", { weeks })
+                : creditWeeks === 0
+                  ? t("form.creditNone", { balance: money(balance ?? 0), week: money(withExtras ?? 0) })
+                  : t("form.creditPart", { balance: money(balance ?? 0), covered: creditWeeks, weeks, left: money((weeks - creditWeeks) * (withExtras ?? 0)) })}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* One discount at a time unless the venue allows a code with a concession price, and the code does (lib/discounts.ts). */}
       {concession && !codeWithConcession && <p className="mt-2 text-xs text-slate-500">{t("stk.form.oneDiscount")}</p>}
-      {!codesShown && (promoOffered || passOffered) && (
+      {/* One disclosure for the promo code and the pass together (audit DSC-23): it opens both fields where it is, and closes
+          them again while nothing is typed in them. An account holding a pass that pays here sees them open, with no link. */}
+      {(promoOffered || passOffered) && myPasses.length === 0 && promoCode === "" && passCode === "" && (
         <button
           type="button"
-          onClick={() => setCodesAsked(true)}
-          aria-expanded={false}
+          onClick={() => setCodesAsked((open) => !open)}
+          aria-expanded={codesShown}
+          aria-controls="booking-codes"
           className="mt-2 min-h-9 text-xs font-medium text-brand-700 underline"
           data-testid="codes-ask"
         >
           {promoOffered && passOffered ? t("form.codesAsk") : promoOffered ? t("form.promoLabel") : t("form.passLabel")}
         </button>
       )}
+      <div id="booking-codes">
       {codesShown && promoOffered && (
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
         <label htmlFor="promo-code">{t("form.promoLabel")}</label>
@@ -2072,6 +2222,7 @@ function BookingForm({
         )}
       </div>
       )}
+      </div>
       {/* The pass that pays, before anything is spent (ADR 0097): what it uses, what is left after, until when, and nothing to pay. */}
       {paidByPass && chosenPasses.length === 1 && !atCounter && (
         <div className="mt-2 rounded-lg border border-accent bg-accent-soft px-3 py-2 text-sm" data-testid="pass-use">
@@ -2142,6 +2293,26 @@ function BookingForm({
           <VenueContact t={t} venue={venueName} contact={contact} className="mt-1 text-xs text-red-800" />
         </div>
       )}
+      {notReached && (
+        <div
+          ref={notReachedRef}
+          tabIndex={-1}
+          role="alert"
+          data-testid="booking-not-reached"
+          className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 focus:outline-none"
+        >
+          <p className="font-medium">{t("form.notReached")}</p>
+          <p className="mt-1">{t("form.notReachedRetry")}</p>
+          <p className="mt-1">
+            <a href="/my-booking" target="_blank" rel="noopener" className="font-medium underline">
+              {t("form.notReachedCheck")}
+            </a>
+          </p>
+          <Button variant="secondary" size="lg" className="mt-2" busy={submitting} busyLabel={t("form.booking")} onClick={() => void send(lastExtra.current)}>
+            {t("error.retry")}
+          </Button>
+        </div>
+      )}
       {/* Last, after everything still to choose (who takes part, the waiver, a code, the terms), with the price it will be.
           On a phone a footer kept at the foot of the sheet, with the total, so Book is in reach without scrolling the form. */}
       <div
@@ -2149,9 +2320,16 @@ function BookingForm({
         className="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-4 pb-6 pt-3 sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:p-0"
       >
         <div className="min-w-0 sm:hidden" data-testid="booking-footer-total">
-          <div className="text-xs text-slate-500">{t("done.total")}</div>
+          {/* A weekly booking: the weeks together, not one week's price under "Total" (audit FAM-20). */}
+          <div className="text-xs text-slate-500">{seriesTotal !== null && !paidByPass ? t("form.totalWeeks", { weeks }) : t("done.total")}</div>
           <div className="font-semibold text-slate-900">
-            {payable === null ? t("quote.loading") : paidByPass ? money(0) : payable === 0 ? t("price.free") : money(payable)}
+            {payable === null
+              ? t("quote.loading")
+              : paidByPass
+                ? money(0)
+                : payable === 0
+                  ? t("price.free")
+                  : money(seriesTotal ?? payable)}
           </div>
         </div>
         {/* At the counter: paid as it is booked, by the method pressed (never one assumed), or booked unpaid; checked in now, where asked. */}
@@ -2338,6 +2516,7 @@ function ConfirmationModal({
   const unpaidTotal = unpaid.reduce((sum, b) => sum + b.totalPrice, 0);
   // Held until paid, at a venue that asks for payment online to hold it.
   const holdUntil = bookings.find((b) => b.holdUntil)?.holdUntil ?? null;
+  const paymentLine = paymentWords(t, confirmation, isSeries || isGroup ? seriesTotal : booking.totalPrice, holdUntil);
   // Who it is for, where it names somebody other than the customer: said, so a guardian booking for a child sees whom.
   const forNames = [...new Set(bookings.map((b) => b.participantName).filter((n): n is string => !!n))].join(", ");
   const shareInfo = {
@@ -2439,8 +2618,10 @@ function ConfirmationModal({
                 ? t("price.free")
                 : holdUntil
                   ? t("hold.total", { amount: isSeries || isGroup ? seriesTotal : booking.totalPrice })
-                  : t("done.totalValue", { amount: isSeries || isGroup ? seriesTotal : booking.totalPrice }),
+                  : money(isSeries || isGroup ? seriesTotal : booking.totalPrice),
             ],
+            // How it was paid, or where it is to be paid: never "pay at the counter" for what credit or a pass paid (audit FAM-05).
+            ...(paymentLine ? ([[t("done.payment"), paymentLine]] as [string, string][]) : ([] as [string, string][])),
             ...(isHire(court)
               ? ([
                   [
@@ -2604,6 +2785,33 @@ function ConfirmationModal({
         </button>
     </Dialog>
   );
+}
+
+/**
+ * The confirmation's *Payment* line: how what was booked was paid (from credit at the venue, with what is left; with a pass,
+ * with what is left on it; online; at the counter), or where it is still to be paid. Nothing where nothing is owed (free),
+ * where the hold above says it, or on a company's account, which its own line says.
+ */
+function paymentWords(t: T, c: Confirmation, total: number, holdUntil: string | null): string | null {
+  if (total === 0 || holdUntil || c.account) return null;
+  const owing = c.bookings.filter((b) => b.totalPrice > 0);
+  const paid = owing.filter((b) => b.paymentStatus === "paid");
+  const unpaid = owing.filter((b) => b.paymentStatus !== "paid");
+  const sum = (list: Booking[]) => Math.round(list.reduce((n, b) => n + b.totalPrice, 0) * 100) / 100;
+  if (paid.length === 0) return c.payOnline ? t("done.toPayOnline") : t("done.toPayCounter");
+  if (unpaid.length > 0) return t("done.partPaid", { paid: money(sum(paid)), left: money(sum(unpaid)) });
+  const via = paid[0].paidVia ?? null;
+  const used = c.paidWith ?? null;
+  if (via === "credit")
+    return used?.how === "credit" ? t("done.paidCreditLeft", { venue: c.venue.name, amount: money(used.balance) }) : t("done.paidCredit", { venue: c.venue.name });
+  if (via === "pass") {
+    if (used?.how !== "pass") return t("done.paidPass", { name: "" }).trim();
+    return used.kind === "time"
+      ? t("done.paidPassTime", { name: used.name, len: lengthLabel(t, used.remaining) })
+      : t.plural("done.paidPassLeft", used.remaining, { name: used.name });
+  }
+  if (via === "online") return t("done.paidOnline");
+  return via ? t("done.paidCounter") : null;
 }
 
 /** One booking's calendar file, or a weekly booking's with every session in it (lib/booking-links.ts icsCalendar). */
