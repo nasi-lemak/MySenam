@@ -826,7 +826,8 @@ describe("competitions: entries at the counter and by a guardian, decisions told
       await page.goto(`${url}/leagues/${leagueId}`);
       await page.getByLabel("Who is joining").selectOption({ label: "Aisha" });
       await page.getByText("Their box-mates will see their name and your phone number, so you can arrange their matches.").waitFor();
-      await page.getByRole("button", { name: "Join the league" }).click();
+      // An account acting for others joins nobody by default: the button names who is chosen.
+      await page.getByRole("button", { name: "Enter Aisha in the league", exact: true }).click();
       await page.getByText("Aisha: in the league").waitFor();
     });
     // Two adults join for themselves, and the season starts today with one box of three (setup).
@@ -841,7 +842,10 @@ describe("competitions: entries at the counter and by a guardian, decisions told
     const detail = async () => ((await (await fetch(`${url}/api/leagues/${leagueId}`)).json()) as { league: PublicLeague }).league;
     const d0 = await detail();
     const id = (name: string) => d0.people.find((p) => p.name === name)!.id;
-    const [aishaId, benId, chanId] = [id("Aisha"), id("Ben Tester"), id("Chan Tester")];
+    // The public answer shows a declared minor by the rule: "Aisha", one word it cannot shorten, fails closed to "A."
+    // (docs/architecture/privacy.md#minors-names-on-public-pages); never whole.
+    expect(d0.people.map((p) => p.name)).not.toContain("Aisha");
+    const [aishaId, benId, chanId] = [id("A."), id("Ben Tester"), id("Chan Tester")];
     const matchOf = (l: PublicLeague, x: number, y: number) => l.matches.find((m) => (m.a === x && m.b === y) || (m.a === y && m.b === x))!;
     const aishaBen = matchOf(d0, aishaId, benId);
     const benChan = matchOf(d0, benId, chanId);
@@ -853,7 +857,9 @@ describe("competitions: entries at the counter and by a guardian, decisions told
     await s.step(mother, "sees Ben's report on Aisha's match in her box and says it is wrong, with what really happened", async () => {
       const page = mother.page;
       await page.reload();
-      const row = page.locator("li").filter({ hasText: "Aisha v Ben Tester" }).or(page.locator("li").filter({ hasText: "Ben Tester v Aisha" }));
+      // Her own place card names Aisha in full; the box, as the public sees it, by the rule ("A.").
+      await page.getByText("Aisha: box 1").waitFor();
+      const row = page.locator("li").filter({ hasText: "A. v Ben Tester" }).or(page.locator("li").filter({ hasText: "Ben Tester v A." }));
       await row.getByText("Ben Tester reported this.").waitFor();
       await row.getByRole("button", { name: "That's wrong" }).click();
       await row.getByPlaceholder("What really happened?").fill("Aisha won in two games, 21-19 and 21-18.");
