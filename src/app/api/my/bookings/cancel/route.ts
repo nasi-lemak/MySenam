@@ -5,7 +5,7 @@ import { cancelUserBooking } from "@/lib/store";
 import { currentLocale } from "@/lib/locale";
 import { notifyBookingCancelled, tickOutbox } from "@/lib/notify";
 import { refundCancelled } from "@/lib/payments";
-import { counterRefundLines } from "@/lib/counter-refunds";
+import { counterRefundLines, previewAccountCancel } from "@/lib/counter-refunds";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,14 @@ export async function POST(req: NextRequest) {
   const { bookingId } = (body ?? {}) as Record<string, unknown>;
   if (!Number.isInteger(bookingId))
     return NextResponse.json({ error: "bookingId is required." }, { status: 400 });
+
+  // `preview: true`: what cancelling will give back and keep, and the open game it calls off, by the figures the
+  // cancellation uses; nothing is written (as `POST /api/bookings/cancel` answers My Booking).
+  if ((body as Record<string, unknown>).preview === true) {
+    const seen = await previewAccountCancel(user.id, bookingId as number);
+    if (!seen.ok) return refusal(seen);
+    return NextResponse.json({ preview: seen.preview });
+  }
 
   const result = await cancelUserBooking(user.id, bookingId as number);
   if (!result.ok) return refusal(result);

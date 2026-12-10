@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { keyedHash } from "./secrets";
-import { findBookingByCode, getVenue } from "./store";
+import { creditReturnedFor, findBookingByCode, getVenue } from "./store";
 import { taxIncluded, taxName, venueTax } from "./tax";
 import { bookingSale, documentById, documentFor, documentId, lineText, paidVia, type Document, type Line } from "./documents";
 import { siteName } from "./site";
@@ -54,6 +54,8 @@ export interface Receipt {
   credits: string | null;
   /** A cancelled booking's credit note, to link to. */
   creditNote: { number: string; path: string } | null;
+  /** A cancelled booking paid from stored credit: what its cancellation put back on the credit (0 when the venue kept it). */
+  creditBack: number | null;
   /**
    * A line under it: a phrase key ("receipt.why.refunded"), shown in the
    * reader's language with the issuer's `taxName`.
@@ -165,6 +167,7 @@ async function fromDocument(code: string, doc: Document): Promise<Receipt | null
     cancelled: false,
     credits: doc.credits,
     creditNote: null,
+    creditBack: null,
     note: doc.note,
     taxName: doc.venueId === null ? taxName() : (await venueTax(doc.venueId)).name,
     passTax: null,
@@ -205,6 +208,7 @@ export async function receiptFor(code: string, token: string): Promise<Receipt |
     cancelled: booking.status === "cancelled",
     credits: null,
     creditNote: credit ? { number: credit.number, path: receiptPath(credit.ref) } : null,
+    creditBack: booking.status === "cancelled" && booking.paidVia === "credit" ? await creditReturnedFor(booking.id) : null,
     note: null,
     taxName: registered.name,
     passTax: booking.paidVia === "pass" && registered.registered ? registered.name : null,

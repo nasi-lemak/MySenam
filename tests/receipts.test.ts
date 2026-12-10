@@ -19,8 +19,10 @@ import {
   adminCancelBooking,
   createBooking,
   createCourt,
+  cancelUserBooking,
   createVenue,
   issuePass,
+  payBookingFromWallet,
   payBookingWithPass,
   sellMembership,
   setPaymentStatus,
@@ -138,6 +140,18 @@ describe("credit notes", () => {
     expect(credit).toMatchObject({ kind: "credit_note", credits: made.booking.code, total: 21.2, tax: { rate: 6, amount: 1.2 } });
     const receipt = (await open(made.booking.code))!;
     expect(receipt).toMatchObject({ cancelled: true, creditNote: { number: credit.number } });
+  });
+
+  it("say on a cancelled booking paid from credit that the credit went back, on its credit note", async () => {
+    const topped = await topUpWallet({ userId: customer.id, amount: 30, adminId, venueId });
+    if (!topped.ok) throw new Error(topped.error);
+    const made = await createBooking({ courtId, date, hours: [11], name: "Nurul Ain", phone: "0198887777", userId: customer.id });
+    if (!made.ok) throw new Error(made.error);
+    expect(await payBookingFromWallet(made.booking.id)).toMatchObject({ ok: true });
+    expect((await open(made.booking.code))!.creditBack).toBeNull();
+    expect(await cancelUserBooking(customer.id, made.booking.id)).toMatchObject({ ok: true });
+    const credit = (await documentFor(`booking:${made.booking.id}`))!;
+    expect(await open(made.booking.code)).toMatchObject({ cancelled: true, creditBack: 21.2, creditNote: { number: credit.number } });
   });
 
   it("are not made for an unpaid booking that is cancelled", async () => {

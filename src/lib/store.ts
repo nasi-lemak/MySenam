@@ -5532,6 +5532,10 @@ export interface UserBookingRow extends Booking {
   venueId: number;
   /** The open game on it, where there is one: its players pay their shares there. */
   openGameId?: number | null;
+  /** Players in that game (accepted): with any, its time moves only through the game's own move (lib/game-moves.ts). */
+  openGamePlayers?: number;
+  /** A lesson: its coach's name, which its row names (*Lesson with Kumar*); null otherwise. */
+  coachName?: string | null;
   courtName: string;
   sport: Sport;
   venueName: string;
@@ -5592,13 +5596,16 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
              v.phone AS venue_phone, v.phone_whatsapp AS venue_phone_whatsapp,
              ci.checked_in_at, ci.checked_out_at,
              (SELECT g.id FROM open_games g WHERE g.booking_id = b.id AND g.status <> 'cancelled' ORDER BY g.id DESC LIMIT 1) AS open_game_id,
-             cl.name AS class_title
+             (SELECT COUNT(*)::int FROM open_game_players p JOIN open_games g ON g.id = p.game_id
+               WHERE g.booking_id = b.id AND g.status <> 'cancelled' AND p.status = 'accepted') AS open_game_players,
+             cl.name AS class_title, k.name AS coach_name
       FROM bookings b
       JOIN courts c ON c.id = b.court_id
       JOIN venues v ON v.id = c.venue_id
       LEFT JOIN sport_rules sr ON sr.venue_id = v.id AND sr.sport = b.sport
       LEFT JOIN check_ins ci ON ci.booking_id = b.id
       LEFT JOIN classes cl ON cl.id = b.class_id
+      LEFT JOIN coaches k ON k.id = b.coach_id
       WHERE ${ACCOUNT_BOOKING("b")}
       ORDER BY b.date DESC, b.start_min DESC
     `)
@@ -5622,7 +5629,9 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     venue_phone: string | null;
     venue_phone_whatsapp: boolean | null;
     open_game_id: number | null;
+    open_game_players: number | null;
     class_title: string | null;
+    coach_name: string | null;
   })[];
   return rows.map((r) => ({
     ...toBooking(r),
@@ -5641,7 +5650,9 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     mostSpots: mostSpots({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }, r.court_sport),
     venueContact: venueContact({ phone: r.venue_phone, phoneWhatsapp: r.venue_phone_whatsapp }),
     openGameId: r.open_game_id === null ? null : Number(r.open_game_id),
+    openGamePlayers: Number(r.open_game_players ?? 0),
     classTitle: r.class_title ?? null,
+    coachName: r.coach_name ?? null,
   }));
 }
 
@@ -5651,14 +5662,19 @@ function mayReviewByDate(r: BookingRow, zone: string): boolean {
   return r.status === "confirmed" && r.no_show !== 1 && r.date < today && r.date >= addDays(today, -60);
 }
 
+/** One of the account's own bookings (`ACCOUNT_BOOKING`), by its id; null for anybody else's. */
+export async function userBooking(userId: number, bookingId: number): Promise<Booking | null> {
+  const row = (await getDb()
+    .prepare(`SELECT b.*, ci.checked_in_at, ci.checked_out_at FROM bookings b LEFT JOIN check_ins ci ON ci.booking_id = b.id WHERE b.id = ? AND ${ACCOUNT_BOOKING("b")}`)
+    .get(bookingId, userId, userId)) as BookingRow | undefined;
+  return row ? toBooking(row) : null;
+}
+
 /** Cancel a booking that belongs to this user (before it starts). */
 export async function cancelUserBooking(userId: number, bookingId: number): Promise<CancelResult> {
-  const db = getDb();
-  const row = await db
-    .prepare(`SELECT b.*, ci.checked_in_at, ci.checked_out_at FROM bookings b LEFT JOIN check_ins ci ON ci.booking_id = b.id WHERE b.id = ? AND ${ACCOUNT_BOOKING("b")}`)
-    .get(bookingId, userId, userId) as BookingRow | undefined;
-  if (!row) return refuse("BOOKING_NOT_FOUND");
-  return customerCancel(toBooking(row));
+  const booking = await userBooking(userId, bookingId);
+  if (!booking) return refuse("BOOKING_NOT_FOUND");
+  return customerCancel(booking);
 }
 
 export type PaymentResult = { ok: true; booking: Booking } | Refusal;
@@ -8532,6 +8548,16 @@ async function walletChargesFor(
       "SELECT user_id, amount, venue_id FROM wallet_entries WHERE booking_id = ? AND amount < 0 ORDER BY id"
     )
     .all(bookingId) as { user_id: number; amount: number; venue_id: number | null }[];
+}
+
+/** The credit a cancelled booking's own refund put back (not a withdrawn place's, a coach change's or a move's); 0 when none. */
+export async function creditReturnedFor(bookingId: number): Promise<number> {
+  const row = (await getDb()
+    .prepare(
+      "SELECT COALESCE(SUM(amount), 0) AS back FROM wallet_entries WHERE booking_id = ? AND amount > 0 AND withdrawal_id IS NULL AND coach_change_id IS NULL AND move_refund_id IS NULL"
+    )
+    .get(bookingId)) as { back: number } | undefined;
+  return roundMoney(Number(row?.back ?? 0));
 }
 
 /**

@@ -16,6 +16,8 @@ import {
   createBookingSeries,
   createGroupBooking,
   findBooking,
+  gameUnder,
+  getClass,
   inductionStillNeeded,
   getCourt,
   getPass,
@@ -847,5 +849,10 @@ export async function GET(req: NextRequest) {
     movedLesson: booking.coachId && booking.status === "confirmed" ? await openLessonMove(booking.id) : null,
     // The open game on it, where there is one: its players pay their shares there, so the cost is not split here.
     openGameId: await openGameOn(booking.id),
+    // Players in it: with any, its time moves through the game's own move, which asks them (lib/game-moves.ts).
+    openGamePlayers: (await gameUnder(booking.id))?.players ?? 0,
+    // What it is, for the page to say (FAM-10 of the product redesign audit): a class place's class, a lesson's coach.
+    classTitle: booking.classId ? ((await getClass(booking.classId))?.name ?? null) : null,
+    coachName: booking.coachId ? ((await coachById(booking.coachId))?.name ?? null) : null,
   });
 }
