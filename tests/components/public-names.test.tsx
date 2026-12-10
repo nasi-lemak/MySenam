@@ -47,11 +47,15 @@ describe("names on public pages, for a guardian", () => {
     stub(VIEW);
     open();
     await act(async () => {});
-    expect(screen.getByText(/by first name and the initial of the next name/)).toBeTruthy();
+    expect(screen.getByText(/their first name and the initial of the next name/)).toBeTruthy();
+    // The exact public form, not an example: "Aina Q.".
+    expect(screen.getByText("On public pages now: “Aina Q.”.")).toBeTruthy();
+    expect(screen.queryByText(/If you allow it/)).toBeNull();
     expect(screen.getByText(/You can withdraw it at any time/)).toBeTruthy();
     const button = screen.getByRole("button", { name: "Allow the full name" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Allow the full name for"), { target: { value: "tournament:7" } });
+    expect(screen.getByText("If you allow it, shown there as “Aina Quillfeather”.")).toBeTruthy();
     expect(button.disabled).toBe(true);
     fireEvent.click(screen.getByRole("checkbox"));
     expect(button.disabled).toBe(false);
@@ -68,6 +72,7 @@ describe("names on public pages, for a guardian", () => {
     open();
     await act(async () => {});
     expect(screen.getByText(/Spring Cup at Subang Hall: until the event or season ends, or you withdraw it/)).toBeTruthy();
+    expect(screen.getByText(/Where you have allowed it: “Aina Quillfeather”\./)).toBeTruthy();
     expect(screen.getByText("All Aina Quillfeather's entries at Subang Hall, for 12 months", { selector: "option" })).toBeTruthy();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Withdraw: Spring Cup/ })));
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/my/people/public-name", method: "POST", body: { action: "withdraw", consentId: 5 } });
@@ -79,5 +84,27 @@ describe("names on public pages, for a guardian", () => {
     await act(async () => {});
     expect(screen.getByText(/has no place in an event, league or ladder just now/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Allow the full name" })).toBeNull();
+  });
+
+  it("shows a name the rule cannot shorten as the public sees it: its first character only, in each language", async () => {
+    for (const [displayName, short] of [["李明轩", "李."], ["ArjunKrishnan", "A."], ["Arjun-Krishnan", "A."], ["Arjun_Krishnan", "A."], ["அருண்குமார்", "அ."], ["Aina binti", "A."]]) {
+      stub({ ...VIEW, participant: { id: 41, displayName } });
+      const view = render(
+        <LanguageProvider locale="en">
+          <PublicNamesPanel person={{ id: 41, displayName }} />
+        </LanguageProvider>
+      );
+      await act(async () => {});
+      expect(screen.getByText(`On public pages now: “${short}”.`)).toBeTruthy();
+      view.unmount();
+    }
+    stub({ ...VIEW, participant: { id: 41, displayName: "李明轩" } });
+    render(
+      <LanguageProvider locale="zh">
+        <PublicNamesPanel person={{ id: 41, displayName: "李明轩" }} />
+      </LanguageProvider>
+    );
+    await act(async () => {});
+    expect(screen.getByText("目前在公开页面上显示为：“李.”。")).toBeTruthy();
   });
 });

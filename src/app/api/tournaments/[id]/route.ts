@@ -9,7 +9,7 @@ import { enter, enterAs, managedEntries, myEntry, tournamentById, tournamentDeta
 import { answerReport, openReports, reportResult } from "@/lib/match-reports";
 import { guardianEntrant, isEntrantRefusal } from "@/lib/competition-entrants";
 import { listManaged } from "@/lib/managed-people";
-import { namedForThePublic } from "@/lib/public-names";
+import { tournamentForThePublic } from "@/lib/public-names";
 import { endPartner, invitePartner, partneredEntries, partnerState, withdrawPartnerInvitation } from "@/lib/entry-partners";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +30,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const t = await visible(req, Number((await params).id));
   if (!t) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const user = await getSessionUser(req);
-  // Every entry named as the public sees it: a declared minor by first name and initial, unless a guardian has authorised the full name (lib/public-names.ts).
-  const detail = await namedForThePublic((await tournamentDetail(t.id))!);
+  // Every entry on the public record named as the public sees it: a declared minor by first name and initial, unless a guardian has authorised the
+  // full name; no entry withdrawn before the draw or waiting, and nobody's paid status or fee (lib/public-names.ts).
+  const detail = await tournamentForThePublic((await tournamentDetail(t.id))!);
   const mine = user ? await myEntry(user.id, t.id) : null;
   const managed = user ? await managedEntries(user.id, t.id) : [];
   const people = user ? (await listManaged(user.id)).map((p) => ({ id: p.id, name: p.displayName })) : [];

@@ -1162,15 +1162,17 @@ climbing; per-boulder timing and rotation of the groups through the boulders
 ### Names of minors on public pages
 
 A child is shown on every public page, public API payload and notice to another family by **first name and the initial of the next
-name** ("Aina L."), by one rule (`src/lib/public-names.ts`; the authoritative statement, with the surfaces it covers, is
-[privacy](../architecture/privacy.md#minors-names-on-public-pages)). It covers a tournament's page and API in every format, the live
+name** ("Aina L."), or, where the name cannot be split (one word, as a name in Chinese characters often is, or a first name and
+particles only), by its first character alone ("李."), never the name whole; by one rule (`src/lib/public-names.ts`; the authoritative
+statement, with the surfaces it covers, is [privacy](../architecture/privacy.md#minors-names-on-public-pages)). A public answer lists
+the entrants who are in and those out after the draw, never one withdrawn before it or one waiting, and nobody's paid status or fee. It covers a tournament's page and API in every format, the live
 page, the draw and Swiss-round notices to opponents, a box league's page, box-mates' contacts and start notice, and a junior ladder;
 a team is shown by its team name; rankings never list a child. A declared minor is a guardian's agreement recorded at entry, a
 participant a guardian manages, or a date of birth under 18 on the first day: the entrant's word, never verified. A pair with a
 declared minor in it is shown short whole. Staff, the official's page, check-in and the guardian's own pages keep the full name.
 
 The one exception is the guardian's: from the page for each child they manage (*Names on public pages*, in English, Malay, Chinese
-and Tamil) they may allow the full name for **one event** (a tournament, or a league's or ladder's season) or for **all the child's
+and Tamil, which writes out the exact form the public sees now) they may allow the full name for **one event** (a tournament, or a league's or ladder's season) or for **all the child's
 entries at one venue for 12 months**, by ticking a box and pressing a button. It is recorded as declared with the wording seen, can be
 withdrawn at once (the next request shows the short name), ends with the event or season, and is logged in the child's history and
 the venue's activity log. A manager or a venue cannot give it. An organiser's *short names for everybody* setting wins over it. The
@@ -2892,7 +2894,7 @@ nothing at all when there is none
 | Competitions with divisions, who may enter | `src/lib/competitions.ts` | `tests/divisions.test.ts`, `tests/components/tournament-entry.test.tsx` |
 | Performance events | `src/lib/performance-math.ts` | `tests/competitions.test.ts` |
 | Counted performances: bouldering tops and zones, climbing by height | `src/lib/counted-performances.ts`, `src/lib/public-names.ts`, `src/lib/tournaments.ts` (`recordPerformances`, `previewPerformances`), `src/components/admin/CountedGrid.tsx`, `db/migrations/0273_counted_performances.sql` | `tests/counted-performances.test.ts` |
-| Names of minors on public pages: the one rule, a guardian's authorisation of the full name, the guardian's page | `src/lib/public-names.ts`, `src/lib/public-name-consents.ts`, `src/app/api/my/people/public-name/route.ts`, `src/components/PublicNames.tsx`, `db/migrations/0274_public_name_consents.sql` | `tests/public-names.test.ts` (PGlite and Postgres), `tests/components/public-names.test.tsx` |
+| Names of minors on public pages: the one rule, a guardian's authorisation of the full name, the guardian's page | `src/lib/public-names.ts`, `src/lib/short-name.ts`, `src/lib/public-name-consents.ts`, `src/app/api/my/people/public-name/route.ts`, `src/components/PublicNames.tsx`, `db/migrations/0274_public_name_consents.sql` | `tests/public-names.test.ts` (PGlite and Postgres), `tests/components/public-names.test.tsx` |
 | Results by players and officials | `src/lib/match-reports.ts` | `tests/match-reports.test.ts`, `tests/components/official-page.test.tsx` |
 | Who you play next in a knockout, once per pairing; emails linking to the match; the sport's own score hint | `src/lib/tournaments.ts` (`tellKnownOpponents`, `matchLink`), `src/lib/leagues.ts` (`tellPlayer`), `src/lib/result-text.ts` (`scoreExample`), `src/components/useScrollToHash.ts`, `db/migrations/0355_entry_partners.sql` | `tests/next-opponent-mails.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |

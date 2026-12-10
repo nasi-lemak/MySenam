@@ -787,13 +787,16 @@ deleted while one rests on them.
 The owner's decision (4 November 2026): a child's name is abbreviated by default, consistently, wherever the public can see it, and
 published in full only on a guardian's authorisation. One rule decides it, `src/lib/public-names.ts` (`publicName`):
 
-- **A declared minor** is shown by first name and the initial of the first word after it that is not a particle ("Aina L."); where there
-  is no such word, the first name alone. The particles skipped are `bin`, `binti`, `binte`, `bte`, `bt`, `b`, `ibni`, `anak`, `a/l`,
-  `a/p`, `s/o`, `d/o`, `al`, `ap`, `el`, `van`, `der`, `den`, `de` and `von`, in any case and with or without dots (`NAME_PARTICLES` in
-  `src/lib/public-names.ts`): "Aina Binti Lim" is "Aina L.", "Muthu a/l Kumar" is "Muthu K.", "Siti Nur bt Ahmad" is "Siti N.". The first
-  word is always kept. The limit: the app cannot know the order a name is written in, so it keeps the order as typed ("Tan Wei Ming" is
-  "Tan W.", "Wei Ming Tan" is "Wei M."), and a name typed with no space (for instance in Chinese characters) is shown as it is; a particle
-  not in the list shows its own initial. Each of a pair is shown by the same rule, and a pair with a declared minor in it is shown short **whole**: a partner is often
+- **A declared minor** is shown by first name and the initial of the first word after it that is not a particle ("Aina L."). The
+  particles skipped are `bin`, `binti`, `binte`, `bte`, `bt`, `b`, `ibni`, `anak`, `a/l`, `a/p`, `s/o`, `d/o`, `al`, `ap`, `el`, `van`,
+  `der`, `den`, `de` and `von`, in any case and with or without dots (`NAME_PARTICLES` in `src/lib/short-name.ts`): "Aina Binti Lim" is
+  "Aina L.", "Muthu a/l Kumar" is "Muthu K.", "Siti Nur bt Ahmad" is "Siti N.". The first word is always kept. **Where the rule cannot
+  shorten a name it fails closed**: a name of one word (typed with no space, as Chinese characters often are, or joined: "李明轩",
+  "ArjunKrishnan", "Arjun-Krishnan", "Arjun_Krishnan") or of a first word and particles only ("Aina binti") is shown as its first
+  character and a full stop ("李.", "A."), never whole. The limit that remains: the app cannot know the order a name is written in, so
+  it keeps the order as typed ("Tan Wei Ming" is "Tan W.", "Wei Ming Tan" is "Wei M."), and a particle not in the list shows its own
+  initial. How a child's name should appear when the rule cannot be relied on (an initial, a nickname or entrant number, or by age) is
+  an open owner decision; the first-character form is the interim, and it only ever shows less than before. Each of a pair is shown by the same rule, and a pair with a declared minor in it is shown short **whole**: a partner is often
   family, and an adult's surname beside a child's short name could give it away. A team is shown by its team name and its members
   never. An adult is shown as entered. A tournament set to short names (*Names on the public live page*) shows everybody short on
   its public page and live page, whatever a guardian has allowed.
@@ -813,10 +816,10 @@ Where the rule is applied (each with its test in `tests/public-names.test.ts` un
 
 | Surface | What it shows |
 | --- | --- |
-| A tournament's public page and `GET /api/tournaments/:id`, in every format (knockout, groups, round robin, double elimination, Swiss, performance and counted events) | Every entry by the rule (`namedForThePublic`); the guardian's own `managed` entries in full |
+| A tournament's public page and `GET /api/tournaments/:id`, in every format (knockout, groups, round robin, double elimination, Swiss, performance and counted events) | Every entry on the public record by the rule (`namedForThePublic`): entrants who are in, and those out after the draw (their matches stay on the record); never one withdrawn before the draw or one waiting for a place, and nobody's paid status or fee (`tournamentForThePublic`). The guardian's own `managed` entries in full |
 | The live page and `GET /api/tournaments/:id/live` | The same (`liveBoard`; `tests/tournament-day.test.ts`) |
 | Notices to the other family (a draw's first match, a Swiss round, *your match is next*) | The opponent by the rule |
-| A box league's public page and `GET /api/leagues/:id`; box-mates' contact list and the season-start notice | Players by the rule; staff and the guardian's own place in full |
+| A box league's public page and `GET /api/leagues/:id`; box-mates' contact list and the season-start notice | Players by the rule, and no place's paid status; staff and the guardian's own place in full |
 | A ladder's public page and `GET /api/ladders/:id` (ranks and confirmed results only: no challenge in any state is public, [club ladders](../features/tournaments.md#club-ladders)); a player's own challenges and notices | A junior ladder's players by the rule, an adult ladder's as given (staff and the child's own guardian see the child's name as entered, [names of minors](../features/tournaments.md#names-of-minors-on-public-pages)); a season's final order is stored short and never with an authorised full name |
 | A league of teams (`/team-leagues`) | Team names only: no roster or lineup is public, a child is named only to staff, their own side's captain and their own guardian (`tests/team-leagues.test.ts`) |
 | Rankings (`/venue/:id/rankings`, `GET /api/venues/:id/rankings`, the `venue_rankings` tool) | No child by any route, whatever the guardian chose: only adults who opted in, and published teams |
@@ -839,7 +842,9 @@ An authorised exception is the one thing that can show a child's full name:
   (`participant.public_name_authorised`, `participant.public_name_withdrawn`); in the guardian's data export (`publicNameAuthorisations`, with
   the wording and whether it is in force); erased with the guardian's account (the child is shown short again at once), and with the child.
 - **Where it is** on the guardian's own page for each child (*Names on public pages* under [people an adult manages](#people-an-adult-manages)),
-  in English, Malay, Chinese and Tamil, with a plain explanation of what becomes public and that it can be withdrawn.
+  in English, Malay, Chinese and Tamil, with a plain explanation of what becomes public and that it can be withdrawn. The page writes
+  out the exact form the public sees now (*On public pages now: "李."*, by the same `shortName`, from the name as it stands), the full
+  name where an authorisation is in force, and, once an event or venue is picked, the full name it would show there.
 - **Not possible:** a minor with only a guardian's name recorded at entry and no participant (a teenager entering with their own account)
   has no managing account to give it: they are always shown short.
 

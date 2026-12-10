@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { venueZoneOf } from "./zones";
 import { todayISO } from "./time";
 import { GUARDIAN_AGE, ageOn, type TournamentDetail } from "./tournaments";
+import { shortName } from "./short-name";
 
 /**
  * How a person or a pair appears on a public surface: the one rule behind every public tournament page and payload, the live
@@ -9,8 +10,8 @@ import { GUARDIAN_AGE, ageOn, type TournamentDetail } from "./tournaments";
  * (docs/architecture/privacy.md#minors-names-on-public-pages).
  *
  * A **declared minor** is shown by first name and the initial of the next word that is not a particle ("Aina L."), each of a pair by the same rule, so a
- * partner's full name never stands beside a child's short one (a pair is often family); where there is no second word, the first
- * name alone. Declared, never verified: a guardian's agreement recorded at entry, a participant a guardian manages
+ * partner's full name never stands beside a child's short one (a pair is often family); where there is no such word, the first
+ * character alone ("李.", "A."), never the name whole (`shortName`, lib/short-name.ts). Declared, never verified: a guardian's agreement recorded at entry, a participant a guardian manages
  * (ADR 0022/0023), or a date of birth under 18 on the event's first day (today, for a list of people with no event). A team is
  * shown by its team name, its members never. An adult is shown as entered. The one exception is a guardian's authorisation of the
  * child's full name (lib/public-name-consents.ts), which this file only reads, live, on every call: nothing is cached.
@@ -20,34 +21,8 @@ import { GUARDIAN_AGE, ageOn, type TournamentDetail } from "./tournaments";
  * file); a staff function never calls it.
  */
 
-/**
- * Patronymic and name particles that are not a name of their own (Malay, Indonesian, Arabic, Tamil/Indian, Welsh, Dutch, German, Spanish
- * and French usage), compared lower-case and with dots removed, so "Binti", "bt.", "A/L", "a.l." and "S/O" all match. Install
- * constants, not settings: the list is data, and a particle missing from it only means a minor's short name shows that word's initial.
- */
-export const NAME_PARTICLES: ReadonlySet<string> = new Set([
-  "bin", "binti", "binte", "bte", "bt", "b", "ibni", "anak", "a/l", "a/p", "al", "ap", "el", "van", "der", "den", "de", "von", "s/o", "d/o",
-]);
-
-const isParticle = (word: string): boolean => NAME_PARTICLES.has(word.toLowerCase().replace(/\./g, ""));
-
-/**
- * Their first name and the initial of the first word after it that is not a particle: "Aina Lee" is "Aina L.", "Aina Binti Lim"
- * "Aina L.", "Muthu a/l Kumar" "Muthu K.", "Siti Nur bt Ahmad" "Siti N.". The first word is always kept, even if it is itself a
- * particle ("Van Nguyen" is "Van N."); a name of one word, or of a first name and particles only, is the first name alone. For each of
- * a pair. The app cannot know the order a name is written in (a Chinese name may be surname first: "Tan Wei Ming" is "Tan W."), so
- * the order is as typed; a name typed with no space is shown as it is.
- */
-export function shortName(name: string): string {
-  return name
-    .split(" / ")
-    .map((part) => {
-      const words = part.trim().split(/\s+/).filter(Boolean);
-      const next = words.slice(1).find((w) => !isParticle(w));
-      return next === undefined ? (words[0] ?? "") : `${words[0]} ${[...next][0].toUpperCase()}.`;
-    })
-    .join(" / ");
-}
+// The short form itself, and the particles it skips, are pure (lib/short-name.ts), so the guardian's page can show it too.
+export { NAME_PARTICLES, shortName } from "./short-name";
 
 /** What is declared about an entry, entrant, league or ladder player: the entrant's word, never verified. */
 export interface Declared {
@@ -121,9 +96,21 @@ export async function authorisedParticipants(ev: { kind: EventKind; id: number; 
 }
 
 /**
- * A tournament's detail for the public audience: every entry named by the rule, in every format (knockout, groups, Swiss,
- * double elimination, performance and counted events alike). `everybody` overrides the tournament's own choice: a notice to
- * another family shortens a declared minor only (the live page's own setting is for the live page and the public page).
+ * Whether an entry is on the public record: in, or out after the draw (its matches and results stay part of the event's record,
+ * named by the rule). An entry withdrawn before the draw, or still waiting for a place, is nobody's business but the entrant's
+ * and the organiser's: the public list leaves it out.
+ */
+function onThePublicRecord(e: TournamentDetail["entries"][number], drawn: ReadonlySet<number>): boolean {
+  if (e.status === "entered") return true;
+  if (e.status !== "withdrawn") return false;
+  return e.out?.stage === "groups" || e.out?.stage === "knockout" || drawn.has(e.id);
+}
+
+/**
+ * A tournament's detail for the public audience: every entry on the public record (`onThePublicRecord`), named by the rule, in
+ * every format (knockout, groups, Swiss, double elimination, performance and counted events alike). `everybody` overrides the
+ * tournament's own choice: a notice to another family shortens a declared minor only (the live page's own setting is for the live
+ * page and the public page).
  */
 export async function namedForThePublic(d: TournamentDetail, opts: { everybody?: boolean } = {}): Promise<TournamentDetail> {
   const rows = (await getDb()
@@ -133,9 +120,10 @@ export async function namedForThePublic(d: TournamentDetail, opts: { everybody?:
   const childPartners = await (await import("./entry-partners")).entriesWithChildPartner(rows.map((r) => r.id));
   const authorised = await authorisedParticipants({ kind: "tournament", id: d.id, venueId: d.venueId }, rows.map((r) => r.participant_id));
   const ctx: PublicContext = { on: d.startsOn, everybodyShort: opts.everybody ?? d.liveNames === "short", authorised };
+  const drawn = new Set(d.matches.flatMap((m) => [m.a, m.b]).filter((id): id is number => id !== null));
   return {
     ...d,
-    entries: d.entries.map((e) => {
+    entries: d.entries.filter((e) => onThePublicRecord(e, drawn)).map((e) => {
       const r = declared.get(e.id);
       const name = publicName(
         { name: e.name, team: d.entryKind === "team", guardian: !!r?.guardian_name, participantId: r?.participant_id ?? null, birthDate: r?.birth_date ?? null, partnerBirthDate: r?.partner_birth_date ?? null, childPartner: childPartners.has(e.id) },
@@ -144,4 +132,16 @@ export async function namedForThePublic(d: TournamentDetail, opts: { everybody?:
       return name === e.name ? e : { ...e, name };
     }),
   };
+}
+
+/** A public tournament answer's entry: what the public page reads, never whether or what an entrant paid. */
+export type PublicEntry = Omit<TournamentDetail["entries"][number], "paid" | "fee">;
+
+/**
+ * The public answer of a tournament (`GET /api/tournaments/:id`): `namedForThePublic`, with each entry's paid status and fee left
+ * out (the entrant's own entry, and those they made for people they act for, carry theirs in `mine` and `managed`).
+ */
+export async function tournamentForThePublic(d: TournamentDetail): Promise<Omit<TournamentDetail, "entries"> & { entries: PublicEntry[] }> {
+  const named = await namedForThePublic(d);
+  return { ...named, entries: named.entries.map(({ paid: _paid, fee: _fee, ...e }) => e) };
 }

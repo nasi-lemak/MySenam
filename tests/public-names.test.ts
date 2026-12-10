@@ -156,11 +156,26 @@ describe("the one rule", () => {
       ["Jan van der Berg", "Jan B."],
       ["Anna von Trapp", "Anna T."],
       ["Luc de Villiers", "Luc V."],
-      // Only a first name, or a first name and particles: the first name alone.
-      ["Aina", "Aina"],
-      ["Aina Binti", "Aina"],
-      ["Muthu a/l", "Muthu"],
+      // A name the rule cannot shorten fails closed: one word, or a first name and particles only, is its first character and a full
+      // stop, never the name whole (FAM-01).
+      ["Aina", "A."],
+      ["aina", "A."],
+      ["  Aina  ", "A."],
+      ["Aina Binti", "A."],
+      ["Muthu a/l", "M."],
+      ["Siti bt.", "S."],
       ["", ""],
+      ["   ", ""],
+      // Chinese typed with no space, a joined, hyphenated or underscored Latin name, a Tamil name in its own script.
+      ["李明轩", "李."],
+      ["ArjunKrishnan", "A."],
+      ["Arjun-Krishnan", "A."],
+      ["Arjun_Krishnan", "A."],
+      ["அருண்குமார்", "அ."],
+      // The first character is a whole grapheme: a Tamil consonant with its vowel sign stays whole.
+      ["குமார்", "கு."],
+      // Two words in Tamil script shorten as any other two words.
+      ["அருண் குமார்", "அருண் க."],
       // The first word is always kept, even when it is a particle or a surname-sized word.
       ["Van Nguyen", "Van N."],
       ["Al Amin", "Al A."],
@@ -179,18 +194,19 @@ describe("the one rule", () => {
       ["Tan Weiming", "Tan W."],
       ["Lee Chong Wei", "Lee C."],
       ["伟明 李", "伟明 李."],
-      ["李伟明", "李伟明"],
+      ["李伟明", "李."],
       // Each of a pair.
       ["Aina Binti Lim / Muthu a/l Kumar", "Aina L. / Muthu K."],
       ["Ben Tan / Siti Nur bt Ahmad", "Ben T. / Siti N."],
+      ["李明轩 / Ben Tan", "李. / Ben T."],
     ];
     for (const [name, short] of table) expect(shortName(name), name).toBe(short);
   });
 
-  it("shortens a declared minor and each of a pair, leaves an adult and a team alone, and gives one word its first name only", () => {
+  it("shortens a declared minor and each of a pair, leaves an adult and a team alone, and gives one word its first character only", () => {
     expect(shortName("Aina Lee")).toBe("Aina L.");
     expect(shortName("Aina Lee / Ben Tan")).toBe("Aina L. / Ben T.");
-    expect(shortName("Aina")).toBe("Aina");
+    expect(shortName("Aina")).toBe("A.");
     const on = "2026-11-20";
     expect(publicName({ name: "Aina Lee", participantId: 4 }, { on })).toBe("Aina L.");
     expect(publicName({ name: "Aina Lee", guardian: true }, { on })).toBe("Aina L.");
@@ -204,6 +220,82 @@ describe("the one rule", () => {
     expect(publicName({ name: "Aina Lee", participantId: 4 }, { on, authorised: new Set([4]) })).toBe("Aina Lee");
     expect(publicName({ name: "Aina Lee / Cara Mok", participantId: 4, partnerBirthDate: "2012-03-01" }, { on, authorised: new Set([4]) })).toBe("Aina L. / Cara M.");
     expect(publicName({ name: "Aina Lee", participantId: 4 }, { on, authorised: new Set([4]), everybodyShort: true })).toBe("Aina L.");
+    // A one-word name: a declared minor's is its first character; an adult's as entered; a guardian's authorisation, the name whole.
+    expect(publicName({ name: "李明轩", participantId: 4 }, { on })).toBe("李.");
+    expect(publicName({ name: "ArjunKrishnan", guardian: true }, { on })).toBe("A.");
+    expect(publicName({ name: "Arjun-Krishnan", birthDate: "2014-01-01" }, { on })).toBe("A.");
+    expect(publicName({ name: "Ahmad" }, { on })).toBe("Ahmad");
+    expect(publicName({ name: "李明轩", participantId: 4 }, { on, authorised: new Set([4]) })).toBe("李明轩");
+  });
+});
+
+describe("a public tournament answer: entrants on the record only, named by the rule, and no money (FAM-01, FAM-03, FAM-26)", () => {
+  it("never gives a child's one-word name whole, in the answer or the live page, while the guardian sees it in full", async () => {
+    for (const full of ["李明轩", "ArjunKrishnan", "Arjun-Krishnan", "Arjun_Krishnan"]) {
+      const f = await family(full);
+      const t = await tournament();
+      ok(await enterAs(f.entrant, t.id));
+      for (const a of [await adult("Ola"), await adult("Pim"), await adult("Rin")]) ok(await enter(a, t.id));
+      const page = await publicTournament(t.id);
+      expect(page, full).not.toContain(full);
+      expect(page, full).toContain(`"${full === "李明轩" ? "李" : "A"}."`);
+      ok(await makeDraw(t.id, () => 0.3));
+      expect(JSON.stringify(await liveBoard(t.id)), full).not.toContain(full);
+      // The guardian's own view of their child's entry keeps the name as entered.
+      expect((await managedEntries(f.guardian.id, t.id))[0].name).toBe(full);
+    }
+  });
+
+  it("lists entrants who are in, and those out after the draw; never one withdrawn before it or one waiting", async () => {
+    const t = await tournament({ maxEntries: 4 });
+    const players = [await adult("Ina"), await adult("Jon"), await adult("Kai"), await adult("Lou"), await adult("Max"), await adult("Ned")];
+    const entries = [];
+    for (const p of players) entries.push(ok(await enter(p, t.id)));
+    // One withdraws before the draw; the next waiting takes the place; the last is still waiting.
+    const gone = (await import("../src/lib/tournaments")).withdraw;
+    ok(await gone(entries[1].id));
+    const before = JSON.parse(await publicTournament(t.id)) as { tournament: { entries: { id: number; status: string }[] } };
+    const listed = before.tournament.entries.map((e) => e.id);
+    expect(listed).not.toContain(entries[1].id);
+    expect(before.tournament.entries.every((e) => e.status === "entered")).toBe(true);
+    expect(await publicTournament(t.id)).not.toContain(players[1].name);
+    // Waiting: not listed by name (the count of those waiting is the tournament's own).
+    const waiting = (await tournamentDetail(t.id))!.entries.filter((e) => e.status === "waitlisted").map((e) => e.id);
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const id of waiting) expect(listed).not.toContain(id);
+    // After the draw, one out keeps their name on the draw they were in.
+    const d = ok(await makeDraw(t.id, () => 0.3));
+    const drawnIn = d.matches.flatMap((m) => [m.a, m.b]).find((id): id is number => id !== null)!;
+    ok(await (await import("../src/lib/tournaments")).takeOut(drawnIn, "retired"));
+    const after = JSON.parse(await publicTournament(t.id)) as { tournament: { entries: { id: number; status: string }[] } };
+    expect(after.tournament.entries.find((e) => e.id === drawnIn)?.status).toBe("withdrawn");
+    expect(after.tournament.entries.map((e) => e.id)).not.toContain(entries[1].id);
+  });
+
+  it("leaves out each entrant's paid status and fee, and each league place's paid status; the entrant's own entry keeps its own", async () => {
+    const t = await tournament({ entryFee: 25 });
+    const me = await adult("Fee");
+    ok(await enter(me, t.id));
+    ok(await enter(await adult("Gil"), t.id));
+    const body = (await (await tournamentGet(get(`/api/tournaments/${t.id}`, await as(me)), idParams(t.id))).json()) as {
+      tournament: { entries: Record<string, unknown>[] };
+      mine: Record<string, unknown>;
+    };
+    expect(body.tournament.entries.length).toBe(2);
+    for (const e of body.tournament.entries) {
+      expect(e).not.toHaveProperty("paid");
+      expect(e).not.toHaveProperty("fee");
+    }
+    expect(body.mine).toHaveProperty("paid", false);
+    expect(body.mine).toHaveProperty("fee", 25);
+
+    const lg = await createLeague({ venueId, name: `Fee League ${n}`, sport: "badminton", teamSize: 1, level: null, fee: 30, startsOn: addDays(today, 1) }, adminId);
+    if (!lg.ok) throw new Error(lg.error);
+    for (const a of [await adult("Hal"), await adult("Ivo"), await adult("Jem")]) ok(await joinLeague(a, lg.value.id));
+    ok(await startSeason(lg.value.id, { startsOn: today }, today));
+    const league = (await (await leagueGet(get(`/api/leagues/${lg.value.id}`), idParams(lg.value.id))).json()) as { league: { places: Record<string, unknown>[] } };
+    expect(league.league.places.length).toBe(3);
+    for (const p of league.league.places) expect(p).not.toHaveProperty("paid");
   });
 });
 
