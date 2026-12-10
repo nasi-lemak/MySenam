@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Actor } from "./harness";
-import { fillContact, fitsScreen, freeSlot, scenario, url, dayAhead } from "./harness";
+import { fillContact, fitsScreen, freeSlot, scenario, url, dayAhead, weekdayDate } from "./harness";
 import { confirmedCode } from "./families";
 import { addChild, apiOwner, apiStaff, canReadEmails, emailed, openTab, people, site, staffSignIn } from "./uatc-support";
 
@@ -137,13 +137,13 @@ describe("ladders", () => {
       await page.goto(`${url}/ladders/${ladderId}`);
       await page.getByLabel("Booking code").fill(booked);
       await page.getByRole("button", { name: "Add the booking" }).click();
-      await page.getByText(new RegExp(`Court booked: Court \\d, ${slot.date} ${hh}`)).waitFor();
+      await page.getByText(new RegExp(`Court booked: Court \\d, ${weekdayDate(slot.date)} ${hh}`)).waitFor();
       return booked;
     });
 
     await s.step(Ravi, "sees the court booked on the challenge", async () => {
       await Ravi.page.reload();
-      await Ravi.page.getByText(new RegExp(`Court booked: Court \\d, ${slot.date} ${hh}`)).waitFor();
+      await Ravi.page.getByText(new RegExp(`Court booked: Court \\d, ${weekdayDate(slot.date)} ${hh}`)).waitFor();
     });
 
     await s.step(visitor, "the booking on the challenge is not on the public page", async () => {
@@ -225,7 +225,7 @@ describe("ladders", () => {
       await page.getByRole("button", { name: "Freeze", exact: true }).click();
       await page.getByText(/Your place is frozen until/).waitFor();
       const seen = await publicLadder(visitor, ladderId);
-      expect(seen.ranks[2]).toContain(`frozen until ${dayAhead(10)}`);
+      expect(seen.ranks[2]).toContain(`frozen until ${weekdayDate(dayAhead(10))}`);
     });
 
     await s.step(manager, "opens the ladder on the dashboard: every challenge in every state is there, with its result", async () => {

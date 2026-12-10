@@ -431,9 +431,10 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
     const join = async (a: Actor, name: string) => {
       const p = a.page;
       await p.goto(`${url}/venue/${club.venueId}?date=${slot.date}&sport=tennis`);
-      // The court's row on the grid: the hour taken shows "+", to queue for it (the only one taken there).
+      // The court's row on the grid: the hour taken shows "+", to queue for it (the only one taken there), named by what it
+      // shows and does: "Court 1, 3:00 PM: + taken, join the waiting list".
       const row = p.getByRole("table").locator("tr").filter({ has: p.locator("td", { hasText: new RegExp(`^${courtName}`) }) });
-      await row.getByRole("button", { name: "+", exact: true }).click();
+      await row.getByRole("button", { name: new RegExp(`^${courtName}, .+: \\+ taken, join the waiting list$`) }).click();
       const dialog = p.getByRole("dialog", { name: courtName });
       await fillContact(dialog, { name, phone: a.phone, email: a.email });
       await dialog.getByRole("button", { name: "Join waitlist" }).click();

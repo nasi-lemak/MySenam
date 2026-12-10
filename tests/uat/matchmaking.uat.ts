@@ -91,7 +91,8 @@ describe("matchmaking", () => {
       const hosted = host.page.getByTestId(`hosted-${gameId}`);
       await hosted.getByText("wants to join").waitFor();
       await hosted.getByRole("button", { name: "Accept" }).click();
-      await hosted.getByText(/1 of 2 joined/).waitFor();
+      // One count everywhere, the host among the players: two places offered, the host and the one accepted.
+      await hosted.getByText(/2 of 3 players, host included/).waitFor();
     });
     await s.step(player, "is in the game", async () => {
       await games(player);
@@ -270,6 +271,8 @@ describe("matchmaking", () => {
     await s.step(priv.host, "blocks them from the roster", async () => {
       await games(priv.host);
       const row = priv.host.page.getByTestId(`hosted-${pub.id}`).locator("li").filter({ hasText: "Pest" });
+      // Block and Report sit under the player's More, apart from Accept and Decline.
+      await row.locator("summary", { hasText: "More" }).click();
       await row.getByRole("button", { name: "Block" }).click();
       await priv.host.page.getByText("Blocked. Neither of you will see the other's games.").waitFor();
     });

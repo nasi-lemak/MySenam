@@ -1,3 +1,4 @@
+import type { Page } from "playwright-core";
 import { describe, expect } from "vitest";
 import { fitsScreen, scenario, url } from "./harness";
 import { addChild, apiOwner, apiPeople, apiStaff, clearBoulder, climbersIn, farDay, openListed, openTab, people, site, staffSignIn, tapBoulder, showBoulder, type Count } from "./uatc-support";
@@ -36,6 +37,11 @@ describe("climbing: a bouldering event judged by an official from a phone", () =
     const wall = await site(owner, "Setia Wall", "bouldering", 2);
     const day = farDay(45);
     const eventName = `Subang Boulder Open ${Date.now().toString(36)}`;
+    // The event open on the Tournaments tab is kept in the dashboard's address (&id=), so a reload opens it again.
+    const reopened = async (page: Page) => {
+      await page.reload();
+      await page.getByRole("heading", { name: new RegExp(`^${eventName}`) }).waitFor();
+    };
     const body = (name: string, date: string) => ({
       venueId: wall.venueId,
       courtIds: wall.courtIds,
@@ -91,16 +97,15 @@ describe("climbing: a bouldering event judged by an official from a phone", () =
       await page.getByLabel("Who is entering").selectOption({ label: "Aina Lim" });
       const agree = page.getByLabel("A parent or guardian of each entrant under 18 agrees to this entry");
       if (await agree.count()) await agree.check();
-      await page.getByRole("button", { name: "Enter", exact: true }).click();
+      // An account acting for others enters nobody by default: the button names who is chosen.
+      await page.getByRole("button", { name: "Enter Aina Lim", exact: true }).click();
       await page.getByText(/Aina Lim|entered/i).first().waitFor();
       expect(await fitsScreen(page)).toBeLessThanOrEqual(0);
     });
 
     await s.step(manager, "closes entries and draws the qualification groups: eight climbers, two groups by lot", async () => {
       const page = manager.page;
-      await page.reload();
-      await openTab(page, "Tournaments");
-      await openListed(page, eventName);
+      await reopened(page);
       await page.getByRole("button", { name: "Close entries" }).click();
       await page.getByRole("button", { name: "Make the draw" }).click();
       await page.getByRole("heading", { name: /^Group 1/ }).waitFor();
@@ -227,9 +232,7 @@ describe("climbing: a bouldering event judged by an official from a phone", () =
     let chosen = "";
     await s.step(manager, "finds the tie for the final's last place and puts one of the two level climbers in the final", async () => {
       const page = manager.page;
-      await page.reload();
-      await openTab(page, "Tournaments");
-      await openListed(page, eventName);
+      await reopened(page);
       const tie = page.locator("div").filter({ has: page.getByRole("heading", { name: "Level for the final's last place" }) }).last();
       await tie.waitFor();
       const labels = await tie.locator("label").allTextContents();
@@ -309,9 +312,7 @@ describe("climbing: a bouldering event judged by an official from a phone", () =
 
     await s.step(manager, "finds the request under the event, previews what it changes, applies it as previewed; the desk may not", async () => {
       const page = manager.page;
-      await page.reload();
-      await openTab(page, "Tournaments");
-      await openListed(page, eventName);
+      await reopened(page);
       const requests = page.getByLabel("Corrections officials asked for");
       await requests.getByText(/Judge Jamal asks to correct Group \d/).waitFor();
       await requests.getByText("Waiting for a manager").waitFor();
@@ -382,9 +383,7 @@ describe("climbing: a bouldering event judged by an official from a phone", () =
 
     await s.step(manager, "declines that request, with a reason; the official sees the reason and the counts stand", async () => {
       const page = manager.page;
-      await page.reload();
-      await openTab(page, "Tournaments");
-      await openListed(page, eventName);
+      await reopened(page);
       const requests = page.getByLabel("Corrections officials asked for");
       const item = requests.locator("li").filter({ hasText: "Aina's second boulder" });
       await item.getByRole("button", { name: "Decline…" }).click();

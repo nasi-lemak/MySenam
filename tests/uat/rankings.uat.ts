@@ -124,7 +124,8 @@ describe("ratings and rankings", () => {
       await page.getByLabel("Who is entering").selectOption({ label: "Kai Lim" });
       const agree = page.getByLabel("A parent or guardian of each entrant under 18 agrees to this entry");
       if (await agree.count()) await agree.check();
-      await page.getByRole("button", { name: "Enter", exact: true }).click();
+      // An account acting for others enters nobody by default: the button names who is chosen.
+      await page.getByRole("button", { name: "Enter Kai Lim", exact: true }).click();
       await page.getByText("Kai Lim: entered").waitFor();
     });
     for (const action of ["close", "draw"]) expect((await manager.api("POST", `/api/admin/tournaments/${cupId}`, { action })).status).toBe(200);
