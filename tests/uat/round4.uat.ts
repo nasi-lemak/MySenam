@@ -2,7 +2,7 @@ import fs from "fs";
 import net from "net";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { freeSlot, gone, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { applyFor, archeryRange, confirmedCode, decideApi, family, laneLink, STAFF_PASSWORD, staffApi, staffSignIn, type Child, type Range } from "./families";
 
 /**
@@ -105,8 +105,18 @@ const waitingRow = (page: Page, child: string) =>
     .locator("li")
     .filter({ hasText: new RegExp(`for ${child}\\b`) });
 
-/** The "People you manage" section of the account page. */
-const peopleOf = (page: Page) => page.locator("section#people");
+/** The "People you manage" part of the account page's Family. */
+const peopleOf = (page: Page) => page.locator("#people");
+
+/**
+ * Nobody on the account's people: the Family headline says there is nobody to book for yet, and no person's card is
+ * listed (opened at the people, so they are drawn).
+ */
+async function nobodyManaged(page: Page) {
+  await openAccount(page, "people");
+  await page.locator("section#family").getByText("Booking for a child, or somebody else you look after? Add them here, or enter a code you were given.").waitFor();
+  expect(await peopleOf(page).locator('[data-testid^="person-"]').count()).toBe(0);
+}
 
 /**
  * At the counter, an adult in front of the desk (typed as the number holder)
@@ -137,8 +147,8 @@ async function inviteAtCounter(page: Page, range: Range, at: { courtId: number; 
 
 /** A code accepted on the adult's own people page, with their own declaration. */
 async function acceptCode(page: Page, code: string) {
-  await page.goto(`${url}/account`);
-  const form = peopleOf(page).locator("form").filter({ hasText: "Have a code?" });
+  await openAccount(page, "people");
+  const form = await haveACode(page);
   await form.getByLabel("Code", { exact: true }).fill(code);
   await form.getByLabel("If you are becoming their guardian, you are their").selectOption("parent");
   await form.getByLabel(/^If you are becoming their guardian: I am their parent/).check();
@@ -153,8 +163,7 @@ async function acceptCode(page: Page, code: string) {
  */
 async function nothingAbout(a: Actor, range: Range, child: Child, at: { courtId: number; date: string; hour: number }) {
   const page = a.page;
-  await page.goto(`${url}/account`);
-  await peopleOf(page).getByText("Nobody yet.").waitFor();
+  await nobodyManaged(page);
   const mine = (await a.api("GET", "/api/my/people?archived=1")).body as { people: { id: number }[] };
   expect(mine.people.map((p) => p.id)).not.toContain(child.id);
   await page.goto(laneLink(range.venueId, at.courtId, at.date, at.hour));
@@ -237,7 +246,7 @@ describe("guardians by verified consent", () => {
         expect(text).toContain(`You can also contact ${range.name} on 03-7877 3000.`);
         for (const never of ["Father", father.email, father.phone, range.desk.name]) expect(text).not.toContain(never);
       }
-      await mother.page.goto(`${url}/account`);
+      await openAccount(mother.page, "people");
     });
 
     await s.step(mother, "finds the request on her people page, started by the desk at the venue, and agrees", async () => {
@@ -251,7 +260,7 @@ describe("guardians by verified consent", () => {
     });
 
     await s.step(father, "now manages Aisyah alongside her mother", async () => {
-      await father.page.goto(`${url}/account`);
+      await openAccount(father.page, "people");
       const row = peopleOf(father.page).locator("li").filter({ hasText: "Aisyah" });
       await row.getByText(/parent · 1 other guardian\(s\)/).waitFor();
       await gone(peopleOf(father.page).getByText(/Your request to act for Aisyah is waiting/));
@@ -264,7 +273,7 @@ describe("guardians by verified consent", () => {
     await peopleOf(stranger.page).getByText(/^Accepted\. You can act for Aisyah once/).waitFor();
 
     await s.step(mother, "refuses the stranger's request, saying why: nothing changes", async () => {
-      await mother.page.goto(`${url}/account`);
+      await openAccount(mother.page, "people");
       const people = peopleOf(mother.page);
       const waiting = people.locator("div").filter({ has: mother.page.getByText("Waiting for your answer", { exact: true }) });
       await waiting.getByText(/^Stranger Tester asked to become Aisyah's guardian/).waitFor();
@@ -275,13 +284,12 @@ describe("guardians by verified consent", () => {
 
     await s.step(stranger, "after the refusal: nothing about Aisyah, nothing pending, and booking or applying for her is refused", async () => {
       await nothingAbout(stranger, range, aisyah, slot);
-      await stranger.page.goto(`${url}/account`);
-      await peopleOf(stranger.page).getByText("Nobody yet.").waitFor();
+      await nobodyManaged(stranger.page);
       expect(await peopleOf(stranger.page).getByText(/Aisyah/).count()).toBe(0);
     });
 
     await s.step(mother, "reports the father's addition as a mistake from her people page: flagged for the venue, nothing else changes yet", async () => {
-      await mother.page.goto(`${url}/account`);
+      await openAccount(mother.page, "people");
       const row = peopleOf(mother.page).locator("li").filter({ hasText: "Aisyah" });
       await row.getByText(/^Another guardian was added on /).waitFor();
       mother.page.once("dialog", (d) => void d.accept("He is not her guardian at the moment; the court is deciding."));
@@ -307,7 +315,7 @@ describe("guardians by verified consent", () => {
     });
 
     await s.step(father, "is told on his people page that acting for Aisyah is paused, and booking for her is refused meanwhile", async () => {
-      await father.page.goto(`${url}/account`);
+      await openAccount(father.page, "people");
       await peopleOf(father.page).getByText("Acting for Aisyah is paused while the venue looks at it. Ask the venue if you have questions.").waitFor();
       const booked = await father.api("POST", "/api/bookings", {
         courtId: slot.courtId,

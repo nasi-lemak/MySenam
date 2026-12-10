@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, freeSlot, gone, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 import { IDLE_KEEP_MS } from "../e2e/server";
 
@@ -1041,9 +1041,10 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
       page.on("dialog", (d) => void d.accept());
       const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Participants: guardians and own logins" }) });
       const lookUp = async () => {
-        await page.goto(`${base}/admin`);
+        // Venue details is left out of front desk's navigation and opened by its address
+        // (docs/features/venue-operations.md#the-staff-dashboard-its-place-keeping-up-its-fields).
+        await page.goto(`${base}/admin?tab=venues`);
         await page.getByRole("button", { name: /sign out/i }).waitFor({ timeout: 15_000 });
-        await page.getByRole("button", { name: "Venue details", exact: true }).first().click();
         await panel.getByLabel("Guardian's phone number").fill(guardian.phone);
         await panel.getByRole("button", { name: "Look up" }).click();
         return panel.locator("ul > li").filter({ hasText: "Mei" }).first();
@@ -1091,13 +1092,13 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
 
       await s.step(father, "accepts the code on his own account with his declaration: waiting for Mei's guardian, nothing about her his yet", async () => {
         const fp = father.page;
-        await fp.goto(`${base}/account`);
-        const form = fp.locator("section#people").locator("form").filter({ hasText: "Have a code?" });
+        await openAccount(fp, "people", base);
+        const form = await haveACode(fp);
         await form.getByLabel("Code", { exact: true }).fill(inviteCode);
         await form.getByLabel("If you are becoming their guardian, you are their").selectOption("parent");
         await form.getByLabel(/^If you are becoming their guardian: I am their parent/).check();
         await form.getByRole("button", { name: "Accept", exact: true }).click();
-        await fp.locator("section#people").getByText(/^Accepted\./).waitFor();
+        await fp.locator("#people").getByText(/^Accepted\./).waitFor();
         const mine = (await father.api("GET", "/api/my/people")).body as { people: { displayName: string }[] };
         expect(mine.people.map((p) => p.displayName)).not.toContain("Mei");
       });
@@ -1123,8 +1124,8 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
       });
 
       await s.step(father, "now manages Mei, beside the guardian the venue recorded", async () => {
-        await father.page.goto(`${base}/account`);
-        await father.page.locator("section#people").locator("li").filter({ hasText: "Mei" }).getByText(/parent · 1 other guardian\(s\)/).waitFor();
+        await openAccount(father.page, "people", base);
+        await father.page.locator("#people").locator("li").filter({ hasText: "Mei" }).getByText(/parent · 1 other guardian\(s\)/).waitFor();
       });
 
       // Later the mother makes an account with the number the venue recorded (setup: registering).
@@ -1139,7 +1140,10 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
         const code = await newCode(guardian.phone, before);
         await mp.getByLabel("Code", { exact: true }).fill(code);
         await mp.getByRole("button", { name: "Check" }).click();
-        await mp.getByText("✓ Checked").waitFor();
+        // Back on her account: the number shown checked under Settings & data.
+        await mp.waitForURL(`${base}/account`);
+        await openAccount(mp, "settings", base);
+        await mp.locator("#settings dd").filter({ hasText: guardian.phone }).getByText("Checked", { exact: true }).waitFor();
       });
 
       const claim = await s.step(desk, "gives the mother, in person, a code to take her relationship over with her account", async () => {
@@ -1153,13 +1157,13 @@ describe.skipIf(!serverLog)("guardians recorded by name and number", () => {
 
       await s.step(mother, "enters the code on her people page with her declaration: she now acts for Mei with this account, as the guardian the venue recorded", async () => {
         const mp = mother.page;
-        await mp.goto(`${base}/account`);
-        const form = mp.locator("section#people").locator("form").filter({ hasText: "Have a code?" });
+        await openAccount(mp, "people", base);
+        const form = await haveACode(mp);
         await form.getByLabel("Code", { exact: true }).fill(claim);
         await form.getByLabel("If you are becoming their guardian, you are their").selectOption("parent");
         await form.getByLabel(/^If you are becoming their guardian: I am their parent/).check();
         await form.getByRole("button", { name: "Accept", exact: true }).click();
-        await mp.locator("section#people").getByText("Done: you now act for Mei with this account, as the guardian the venue recorded.").waitFor();
+        await mp.locator("#people").getByText("Done: you now act for Mei with this account, as the guardian the venue recorded.").waitFor();
         const mine = (await mother.api("GET", "/api/my/people")).body as { people: { displayName: string }[] };
         expect(mine.people.map((p) => p.displayName)).toContain("Mei");
       });

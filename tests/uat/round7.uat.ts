@@ -1,7 +1,8 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
-import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { longDate } from "../../src/lib/region";
+import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -669,9 +670,10 @@ describe("suspending a membership", () => {
 
     const p = member.page;
     await s.step(member, "on her account page, on her phone: her membership suspended from today for a week, bookings already made not cancelled; and an email with the venue's reason", async () => {
-      await p.goto(`${url}/account`);
+      await openAccount(p, "money");
       const mine = p.locator("section").filter({ has: p.getByRole("heading", { name: "Your memberships" }) });
-      await mine.getByText(`Suspended from ${from} until ${until}`).waitFor();
+      // The account writes dates in words, with the year (lib/region.ts longDate).
+      await mine.getByText(`Suspended from ${longDate(from, "en", false)} until ${longDate(until, "en", false)}`).waitFor();
       await mine.getByText("On those days it gives no member's price or members-only place, to you or anybody it covers. Bookings already made are not cancelled: the venue reviews them.").waitFor();
       expect(await fitsScreen(p)).toBeLessThanOrEqual(1);
       // The email is queued in the outbox for its next run (the scheduler, off on the acceptance server, or staff

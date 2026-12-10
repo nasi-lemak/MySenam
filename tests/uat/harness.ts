@@ -433,3 +433,28 @@ export async function freeSlot(opts: { sport?: string; fromDay?: number; toDay?:
   }
   throw new Error(`No free ${sport} court found between days ${opts.fromDay ?? 3} and ${opts.toDay ?? 13}.`);
 }
+
+/**
+ * The account hub opened at one of its parts (`money`, `people`, `attendance-12`; docs/features/booking.md, the account
+ * as the customer's hub): a part named by the address is drawn at once, where the others wait until scrolled near. The
+ * page is loaded afresh even when the browser is on that address already, where going to it again would only move to
+ * the anchor and show what was read before. `base` for a scenario on a server of its own.
+ */
+export async function openAccount(page: Page, part: string, base: string = url): Promise<void> {
+  const address = `${base}/account#${part}`;
+  if (page.url() === address) await page.reload();
+  else await page.goto(address);
+  await page.locator(`#${part}`).waitFor();
+}
+
+/**
+ * The account's *Have a code?* form, folded under its people (src/components/ManagedPeople.tsx), opened: the code from
+ * another guardian, a venue, or for one's own login is entered here.
+ */
+export async function haveACode(page: Page): Promise<import("playwright-core").Locator> {
+  const box = page.getByTestId("have-a-code");
+  const form = box.locator("form");
+  if (!(await form.isVisible())) await box.locator("summary").click();
+  await form.getByLabel("Code", { exact: true }).waitFor();
+  return form;
+}
