@@ -28,8 +28,10 @@ export type DashboardTab = (typeof DASHBOARD_TABS)[number];
  * The dashboard's five areas, in the order its navigation shows them, each with its tabs (the product redesign audit
  * of 10 December 2026, section 4): the navigation is two levels, an area and then its tabs, and every tab keeps its
  * `?tab=` address. *Today* is where both roles land. `desk` says whether the front desk is shown the area: the desk
- * runs the day, sells and runs programmes; money and setting up are a manager's. Of *Setup* the desk is shown only
- * the guide (`deskTabs`, its playbook); a set-up tab an address sends it to still opens, read-only, as before.
+ * runs the day, sells and runs programmes; money is a manager's. *Setup* is shown to the desk whole: Courts & rates
+ * and Venue details hold its own work as well as a manager's settings (door codes, inductions, the sign-offs it is
+ * delegated, guardians and participants, residents' guests, messages), which it has nowhere else; what there is a
+ * manager's it reads, as before. `deskTabs` would show the desk only some of an area's tabs.
  * `tests/dashboard-areas.test.ts` holds every tab to exactly one area.
  */
 export const DASHBOARD_AREAS: readonly { id: DashboardArea; tabs: readonly DashboardTab[]; desk: boolean; deskTabs?: readonly DashboardTab[] }[] = [
@@ -37,7 +39,7 @@ export const DASHBOARD_AREAS: readonly { id: DashboardArea; tabs: readonly Dashb
   { id: "customers", tabs: ["credit"], desk: true },
   { id: "programmes", tabs: ["classes", "tournaments", "leagues"], desk: true },
   { id: "money", tabs: ["reports"], desk: false },
-  { id: "setup", tabs: ["courts", "venues", "guide"], desk: false, deskTabs: ["guide"] },
+  { id: "setup", tabs: ["courts", "venues", "guide"], desk: true },
 ];
 export type DashboardArea = "today" | "customers" | "programmes" | "money" | "setup";
 

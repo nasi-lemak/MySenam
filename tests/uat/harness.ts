@@ -279,6 +279,18 @@ export async function openDashboardTab(page: Page, tab: string): Promise<void> {
   }
 }
 
+/**
+ * The *More settings (n)* fold at the foot of Courts & rates or Venue details, opened: where settings a venue like this
+ * one does not usually need are kept (components/admin/MoreSettings.tsx). It opens by itself when a section inside holds
+ * something; otherwise it is opened as a person would, by its summary.
+ */
+export async function openMoreSettings(page: Page): Promise<void> {
+  const fold = page.getByTestId("more-settings");
+  await fold.waitFor();
+  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").first().click();
+  await page.locator('[data-testid="more-settings"][open]').waitFor();
+}
+
 /** A date `days` ahead in Malaysia. */
 export function dayAhead(days: number): string {
   return new Date(Date.now() + 8 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);

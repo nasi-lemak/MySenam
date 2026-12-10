@@ -1715,10 +1715,11 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   *Programmes* (Classes, Tournaments, Leagues), *Money & reports* (Reports)
   and *Setup* (Courts & rates, Venue details, Guide). Every tab keeps its id
   and its `?tab=` address. Every role lands on the day list
-  ([Today](#today)). Front desk is shown the areas it works in, Today,
-  Customers & sales and Programmes, and the guide under *Help*; Courts &
-  rates and Venue details are left out of its navigation, still opened
-  read-only by their address.
+  ([Today](#today)). Front desk is shown every area but *Money &
+  reports*: Courts & rates and Venue details hold its own work beside a
+  manager's settings (door codes, inductions, the sign-offs it is
+  delegated, guardians and participants, residents' guests, messages),
+  and what there is a manager's it reads, without changing it.
 - **Each screen is loaded when it is shown.** A tab's code is fetched the
   first time it is opened (*Opening…* meanwhile), so the day list does not
   carry the reports or the settings; the approvals queue and its flags share

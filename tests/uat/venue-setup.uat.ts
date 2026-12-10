@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { dayAhead, fillContact, gone, scenario, signInOwner, signUp, url } from "./harness";
+import { dayAhead, fillContact, gone, openDashboardTab, scenario, signInOwner, signUp, url } from "./harness";
 
 /**
  * A venue's first day on the marketplace, as its operator, the platform's
@@ -149,10 +149,12 @@ describe.skipIf(!marketplace)("a venue's set-up, from sign-up to its first booki
     const link = await s.step(operator, "sees the venue live, and its booking link to share", async () => {
       await page.reload();
       await page.getByRole("button", { name: /sign out/i }).waitFor({ timeout: 15_000 });
-      // The dashboard reopens on the tab it was left on; the link to share is with the bookings.
-      await page.getByRole("button", { name: "Bookings", exact: true }).click();
-      const shown = await page.getByText(/\/venue\/\d+/).first().textContent();
+      // The dashboard reopens on the tab it was left on: on the day list, nothing says it waits to go live any more; the
+      // link to share is with the venue's details (the signed-up owner's tab is *Branches & staff*), not above the day list.
+      await openDashboardTab(page, "Bookings");
       expect(await page.getByText("Your venue is waiting to go live").count()).toBe(0);
+      await openDashboardTab(page, "Branches & staff");
+      const shown = await page.getByText(/\/venue\/\d+/).first().textContent();
       return shown!.trim();
     });
 

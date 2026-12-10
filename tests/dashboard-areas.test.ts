@@ -8,7 +8,7 @@ import { staffTranslator } from "../src/lib/staff-i18n";
  * The staff dashboard in five areas (OPS-3; the product redesign audit of 10 December 2026, section 4;
  * docs/features/venue-operations.md#the-staff-dashboard-its-place-keeping-up-its-fields): every tab in exactly one
  * area, so every `?tab=` address still has a place in the navigation; Today first, holding the day list where both
- * roles land; the front desk shown the areas it works in, and the guide.
+ * roles land; the front desk shown the areas it works in: every one but Money & reports.
  */
 
 const ROOT = path.join(__dirname, "..");
@@ -23,9 +23,12 @@ describe("the dashboard's areas", () => {
     expect(DASHBOARD_AREAS[0].tabs[0]).toBe("bookings");
   });
 
-  it("show the front desk Today, Customers & sales and Programmes whole, of Setup the guide alone, and not Money & reports", () => {
-    expect(DASHBOARD_AREAS.filter((a) => a.desk).map((a) => a.id)).toEqual(["today", "customers", "programmes"]);
-    expect(areaTabs("setup", "desk")).toEqual(["guide"]);
+  it("show the front desk Today, Customers & sales, Programmes and Setup whole, and not Money & reports", () => {
+    expect(DASHBOARD_AREAS.filter((a) => a.desk).map((a) => a.id)).toEqual(["today", "customers", "programmes", "setup"]);
+    // Courts & rates and Venue details hold the desk's own work (door codes, inductions, the sign-offs it is delegated,
+    // guardians and participants, residents' guests, messages), which has no other place: left out of its navigation,
+    // the desk could not reach it.
+    expect(areaTabs("setup", "desk")).toEqual(["courts", "venues", "guide"]);
     expect(areaTabs("setup", "manager")).toEqual(["courts", "venues", "guide"]);
     expect(areaTabs("money", "desk")).toEqual(["reports"]);
     expect(DASHBOARD_AREAS.find((a) => a.id === "money")?.desk).toBe(false);
