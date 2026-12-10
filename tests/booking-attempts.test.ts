@@ -79,9 +79,9 @@ describe("the same attempt sent again", () => {
     expect(again.body.booking.code).toBe(first.body.booking.code);
     expect(again.body.bookings.map((b) => b.code)).toEqual(first.body.bookings.map((b) => b.code));
     expect(again.body.replayed).toBe(true);
-    // The rest of the answer as it was: where, and its own link.
+    // The rest of the answer as it was: where, and its own link (made again, never kept with the attempt).
     expect(again.body.venue).toEqual(first.body.venue);
-    expect(again.body.link).toBe(first.body.link);
+    expect(again.body.link).toMatch(new RegExp(`^/my-booking\\?code=${first.body.booking.code}&t=`));
     expect(await countFor(phone)).toBe(1);
   });
 
@@ -186,6 +186,8 @@ describe("kept two days", () => {
     expect(row.caller).toMatch(/^[0-9a-f]{64}$/);
     expect(`${row.answer}${row.booking_ids}`).not.toContain("Dina Test");
     expect(`${row.answer}${row.booking_ids}`).not.toContain(phone);
+    // Nor the booking's signed link, a key to it.
+    expect(row.answer).not.toContain("my-booking");
     await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '3 days' WHERE key = ?").run(attemptKey);
     await pruneOldData();
     expect(await getDb().prepare("SELECT 1 FROM booking_attempts WHERE key = ?").get(attemptKey)).toBeUndefined();

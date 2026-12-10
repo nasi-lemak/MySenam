@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { getDb } from "./db";
 import { findBookingsByIds } from "./store";
+import { bookingLinkPath } from "./booking-access";
 import type { Booking } from "./types";
 
 /**
@@ -76,11 +77,14 @@ export async function claimAttempt(key: string, caller: string, opts: { waitMs?:
   }
 }
 
-/** Booked: keep the ids of what was made and the rest of the answer, without the bookings themselves (they hold names and numbers). */
+/**
+ * Booked: keep the ids of what was made and the rest of the answer, without the bookings themselves (they hold names and
+ * numbers) or the booking's signed link (a key to it, made again when the answer is given again).
+ */
 export async function answerAttempt(key: string, body: { bookings?: unknown } & Record<string, unknown>): Promise<void> {
   const bookings = Array.isArray(body.bookings) ? (body.bookings as Booking[]) : [];
   // The bookings themselves are left out: read again by id when the answer is given again.
-  const { booking, bookings: _all, ...rest } = body;
+  const { booking, bookings: _all, link: _link, ...rest } = body;
   await getDb()
     .prepare("UPDATE booking_attempts SET booking_ids = ?, answer = ?, answered_at = now() WHERE key = ?")
     .run(JSON.stringify(bookings.map((b) => b.id)), JSON.stringify(rest), key);
@@ -96,5 +100,6 @@ async function replayAttempt(row: AttemptRow): Promise<Record<string, unknown>> 
   const ids = JSON.parse(row.booking_ids ?? "[]") as number[];
   const bookings = await findBookingsByIds(ids);
   const rest = JSON.parse(row.answer ?? "{}") as Record<string, unknown>;
-  return { ...rest, booking: bookings[0] ?? null, bookings, replayed: true };
+  const first = bookings[0] ?? null;
+  return { ...rest, booking: first, bookings, link: first ? bookingLinkPath(first.code, first.date) : null, replayed: true };
 }

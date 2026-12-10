@@ -1927,7 +1927,7 @@ bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`)
   choice can be tried again once it is put right.
 
 A request with no key books as before. The record holds a digest of who sent
-it, the bookings' ids and the answer without the bookings (no name, number or
+it, the bookings' ids and the answer without the bookings or their signed link (no name, number or
 email), and is deleted after two days
 ([retention](../architecture/privacy.md#retention)). Tests:
 `tests/booking-attempts.test.ts`, `tests/components/booking-sheet-safety.test.tsx`.
