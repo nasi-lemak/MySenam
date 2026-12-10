@@ -7,8 +7,12 @@ import { Pass } from "@/lib/types";
 import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
 import { lengthLabel } from "@/lib/length-label";
+import { longDate } from "@/lib/region";
 
-/** The signed-in customer's multi-visit passes. */
+/**
+ * The signed-in customer's multi-visit passes. Each says whose place it pays (FAM-11): a pass for one person's place pays
+ * only that person's (a child's, or the holder's own), so the card names them; a pass for a whole booking says so.
+ */
 export default function MyPasses() {
   const t = useT();
   const [passes, setPasses] = useState<Pass[] | null>(null);
@@ -71,6 +75,13 @@ export default function MyPasses() {
                   {pass.code}
                 </span>
               </div>
+              <p className="mt-1 text-sm font-medium text-fg" data-testid={`pass-for-${pass.id}`}>
+                {pass.scope === "participant"
+                  ? pass.holderParticipantName
+                    ? t("hub.pass.forPerson", { name: pass.holderParticipantName })
+                    : t("hub.pass.forYou")
+                  : t("hub.pass.forBooking")}
+              </p>
 
               <div className="mt-3">
                 <div className="flex items-baseline justify-between text-sm">
@@ -89,7 +100,7 @@ export default function MyPasses() {
               </div>
 
               <p className="mt-3 text-xs text-slate-500">
-                {pass.unusableReason ?? t("passes.validUntil", { date: pass.expiresOn })}
+                {pass.unusableReason ?? t("passes.validUntil", { date: longDate(pass.expiresOn, t.locale, false) })}
               </p>
             </div>
           );

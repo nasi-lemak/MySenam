@@ -178,6 +178,8 @@ describe("the people page", () => {
       </LanguageProvider>
     );
     await act(async () => {});
+    // The relationship's less common actions are in the person's sheet.
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "More for Alya" })));
     await act(async () => void fireEvent.click(screen.getByText("Code for a guardian a venue recorded")));
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/my/people/invites", method: "POST", body: { id: 41, purpose: "claim" } });
     expect(screen.getByText(/A code for Alya's guardian recorded at a venue: ABCDE-FGHJK/)).toBeTruthy();

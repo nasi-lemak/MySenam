@@ -59,6 +59,8 @@ describe("booking", () => {
       await customer.page.goto(`${url}/account`);
       const row = customer.page.locator("li, div").filter({ hasText: booking.code }).filter({ has: customer.page.getByRole("button", { name: "Cancel booking" }) }).last();
       await row.getByRole("button", { name: "Cancel booking" }).click();
+      // Asked in a dialog that says what happens to the money, then cancelled.
+      await customer.page.getByRole("dialog", { name: "Cancel this booking?" }).getByRole("button", { name: "Cancel booking" }).click();
       await customer.page.getByText(/cancelled/i).first().waitFor();
     });
     await s.step(customer, "and the court is free again for somebody else", async () => {

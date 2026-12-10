@@ -110,7 +110,15 @@ export default async function ReceiptPage({
           {receipt.note.startsWith("receipt.") ? t(receipt.note as Parameters<typeof t>[0], { tax: receipt.taxName }) : receipt.note}
         </p>
       )}
-      {receipt.cancelled && <p className="font-medium text-amber-700">{t("receipt.cancelled")}</p>}
+      {receipt.cancelled && (
+        <p className="font-medium text-amber-700" data-testid="receipt-cancelled">
+          {receipt.creditBack !== null && receipt.creditBack > 0
+            ? receipt.creditNote
+              ? t("receipt.cancelledCreditNote", { amount: money(receipt.creditBack), no: receipt.creditNote.number })
+              : t("receipt.cancelledCredit", { amount: money(receipt.creditBack) })
+            : t("receipt.cancelled")}
+        </p>
+      )}
       {receipt.creditNote && (
         <p>
           <a href={receipt.creditNote.path} className="font-medium text-brand-700 underline">

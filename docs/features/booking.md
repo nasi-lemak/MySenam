@@ -1343,6 +1343,10 @@ same activity — keeping its code, its payment, its extras and any promo. It is
 the step that otherwise means cancel, refund and book again, with the risk
 the time goes while the customer rebooks.
 
+- **A booking carrying an open game others have joined** changes its time through the game instead: the account page and My
+  Booking say it carries the game and offer *Change the time with your game's players*, a link to the game's own move tool
+  (`/games?game=<id>`), rather than a change of time that would be refused once a slot was picked (`RESCHEDULE_GAME`;
+  [matchmaking](matchmaking.md)). With nobody in the game yet, *Change date or time* is as below.
 - **Customers** change their own from `/my-booking` (*Change date or time*),
   with the code and phone number, up to the venue's cancellation cutoff and
   within the booking window, to a start and length the target court's
@@ -1415,10 +1419,17 @@ way it was paid, as stored credit, or keeping the venue's late share where
 its terms keep one
 ([cancelling a booking paid at the counter](payments-and-credit.md#cancelling-a-booking-paid-at-the-counter)).
 
-On *My Booking*, before a customer confirms, they are told what cancelling gives back and what the venue keeps, worked out by
-the figures the cancellation itself uses on the terms the booking was sold on (`POST /api/bookings/cancel` with `preview: true`,
-`previewCustomerCancel` in `src/lib/counter-refunds.ts`; nothing is written): *the RM30 you paid comes back the way you paid it*,
-*it keeps RM5 and RM15 comes back*, or *nothing has been paid on it*. Once cancelled, a paid booking's total no longer reads
+On *My Booking* and the account page, cancelling is asked in a dialog (*Cancel this booking?*, *Keep it*) that says what
+happens, worked out by the figures the cancellation itself uses on the terms the booking was sold on (`POST /api/bookings/cancel`
+or `POST /api/my/bookings/cancel` with `preview: true`, `previewCustomerCancel` and `previewAccountCancel` in
+`src/lib/counter-refunds.ts`; nothing is written; `cancelDialogWords` in `src/lib/cancel-words.ts`): where the money goes by how
+it was paid (*the RM20 paid from your credit goes back to your Arena credit at once, with a credit note*; *the pass entry it used
+goes back on your pass*; *you paid RM20 at the counter: the venue gives it back to you there*; back online the way it was paid;
+or *nothing has been paid on it*), what the venue keeps of a late one, that its time is released, and, where the booking carries
+an [open game](matchmaking.md), that cancelling also calls it off and how many players in it or waiting are told
+(`gameCalledOffBy` in `src/lib/games.ts`). A late cancellation that counts as a strike, and a court given back with all of it
+kept, keep their own words (`tests/cancel-words.test.ts`, `tests/account-summary.test.ts`,
+`tests/components/account-hub.test.tsx`, `tests/components/q8a-customer-flows.test.tsx`). Once cancelled, a paid booking's total no longer reads
 *✓ paid*: it reads *paid, refunded*, *paid, refund owed*, *paid, kept by the venue* or *paid, booking cancelled*, as the app
 knows it (`src/lib/cancel-words.ts`).
 
@@ -2180,7 +2191,8 @@ counter and through the venue's API key alike
 
 ## Booking again
 
-Past bookings on `/account` have *Book again*: one tap opens the venue page
+Past bookings on `/account` have *Book again*, and the latest of them (one per
+venue and activity, three at most) are offered near the top of *Coming up*: one tap opens the venue page
 with the same court and hours picked on the **next day they are free** — the
 same weekday first, since most regulars play the same night each week — else
 another court of the same sport. It is a link, not a booking: the customer
@@ -2250,8 +2262,11 @@ customer is shown the way to their lists on the account page.
 
 ## Finding your booking
 
-**Signed in, nothing to type.** *My Booking* (`/my-booking`) lists the account's
-bookings (the same as [the account's](#bookings-on-the-account)): those still to
+**Signed in, nothing to type.** *My Booking* (`/my-booking`) first points to
+the account page, which holds everything for the account (*Open your account*),
+and still lists the account's bookings for the emails' links and for those who
+come here by habit (the same as [the account's](#bookings-on-the-account)), each
+saying who it is for, what it is and how it is paid: those still to
 come, soonest first, and past or cancelled ones below, folded. Each opens on the
 same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
@@ -2301,6 +2316,35 @@ first booking.
 
 ### Bookings on the account
 
+The account page (`/account`) is the customer's hub, in four parts with a menu of them at the top (*Coming up*, *Money*,
+*Family*, *Settings & data*; plain links to each, `src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+
+- **Coming up**: the bookings, classes and lessons of everybody on the account, soonest first, each saying who it is for
+  (*For Arjun*, the account's own saying nothing), what it is (*Junior swim · Pool 1*, *Lesson with Ravi · Court 2*, or the
+  court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
+  counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
+  carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
+  *Your usual* and their venues, the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
+  bookings are folded below.
+- **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
+  credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
+  booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
+  entry, classes included, or that none are recorded), freezes, receipts and refunds. Read again after a cancellation, so the
+  credit given back shows at once.
+- **Family**: one card per person the account manages, with their details, links and the contact for emergencies; *Edit* and
+  *More for Arjun*, a sheet holding inviting another guardian, the link and claim codes, *Stop managing* and *Stop being their
+  guardian*, each asked in a dialog. Adding a person and *Have a code?* are folded until asked for. Then guardian messaging,
+  guests and attendance.
+- **Settings & data**: the account's details and phone check, the password, approvals, news from venues, a copy of their data
+  and closing the account.
+
+The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
+bookings, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
+Money, Family and Settings fetch their own detail only when they come within a screen of being seen, or a link asks for them
+(`/account#money`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill; a link to a
+place inside one lands on it once it is drawn (`tests/components/account-hub.test.tsx`,
+`tests/components/requests-on-load.test.tsx`, `tests/account-summary.test.ts`).
+
 The account page lists the account's own bookings and, once the account has
 proved its email address (made by the emailed sign-up link, given a password
 by a reset link, or signed in with Google with an address Google verified:
@@ -2309,7 +2353,7 @@ address (`ACCOUNT_BOOKING` in `src/lib/store.ts`; index in migration 0245). Upco
 (confirmed and not yet ended, in the venue's own time: `stillToCome`, so one
 that ended earlier today is past, with no *Change* or *Cancel*;
 `tests/components/late-in-the-day.test.tsx`) come first on the page, before credit, passes and memberships, **soonest first**,
-the next one at the top; past and cancelled ones are listed below them, newest first, as a
+the next one at the top; past and cancelled ones are listed below them, folded, newest first, as a
 table on a wider screen and as stacked rows on a phone, so *Rate your visit* and *Book again* are
 in reach without scrolling sideways (`tests/components/participant-named.test.tsx`)
 (`src/lib/booking-order.ts`: the page sorts what `GET /api/my/bookings` returns, whose

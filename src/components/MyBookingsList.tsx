@@ -7,6 +7,8 @@ import { shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import { stillToCome } from "@/lib/booking-order";
 import type { UserBookingRow } from "@/lib/store";
+import { bookingPaidWords, bookingWhat, bookingWho } from "@/lib/booking-words";
+import { StatusPill } from "@/components/StatusPill";
 
 /**
  * A signed-in customer's bookings on My Booking: the ones still to come,
@@ -14,7 +16,9 @@ import type { UserBookingRow } from "@/lib/store";
  * My Booking itself, with everything it already offers (pay, change the time,
  * cancel, the door code), so nobody signed in types a code they were never
  * asked to keep. The list is the account's (`/api/my/bookings`): its own
- * bookings and those made under its proved address.
+ * bookings and those made under its proved address. Each row says who it is
+ * for (a child the account books for), what it is (the class, the lesson and
+ * its coach, or the court) and how it is paid (lib/booking-words.ts).
  */
 export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBookingRow[]; onOpen: (b: UserBookingRow) => void }) {
   const upcoming = bookings
@@ -63,6 +67,7 @@ export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBo
 
 function Row({ t, b, onOpen }: { t: T; b: UserBookingRow; onOpen: (b: UserBookingRow) => void }) {
   const held = b.status === "confirmed" && isHeld(b);
+  const who = bookingWho(t, b);
   return (
     <button
       type="button"
@@ -74,18 +79,24 @@ function Row({ t, b, onOpen }: { t: T; b: UserBookingRow; onOpen: (b: UserBookin
         <div className="font-semibold text-slate-900">
           {shortDate(b.date, t.locale, true)} · {formatHour(b.startHour, t.locale)}–{formatHour(b.endHour, t.locale)}
         </div>
-        <div className="truncate text-sm text-slate-600">
-          <ActivityGlyph sport={b.sport} /> {b.courtName} · {b.venueName}
+        {who && <div className="text-sm font-semibold text-fg">{who}</div>}
+        <div className="text-sm text-fg-muted">
+          <ActivityGlyph sport={b.sport} /> {bookingWhat(t, b)} · {b.venueName}
         </div>
-        <div className="font-mono text-xs text-slate-500">{b.code}</div>
+        <div className="text-sm text-fg-muted">
+          {b.status === "confirmed" ? bookingPaidWords(t, b) : null}
+          {b.status === "confirmed" && b.openGameId ? ` · ${t("bw.game")}` : null}
+          {b.status === "confirmed" ? " · " : null}
+          <span className="font-mono">{b.code}</span>
+        </div>
       </div>
-      {b.status === "confirmed" ? (
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${held ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>
-          {held ? t("hold.pill") : t("mine.confirmed")}
-        </span>
-      ) : (
-        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{t("mine.cancelled")}</span>
-      )}
+      <span className="shrink-0">
+        {b.status === "confirmed" ? (
+          <StatusPill tone={held ? "warning" : "success"}>{held ? t("hold.pill") : t("mine.confirmed")}</StatusPill>
+        ) : (
+          <StatusPill tone="neutral">{t("mine.cancelled")}</StatusPill>
+        )}
+      </span>
       <span aria-hidden className="shrink-0 text-slate-500">
         ›
       </span>

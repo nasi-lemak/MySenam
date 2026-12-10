@@ -3,6 +3,7 @@ import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
 import { bookCourt, dayAhead, fitsScreen, gone, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
+import { longDate } from "../../src/lib/region";
 
 /**
  * Round 10's money workflows as the people involved meet them, each in a
@@ -493,7 +494,7 @@ describe("a member asks to freeze", () => {
     const card = () => p.getByTestId("membership-freeze").locator("li").filter({ hasText: code });
 
     await s.step(member, "on her account page, on her phone, asks to freeze her membership for two weeks while she works abroad: sent, the venue to decide", async () => {
-      await p.goto(`${url}/account`);
+      await p.goto(`${url}/account#money`);
       await card().getByRole("button", { name: "Ask to freeze" }).click();
       await card().getByText("From 7 to 90 days, starting tomorrow at the earliest. The venue decides; there is no fee.").waitFor();
       await card().getByLabel("First day").fill(from);
@@ -538,10 +539,11 @@ describe("a member asks to freeze", () => {
     });
 
     await s.step(member, "on her account page: the request approved, frozen from the first day to the last, her membership shown suspended; emailed the suspension", async () => {
-      await p.goto(`${url}/account`);
+      await p.goto(`${url}/account#money`);
       await card().getByText(`Approved: frozen from ${from} until ${until}.`).waitFor();
       const mine = p.locator("section").filter({ has: p.getByRole("heading", { name: "Your memberships" }) });
-      await mine.getByText(`Suspended from ${from} until ${until}`).waitFor();
+      // The account writes dates in words, with the year (lib/region.ts longDate).
+      await mine.getByText(`Suspended from ${longDate(from, "en", false)} until ${longDate(until, "en", false)}`).waitFor();
       expect(await fitsScreen(p)).toBeLessThanOrEqual(1);
       await sendQueued(mgrApi, club.venueId);
       if (serverLog) {
@@ -616,7 +618,7 @@ describe("cancelling a membership with the unused months back", () => {
 
     await s.step(member, "finds among her receipts the credit note for RM250, and is emailed that 5 of its 6 months go back, to collect at the counter", async () => {
       const p = member.page;
-      await p.goto(`${url}/account`);
+      await p.goto(`${url}/account#money`);
       const receipts = p.locator("section").filter({ has: p.getByRole("heading", { name: "Receipts" }) });
       const line = receipts.locator("li").filter({ hasText: note });
       await line.waitFor();

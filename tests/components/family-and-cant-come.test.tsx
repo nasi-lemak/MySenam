@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 const { router } = vi.hoisted(() => ({ router: { push: () => {}, replace: () => {}, refresh: () => {} } }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/account" }));
 
-import AccountPage from "../../src/app/account/page";
+import AccountHub from "../../src/app/account/AccountHub";
+import { accountSummaryOf } from "../helpers/account-summary";
 import RatingsPage from "../../src/app/ratings/page";
 import { CantCome } from "../../src/components/CantCome";
 import FamilySessions from "../../src/components/FamilySessions";
@@ -114,15 +115,15 @@ describe("the account page", () => {
       row({ id: 4, code: "MS-PAST", date: day(-3) }),
     ];
     route = (u) =>
-      u.startsWith("/api/auth/me")
-        ? json({ user: { id: 1, name: "Mum", email: "mum@x.my", phone: "0123000111" } })
+      u.startsWith("/api/my/summary")
+        ? json(accountSummaryOf(bookings, { user: { id: 1, name: "Mum", email: "mum@x.my", phone: "0123000111" } }))
         : u.startsWith("/api/my/bookings/absence?bookingId=2")
           ? json({ cantCome: state({ bookingId: 2 }) })
           : u.startsWith("/api/my/bookings")
             ? json({ bookings, refunds: [] })
             : json({ passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [] });
-    await show(<AccountPage />);
-    const codes = [...document.querySelectorAll(".font-mono.text-lg")].map((e) => e.textContent);
+    await show(<AccountHub />);
+    const codes = within(screen.getByTestId("coming-up-bookings")).getAllByTestId(/^booking-card-/).map((e) => e.dataset.testid!.replace("booking-card-", ""));
     expect(codes).toEqual(["MS-SOON", "MS-CLASS", "MS-LATER"]);
     expect(screen.getByText(/Junior swim · Pool 1/)).toBeTruthy();
     // Only the class place asks; a court booking has none.
@@ -207,6 +208,26 @@ describe("each child's row", () => {
     expect(section.textContent).not.toContain("Adult yoga");
     await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Show everyone's" })));
     expect(section.textContent).toContain("Junior judo");
+  });
+
+  it("the attendance link is never dead: with nothing recorded the place it lands on is there, and a child asked for says none, scrolled to", async () => {
+    route = (u) => (u === "/api/my/attendance" ? json({ attendance: [] }) : undefined);
+    await show(<MyAttendance />);
+    expect(screen.getByTestId("my-attendance-anchor").id).toBe("attendance");
+    expect(screen.queryByTestId("my-attendance")).toBeNull();
+
+    const scrolled = vi.fn();
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    onTestFinished(() => void (Element.prototype.scrollIntoView = was));
+    await act(async () => {
+      window.history.replaceState(null, "", "/account#attendance-41");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    const section = screen.getByTestId("my-attendance");
+    expect(section.id).toBe("attendance");
+    expect(section.textContent).toContain("Showing one child's attendance.");
+    expect(scrolled).toHaveBeenCalled();
   });
 
   it("the ratings link shows that child's ratings alone", async () => {

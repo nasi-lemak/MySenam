@@ -5,7 +5,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/account" }));
 
-import AccountPage from "../../src/app/account/page";
+import AccountHub from "../../src/app/account/AccountHub";
+import { accountSummaryOf } from "../helpers/account-summary";
 import ClaimPage from "../../src/app/waitlist/[token]/page";
 import { LanguageProvider } from "../../src/components/Language";
 import { WhoTakesPart } from "../../src/components/WhoTakesPart";
@@ -65,10 +66,11 @@ const booking = (participantName: string | null, code: string) => ({
   checkedInAt: null,
 });
 
+const MUM = { id: 1, name: "Mum Tester", email: "mum@x.test", phone: "0123456789" };
+
 describe("whose a booking is, on the customer's own pages", () => {
   it("the account page says which child each booking is for, and nothing for the adult's own", async () => {
-    routes["/api/auth/me"] = { user: { id: 1, name: "Mum Tester", email: "mum@x.test", phone: "0123456789" } };
-    routes["/api/my/bookings"] = { bookings: [booking("Alya", "MS-ALYA1"), booking("Bilal", "MS-BILAL1"), booking(null, "MS-MUM1")], refunds: [] };
+    routes["/api/my/summary"] = accountSummaryOf([booking("Alya", "MS-ALYA1"), booking("Bilal", "MS-BILAL1"), booking(null, "MS-MUM1")], { user: MUM });
     routes["/api/my/people"] = { people: [], own: null };
     routes["/api/my/waitlist"] = { entries: [] };
     routes["/api/my/receipts"] = { receipts: [] };
@@ -77,7 +79,7 @@ describe("whose a booking is, on the customer's own pages", () => {
     routes["/api/my/guests"] = { invites: [] };
     render(
       <LanguageProvider locale="en">
-        <AccountPage />
+        <AccountHub />
       </LanguageProvider>
     );
     await screen.findByText("MS-ALYA1");
@@ -89,12 +91,11 @@ describe("whose a booking is, on the customer's own pages", () => {
   });
 
   it("past bookings on the account are a table on a wider screen and stacked cards on a phone, one set of rows either way", async () => {
-    routes["/api/auth/me"] = { user: { id: 1, name: "Mum Tester", email: "mum@x.test", phone: "0123456789" } };
-    routes["/api/my/bookings"] = { bookings: [{ ...booking(null, "MS-PAST1"), date: addDays(todayISO(), -2), classId: null }], refunds: [] };
+    routes["/api/my/summary"] = accountSummaryOf([{ ...booking(null, "MS-PAST1"), date: addDays(todayISO(), -2), classId: null }], { user: MUM });
     for (const [k, v] of Object.entries({ "/api/my/people": { people: [], own: null }, "/api/my/waitlist": { entries: [] }, "/api/my/receipts": { receipts: [] }, "/api/my/passes": { passes: [] }, "/api/my/venues": { venues: [] }, "/api/my/guests": { invites: [] } })) routes[k] = v;
     render(
       <LanguageProvider locale="en">
-        <AccountPage />
+        <AccountHub />
       </LanguageProvider>
     );
     await screen.findByText("MS-PAST1");
