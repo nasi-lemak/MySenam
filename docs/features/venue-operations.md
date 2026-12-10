@@ -126,6 +126,20 @@ part other than that person ([booking for somebody else](booking.md#booking-for-
   without phone checks this is the only way residents book online
   ([who a venue is for](booking.md#who-a-venue-is-for-public-members-only-private)).
 
+### Blocking time on the court schedule
+
+A block (a free cell's *Block*, or *Block an exact time…*) goes around what is
+booked, never over it. Where bookings hold all of the time asked, nothing is
+blocked and the schedule says so with their codes (*Not blocked: MS-… booked at
+that time*), keeping the exact-time form as it was typed; move or cancel the
+booking first. Where part of the time is free, that part is blocked and the
+schedule names the bookings it went around. The activity log has `block.added`
+only when something was blocked, and `block.removed` only when something was
+released (`POST`/`DELETE /api/admin/blocks`, [HTTP routes](../architecture/http-api.md)).
+Each cell is named for a screen reader by court, time and state (*Court 2,
+3:00 PM, free*), not by the mark drawn in it. Tests:
+`tests/block-over-booking.test.ts`, `tests/components/schedule-block-refusal.test.tsx`.
+
 ### A walk-in at the counter
 
 A walk-in is booked, paid and checked in on one screen. At the counter

@@ -412,6 +412,8 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
   "One player may enter {0} division{1} of {2}, and you have.": { ms: "Seorang pemain boleh menyertai {0} bahagian{1} {2}, dan anda sudah menyertainya.", zh: "每位球员最多可报名 {2} 的 {0} 个组别 {1}，您已达上限。" },
   "Only {0} is held on this booking, so {1} cannot be kept back.": { ms: "Hanya {0} dipegang untuk tempahan ini, jadi {1} tidak boleh ditahan.", zh: "此预订仅持有 {0}，因此无法扣留 {1}。" },
   "Only {0} place(s) are free at {1}.": { ms: "Hanya {0} tempat yang kosong pada {1}.", zh: "{1} 只剩 {0} 个名额。" },
+  "Booked at that time: {0}. Move or cancel the booking first.": { ms: "Sudah ditempah pada masa itu: {0}. Pindahkan atau batalkan tempahan itu dahulu.", zh: "该时段已有预订：{0}。请先调动或取消该预订。" },
+  "Nothing could be blocked at that time.": { ms: "Tiada apa-apa yang dapat disekat pada masa itu.", zh: "该时段无法封场。" },
   "Open from midnight, and close by {0} the next morning at the latest.": { ms: "Buka dari tengah malam, dan tutup paling lewat {0} pagi keesokannya.", zh: "从午夜开始营业，最迟于次日早上 {0} 结束营业。" },
   "Part {0}: {1}": { ms: "Bahagian {0}: {1}", zh: "第 {0} 部分：{1}" },
   "Photos could not be archived: {0}": { ms: "Foto tidak dapat diarkibkan: {0}", zh: "无法归档照片：{0}" },

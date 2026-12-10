@@ -17,6 +17,8 @@ import { supervisorsText } from "./RosterPanel";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { WaitlistJoin, WaitlistQueue } from "./WaitlistJoin";
 import { isDay, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
+import { StaffDateWords } from "./StaffDateWords";
+import { announce } from "@/components/ui/Announcer";
 
 /** A phrase with elements in it: each `{name}` becomes the element given for it. */
 function rich(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -60,6 +62,8 @@ export function ScheduleTab({
   const [placesOut, setPlacesOut] = useState("");
   const [courts, setCourts] = useState<AdminCourtSlots[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What a block did beside what was asked: the bookings it went around (POST /api/admin/blocks `around`).
+  const [notice, setNotice] = useState<string | null>(null);
   // Blocking an exact stretch of time, to the minute, rather than whole columns.
   const [exact, setExact] = useState<{ courtId: number; start: number; end: number } | null>(null);
   // Time somebody holds, picked to queue a caller for (WaitlistJoin.tsx); the day's queues fetched again after.
@@ -98,9 +102,32 @@ export function ScheduleTab({
     load();
   }, [load]);
 
+  /**
+   * What a block's answer says, said here: refused over a booking (`BLOCKED_BY_BOOKINGS`) with the bookings' codes, or
+   * done around some. True when something was blocked or released.
+   */
+  async function blockAnswer(res: Response): Promise<boolean> {
+    const data = await readJson(res);
+    const codes = Array.isArray(data.bookings) ? (data.bookings as string[]) : [];
+    if (res.status === 409 && data.code === "BLOCKED_BY_BOOKINGS" && codes.length > 0) {
+      // Said where the error is (an alert), with the form left as it was.
+      setError(t("sch.blockRefused", { codes: codes.join(", ") }));
+      return false;
+    }
+    if (!res.ok) throw new Error(t.err(data, t("sch.updateFailed")));
+    const around = Array.isArray(data.around) ? (data.around as string[]) : [];
+    if (around.length > 0) {
+      const said = t("sch.blockedAround", { codes: around.join(", ") });
+      setNotice(said);
+      announce(said);
+    }
+    return true;
+  }
+
   async function blockExact() {
     if (!exact) return;
     setError(null);
+    setNotice(null);
     const court = courts?.find((c) => c.court.id === exact.courtId)?.court;
     const places = placesOut.trim() !== "" && court && court.capacity > 1 ? Number(placesOut) : undefined;
     try {
@@ -109,8 +136,8 @@ export function ScheduleTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ courtId: exact.courtId, date, start: exact.start, end: exact.end, reason: reason || undefined, places }),
       });
-      const data = await readJson(res);
-      if (!res.ok) throw new Error(t.err(data, t("sch.updateFailed")));
+      // Refused over a booking, the form stays open with what was typed.
+      if (!(await blockAnswer(res))) return;
       setExact(null);
       load();
     } catch (err) {
@@ -121,6 +148,7 @@ export function ScheduleTab({
   async function toggle(courtId: number, hour: number, status: string) {
     if (status !== "free" && status !== "blocked" && status !== "past") return;
     setError(null);
+    setNotice(null);
     const court = courts?.find((c) => c.court.id === courtId)?.court;
     // Places only mean anything on a shared facility.
     const places =
@@ -131,8 +159,7 @@ export function ScheduleTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ courtId, date, hours: [hour], reason: reason || undefined, places }),
       });
-      const data = await readJson(res);
-      if (!res.ok) throw new Error(t.err(data, t("sch.updateFailed")));
+      await blockAnswer(res);
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("sch.updateFailed"));
@@ -167,13 +194,16 @@ export function ScheduleTab({
             </option>
           ))}
         </select>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          aria-label={t("q8b.l.date")}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
-        />
+        <span className="inline-flex items-center gap-1.5">
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            aria-label={t("q8b.l.date")}
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+          />
+          <StaffDateWords value={date} />
+        </span>
         <input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -237,8 +267,13 @@ export function ScheduleTab({
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-testid="schedule-error">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="schedule-notice">
+          {notice}
         </div>
       )}
 
@@ -404,6 +439,22 @@ export function ScheduleTab({
                                   ? t("sch.past")
                                   : t("p8a.sch.freeTitle")
                         }
+                        // Named for a screen reader by court, time and state ("Court 2, 3:00 PM, free"), not by the mark drawn in it (OPS-13).
+                        aria-label={t("sch.cell", {
+                          court: court.name,
+                          time: formatMinute(slot.minute, t.locale),
+                          state: isShared(court)
+                            ? slot.status === "blocked"
+                              ? t("sch.cell.blocked")
+                              : t("sch.taken", { booked: slot.booked, capacity: court.capacity - (slot.blockedPlaces ?? 0) })
+                            : slot.status === "booked"
+                              ? t("sch.booked", { code: String(slot.bookingCode ?? "") })
+                              : slot.status === "blocked"
+                                ? t("sch.cell.blocked")
+                                : slot.status === "past"
+                                  ? t("sch.cell.past")
+                                  : t("sch.cell.free"),
+                        })}
                         className={`h-9 w-12 rounded-md text-[10px] font-semibold transition ${
                           // Booked in the brand's pale blue, a block hatched, free plain: amber and red are left for what needs doing.
                           slot.status === "booked"
