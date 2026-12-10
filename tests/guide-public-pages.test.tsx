@@ -165,7 +165,9 @@ describe("a page for each kind of business", () => {
       // The way on carries what was chosen to the form.
       const apply = [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("/list-your-venue"));
       // The way on carries what was chosen to the form: the kind, and the activities it brings, as the picker showed them.
-      expect(apply.length, type.id).toBe(1);
+      // Two links, one address: the closing section's, and the bar a phone keeps at the foot of the screen.
+      expect(apply.length, type.id).toBe(2);
+      expect(new Set(apply).size, type.id).toBe(1);
       const fit = decodeFit(new URL(apply[0]!, "https://x.my").searchParams.get("fit"));
       expect(fit?.types, type.id).toEqual([type.id]);
       expect(new Set(fit?.activities), type.id).toEqual(new Set(composeTypes([type.id]).activities.map((a) => a.key)));

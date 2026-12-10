@@ -5,6 +5,7 @@ import { serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
 import { venueOffer } from "@/lib/venue-offer";
 import { money } from "@/lib/region";
+import { gatewayUnverified, monthsText } from "@/components/fit/offer-text";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,11 @@ const rm = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 /**
  * What a venue pays, published: worked out from the same tiers and settings
  * the invoices use (`venueOffer`, which the venue pages' prices read too), so
- * no page can say one thing and the bill another.
+ * no page can say one thing and the bill another. With no fee set it says only
+ * that listing is free while the marketplace launches: no plans, no billing
+ * terms and no free months, which need a fee to be true. Online payment carries
+ * the same note as the sales page while its gateway is not live-verified
+ * (docs/features/venue-guide.md#the-sales-page).
  */
 export default async function PricingPage() {
   if (!isMarketplace()) notFound();
@@ -26,7 +31,7 @@ export default async function PricingPage() {
   const offer = await venueOffer();
   const plan = offer.pricing.kind === "tiers" ? offer.pricing : { tiers: [], extraEach: 0 };
   const flat = offer.pricing.kind === "flat" ? offer.pricing.fee : 0;
-  const months = offer.freeMonths;
+  const charged = offer.pricing.kind !== "free";
   const whatsapp = offer.whatsapp;
 
   const span = (from: number, to: number | null) =>
@@ -67,7 +72,7 @@ export default async function PricingPage() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <section>
-          <h2 className="font-bold">{t("pricing.included")}</h2>
+          <h2 className="font-bold">{t(plan.tiers.length > 0 ? "pricing.included" : "pricing.includedAll")}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li>{t("pricing.inc1")}</li>
             <li>{t("pricing.inc2")}</li>
@@ -78,16 +83,19 @@ export default async function PricingPage() {
         <section>
           <h2 className="font-bold">{t("pricing.money")}</h2>
           <p className="mt-2 text-sm text-slate-700">{t("pricing.money1")}</p>
+          {gatewayUnverified(offer) && (
+            <p className="mt-2 text-sm text-amber-900" data-testid="pricing-unverified">
+              {t("fv.fact.directNote")}
+            </p>
+          )}
         </section>
-        <section>
-          <h2 className="font-bold">{t("pricing.terms")}</h2>
-          <p className="mt-2 text-sm text-slate-700">
-            {t("pricing.terms1", {
-              months: months === 0 ? t("pricing.monthsNone") : months === 1 ? t("pricing.monthsOne") : t("pricing.monthsMany", { n: months }),
-            })}
-          </p>
-          {plan.tiers.length > 0 && <p className="mt-1 text-sm text-slate-700">{t("pricing.terms2")}</p>}
-        </section>
+        {charged && (
+          <section>
+            <h2 className="font-bold">{t("pricing.terms")}</h2>
+            <p className="mt-2 text-sm text-slate-700">{t("pricing.terms1", { months: monthsText(t, offer.freeMonths) })}</p>
+            {plan.tiers.length > 0 && <p className="mt-1 text-sm text-slate-700">{t("pricing.terms2")}</p>}
+          </section>
+        )}
         {offer.pack && (
           <section>
             <h2 className="font-bold">{t("pricing.extras")}</h2>

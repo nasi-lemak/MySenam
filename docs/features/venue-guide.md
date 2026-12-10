@@ -181,6 +181,16 @@ customer dictionaries. `composeTypes(ids)` is the union of several, with the
 types each activity, capability and workflow came from, and an illustrative
 profile whose counts add and whose features are on if any type has them.
 
+**A gym's memberships are renewed by the venue.** Renewing a membership
+automatically needs Stripe ([renewing automatically](pricing.md#renewing-automatically)),
+whose payments are not yet checked against the live service, and Billplz has
+no subscriptions; a Malaysian venue on Billplz, or taking payment at its
+counter, sells one term at a time. So a gym or fitness centre collects each
+renewal itself: the member buys the next term at the counter or, where the plan
+is sold online, on the venue's page, and the booking form says when somebody is
+no longer covered and how to renew. The industry guide claims no automatic
+renewal.
+
 ## Discovery answers
 
 What no saved state can show yet (`src/lib/guide/answer-schema.ts`,
@@ -978,9 +988,11 @@ screens and what would be set up show it working; what MySenam checks, the
 limits and the prerequisites stay on the page, folded where they are detail.
 
 1. **Your business at a glance** (`#fit-result`): what was chosen, *Change your
-   choice* back up to the picker, and how many of the capabilities the choice
-   lists work now, need configuration, an integration or someone's approval, or
-   are not supported (`availabilityOf`).
+   choice* back up to the picker, the least a venue pays (the offer's, as the
+   hero says it, with *See pricing*), and how many of the capabilities the
+   choice lists work now, need configuration, an integration or someone's
+   approval, or are not supported (`availabilityOf`). On a phone it leads with
+   the first outcomes ([phones](#phones-keyboards-and-languages)).
 2. **What it changes for your business** (`#outcomes`): the
    [outcomes](#outcomes) of the available capabilities the choice lists, under
    the four themes (less administrative work; a better experience for
@@ -1136,6 +1148,13 @@ visitor had ticked themselves is kept in a hidden field, so taking the kind off
 again never drops it, and with script the summary (*Your choice: …*) is said as
 it changes (`PickerLive.tsx`).
 
+On a phone a choice's result leads with what it changes for the business (the
+first outcome of each theme, at most three) and the least a venue pays, as the
+hero says it (`priceLine`); the counts by what each capability takes come after
+them, and a bar at the foot of the screen holds *List your venue with these
+choices* while the explanation is read, coming to rest after it rather than
+over the footer (`FitGuide.tsx`).
+
 The walkthrough is a plain ordered list until the page has loaded (every step
 open, no controls: what a search engine, a reader without script and a phone
 see); then it becomes a stepper (headings that are buttons with
@@ -1165,8 +1184,8 @@ an `h2` with its own anchor (`src/components/fit/`):
 
 | Section | Component | Where it comes from |
 | ------- | --------- | ------------------- |
-| *Built for sports venues*: the headline, *From … a month*, *Set up your venue for free* (`/list-your-venue`) and *See how it fits your venue* (`#fit-picker`), with the front desk's screen | `VenueHero.tsx` | The offer (below). *From* is the fee of a venue with one court or room; with no fee set it says *Free to list while we launch* |
-| The commercial points: no commission, no setup fee, every feature included, paid straight to the venue (with *not yet checked against the live service* while the gateway's row is not live-verified), the free months, month to month | `OfferFacts.tsx` | The offer and [pricing](pricing.md); the points that need a fee are left out when none is set |
+| *Built for sports venues*: the headline, *From … a month*, *Set up your venue for free* (`/list-your-venue`) and *See how it fits your venue* (`#fit-picker`), with the front desk's screen | `VenueHero.tsx` | The offer (below). *From* is the fee of a venue with one court or room; with no fee set it says *Free to list while we launch*, and its line of terms leaves out *No setup fee* |
+| The commercial points: no commission, no setup fee, every feature included, paid straight to the venue (with *not yet checked against the live service* while the gateway's row is not live-verified), the free months, month to month | `OfferFacts.tsx` | The offer and [pricing](pricing.md); the points that need a fee are left out when none is set, and *every feature included* says *Your size sets the price* only when plans by size are saved |
 | *Built for your kind of venue* (`#fit`): the picker and *Explore industry guides*, the thirteen type pages as a list of links | `FitPicker.tsx` | [The public guide](#the-public-guide) |
 | *Everything you need to run your venue* (`#everything`): every available capability by group, four shown and the rest folded, each with its label and, below its name, its [outcome](#outcomes). Each group says in a line why it matters; which kinds of business it is typical for (every kind in one phrase, up to five by name, more by count, or *any venue that needs it* where no kind lists it); and links to a deeper explanation, the *What you would set up* section of the industry guide that lists most of the group (the services section for the public API and e-invoicing). Then *What the labels mean*; then, folded (`#limits`), what MySenam does not do | `CapabilityOverview.tsx`, `StatusLabel.tsx` | The registry (`availableCapabilities`, `unsupportedCapabilities`, `availabilityOf`, `verificationOf`, `planned`, outcomes and themes) and the business types' capability lists |
 | *See it working* (`#see-it`): a guided walkthrough of real screens, three people a few steps each: *Try booking* (the customer), *Manage today* (the front desk), *Run the business* (the owner) | `ProductTour.tsx`, `GuidedTour.tsx`, `shots.ts` | `src/assets/for-venues/`, taken from the application at a demo venue ([the screens](#the-screens)) |
@@ -1174,7 +1193,7 @@ an `h2` with its own anchor (`src/components/fit/`):
 | *How getting started works* (`#get-started`): the form, the email, a draft, test bookings, going live, the first invoice | `GettingStarted.tsx` | [The marketplace](../product/marketplace.md) and [pricing](pricing.md) |
 | *Works with the services you use* (`#integrations`): the gateways this install offers, email, WhatsApp, MyInvois in Malaysia, a door or turnstile, the public API, each labelled | `IntegrationsOverview.tsx` | The registry |
 | *Connect your favourite AI assistant* (`#ai`) | `AiAssistants.tsx` | [MCP](../integrations/mcp.md) |
-| *Questions venues ask* (`#faq`) and *Ready when you are* | `VenueFaq.tsx`; the page | The offer; a question that is not true of this install is left out (*what counts* without tiers, WhatsApp without a pack, *Can I stop?* when nothing is charged) |
+| *Questions venues ask* (`#faq`) and *Ready when you are* | `VenueFaq.tsx`; the page | The offer; a question that is not true of this install is left out (*what counts* without tiers, WhatsApp without a pack, *Can I stop?* when nothing is charged); the fee is said to be set by size only with tiers, and *Who holds my customers' money?* carries the not-live-verified note while it is so |
 
 A type page (`/for-venues/[type]`) and a choice end with the same pricing
 preview.
@@ -1191,6 +1210,25 @@ never shown as a price. Amounts are in the install's currency (`money`), so a
 Singapore install shows S$ and never RM. `priceFor` lives in
 `src/lib/plan-price.ts` so the estimate in the browser and the invoice on the
 server are the same function.
+
+`/pricing` (`src/app/pricing/page.tsx`) says only what the offer says. With no
+fee set it says that listing is free while the marketplace launches and that
+prices are not set yet, and nothing that needs a fee to be true: no plans, no
+*How you are billed*, no free months or invoices (what is included is headed
+*Included for every venue*). With a flat fee it gives the fee and the billing
+terms; with plans by size, the tiers, what is counted and the terms. Its
+*Your customers' money*, the sign-up form at `/list-your-venue` (whose opening
+line states what a venue can do, not a result) and the sales page's commercial
+points and questions each carry the note that online payment is built and
+tested against a stand-in and not yet checked against the live service, while
+the gateway's row is not live-verified (`gatewayUnverified`,
+`src/components/fit/offer-text.ts`). `tests/guide-public.test.ts` fails on a
+promise of a result (more bookings, filling quiet hours), a figure or a
+testimonial in any `fv.`, `pricing.` or `apply.` phrase.
+
+A draft asking to go live is shown the same offer on its
+[go-live banner](../product/marketplace.md#running-the-marketplace), with no
+time promised for the platform owner's check.
 
 ### What a label says
 

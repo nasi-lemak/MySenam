@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { goLiveStatus, requestGoLive } from "@/lib/applications";
 import { jsonObject } from "@/lib/api";
+import { isMarketplace } from "@/lib/mode";
+import { venueOffer } from "@/lib/venue-offer";
 import { logAction } from "@/lib/activity";
 import { clearTestBookings, counterPaidTests, isMoneyTaken, TEST_REFUSALS, type TestOutcome } from "@/lib/test-bookings";
 
@@ -12,7 +14,11 @@ function venueOf(raw: unknown): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-/** `?venueId=` — draft, waiting, live or off the marketplace, and what it still needs. */
+/**
+ * `?venueId=` — draft, waiting, live or off the marketplace, and what it still needs; on a marketplace also `offer`, what
+ * the venue is offered (`venueOffer`, as `/pricing` states it), shown with the request to go live, and `approvalByHand`,
+ * false where clean branches go live on their own (`MYSENAM_AUTO_APPROVE_BRANCHES`).
+ */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
@@ -22,7 +28,8 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   const status = await goLiveStatus(venueId);
   if (!status) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
-  return NextResponse.json(status, { headers: { "Cache-Control": "no-store" } });
+  const market = isMarketplace() ? { offer: await venueOffer(), approvalByHand: process.env.MYSENAM_AUTO_APPROVE_BRANCHES !== "on" } : {};
+  return NextResponse.json({ ...status, ...market }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**

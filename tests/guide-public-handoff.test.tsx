@@ -29,6 +29,7 @@ vi.mock("@/components/Language", async () => {
 
 import { NextRequest } from "next/server";
 import ApplyForm from "../src/app/list-your-venue/ApplyForm";
+import ListYourVenuePage from "../src/app/list-your-venue/page";
 import { POST as applyPost } from "../src/app/api/venue-applications/route";
 import { getDb } from "../src/lib/db";
 import { readGuide } from "../src/lib/guide/answers";
@@ -78,6 +79,22 @@ async function submitForm(email: string, name: string) {
 }
 
 describe("the application form", () => {
+  it("says online payment is not yet checked against the live service, beside the line that offers it", SLOW, async () => {
+    address = "";
+    render(await ListYourVenuePage());
+    const intro = en("apply.intro");
+    expect(intro).not.toMatch(/quiet hours/i);
+    expect(screen.getByText(intro, { exact: false })).toBeTruthy();
+    expect(screen.getByTestId("apply-unverified").textContent).toBe(en("fv.fact.directNote"));
+    expect(screen.getByTestId("apply-unverified").textContent).toContain("Billplz");
+  });
+
+  it("says nothing of the kind where it is not asked to", () => {
+    address = "";
+    render(<ApplyForm />);
+    expect(screen.queryByTestId("apply-unverified")).toBeNull();
+  });
+
   it("shows what the visitor chose, back, with a way to change it, and sends it with the application", async () => {
     address = "fit=types:swimming,coaching-academy~activities:swimming";
     render(<ApplyForm />);

@@ -8,6 +8,8 @@ import { useTabName } from "./TabNames";
 import { HelpTip } from "./guide/HelpTip";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { formatHour } from "@/lib/time";
+import { money } from "@/lib/region";
+import type { VenueOffer } from "@/lib/venue-offer";
 import { bookingsChanged } from "./place";
 
 interface GoLiveStatus {
@@ -18,6 +20,10 @@ interface GoLiveStatus {
   missingPhrases?: StaffText[];
   /** Whether going live is emailed; not on an install that cannot send email (lib/applications.ts). */
   emailsWhenLive?: boolean;
+  /** On a marketplace: what the venue is offered, as the pricing page and the invoices read it (`venueOffer`). */
+  offer?: VenueOffer;
+  /** On a marketplace: false where a clean branch of a live business goes live on its own (`MYSENAM_AUTO_APPROVE_BRANCHES`). */
+  approvalByHand?: boolean;
 }
 
 /**
@@ -183,6 +189,7 @@ export function GoLiveBanner({
               {t(status.emailsWhenLive === false ? "live.draftBodyHere" : "live.draftBody")}
             </p>
           )}
+          {status.offer && <GoLiveOffer offer={status.offer} waiting={waiting} byHand={status.approvalByHand !== false} />}
           {!waiting && status.missing.length > 0 && (
             <ul className="mt-2 list-inside list-disc">
               {status.missing.map((m, i) => (
@@ -217,6 +224,42 @@ export function GoLiveBanner({
     </section>
     {tests.length > 0 ? testPanel : testsNotice}
     </>
+  );
+}
+
+/**
+ * What going live means on a marketplace (docs/product/marketplace.md#running-the-marketplace): before asking, the offer as the
+ * pricing page states it (`venueOffer`: free while launching, or the least a month and the free months), and, before and
+ * after, that the platform owner approves each venue by hand (or, where branches are approved on their own, how), with
+ * no time promised, since no setting sets one.
+ */
+function GoLiveOffer({ offer, waiting, byHand }: { offer: VenueOffer; waiting: boolean; byHand: boolean }) {
+  const t = useStaffT();
+  const c = t.customer;
+  const n = offer.freeMonths;
+  const months = n === 0 ? c("pricing.monthsNone") : n === 1 ? c("pricing.monthsOne") : c("pricing.monthsMany", { n });
+  const fee = (x: number) => money(x.toFixed(2));
+  const price =
+    offer.pricing.kind === "tiers"
+      ? t("live.offer.sized", { fee: fee(offer.fromFee ?? 0), months })
+      : offer.pricing.kind === "flat"
+        ? t("live.offer.flat", { fee: fee(offer.pricing.fee), months })
+        : c("fv.hero.ctaNoteFree");
+  return (
+    <div className="mt-2 rounded-lg border border-amber-200 bg-white/70 p-3" data-testid="golive-offer">
+      {!waiting && (
+        <>
+          <p className="font-medium">{t("live.offer.title")}</p>
+          <p className="mt-1">
+            {price} {c("fv.fact.commissionBodyFree")}{" "}
+            <a href="/pricing" target="_blank" rel="noopener" className="underline">
+              {t("live.offer.terms")}
+            </a>
+          </p>
+        </>
+      )}
+      <p className={waiting ? undefined : "mt-1"}>{t(byHand ? "live.offer.byHand" : "live.offer.checked")}</p>
+    </div>
   );
 }
 

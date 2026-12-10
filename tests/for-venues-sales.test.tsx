@@ -111,6 +111,71 @@ describe("the offer, read from what the invoices are worked out from", () => {
   });
 });
 
+describe("the pricing page and the sales pages say only what the price settings say", () => {
+  const pricing = async () => {
+    process.env.MYSENAM_MARKETPLACE = "on";
+    return dom(renderToStaticMarkup((await PricingPage()) as never));
+  };
+  const faq = (d: Document, id: string) => text(d, `#faq-${id}`);
+
+  it("with no fee set, says only that listing is free while launching: no plans, no billing terms, no size setting the price", async () => {
+    const p = await pricing();
+    const body = p.body.textContent!.replace(/\s+/g, " ");
+    expect(body).toContain("Free to list while we launch.");
+    for (const said of ["invoice", "more month", "How you are billed", "In every plan", "due in 14 days", "Courts and rooms are counted"]) expect(body, said).not.toContain(said);
+    expect(body).toContain("Included for every venue");
+    const d = await page();
+    expect(text(d, '[data-testid="fv-facts"]')).not.toContain("Your size sets the price");
+    expect(text(d, '[data-testid="fv-facts"]')).toContain("Every venue gets every feature.");
+    expect(text(d, '[data-testid="fv-from"]')).not.toContain("No setup fee");
+    expect(faq(d, "commission")).not.toContain("set by your size");
+    expect(faq(d, "commission")).not.toContain("monthly fee");
+    expect(text(d, "#get-started")).not.toContain("invoice a month");
+  });
+
+  it("with one fee for every venue, gives the fee and its terms but never says size sets it", async () => {
+    process.env.MYSENAM_VENUE_FEE = "30";
+    const p = await pricing();
+    const body = p.body.textContent!.replace(/\s+/g, " ");
+    expect(body).toContain("RM30 a month");
+    expect(body).toContain("then one invoice a month");
+    expect(body).not.toContain("Courts and rooms are counted");
+    const d = await page();
+    expect(text(d, '[data-testid="fv-facts"]')).not.toContain("Your size sets the price");
+    expect(text(d, '[data-testid="fv-from"]')).toContain("No setup fee");
+    expect(faq(d, "commission")).toContain("the same for every venue");
+    expect(faq(d, "commission")).not.toContain("set by your size");
+  });
+
+  it("with plans by size, says size sets the price, and every page prices a size as an invoice would (`priceFor`)", async () => {
+    await setPlanTiers(SUGGESTED_TIERS);
+    const p = await pricing();
+    const body = p.body.textContent!;
+    expect(body).toContain("In every plan");
+    expect(body).toContain("Courts and rooms are counted");
+    const d = await page();
+    expect(text(d, '[data-testid="fv-facts"]')).toContain("Your size sets the price");
+    expect(faq(d, "commission")).toContain("set by your size");
+    // The first venue of each tier, and one past the last, priced on both pages as the invoice prices them.
+    const offer = await venueOffer();
+    if (offer.pricing.kind !== "tiers") throw new Error("tiers expected");
+    for (const tier of offer.pricing.tiers) {
+      const fee = `RM${priceFor(tier.from, SUGGESTED_TIERS)!.fee.toFixed(2)}`;
+      expect(body, fee).toContain(fee);
+      expect(text(d, "#pricing"), fee).toContain(fee);
+    }
+    // A choice's result states the least as the hero does: the fee of one court.
+    const chosen = await page({ types: "gym-and-fitness" });
+    expect(text(chosen, '[data-testid="fit-price"]')).toContain(`From RM${priceFor(1, SUGGESTED_TIERS)!.fee.toFixed(2)} a month`);
+  });
+
+  it("says, wherever online payment is offered, that it is not yet checked against the live service", async () => {
+    const note = "has not yet been checked against the live service";
+    expect(text(await pricing(), '[data-testid="pricing-unverified"]')).toContain(note);
+    expect(faq(await page(), "money")).toContain(note);
+  });
+});
+
 describe("the page's claims", () => {
   it("lists every available capability once under its group, labelled by what it takes, and folds what is not built", async () => {
     const d = await page();
