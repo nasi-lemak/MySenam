@@ -5,6 +5,8 @@ import { applyAskedDiscounts, priceRefusal, readExpectedTotal } from "@/lib/book
 import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
+import { phoneKey } from "@/lib/phone";
+import { answerAttempt, callerDigest, claimAttempt, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
 import { readTime, refusal } from "@/lib/api";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
@@ -70,14 +72,41 @@ import { storefrontForRequest } from "@/lib/storefront";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  // Holds nobody paid for are let go first, so their slots can be booked now.
-  await releaseExpiredHolds();
   let body: unknown;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
+  // A key for this attempt (lib/booking-attempts.ts): sent again on a retry, it answers with the booking already made
+  // rather than making another (docs/features/booking.md#a-booking-sent-twice).
+  const attempt = readAttemptKey((body as Record<string, unknown> | null)?.attemptKey);
+  if (!attempt.ok) return NextResponse.json({ error: "attemptKey must be 16 to 100 letters, digits and dashes." }, { status: 400 });
+  if (!attempt.key) return book(req, body);
+  const asker = await getActingStaff(req);
+  const user = asker ? null : await getSessionUser(req);
+  const phone = (body as Record<string, unknown> | null)?.phone;
+  const caller = callerDigest({ staffId: asker?.id ?? null, userId: user?.id ?? null, phoneKey: typeof phone === "string" ? phoneKey(phone) : null });
+  const claim = await claimAttempt(attempt.key, caller);
+  if (claim.state === "answered") return NextResponse.json(claim.body, { status: 201 });
+  if (claim.state === "foreign") return refusal(refuse("ATTEMPT_KEY_TAKEN"), 409);
+  if (claim.state === "busy") return refusal(refuse("ATTEMPT_BUSY"), 409);
+  let answered = false;
+  try {
+    const res = await book(req, body);
+    if (res.status !== 201) return res;
+    const data = (await res.json()) as Record<string, unknown>;
+    await answerAttempt(attempt.key, data);
+    answered = true;
+    return NextResponse.json(data, { status: 201 });
+  } finally {
+    if (!answered) await releaseAttempt(attempt.key);
+  }
+}
+
+async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
+  // Holds nobody paid for are let go first, so their slots can be booked now.
+  await releaseExpiredHolds();
   // Renewing a weekly booking (`renews`: its series' code, with the number it was booked with; lib/series-renewal.ts): the series'
   // court, activity, start, length and people filled in from the week after its last, then booked as any weekly booking is below,
   // weeks taken meanwhile skipped and named. Nothing else of the request's own says where or when.
@@ -584,6 +613,8 @@ export async function POST(req: NextRequest) {
   // booking standing as unpaid rather than throwing it away.
   const payErrors: string[] = [];
   const payCodes: (string | null)[] = [];
+  // What paid, for the confirmation to say (audit FAM-05): the pass and what is left on it, or the credit left here.
+  let paidWith: { how: "pass"; name: string; kind: string; remaining: number } | { how: "credit"; balance: number } | null = null;
   if (account) {
     // Paid on the invoice.
   } else if (passCodes.length > 0) {
@@ -595,7 +626,11 @@ export async function POST(req: NextRequest) {
       if (!paid.ok) {
         payErrors.push(paid.error);
         payCodes.push(paid.code ?? null);
-      } else booking.paymentStatus = "paid";
+      } else {
+        booking.paymentStatus = "paid";
+        booking.paidVia = "pass";
+        paidWith = { how: "pass", name: paid.pass.name, kind: paid.pass.kind, remaining: paid.pass.remaining };
+      }
     }
   } else if (payFromWallet === true && user) {
     for (const booking of result.bookings) {
@@ -603,7 +638,11 @@ export async function POST(req: NextRequest) {
       if (!paid.ok) {
         payErrors.push(paid.error);
         payCodes.push(paid.code ?? null);
-      } else booking.paymentStatus = "paid";
+      } else {
+        booking.paymentStatus = "paid";
+        booking.paidVia = "credit";
+        paidWith = { how: "credit", balance: paid.balance };
+      }
     }
   }
   // Paid at the counter as it is booked (how, as staff say), on the record as any counter payment is.
@@ -727,6 +766,8 @@ export async function POST(req: NextRequest) {
       walletError: payErrors[0] ?? null,
       // Its code, to say it in the reader's language (the booking stands, held where the venue holds, and unpaid).
       walletErrorCode: payErrors.length > 0 ? (payCodes[0] ?? null) : null,
+      // What paid, where credit or a pass did: the pass's name and what is left on it, or the credit left at this venue.
+      paidWith,
       // Pay online by then, or the booking is let go.
       holdUntil,
       // Or just this share of it, the rest at the counter: the venue's choice, not for a number past its strikes.
