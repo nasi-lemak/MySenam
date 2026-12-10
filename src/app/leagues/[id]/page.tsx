@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import { shortDate } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 
 import type { LeagueDetail, LeagueMatch, MyLeague } from "@/lib/leagues";
@@ -104,15 +105,15 @@ export default function LeaguePage() {
           {x.current &&
             ` · ${
               x.current.status === "forming"
-                ? t("leag.startsOn", { n: x.current.number, date: x.current.startsOn })
-                : t("leag.running", { n: x.current.number, from: x.current.startsOn, to: x.current.endsOn })
+                ? t("leag.startsOn", { n: x.current.number, date: shortDate(x.current.startsOn, t.locale, true) })
+                : t("leag.running", { n: x.current.number, from: shortDate(x.current.startsOn, t.locale, true), to: shortDate(x.current.endsOn, t.locale, true) })
             }`}
         </p>
         <p className="mt-1 text-sm text-slate-500">
           {x.who !== "anyone" && `${t(`who.badge.${x.who}`)} · `}
           {x.teamSize === 2 ? t("tour.doubles") : t("tour.singles")} · {t("leag.boxesOf", { n: x.boxSize })}
           {x.level && ` · ${t(`games.level.${x.level}`)}`} · {x.fee > 0 ? t("leag.fee", { amount: x.fee.toFixed(2) }) : t("leag.free")} ·{" "}
-          {t("leag.players", { n: x.players })}
+          {t.plural("cmp.players", x.players)}
         </p>
         {x.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{x.description}</p>}
         {x.rated && <p className="mt-2 text-sm text-slate-600">{t("rt.ratedNote")}</p>}
@@ -236,7 +237,7 @@ export default function LeaguePage() {
       {x.current?.status === "forming" && x.people.some((p) => p.status === "active") && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold">
-            {t("leag.signedUp")} · {t("leag.startsOn", { n: x.current.number, date: x.current.startsOn })}
+            {t("leag.signedUp")} · {t("leag.startsOn", { n: x.current.number, date: shortDate(x.current.startsOn, t.locale, true) })}
           </h2>
           <ul className="mt-2 columns-2 text-sm">
             {x.people
