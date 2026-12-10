@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
   // Must have: `has=aircon,showers`.
   const wanted = readFacilityFilters(params.get("has"));
   // Whether it counts people, and where it lets people in with no set time that day (lib/store.ts `searchShape`).
-  const { counted, walkIns } = await searchShape({ sport: sport as Sport, date, area, venueIds, near, amenities: wanted.amenities, courtFilters: wanted.courts });
+  const { counted, walkIns, reached, mostPeople } = await searchShape({ sport: sport as Sport, date, area, venueIds, near, amenities: wanted.amenities, courtFilters: wanted.courts });
 
   // `sort=nearest` needs somewhere to be near; without it, soonest.
   const sortAsked = params.get("sort");
@@ -122,5 +122,15 @@ export async function GET(req: NextRequest) {
 
   // A thumbnail for each venue found that has one.
   const covers = Object.fromEntries(await coversFor([...new Set([...results.map((r) => r.venue.id), ...walkIns.map((w) => w.venue.id)])]));
-  return json({ date, sport, duration, minutes, people, sort, results, walkIns, counted, areas, covers, needsArea: false });
+  // Nothing found: why, where it is not the time (DSC-16): nobody in that area or near that place offers the activity
+  // at all (no must-haves asked, which would narrow it), or no booking of it anywhere here takes that many people.
+  const why =
+    results.length > 0 || walkIns.length > 0
+      ? null
+      : reached === 0 && (area || near) && wanted.amenities.length === 0 && wanted.courts.length === 0
+        ? "noVenue"
+        : reached > 0 && people > mostPeople
+          ? "party"
+          : null;
+  return json({ date, sport, duration, minutes, people, sort, results, walkIns, counted, areas, covers, needsArea: false, why, ...(why === "party" ? { most: mostPeople } : {}) });
 }

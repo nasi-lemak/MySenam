@@ -46,10 +46,11 @@ export interface SearchChoices {
 
 /**
  * The query for a search: what it is for, when and how long always, and the
- * narrower choices only when made. The names are the ones page.tsx reads.
+ * narrower choices only when made. The names are the ones page.tsx reads. No activity chosen yet: no `sport`.
  */
 export function searchQuery(c: SearchChoices): string {
   const q = new URLSearchParams({ sport: c.sport, date: c.date, from: String(c.fromHour), to: String(c.toHour), minutes: String(c.minutes) });
+  if (!c.sport) q.delete("sport");
   if (c.near) {
     q.set("near", `${c.near.lat.toFixed(5)},${c.near.lng.toFixed(5)}`);
     q.set("km", String(c.near.km));
