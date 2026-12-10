@@ -788,7 +788,8 @@ async function coachPay(s: Scenario, server: ClockedServer): Promise<void> {
     expect(totals[0]).toBe("Lessons that went ahead: 2 (2 h)");
     const each = section.locator("ul").nth(1).locator("li");
     expect(await each.count()).toBe(3);
-    for (const [i, code] of codes.entries()) expect(await each.nth(i).textContent()).toContain(code);
+    // A coach's page names no booking code (FAM-04): the code is the customer's key to the booking.
+    for (const code of codes) expect(await section.textContent()).not.toContain(code);
     expect(await each.nth(0).textContent()).toMatch(/· paid · Went ahead$/);
     expect(await each.nth(1).textContent()).toMatch(/· not paid yet · Went ahead$/);
     expect(await each.nth(2).textContent()).toMatch(/· not paid yet · Still to come$/);

@@ -838,7 +838,7 @@ describe.skipIf(gateway === null)("one person off a booking held by a deposit", 
         void d.accept();
       });
       await li.getByRole("button", { name: "Take off" }).click();
-      await p.getByText(`${name} is off the booking. ${line}`).waitFor();
+      await p.locator("main").getByText(`${name} is off the booking. ${line}`).waitFor();
       expect(asked).toBe(`Take ${name} off this booking? Everybody else stays booked. ${line}`);
     };
 

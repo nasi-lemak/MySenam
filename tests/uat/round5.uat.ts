@@ -413,7 +413,7 @@ describe("several passes for one booking", () => {
       await who.locator("li").filter({ hasText: "Bella" }).getByText(/1 back on the pass/).waitFor();
       page.once("dialog", (d) => void d.accept());
       await who.locator("li").filter({ hasText: "Bella" }).getByRole("button", { name: "Take off" }).click();
-      await page.getByText(/^Bella is off the booking\. 1 back on the pass/).waitFor();
+      await page.locator("main").getByText(/^Bella is off the booking\. 1 back on the pass/).waitFor();
       expect(await passesLeft(mother)).toEqual({ [amanis.name]: 3, [bellas.name]: 4 });
       const mine = (await mother.api("GET", "/api/my/bookings")).body.bookings as { code: string; status: string; participantName: string | null }[];
       expect(mine.find((b) => b.code === code)).toMatchObject({ status: "confirmed", participantName: "Amani" });

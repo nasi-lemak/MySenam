@@ -9,7 +9,7 @@
 export const ANNOUNCER_ID = "site-announcer";
 
 export function Announcer() {
-  return <div id={ANNOUNCER_ID} role="status" aria-live="polite" aria-atomic="true" className="sr-only" />;
+  return <div id={ANNOUNCER_ID} aria-live="polite" aria-atomic="true" className="sr-only" />;
 }
 
 export function announce(message: string): void {

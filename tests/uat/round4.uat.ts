@@ -744,7 +744,7 @@ describe("places: one person's place on a booking of several", () => {
         void d.accept();
       });
       await card.getByRole("region", { name: "Who is taking part" }).locator("li").filter({ hasText: "Bella" }).getByRole("button", { name: "Take off" }).click();
-      await page.getByText("Bella is off the booking. RM10 less to pay.").waitFor();
+      await page.locator("main").getByText("Bella is off the booking. RM10 less to pay.").waitFor();
       expect(asked).toBe("Take Bella off this booking? Everybody else stays booked. RM10 less to pay.");
       const mine = (await mother.api("GET", "/api/my/bookings")).body.bookings as { code: string; totalPrice: number; participantName: string | null; status: string }[];
       const booked = mine.find((b) => b.code === code)!;
