@@ -171,7 +171,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0097 The booking form chooses a pass, staff scan customers in, and a printed poster lets people check themselves in](architecture/decisions/0097-passes-chosen-staff-scan-check-in-posters.md) ·
 [0098 A former doubles partner keeps what they played; ending a partnership ends only what it allowed](architecture/decisions/0098-former-partners-keep-their-history.md) ·
 [0099 The venue sales page says only what the capability registry and the price settings say](architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md) ·
-[0100 The venue sales pages count daily totals, with nothing that identifies a visitor](architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md)
+[0100 The venue sales pages count daily totals, with nothing that identifies a visitor](architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md) ·
+[0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md)
 
 ## Integrations
 
@@ -195,6 +196,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | Every environment variable | [Configuration](development/configuration.md) |
 | Tests, what they prove, the verification runner, staging, real-service checks, acceptance scenarios, CI, documentation checks | [Testing](development/testing.md) |
 | Where documentation belongs, statuses in plain words, the feature-document outline, names, keeping history | [Documentation](development/documentation.md) |
+| How screens use the brand: the shared components (button, confirmation, form error, live region), buttons' jobs and sizes, colour by role, two densities, cards and status, forms, announcing | [Design system](development/design-system.md) |
 | MySenam's pictures and brand colours: the glyph standard (24-unit grid, line drawings in the text's colour), tiles and their tone tokens, the brand's colour tokens and their rules, the typeface, accessibility, where pictures are used and not, replacing a glyph, their cost | [Images](development/images.md) |
 | Production, proxies, upgrading, staging before a release, the launch checklist | [Deployment](operations/deployment.md); kit in [`deploy/digitalocean`](../deploy/digitalocean/README.md) |
 | Backups, off-site copies, restoring (disaster recovery) | [Backups](operations/backups.md) |
@@ -220,6 +222,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | The next workstream: checking what is built against real services, in order, with what each needs from the owner | [Real-service verification](roadmap/integration-workstream.md) |
 | What is wrong, missing or unverified now | [Known limitations](roadmap/known-limitations.md) |
 | Go-to-market research, October 2026: competitors, costs, pricing, segments, and what became of its recommendations | [Go-to-market research](research/go-to-market/index.md) |
+| How competitors handle booking flow, open matches, levels, wallets, waiting lists, discovery and community (December 2026), and what MySenam should and should not copy; written for the product redesign | [Competitor friction](research/2026-12-10-competitor-friction.md) |
 | Where to store and scan supporting documents, and at what cost (October 2026): object storage, on-demand scanners and GuardDuty compared with clamd on the 4 GB Droplet; a recommendation, not a decision | [Document storage and scanning costs](research/2026-10-27-document-storage-and-scanning-costs.md) |
 | Audits by date, and a tracker of the launch audit's open items | [Audits](audits/index.md) |
 | The business-process audit of 6 November 2026: every finding with evidence and status, and what is left in order | [Findings register](audits/findings-register-2026-11-06.md) ([E to H](audits/findings-register-2026-11-06-e-to-h.md)), [remediation roadmap](audits/remediation-roadmap-2026-11-06.md), [the hardening round that followed](audits/hardening-2026-11-07.md) |

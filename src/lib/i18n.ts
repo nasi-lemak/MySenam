@@ -484,6 +484,7 @@ const EN = {
   "footer.tagline":
     "{site} — {tagline}. Built for badminton, tennis, pickleball, futsal, gym & swimming.",
   "site.synthetic": "Test site: the venues, people and bookings here are invented, and nothing booked or paid here is real.",
+  "site.skipToContent": "Skip to content",
   "footer.privacy": "Privacy notice",
   "footer.terms": "Terms",
   "footer.listVenue": "List your venue",
@@ -7063,6 +7064,7 @@ const MS: Record<Phrase, string> = {
   "footer.tagline":
     "{site} — {tagline}. Untuk badminton, tenis, pickleball, futsal, gim & renang.",
   "site.synthetic": "Laman ujian: pusat, orang dan tempahan di sini adalah rekaan, dan tiada tempahan atau bayaran di sini yang sebenar.",
+  "site.skipToContent": "Langkau ke kandungan",
   "footer.privacy": "Notis privasi",
   "footer.terms": "Terma",
   "footer.listVenue": "Senaraikan pusat anda",

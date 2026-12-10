@@ -7,6 +7,7 @@ here, and accepted work is carried to the [roadmap](../roadmap/roadmap.md) or
 
 | Audit | Date | What it covered |
 | ----- | ---- | --------------- |
+| [Product redesign](product-redesign-2026-12-10.md) | 10 December 2026 | Six investigators used every persona's journeys at phone, tablet and desktop size on the staging build, measured the design system, accessibility, speed and languages, and tested permissions over HTTP; the product assessed, a target structure chosen, 143 findings and 10 owner decisions; what the same change built ([where it stands](#product-redesign-10-december-2026)) |
 | [Mobile speed and accessibility](mobile-speed-and-accessibility-2026-11-25.md) | 25 November 2026 | The home page, a venue's booking page through to the pay step, My Booking and the staff day list, measured in a throttled Chromium as a mid-range phone on Malaysian mobile data (a lab measurement, not a real phone) and checked with axe-core and by keyboard; what was fixed, before and after ([where it stands](#mobile-speed-and-accessibility-25-november-2026)) |
 | [Business-process audit](findings-register-2026-11-06.md) | 6 November 2026 | Eight auditors read the whole product as a venue platform should behave: 149 workflows, 140 findings, 59 owner decisions; the fix round that followed and what it left ([record documents](#business-process-audit-6-november-2026)) |
 | [Operations audit](operations-2026-10-28.md) | 28 October 2026 | Operating a venue without support, the customer's and staff's flows, and money, security and concurrency, walked in the production build; 50 findings |
@@ -17,6 +18,16 @@ here, and accepted work is carried to the [roadmap](../roadmap/roadmap.md) or
 
 Earlier audits of defects (the S, B and M identifiers) are tracked, fixed or
 open, in [known limitations](../roadmap/known-limitations.md).
+
+## Product redesign, 10 December 2026
+
+Where the findings of the [product redesign audit](product-redesign-2026-12-10.md) stand. Filled in by the change
+that made the audit; findings not built there are carried to the [roadmap](../roadmap/roadmap.md) (structure and
+features) or [known limitations](../roadmap/known-limitations.md) (defects).
+
+| Finding | Status |
+| ------- | ------ |
+| The component layer and design rules (SYS-D1, SYS-A12) | Built: `src/components/ui/`, [design system](../development/design-system.md), ADR 0101 |
 
 ## Mobile speed and accessibility, 25 November 2026
 

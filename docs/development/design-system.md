@@ -1,0 +1,81 @@
+# Design system
+
+How MySenam's screens are built from one set of parts, so a customer, a coach and a member of staff meet the same
+product. The colours, typeface and tiles themselves are in [images](images.md#brand-colours) (ADR 0081); this page is
+the rules for using them and the shared components that carry those rules
+([ADR 0101](../architecture/decisions/0101-a-thin-component-layer-and-design-rules.md)). The audit that measured where
+the screens stand against these rules is the
+[product redesign audit of 10 December 2026](../audits/product-redesign-2026-12-10.md).
+
+## The components
+
+The shared layer is `src/components/ui/`, plain React and Tailwind on the role tokens in `src/app/globals.css`, with no
+component library. A screen asks for a job, never writes a control's classes itself. New and changed screens use these;
+older screens move over as they are touched (the audit counted 100 primary-button styles, 104 card styles and 63 pill
+styles in use).
+
+| Part | File | What it is for |
+| --- | --- | --- |
+| `Button`, `ButtonLink`, `buttonClass` | `ui/Button.tsx` | Every button and button-looking link: six jobs (below), three sizes, a `busy` state |
+| `ConfirmDialog`, `useConfirm` | `ui/ConfirmDialog.tsx` | In place of the browser's `confirm()`: says the consequence, starts on the safe choice |
+| `FormError`, `invalidProps` | `ui/FormError.tsx` | A form's error as an alert, with the fields it concerns marked invalid |
+| `Announcer`, `announce` | `ui/Announcer.tsx` | The one live region: what an action did, said to a screen reader |
+| `Dialog` | `components/Dialog.tsx` | Every overlay: focus moved in, kept in, Escape, given back |
+| `StatusPill` | `components/StatusPill.tsx` | Every status: an icon and a word in one of five tones, never colour alone |
+| `EmptyState` | `components/EmptyState.tsx` | An empty list that says which kind of empty it is and what to do |
+| `Glyph` | `components/Glyph.tsx` | Sports and activities (ADR 0084) |
+
+## Buttons
+
+- **`commit`** (lime, ink on it): the moment money or a place is committed: *Book*, *Pay*, *Confirm*. At most one on a
+  screen (ADR 0081).
+- **`primary`** (brand blue): the main action of a screen or card that is not a commit.
+- **`secondary`**: an action beside the primary one.
+- **`quiet`**: a low-key action in a list or toolbar.
+- **`danger`**: what cannot be undone, always behind a `ConfirmDialog` that says what happens.
+- **`link`**: an action inside a line of text.
+
+Sizes: `lg` 44 px for customers' touch targets, `md` 40 px, `sm` 32 px for staff density. Nothing a person taps is
+under 24 px (WCAG 2.2, 2.5.8). While the server has not answered, a button is `busy`: disabled, `aria-busy`, and saying
+so (*Recording…*). Nothing looks done before it is.
+
+## Colour, type and space
+
+- **Colour by role.** Screens use the role tokens: `primary`, `accent` (commit only), `canvas`, `surface`, `line`,
+  `line-strong`, `fg`, `fg-muted`, `fg-subtle`, and `success`, `warning`, `danger` with their `-soft` grounds. The
+  brand scale stays the storefront's to replace. No other hue outside pictures and tiles.
+- **Two densities.** Customer screens: body 16 px, secondary 14, captions 13 at the least, controls 44 px. Staff
+  screens: body 14, tables 13, captions 12, controls 32 px. No pixel font sizes.
+- **Four radii** (`rounded-lg` 8, `rounded-xl` 12, `rounded-2xl` 16, `rounded-full` for pills and avatars) and **two
+  elevations** (`shadow-sm` for raised cards, `shadow-2xl` for overlays).
+- **Text never takes opacity** to look faint; it takes `fg-subtle`, which keeps its contrast.
+
+## Cards, sections and status
+
+- **A card is an object** you open or a record that stands alone (a booking, a game, a venue, a competition). A
+  section of a page is a heading and space, not a card. No card inside a card, except a form inside a sheet.
+- **One primary and one secondary action** show on a card at most; the rest go under *More*.
+- **A status is a `StatusPill`.** A fact (a sport, a date, a level) is plain text separated by " · ", not a badge.
+
+## Forms
+
+Labels are visible and stay visible. An error is a `FormError` (an alert), and the fields it concerns carry
+`aria-invalid` and point to it. A date a person picks is written out beside the field in the site's language
+(`DateWords`), on staff screens as on customers'.
+
+## Confirming
+
+Destructive and money-moving actions use `ConfirmDialog`, never `confirm()`. Its body says the consequence in plain
+words: where the money goes, what is released, who is told. The cancel choice has the focus first.
+
+## Announcing
+
+What an action did is said with `announce()` the moment the server confirms it, as well as shown. A failed request
+says what did not happen and keeps what the person typed.
+
+## Pages
+
+- **A skip link** (*Skip to content*) is the first thing a keyboard reaches on every page; `main` is its target.
+- **Motion** is 150 ms or less and stops under `prefers-reduced-motion`.
+- **Every changed screen is checked** for WCAG 2.2 AA with axe (no serious or critical findings), 24 px targets, 200%
+  text and 320 px width, in every language it is offered in; [testing](testing.md) says how.

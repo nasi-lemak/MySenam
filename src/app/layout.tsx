@@ -12,6 +12,7 @@ import { DEFAULT_SITE_NAME, siteName } from "@/lib/site";
 import { isMarketplace, isSyntheticInstall } from "@/lib/mode";
 import { region } from "@/lib/region";
 import "./globals.css";
+import { Announcer } from "@/components/ui/Announcer";
 import { hasUpcomingClasses } from "@/lib/store";
 
 export const viewport: Viewport = { themeColor: BRAND.field };
@@ -47,6 +48,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         <LanguageProvider locale={locale} site={site} country={region().country} activities={activities}>
           <ErrorReporter />
+          {/* The first thing a keyboard reaches: past the header to the page's own content (WCAG 2.4.1). */}
+          <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:font-semibold focus:text-primary focus:shadow-sm">
+            {t("site.skipToContent")}
+          </a>
+          <Announcer />
           {isSyntheticInstall() && (
             // Never mistaken for the real site: every page of a staging install says nothing on it is real.
             <p role="note" className="m-0 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm font-medium text-amber-900 print:hidden">
@@ -73,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <SiteNav listVenue={isMarketplace() && !storefront} classes={(isMarketplace() && !storefront) || (await hasUpcomingClasses(storefront?.venueIds).catch(() => true))} />
             </div>
           </header>
-          <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+          <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 focus:outline-none">{children}</main>
           {/* Its links are not fetched ahead (`prefetch={false}`): on a short page the footer is in view at once, and each
               link's page was fetched over mobile data nobody had asked for (mobile audit, 25 November 2026). */}
           <footer className="print:hidden border-t border-slate-200 py-6 text-center text-sm text-slate-500">
