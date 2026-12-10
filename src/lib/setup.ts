@@ -7,8 +7,8 @@ import { getDb } from "./db";
  * its owner's first sight of the dashboard was an empty day list with eight
  * tabs and no word on where to start. The checklist built on this says where:
  * courts and rates, then opening hours, then a booking of their own to see
- * what a customer sees — with taking payment online, photos and facilities
- * as optional extras.
+ * what a customer sees — with taking payment online, photos and facilities,
+ * and what the counter sells (passes, membership plans) as optional extras.
  *
  * Each step is read from what the venue has actually done, not ticked by
  * hand, except the hours: whether they are right is the owner's call, so
@@ -23,6 +23,8 @@ export interface VenueSetup {
   /** Optional, like payment online: a cover photo and some facilities ticked. */
   photos: boolean;
   facilities: boolean;
+  /** Optional: something set up to sell at the counter, a pass or a membership plan still offered. */
+  counterSells: boolean;
   dismissed: boolean;
   /** Everything but the optional step is done. */
   complete: boolean;
@@ -56,6 +58,12 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
   const photos = (await db.prepare("SELECT 1 FROM venue_photos WHERE venue_id = ? LIMIT 1").get(venueId)) !== undefined;
   const facilities =
     (await db.prepare("SELECT 1 FROM venues WHERE id = ? AND cardinality(amenities) > 0").get(venueId)) !== undefined;
+  const counterSells =
+    (await db
+      .prepare(
+        "SELECT 1 FROM pass_products WHERE venue_id = ? AND retired_at IS NULL UNION ALL SELECT 1 FROM membership_plans WHERE venue_id = ? AND retired_at IS NULL LIMIT 1"
+      )
+      .get(venueId, venueId)) !== undefined;
   return {
     venueId,
     courts,
@@ -64,6 +72,7 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
     onlinePayment,
     photos,
     facilities,
+    counterSells,
     dismissed: await flag(key("dismissed", venueId)),
     complete: courts > 0 && detailsChecked && testBooking,
   };

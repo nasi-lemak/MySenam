@@ -51,7 +51,8 @@ export function useTabInAddress<T extends string>(allowed: readonly T[], fallbac
   }, [read]);
   const setTab = useCallback((next: T) => {
     setTabState(next);
-    setPlaceParams({ tab: next }, "push");
+    // What was open on the last screen (a tournament's `id`, a ladder) is not the next screen's.
+    setPlaceParams({ tab: next, id: null, ladder: null }, "push");
   }, []);
   return [tab, setTab];
 }
@@ -84,6 +85,34 @@ export function useAddressed<V extends string | number>(
   );
   return [value, set];
 }
+
+/**
+ * The competition open on a screen (a tournament or league as `&id=`, a
+ * ladder as `&ladder=`), kept in the address while the address is on that
+ * screen's `tab`: opened from it once when the screen first shows, written on
+ * every open and removed on close, so a reload or a link someone was sent
+ * opens the same one (audit OPS-8). Changing tab takes it out.
+ */
+export function useOpenedInAddress(tab: string, key: "id" | "ladder", openId: number | null, show: (id: number) => unknown): void {
+  const asked = useRef(false);
+  const showRef = useRef(show);
+  showRef.current = show;
+  useEffect(() => {
+    if (placeParam("tab") !== tab) return;
+    if (!asked.current) {
+      asked.current = true;
+      const id = Number(placeParam(key));
+      if (Number.isInteger(id) && id > 0) {
+        if (openId === null) void showRef.current(id);
+        return;
+      }
+    }
+    setPlaceParams({ [key]: openId === null ? null : String(openId) });
+  }, [tab, key, openId]);
+}
+
+/** Whether the address, on `tab`, names something under `key` to open (a ladder panel opens itself for it). */
+export const addressNames = (tab: string, key: "id" | "ladder"): boolean => placeParam("tab") === tab && placeParam(key) !== null;
 
 /** A day as the address keeps it: YYYY-MM-DD. */
 export const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);

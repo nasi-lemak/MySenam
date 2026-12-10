@@ -31,6 +31,7 @@ import { CourtChangesFromDate } from "./DatedChanges";
 import { useAddressed } from "./place";
 import { PriceGridPanel } from "./PriceGrid";
 import { batchRefusal } from "./batch-refusal";
+import { MoreSettings, offeringFacts, useInUse } from "./MoreSettings";
 
 /** A surface's name as customers read it, in the same language. */
 const surfaceLabel = (t: T, x: string) => {
@@ -327,6 +328,16 @@ export function CourtsTab({
       </div>
     );
 
+  // Supervision rosters, inductions and sign-offs where the venue's activities call for them; elsewhere, with the approvals,
+  // under More settings (audit COM-03, OPS-4), which opens by itself for any of them that holds something.
+  const facts = offeringFacts(venue?.courts ?? []);
+  const roster = venue && <RosterPanel key={venue.id} venue={venue} />;
+  const inductions = <InductionsPanel key={`inductions-${venueId}`} venueId={venueId} />;
+  const signOffs = venue && <SignOffsPanel key={`signoffs-${venue.id}`} venueId={venue.id} courts={venue.courts} />;
+  const folded = [!facts.supervised && roster, !facts.signOff && inductions, !facts.signOff && signOffs].filter(Boolean).length;
+  // The approvals (review, settings, supervised attendance and, for a manager, holds) are not an activity's: always folded.
+  const approvals = venue ? (may("approvalHolds") ? 4 : 3) : 0;
+
   return (
     <div className="space-y-4">
       {head}
@@ -527,7 +538,7 @@ export function CourtsTab({
           <LaunchWindowsPanel key={venue.id} venueId={venue.id} courts={venue.courts} />
         </ManagerOnly>
       )}
-      {venue && <RosterPanel key={venue.id} venue={venue} />}
+      {facts.supervised && roster}
 
       {door && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
@@ -644,7 +655,7 @@ export function CourtsTab({
           ))}
       </div>
 
-      <InductionsPanel venueId={venueId} />
+      {facts.signOff && inductions}
 
       {addForm}
 
@@ -663,20 +674,26 @@ export function CourtsTab({
         </ManagerOnly>
       )}
 
-      {venue && <SignOffsPanel key={`signoffs-${venue.id}`} venueId={venue.id} courts={venue.courts} />}
-      {venue && <ApprovalsReview key={`approvals-${venue.id}`} venueId={venue.id} />}
-      {venue && (
-        <ManagerOnly may="approvalSettings" note={false}>
-          <ApprovalSettings key={`approval-settings-${venue.id}`} venueId={venue.id} courts={venue.courts} />
-        </ManagerOnly>
-      )}
-      {venue && (
-        <ManagerOnly may="supervised" note={false}>
-          <SupervisedAttendance key={`supervised-${venue.id}`} venueId={venue.id} />
-        </ManagerOnly>
-      )}
-      {/* Holds are a manager's to read as well as to place: not asked for at all for front desk. */}
-      {venue && may("approvalHolds") && <ApprovalHolds key={`approval-holds-${venue.id}`} venueId={venue.id} />}
+      {facts.signOff && signOffs}
+
+      <MoreSettings count={folded + approvals}>
+        {!facts.supervised && roster}
+        {!facts.signOff && inductions}
+        {!facts.signOff && signOffs}
+        {venue && <ApprovalsReview key={`approvals-${venue.id}`} venueId={venue.id} />}
+        {venue && (
+          <ManagerOnly may="approvalSettings" note={false}>
+            <ApprovalSettings key={`approval-settings-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+          </ManagerOnly>
+        )}
+        {venue && (
+          <ManagerOnly may="supervised" note={false}>
+            <SupervisedAttendance key={`supervised-${venue.id}`} venueId={venue.id} />
+          </ManagerOnly>
+        )}
+        {/* Holds are a manager's to read as well as to place: not asked for at all for front desk. */}
+        {venue && may("approvalHolds") && <ApprovalHolds key={`approval-holds-${venue.id}`} venueId={venue.id} />}
+      </MoreSettings>
     </div>
   );
 }
@@ -911,6 +928,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
   // Deciding whose an older induction is: a manager's (lib/roles.ts); the desk records and withdraws them.
   const mayDecide = useStaffMay()("inductionDecide");
   const [inductions, setInductions] = useState<Induction[] | null>(null);
+  useInUse("inductions", (inductions?.length ?? 0) > 0);
   const [form, setForm] = useState({ phone: "", name: "", note: "" });
   // Who was shown round: the number's holder, or a participant on it (a child; lib/participants.ts).
   const [who, setWho] = useState<PickedParticipant | null>(null);

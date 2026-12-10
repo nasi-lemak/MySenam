@@ -24,6 +24,35 @@ export const DASHBOARD_TABS = [
 ] as const;
 export type DashboardTab = (typeof DASHBOARD_TABS)[number];
 
+/**
+ * The dashboard's five areas, in the order its navigation shows them, each with its tabs (the product redesign audit
+ * of 10 December 2026, section 4): the navigation is two levels, an area and then its tabs, and every tab keeps its
+ * `?tab=` address. *Today* is where both roles land. `desk` says whether the front desk is shown the area: the desk
+ * runs the day, sells and runs programmes; money and setting up are a manager's. Of *Setup* the desk is shown only
+ * the guide (`deskTabs`, its playbook); a set-up tab an address sends it to still opens, read-only, as before.
+ * `tests/dashboard-areas.test.ts` holds every tab to exactly one area.
+ */
+export const DASHBOARD_AREAS: readonly { id: DashboardArea; tabs: readonly DashboardTab[]; desk: boolean; deskTabs?: readonly DashboardTab[] }[] = [
+  { id: "today", tabs: ["bookings", "schedule", "occupancy"], desk: true },
+  { id: "customers", tabs: ["credit"], desk: true },
+  { id: "programmes", tabs: ["classes", "tournaments", "leagues"], desk: true },
+  { id: "money", tabs: ["reports"], desk: false },
+  { id: "setup", tabs: ["courts", "venues", "guide"], desk: false, deskTabs: ["guide"] },
+];
+export type DashboardArea = "today" | "customers" | "programmes" | "money" | "setup";
+
+/** The area a tab is in. */
+export function areaOf(tab: DashboardTab): DashboardArea {
+  return DASHBOARD_AREAS.find((a) => a.tabs.includes(tab))?.id ?? "today";
+}
+
+/** The tabs of an area this role is shown, in order: the desk sees an area's `deskTabs` where it has them. */
+export function areaTabs(area: DashboardArea, role: "manager" | "desk"): readonly DashboardTab[] {
+  const a = DASHBOARD_AREAS.find((x) => x.id === area);
+  if (!a) return [];
+  return role === "desk" && a.deskTabs ? a.deskTabs : a.tabs;
+}
+
 /** The guide's views, in the address as `?tab=guide&view=setup`. */
 export const GUIDE_VIEWS = ["setup", "playbook", "discover"] as const;
 export type GuideView = (typeof GUIDE_VIEWS)[number];

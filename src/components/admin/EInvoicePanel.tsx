@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { useInUse } from "./MoreSettings";
 import { useCallback, useEffect, useState } from "react";
 import type { EInvoice, EInvoiceSettings } from "@/lib/myinvois";
 import { STATE_CODES } from "@/lib/myinvois/states";
@@ -90,6 +91,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
   const [settings, setSettings] = useState<EInvoiceSettings | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [list, setList] = useState<EInvoice[]>([]);
+  useInUse("e-invoicing", !!settings && (settings.enabled || !!settings.tin || !!settings.clientId || list.length > 0));
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -1,41 +1,25 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Admin } from "@/lib/admin-auth";
-import { BookingsTab } from "@/components/admin/BookingsTab";
 import { ChangePassword } from "@/components/ChangePassword";
-import { ClassesTab } from "@/components/admin/ClassesTab";
-import { CourtsTab } from "@/components/admin/CourtsTab";
-import { CreditTab } from "@/components/admin/CreditTab";
 import { FirstRun } from "@/components/admin/FirstRun";
 import { TestAccounts } from "@/components/admin/TestAccounts";
 import { GoLiveBanner } from "@/components/admin/GoLiveBanner";
-import { OccupancyTab } from "@/components/admin/OccupancyTab";
-import { ReportsTab } from "@/components/admin/ReportsTab";
-import { ScheduleTab } from "@/components/admin/ScheduleTab";
-import { LeaguesTab } from "@/components/admin/LeaguesTab";
-import { TournamentsTab } from "@/components/admin/TournamentsTab";
 import { SetupChecklist } from "@/components/admin/SetupChecklist";
 import { BookingLinkCard } from "@/components/admin/BookingLinkCard";
 import { ApprovalsReview, RevocationFlags } from "@/components/admin/ApprovalsPanel";
 import MembershipFlags from "@/components/admin/MembershipFlags";
-import { SystemHealth } from "@/components/admin/SystemHealth";
-import { ErrorsPanel } from "@/components/admin/ErrorsPanel";
-import { IntegrityCheck } from "@/components/admin/IntegrityCheck";
-import { PlayerReportsPanel } from "@/components/admin/PlayerReportsPanel";
-import { NoShowMarksPanel } from "@/components/admin/NoShowMarksPanel";
-import { MessageReportsPanel } from "@/components/admin/MessageReportsPanel";
-import { YouthGroupsPanel } from "@/components/admin/YouthGroupsPanel";
-import { VenuesTab } from "@/components/admin/VenuesTab";
-import { GuideTab } from "@/components/admin/guide/GuideTab";
 import type { ManagedVenue } from "@/components/admin/shared";
 import { TwoFactorPanel } from "@/components/admin/TwoFactorPanel";
 import { AssistantsPanel } from "@/components/admin/AssistantsPanel";
 import { ContactMySenam } from "@/components/admin/ContactMySenam";
-import { PlatformOverview } from "@/components/admin/PlatformOverview";
-import { VenueSalesCounts } from "@/components/admin/VenueSalesCounts";
-import { SupportQueue } from "@/components/admin/SupportQueue";
+import { IntegrityCheck } from "@/components/admin/IntegrityCheck";
+import { NoShowMarksPanel } from "@/components/admin/NoShowMarksPanel";
+import { MessageReportsPanel } from "@/components/admin/MessageReportsPanel";
+import { YouthGroupsPanel } from "@/components/admin/YouthGroupsPanel";
+import { DASHBOARD_AREAS, areaOf, type DashboardArea } from "@/lib/guide/shell";
 import { safePath } from "@/lib/safe-path";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
@@ -46,7 +30,30 @@ import { TabNamesProvider } from "@/components/admin/TabNames";
 import { BranchChooser, type HeldBranchChoice } from "@/components/admin/BranchChooser";
 import type { StaffActionName } from "@/lib/roles";
 
-// The guide's own list of screens (lib/guide/shell.ts DASHBOARD_TABS) is held to this one by tests/guide-shell.test.ts.
+/*
+ * Each tab's screen, and the platform owner's own panels, loaded when first shown (SYS-P1): the day list is what most
+ * people open the dashboard for, and it no longer waits for the script of ten other screens. `tests/dashboard-split.test.ts`
+ * holds this page to reaching none of them by a static import.
+ */
+const BookingsTab = lazy(() => import("@/components/admin/BookingsTab").then((m) => ({ default: m.BookingsTab })));
+const ScheduleTab = lazy(() => import("@/components/admin/ScheduleTab").then((m) => ({ default: m.ScheduleTab })));
+const OccupancyTab = lazy(() => import("@/components/admin/OccupancyTab").then((m) => ({ default: m.OccupancyTab })));
+const ReportsTab = lazy(() => import("@/components/admin/ReportsTab").then((m) => ({ default: m.ReportsTab })));
+const CourtsTab = lazy(() => import("@/components/admin/CourtsTab").then((m) => ({ default: m.CourtsTab })));
+const ClassesTab = lazy(() => import("@/components/admin/ClassesTab").then((m) => ({ default: m.ClassesTab })));
+const TournamentsTab = lazy(() => import("@/components/admin/TournamentsTab").then((m) => ({ default: m.TournamentsTab })));
+const LeaguesTab = lazy(() => import("@/components/admin/LeaguesTab").then((m) => ({ default: m.LeaguesTab })));
+const CreditTab = lazy(() => import("@/components/admin/CreditTab").then((m) => ({ default: m.CreditTab })));
+const VenuesTab = lazy(() => import("@/components/admin/VenuesTab").then((m) => ({ default: m.VenuesTab })));
+const GuideTab = lazy(() => import("@/components/admin/guide/GuideTab").then((m) => ({ default: m.GuideTab })));
+const SystemHealth = lazy(() => import("@/components/admin/SystemHealth").then((m) => ({ default: m.SystemHealth })));
+const ErrorsPanel = lazy(() => import("@/components/admin/ErrorsPanel").then((m) => ({ default: m.ErrorsPanel })));
+const PlayerReportsPanel = lazy(() => import("@/components/admin/PlayerReportsPanel").then((m) => ({ default: m.PlayerReportsPanel })));
+const PlatformOverview = lazy(() => import("@/components/admin/PlatformOverview").then((m) => ({ default: m.PlatformOverview })));
+const VenueSalesCounts = lazy(() => import("@/components/admin/VenueSalesCounts").then((m) => ({ default: m.VenueSalesCounts })));
+const SupportQueue = lazy(() => import("@/components/admin/SupportQueue").then((m) => ({ default: m.SupportQueue })));
+
+// The guide's own list of screens (lib/guide/shell.ts DASHBOARD_TABS) is held to this one by tests/guide-model.test.ts.
 const TABS = ["bookings", "schedule", "occupancy", "reports", "courts", "classes", "tournaments", "leagues", "credit", "venues", "guide"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -258,8 +265,9 @@ export default function AdminPage() {
   const isManager = admin.businessId !== null;
   // Front desk runs the day; the money totals and the staff log are a manager's.
   const desk = admin.role === "desk";
-  // A link to a tab this account does not have opens on the first.
+  // A link to a tab this account does not have opens on the first: Today's day list, where both roles land.
   const tab: Tab = desk && addressedTab === "reports" ? "bookings" : addressedTab;
+  const area = areaOf(tab);
   const tabs: [Tab, string][] = [
     ["bookings", t("sh.tab.bookings")],
     ["schedule", t("sh.tab.schedule")],
@@ -274,6 +282,43 @@ export default function AdminPage() {
     // Every account has the guide; front desk is shown only its playbook (components/admin/guide/GuideTab.tsx).
     ["guide", t("gd.tab")],
   ];
+
+  const label = Object.fromEntries(tabs) as Partial<Record<Tab, string>>;
+  /*
+   * The navigation in five areas, each with its tabs (lib/guide/shell.ts DASHBOARD_AREAS; audit OPS-3). The front desk
+   * is shown the areas it works in, and of Setup the guide (its playbook), under Help; a set-up tab an address sends it
+   * to still opens, read-only as before, and is then shown where it is.
+   */
+  const areas = DASHBOARD_AREAS.flatMap((a) => {
+    const shown = (desk ? (a.desk ? a.tabs : [...(a.deskTabs ?? []), ...(a.id === area && !(a.deskTabs ?? []).includes(tab) && !a.desk ? [tab] : [])]) : a.tabs).filter(
+      (id) => label[id] !== undefined
+    );
+    if (shown.length === 0) return [];
+    const heading = desk && !a.desk && shown.length === 1 && shown[0] === "guide" ? t("sh.area.help") : t(`sh.area.${a.id}` as const);
+    return [{ id: a.id as DashboardArea, heading, tabs: shown }];
+  });
+  // The day's applications and flagged bookings, under Today's overview at the top of the day list.
+  const decisions = !isOwner ? (
+    <>
+      {venues.map((venue) => (
+        <div key={`approvals-${venue.id}`} id={`approvals-waiting-${venue.id}`} className="scroll-mt-4 empty:hidden">
+          <ApprovalsReview venueId={venue.id} venueName={venues.length > 1 ? venue.name : null} waitingOnly />
+        </div>
+      ))}
+      {venues.map((venue) => (
+        <RevocationFlags key={`approval-flags-${venue.id}`} venueId={venue.id} />
+      ))}
+      {venues.map((venue) => (
+        <MembershipFlags key={`membership-flags-${venue.id}`} venueId={venue.id} />
+      ))}
+    </>
+  ) : null;
+  // Where a screen's script is still arriving: its place kept, so what is below does not jump when it comes.
+  const opening = (
+    <div className="min-h-64 rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500" role="status">
+      {t("sh.tabLoading")}
+    </div>
+  );
 
   // Times on every screen below are read in the zone of the venue they belong to (useStaffClock).
   return (
@@ -323,21 +368,37 @@ export default function AdminPage() {
 
       {/* The tabs come first, under the heading: the panels below load after signing in, and above the tabs they moved them
           down under a pointer about to click one. Arriving late, they now move only what is under the tabs. */}
-      <nav aria-label={t("q8b.tabs")} className="flex flex-wrap gap-2">
-        {tabs.map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            aria-current={tab === id ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              tab === id
-                ? "bg-brand-600 text-white shadow"
-                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Two levels: each area's name, and its tabs under it. Every tab keeps its address (?tab=). */}
+      <nav aria-label={t("q8b.tabs")} data-testid="dashboard-areas">
+        <ul className="flex flex-wrap gap-x-5 gap-y-3">
+          {areas.map((a) => (
+            <li key={a.id} data-area={a.id}>
+              <span
+                id={`area-${a.id}`}
+                className={`block text-xs font-semibold uppercase tracking-wide ${a.id === area ? "text-brand-800" : "text-slate-500"}`}
+              >
+                {a.heading}
+              </span>
+              <ul aria-labelledby={`area-${a.id}`} className="mt-1 flex flex-wrap gap-1.5">
+                {a.tabs.map((id) => (
+                  <li key={id}>
+                    <button
+                      onClick={() => setTab(id)}
+                      aria-current={tab === id ? "page" : undefined}
+                      className={`inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-medium transition ${
+                        tab === id
+                          ? "bg-brand-600 text-white shadow"
+                          : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
+                      }`}
+                    >
+                      {label[id]}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {/* A venue still being set up first, before the folded panels: on a phone, what to do next is the first thing under the tabs. */}
@@ -355,30 +416,41 @@ export default function AdminPage() {
             live={venue.publishedAt !== null && venue.suspendedAt === null}
           />
         ))}
-      {/* Setting the venue up is a manager's (lib/roles.ts): front desk is not given the checklist, whose ticks it may not make. */}
+      {/* Setting the venue up is a manager's (lib/roles.ts): front desk is not given the checklist, whose ticks it may not make.
+          A branch still a draft has it in full on every tab; a live one has it as one line on Today (OPS-1). */}
       {!isOwner &&
         may?.setupChecklist !== false &&
-        venues.map((venue, i) => (
-          <SetupChecklist
-            key={venue.id}
-            venueId={venue.id}
-            venueName={venues.length > 1 ? venue.name : null}
-            startOpen={i === 0}
-            // A string, so it changes only when a step might have: a new tab, or a court added.
-            refreshKey={`${tab}:${venue.courts.length}`}
-            onGo={setTab}
-          />
-        ))}
+        venues.map((venue, i) => {
+          const live = venue.publishedAt !== null;
+          if (live && tab !== "bookings") return null;
+          return (
+            <SetupChecklist
+              key={venue.id}
+              venueId={venue.id}
+              venueName={venues.length > 1 ? venue.name : null}
+              startOpen={i === 0}
+              compact={live}
+              // A string, so it changes only when a step might have: a new tab, or a court added (a live venue's line: a court).
+              refreshKey={live ? `${venue.courts.length}` : `${tab}:${venue.courts.length}`}
+              onGo={setTab}
+            />
+          );
+        })}
 
       {/* What needs the staff's attention now stays above the tab; the account's own settings and the oversight panels come
           after the tab's work (below), so the day's bookings are not under them (docs/operations/pilot-daily-operations.md). */}
-      {isOwner && <SystemHealth />}
-      {isOwner && <ErrorsPanel />}
+      {isOwner && (
+        <Suspense fallback={null}>
+          <SystemHealth />
+          <ErrorsPanel />
+        </Suspense>
+      )}
       {isOwner && <FirstRun onSeeded={refreshVenues} />}
       {/* On a test site only (MYSENAM_SYNTHETIC_DATA=on): people to sign in as (lib/personas.ts). */}
       {isOwner && <TestAccounts />}
-      {/* Where customers book: to copy, share or print, for each venue that is live. */}
-      {!isOwner && tab === "bookings" && (
+      {/* Where customers book: to copy, share or print, for each venue that is live. With the venue's details (Setup),
+          not at the top of the day list (SYS-D9). */}
+      {!isOwner && tab === "venues" && (
         <div className="grid gap-3 lg:grid-cols-2">
           {venues
             .filter((venue) => venue.publishedAt !== null && venue.suspendedAt === null)
@@ -387,15 +459,6 @@ export default function AdminPage() {
             ))}
         </div>
       )}
-
-      {/* Applications to be approved for an activity, waiting on the venue: shown only when there are some. */}
-      {!isOwner &&
-        tab === "bookings" &&
-        venues.map((venue) => <ApprovalsReview key={`approvals-${venue.id}`} venueId={venue.id} venueName={venues.length > 1 ? venue.name : null} waitingOnly />)}
-      {/* Bookings to decide after an approval was taken back: shown only when there are some. */}
-      {!isOwner && tab === "bookings" && venues.map((venue) => <RevocationFlags key={`approval-flags-${venue.id}`} venueId={venue.id} />)}
-      {/* Bookings to decide after a membership stopped covering somebody on them: shown only when there are some. */}
-      {!isOwner && tab === "bookings" && venues.map((venue) => <MembershipFlags key={`membership-flags-${venue.id}`} venueId={venue.id} />)}
 
       {venues.length === 0 && tab !== "venues" ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
@@ -408,8 +471,10 @@ export default function AdminPage() {
           })}
         </div>
       ) : (
-        <>
-          {tab === "bookings" && <BookingsTab venues={venues} />}
+        <Suspense fallback={opening}>
+          {/* Applications to approve, and bookings flagged after an approval was taken back or a membership stopped covering
+              somebody (each shown only when there are some), under Today's overview. */}
+          {tab === "bookings" && <BookingsTab venues={venues} decisions={decisions} />}
           {tab === "schedule" && <ScheduleTab venues={venues} />}
           {tab === "occupancy" && <OccupancyTab venues={venues} />}
           {tab === "reports" && (
@@ -428,7 +493,7 @@ export default function AdminPage() {
             <VenuesTab admin={admin} venues={venues} onChange={refreshVenues} />
           )}
           {tab === "guide" && <GuideTab venues={venues} role={desk ? "desk" : "manager"} onGo={setTab} />}
-        </>
+        </Suspense>
       )}
 
       {/* The account's own settings and the oversight panels, after the tab's work. */}
@@ -446,16 +511,24 @@ export default function AdminPage() {
         {/* AI assistants signed in as this account, and a manager's venues' (docs/integrations/mcp.md#revoking). */}
         <AssistantsPanel />
 
-        {/* Every venue in counts, and the support cases customers and venues' staff sent (lib/platform-overview.ts, lib/support.ts). */}
-        {isOwner && <PlatformOverview />}
-        {/* How the venue sales pages are used, as daily totals (lib/venue-sales-counts.ts, ADR 0100). */}
-        {isOwner && <VenueSalesCounts />}
-        {isOwner && <SupportQueue />}
         {/* A venue's staff, front desk included, telling the platform's operator about a problem (lib/support.ts). */}
         {!isOwner && venues.length > 0 && <ContactMySenam venues={venues} email={admin.email} />}
+        {isOwner && (
+          <Suspense fallback={null}>
+            {/* Every venue in counts, and the support cases customers and venues' staff sent (lib/platform-overview.ts, lib/support.ts). */}
+            <PlatformOverview />
+            {/* How the venue sales pages are used, as daily totals (lib/venue-sales-counts.ts, ADR 0100). */}
+            <VenueSalesCounts />
+            <SupportQueue />
+          </Suspense>
+        )}
         {/* The owner for every venue; a manager for their own (front desk is refused). */}
         {!desk && <IntegrityCheck venues={venues} own={!isOwner} />}
-        {isOwner && <PlayerReportsPanel />}
+        {isOwner && (
+          <Suspense fallback={null}>
+            <PlayerReportsPanel />
+          </Suspense>
+        )}
         {/* Reports of messages between players: a venue's manager for its own conversations, the owner for those with no venue (lib/message-moderation.ts). */}
         {!desk && <MessageReportsPanel />}
         {/* Hosts' no-show marks in open games, and players' answers to them: a venue's manager for its own venues, the owner for all (lib/no-show-marks.ts). */}

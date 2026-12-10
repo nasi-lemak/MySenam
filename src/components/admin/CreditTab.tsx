@@ -283,6 +283,8 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   // Cancelling, giving days back and the venue's lists are a manager's (lib/roles.ts).
   const may = useStaffMay();
   const [products, setProducts] = useState<PassProduct[]>([]);
+  // The venue's list has been read: an empty one is then said, not a blank picker (OPS-14).
+  const [productsRead, setProductsRead] = useState(false);
   const [productId, setProductId] = useState("");
   const [otherTerms, setOtherTerms] = useState(false);
   const [priceReason, setPriceReason] = useState("");
@@ -306,7 +308,10 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
       fetch(`/api/admin/pass-products?venueId=${venueId}`, { cache: "no-store" }).catch(() => null),
     ]);
     if (c?.ok) setCoaches(((await readJson(c)).coaches ?? []).filter((x: { active: boolean }) => x.active));
-    if (p?.ok) setProducts((await readJson(p)).products ?? []);
+    if (p?.ok) {
+      setProducts((await readJson(p)).products ?? []);
+      setProductsRead(true);
+    }
     if (!res.ok) return;
     const data = await readJson(res);
     setPasses(data.passes);
@@ -447,6 +452,13 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
         <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           {notice}
         </div>
+      )}
+
+      {/* Nothing to sell at the counter until a manager sets passes up (OPS-14): said, to the desk and to the manager. */}
+      {productsRead && products.length === 0 && (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="nothing-to-sell">
+          {may("passProducts") ? t("cr.nothingToSellManager") : t("cr.nothingToSellDesk")}
+        </p>
       )}
 
       <form onSubmit={issue} className="mt-4 flex flex-wrap items-end gap-2">

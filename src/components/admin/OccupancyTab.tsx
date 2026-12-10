@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { StaffDateWords } from "./StaffDateWords";
 import { ActivityGlyph } from "@/components/Glyph";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, isValidDateString, todayISO } from "@/lib/time";
@@ -91,6 +92,7 @@ export function OccupancyTab({
             }}
             className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
+          <StaffDateWords value={start} />
         </label>
         <button
           type="button"

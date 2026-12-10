@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { useInUse } from "./MoreSettings";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ACTIVITY_CATEGORIES, BUILTIN_ACTIVITIES, RESOURCE_MODELS, RESOURCE_NOUNS } from "@/lib/activity-catalogue";
 import { type Activity } from "@/lib/activity-registry";
@@ -608,6 +609,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
   const t = useStaffT();
   const clock = useStaffClock();
   const [rows, setRows] = useState<SignOffRow[]>([]);
+  useInUse("sign-offs", rows.length > 0);
   const [form, setForm] = useState(EMPTY_SIGN_OFF);
   // For the number's holder, or a participant on it (a child; lib/participants.ts): theirs alone.
   const [who, setWho] = useState<PickedParticipant | null>(null);

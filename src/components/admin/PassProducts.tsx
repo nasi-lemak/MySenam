@@ -95,7 +95,7 @@ export function PassProducts({
 
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
-    <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
+    <div id="pass-products" className="mt-4 scroll-mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
       <h3 className="font-semibold">{t("p8b.prod.title")}</h3>
       <p className="mt-0.5 text-sm text-slate-600">{t("p8b.prod.intro")}</p>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}

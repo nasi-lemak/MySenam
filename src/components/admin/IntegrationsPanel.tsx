@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { useInUse } from "./MoreSettings";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AiPersonalData } from "@/lib/ai-personal-data";
 import type { ApiKey } from "@/lib/api-keys";
@@ -39,6 +40,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const [shown, setShown] = useState<{ label: string; value: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
+  useInUse("integrations", keys.length > 0 || endpoints.length > 0 || google || ai.on);
 
   const load = useCallback(async () => {
     if (!venueId) return;

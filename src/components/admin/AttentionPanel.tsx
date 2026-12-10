@@ -22,6 +22,7 @@ import type { OverdueInvoice } from "@/lib/accounts";
 import type { EnquiryAttention } from "@/lib/enquiries";
 import type { PeopleAttention as PeopleData } from "@/lib/people-attention";
 import { PeopleAttention, peopleLineCount } from "./PeopleAttention";
+import { reportToday } from "./today-signals";
 import type { CounterOwedSummary } from "@/lib/counter-owed-visibility";
 
 const REACH_STYLE: Record<UrgentNotice["reach"], string> = {
@@ -141,6 +142,29 @@ export function AttentionPanel() {
     };
   }, [load]);
 
+  // What waits for a decision, told to *Today* with where its rows are (today-signals.ts); taken back when this goes.
+  useEffect(() => {
+    if (!data) return;
+    const sum = <X,>(xs: X[] | undefined, n: (x: X) => number = () => 1) => (xs ?? []).reduce((a, x) => a + n(x), 0);
+    const comp = data.competitions;
+    const lines: [string, number, string][] = [
+      ["td.moveRequests", sum(data.classMoveRequests, (r) => (r.status === "open" && !r.requestedByMe ? 1 : 0)), "attention-move-requests"],
+      ["td.safetyFlags", sum(data.safetyFlags), "attention-safety-flags"],
+      ["td.counterOwed", sum(data.counterOwed, (c) => c.count), "counter-owed"],
+      ["td.paymentChecks", sum(data.paymentChecks, (c) => c.count), "payment-checks"],
+      ["td.refundsOverdue", sum(data.refundsOverdue, (r) => r.count), "attention"],
+      ["td.competitions", (comp?.stranded.length ?? 0) + (comp?.undrawn.length ?? 0) + (data.messageModeration?.openReports ?? 0) + (data.messageModeration?.reviewRequests ?? 0), "competition-attention"],
+      ["td.enquiries", data.enquiries?.total ?? 0, "attention-enquiries"],
+      ["td.accounts", sum(data.accountsOverdue), "attention-overdue-accounts"],
+      ["td.uncovered", sum(data.uncovered), "attention"],
+      ["td.guardians", sum(data.guardianTasks) + sum(data.guardianReviews), "attention"],
+    ];
+    for (const [key, count, target] of lines) reportToday({ key: `attention:${key}`, label: t.plural(key, count), count, target });
+    return () => {
+      for (const [key] of lines) reportToday({ key: `attention:${key}`, label: "", count: 0, target: "" });
+    };
+  }, [data, t]);
+
   const overdue = data?.refundsOverdue ?? [];
   const paymentChecks = data?.paymentChecks ?? [];
   const counterOwed = data?.counterOwed ?? [];
@@ -234,10 +258,10 @@ export function AttentionPanel() {
 
   const reach = reachLabels(t);
   return (
-    <section className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label={t("att.title")}>
+    <section id="attention" className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label={t("att.title")}>
       {data.people && peopleLines > 0 && <PeopleAttention data={data.people} />}
       {compLines > 0 && (
-        <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" data-testid="competition-attention">
+        <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" id="competition-attention" data-testid="competition-attention">
           <strong>{t("fx10.att.title")}</strong>
           {moved && <p role="status">{moved}</p>}
           {[...days.values()].map((d) => {
@@ -285,7 +309,7 @@ export function AttentionPanel() {
         </div>
       )}
       {enquiries.total > 0 && (
-        <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" data-testid="attention-enquiries">
+        <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" id="attention-enquiries" data-testid="attention-enquiries">
           <strong>{t.plural("enq.att.title", enquiries.total)}</strong>
           {enquiries.items.map((e) => (
             <p key={e.id}>
@@ -298,7 +322,7 @@ export function AttentionPanel() {
         </div>
       )}
       {overdueAccounts.length > 0 && (
-        <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" data-testid="attention-overdue-accounts">
+        <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" id="attention-overdue-accounts" data-testid="attention-overdue-accounts">
           <strong>{t("fx4.att.accTitle")}</strong>
           {overdueAccounts.slice(0, 20).map((o) => (
             <p key={o.id}>
@@ -310,7 +334,7 @@ export function AttentionPanel() {
         </div>
       )}
       {flags.length > 0 && (
-        <div className="mb-3 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" data-testid="attention-safety-flags">
+        <div className="mb-3 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" id="attention-safety-flags" data-testid="attention-safety-flags">
           <strong>{t.plural("fx9.att.title", flags.length)}</strong>
           <p className="mt-0.5 text-xs">{t("fx9.att.help")}</p>
           <ul className="mt-1 space-y-2 text-xs">
@@ -361,7 +385,7 @@ export function AttentionPanel() {
         </div>
       )}
       {moveRequests.length > 0 && (
-        <div className="mb-3 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" data-testid="attention-move-requests">
+        <div className="mb-3 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" id="attention-move-requests" data-testid="attention-move-requests">
           <ClassMoveRequestList requests={moveRequests} onChanged={() => void load()} />
         </div>
       )}
@@ -456,7 +480,7 @@ export function AttentionPanel() {
         </div>
       )}
       {paymentChecks.length > 0 && (
-        <div className="mb-3 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-red-800" data-testid="payment-checks">
+        <div className="mb-3 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-red-800" id="payment-checks" data-testid="payment-checks">
           <strong>{t("hd1.att.checks")}</strong>{" "}
           {t("hd1.att.checksHelp", {
             list: paymentChecks.map((v) => t("hd1.att.checksVenue", { venue: v.venueName, count: v.count, amount: money(v.owed), date: v.oldest })).join("; "),
@@ -466,6 +490,7 @@ export function AttentionPanel() {
       {counterOwed.length > 0 && (
         <div
           className={`mb-3 rounded-lg border bg-white px-3 py-2 text-sm ${counterOwed.some((v) => v.overdue > 0) ? "border-red-200 text-red-800" : "border-amber-200 text-amber-900"}`}
+          id="counter-owed"
           data-testid="counter-owed"
         >
           <strong>{t("vis.att.counter")}</strong>{" "}

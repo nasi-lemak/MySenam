@@ -8,7 +8,7 @@ import { supervisorsText } from "./RosterPanel";
 import { EnquiriesPanel } from "./EnquiriesPanel";
 import { ChangeTime } from "@/components/ChangeTime";
 import { LessonCoach } from "./LessonCoach";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { addDays, formatHour, todayISO } from "@/lib/time";
 import { COUNTER_METHODS, HIRE_CONDITIONS, hireOverdue, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
 import type { BookingStatus, CounterMethod, PaidVia } from "@/lib/types";
@@ -43,6 +43,9 @@ import { SessionMessageButton } from "./SessionMessages";
 import { StatusPill } from "@/components/StatusPill";
 import { KitStillOut } from "./KitStillOut";
 import { DeskExtras } from "./DeskExtras";
+import { TodayOverview } from "./TodayOverview";
+import { FocusPanel } from "./FocusPanel";
+import { StaffDateWords } from "./StaffDateWords";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -59,7 +62,8 @@ function columns(t: StaffT, showVenue: boolean): string[] {
     t("bk.col.payment"),
     t("bk.col.attendance"),
     t("bk.col.kit"),
-    "",
+    // The actions column: no heading drawn, one said (SYS-A13).
+    t("p8a.day.actions"),
   ];
 }
 
@@ -143,7 +147,14 @@ export interface DayVenue {
   name: string;
 }
 
-export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
+export function BookingsTab({
+  venues = [],
+  decisions,
+}: {
+  venues?: DayVenue[];
+  /** What the dashboard puts under *Today*'s overview: the venue's applications and flagged bookings waiting for a decision. */
+  decisions?: ReactNode;
+} = {}) {
   const t = useStaffT();
   // The venue's tab by the name on this account's tab bar (B92).
   const tabName = useTabName();
@@ -229,6 +240,16 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
   const actingOn = useRef<string | null>(null);
   const setError = useCallback((message: string | null) => setFailure(message === null ? null : { message, code: actingOn.current }), []);
   const [busy, setBusy] = useState(false);
+  // A booking's payment, check-in or no-show sent and not yet answered: its control says so until the list is read again (OPS-11).
+  const [pending, setPending] = useState<string | null>(null);
+  const whilePending = useCallback(async (key: string, run: () => Promise<unknown> | unknown) => {
+    setPending(key);
+    try {
+      await run();
+    } finally {
+      setPending((p) => (p === key ? null : p));
+    }
+  }, []);
   // Money handed back at the counter that day (lib/counter-refunds.ts), for the till.
   const [payouts, setPayouts] = useState<CounterPayout[]>([]);
   // A booking being cancelled: what was paid and how, the venue's terms, and the ways to settle it.
@@ -855,7 +876,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.paymentFailed")));
-      load();
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.paymentFailed"));
     }
@@ -886,7 +907,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       if (lines) return setAdmitting({ code, out, lines, note: "", ...(paidVia ? { paidVia } : {}) });
       if (!res.ok) throw new Error(t.err(data, t("bk.checkInFailed")));
       setAdmitting(null);
-      load();
+      await load();
       if (data.paymentError) setError(t("fd.in.notPaid", { code, reason: t.err(data.paymentError, t("bk.paymentFailed")) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.checkInFailed"));
@@ -1028,7 +1049,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.updateFailed")));
-      load();
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.updateFailed"));
     }
@@ -1061,7 +1082,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     setPaying,
     checkingIn,
     setCheckingIn,
-    checkInFor,
+    checkInFor: (b: AdminBookingRow, via?: CounterMethod) => whilePending(`in:${b.code}`, () => checkInFor(b, via)),
+    pending,
     admitting,
     setAdmitNote: (code: string, note: string) => setAdmitting((a) => (a && a.code === code ? { ...a, note } : a)),
     decideAdmission: (_code: string, admit: boolean) => decideAdmission(admit),
@@ -1084,9 +1106,9 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     failure: null,
     readAt,
     dismissFailure: () => setFailure(null),
-    togglePaid,
-    toggleCheckIn,
-    toggleNoShow,
+    togglePaid: (code: string, paid: boolean, via?: CounterMethod) => whilePending(`pay:${code}`, () => togglePaid(code, paid, via)),
+    toggleCheckIn: (code: string, out: boolean) => whilePending(`in:${code}`, () => toggleCheckIn(code, out)),
+    toggleNoShow: (code: string, noShow: boolean) => whilePending(`noshow:${code}`, () => toggleNoShow(code, noShow)),
     markPerson,
     openKit,
     openMove,
@@ -1137,9 +1159,38 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
     setHits(null);
   };
 
+  // *Today* (OPS-1, OPS-2) on today's list: the day in numbers moves into it from the line of figures.
+  const today = todayLocal();
+  const isToday = date === today;
+  /** A line of *Today* names a booking: picked out in the list and scrolled to, again if it already was. */
+  const openRow = (code: string) => {
+    if (code === found) {
+      const marked = [...document.querySelectorAll<HTMLElement>('[data-found="true"]')];
+      (marked.find((el) => el.getClientRects().length > 0) ?? marked[0])?.scrollIntoView?.({ block: "center" });
+    } else setFound(code);
+  };
+
   return (
     <div className="space-y-4">
       <style>{PRINT_CSS}</style>
+      {isToday &&
+        (bookings ? (
+          <TodayOverview
+            date={date}
+            bookings={bookings}
+            kitOut={kitOut}
+            owedCount={owed.length + feesOwed.length}
+            now={readAt}
+            revenue={revenue}
+            collected={collected}
+            outstanding={outstanding}
+            onOpen={openRow}
+          />
+        ) : (
+          // Its place kept while the day is read, so nothing below moves when it arrives.
+          <div className="min-h-32 rounded-xl border border-slate-200 bg-white" aria-hidden="true" data-testid="today-placeholder" />
+        ))}
+      {decisions}
       <AttentionPanel />
       <EnquiriesPanel />
       <EntryDesk venues={venues} />
@@ -1175,7 +1226,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
           type="button"
           onClick={() => setScanning(true)}
           title={t("qr.openTitle")}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent shadow-sm hover:bg-accent-hover"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover"
           data-testid="qr-open"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1229,9 +1280,15 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             className="min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
         </label>
+        <StaffDateWords value={date} />
+        {!isToday && (
+          <button type="button" onClick={() => setDate(today)} className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
+            {t("td.backToday")}
+          </button>
+        )}
         <NewBooking venues={venues} date={date} linkRef={newBookingRef} />
         <UpdatedNote at={updatedAt} />
-        {bookings && (
+        {bookings && !isToday && (
           <>
             <div className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-sm shadow-sm">
               <span className="text-slate-500">{t("bk.count")}</span>{" "}
@@ -1261,12 +1318,12 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
 
       {bookings && bookings.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="day-filters">
-          <label className="inline-flex items-center gap-1.5">
-            <input type="checkbox" checked={onlyUnpaid} onChange={(e) => setOnlyUnpaid(e.target.checked)} />
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1">
+            <input type="checkbox" className="h-5 w-5" checked={onlyUnpaid} onChange={(e) => setOnlyUnpaid(e.target.checked)} />
             {t("p8a.day.unpaid")}
           </label>
-          <label className="inline-flex items-center gap-1.5">
-            <input type="checkbox" checked={onlyNotIn} onChange={(e) => setOnlyNotIn(e.target.checked)} />
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1">
+            <input type="checkbox" className="h-5 w-5" checked={onlyNotIn} onChange={(e) => setOnlyNotIn(e.target.checked)} />
             {t("p8a.day.notIn")}
           </label>
           {dayVenues.length > 1 && (
@@ -1311,6 +1368,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
       )}
 
       {moving && (
+        <FocusPanel key={`move-${moving.code}`} label={t("bk.moveWhich", { code: moving.code })} onClose={() => setMoving(null)} testId="move-panel">
         <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bk.moveWhich", { code: moving.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bk.moveHelp")}</p>
@@ -1332,9 +1390,11 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             </button>
           </div>
         </div>
+        </FocusPanel>
       )}
 
       {laneFor && (
+        <FocusPanel key={`lane-${laneFor.code}`} label={t("bowl.laneWhich", { code: laneFor.code })} onClose={() => setLaneFor(null)}>
         <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bowl.laneWhich", { code: laneFor.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bowl.laneHelp")}</p>
@@ -1359,13 +1419,17 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             </button>
           </div>
         </div>
+        </FocusPanel>
       )}
 
       {cancelling && (
-        <CancelPanel preview={cancelling.preview} venueId={cancelling.venueId} onChoose={(o) => void confirmCancel(o)} onClose={() => setCancelling(null)} />
+        <FocusPanel key={`cancel-${cancelling.preview.code}`} label={t("fp.cancel", { code: cancelling.preview.code })} onClose={() => setCancelling(null)} testId="cancel-focus">
+          <CancelPanel preview={cancelling.preview} venueId={cancelling.venueId} onChoose={(o) => void confirmCancel(o)} onClose={() => setCancelling(null)} />
+        </FocusPanel>
       )}
 
       {seriesMove && (
+        <FocusPanel key={`series-move-${seriesMove}`} label={t("fp.seriesMove", { series: seriesMove })} onClose={() => setSeriesMove(null)}>
         <SeriesMovePanel
           key={seriesMove}
           seriesCode={seriesMove}
@@ -1377,18 +1441,22 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
           }}
           onClose={() => setSeriesMove(null)}
         />
+        </FocusPanel>
       )}
 
       {seriesCx && (
-        <SeriesCancelPanel
-          state={seriesCx}
-          onChange={setSeriesCx}
-          onConfirm={() => void confirmSeriesCancel()}
-          onClose={() => setSeriesCx(null)}
-        />
+        <FocusPanel key={`series-cancel-${seriesCx.seriesCode}`} label={t("p8a.sx.title", { series: seriesCx.seriesCode })} onClose={() => setSeriesCx(null)}>
+          <SeriesCancelPanel
+            state={seriesCx}
+            onChange={setSeriesCx}
+            onConfirm={() => void confirmSeriesCancel()}
+            onClose={() => setSeriesCx(null)}
+          />
+        </FocusPanel>
       )}
 
       {correcting && (
+        <FocusPanel key={`correct-${correcting.b.code}`} label={t("p8a.fix.title", { code: correcting.b.code })} onClose={() => setCorrecting(null)}>
         <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm" data-testid="correct-details">
           <p className="font-semibold">{t("p8a.fix.title", { code: correcting.b.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("p8a.fix.help")}</p>
@@ -1436,8 +1504,10 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             </button>
           </div>
         </div>
+        </FocusPanel>
       )}
 
+      <div id="owed-refunds" className="scroll-mt-4">
       <OwedRefunds
         owed={owed}
         fees={feesOwed}
@@ -1448,6 +1518,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         }}
         onError={setError}
       />
+      </div>
       <HistoricalRefunds
         onDone={(done) => {
           setError(null);
@@ -1480,7 +1551,9 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
         </div>
       )}
 
-      {changing?.coachId && (
+      {changing && (
+        <FocusPanel key={`change-${changing.code}`} label={t("fp.change", { code: changing.code })} onClose={() => setChanging(null)} testId="change-focus">
+      {changing.coachId && (
         <LessonCoach
           venueId={changing.venueId}
           sport={changing.sport}
@@ -1497,7 +1570,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
           onMoney={setCoachMoney}
         />
       )}
-      {changing && !moneyAsked && (
+      {!moneyAsked && (
         <ChangeTime
           key={changing.code}
           booking={changing}
@@ -1534,6 +1607,8 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
           }}
           onClose={() => setChanging(null)}
         />
+      )}
+        </FocusPanel>
       )}
 
       <KitStillOut hires={venueFilter === "" ? kitOut : kitOut.filter((h) => String(h.venueId) === venueFilter)} now={readAt} onTakeBack={openReturn} />
@@ -1751,7 +1826,7 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
               same bookings are a list of cards, because a twelve-column table
               on a 390px screen means scrolling sideways to find the button you
               press the most. */}
-          <ul className="space-y-3 lg:hidden print:hidden">
+          <ul className="space-y-3 min-[1100px]:hidden print:hidden">
             {shown.map((b) => (
               <li
                 key={b.id}
@@ -1810,13 +1885,13 @@ export function BookingsTab({ venues = [] }: { venues?: DayVenue[] } = {}) {
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm lg:block print:block print:overflow-visible print:shadow-none">
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm min-[1100px]:block print:block print:overflow-visible print:shadow-none">
             <table className="w-full min-w-[860px] text-sm print:min-w-0">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   {columns(t, showVenue).map((label, i, all) => (
                     <th key={i} className={`px-3 py-2 font-semibold${i === all.length - 1 ? " print:hidden" : ""}`}>
-                      {label}
+                      {i === all.length - 1 ? <span className="sr-only">{label}</span> : label}
                     </th>
                   ))}
                 </tr>
@@ -1911,6 +1986,8 @@ interface Act {
   checkingIn: string | null;
   setCheckingIn: (code: string | null) => void;
   checkInFor: (b: AdminBookingRow, via?: CounterMethod) => void;
+  /** A payment (`pay:CODE`), check-in (`in:CODE`) or no-show (`noshow:CODE`) sent and not yet answered: its control is busy. */
+  pending: string | null;
   admitting: Admitting | null;
   setAdmitNote: (code: string, note: string) => void;
   decideAdmission: (code: string, admit: boolean) => void;
@@ -2088,7 +2165,7 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
   );
 }
 
-const CHIP = "inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold transition";
+const CHIP = "inline-flex min-h-8 items-center rounded-full px-2.5 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-70";
 
 function SeriesChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
@@ -2443,6 +2520,13 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         {`✓ ${t("bk.via.online")}`}
       </span>
     );
+  // Sent and not yet answered: said so, never shown as still unpaid (OPS-11).
+  if (act.pending === `pay:${b.code}`)
+    return (
+      <button type="button" disabled aria-busy="true" className={`${CHIP} bg-slate-100 text-slate-700`}>
+        {t("c.recording")}
+      </button>
+    );
   const asking = act.paying === b.code || (b.seriesCode !== null && act.paying === `series:${b.seriesCode}`);
   if (!paid && asking) {
     const series = act.paying !== b.code;
@@ -2673,6 +2757,13 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   const clock = useStaffClock();
   if (b.status !== "confirmed") return <span className="text-xs text-slate-500">—</span>;
+  // A check-in or no-show sent and not yet answered: said so until the list is read again (OPS-11).
+  if (act.pending === `in:${b.code}` || act.pending === `noshow:${b.code}`)
+    return (
+      <button type="button" disabled aria-busy="true" className={`${CHIP} bg-slate-100 text-slate-700`}>
+        {t("c.recording")}
+      </button>
+    );
   // The customer's own check-in (QR code or door code) proves nobody is here: seen, and one tap to confirm it as attendance (ADR 0058).
   if (b.checkedInAt && b.checkInSource && !b.checkInConfirmed && !b.checkedOutAt)
     return (
@@ -3007,7 +3098,7 @@ function RowMenu({ b, act }: { b: AdminBookingRow; act: Act }) {
   if (b.status !== "confirmed") return null;
   return (
     <details className="relative inline-block text-left">
-      <summary className="inline-flex min-h-7 cursor-pointer list-none items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500">
+      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500">
         {t("p8a.day.actions")} ▾
       </summary>
       <div

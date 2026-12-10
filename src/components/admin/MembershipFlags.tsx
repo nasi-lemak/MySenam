@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useStaffT } from "@/components/admin/StaffLanguage";
 import type { MembershipFlag } from "@/lib/membership-flags";
 import { formatMinute } from "@/lib/interval";
+import { reportToday } from "./today-signals";
 
 /**
  * Bookings to decide after a membership stopped covering somebody on them
@@ -27,6 +28,11 @@ export default function MembershipFlags({ venueId }: { venueId: number }) {
       .catch((err) => setError(err instanceof Error ? err.message : t("c.failed")));
   }, [venueId, t]);
   useEffect(() => load(), [load]);
+  // Told to *Today*, with where the rows are (today-signals.ts); taken back when this goes.
+  useEffect(() => {
+    reportToday({ key: `membership-flags:${venueId}`, label: t.plural("td.membershipFlags", flags.length), count: flags.length, target: `membership-flags-${venueId}` });
+  }, [venueId, flags.length, t]);
+  useEffect(() => () => reportToday({ key: `membership-flags:${venueId}`, label: "", count: 0, target: "" }), [venueId]);
 
   async function resolve(f: MembershipFlag) {
     const note = window.prompt(t("mv6.flags.resolvePrompt", { code: f.bookingCode }));
@@ -49,7 +55,7 @@ export default function MembershipFlags({ venueId }: { venueId: number }) {
   const why = (f: MembershipFlag) =>
     t(f.reason === "revoked" ? "mv6.flags.revoked" : f.reason === "uncovered" ? "mv6.flags.uncovered" : f.reason === "suspended" ? "ms7.bk.flagSuspended" : "mv6.flags.cancelled");
   return (
-    <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+    <section id={`membership-flags-${venueId}`} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
       <h3 className="font-semibold text-amber-900">{t("mv6.flags.title")}</h3>
       <p className="text-xs text-amber-900">{t("mv6.flags.intro")}</p>
       {error && <p className="text-red-700">{error}</p>}

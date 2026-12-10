@@ -116,6 +116,28 @@ describe("what changed against the period before", () => {
     expect(lines[3]).toBe("−2 on the 30 days before (5)");
   });
 
+  it("says new, not a percentage nobody reads, for a rise from almost nothing (OPS-19)", async () => {
+    const b = body(30);
+    serve({ ...b, previous: { ...b.previous, collected: 2 } });
+    render(<ReportsTab venues={[{ id: 1, name: "Arena" }] as never} />);
+    await act(async () => {});
+    const first = screen.getAllByTestId("vs-before")[0].textContent ?? "";
+    expect(first).toMatch(/^\+RM ?118 \(new\) on the 30 days before \(RM ?2\)$/);
+    expect(first).not.toMatch(/%/);
+  });
+
+  it("names the months on the takings chart, with the year on the first (OPS-19)", async () => {
+    const b = body(30);
+    const month = (m: string) => ({ month: m, expected: 100, collected: 100, hours: 4 });
+    serve({ ...b, report: { ...b.report, byMonth: [month("2026-11"), month("2026-12"), month("2027-01")] } });
+    render(<ReportsTab venues={[{ id: 1, name: "Arena" }] as never} />);
+    await act(async () => {});
+    expect(screen.getByText("Nov 2026")).toBeTruthy();
+    expect(screen.getByText("Dec")).toBeTruthy();
+    expect(screen.getByText("Jan 2027")).toBeTruthy();
+    expect(screen.queryByText("11")).toBeNull();
+  });
+
   it("is left out when there is no period before to compare with", async () => {
     serve({ ...body(30), previous: null });
     render(<ReportsTab venues={[{ id: 1, name: "Arena" }] as never} />);

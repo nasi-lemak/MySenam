@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { useInUse } from "./MoreSettings";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AdvisorySession, Qualification, RoleChangePreview, RosterException, RosterFlag, RosterPerson, RosterRole, Shift, SupervisionRule, UncoveredSession } from "@/lib/rosters";
 import { QUALIFICATION_LEVELS, type QualificationLevel } from "@/lib/restriction-strength";
@@ -75,6 +76,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
   const t = useStaffT();
   const clock = (minute: number) => formatMinute(minute, t.locale);
   const [data, setData] = useState<Overview | null>(null);
+  useInUse("roster", !!data && (data.people.length > 0 || data.shifts.length > 0 || data.rules.length > 0 || data.qualifications.length > 0));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
