@@ -236,6 +236,51 @@ describe("the page's controls", () => {
   });
 });
 
+describe("the result, on a phone", () => {
+  const sel = { types: ["gym-and-fitness"] as never, activities: [] };
+  const doc = new DOMParser().parseFromString(renderToString(<FitGuide view={fitView(sel)} t={t} price="From RM19.90 a month" />), "text/html");
+  const glance = doc.querySelector("#fit-result")!;
+
+  it("leads with what the owner gains and the price line; the counts by what each capability takes come after them", () => {
+    const parts = [...glance.children];
+    const gains = glance.querySelector('[data-testid="fit-gains"]')!;
+    const price = glance.querySelector('[data-testid="fit-price"]')!;
+    const counts = glance.querySelector('[data-testid="fit-counts"]')!;
+    // In the page's order, and on a phone the counts move to the end (the opening is a column).
+    expect(parts.indexOf(gains)).toBeLessThan(parts.indexOf(price));
+    expect(parts.indexOf(price)).toBeLessThan(parts.indexOf(counts));
+    expect(glance.className).toContain("flex-col");
+    expect(counts.className).toContain("max-sm:order-last");
+    // A phone's own: the full outcomes follow on a wider screen.
+    expect(gains.className).toContain("sm:hidden");
+    const items = [...gains.querySelectorAll("li")];
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(3);
+    // Each is an outcome the choice's capabilities carry, said as the outcomes section says it.
+    const outcomes = doc.querySelector("#outcomes")!.textContent!;
+    for (const li of items) expect(outcomes).toContain(li.textContent!);
+    expect(price.textContent).toContain("From RM19.90 a month");
+    expect(price.querySelector('a[href="/pricing"]')).not.toBeNull();
+  });
+
+  it("keeps the way on to the form in reach: a bar at the foot of a phone's screen, with the choice in its address", () => {
+    const bar = doc.querySelector('[data-testid="fit-sticky"]')!;
+    expect(bar.className).toContain("sticky");
+    expect(bar.className).toContain("bottom-0");
+    expect(bar.className).toContain("sm:hidden");
+    const link = bar.querySelector("a")!;
+    expect(link.textContent).toBe("List your venue with these choices");
+    expect(link.getAttribute("href")).toBe(doc.querySelector("#start a")!.getAttribute("href"));
+    expect(link.getAttribute("href")).toMatch(/^\/list-your-venue\?fit=types:gym-and-fitness/);
+    expect(link.className).toContain("min-h-11");
+  });
+
+  it("states no price where none was given", () => {
+    const bare = new DOMParser().parseFromString(renderToString(<FitGuide view={fitView(sel)} t={t} />), "text/html");
+    expect(bare.querySelector('[data-testid="fit-price"]')).toBeNull();
+  });
+});
+
 // The same rule as tests/form-labels.test.ts, for the pages and components this guide adds: a field has a label around it or pointing at it.
 function unnamedFields(file: string): string[] {
   const text = fs.readFileSync(file, "utf8");

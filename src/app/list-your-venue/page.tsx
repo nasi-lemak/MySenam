@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isMarketplace } from "@/lib/mode";
 import { serverT } from "@/lib/locale";
+import { venueOffer } from "@/lib/venue-offer";
+import { gatewayUnverified } from "@/components/fit/offer-text";
 import ApplyForm from "./ApplyForm";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("apply.title") };
 }
 
-/** Where a venue asks to join. A business's own copy has no such page. */
-export default function ListYourVenuePage() {
+/**
+ * Where a venue asks to join. A business's own copy has no such page. Online payment is said with the sales page's
+ * note while this country's gateway is not live-verified (docs/features/venue-guide.md#the-sales-page).
+ */
+export default async function ListYourVenuePage() {
   if (!isMarketplace()) notFound();
-  return <ApplyForm />;
+  return <ApplyForm paymentUnverified={gatewayUnverified(await venueOffer())} />;
 }

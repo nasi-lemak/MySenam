@@ -244,6 +244,17 @@ describe("what a business type's page shows", () => {
       .join("\n");
     for (const word of [/testimonial/i, /\bsavings?\b/i, /\bsave (you|money|time|up)\b/i, /\d+\s?%/, /guarantee/i, /best[- ]in/i, /trusted by/i, /\bfastest\b/i, /\bcheapest\b/i]) expect(text, String(word)).not.toMatch(word);
   });
+
+  it("makes no promise on the sales pages, `/pricing` or the sign-up form that is not a capability: no outcome, figure or result", () => {
+    const keys = (Object.keys(DICTIONARIES.en) as Phrase[]).filter((k) => /^(fv|pricing|apply)\./.test(k));
+    expect(keys.length).toBeGreaterThan(100);
+    const text = keys.map((k) => DICTIONARIES.en[k]).join("\n");
+    for (const word of [
+      /testimonial/i, /\bsavings?\b/i, /\bsave (you|money|time|up)\b/i, /\d+\s?%/, /guarantee/i, /best[- ]in/i, /trusted by/i, /\bfastest\b/i, /\bcheapest\b/i,
+      /quiet hours/i, /\bfill (your|the)\b/i, /more (bookings|customers|revenue|income)/i, /\bgrow your\b/i, /\bboost/i, /\bincrease your\b/i,
+    ])
+      expect(text, String(word)).not.toMatch(word);
+  });
 });
 
 describe("a selection of several kinds of business", () => {

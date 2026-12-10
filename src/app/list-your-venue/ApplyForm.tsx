@@ -27,7 +27,8 @@ const EMPTY = {
   website: "",
 };
 
-export default function ApplyForm() {
+/** `paymentUnverified`: this country's online payment has not been checked against the live service, so it is said. */
+export default function ApplyForm({ paymentUnverified = false }: { paymentUnverified?: boolean }) {
   const t = useT();
   const [form, setForm] = useState(EMPTY);
   const [pin, setPin] = useState<MapPoint | null>(null);
@@ -107,6 +108,11 @@ export default function ApplyForm() {
             {t("pricing.see")}
           </Link>
         </p>
+        {paymentUnverified && (
+          <p className="mt-2 text-sm text-amber-900" data-testid="apply-unverified">
+            {t("fv.fact.directNote")}
+          </p>
+        )}
       </div>
       {fit && <SalesCount beacons={REGISTER_START} />}
       {sendFit && (

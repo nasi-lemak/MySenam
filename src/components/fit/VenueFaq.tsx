@@ -2,12 +2,13 @@ import type { Phrase, T } from "@/lib/i18n";
 import { BUILTIN_ACTIVITIES } from "@/lib/activity-catalogue";
 import { plainAmount } from "@/lib/region";
 import type { VenueOffer } from "@/lib/venue-offer";
-import { monthsText } from "./offer-text";
+import { gatewayUnverified, monthsText } from "./offer-text";
 
 /**
  * What venues ask, answered from what the code and the pricing settings hold true (docs/features/venue-guide.md#the-sales-page).
  * An answer that rests on a setting is given only where the setting makes it true: what is counted only with tiers, the
- * WhatsApp answer only on an install that sends WhatsApp. Where the registry already says it, its words are used.
+ * WhatsApp answer only on an install that sends WhatsApp; the fee said to be set by size only when it is; online payment
+ * with the note that it is not yet live-verified while that is so. Where the registry already says it, its words are used.
  * Plain `<details>`, so every answer is in the page and opens with no script.
  */
 export default function VenueFaq({ t, offer }: { t: T; offer: VenueOffer }) {
@@ -41,8 +42,8 @@ export default function VenueFaq({ t, offer }: { t: T; offer: VenueOffer }) {
 export function venueFaqItems(t: T, offer: VenueOffer): { id: string; q: string; a: string }[] {
   const charged = offer.pricing.kind !== "free";
   return [
-    { id: "commission", q: t("fv.faq.commission"), a: t(charged ? "fv.faq.commissionA" : "fv.faq.commissionAFree") },
-    { id: "money", q: t("fv.faq.money"), a: t("fv.faq.moneyA") },
+    { id: "commission", q: t("fv.faq.commission"), a: t(offer.pricing.kind === "tiers" ? "fv.faq.commissionA" : charged ? "fv.faq.commissionAFlat" : "fv.faq.commissionAFree") },
+    { id: "money", q: t("fv.faq.money"), a: [t("fv.faq.moneyA"), gatewayUnverified(offer) ? t("fv.fact.directNote") : null].filter(Boolean).join(" ") },
     { id: "setup", q: t("fv.faq.setup"), a: charged ? t("fv.faq.setupA", { months: monthsText(t, offer.freeMonths) }) : t("fv.hero.ctaNoteFree") },
     { id: "try", q: t("fv.faq.try"), a: t("fv.faq.tryA") },
     ...(offer.pricing.kind === "tiers" ? [{ id: "counted", q: t("fv.faq.counted"), a: t("fv.price.countedBody") }] : []),

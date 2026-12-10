@@ -27,6 +27,11 @@ import { ctaCount } from "@/lib/venue-sales-events";
  * leads and its description follows, and a long list shows a few and folds
  * the rest.
  *
+ * On a phone the opening leads with what the choice changes for the business
+ * (the first outcome of each theme) and the price line, the counts by what each
+ * capability takes come after them, and a bar with the way on to the form stays
+ * at the foot of the screen while the explanation is read.
+ *
  * Server-rendered, so it is in the page a search engine reads. Every claim in
  * it comes from the capability registry through `fitView` (less what the
  * install does not offer); the words from the customer dictionaries in the
@@ -91,7 +96,8 @@ function Chip({ chip, notLive }: { chip: ChipPresentation; notLive: string | nul
   );
 }
 
-export default function FitGuide({ view, t }: { view: FitView; t: T }) {
+/** `price`: the least a venue pays, said as the hero says it (`priceLine`), from the offer the invoices are priced by. */
+export default function FitGuide({ view, t, price }: { view: FitView; t: T; price?: string }) {
   const workflows = presentWorkflows(view, t);
   const walkText: WalkthroughText = {
     stepN: t("fit.step.n"),
@@ -109,6 +115,8 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
   const chosen = list(t, [...view.types.map((id) => typeName(t, id)), ...view.selection.activities.map((k) => activityName(t, k))]);
   const more = (n: number) => t("fv.all.more", { n });
   const themes = OUTCOME_THEMES.filter((th) => view.outcomes[th].length > 0);
+  // What the owner gains, first on a phone: the first outcome of each theme, at most three.
+  const gains = themes.map((th) => byOutcome(t, view.outcomes[th])[0]).slice(0, 3);
 
   const sections = [
     { id: "glance", title: t("fv.res.glance") },
@@ -127,7 +135,7 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
   return (
     <div className="space-y-12">
       {/* Where "See how it fits" lands: what was chosen, what its capabilities take, and the way back up to the picker. */}
-      <section id="fit-result" tabIndex={-1} aria-labelledby="glance-h" className="scroll-mt-20 space-y-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 focus:outline-none sm:p-5">
+      <section id="fit-result" tabIndex={-1} aria-labelledby="glance-h" className="flex scroll-mt-20 flex-col gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 focus:outline-none sm:p-5">
         <h2 id="glance-h" className={H2}>
           <span id="glance" className="scroll-mt-20">
             {t("fv.res.glance")}
@@ -139,7 +147,25 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
             {t("fit.sel.change")}
           </a>
         </p>
-        <dl aria-label={t("fv.res.counts")} className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="fit-counts">
+        {gains.length > 0 && (
+          <div className="sm:hidden" data-testid="fit-gains">
+            <h3 className="m-0 text-base font-semibold text-slate-900">{t("fit.out.title")}</h3>
+            <ul className="m-0 mt-1 list-disc space-y-1 pl-5 text-slate-800">
+              {gains.map((g) => (
+                <li key={g.key}>{g.outcome}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {price && (
+          <p className="m-0 flex flex-wrap items-center gap-x-3 font-semibold text-slate-900" data-testid="fit-price">
+            <span>{price}</span>
+            <Link href="/pricing" data-count={ctaCount("result-pricing")} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-800 underline sm:min-h-9">
+              {t("fit.cta.pricing")}
+            </Link>
+          </p>
+        )}
+        <dl aria-label={t("fv.res.counts")} className="m-0 grid grid-cols-2 gap-2 max-sm:order-last sm:grid-cols-5" data-testid="fit-counts">
           {AVAILABILITY_ORDER.map((a) => (
             <div key={a} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
               <dt className="text-xs text-slate-600">
@@ -395,6 +421,16 @@ export default function FitGuide({ view, t }: { view: FitView; t: T }) {
         </p>
         <p className="m-0 mt-3 text-xs text-slate-600">{t("fit.cta.privacy")}</p>
       </section>
+
+      {/* On a phone the way on stays in reach: held at the foot of the screen while the explanation is read, and at
+          rest after it, so it never covers the page's footer. A choice has been made, or this page would not show. */}
+      {!view.empty && (
+        <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 py-3 shadow-[0_-2px_8px_rgba(15,23,42,0.08)] sm:hidden" data-testid="fit-sticky">
+          <Link href={applyAddress(view.selection)} data-count={ctaCount("result-apply")} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
+            {t("fit.cta.button")}
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

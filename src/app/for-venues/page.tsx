@@ -6,6 +6,7 @@ import AiAssistants from "@/components/fit/AiAssistants";
 import CapabilityOverview from "@/components/fit/CapabilityOverview";
 import FitGuide from "@/components/fit/FitGuide";
 import FitPicker from "@/components/fit/FitPicker";
+import { priceLine } from "@/components/fit/offer-text";
 import GettingStarted from "@/components/fit/GettingStarted";
 import IntegrationsOverview from "@/components/fit/IntegrationsOverview";
 import OfferFacts from "@/components/fit/OfferFacts";
@@ -91,7 +92,7 @@ export default async function ForVenuesPage({ searchParams }: Props) {
           <p className="mt-2 text-slate-600">{t("fit.lead")}</p>
         </header>
         <FitPicker selection={selection} t={t} guidesHeading="h2" />
-        <FitGuide view={view} t={t} />
+        <FitGuide view={view} t={t} price={priceLine(t, offer)} />
         <PricingPreview t={t} offer={offer} />
         {ai}
         <SalesCount beacons={pageCounts("for-venues", selection)} />

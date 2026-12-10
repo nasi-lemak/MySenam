@@ -195,7 +195,7 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
     });
 
     await s.step(visitor, "goes on to list the venue with the same choices: the form says what was chosen, and exploring the guide wrote nothing", async () => {
-      await page.getByRole("link", { name: "List your venue with these choices" }).click();
+      await page.locator("#start").getByRole("link", { name: "List your venue with these choices" }).click();
       await page.getByText(/You told us you run:/).waitFor();
       const href = new URL(page.url());
       expect(href.pathname).toBe("/list-your-venue");

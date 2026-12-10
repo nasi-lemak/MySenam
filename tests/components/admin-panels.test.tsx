@@ -93,6 +93,20 @@ describe("the first-run panel", () => {
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0][1].body)).toEqual({ refresh: true });
     expect(screen.getByText(/2941 bookings written/)).toBeTruthy();
+    expect(screen.queryByTestId("demo-not-made")).toBeNull();
+  });
+
+  it("says what the demo was refused, never passing it off as made (FAM-06)", async () => {
+    fetchMock.mockImplementation(async (_url: string, opts?: { method?: string }) =>
+      opts?.method === "POST"
+        ? json({ ok: true, bookings: 12, extras: ["a pass"], failed: ["a customer holding RM80 of credit"], failedPhrases: [{ key: "srv.demo.credit", vars: { amount: "RM80" } }] })
+        : json({ empty: true, seeded: false })
+    );
+    render(<FirstRun onSeeded={() => {}} />);
+    await act(async () => {});
+    await act(async () => screen.getByRole("button", { name: /Load demo data/ }).click());
+    expect(screen.getByTestId("demo-not-made").textContent).toBe("Not made, as it was refused: a customer holding RM80 of credit.");
+    expect(screen.getByText(/^Plus a pass\./).textContent).not.toContain("credit");
   });
 });
 

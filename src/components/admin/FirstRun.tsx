@@ -50,7 +50,7 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
   const [state, setState] = useState<DemoState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ bookings: number; extras: string[]; extraPhrases?: StaffText[] } | null>(null);
+  const [done, setDone] = useState<{ bookings: number; extras: string[]; extraPhrases?: StaffText[]; failed?: string[]; failedPhrases?: StaffText[] } | null>(null);
   // A reload throws data away. Cheap to confirm, expensive to mis-click.
   const [confirming, setConfirming] = useState(false);
 
@@ -72,7 +72,7 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("fr.couldNotLoad")));
-      setDone({ bookings: data.bookings, extras: data.extras, extraPhrases: data.extraPhrases });
+      setDone({ bookings: data.bookings, extras: data.extras, extraPhrases: data.extraPhrases, failed: data.failed, failedPhrases: data.failedPhrases });
       setState(null);
       onSeeded();
     } catch (err) {
@@ -94,6 +94,12 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
             bookings: <strong>{t("sh.tab.bookings")}</strong>,
           })}
         </p>
+        {/* What the demo tried and was refused is said, never passed off as made. */}
+        {done.failed && done.failed.length > 0 && (
+          <p className="mt-1 text-sm text-amber-900" data-testid="demo-not-made">
+            {t("fr.notMade", { list: done.failed.map((e, i) => t.say(done.failedPhrases?.[i], e)).join(t("srv.list.comma")) })}
+          </p>
+        )}
       </div>
     );
 

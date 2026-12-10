@@ -31,6 +31,7 @@ import {
   searchAvailability,
 } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
+import { venueOffer } from "../src/lib/venue-offer";
 
 /**
  * A business signs up and sets up at once, but customers meet it only once
@@ -279,7 +280,11 @@ describe("the go-live route", () => {
     const { venueId, cookie } = await signUp();
     const { GET, POST } = await import("../src/app/api/admin/go-live/route");
     const status = await GET(new NextRequest(`http://localhost/api/admin/go-live?venueId=${venueId}`, { headers: { cookie } }));
-    expect(await status.json()).toMatchObject({ state: "draft", request: { status: "draft" }, missing: [] });
+    const said = await status.json();
+    expect(said).toMatchObject({ state: "draft", request: { status: "draft" }, missing: [] });
+    // On the marketplace, what the venue is offered, read as /pricing reads it, and that a person approves it.
+    expect(said.offer).toEqual(JSON.parse(JSON.stringify(await venueOffer())));
+    expect(said.approvalByHand).toBe(process.env.MYSENAM_AUTO_APPROVE_BRANCHES !== "on");
     const sent = await POST(
       new NextRequest("http://localhost/api/admin/go-live", {
         method: "POST",

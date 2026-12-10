@@ -82,8 +82,11 @@ assumptions from the cost model above.
 | Commission on bookings | none: booking money goes to the venue's own gateway account | [ADR 0006](../architecture/decisions/0006-per-venue-payment-accounts.md) |
 
 The public `/pricing` page shows only what is configured, from the same
-settings the invoices use. With the defaults it says listing is free while
-the platform launches, and that prices are not set yet.
+settings the invoices use. With the defaults it says only that listing is free
+while the platform launches and that prices are not set yet: no plans, billing
+terms or free months. Online payment there carries the note that it is not yet
+checked against the live service
+([the offer](../features/venue-guide.md#the-offer)).
 
 ### What the research explored (hypotheses, 18 October 2026)
 

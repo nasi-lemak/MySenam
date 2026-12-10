@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import FitGuide from "@/components/fit/FitGuide";
+import { priceLine } from "@/components/fit/offer-text";
 import PricingPreview from "@/components/fit/PricingPreview";
 import SalesCount from "@/components/fit/SalesCount";
 import { breadcrumbJsonLd, shareLocale, sharing } from "@/lib/for-venues-seo";
@@ -61,6 +62,7 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
   const view = fitView(selection, notOfferedHere());
   const name = typeName(t, known.id);
   const origin = await siteOrigin();
+  const offer = await venueOffer();
   return (
     <div className="mx-auto max-w-5xl space-y-10 py-2">
       <JsonLd
@@ -84,8 +86,8 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
           </Link>
         </p>
       </header>
-      <FitGuide view={view} t={t} />
-      <PricingPreview t={t} offer={await venueOffer()} />
+      <FitGuide view={view} t={t} price={priceLine(t, offer)} />
+      <PricingPreview t={t} offer={offer} />
       <SalesCount beacons={pageCounts(known.id)} />
     </div>
   );

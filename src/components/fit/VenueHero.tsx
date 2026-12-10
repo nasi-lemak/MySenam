@@ -26,7 +26,7 @@ export default function VenueHero({ t, offer }: { t: T; offer: VenueOffer }) {
           ) : (
             <span className="text-xl font-bold">{t("fv.hero.free")}</span>
           )}
-          <span className="mt-1 block text-sm text-slate-600">{t("fv.hero.terms")}</span>
+          <span className="mt-1 block text-sm text-slate-600">{t(offer.pricing.kind === "free" ? "fv.hero.termsFree" : "fv.hero.terms")}</span>
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link href="/list-your-venue" data-count={ctaCount("hero-setup")} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent shadow-sm hover:bg-accent-hover">
