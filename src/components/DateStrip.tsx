@@ -60,10 +60,15 @@ export function DateStrip({
     return () => window.removeEventListener("resize", measure);
   }, [measure, dates.length]);
 
-  // The day chosen stays in view, on a phone too.
+  // The day chosen stays in view, on a phone too: the strip scrolls sideways to it, never the page (scrollIntoView would also
+  // scroll the page down to a strip below the fold as it loads).
   useEffect(() => {
-    const el = scroller.current?.querySelector<HTMLElement>(`[data-date="${value}"]`);
-    el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const strip = scroller.current;
+    const el = strip?.querySelector<HTMLElement>(`[data-date="${value}"]`);
+    if (!strip || !el) return;
+    const left = el.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+    if (left < strip.scrollLeft) strip.scrollLeft = left;
+    else if (left + el.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left + el.offsetWidth - strip.clientWidth;
   }, [value]);
 
   const page = (direction: 1 | -1) => {

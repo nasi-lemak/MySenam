@@ -403,19 +403,29 @@ export default async function VenuePage({
           <h2 id="venue-do-title" className="text-sm font-semibold text-slate-700">
             {t("venue.doHere")}
           </h2>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {doHere.map((d) => (
-              <li key={d.key}>
-                {/* A plain link: a jump within the page, or the page again with the grid on that activity. */}
-                <a
-                  href={d.href}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 hover:border-brand-500"
-                >
-                  {d.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          {/* Each activity with its price in columns, so the rows do not change as the web font arrives (no layout shift);
+              the other things to do, short words, after them. */}
+          {(["sport", "other"] as const).map((kind) => {
+            const items = doHere.filter((d) => d.key.startsWith("sport-") === (kind === "sport"));
+            if (items.length === 0) return null;
+            return (
+              <ul key={kind} className={kind === "sport" ? "mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" : "mt-2 flex flex-wrap gap-2"}>
+                {items.map((d) => (
+                  <li key={d.key}>
+                    {/* A plain link: a jump within the page, or the page again with the grid on that activity. */}
+                    <a
+                      href={d.href}
+                      className={`inline-flex min-h-11 items-center gap-1 border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 hover:border-brand-500 ${
+                        kind === "sport" ? "w-full rounded-lg py-1" : "rounded-full"
+                      }`}
+                    >
+                      {d.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            );
+          })}
         </section>
       )}
       {access.access === "members" &&

@@ -157,9 +157,11 @@ export default function AdminPage() {
     setBranchRequired(false);
   }
 
+  // The dashboard is drawn after its data arrives: until then, and while it fills, the page keeps a screen's height so the
+  // footer does not show and then jump away (most of the dashboard's layout shift, measured 10 December 2026).
   if (!loaded) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
+      <div className="min-h-screen rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
         {t("c.loading")}
       </div>
     );
@@ -328,7 +330,7 @@ export default function AdminPage() {
     {/* The checklist and the guide name a tab as this tab bar does (B92). */}
     <TabNamesProvider names={Object.fromEntries(tabs)}>
     <StaffZones venues={venues}>
-    <div className="space-y-6">
+    <div className="min-h-screen space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t("sh.dashboard")}</h1>

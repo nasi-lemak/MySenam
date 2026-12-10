@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateStrip } from "../../src/components/DateStrip";
 import { LanguageProvider } from "../../src/components/Language";
 
@@ -30,6 +30,20 @@ function Strip(props: { counts?: Record<string, number>; weekend?: number[]; any
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`button[data-date="${date}"]`)!;
 
 describe("the date strip", () => {
+  it("keeps the chosen day in view by scrolling the strip sideways, never the page to a strip below the fold", () => {
+    const intoView = vi.fn();
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = intoView;
+    try {
+      render(<Strip />);
+      fireEvent.click(day("2026-12-03"));
+      expect(screen.getByTestId("chosen").textContent).toBe("2026-12-03");
+      expect(intoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
+  });
+
   it("shows each day's weekday over its number, the month only where it changes, and today by name", () => {
     render(<Strip />);
     expect(day("2026-11-27").textContent).toBe("Today27Nov");
