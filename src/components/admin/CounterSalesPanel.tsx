@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { StaffDateWords } from "./StaffDateWords";
 import { useStaffMay } from "./StaffMay";
 import { useCallback, useEffect, useState } from "react";
 import type { Addon } from "@/lib/addons";
@@ -212,6 +213,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{t("pos.salesOn")}</span>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} aria-label={t("pos.salesOn")} />
+        <StaffDateWords value={date} />
         {day && (
           <span className="text-slate-600">
             {money(day.total)}

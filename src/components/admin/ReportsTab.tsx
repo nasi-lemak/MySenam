@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { StaffDateWords } from "./StaffDateWords";
 import { ActivityGlyph } from "@/components/Glyph";
 import type { CreditPosition, HeadlineFigures, SlotFullness } from "@/lib/reports";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -266,6 +267,7 @@ export function ReportsTab({
           onChange={(e) => setRange({ ...range, from: e.target.value })}
           className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
+        <StaffDateWords value={range.from} weekday={false} />
         <input
           type="date"
           value={range.to}
@@ -274,6 +276,7 @@ export function ReportsTab({
           onChange={(e) => setRange({ ...range, to: e.target.value })}
           className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
         />
+        <StaffDateWords value={range.to} weekday={false} />
         {RANGES.map(([label, make]) => (
           <button
             key={label}

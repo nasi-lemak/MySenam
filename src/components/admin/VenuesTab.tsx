@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { MoreSettings } from "./MoreSettings";
 import { useCallback, useEffect, useState } from "react";
 import { formatHour } from "@/lib/time";
 import { MAX_EMERGENCY_INFO } from "@/lib/types";
@@ -188,11 +189,14 @@ export function VenuesTab({
 
       {admin.role !== "desk" && <MarketingPanel venues={venues} />}
 
-      {admin.role !== "desk" && <IntegrationsPanel venues={venues} isOwner={isOwner} />}
+      {/* API keys, webhooks, Reserve with Google, MCP and e-invoicing: under More settings, open by themselves once set up (COM-03, OPS-4). */}
+      <MoreSettings count={admin.role === "desk" ? 0 : region().country === "MY" ? 2 : 1}>
+        {admin.role !== "desk" && <IntegrationsPanel venues={venues} isOwner={isOwner} />}
+        {region().country === "MY" && admin.role !== "desk" && <EInvoicePanel venues={venues} />}
+      </MoreSettings>
 
       <OnlinePaymentsPanel venues={venues} desk={admin.role === "desk"} />
 
-      {region().country === "MY" && admin.role !== "desk" && <EInvoicePanel venues={venues} />}
 
       <ManagerOnly may="billing">
         <BillingPanel isOwner={isOwner} />

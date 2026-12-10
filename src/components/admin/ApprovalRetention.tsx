@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { useInUse } from "./MoreSettings";
 import { useCallback, useEffect, useState } from "react";
 import type { ApprovalRequirement } from "@/lib/approvals";
 import type { HoldBasis, RetentionHold } from "@/lib/approval-retention";
@@ -96,6 +97,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const clock = useStaffClock();
   const [holds, setHolds] = useState<RetentionHold[] | null>(null);
+  useInUse("approval-holds", (holds?.length ?? 0) > 0);
   const [form, setForm] = useState({ requestId: "", basis: "legal" as HoldBasis, reason: "", reviewBy: "" });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);

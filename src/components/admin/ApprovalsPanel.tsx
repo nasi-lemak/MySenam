@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { useInUse } from "./MoreSettings";
 import { sharedGet } from "@/lib/shared-get";
 import { reportToday } from "./today-signals";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -86,6 +87,7 @@ export function staffSay(t: StaffT): Say {
 export function ApprovalSettings({ venueId, courts }: { venueId: number; courts: Court[] }) {
   const t = useStaffT();
   const [requirements, setRequirements] = useState<ApprovalRequirement[]>([]);
+  useInUse("approval-settings", requirements.length > 0);
   const [coaches, setCoaches] = useState<CoachChoice[]>([]);
   const [desk, setDesk] = useState<{ id: number; name: string }[]>([]);
   const [emails, setEmails] = useState<Record<number, string>>({});

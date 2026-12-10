@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { StaffDateWords } from "./StaffDateWords";
 import { useEffect, useRef, useState } from "react";
 import type { CashUp } from "@/lib/cash-up";
 import type { ManagedVenue } from "./shared";
@@ -107,7 +108,10 @@ export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
             ))}
           </select>
         ) : (
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("p8b.cash.day")} className={input} />
+          <>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("p8b.cash.day")} className={input} />
+            <StaffDateWords value={date} />
+          </>
         )}
         {!own && data && (
           <select value={staffId} onChange={(e) => setStaffId(e.target.value)} aria-label={t("p8b.cash.who")} className={input}>
