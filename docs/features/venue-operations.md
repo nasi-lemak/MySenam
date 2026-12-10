@@ -1728,7 +1728,8 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   venue's activities call for them (the activity catalogue's facts, as
   [the guide](venue-guide.md) reads them) and otherwise go, with the
   approvals, under *More settings (n)* at the foot; on Venue details the
-  API keys, webhooks, Reserve with Google, MCP and e-invoicing go there too.
+  API keys, webhooks, Reserve with Google, MCP and e-invoicing fold the same
+  way, where the integrations were.
   A section inside that holds something (a roster, a rule, a key, an
   e-invoice set-up) opens the fold by itself and is counted *in use*, so
   nothing set up is out of sight (`components/admin/MoreSettings.tsx`).

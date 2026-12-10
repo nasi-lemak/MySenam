@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
-import { blockSlots, getCourt, unblockSlots } from "@/lib/store";
+import { blockSlots, courtVenueHours, getCourt, unblockSlots } from "@/lib/store";
+import { asShown, occupantsOn, type ClaimCourt } from "@/lib/claims";
 import { isValidDateString } from "@/lib/time";
 import { readTime, type RequestedTime } from "@/lib/api";
 import { logAction } from "@/lib/activity";
@@ -69,13 +70,22 @@ function spansOf(when: RequestedTime): { start: number; end: number }[] {
   return (when.hours ?? []).map((h) => ({ start: Math.round(h * 60), end: Math.round(h * 60) + 60 }));
 }
 
-/** The confirmed bookings on the court that day that hold any of the time asked for: what a block goes around. */
-async function bookingsInTheWay(courtId: number, date: string, when: RequestedTime): Promise<string[]> {
-  const rows = (await getDb()
-    .prepare("SELECT code, start_min, end_min FROM bookings WHERE court_id = ? AND date = ? AND status = 'confirmed' ORDER BY start_min, code")
-    .all(courtId, date)) as { code: string; start_min: number; end_min: number }[];
+/**
+ * The bookings that hold any of the time asked for, on this court or one it shares space with, read from the same
+ * claims a block goes around (lib/claims.ts `occupantsOn`, as `blockSlots` reads them): their codes, earliest first.
+ * Classes, outages and other holds in the way are not bookings and are not named.
+ */
+async function bookingsInTheWay(court: ClaimCourt, date: string, when: RequestedTime): Promise<string[]> {
+  const { zone } = await courtVenueHours(court.id, date);
   const spans = spansOf(when);
-  return rows.filter((b) => spans.some((s) => b.start_min < s.end && b.end_min > s.start)).map((b) => b.code);
+  const held = asShown((await occupantsOn([court], date, zone)).get(court.id) ?? []).filter(
+    (o) => o.bookingId !== null && spans.some((s) => o.occupied.start < s.end && o.occupied.end > s.start)
+  );
+  if (held.length === 0) return [];
+  const rows = (await getDb()
+    .prepare("SELECT code FROM bookings WHERE id = ANY(?::int[]) ORDER BY start_min, code")
+    .all([...new Set(held.map((o) => o.bookingId as number))])) as { code: string }[];
+  return rows.map((r) => r.code);
 }
 
 /**
@@ -90,7 +100,7 @@ export async function POST(req: NextRequest) {
   const result = await blockSlots(input.courtId, input.date, input.when, input.reason, input.places, { safety: input.safety });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 409 });
   // Places out of a shared facility go beside its bookings, not around them.
-  const around = input.places === undefined ? await bookingsInTheWay(input.courtId, input.date, input.when) : [];
+  const around = input.places === undefined ? await bookingsInTheWay(court, input.date, input.when) : [];
   if (result.changed === 0)
     return NextResponse.json(
       around.length > 0
