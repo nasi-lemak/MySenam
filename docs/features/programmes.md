@@ -695,7 +695,15 @@ and pays the way any booking is paid. A venue can instead assign the coach itsel
   all apply. The coach's fee is added to its price (`bookings.coach_fee`) and
   is its own line on the receipt, *Coaching with Ana Lim*. A promo code comes
   off the court, not the coach's fee. The sales journal files it under
-  *Coaching*.
+  *Coaching*. The form shows the price before *Book*: *Price: RM95 (RM80 for
+  the coach and RM15 for the court)*, the court priced as the lesson's court
+  would be (`GET /api/quote`), *each week* on a weekly lesson; where the
+  venue assigns the coach, the court's price and the range of the coaches'
+  fees. The confirmation gives the day as a written date and names who the
+  lesson is for (*For Arjun*). Its key against being booked twice, and what
+  it says when the site cannot be reached, are the court's
+  ([a booking sent twice](booking.md#a-booking-sent-twice);
+  `tests/components/coach-booking-price.test.tsx`).
 - **Paid from credit** as a court is: a signed-in customer holding credit at
   the venue sees *Pay from my credit balance* on the lesson form, which sends
   `payFromWallet` through the same path (`payBookingFromWallet`): the court

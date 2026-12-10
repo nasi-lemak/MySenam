@@ -869,7 +869,8 @@ describe("places: one person's place on a booking of several", () => {
       await page.getByRole("button", { name: "Book · RM15" }).waitFor();
       await page.getByRole("button", { name: /^Book · RM/ }).click();
       const booked = await confirmedCode(page);
-      await page.locator("dl").locator("div").filter({ hasText: /^Total/ }).getByText(/RM15 \(pay at counter\)/).waitFor();
+      await page.locator("dl").locator("div").filter({ hasText: /^Total/ }).getByText("RM15").waitFor();
+      await page.locator("dl").locator("div").filter({ hasText: /^Payment/ }).getByText(/To pay (online below, or )?at the counter/).waitFor();
       expect(await page.getByText("Promo discount").count()).toBe(0);
       return booked;
     });

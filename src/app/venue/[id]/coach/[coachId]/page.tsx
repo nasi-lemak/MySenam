@@ -57,7 +57,7 @@ export default async function CoachPage({
         <CoachBooking
           venueId={id}
           venueName={venue.name}
-          coach={{ id: coach.id, name: coach.name, sports: coach.sports }}
+          coach={{ id: coach.id, name: coach.name, sports: coach.sports, rate: coach.rate }}
           dates={Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i))}
           payOnline={await takesPaymentOnline(id)}
           timeZone={zone}

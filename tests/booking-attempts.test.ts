@@ -1,0 +1,195 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+process.env.MYSENAM_DB = ":memory:";
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3000" }),
+  cookies: async () => ({ get: () => undefined }),
+}));
+
+import { NextRequest } from "next/server";
+import { createAdmin } from "../src/lib/admin-auth";
+import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
+import { getDb } from "../src/lib/db";
+import { pruneOldData } from "../src/lib/privacy";
+import { createCourt, createVenue, getWalletBalance, topUpWallet } from "../src/lib/store";
+import { addDays, todayISO } from "../src/lib/time";
+import { POST as book } from "../src/app/api/bookings/route";
+
+/**
+ * A booking sent twice books once (audit DSC-01; lib/booking-attempts.ts, migration 0391). The booking form sends one
+ * `attemptKey` per choice, the same on every retry: the same key again (an answer lost on the way back) answers with the
+ * booking already made; another key is another booking; two at once with one key make one booking. Weekly and
+ * several-court bookings made by one request come back whole. Paying from credit says what paid (audit FAM-05).
+ */
+
+let venueId: number;
+const courts: number[] = [];
+let managerId: number;
+let n = 0;
+let ip = 0;
+const date = addDays(todayISO(), 5);
+const key = () => `test-attempt-${String(++n).padStart(4, "0")}-${Math.random().toString(36).slice(2, 10)}`;
+const guestPhone = () => `0128800${String(++n).padStart(3, "0")}`;
+
+async function customer() {
+  const made = await registerUser({ name: `Attempt ${++n}`, email: `attempt${n}@attempts.test`, phone: `0177400${String(n).padStart(3, "0")}`, password: "a long enough password" });
+  if (!made.ok) throw new Error(made.error);
+  return { ...made.user, cookie: `${SESSION_COOKIE}=${(await createSession(made.user.id)).token}` };
+}
+
+const post = async (body: Record<string, unknown>, cookie = "") => {
+  const res = await book(
+    new NextRequest("http://localhost/api/bookings", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": `203.0.113.${++ip % 250}`, ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify({ date, ...body }),
+    })
+  );
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> & { booking: { code: string; paidVia?: string | null }; bookings: { code: string }[] } };
+};
+
+const countFor = async (phone: string) =>
+  ((await getDb().prepare("SELECT COUNT(*)::int AS n FROM bookings WHERE phone_key = phone_key(?) AND status <> 'cancelled'").get(phone)) as { n: number }).n;
+
+beforeAll(async () => {
+  const made = await createVenue({ name: "Attempt Hall", area: "Klang", address: "1 Jalan Cuba", phone: "0333330000" });
+  if (!made.ok) throw new Error("venue");
+  venueId = made.venue.id;
+  for (const name of ["Court 1", "Court 2", "Court 3", "Court 4"]) {
+    const c = await createCourt({ venueId, name, sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!c.ok) throw new Error(c.error);
+    courts.push(c.court.id);
+  }
+  const admin = await createAdmin({ name: "Mira", email: "attempt-mgr@attempts.test", password: "a long enough password", venueId, role: "manager" });
+  if (!admin.ok) throw new Error(admin.error);
+  managerId = admin.admin.id;
+});
+
+describe("the same attempt sent again", () => {
+  it("answers with the booking already made, in the first answer's shape, and books nothing more", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    // Any court: on a second, unkeyed try this is exactly what booked a second court (DSC-01).
+    const body = { venueId, sport: "badminton", start: 8 * 60, end: 9 * 60, name: "Dina Test", phone, attemptKey };
+    const first = await post(body);
+    expect(first.status).toBe(201);
+    const again = await post(body);
+    expect(again.status).toBe(201);
+    expect(again.body.booking.code).toBe(first.body.booking.code);
+    expect(again.body.bookings.map((b) => b.code)).toEqual(first.body.bookings.map((b) => b.code));
+    expect(again.body.replayed).toBe(true);
+    // The rest of the answer as it was: where, and its own link (made again, never kept with the attempt).
+    expect(again.body.venue).toEqual(first.body.venue);
+    expect(again.body.link).toMatch(new RegExp(`^/my-booking\\?code=${first.body.booking.code}&t=`));
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("with another key books again, as a new attempt", async () => {
+    const phone = guestPhone();
+    const body = { venueId, sport: "badminton", start: 9 * 60, end: 10 * 60, name: "Dina Test", phone };
+    const first = await post({ ...body, attemptKey: key() });
+    const second = await post({ ...body, attemptKey: key() });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body.booking.code).not.toBe(first.body.booking.code);
+    expect(await countFor(phone)).toBe(2);
+  });
+
+  it("twice at once makes one booking, and both are answered with it", async () => {
+    const phone = guestPhone();
+    const body = { venueId, sport: "badminton", start: 10 * 60, end: 11 * 60, name: "Dina Test", phone, attemptKey: key() };
+    const [a, b] = await Promise.all([post(body), post(body)]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(a.body.booking.code).toBe(b.body.booking.code);
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("gives back a weekly booking's every week", async () => {
+    const who = await customer();
+    const body = { courtId: courts[0], sport: "badminton", start: 18 * 60, end: 19 * 60, weeks: 3, name: who.name, phone: who.phone, attemptKey: key() };
+    const first = await post(body, who.cookie);
+    expect(first.status).toBe(201);
+    expect(first.body.bookings).toHaveLength(3);
+    const again = await post(body, who.cookie);
+    expect(again.status).toBe(201);
+    expect(again.body.bookings.map((b) => b.code)).toEqual(first.body.bookings.map((b) => b.code));
+    expect(again.body.seriesCode).toBe(first.body.seriesCode);
+    expect(await countFor(who.phone)).toBe(3);
+  });
+
+  it("gives back every court of several booked as one", async () => {
+    const phone = guestPhone();
+    const body = { courtId: courts[1], moreCourts: [courts[2], courts[3]], sport: "badminton", start: 12 * 60, end: 13 * 60, name: "Team Test", phone, attemptKey: key() };
+    const first = await post(body);
+    expect(first.status).toBe(201);
+    expect(first.body.bookings).toHaveLength(3);
+    const again = await post(body);
+    expect(again.body.bookings.map((b) => b.code)).toEqual(first.body.bookings.map((b) => b.code));
+    expect(again.body.courtNames).toEqual(first.body.courtNames);
+    expect(await countFor(phone)).toBe(3);
+  });
+
+  it("refused, gives its key back: the next try with it tries again", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    // Taken already: refused, nothing booked.
+    const taken = guestPhone();
+    expect((await post({ courtId: courts[0], sport: "badminton", start: 14 * 60, end: 15 * 60, name: "First Test", phone: taken })).status).toBe(201);
+    const refused = await post({ courtId: courts[0], sport: "badminton", start: 14 * 60, end: 15 * 60, name: "Dina Test", phone, attemptKey });
+    expect(refused.status).toBe(409);
+    const booked = await post({ courtId: courts[0], sport: "badminton", start: 15 * 60, end: 16 * 60, name: "Dina Test", phone, attemptKey });
+    expect(booked.status).toBe(201);
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("from another caller books nothing and gives nothing of the first's back", async () => {
+    const attemptKey = key();
+    const first = await post({ venueId, sport: "badminton", start: 16 * 60, end: 17 * 60, name: "Dina Test", phone: guestPhone(), attemptKey });
+    expect(first.status).toBe(201);
+    const other = guestPhone();
+    const stranger = await post({ venueId, sport: "badminton", start: 16 * 60, end: 17 * 60, name: "Someone Else", phone: other, attemptKey });
+    expect(stranger.status).toBe(409);
+    expect(stranger.body).toMatchObject({ code: "ATTEMPT_KEY_TAKEN" });
+    expect(stranger.body.booking).toBeUndefined();
+    expect(await countFor(other)).toBe(0);
+  });
+
+  it("refuses a key that is not one", async () => {
+    const res = await post({ venueId, sport: "badminton", start: 17 * 60, end: 18 * 60, name: "Dina Test", phone: guestPhone(), attemptKey: "short" });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("what paid", () => {
+  it("says credit paid it and what is left, first time and again", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const body = { courtId: courts[1], sport: "badminton", start: 19 * 60, end: 20 * 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey: key() };
+    const first = await post(body, who.cookie);
+    expect(first.status).toBe(201);
+    expect(first.body.booking.paidVia).toBe("credit");
+    expect(first.body.paidWith).toEqual({ how: "credit", balance: await getWalletBalance(who.id, venueId) });
+    const again = await post(body, who.cookie);
+    expect(again.body.booking.paidVia).toBe("credit");
+    expect(again.body.paidWith).toEqual(first.body.paidWith);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+  });
+});
+
+describe("kept two days", () => {
+  it("is deleted by the daily retention run once two days old, and holds no name or number", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    expect((await post({ venueId, sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Dina Test", phone, attemptKey })).status).toBe(201);
+    const row = (await getDb().prepare("SELECT caller, booking_ids, answer FROM booking_attempts WHERE key = ?").get(attemptKey)) as { caller: string; booking_ids: string; answer: string };
+    expect(row.caller).toMatch(/^[0-9a-f]{64}$/);
+    expect(`${row.answer}${row.booking_ids}`).not.toContain("Dina Test");
+    expect(`${row.answer}${row.booking_ids}`).not.toContain(phone);
+    // Nor the booking's signed link, a key to it.
+    expect(row.answer).not.toContain("my-booking");
+    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '3 days' WHERE key = ?").run(attemptKey);
+    await pruneOldData();
+    expect(await getDb().prepare("SELECT 1 FROM booking_attempts WHERE key = ?").get(attemptKey)).toBeUndefined();
+  });
+});

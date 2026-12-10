@@ -1867,16 +1867,81 @@ confirmation described by its booking code, the focus moved into them when
 they open (onto the first field of a form), kept inside by Tab and
 Shift+Tab, closed by Escape, and given back to what opened them where that is
 still on the page (`tests/components/booking-dialogs.test.tsx`, with the
-phone layout checked in Chromium at 390 × 844 in English and Malay).
+phone layout checked in Chromium at 390 × 844 in English and Malay). Escape
+also closes the booking form, giving the focus back to the time it was opened
+from; when the confirmation closes, the focus goes to the time just booked,
+or, where that time is no longer offered, to the page's heading
+(`tests/components/booking-sheet-safety.test.tsx`).
+
+**What the confirmation says about paying.** Under *Total*, a *Payment* line
+says how it was paid: *Paid from your credit at Arena KL: RM35 left*, *Paid
+with your pass Ten games: 4 entries left* (or the time left on a pass of
+hours), *Paid online*, *Paid at the counter*; or, with something still owed,
+*To pay at the counter* (*online below, or at the counter* where the venue
+takes payment online), or *RM20 paid, RM40 still to pay* for a weekly booking
+paid in part. A free booking, one held until it is paid, and one billed to an
+organisation's account have no such line; *pay at the counter* is never shown
+when nothing is owed. It is read from the booking itself and from what
+`POST /api/bookings` answers (`paidWith`), and changes no payment.
+
+**A weekly booking's total.** With *Repeat* the form shows what the weeks come
+to (*4 weeks: about RM60 in all*, each week priced on its own date, so a week
+priced differently makes it an estimate), and *Total, 4 weeks* at its foot.
+With *Pay from my credit balance* ticked, it says how much of that credit
+covers: every week, *Your credit (RM50) pays for 3 of the 4 weeks, a whole week
+at a time; about RM15 is still to pay for the rest*, or none of them. Credit
+pays whole weeks in order, as it always has
+([stored credit](payments-and-credit.md#stored-credit)); the form only says so beforehand
+(`tests/components/booking-sheet-safety.test.tsx`).
+
+**When the site cannot be reached.** If *Book* gets no answer (no connection,
+or an answer that is not the app's), the form stays open with everything typed
+and says, read out and given the focus: *Your booking is not confirmed yet:
+the site could not be reached. What you typed is kept. Try again sends the same
+booking: it is never made twice. Not sure whether it went through? Check My
+Booking before trying again*, with a link to My Booking and **Try again**,
+which sends the same booking under the same key
+([a booking sent twice](#a-booking-sent-twice)). The grid that could not load
+its times says so in a sentence, never *Nothing to book* and never the
+browser's own *Failed to fetch*; the lesson form does the same.
+
+### A booking sent twice
+
+Every choice made on the grid or a lesson form carries a key of its own
+(`attemptKey`, a random identifier made in the browser, `lib/attempt-key.ts`),
+made afresh when the court, time, length or day changes and kept across every
+*Try again* of that choice. `POST /api/bookings` records the key against the
+bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`):
+
+- The same key sent again by the same caller (the signed-in account, the
+  member of staff, or for a guest the phone number given) books nothing more:
+  it is answered with the bookings that key made (every week of a weekly
+  booking and every court of a booking of several), as they stand now, with
+  the first answer's code and payment, and `replayed: true`.
+- One sent while the first is still being made waits for it, up to 20 seconds,
+  and is then answered *This booking is still being made* (`ATTEMPT_BUSY`),
+  with nothing booked; two sent at once make one booking.
+- A key already used by somebody else is refused (`ATTEMPT_KEY_TAKEN`) and
+  the form makes a new one.
+- A refused booking (the time taken, a rule) gives its key back, so the same
+  choice can be tried again once it is put right.
+
+A request with no key books as before. The record holds a digest of who sent
+it, the bookings' ids and the answer without the bookings or their signed link (no name, number or
+email), and is deleted after two days
+([retention](../architecture/privacy.md#retention)). Tests:
+`tests/booking-attempts.test.ts`, `tests/components/booking-sheet-safety.test.tsx`.
 
 ### The grid without sight or a mouse
 
 Each free cell of the grid is named by its row, its time and what it shows
-(*Badminton Court 1, 8:00 AM: 15*; *Any court* for that row), in the page's
-language, so a screen reader says which court and when, and speech control
-can say what is written on it (WCAG 2.5.3); the time and price with its
-currency are its description. A taken cell is named by what it shows (*+*
-where the waiting list is offered, *—* otherwise: B99). A cell chosen from the
+(*Badminton Court 1, 8:00 AM: 15*; *Any court* for that row, or *Any lane*,
+*Any table*: the word is the courts' own, [below](#on-the-venue-page)), in the
+page's language, so a screen reader says which court and when, and speech
+control can say what is written on it (WCAG 2.5.3); the time and price with
+its currency are its description. A taken cell is named by what it shows,
+*—*, or where the waiting list is offered by what it does: *Badminton Court 1,
+10:00 AM: + taken, join the waiting list* (B99). A cell chosen from the
 keyboard (Enter or Space) opens the form with the focus on it, so the next
 Tab is the form's ×, then its fields and *Book*; a tap or a click leaves the
 focus where it was. Every field shows a ring in the focus colour when it has
@@ -2237,9 +2302,17 @@ is being worked out, never a price of nothing. The promo code and the pass
 fold behind one link (*Have a promo code or a pass?*, or the one of them the
 booking can take), since most bookings have neither; the form opens with them
 showing for a signed-in account holding a pass that pays here, and stays open
-once either is typed in (`tests/components/booking-dialogs.test.tsx`). Under
-the grid, its key shows each kind of cell as a small cell like the grid's own
-(free, partly free, selected, booked or past), never a box to tick. A failed read of the times says
+once either is typed in (`tests/components/booking-dialogs.test.tsx`); the
+link is one button that opens and closes them, saying which it will do
+(`aria-expanded`). Under the grid, outside the part that scrolls sideways so a
+phone shows it whole, its key shows each kind of cell as a small cell like the
+grid's own (free, partly free, selected, booked or past), never a box to tick,
+and says what a free cell's number is (*Free (the number is the price in RM
+for 1h)*); where the waiting list is offered it adds *+ on a taken time: tap it
+to join the waiting list*. The grid calls what it books by the courts' own
+word, their activity's where they have none (*Lane* and *Any lane* at a pool,
+*Table* at a snooker hall), and *What to book* where the courts on show differ
+(`GET /api/availability` answers `nouns`). A failed read of the times says
 so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
 `POST /api/bookings` answers `link`), and a weekly booking's calendar file
