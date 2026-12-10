@@ -278,7 +278,14 @@ const opening = (name: string) => async (container: HTMLElement) => {
 };
 
 const TABS: Tab[] = [
-  { name: "the day list", ui: () => <BookingsTab venues={venues} />, before: showDay, managers: [/^POST \/api\/admin\/venues\/\d+\/blocked-phones$/] },
+  {
+    name: "the day list",
+    ui: () => <BookingsTab venues={venues} />,
+    before: showDay,
+    managers: [/^POST \/api\/admin\/venues\/\d+\/blocked-phones$/],
+    // Back to today leaves the day chosen, and its bookings, before the rest is reached.
+    skip: saying("Back to today"),
+  },
   {
     name: "courts and rates",
     ui: () => <CourtsTab venues={venues} onVenuesChange={() => undefined} />,

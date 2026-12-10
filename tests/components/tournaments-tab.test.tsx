@@ -128,6 +128,8 @@ let detail: unknown;
 const posts: { url: string; body: Record<string, unknown> }[] = [];
 
 beforeEach(() => {
+  // The tournament opened is kept in the address (`&id=`); each test starts from the list.
+  window.history.replaceState(null, "", "/admin");
   posts.length = 0;
   fetchMock = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
     if (init?.method === "POST") {
@@ -377,5 +379,45 @@ describe("front desk and a manager", () => {
     await openAs("desk");
     expect(readOnly(screen.getByRole("button", { name: "Put them in the final" }))).toBe(true);
     expect(readOnly(screen.getByRole("button", { name: "Save results" }))).toBe(false);
+  });
+});
+
+/**
+ * The tournament open is kept in the address as `&id=` (audit OPS-8): a link
+ * or a reload opens it again, and going back to the list takes it out. The
+ * desk's read-only settings read as text, not as white boxes (OPS-7).
+ */
+describe("the tournament open, in the address", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/admin?tab=tournaments"));
+
+  it("opens the one the address names, writes the one opened and removes it on going back", async () => {
+    detail = { ...cup, issues: [] };
+    window.history.replaceState(null, "", "/admin?tab=tournaments&id=9");
+    render(<TournamentsTab venues={[venue]} />);
+    await act(async () => {});
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/admin/tournaments/9")).toBe(true);
+    expect(screen.getByRole("heading", { name: /Open Cup/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "← All tournaments" }));
+    await act(async () => {});
+    expect(new URLSearchParams(window.location.search).get("id")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await act(async () => {});
+    expect(new URLSearchParams(window.location.search).get("id")).toBe("9");
+    expect(new URLSearchParams(window.location.search).get("tab")).toBe("tournaments");
+  });
+
+  it("the desk's read-only rules are framed as text, still disabled", async () => {
+    detail = { ...cup, issues: [], status: "open", matches: [] };
+    render(
+      <StaffMayProvider may={staffMay("desk")}>
+        <TournamentsTab venues={[venue]} />
+      </StaffMayProvider>
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await act(async () => {});
+    const rule = screen.getAllByDisplayValue("Stand as played")[0] as HTMLSelectElement;
+    expect(rule.closest("fieldset[disabled]")).not.toBeNull();
+    expect(rule.closest("fieldset")!.className).toContain("[&_select]:border-transparent");
   });
 });

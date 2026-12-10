@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { DASHBOARD_AREAS, DASHBOARD_TABS, areaOf, areaTabs } from "../src/lib/guide/shell";
+import { staffTranslator } from "../src/lib/staff-i18n";
 
 /**
  * The staff dashboard in five areas (OPS-3; the product redesign audit of 10 December 2026, section 4;
@@ -34,5 +35,18 @@ describe("the dashboard's areas", () => {
     const page = fs.readFileSync(path.join(ROOT, "src/app/admin/page.tsx"), "utf8");
     expect(page).toMatch(/useTabInAddress<Tab>\(TABS, "bookings"\)/);
     expect(page).toContain("DASHBOARD_AREAS");
+  });
+});
+
+describe("the dashboard's counts", () => {
+  it("say one player, not one players, on leagues and ladders (OPS-19)", () => {
+    const t = staffTranslator("en", "MySenam");
+    expect(t.plural("lg.playerCount", 1)).toBe("1 player");
+    expect(t.plural("lg.playerCount", 4)).toBe("4 players");
+    expect(t.plural("lds.playersCount", 1)).toBe("1 player");
+    expect(staffTranslator("ms", "MySenam").plural("lds.playersCount", 1)).toBe("1 pemain");
+    for (const file of ["src/components/admin/LeaguesTab.tsx", "src/components/admin/LaddersPanel.tsx"]) {
+      expect(fs.readFileSync(path.join(ROOT, file), "utf8")).not.toMatch(/t\("(lg\.playerCount|lds\.playersCount)"/);
+    }
   });
 });

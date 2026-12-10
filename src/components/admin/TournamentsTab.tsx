@@ -20,7 +20,7 @@ import { currencySymbol, money } from "@/lib/region";
 import type { RefusalBody } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
-import { LoadFailed } from "./place";
+import { LoadFailed, useOpenedInAddress } from "./place";
 import { CounterEntry } from "./CounterEntry";
 import { CountedHeat, FieldCounts } from "./CountedGrid";
 import { CorrectionRequests } from "./CorrectionRequests";
@@ -119,10 +119,13 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("q8b.loadFailed")));
       setOpen(data.tournament);
+      // Opened from a link: the venue it is at, where this member of staff has it.
+      if (venues.some((v) => v.id === data.tournament.venueId)) setVenueId(data.tournament.venueId);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("q8b.loadFailed"));
     }
   }
+  useOpenedInAddress("tournaments", "id", open?.id ?? null, show);
 
   /** A request whose answer the caller reads (previews, corrections); errors shown as for `post`. */
   async function call(url: string, body: object): Promise<{ ok: boolean; data: Record<string, unknown> }> {

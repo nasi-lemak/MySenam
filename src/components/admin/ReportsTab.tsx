@@ -76,13 +76,25 @@ function venueToday(venues: ManagedVenue[], venueId: number): string {
   return zone ? todayISO(zone) : todayLocal();
 }
 
-/** A number's change, signed: "+RM 120 (+14%)", "−3", "+2.5 pts"; empty when nothing changed. */
-function changeText(now: number, was: number, show: (n: number) => string, withShare: boolean): string {
+/**
+ * A number's change, signed: "+RM 120 (+14%)", "−3", "+2.5 pts"; empty when
+ * nothing changed. A rise from nothing, or to more than ten times what it was,
+ * says "new" rather than a percentage nobody reads ("+3386%", audit OPS-19).
+ */
+function changeText(now: number, was: number, show: (n: number) => string, withShare: boolean, fresh: string): string {
   const diff = Math.round((now - was) * 1000) / 1000;
   if (diff === 0) return "";
   const sign = diff > 0 ? "+" : "\u2212";
-  const share = withShare && was > 0 ? ` (${sign}${Math.round((Math.abs(diff) / was) * 100)}%)` : "";
+  const pct = was > 0 ? Math.round((Math.abs(diff) / was) * 100) : Infinity;
+  const share = !withShare ? "" : diff > 0 && pct >= 1000 ? ` (${fresh})` : was > 0 ? ` (${sign}${pct}%)` : "";
   return `${sign}${show(Math.abs(diff))}${share}`;
+}
+
+/** A report month ("2026-11") as its name in the staff's language ("Nov"), with its year on the first bar and on each January. */
+export function monthLabel(month: string, locale: StaffT["locale"], withYear: boolean): string {
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m) return month;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(intlTag(locale), { month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 }
 
 /** Last calendar month as the venue's staff count it (from their today), first day to last, as YYYY-MM-DD. */
@@ -215,7 +227,7 @@ export function ReportsTab({
   const before = (now: number, was: number, show: (n: number) => string, withShare = true) =>
     previous && report ? (
       <div className="mt-1 text-xs text-slate-500" data-testid="vs-before">
-        {t.plural("mgr.rpt.vsBefore", report.days, { change: changeText(now, was, show, withShare) || t("mgr.rpt.noChange"), was: show(was) })}
+        {t.plural("mgr.rpt.vsBefore", report.days, { change: changeText(now, was, show, withShare, t("mgr.rpt.new")) || t("mgr.rpt.noChange"), was: show(was) })}
       </div>
     ) : null;
   const points = (n: number) => t("mgr.rpt.points", { n: (Math.round(n * 1000) / 10).toLocaleString(intlTag(t.locale)) });
@@ -422,7 +434,7 @@ export function ReportsTab({
               </div>
 
               <div className="mt-4 flex items-end gap-3 overflow-x-auto pb-1">
-                {report.byMonth.map((m) => {
+                {report.byMonth.map((m, i) => {
                   const owed = m.expected - m.collected;
                   const height = (v: number) => Math.round((v / monthPeak) * 132);
                   return (
@@ -433,7 +445,7 @@ export function ReportsTab({
                       <div
                         className="mt-1 flex w-full flex-col justify-end"
                         style={{ height: 140 }}
-                        title={t("rpt.monthTitle", { month: m.month, collected: ringgit(m.collected), owed: ringgit(owed), hours: m.hours })}
+                        title={t("rpt.monthTitle", { month: monthLabel(m.month, t.locale, true), collected: ringgit(m.collected), owed: ringgit(owed), hours: m.hours })}
                       >
                         {owed > 0 && (
                           <div
@@ -451,7 +463,7 @@ export function ReportsTab({
                           <div className="w-full rounded-sm bg-slate-100" style={{ height: 3 }} />
                         )}
                       </div>
-                      <div className="mt-1.5 text-xs text-slate-500">{m.month.slice(5)}</div>
+                      <div className="mt-1.5 text-xs text-slate-500">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>
                     </div>
                   );
                 })}

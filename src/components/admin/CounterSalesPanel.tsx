@@ -107,7 +107,8 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
     await load();
   }
 
-  const intro = t("pos.intro").split("{section}");
+  // The desk cannot open Venue details to add an item: it is told who does (audit OPS-19).
+  const intro = t(may("addons") ? "pos.intro" : "pos.introDesk").split("{section}");
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (

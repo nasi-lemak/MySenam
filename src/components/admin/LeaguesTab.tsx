@@ -13,7 +13,7 @@ import { money, currencySymbol } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { CounterEntry } from "./CounterEntry";
-import { LoadFailed } from "./place";
+import { LoadFailed, useOpenedInAddress } from "./place";
 import { sportLabel } from "@/lib/i18n";
 import { levelLabel } from "./TournamentsTab";
 import { PayMark } from "./CounterMethod";
@@ -93,10 +93,13 @@ export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("q8b.loadFailed")));
       setOpen(data.league);
+      // Opened from a link: the venue it is at, where this member of staff has it.
+      if (venues.some((v) => v.id === data.league.venueId)) setVenueId(data.league.venueId);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("q8b.loadFailed"));
     }
   }
+  useOpenedInAddress("leagues", "id", open?.id ?? null, show);
 
   async function post(url: string, body: object): Promise<boolean> {
     setError(null);
@@ -147,7 +150,7 @@ export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
                 {list.map((l) => (
                   <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span>
-                      <span className="font-medium">{l.name}</span> · {t("lg.playerCount", { n: l.players })} ·{" "}
+                      <span className="font-medium">{l.name}</span> · {t.plural("lg.playerCount", l.players)} ·{" "}
                       <span className="text-slate-500">
                         {l.status === "closed"
                           ? t("lg.stopped")
@@ -341,7 +344,7 @@ function Manage({
               {t.locale === "en" ? l.sport : sportLabel(t.customer, l.sport)} · {l.teamSize === 2 ? t("lg.doublesPairsLower") : t("lg.singlesLower")}
               {l.who !== "anyone" && ` · ${l.who === "women" ? t("lg.who.women") : l.who === "men" ? t("lg.who.men") : l.who}`} · {t("lg.boxesOf", { n: l.boxSize })} ·{" "}
               {t("lg.upAndDown", { n: l.moves })} · {t("lg.seasonLength", { n: l.seasonDays })} ·{" "}
-              {l.fee > 0 ? t("lg.feeASeason", { fee: money(l.fee) }) : t("lg.noFee")} · {t("lg.playerCount", { n: l.players })}
+              {l.fee > 0 ? t("lg.feeASeason", { fee: money(l.fee) }) : t("lg.noFee")} · {t.plural("lg.playerCount", l.players)}
               {l.status === "closed" && ` · ${t("lg.stopped")}`}
             </p>
           </div>

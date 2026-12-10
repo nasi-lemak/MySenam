@@ -27,6 +27,18 @@ export function useStaffMay(): (action: StaffActionName) => boolean {
 }
 
 /**
+ * A manager's settings as front desk sees them: plain text that reads, not
+ * white boxes that look typeable but refuse (audit OPS-7). The fields stay
+ * disabled underneath; only their frame goes.
+ */
+const READ_ONLY = [
+  "[&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-0 [&_input]:shadow-none",
+  "[&_select]:appearance-none [&_select]:border-transparent [&_select]:bg-transparent [&_select]:px-0 [&_select]:shadow-none",
+  "[&_textarea]:resize-none [&_textarea]:border-transparent [&_textarea]:bg-transparent [&_textarea]:px-0 [&_textarea]:shadow-none",
+  "[&_:disabled]:cursor-default [&_:disabled]:text-slate-900 [&_:disabled]:opacity-100",
+].join(" ");
+
+/**
  * Children as they are where `may` is allowed; otherwise read-only: inside a
  * disabled fieldset (every field and button in it disabled), its buttons
  * hidden except those whose pressed state is the setting (`aria-pressed`, such
@@ -45,7 +57,7 @@ export function ManagerOnly({ may, note = true, className = "", children }: { ma
   return (
     <div data-manager-only={may} className="w-full">
       {note && <p className="mb-1 text-xs text-slate-500">{t("r9a.managerChanges")}</p>}
-      <fieldset disabled className={`m-0 min-w-0 border-0 p-0 [&_button:not([aria-pressed])]:hidden ${className}`}>
+      <fieldset disabled className={`m-0 min-w-0 border-0 p-0 [&_button:not([aria-pressed])]:hidden ${READ_ONLY} ${className}`}>
         {children}
       </fieldset>
     </div>

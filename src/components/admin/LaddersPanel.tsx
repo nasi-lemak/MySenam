@@ -6,7 +6,7 @@ import { activityKeys } from "@/lib/activity-registry";
 import { sportLabel } from "@/lib/i18n";
 import { DEFAULT_HOLD_LIMITS } from "@/lib/ladder-holds-constants";
 import type { ChallengeView, LadderDetail, Ladder, LadderSettings } from "@/lib/ladders";
-import { LoadFailed } from "./place";
+import { addressNames, LoadFailed, useOpenedInAddress } from "./place";
 import type { ManagedVenue } from "./shared";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
@@ -27,9 +27,10 @@ type Send = (url: string, body: object, method?: "POST") => Promise<boolean>;
 export function LaddersPanel({ venue }: { venue: ManagedVenue }) {
   const t = useStaffT();
   // Closed until opened, and read only then: a venue with no ladder has nothing to look at here.
-  const [opened, setOpened] = useState(false);
+  // Open at once when the address names a ladder (`&ladder=`), so a link to one lands on it.
+  const [opened, setOpened] = useState(() => addressNames("leagues", "ladder"));
   return (
-    <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" onToggle={(e) => setOpened((e.currentTarget as HTMLDetailsElement).open)}>
+    <details open={opened} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" onToggle={(e) => setOpened((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className="cursor-pointer font-semibold">{t("lds.title")}</summary>
       {opened && <LaddersBody venue={venue} />}
     </details>
@@ -65,6 +66,7 @@ function LaddersBody({ venue }: { venue: ManagedVenue }) {
     if (!res.ok) return setError(t.err(data, t("q8b.loadFailed")));
     setOpen(data.ladder);
   }
+  useOpenedInAddress("leagues", "ladder", open?.id ?? null, show);
 
   const send: Send = async (url, body) => {
     setError(null);
@@ -100,7 +102,7 @@ function LaddersBody({ venue }: { venue: ManagedVenue }) {
               {list.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
-                    <span className="font-medium">{l.name}</span> · {t("lds.playersCount", { n: l.players })} · {t(`lds.audience.${l.audience}`)} ·{" "}
+                    <span className="font-medium">{l.name}</span> · {t.plural("lds.playersCount", l.players)} · {t(`lds.audience.${l.audience}`)} ·{" "}
                     <span className="text-slate-500">{t(`lds.status.${l.status}`)}</span>
                   </span>
                   <button onClick={() => void show(l.id)} className="text-sm font-medium text-brand-700 underline">
@@ -299,7 +301,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
             {l.name} <span className="text-sm font-normal text-slate-500">· {t(`lds.status.${l.status}`)}</span>
           </h3>
           <p className="text-sm text-slate-500">
-            {l.kind === "teams" ? t("lad2.teamBadge", { games: (l.team?.rubbers ?? []).map((k) => t(`lad2.team.kind.${k}`)).join(", ") }) : t(`lds.audience.${l.audience}`)} · {t("lds.season", { n: l.season?.number ?? l.viewing?.number ?? 1 })} · {t("lds.playersCount", { n: l.players })} ·{" "}
+            {l.kind === "teams" ? t("lad2.teamBadge", { games: (l.team?.rubbers ?? []).map((k) => t(`lad2.team.kind.${k}`)).join(", ") }) : t(`lds.audience.${l.audience}`)} · {t("lds.season", { n: l.season?.number ?? l.viewing?.number ?? 1 })} · {t.plural("lds.playersCount", l.players)} ·{" "}
             <a href={`/ladders/${l.id}`} target="_blank" rel="noopener" className="underline">
               {t("tn.publicPage")}
             </a>
