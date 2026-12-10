@@ -1,17 +1,22 @@
 import { offeredCourts } from "@/lib/court-activities";
 import { activity } from "@/lib/activity-registry";
+import { activityPrices, nounCount, priceText } from "@/lib/activity-prices";
 import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel, type T } from "@/lib/i18n";
 import { AMENITY_ICONS, summariseCourts, type Highlight, highlightIcon } from "@/lib/facilities";
 import { type Court, type Venue } from "@/lib/types";
 
 /**
- * What a venue has, for somebody deciding where to play: per sport, how many
- * courts, what they are like and the cheapest hour — all worked out from the
- * courts — and what else is there, as the venue lists it.
+ * What a venue has, for somebody deciding where to play: per activity, how
+ * many of its resources in their own noun ("6 courts", "1 pool", "1 floor"),
+ * what they are like and its price in its own unit ("from RM12 a
+ * court-hour", "RM4 a person an hour"; lib/activity-prices.ts) — all worked
+ * out from the resources — and what else is there, as the venue lists it.
+ * Resources run only as classes are not sold by the hour, so not priced here.
  */
 export function VenueFacilities({ t, venue }: { t: T; venue: Venue & { courts: Court[] } }) {
   const sports = summariseCourts(offeredCourts(venue.courts));
+  const prices = new Map(activityPrices(venue.courts).map((p) => [p.sport, p]));
   if (sports.length === 0 && venue.amenities.length === 0) return null;
   const count = (label: string, n: number, of: number) => (n === 0 ? null : n === of ? label : `${label} (${n})`);
   return (
@@ -19,8 +24,9 @@ export function VenueFacilities({ t, venue }: { t: T; venue: Venue & { courts: C
       <h2 className="font-semibold">{t("fac.title")}</h2>
       <ul className="mt-2 space-y-1 text-sm text-slate-700">
         {sports.map((s) => {
+          const price = prices.get(s.sport);
           const parts = [
-            t.plural("home.courts", s.courts),
+            price ? nounCount(t, price.noun, price.count) : null,
             count(t("fac.indoor"), s.indoor, s.courts),
             count(t("fac.outdoor"), s.outdoor, s.courts),
             count(t("fac.aircon"), s.aircon, s.courts),
@@ -33,10 +39,14 @@ export function VenueFacilities({ t, venue }: { t: T; venue: Venue & { courts: C
               <span className="min-w-0">
                 <span className="font-medium">
                   <ActivityGlyph sport={s.sport} /> {sportLabel(t, s.sport)}
-                </span>{" "}
-                <span className="text-slate-500">· {parts.join(" · ")}</span>
+                </span>
+                {parts.length > 0 && <span className="text-slate-500"> · {parts.join(" · ")}</span>}
               </span>
-              <span className="shrink-0 whitespace-nowrap font-medium text-brand-700" data-testid="facility-from">{s.from === 0 ? t("price.free") : t("home.fromRate", { rate: s.from })}</span>
+              {price && (
+                <span className="shrink-0 whitespace-nowrap font-medium text-brand-700" data-testid="facility-from">
+                  {priceText(t, price)}
+                </span>
+              )}
             </li>
           );
         })}
