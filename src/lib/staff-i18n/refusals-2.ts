@@ -55,6 +55,8 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
     zh: "该场馆不欠顾客储值：储值仍可在其他地方使用。",
   },
   "Say how it was refunded, so it can be found again.": { ms: "Nyatakan bagaimana ia dibayar balik, supaya ia boleh dikesan semula.", zh: "请说明退款方式，以便日后查找。" },
+  "Say what goes back: nothing, the unused months, or all of it.": { ms: "Nyatakan apa yang dikembalikan: tiada, bulan yang belum digunakan, atau kesemuanya.", zh: "请说明退还多少：不退、退还未使用的月份，或全部退还。" },
+  "Say whether the unused part goes back: refund true or false.": { ms: "Nyatakan sama ada bahagian yang belum digunakan dikembalikan: refund true atau false.", zh: "请说明是否退还未使用的部分：refund 为 true 或 false。" },
   "There is no request to take back.": { ms: "Tiada permintaan untuk ditarik balik.", zh: "没有可撤回的申请。" },
   "That customer holds no credit here.": { ms: "Pelanggan itu tiada kredit di sini.", zh: "该顾客在此没有储值。" },
   "Say why this is settled.": { ms: "Nyatakan sebab ini sudah diselesaikan.", zh: "请说明此项已处理的原因。" },

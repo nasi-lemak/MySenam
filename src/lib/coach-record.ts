@@ -91,10 +91,11 @@ export function monthSpan(month: string): { from: string; to: string } {
 }
 
 export interface OwedLine {
+  /** The lesson's booking: which one it is, with its day, time and court. Never its code (with a number, a customer's own way into the booking). */
+  bookingId: number;
   date: string;
   startMin: number;
   endMin: number;
-  code: string;
   court: string;
   fee: number;
   paid: boolean;
@@ -131,7 +132,7 @@ export async function coachOwed(coach: { id: number; venueId: number }, month: s
   const row = (await coachPayouts(coach.venueId, from, to)).find((p) => p.coachId === coach.id);
   const { coachId: _id, coach: _name, ...totals } = row ?? { coachId: coach.id, coach: "", ...NOTHING };
   const lines = (await coachPayoutLines(coach.venueId, from, to, coach.id)).map(
-    (l): OwedLine => ({ date: l.date, startMin: l.startMin, endMin: l.endMin, code: l.code, court: l.court, fee: l.fee, paid: l.paid, status: l.status })
+    (l): OwedLine => ({ bookingId: l.bookingId, date: l.date, startMin: l.startMin, endMin: l.endMin, court: l.court, fee: l.fee, paid: l.paid, status: l.status })
   );
   return { month, from, to, totals, lines };
 }

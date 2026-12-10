@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { getVenueIdForBookingCode, listBookingsForDate, listOpenHires, searchBookings } from "@/lib/store";
 import { isValidDateString, todayISO } from "@/lib/time";
 import { roundMoney } from "@/lib/region";
@@ -78,7 +78,7 @@ export async function PATCH(req: NextRequest) {
 
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   // A manager's override of the venue's policies for the new number, where the venue permits it (ADR 0026).
   const ask = readOverride(body);

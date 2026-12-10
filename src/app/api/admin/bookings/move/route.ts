@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { getCourt, getVenueIdForBookingCode, moveBooking, moveTargetsFor } from "@/lib/store";
 
 import { notifyMoved, tickOutbox } from "@/lib/notify";
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
 
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
 
   return NextResponse.json({ courts: await moveTargetsFor(code) });
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   // target court must belong to it too.
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
 
   const target = await getCourt(courtId as number);

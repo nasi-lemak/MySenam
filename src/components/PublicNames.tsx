@@ -6,11 +6,13 @@ import { translateError } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import { shortDate } from "@/lib/region";
 import type { PublicNames } from "@/lib/public-name-consents";
+import { shortName } from "@/lib/short-name";
 
 /**
- * A guardian's page for one child: what the public sees of their name (first name and initial), and the one exception, which only
- * this guardian can make, for one event or all the child's entries at one venue (lib/public-name-consents.ts). Plain words on what
- * becomes public and that it can be withdrawn; nothing is on until the box is ticked and the button pressed.
+ * A guardian's page for one child: what the public sees of their name, written out exactly as it is shown (`shortName`, the rule
+ * every public page uses, read live from the name as it stands), and the one exception, which only this guardian can make, for
+ * one event or all the child's entries at one venue (lib/public-name-consents.ts), with the full name it would show. Plain words on
+ * what becomes public and that it can be withdrawn; nothing is on until the box is ticked and the button pressed.
  */
 export default function PublicNamesPanel({ person }: { person: { id: number; displayName: string } }) {
   const t = useT();
@@ -61,6 +63,7 @@ export default function PublicNamesPanel({ person }: { person: { id: number; dis
 
   if (!data) return null;
   const months = data.months;
+  const short = shortName(person.displayName);
   const nothing = data.choices.length === 0 && data.consents.length === 0;
   return (
     <details className="mt-1 rounded-lg border border-slate-100 bg-slate-50 p-2 text-xs">
@@ -70,6 +73,10 @@ export default function PublicNamesPanel({ person }: { person: { id: number; dis
       </summary>
       <div className="mt-2 space-y-2 text-slate-600">
         <p>{t("pn1.intro")}</p>
+        <p className="font-medium text-slate-800">
+          {t("pn1.shown", { short })}
+          {data.consents.length > 0 && <> {t("pn1.shownFull", { full: person.displayName })}</>}
+        </p>
         <p>{t("pn1.rules", { months, name: person.displayName })}</p>
         {error && (
           <p role="alert" className="rounded border border-red-200 bg-red-50 px-2 py-1 text-red-700">
@@ -128,6 +135,7 @@ export default function PublicNamesPanel({ person }: { person: { id: number; dis
                   ))}
                 </select>
               </label>
+              {pick && <p className="text-slate-700">{t("pn1.wouldShow", { full: person.displayName })}</p>}
               <label className="flex items-start gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-1" />
                 {t("pn1.confirm", { child: person.displayName })}

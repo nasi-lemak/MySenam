@@ -411,6 +411,16 @@ export function denyVenue(admin: Admin, venueId: number): NextResponse | null {
   return NextResponse.json({ error: "You do not manage that venue." }, { status: 403 });
 }
 
+/**
+ * For a booking found by its code: 404, the same answer as for a code that
+ * does not exist, when it is another venue's, so a code typed at one venue
+ * never confirms a booking at another; else null.
+ */
+export function denyBookingVenue(admin: Admin, venueId: number): NextResponse | null {
+  if (canAccessVenue(admin, venueId)) return null;
+  return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+}
+
 export function requireOwner(admin: Admin): NextResponse | null {
   if (isOwner(admin)) return null;
   return NextResponse.json({ error: "Only the platform owner can do that." }, { status: 403 });

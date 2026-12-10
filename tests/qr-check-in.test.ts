@@ -130,7 +130,15 @@ describe("scanning a customer's QR code", () => {
 
   it("is refused to staff of another venue and to nobody signed in, and checks nobody in", async () => {
     const b = await booking(12);
-    expect((await post(otherDesk, { token: b.checkInToken, via: "scan" })).status).toBe(403);
+    // Another venue's booking answers exactly as one that does not exist, by its token or its code (OPS-17).
+    const unknown = await post(otherDesk, { code: "MS-NOSUCH" });
+    expect(unknown.status).toBe(404);
+    const unknownBody = await unknown.json();
+    for (const ask of [{ token: b.checkInToken, via: "scan" }, { code: b.code }, { code: b.code, out: true }]) {
+      const res = await post(otherDesk, ask);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual(unknownBody);
+    }
     expect((await post(null, { token: b.checkInToken, via: "scan" })).status).toBe(401);
     expect(await row(b.id)).toHaveLength(0);
     // A token nobody holds is not found, whoever asks.
@@ -181,7 +189,7 @@ describe("check-ins without the scanner", () => {
     expect((await post(staff, { code: b.code })).status).toBe(200);
     expect(await row(b.id)).toEqual([expect.objectContaining({ source: "desk", checked_in_by_name: staff.name, verified_via: null })]);
     expect((await listActivity([venueA], { bookingCode: b.code })).map((a) => a.action)).not.toContain("checkin.verified");
-    // The other venue's id is real, so the 403 above was the venue rule and not a missing venue.
+    // The other venue's id is real, so the 404 above was the venue rule and not a missing venue.
     expect(venueB).toBeGreaterThan(0);
   });
 });

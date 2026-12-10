@@ -424,7 +424,7 @@ describe("what is not priced per person, and what cannot be split", () => {
     const stranger = await createAdmin({ name: "Zed", email: `pw-zed${++n}@pw.test`, password: "a long enough password", venueId: other.venue.id, role: "manager" });
     if (!stranger.ok) throw new Error(stranger.error);
     const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(stranger.admin.id)).token}`;
-    expect((await staffWithdrawRoute.POST(req("http://localhost/api/admin/bookings/withdraw", "POST", cookie, { code: b.code, placeId: options[1].placeId }))).status).toBe(403);
+    expect((await staffWithdrawRoute.POST(req("http://localhost/api/admin/bookings/withdraw", "POST", cookie, { code: b.code, placeId: options[1].placeId }))).status).toBe(404);
   });
 });
 

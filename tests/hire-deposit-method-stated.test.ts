@@ -159,7 +159,7 @@ describe("C10: saying how a deposit taken before the method was recorded was hel
   it("over the route: the desk and a manager of the venue may say it, nobody else; it is logged once, and a repeat logs nothing", async () => {
     const b = await legacy(45);
     const say = (cookie: string, via: unknown) => post(cookie, { code: b.code, action: "state_method", via });
-    expect((await say(asOutsider, "cash")).status).toBe(403);
+    expect((await say(asOutsider, "cash")).status).toBe(404);
     expect((await say(asDesk, "bitcoin")).status).toBe(400);
     expect((await row(b.id)).deposit_via_stated).toBeNull();
     const ok = await say(asDesk, "card");

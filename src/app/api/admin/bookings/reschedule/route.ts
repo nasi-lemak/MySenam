@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { formatLength, formatMinute, isMinute, parseClock } from "@/lib/interval";
 import { breachMessage } from "@/lib/booking-rules";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { findBookingByCode, getCourt, getVenueIdForBookingCode, policyForCourt, rescheduleOptions } from "@/lib/store";
 import { previewMove, staffMove } from "@/lib/game-moves";
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "code and date are required." }, { status: 400 });
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   return NextResponse.json({ options: await rescheduleOptions(code, date, coachId !== undefined ? { coachId } : {}) });
 }
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "difference is refund or keep." }, { status: 400 });
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   if (typeof courtId === "number") {
     const target = await getCourt(courtId);

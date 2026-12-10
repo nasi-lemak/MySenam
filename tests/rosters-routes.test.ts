@@ -15,7 +15,7 @@ import { GET as uncoveredGet, POST as uncoveredPost } from "../src/app/api/admin
 import { GET as calendarFeed } from "../src/app/api/roster-calendar/[token]/route";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession, ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { listActivity } from "../src/lib/activity";
-import { coachCalendar, setCoachLink, coachForToken } from "../src/lib/coach-schedule";
+import { coachCalendar, setCoachLink, coachForFeed } from "../src/lib/coach-schedule";
 import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { listRoles } from "../src/lib/rosters";
@@ -222,7 +222,7 @@ describe("a person's own shifts on their own calendar", () => {
     await post({ action: "shift_add", roleId: instructor.id, personKind: "coach", personId: coach.coach.id, weekday: 1, fromMin: 14 * 60, toMin: 18 * 60 });
     const link = await setCoachLink(coach.coach.id, venueId, true);
     const token = link!.link!.calendarUrl.split("/").pop()!.replace(".ics", "");
-    const found = (await coachForToken(token))!;
+    const found = (await coachForFeed(token))!;
     const ics = await coachCalendar(found, venueId);
     expect(ics).toContain("SUMMARY:On shift: Instructor");
     // 14:00-18:00 in Malaysia is 06:00-10:00 UTC; Ann's and Dewi's shifts are not on the coach's calendar.

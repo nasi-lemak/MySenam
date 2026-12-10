@@ -1064,11 +1064,23 @@ On each coach under *Coaches* (`lib/coach-schedule.ts`):
   page, its calendar and their emails are in it
   ([a language of their own](../product/regions-and-tax.md#a-language-of-their-own-for-staff-and-coaches)).
 - **Schedule link.** *Make a schedule link* gives the coach a private page,
-  `/coach/<token>`, with their lessons for the next 30 days, each student's
-  name and number (to call), and whether it is paid, plus a calendar feed of
-  the same, `/api/coach-calendar/<token>.ics`, for their phone, its words
-  and times in the coach's own language, else the one the page linked it in
-  (`?lang=`). The page is in the coach's language, else the browser's. It says
+  `/coach/<token>`, with their lessons for the next 30 days: each student's
+  name, marked *under 18, declared* where the birth year a guardian declared
+  for them says so (never verified); who booked it where somebody else did,
+  by first name and the relationship they declared (*Booked by Priya,
+  parent*; the name alone where none is recorded, as when staff booked it);
+  the booker's number, labelled as theirs; and whether it is paid. Never a
+  booking's code: with the booker's number, a code is the customer's own way
+  into the booking. The page links a calendar feed of the same for their
+  phone, `/api/coach-calendar/<feed>.ics`, its words and times in the coach's
+  own language, else the one the page linked it in (`?lang=`). **The feed has
+  its own secret**, derived one way from the page's (an HMAC keyed by it) and
+  kept as a hash (`coaches.feed_hash`, migration 0392): it reads the calendar
+  and opens nothing else, the page's secret does not open it, and a new or
+  withdrawn link makes a new feed or none. A link made before 0392 had the
+  page's secret as its feed: that address stopped working, and the page sets
+  and shows the new one the next time it is opened, to subscribe to again
+  (`tests/coach-feed-secret.test.ts`). The page is in the coach's language, else the browser's. It says
   it is private and not to be shared. The link is shown to staff once, when
   made, to copy and send: only its hash is kept (`coaches.link_hash`), so the
   dashboard afterwards says only until when it works. It lapses a year after
@@ -1084,7 +1096,8 @@ A coach sees the children they supervise and no others (ADR 0023, amended
 27 October 2026): the participants taking part in their own lessons
 (`bookings.coach_id`), on their schedule page, its calendar feed, their
 lesson emails and their own lessons file, with the booker's number to reach
-them; and the children whose applications they are the named reviewer for,
+them (on the page and feed, labelled with who booked and their declared
+relationship); and the children whose applications they are the named reviewer for,
 at the venue that named them, while their coach record is active
 (`/api/my/reviews`, [approval reviewers](activities.md#registering-online-for-approval)),
 with the documents of those applications only (`/api/my/reviews/document`,
@@ -1123,8 +1136,10 @@ A coach reads their own row and lessons of it at their own link
 ### A coach's own week and time off
 
 At their private schedule link (`/coach/<token>`), a coach can also set the
-hours they take lessons each week (several stretches a day, to the minute)
-and add time off, a day or a stretch of days up to a year ahead
+hours they take lessons each week (several stretches a day, to the minute;
+a row stays where it is while it is edited, a new one is added at the bottom
+with no day chosen until the coach chooses one, and the week is put in order
+once saved: `tests/components/coach-hours.test.tsx`) and add time off, a day or a stretch of days up to a year ahead
 (`setCoachHours`, `addTimeOff` in `src/lib/coaching.ts`). Nobody can book a
 lesson with them in time off; lessons already booked then stand, and the
 coach is told how many, to ask the venue to move them. Staff see the time
@@ -1153,8 +1168,8 @@ their schedule (today and the 30 days after), the coach's private page
   second one: lessons that went ahead and their hours, the fees on them (paid
   for and not paid for yet), lessons still to come, no-shows and late
   cancellations for the venue to decide; then each of their lessons in the
-  month with its date, time, court, booking reference, fee, whether it is
-  paid and how it stands. Lessons only, as the report: a class's pay is not
+  month with its date, time, court, fee, whether it is paid and how it
+  stands (never its booking code). Lessons only, as the report: a class's pay is not
   in it. No student's number or name is shown there.
 
 Everything is keyed by the coach the link was made for: another coach's link

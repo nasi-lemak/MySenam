@@ -311,10 +311,10 @@ describe("booking privileges: the account's, when the booking is made", () => {
     const moved = await rescheduleRoute.POST(req("http://localhost/api/bookings/reschedule", "POST", null, { code: far.body.booking.code, phone: member.phone, date: day(21), start: "09:00" }));
     expect(moved.status).toBe(200);
     // The membership is cancelled: the booking made with the privilege stands, nothing flagged at a public venue.
-    const voided = await voidRoute.POST(req(`http://localhost/api/admin/memberships/${m.id}/void`, "POST", manager.cookie), { params: Promise.resolve({ id: String(m.id) }) });
+    const voided = await voidRoute.POST(req(`http://localhost/api/admin/memberships/${m.id}/void`, "POST", manager.cookie, { giveBack: "nothing" }), { params: Promise.resolve({ id: String(m.id) }) });
     expect(voided.status).toBe(403); // another venue's membership: not this manager's
     const openManager = await staff(open, "manager");
-    const voidedHere = await voidRoute.POST(req(`http://localhost/api/admin/memberships/${m.id}/void`, "POST", openManager.cookie), { params: Promise.resolve({ id: String(m.id) }) });
+    const voidedHere = await voidRoute.POST(req(`http://localhost/api/admin/memberships/${m.id}/void`, "POST", openManager.cookie, { giveBack: "nothing" }), { params: Promise.resolve({ id: String(m.id) }) });
     expect(voidedHere.status).toBe(200);
     expect(((await voidedHere.json()) as { flagged: number }).flagged).toBe(0);
     expect((await getBookingById(far.body.booking.id))?.status).toBe("confirmed");
@@ -342,7 +342,7 @@ describe("revalidated before taking part, and flagged, never cancelled, when a m
     expect(await participationLapses(swim.body.booking.id)).toEqual([]);
 
     // Cancelled at the counter: both bookings flagged for staff, nothing cancelled, nothing refunded.
-    const voided = await voidRoute.POST(req(`http://localhost/api/admin/memberships/${family.id}/void`, "POST", manager.cookie), { params: Promise.resolve({ id: String(family.id) }) });
+    const voided = await voidRoute.POST(req(`http://localhost/api/admin/memberships/${family.id}/void`, "POST", manager.cookie, { giveBack: "nothing" }), { params: Promise.resolve({ id: String(family.id) }) });
     expect(voided.status).toBe(200);
     expect(((await voided.json()) as { flagged: number }).flagged).toBe(2);
     expect(await getBookingById(swim.body.booking.id)).toMatchObject({ status: "confirmed", paymentStatus: "paid" });

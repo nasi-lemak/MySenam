@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { arrivalRecord, checkIn, checkInOnLane, checkOut, getCourt, getVenueIdForBookingCode, markPlace, type StaffVerification } from "@/lib/store";
 import { logAction } from "@/lib/activity";
 import { getDb } from "@/lib/db";
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
 
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, venueId);
+  const denied = denyBookingVenue(admin, venueId);
   if (denied) return denied;
   // Admitting somebody whose membership no longer covers the session: staff decided, on the record.
   const admitting = admit === true ? { admit: { adminId: admin.id, adminName: admin.name, note: typeof note === "string" ? note : null } } : {};

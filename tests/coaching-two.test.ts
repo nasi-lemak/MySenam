@@ -12,7 +12,7 @@ import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { createAdmin } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
-import { coachCalendar, coachContacts, coachForToken, coachPayouts, coachPayoutsCsv, LINK_DAYS, notifyCoaches, setCoachEmail, setCoachLink } from "../src/lib/coach-schedule";
+import { coachCalendar, coachContacts, coachForToken, coachPayouts, coachPayoutsCsv, feedToken, LINK_DAYS, notifyCoaches, setCoachEmail, setCoachLink } from "../src/lib/coach-schedule";
 import { saveCoach, type Coach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { createBooking, createCourt, createVenue, issuePass, payBookingWithPass } from "../src/lib/store";
@@ -112,7 +112,9 @@ describe("a coach's own schedule", () => {
   it("is at a private link and in a calendar feed, until withdrawn", async () => {
     const made = (await setCoachLink(coach.id, venueId, true))!.link!;
     const token = made.pageUrl.split("/coach/")[1];
-    expect(made.calendarUrl).toContain(`/api/coach-calendar/${token}.ics`);
+    // The feed has its own secret, not the page's (FAM-04).
+    expect(made.calendarUrl).toContain(`/api/coach-calendar/${feedToken(token)}.ics`);
+    expect(made.calendarUrl).not.toContain(token);
     // Shown once: the venue's list says until when it works, never the link.
     expect((await coachContacts(venueId)).get(coach.id)).toMatchObject({ linkUntil: made.until });
     expect(JSON.stringify(Object.fromEntries(await coachContacts(venueId)))).not.toContain(token);

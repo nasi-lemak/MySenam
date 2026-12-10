@@ -3,7 +3,7 @@ import { currentLocale, currentSiteName } from "@/lib/locale";
 import { translator } from "@/lib/i18n";
 import { LanguageProvider } from "@/components/Language";
 import CoachLanguage from "@/components/CoachLanguage";
-import { coachForToken, coachLessons } from "@/lib/coach-schedule";
+import { coachFeedFor, coachForToken, coachLessons, lessonWho } from "@/lib/coach-schedule";
 import { coachClasses } from "@/lib/class-coaches";
 import { clockRange } from "@/lib/region";
 import { addDays, formatHour, todayISO } from "@/lib/time";
@@ -43,15 +43,20 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
   const past = await coachPastSessions(found.coach.id, today);
   const month = monthOf((await searchParams)?.month) ?? today.slice(0, 7);
   const owed = await coachOwed(found.coach, month);
+  // The feed's own, read-only address (lib/coach-schedule.ts `feedToken`): not this page's.
+  const feed = await coachFeedFor(found, token);
   return (
     <LanguageProvider locale={t.locale} site={site}>
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-xl font-bold">{t("coachpage.title", { name: found.coach.name, venue: found.venueName })}</h1>
       <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">{t("coachpage.private")}</p>
       {/* The feed in the language this page is read in (lib/coach-schedule.ts `coachFeedLocale`). */}
-      <a href={linkIn(`/api/coach-calendar/${token}.ics`, t.locale)} className="inline-block text-sm font-semibold text-brand-700 underline">
-        📅 {t("coachpage.subscribe")}
-      </a>
+      <p className="text-sm">
+        <a href={linkIn(feed, t.locale)} className="inline-block font-semibold text-brand-700 underline">
+          📅 {t("coachpage.subscribe")}
+        </a>
+        <span className="block text-xs text-slate-600">{t("coachpage.feedNote")}</span>
+      </p>
       {/* Applications are reviewed signed in to the coach's own account, never at this link (ADR 0020). */}
       <p className="text-sm text-slate-600">
         {t("apr.coachSignIn")}{" "}
@@ -77,16 +82,17 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
               {lessons
                 .filter((l) => l.date === d)
                 .map((l) => (
-                  <li key={l.code} className="flex flex-wrap justify-between gap-2">
+                  <li key={l.id} className="flex flex-wrap justify-between gap-2">
                     <span>
                       <span className="font-medium">
                         {formatHour(l.startHour, t.locale)}–{formatHour(l.endHour, t.locale)}
                       </span>{" "}
-                      · {l.court} · {l.student}
+                      · {l.court} · {lessonWho(t, l)}
                       {!l.paid && <span className="text-amber-700"> · {t("coachpage.unpaid")}</span>}
                     </span>
+                    {/* Whose number it is, said: a parent's for a child (FAM-24). Never the booking's code. */}
                     <a href={`tel:${l.phone}`} className="text-brand-700 underline">
-                      {l.phone}
+                      {t("coachpage.phone", { phone: l.phone })}
                     </a>
                     {/* The roll call of this lesson (lib/attendance.ts): theirs only, from its day. */}
                     <CoachRegister token={token} kind="lesson" id={l.id} />
@@ -163,9 +169,10 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
             </ul>
             <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2">
               {owed.lines.map((l) => (
-                <li key={l.code} className="flex flex-wrap justify-between gap-2">
+                <li key={l.bookingId} className="flex flex-wrap justify-between gap-2">
                   <span>
-                    <span className="font-medium">{l.date}</span> {clockRange(l.startMin, l.endMin, t.locale)} · {l.court} · {l.code}
+                    {/* The day, time and court say which lesson it is: never the booking's code. */}
+                    <span className="font-medium">{l.date}</span> {clockRange(l.startMin, l.endMin, t.locale)} · {l.court}
                   </span>
                   <span className="tabular-nums">
                     {money(l.fee)} · {l.paid ? t("coachpage.owedPaid") : t("coachpage.unpaid")} · {t(`coachpage.owed.${l.status}`)}

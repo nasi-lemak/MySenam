@@ -253,7 +253,7 @@ describe("cancelling a membership sold at the counter", () => {
     expect(mail.body).toContain("is not taken back");
     const plain = await adult("Plain");
     const p = await sixMonths({ userId: plain.id });
-    expect((await cancelVia(manager.cookie, p.id, {})).status).toBe(200);
+    expect((await cancelVia(manager.cookie, p.id, { giveBack: "nothing" })).status).toBe(200);
     expect((await mailsTo(plain.email))[0].body).toContain("None of what was paid for it goes back.");
   });
 });

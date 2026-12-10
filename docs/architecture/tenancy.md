@@ -353,11 +353,17 @@ Every admin route calls `requireAdmin` (`src/lib/admin-auth.ts`), which also
 turns front-desk accounts away from the routes in `MANAGER_ONLY`
 (`src/lib/roles.ts`); a route that names a venue then calls `denyVenue`, so
 staff get a `403` for another venue's data even by calling the API directly.
+A booking found by its code calls `denyBookingVenue` instead: another venue's
+code answers `404`, as an unknown one does, so a code never confirms a
+booking elsewhere (`tests/qr-check-in.test.ts`).
 
 That is checked by tests rather than by care. `tests/routes.test.ts` globs
 every route under `/api/admin` and `/api/my`, calls each exported method with
 no cookie, and fails on anything that does not answer `401`, so an endpoint
-added without `requireAdmin` fails CI. On top of that sweep, the venue
+added without `requireAdmin` fails CI; `tests/admin-handlers-check-session.test.ts`
+reads every handler's code and fails one that does not reach `requireAdmin`
+or `requireOwner` (itself, through its file, or through a listed library
+guard), with the sign-in routes listed with why. On top of that sweep, the venue
 boundary and owner-only routes are checked with real sessions (own venue
 `200`, another venue `403`, a venue's staff on a platform-wide route `403`),
 `tests/roles.test.ts` checks every `MANAGER_ONLY` line against a real route,

@@ -30,8 +30,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!league) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const raw = req.nextUrl.searchParams.get("season");
   const user = await getSessionUser(req);
+  const detail = await leagueDetail(league.id, { season: raw ? Number(raw) : undefined });
   return NextResponse.json({
-    league: await leagueDetail(league.id, { season: raw ? Number(raw) : undefined }),
+    // Nobody's paid status in the public answer: a place's own holder has theirs in `mine` and `managed`.
+    league: detail && { ...detail, places: detail.places.map(({ paid: _paid, ...p }) => p) },
     mine: user ? await myLeague(user.id, league.id) : null,
     managed: user ? await managedLeague(user.id, league.id) : [],
     people: user ? (await listManaged(user.id)).map((p) => ({ id: p.id, name: p.displayName })) : [],

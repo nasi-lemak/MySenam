@@ -123,8 +123,8 @@ describe("what a coach is owed", () => {
     const { coachId: _id, coach: _name, ...reportTotals } = report;
     expect(owed.totals).toEqual(reportTotals);
     expect(owed.totals).toMatchObject({ lessons: 2, paidFees: 80, unpaidFees: 80 });
-    expect(owed.lines).toEqual(reportLines.map((l) => ({ date: l.date, startMin: l.startMin, endMin: l.endMin, code: l.code, court: l.court, fee: l.fee, paid: l.paid, status: l.status })));
-    expect(owed.lines.map((l) => l.code).sort()).toEqual([ids.anaPaid.code, ids.anaUnpaid.code].sort());
+    expect(owed.lines).toEqual(reportLines.map((l) => ({ bookingId: l.bookingId, date: l.date, startMin: l.startMin, endMin: l.endMin, court: l.court, fee: l.fee, paid: l.paid, status: l.status })));
+    expect(owed.lines.map((l) => l.bookingId).sort()).toEqual([ids.anaPaid.id, ids.anaUnpaid.id].sort());
     // The month asked for decides: one with nothing in it is all noughts, not another month's.
     const empty = await coachOwed(ana, "2020-01");
     expect(empty.lines).toEqual([]);
@@ -156,7 +156,9 @@ describe("at the coach's link", () => {
     expect(res.status).toBe(200);
     for (const theirs of [ids.anaPaid.code, ids.anaUnpaid.code, "Ana's juniors", "Ana Record"]) expect(res.text).not.toContain(theirs);
     const body = JSON.parse(res.text);
-    expect(body.owed.lines.map((l: { code: string }) => l.code)).toEqual([ids.ben.code]);
+    expect(body.owed.lines.map((l: { bookingId: number }) => l.bookingId)).toEqual([ids.ben.id]);
+    // No booking code at the link: with a number, a code is a customer's own way into the booking (FAM-04).
+    expect(res.text).not.toContain(ids.ben.code);
     expect(body.owed.totals).toMatchObject({ lessons: 1, paidFees: 60 });
     expect(body.past.map((p: { id: number }) => p.id)).not.toContain(ids.anaClass.id);
   });
@@ -180,7 +182,8 @@ describe("at the coach's link", () => {
     expect(html).toContain("What you are owed");
     expect(html).toContain("Lessons that went ahead: 2 (2 h)");
     expect(html).toContain("Your fees on them: RM160");
-    expect(html).toContain(ids.anaPaid.code);
+    expect(html).not.toContain(ids.anaPaid.code);
+    expect(html).not.toContain(ids.anaUnpaid.code);
     expect(html).not.toContain(ids.ben.code);
     expect(html).not.toContain("Ben&#x27;s squad");
     expect(html).not.toContain("Pupil Long Ago");

@@ -17,7 +17,7 @@ vi.mock("../src/lib/staff-locales", async (original) => {
 
 import { NextRequest } from "next/server";
 import { describePolicy, PLATFORM_POLICY, policySummary, type BookingPolicy } from "../src/lib/booking-policy";
-import { coachCalendar, coachFeedLocale, coachForToken, notifyCoaches, setCoachEmail, setCoachLink } from "../src/lib/coach-schedule";
+import { coachCalendar, coachFeedLocale, coachForToken, feedToken, notifyCoaches, setCoachEmail, setCoachLink } from "../src/lib/coach-schedule";
 import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { notifyVenueCancelled } from "../src/lib/notify";
@@ -224,12 +224,13 @@ describe("what coaches are sent", () => {
     const en = await coachCalendar(found, venueId);
     expect(en).toContain("X-WR-CALNAME:Lessons at Lesson Hall");
     expect(en).toContain("SUMMARY:Lesson: Pupil Tan\\, Court 1");
-    expect(en).toMatch(/DESCRIPTION:MS-\w+\\, 6:00 PM–7:00 PM/);
-    const res = await coachFeed(new NextRequest(`http://localhost/api/coach-calendar/${token}.ics?lang=zh`), { params: Promise.resolve({ token: `${token}.ics` }) });
+    expect(en).toMatch(/DESCRIPTION:6:00 PM–7:00 PM\\, Court 1/);
+    expect(en).not.toMatch(/MS-\w{6}/);
+    const res = await coachFeed(new NextRequest(`http://localhost/api/coach-calendar/${feedToken(token)}.ics?lang=zh`), { params: Promise.resolve({ token: `${feedToken(token)}.ics` }) });
     const zh = await res.text();
     expect(zh).toContain("X-WR-CALNAME:Lesson Hall 的课程");
     expect(zh).toContain("SUMMARY:课程：Pupil Tan，Court 1");
-    expect(zh).toMatch(/DESCRIPTION:MS-\w+\\, 下午6:00–下午7:00/);
+    expect(zh).toMatch(/DESCRIPTION:下午6:00–下午7:00\\, Court 1/);
     const fields = (ics: string) => ics.split("\r\n").filter((l) => /^(DTSTART|DTEND|UID|X-WR-TIMEZONE)/.test(l));
     expect(fields(zh)).toEqual(fields(en));
     expect([coachFeedLocale("ta"), coachFeedLocale("xx"), coachFeedLocale(undefined)]).toEqual(["ta", "en", "en"]);

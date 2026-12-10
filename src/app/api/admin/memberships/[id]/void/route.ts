@@ -37,9 +37,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 /**
  * Cancel a membership (managers). `{ giveBack }`: what goes back, the
- * manager's choice (lib/membership-refunds.ts): `nothing` (the default: no
+ * manager's choice (lib/membership-refunds.ts), always said: `nothing` (no
  * credit note, the sale stays sold), `unused` (its unused whole months) or
- * `all` (`{ refund: true }` is `all`, as before). Its receipt is credited for
+ * `all` (`{ refund: true }` is `all` and `{ refund: false }` `nothing`, as
+ * before). A request that says neither is refused (`GIVE_BACK_REQUIRED`, 400)
+ * and changes nothing: an empty request never cancels a membership. Its receipt is credited for
  * that much (`refunded`); money taken at the counter is owed back there, and
  * what an online payment took for it is owed back on that payment in the same
  * change, listed under *Refunds owed* (`owedBack`; lib/payments.ts
@@ -54,9 +56,11 @@ export async function POST(
   const { admin, membershipId, existing } = found;
 
   const body = (await req.json().catch(() => null)) as { refund?: unknown; giveBack?: unknown } | null;
-  if (body?.giveBack !== undefined && !isGiveBack(body.giveBack))
-    return NextResponse.json({ error: "Say what goes back: nothing, the unused months, or all of it." }, { status: 400 });
-  const giveBack: MembershipGiveBack = isGiveBack(body?.giveBack) ? body.giveBack : body?.refund === true ? "all" : "nothing";
+  // What goes back is the manager's choice, said each time: never a default (OPS-15).
+  const said = body?.giveBack !== undefined ? body.giveBack : typeof body?.refund === "boolean" ? (body.refund ? "all" : "nothing") : undefined;
+  if (!isGiveBack(said))
+    return NextResponse.json({ error: "Say what goes back: nothing, the unused months, or all of it.", code: "GIVE_BACK_REQUIRED" }, { status: 400 });
+  const giveBack: MembershipGiveBack = said;
   // Voided and owed back together, or neither.
   // As the manager cancelling it, so its credit note says who (lib/acting-staff.ts).
   const { result, owed } = await asStaff(admin, () =>

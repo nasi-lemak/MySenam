@@ -731,8 +731,8 @@ the amount shown first, `GET`) and chooses what goes back (the team's
 decision of 23 November 2026, the owner having left it to them;
 `src/lib/membership-refunds.ts`, migration 0376):
 
-- **Nothing**, the default and what cancelling always did: voiding is not a
-  refund, the sale stays sold, with no credit note.
+- **Nothing**, what the screen starts on and what cancelling always did:
+  voiding is not a refund, the sale stays sold, with no credit note.
 - **The unused whole months**: the price times the whole months not yet
   begun on the day of cancelling, over the months it was sold for, rounded
   down to the sen. A month begins on the same date as the first day (on the
@@ -742,6 +742,11 @@ decision of 23 November 2026, the owner having left it to them;
   given back add months. A term sold for less than a whole month has none to
   give back; days past its last whole month belong to that month.
 - **All of it**, as a full refund always was.
+
+The request names the choice: one without it (no body, an empty one, or an
+unknown choice) is refused (`GIVE_BACK_REQUIRED`) and cancels nothing, so a
+mistaken or partial call can never decide for the manager
+(`tests/membership-purchase-holds.test.ts`).
 
 Neither is ever more than was paid less what was already given back on it
 (its receipt's credit notes). The screen shows the amount and how it is worked
@@ -1514,7 +1519,9 @@ for the booking as a whole
 
 Voiding a pass stops further spending but leaves spent entries spent; it is not
 a refund: the sale stays sold, with no credit note, its tax with it. When the
-manager hands back the unused part (asked when voiding), it is the pass's
+manager hands back the unused part (asked when voiding: the request says
+`refund` true or false, and one that does not is refused with
+`GIVE_BACK_REQUIRED` and voids nothing; `tests/passes-online.test.ts`), it is the pass's
 price times the share of entries (or minutes) left, and a credit note is
 written for that much only, at the tax the pass was sold at; what was spent
 stays revenue (`voidPass` in `src/lib/store.ts`; `tests/void-credit-notes.test.ts`).

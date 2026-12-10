@@ -374,9 +374,25 @@ describe("a membership bought online, refunded", () => {
     const bill = await buy(parent, plans.stripeKid, kid.id);
     await stripeEvent(bill, "checkout.session.completed", { payment_status: "paid", status: "complete" });
     const [m] = await listMembershipsFor(parent.id);
-    const res = await voidIt(m.id);
+    const res = await voidIt(m.id, { giveBack: "nothing" });
     expect(res.status).toBe(200);
     expect(await res.json()).not.toHaveProperty("owedBack");
+    expect(await paymentByBill(bill)).toMatchObject({ refundOwed: 0 });
+  });
+
+  it("is refused without a give-back choice: no body, an empty one or an unknown choice cancel nothing", async () => {
+    const parent = await adult("Undecided");
+    const kid = await child(parent, "Lina");
+    const bill = await buy(parent, plans.stripeKid, kid.id);
+    await stripeEvent(bill, "checkout.session.completed", { payment_status: "paid", status: "complete" });
+    const [m] = await listMembershipsFor(parent.id);
+    for (const body of [undefined, {}, { giveBack: "some" }, { refund: "yes" }]) {
+      const res = await voidIt(m.id, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: "GIVE_BACK_REQUIRED" });
+    }
+    expect((await listMembershipsFor(parent.id))[0].status).not.toBe("void");
+    expect(await participantMembership(stripeVenue, kid.id)).not.toBeNull();
     expect(await paymentByBill(bill)).toMatchObject({ refundOwed: 0 });
   });
 });
