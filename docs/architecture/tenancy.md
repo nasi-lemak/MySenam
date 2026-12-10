@@ -115,7 +115,11 @@ account make it; the dashboard keeps no list of its own
   deciding what happens when nobody comes and the day's settings: `tournamentDay`),
   *Leagues* (setting one up;
   a forming season's start and the buttons to start, end or stop are not
-  shown).
+  shown). Read-only fields are drawn as text, without the frame of a field
+  that takes typing. *Courts & rates* and *Venue details* are not in the
+  desk's navigation (its areas are Today, Customers & sales and Programmes,
+  and the guide); opened by their address they are read-only as above
+  ([the staff dashboard](../features/venue-operations.md#the-staff-dashboard-its-place-keeping-up-its-fields)).
 - What only opens or closes a section stays usable, so the desk reads what is
   behind it: *Facilities*, *Photos*, *Extras*, *WhatsApp*, *Who it is for*
   (its access list), *House rules*, *Manager overrides*, *Waiver* and

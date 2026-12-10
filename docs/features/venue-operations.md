@@ -446,8 +446,10 @@ mode and phone-check setting, in the staff language).
 ### The day list
 
 The Bookings tab lists the day's bookings in time order (at the same time,
-by venue and court), as a table on a wide screen and as cards on a narrow
-one, with the day's expected, collected and outstanding money. Filters narrow it to bookings still unpaid, those not yet checked in,
+by venue and court), as a table from 1,100 px wide and as cards below that
+(a 1,024 px laptop gets the cards, so nothing is cut off), with the day's
+expected, collected and outstanding money on any other day than today (today
+has [Today](#today) above it instead). Filters narrow it to bookings still unpaid, those not yet checked in,
 one court, or (for staff of several venues) one venue, saying how many of
 the day's are shown. The venue column appears only when more than one venue
 is shown. On the table each booking's actions (move, change time, correct
@@ -480,11 +482,58 @@ A weekly series is moved as a whole with *Move the series*
   is said above it. The venue's note is written, and a lapsed member admitted
   or not, in the row too ([above](#check-in-and-live-crowd-levels)), never in
   a browser prompt.
+- **A panel opened from a booking is in view.** *Move*, *Change time*,
+  *Correct details*, *Cancel* and the series' panels scroll into view at
+  their top and take the keyboard's focus as they open, at 1,024 × 768 and on
+  a phone alike; *Escape* closes them and focus goes back to the button that
+  opened them (`components/admin/FocusPanel.tsx`).
+- **Recording… while it is recorded.** *Paid*, *Check in*, *No-show* and a
+  participant's check-in show *Recording…*, disabled, until the answer is
+  back and the list read again, so a second press does nothing twice.
+- **Controls are 32 px high** (the filters' tick boxes 20 px in a 32 px row);
+  the actions column's heading is there for a screen reader only; the day
+  is written out in words beside the date field; *Scan to check in* is the
+  primary button.
 
 Tests: `tests/components/bookings-tab-day.test.tsx`,
+`tests/components/today-overview.test.tsx` (panels in view, *Recording…*),
+`tests/components/bookings-tab.test.tsx` (the 1,100 px breakpoint),
 `tests/components/front-desk-day.test.tsx`,
 `tests/components/owed-series-move.test.tsx`, the order in
 `tests/series-moves.test.ts`, and the search in `tests/counter-lookup.test.ts`.
+
+### Today
+
+The dashboard opens on the day list for every role, and on today's date the
+list starts with *Today* (`components/admin/TodayOverview.tsx`), in three
+parts:
+
+- **Needs a decision:** a count per kind, each a link that scrolls to the
+  rows it counts further down the same screen and focuses them: approvals
+  waiting, approvals' and memberships' flags, players' requests to move a
+  game, safety flags, competitions needing the organiser, private hire
+  enquiries, company accounts overdue, counter money owed back, payments to
+  check, refunds overdue and money owed back after the venue cancelled.
+- **Needs action now:** bookings starting within two hours and still unpaid,
+  players not checked in a quarter of an hour after their start (classes
+  aside) and hired kit overdue back, each booking a link that picks it out in
+  the list; five of each show, then *n more*.
+- **The day in numbers:** bookings, expected, collected and outstanding.
+
+With nothing to decide or do it says so. The counts come from the panels
+below as they read themselves (the attention panel, the approvals queue and
+flags, the owed refunds), so *Today* makes no request of its own beyond the
+day list's. Another day shows the day's counts as before, with *Back to
+today*.
+
+A live venue's set-up checklist is one line above the list on this tab only
+(its title, the steps left and *Show*), open on request; a draft venue keeps
+it whole on every tab. Its optional step *What the counter sells* is done once
+the venue sells a pass or membership; the Customers & sales screen says,
+when there is nothing to sell, that a manager adds it (or, to a manager,
+where). *Your booking link* is on Venue details, not above the day list.
+
+Tests: `tests/components/today-overview.test.tsx`.
 
 ### More time on a booking
 
@@ -1660,6 +1709,35 @@ WhatsApp* link opens a chat with that number, the booking's code written in
 
 ## The staff dashboard: its place, keeping up, its fields
 
+- **Five areas.** The tabs are grouped under five headings
+  (`DASHBOARD_AREAS`, `src/lib/guide/shell.ts`): *Today* (Bookings,
+  Schedule, Occupancy), *Customers & sales* (Credit and passes),
+  *Programmes* (Classes, Tournaments, Leagues), *Money & reports* (Reports)
+  and *Setup* (Courts & rates, Venue details, Guide). Every tab keeps its id
+  and its `?tab=` address. Every role lands on the day list
+  ([Today](#today)). Front desk is shown the areas it works in, Today,
+  Customers & sales and Programmes, and the guide under *Help*; Courts &
+  rates and Venue details are left out of its navigation, still opened
+  read-only by their address.
+- **Each screen is loaded when it is shown.** A tab's code is fetched the
+  first time it is opened (*Opening…* meanwhile), so the day list does not
+  carry the reports or the settings; the approvals queue and its flags share
+  one read of the waiting list.
+- **Settings a venue does not usually need are folded.** On Courts & rates,
+  supervision rosters, inductions and sign-offs stay in place where the
+  venue's activities call for them (the activity catalogue's facts, as
+  [the guide](venue-guide.md) reads them) and otherwise go, with the
+  approvals, under *More settings (n)* at the foot; on Venue details the
+  API keys, webhooks, Reserve with Google, MCP and e-invoicing go there too.
+  A section inside that holds something (a roster, a rule, a key, an
+  e-invoice set-up) opens the fold by itself and is counted *in use*, so
+  nothing set up is out of sight (`components/admin/MoreSettings.tsx`).
+- **What front desk may only read reads as text.** A manager's settings
+  shown to the desk are still disabled fields, without their white frames,
+  under *A manager changes this.*
+- **The competition open is in the address** as well: a tournament or
+  league as `&id=`, a ladder as `&ladder=`, opened again by a reload or a
+  link and taken out by going back to the list or changing tab.
 - **Its place is in its address.** The tab is `?tab=` (Bookings, Schedule,
   Reports…), and on the day list and the schedule the day (`&date=`) and, on
   the schedule, the venue (`&venue=`), so a reload, the Back button or a link
@@ -1692,3 +1770,14 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   no room for one, an `aria-label`; a placeholder is never the name.
   `tests/form-labels.test.ts` reads every staff component and fails on a
   field without one (`tests/components/staff-place.test.tsx` for the rest).
+- **Dates and counts read as words.** The day list, schedule, reports range,
+  occupancy week, cash-up and counter days write their date out beside the
+  field in the staff language; the takings chart names its months; one
+  player is *1 player*; a figure risen from almost nothing (more than ten
+  times) says *new* rather than a percentage.
+
+Tests: `tests/dashboard-areas.test.ts`, `tests/dashboard-split.test.ts`,
+`tests/components/more-settings.test.tsx`,
+`tests/components/tournaments-tab.test.tsx` (the address, read-only
+settings), `tests/components/reports-weeks.test.tsx` (*new*, month names)
+and `tests/components/desk-sees-what-it-may.test.tsx`.
