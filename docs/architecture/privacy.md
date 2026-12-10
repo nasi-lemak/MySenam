@@ -800,7 +800,8 @@ published in full only on a guardian's authorisation. One rule decides it, `src/
   an open owner decision; the first-character form is the interim, and it only ever shows less than before. Each of a pair is shown by the same rule, and a pair with a declared minor in it is shown short **whole**: a partner is often
   family, and an adult's surname beside a child's short name could give it away. A team is shown by its team name and its members
   never. An adult is shown as entered. A tournament set to short names (*Names on the public live page*) shows everybody short on
-  its public page and live page, whatever a guardian has allowed.
+  its public page and live page, whatever a guardian has allowed; there an adult's one-word name keeps its word (`shortAdultName`),
+  as it does on the door display and for an opponent's captain, while a declared minor's still fails closed.
 - **Declared, never verified.** A minor is one with a guardian's agreement recorded at entry, a participant a guardian manages
   ([ADR 0022](decisions/0022-children-managed-from-an-adults-account.md)), a tournament pair's partner a guardian accepted for with
   their own account ([a partner with their own account](../features/tournaments.md#a-partner-with-their-own-account); the pair is then

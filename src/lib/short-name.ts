@@ -34,15 +34,24 @@ function firstCharacter(word: string): string {
  * **Where the rule cannot shorten a name, it fails closed**: a name of one word (typed with no space, "李明轩", "ArjunKrishnan",
  * "Arjun-Krishnan") or of a first word and particles only ("Aina binti") is shown as its first character and a full stop ("李.",
  * "A."), never whole: a word the app cannot split may be a whole name.
+ *
+ * `failClosed: false` is for adults' names shortened by choice rather than by the minors' rule (an organiser's *everybody short*,
+ * the door display, an opponent's captain): there a name the rule cannot shorten keeps its first word, as it always has, since a
+ * declared adult's one-word name is what they chose to give.
  */
-export function shortName(name: string): string {
+/** An adult's name shortened by choice: as `shortName`, but a name the rule cannot shorten keeps its first word. */
+export const shortAdultName = (name: string): string => shortName(name, { failClosed: false });
+
+export function shortName(name: string, opts: { failClosed?: boolean } = {}): string {
+  const failClosed = opts.failClosed ?? true;
   return name
     .split(" / ")
     .map((part) => {
       const words = part.trim().split(/\s+/).filter(Boolean);
       if (words.length === 0) return "";
       const next = words.slice(1).find((w) => !isParticle(w));
-      return next === undefined ? `${firstCharacter(words[0]).toUpperCase()}.` : `${words[0]} ${[...next][0].toUpperCase()}.`;
+      if (next !== undefined) return `${words[0]} ${[...next][0].toUpperCase()}.`;
+      return failClosed ? `${firstCharacter(words[0]).toUpperCase()}.` : words[0];
     })
     .join(" / ");
 }

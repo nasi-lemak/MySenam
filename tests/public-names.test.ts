@@ -26,6 +26,7 @@ import { saveProfile } from "../src/lib/player-profiles";
 import { eraseCustomer, exportCustomerData } from "../src/lib/privacy";
 import { authorise, publicNamesFor, withdrawConsent } from "../src/lib/public-name-consents";
 import { authorisedParticipants, namedForThePublic, publicName, shortName } from "../src/lib/public-names";
+import { shortAdultName } from "../src/lib/short-name";
 import { setEventRated, setRankingPolicy, venueBoard } from "../src/lib/ratings";
 import { createCourt, listVenues } from "../src/lib/store";
 import { liveBoard } from "../src/lib/tournament-day";
@@ -226,6 +227,12 @@ describe("the one rule", () => {
     expect(publicName({ name: "Arjun-Krishnan", birthDate: "2014-01-01" }, { on })).toBe("A.");
     expect(publicName({ name: "Ahmad" }, { on })).toBe("Ahmad");
     expect(publicName({ name: "李明轩", participantId: 4 }, { on, authorised: new Set([4]) })).toBe("李明轩");
+    // Everybody short: an adult's one-word name keeps its word, as it always has; a declared minor's still fails closed.
+    expect(publicName({ name: "Ahmad" }, { on, everybodyShort: true })).toBe("Ahmad");
+    expect(publicName({ name: "李明轩", participantId: 4 }, { on, everybodyShort: true })).toBe("李.");
+    expect(shortAdultName("Ahmad")).toBe("Ahmad");
+    expect(shortAdultName("Aina binti")).toBe("Aina");
+    expect(shortAdultName("Ben Tan")).toBe("Ben T.");
   });
 });
 

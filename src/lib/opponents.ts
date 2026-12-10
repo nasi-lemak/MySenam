@@ -12,7 +12,7 @@ import { LEVELS, NOTE_CONTACT, type Level } from "./games";
 import { contactDetail } from "./messages";
 import { blockedBetween } from "./player-safety";
 import { declaredAdult } from "./player-profiles";
-import { shortName } from "./public-names";
+import { shortAdultName } from "./short-name";
 import { NAMES_PARTICIPANTS } from "./participants";
 import { closeSplit, splitForOpponent, splitPath, type SplitBar } from "./splits";
 
@@ -347,7 +347,7 @@ async function bookerView(r: Row): Promise<BookerListing> {
       teamName: q.team_name,
       status: q.status,
       createdAt: q.created_at,
-      captain: q.status === "accepted" ? shortName(q.name) : null,
+      captain: q.status === "accepted" ? shortAdultName(q.name) : null,
     })),
     share: r.status === "matched" && r.split_id !== null ? await shareOf(r.split_id) : null,
   };
@@ -570,7 +570,7 @@ export async function answerRequest(bookerId: number, requestId: number, action:
     const others = (await db
       .prepare("UPDATE opponent_requests SET status = 'taken', updated_at = datetime('now') WHERE listing_id = ? AND status = 'requested' RETURNING id, requester_id")
       .all(r.id)) as { id: number; requester_id: number }[];
-    const booker = shortName(r.booker_name);
+    const booker = shortAdultName(r.booker_name);
     notices.push(() =>
       tell(req.requester_id, r, "accepted", { team: r.team_name, name: booker, share: share === null ? "" : money(share.toFixed(2)) }, share !== null)
     );
@@ -689,7 +689,7 @@ export async function myRequests(userId: number, onlyId?: number): Promise<MyOpp
       status: r.request_status,
       teamName: r.request_team,
       listing: toListing(r, { id: r.request_id, status: r.request_status }),
-      opponent: accepted ? { teamName: r.team_name, captain: shortName(r.booker_name), userId: r.booker_id } : null,
+      opponent: accepted ? { teamName: r.team_name, captain: shortAdultName(r.booker_name), userId: r.booker_id } : null,
       share: share ? { amount: share.amount, path: splitPath(share.token), paid: share.paid } : null,
     });
   }

@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { venueZoneOf } from "./zones";
 import { todayISO } from "./time";
 import { GUARDIAN_AGE, ageOn, type TournamentDetail } from "./tournaments";
-import { shortName } from "./short-name";
+import { shortAdultName, shortName } from "./short-name";
 
 /**
  * How a person or a pair appears on a public surface: the one rule behind every public tournament page and payload, the live
@@ -59,8 +59,9 @@ export interface PublicContext {
  */
 export function publicName(e: Declared & { name: string; team?: boolean }, ctx: PublicContext): string {
   if (e.team) return e.name;
-  if (ctx.everybodyShort) return shortName(e.name);
-  if (!isDeclaredMinor(e, ctx.on)) return e.name;
+  const minor = isDeclaredMinor(e, ctx.on);
+  if (ctx.everybodyShort) return minor ? shortName(e.name) : shortAdultName(e.name);
+  if (!minor) return e.name;
   if (e.participantId != null && ctx.authorised?.has(e.participantId) && !young(e.partnerBirthDate, ctx.on) && e.childPartner !== true) return e.name;
   return shortName(e.name);
 }

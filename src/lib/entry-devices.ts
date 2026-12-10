@@ -1,7 +1,7 @@
 import { getDb } from "./db";
 import { admitEntry, entryDecision, entryResource, entryResources, selfPerson, type EntryDecision, type EntryPerson } from "./entries";
 import { isEntryCode, userForEntryCode } from "./entry-codes";
-import { shortName } from "./public-names";
+import { shortAdultName } from "./short-name";
 import {
   checkInWindow,
   deviceBookingRefusal,
@@ -197,7 +197,7 @@ async function bookingOutcome(booking: Booking, court: Court, venue: Venue, reco
   }
   const reason: EntryReason = booking.checkedInAt ? "already_in" : "booking";
   return {
-    answer: { allow: true, reason, until: endsAt(booking, venue.timeZone), name: shortName(booking.name), ...(record ? { recorded } : {}) },
+    answer: { allow: true, reason, until: endsAt(booking, venue.timeZone), name: shortAdultName(booking.name), ...(record ? { recorded } : {}) },
     event: { ...base, allowed: true, reason, recorded },
   };
 }
@@ -213,7 +213,7 @@ async function entryOutcome(decision: EntryDecision, person: EntryPerson, record
     // A door never sells: `any` finds a membership, a pass or a travel visit, never a walk-in.
     const reason: EntryReason = decision.alreadyIn || decision.admittedBy === null || decision.admittedBy === "walk_in" ? "already_in" : decision.admittedBy;
     return {
-      answer: { allow: true, reason, until: decision.stayUntil, name: shortName(decision.name), ...(record ? { recorded: false } : {}) },
+      answer: { allow: true, reason, until: decision.stayUntil, name: shortAdultName(decision.name), ...(record ? { recorded: false } : {}) },
       event: { ...base, entryId: null, allowed: true, reason, recorded: false },
     };
   }
@@ -221,13 +221,13 @@ async function entryOutcome(decision: EntryDecision, person: EntryPerson, record
   if (!admitted.ok) {
     // Somebody let in a moment ago on another door, or the last place taken meanwhile: the lock's answer stands.
     if (admitted.code === "NBK_ALREADY_IN")
-      return { answer: { allow: true, reason: "already_in", until: decision.stayUntil, name: shortName(decision.name), recorded: false }, event: { ...base, entryId: null, allowed: true, reason: "already_in", recorded: false } };
+      return { answer: { allow: true, reason: "already_in", until: decision.stayUntil, name: shortAdultName(decision.name), recorded: false }, event: { ...base, entryId: null, allowed: true, reason: "already_in", recorded: false } };
     const reason = entryReason(admitted);
     return { answer: { allow: false, reason }, event: { ...base, entryId: null, allowed: false, reason, recorded: false } };
   }
   const reason: EntryReason = admitted.admittedBy === "walk_in" ? "refused" : admitted.admittedBy;
   return {
-    answer: { allow: true, reason, until: admitted.stayUntil, name: shortName(admitted.name), recorded: true },
+    answer: { allow: true, reason, until: admitted.stayUntil, name: shortAdultName(admitted.name), recorded: true },
     event: { ...base, entryId: admitted.id, allowed: true, reason, recorded: true },
   };
 }
