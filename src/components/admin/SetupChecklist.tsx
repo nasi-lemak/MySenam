@@ -15,11 +15,13 @@ interface VenueSetup {
   onlinePayment: boolean;
   photos: boolean;
   facilities: boolean;
+  /** Something set up to sell at the counter (a pass, a membership plan); absent from an older server, read as not yet. */
+  counterSells?: boolean;
   dismissed: boolean;
   complete: boolean;
 }
 
-type Tab = "courts" | "venues" | "bookings" | "guide";
+type Tab = "courts" | "venues" | "bookings" | "guide" | "credit";
 
 /**
  * Where a newly approved venue starts.
@@ -28,11 +30,15 @@ type Tab = "courts" | "venues" | "bookings" | "guide";
  * tabs. This says what to do, in order, and ticks itself off from what the
  * venue has actually done. It goes once the three required steps are done, or
  * when the owner says they know their way round.
+ *
+ * `compact` (a venue already live, on *Today*): one line, the steps left and a
+ * way to open them, rather than the first screen of every tab (OPS-1).
  */
 export function SetupChecklist({
   venueId,
   venueName,
   startOpen = true,
+  compact = false,
   refreshKey,
   onGo,
 }: {
@@ -41,6 +47,8 @@ export function SetupChecklist({
   startOpen?: boolean;
   /** Shown when there is more than one branch to set up. */
   venueName?: string | null;
+  /** One line to open (a live venue's, on Today), with less around it. */
+  compact?: boolean;
   /** Changes whenever something on the dashboard might have completed a step. */
   refreshKey: string;
   onGo: (tab: Tab) => void;
@@ -50,7 +58,7 @@ export function SetupChecklist({
   const tabName = useTabName();
   const place = tabName("venues");
   const [setup, setSetup] = useState<VenueSetup | null>(null);
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(startOpen && !compact);
   // Bumped when something is saved under Venue details ("setup:refresh"), which changes no tab or court count.
   const [saved, setSaved] = useState(0);
 
@@ -135,17 +143,25 @@ export function SetupChecklist({
       body: t("set.photos.body", { place, courts: tabName("courts") }),
       actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{place}</Go>,
     },
+    // What the desk can sell at the counter: until there is a pass or a plan, nothing (OPS-14).
+    {
+      done: setup.counterSells === true,
+      optional: true,
+      title: t("set.sells.title"),
+      body: t("set.sells.body", { place: tabName("credit") }),
+      actions: <Go onClick={() => go("credit", "pass-products")}>{tabName("credit")}</Go>,
+    },
   ];
   const left = steps.filter((s) => !s.done && !s.optional).length;
 
   return (
-    <section className="rounded-xl border border-brand-200 bg-brand-50/60 p-5">
+    <section className={`rounded-xl border border-brand-200 bg-brand-50/60 ${compact && !open ? "px-4 py-2" : "p-5"}`} data-testid={compact ? "setup-line" : "setup-checklist"}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold text-brand-900">{venueName ? t("set.titleNamed", { venue: venueName }) : t("set.title")}</h2>
+        <h2 className={`${compact && !open ? "text-sm" : "text-lg"} font-semibold text-brand-900`}>{venueName ? t("set.titleNamed", { venue: venueName }) : t("set.title")}</h2>
         <span className="text-sm text-brand-800">
           {t.plural("set.stepsLeft", left)}
           {!open && (
-            <button onClick={() => setOpen(true)} className="ml-3 font-medium underline">
+            <button onClick={() => setOpen(true)} className="ml-3 inline-flex min-h-8 items-center font-medium underline">
               {t("c.show")}
             </button>
           )}
@@ -165,7 +181,7 @@ export function SetupChecklist({
               {step.done ? "✓" : i + 1}
             </span>
             <div className="min-w-0">
-              <p className={`font-medium ${step.done ? "text-slate-500 line-through" : "text-slate-900"}`}>
+              <p className={`font-medium ${step.done ? "text-slate-700 line-through" : "text-slate-900"}`}>
                 {step.title}
                 <span className="sr-only">{step.done ? ` ${t("set.done")}` : ""}</span>
               </p>

@@ -72,11 +72,11 @@ describe("a booking at the counter", () => {
     expect(tel.getAttribute("href")).toBe("tel:0163211606");
   });
 
-  it("hides the card list from a wide screen and the table from a narrow one", async () => {
+  it("hides the card list from a screen 1,100 px wide or more and the table from a narrower one (a 1,024 px tablet gets cards: OPS-10)", async () => {
     await show();
-    expect(screen.getByRole("list").className).toContain("lg:hidden");
+    expect(screen.getByRole("list").className).toContain("min-[1100px]:hidden");
     expect(screen.getByRole("table").parentElement!.className).toContain("hidden");
-    expect(screen.getByRole("table").parentElement!.className).toContain("lg:block");
+    expect(screen.getByRole("table").parentElement!.className).toContain("min-[1100px]:block");
   });
 
   it("marks a booking unpaid from either one, once staff confirm", async () => {

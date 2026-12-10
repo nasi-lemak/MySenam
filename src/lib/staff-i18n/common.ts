@@ -6,6 +6,7 @@
 const en = {
   "c.save": "Save",
   "c.saving": "Saving…",
+  "c.recording": "Recording…",
   "c.saved": "Saved.",
   "c.cancel": "Cancel",
   "c.neverMind": "Never mind",
@@ -105,6 +106,7 @@ const en = {
 const ms: Record<keyof typeof en, string> = {
   "c.save": "Simpan",
   "c.saving": "Menyimpan…",
+  "c.recording": "Merekod…",
   "c.saved": "Disimpan.",
   "c.cancel": "Batal",
   "c.neverMind": "Tidak jadi",
@@ -204,6 +206,7 @@ const ms: Record<keyof typeof en, string> = {
 const zh: Record<keyof typeof en, string> = {
   "c.save": "保存",
   "c.saving": "保存中…",
+  "c.recording": "正在记录…",
   "c.saved": "已保存。",
   "c.cancel": "取消",
   "c.neverMind": "算了",

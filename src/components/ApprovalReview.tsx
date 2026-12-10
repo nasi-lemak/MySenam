@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { sharedGet } from "@/lib/shared-get";
 import { useCallback, useEffect, useState } from "react";
 import type { ApprovalRequest, Decision } from "@/lib/approvals";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -259,7 +260,8 @@ export function ApprovalReview({
   const [busy, setBusy] = useState<number | null>(null);
 
   const load = useCallback(() => {
-    fetch(listUrl, { cache: "no-store" })
+    // Shared with a panel asking the same address at the same moment (lib/shared-get.ts): one request, not two.
+    sharedGet(listUrl)
       .then(async (r) => {
         const data = await readJson(r);
         if (!r.ok) throw new Error(explain(data));

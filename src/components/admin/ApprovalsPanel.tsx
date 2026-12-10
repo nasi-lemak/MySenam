@@ -1,6 +1,8 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { sharedGet } from "@/lib/shared-get";
+import { reportToday } from "./today-signals";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApprovalRequirement, FlaggedBooking, ReviewLevel } from "@/lib/approvals";
 import { formatMinute } from "@/lib/interval";
@@ -399,16 +401,32 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const [flags, setFlags] = useState<FlaggedBooking[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // The applications waiting (shown above by ApprovalsReview) come in the same answer: counted for *Today* from here.
+  const [waiting, setWaiting] = useState(0);
   const load = useCallback(() => {
-    fetch(`/api/admin/approvals?venueId=${venueId}&waiting=1`, { cache: "no-store" })
+    // The same address as the waiting applications above, asked once for both (lib/shared-get.ts).
+    sharedGet(`/api/admin/approvals?venueId=${venueId}&waiting=1`)
       .then(async (r) => {
         const data = await readJson(r);
         if (!r.ok) throw new Error(t.err(data));
         setFlags(data.flags ?? []);
+        setWaiting(Array.isArray(data.requests) ? data.requests.length : 0);
       })
       .catch((err) => setError(err instanceof Error ? err.message : t("c.failed")));
   }, [venueId, t]);
   useEffect(() => load(), [load]);
+  // Told to *Today*, with where the rows are (today-signals.ts); taken back when this goes.
+  useEffect(() => {
+    reportToday({ key: `approvals:${venueId}`, label: t.plural("td.approvals", waiting), count: waiting, target: `approvals-waiting-${venueId}` });
+    reportToday({ key: `approval-flags:${venueId}`, label: t.plural("td.approvalFlags", flags.length), count: flags.length, target: `approval-flags-${venueId}` });
+  }, [venueId, waiting, flags.length, t]);
+  useEffect(
+    () => () => {
+      reportToday({ key: `approvals:${venueId}`, label: "", count: 0, target: "" });
+      reportToday({ key: `approval-flags:${venueId}`, label: "", count: 0, target: "" });
+    },
+    [venueId]
+  );
 
   async function resolve(f: FlaggedBooking) {
     const note = window.prompt(t("apr.flags.resolvePrompt", { code: f.bookingCode }));
@@ -429,7 +447,7 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
 
   if (flags.length === 0 && !error) return null;
   return (
-    <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+    <section id={`approval-flags-${venueId}`} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
       <h3 className="font-semibold text-amber-900">{t("apr.flags.title")}</h3>
       <p className="text-xs text-amber-900">{t("apr.flags.intro")}</p>
       {error && <p className="text-red-700">{error}</p>}
