@@ -1049,6 +1049,47 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 10 December 2026, commit `28c1ef1` (product redesign, phase 1: five staff areas with Today first, the account as the customer's hub, safer booking sheet, public names that fail closed, the coach feed's own secret; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`28c1ef1ada5455e33b5d83db43a850fdcf7b18eb`, tree clean, source digest `1c6343c0d928f50a8c701fea6ab21e1e716e1ed623a2e34988681534746f3a64` (the same before
+and after the run). Started 11:30 UTC on 10 December (19:30 Malaysian time), 7289 seconds; the disk was 77.6% used at the start. Report:
+`artifacts/verify/28c1ef1ada54-1796902208684.json` (not committed). It verifies everything since `30192bd`, the first phase of the product redesign
+([audit](../audits/product-redesign-2026-12-10.md)), and migrations 0391 (booking attempts) and 0392 (the coach feed's secret): the shared
+component layer and design rules (`tests/components/ui-foundation.test.tsx`, [design system](design-system.md)); the staff dashboard in five areas
+with Today first, each screen loaded when shown, rarely needed settings under *More settings*, and the front desk seeing the whole Setup area but not
+Money & reports (`tests/dashboard-areas.test.ts`, `tests/components/today-overview.test.tsx`, `tests/components/more-settings.test.tsx`,
+`tests/components/desk-sees-what-it-may.test.tsx`); a booking sent twice booked once, and the booking sheet's safe retry
+(`tests/booking-attempts.test.ts`, `tests/components/booking-sheet-safety.test.tsx`); the account as the customer's hub and My Booking
+(`tests/account-summary.test.ts`, `tests/components/account-hub.test.tsx`); cancellation and booking words (`tests/cancel-words.test.ts`,
+`tests/booking-words.test.ts`); public names that fail closed for minors (`tests/components/public-names.test.tsx`); nobody entered by default for an
+account acting for others (`tests/components/entering-for-someone.test.tsx`); the coach feed's own read-only secret and coach emails without booking
+codes (`tests/coach-feed-secret.test.ts`, `tests/coach-email-no-code.test.ts`); and the scenarios rewritten for the redesigned screens, the site's own
+confirmation dialog replacing the browser's. Coaches subscribed to a calendar feed must subscribe again after 0392. Two earlier runs failed. On
+`1fe36f1`, 81 of 111 scenarios passed and PostgreSQL 19 did not run, because the Docker daemon was down; the scenarios had not followed the redesign, and
+one failure was a real regression (the front desk had lost Courts & rates and Venue details), fixed in `d247226`. On `e3b9a57`, one PGlite test in
+`tests/components/guide-tab.test.tsx` raced under load (the slow plan read started after the review was saved); `28c1ef1` waits for the read to start.
+Its build: `mysenam-build.tar.gz`, 29,247,105 bytes, SHA-256 `43922c1a5324fc9ce44eb07ce5e7fb56dbac3772afa78e4f41c79d31ee9ef998`, build digest
+`62d979912a67da59b519b6564c8315ee972b6c20522bc4a51e345f4585439897`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet**.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 210 of 210 passed |
+| Suite on PGlite | 8664 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8679 |
+| Suite on PostgreSQL 19 | 8680 passed, 0 failed, **0 skipped**, of 8680; the server committed 3228 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
+Gaps: S40 (a box league's decision email names a minor in full) and B138 are open in
+[known limitations](../roadmap/known-limitations.md); no live integration has passed its check.
+
 #### 9 December 2026, commit `30192bd` (test accounts on a staging install; Debian 13 in the deploy kit; `setup.sh --marketplace`; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
