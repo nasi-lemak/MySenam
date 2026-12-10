@@ -140,6 +140,9 @@ describe("the guide tab", () => {
     });
     render(<GuideTab venues={venues} role="manager" onGo={() => undefined} />);
     const row = await step("cancellation-terms");
+    // The slow read must be on its way before the click (the case this is about): under load React can run the effect that
+    // starts it after the rows are drawn, and a read started after the save is newer than it, rightly.
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/guide/setup/journey"))).toBe(true));
     await act(async () => within(row).getByRole("button", { name: "I have reviewed this" }).click());
     expect(await screen.findByText("Reviewed on 2026-10-31 6:00 PM by Musa")).toBeTruthy();
     // The older read lands now: it must not put the step back to "To review".
