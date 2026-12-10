@@ -222,11 +222,17 @@ describe("enrolling in a class", () => {
     return screen.getByRole("dialog", { name: "Morning Spin" });
   };
 
-  it("for a parent: starts with nobody ticked, and prices every place the enrolment takes", async () => {
+  it("for a parent: starts with nobody ticked and no price, asks to tick somebody only once tried, and prices every place the enrolment takes", async () => {
     user = ME;
     people = [{ id: 11, displayName: "Aina" }, { id: 12, displayName: "Badrul" }];
     const dialog = await enrol();
     expect((within(dialog).getByLabelText("Me") as HTMLInputElement).checked).toBe(false);
+    // Nobody ticked: no price, and "tick at least one" only once enrolling is tried, which sends nothing.
+    expect(within(dialog).queryByTestId("who-nobody")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Enrol" })).toBeTruthy();
+    await act(async () => void fireEvent.submit(dialog.querySelector("form")!));
+    expect(within(dialog).getByTestId("who-nobody").getAttribute("role")).toBe("alert");
+    expect(posts.filter((p) => p.url.includes("/api/classes/enrol"))).toEqual([]);
     fireEvent.click(within(dialog).getByLabelText("Aina (booked by you)"));
     fireEvent.click(within(dialog).getByLabelText("Badrul (booked by you)"));
     expect(within(dialog).getByTestId("class-places-total").textContent).toBe(`2 places × RM${CLASS.price.toFixed(2)} = RM${(CLASS.price * 2).toFixed(2)}`);

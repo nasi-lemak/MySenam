@@ -192,12 +192,15 @@ export function WhoTakesPart({
   ids,
   meToo,
   onChange,
+  tried,
 }: {
   t: T;
   people: ManagedChoice[];
   ids: number[];
   meToo: boolean;
   onChange: (ids: number[], meToo: boolean) => void;
+  /** Given: "tick at least one" waits for an attempt to go on with nobody ticked, then is announced. */
+  tried?: boolean;
 }) {
   if (people.length === 0) return null;
   const persons = ids.length + (meToo ? 1 : 0);
@@ -223,7 +226,11 @@ export function WhoTakesPart({
         ))}
       </div>
       {persons > 1 && <p className="mt-1 text-slate-500">{t("pbk.placesNote")}</p>}
-      {persons === 0 && <p className="mt-1 font-medium text-amber-700">{t("pbk.nobody")}</p>}
+      {persons === 0 && tried !== false && (
+        <p className="mt-1 font-medium text-amber-700" role={tried ? "alert" : undefined} data-testid="who-nobody">
+          {t("pbk.nobody")}
+        </p>
+      )}
     </fieldset>
   );
 }

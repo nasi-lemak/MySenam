@@ -347,10 +347,12 @@ function JoinForm({
 }) {
   const [partner, setPartner] = useState("");
   const [partnerGender, setPartnerGender] = useState("");
-  const [picked, setPicked] = useState("");
+  // "" the account holder, a participant's id, or "?" until chosen: an account acting for others picks each time.
+  const [picked, setPicked] = useState("?");
   const [gender, setGender] = useState("");
-  const chosen = choices.some((c) => c.id === picked) ? picked : choices[0].id;
-  const forOther = chosen !== "";
+  const chosen = choices.length === 1 ? choices[0].id : choices.some((c) => c.id === picked) ? picked : "?";
+  const isPicked = chosen !== "?";
+  const forOther = isPicked && chosen !== "";
   // Joining somebody they act for: their partner is asked about by their name, not "your".
   const theirName = forOther ? (choices.find((c) => c.id === chosen)?.name ?? "") : null;
   const field = "mt-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
@@ -376,15 +378,25 @@ function JoinForm({
         {choices.length > 1 && (
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("lg5.whoJoins")}
-            <select value={chosen} onChange={(e) => setPicked(e.target.value)} className={field}>
+            <select
+              required
+              value={!isPicked ? "" : chosen === "" ? "me" : chosen}
+              onChange={(e) => setPicked(e.target.value === "me" ? "" : e.target.value)}
+              className={`${field} min-h-11`}
+            >
+              <option value="" disabled>
+                {t("lg5.choose")}
+              </option>
               {choices.map((c) => (
-                <option key={c.id} value={c.id}>
+                <option key={c.id} value={c.id === "" ? "me" : c.id}>
                   {c.name}
                 </option>
               ))}
             </select>
           </label>
         )}
+        {isPicked && (
+        <>
         {forOther && who !== "anyone" && (
           <label className="flex flex-col text-xs font-medium text-slate-500">
             {t("lg5.theyAre")}
@@ -403,7 +415,11 @@ function JoinForm({
             {genders(partnerGender, setPartnerGender)}
           </label>
         )}
-        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("leag.join")}</button>
+        </>
+        )}
+        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+          {choices.length === 1 && !forOther ? t("leag.join") : !isPicked ? t("leag.join") : theirName ? t("leag.joinFor", { name: theirName }) : t("leag.joinMe")}
+        </button>
       </div>
       <p className="text-xs text-slate-500">{t(forOther ? "lg5.shareNoteFor" : "leag.shareNote")}</p>
     </form>

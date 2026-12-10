@@ -397,7 +397,9 @@ taking part in the same way, and books them through the same engine
   books for others starts the form (court, class, lesson or waiting list) with
   whoever it chose on the search page in this tab, else with nobody ticked, its
   own place included, so nobody is charged a place they did not choose; an
-  account that books for nobody else takes the place itself, as before
+  account that books for nobody else takes the place itself, as before. The
+  class form shows no price while nobody is ticked, and asks to tick somebody
+  only once enrolling is tried, sending nothing
   (`components/WhoTakesPart.tsx` `useStartingWho`;
   `tests/components/booking-form-discounts.test.tsx`, `tests/components/booking-as.test.tsx`). The same person
   twice is refused (`PBK_TWICE`); up to 12 people on one booking.

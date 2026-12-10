@@ -93,12 +93,12 @@ describe("a guardian on a tournament's page", () => {
     fireEvent.click(screen.getByRole("button", { name: /Pay Hana's/ }));
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "pay", entryId: 9 });
-    // Hana is entered already: the choice is the guardian, or Aina.
+    // Hana is entered already: the choice is the guardian, or Aina; nobody is chosen until the guardian picks.
     const who = screen.getByLabelText("Who is entering") as HTMLSelectElement;
-    expect([...who.options].map((o) => o.text)).toEqual(["Myself", "Aina"]);
+    expect([...who.options].map((o) => o.text)).toEqual(["Choose who", "Myself", "Aina"]);
     fireEvent.change(who, { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("They are"), { target: { value: "woman" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enter Aina" }));
     await act(async () => {});
     expect(posts.at(-1)).toMatchObject({ action: "enter", participantId: 5, gender: "woman" });
   });
