@@ -17,6 +17,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import BookingBoard from "../src/components/BookingBoard";
 import { VenueGallery } from "../src/components/VenueGallery";
 import VenuePage from "../src/app/venue/[id]/page";
+import { VenueShare } from "../src/components/VenueShare";
 
 /**
  * The venue page (app/venue/[id]): booking comes right after the venue and
@@ -46,6 +47,13 @@ function textOf(node: ReactNode): string {
   return "";
 }
 
+/** The booking board, as written: in its `#book` wrapper, the place *What you can do here* jumps to. */
+function boardIn(s: El): El | null {
+  if (s.type === BookingBoard) return s;
+  if (s.props.id === "book" && isValidElement(s.props.children) && (s.props.children as El).type === BookingBoard) return s.props.children as El;
+  return null;
+}
+
 let venueId: number;
 let venueName: string;
 let privateId: number;
@@ -70,7 +78,7 @@ describe("the venue page's order", () => {
   it("puts the booking board right after the venue and its closures, and coaches and the gallery after it", async () => {
     const list = sections(await render(venueId));
     const at = (test: (s: El) => boolean) => list.findIndex(test);
-    const board = at((s) => s.type === BookingBoard);
+    const board = at((s) => boardIn(s) !== null);
     const closures = at((s) => textOf(s).includes("Shut for the order test"));
     const coaches = at((s) => textOf(s).includes("Coach Order Test"));
     const gallery = at((s) => s.type === VenueGallery);
@@ -84,10 +92,42 @@ describe("the venue page's order", () => {
   });
 });
 
+/** Every element written in a node, depth first, without running any component. */
+function allIn(node: ReactNode): El[] {
+  if (Array.isArray(node)) return node.flatMap(allIn);
+  if (!isValidElement(node)) return [];
+  const el = node as El;
+  return [el, ...allIn(el.props.children)];
+}
+
+describe("what you can do here", () => {
+  it("lists what the venue has, each a jump to its part of the page, and offers sharing its public page", async () => {
+    const page = await render(venueId);
+    const list = sections(page);
+    const doHere = list.find((s) => s.props["data-testid"] === "venue-do-here")!;
+    expect(doHere).toBeTruthy();
+    const hrefs = allIn(doHere)
+      .filter((e) => e.type === "a")
+      .map((e) => String(e.props.href));
+    // Each activity opens the grid (on it, with several); the coach saved above, its section.
+    expect(hrefs.some((h) => h.endsWith("#book"))).toBe(true);
+    expect(hrefs).toContain("#coaching");
+    // Each jump has somewhere to land.
+    const ids = allIn(page.props.children).map((e) => e.props.id);
+    expect(ids).toEqual(expect.arrayContaining(["book", "coaching"]));
+    // Before the board: it is how somebody finds their part of the page.
+    expect(list.indexOf(doHere)).toBeLessThan(list.findIndex((s) => boardIn(s) !== null));
+    // Shared: the venue's public page, named with its name.
+    const share = allIn(page.props.children).find((e) => e.type === VenueShare)!;
+    expect(share.props.url).toBe(`https://book.example.my/venue/${venueId}`);
+    expect(String(share.props.text)).toContain(venueName);
+  });
+});
+
 describe("the address", () => {
   it("reads court=any as the Any court row", async () => {
     const date = addDays(todayISO(), 1);
-    const board = sections(await render(venueId, { date, court: "any", start: "600", minutes: "60" })).find((s) => s.type === BookingBoard)!;
+    const board = sections(await render(venueId, { date, court: "any", start: "600", minutes: "60" })).map(boardIn).find((s) => s !== null)!;
     expect(board.props.initial).toMatchObject({ date, courtId: -1, start: 600, minutes: 60 });
   });
 

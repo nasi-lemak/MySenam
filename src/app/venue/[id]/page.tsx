@@ -55,7 +55,19 @@ import ApprovalOffers from "@/components/ApprovalOffers";
 import { currentLocale } from "@/lib/locale";
 import { peakRules } from "@/lib/peak";
 import { ANY_COURT_PARAM, CHALLENGE_PARAM, choiceOnly } from "@/lib/booking-address";
-import { challengeForBookingForm } from "@/lib/ladders";
+import { challengeForBookingForm, publicLadders, type Ladder } from "@/lib/ladders";
+import { activityPrices, priceText } from "@/lib/activity-prices";
+import { findGames, type OpenGame } from "@/lib/games";
+import { publicTournaments, type Tournament } from "@/lib/tournaments";
+import { publicLeagues, type League } from "@/lib/leagues";
+import { publicTeamLeagues, type TeamLeague } from "@/lib/team-leagues";
+import { ActivityGlyph } from "@/components/Glyph";
+import { GameCards } from "@/components/home/HomeDiscovery";
+import { TournamentCard } from "@/components/competitions/TournamentCard";
+import { LeagueCard } from "@/components/competitions/LeagueCard";
+import { TeamLeagueCard } from "@/components/competitions/TeamLeagueCard";
+import { LadderCard } from "@/components/competitions/LadderCard";
+import { VenueShare } from "@/components/VenueShare";
 import { readTag, readVia, sourceQuery, TAG_PARAM, VIA_PARAM } from "@/lib/booking-source";
 
 export const dynamic = "force-dynamic";
@@ -191,6 +203,45 @@ export default async function VenuePage({
 
   const sports = sportsOf(venue.courts);
   const today = todayISO();
+  // What can be done here, each activity priced in its own unit (lib/activity-prices.ts), and what is played here that
+  // anybody may join or enter: its open games and its public competitions, from the lists /play and /games use.
+  const prices = activityPrices(venue.courts);
+  const entries = await publicEntries(venue.id);
+  const here = [venue.id];
+  const [venueGames, tournaments, leagues, teamLeagues, ladders] = await Promise.all([
+    findGames({ venueIds: here, limit: 4, ...(viewer.userId !== null ? { forUser: viewer.userId } : {}) }).catch((): OpenGame[] => []),
+    publicTournaments({ venueIds: here, open: true, limit: 3 }).catch((): Tournament[] => []),
+    publicLeagues({ venueIds: here, limit: 3 }).catch((): League[] => []),
+    publicTeamLeagues({ venueIds: here, limit: 3 }).catch((): TeamLeague[] => []),
+    publicLadders({ venueIds: here, limit: 3 }).catch((): Ladder[] => []),
+  ]);
+  const competitions = tournaments.length + leagues.length + teamLeagues.length + ladders.length;
+  // Shared from here: the venue's own public page, with its name, area and activities; never a link that manages anything.
+  const shareUrl = `${await siteOrigin()}/venue/${venue.id}`;
+  const shareText = t("venue.share.message", {
+    venue: venue.name,
+    area: venue.area,
+    activities: sports.map((s) => sportLabel(t, s)).join(", "),
+    url: shareUrl,
+  });
+  // "What you can do here", each a jump to its part of the page: only what there is.
+  const doHere: { key: string; href: string; label: React.ReactNode }[] = [
+    ...prices.map((p) => ({
+      key: `sport-${p.sport}`,
+      // With several activities, the page again with the grid on this one.
+      href: prices.length > 1 ? `/venue/${venue.id}?sport=${p.sport}${cameFrom ? `&${cameFrom}` : ""}#book` : "#book",
+      label: (
+        <>
+          <ActivityGlyph sport={p.sport} /> {sportLabel(t, p.sport)} · <span className="font-normal">{priceText(t, p)}</span>
+        </>
+      ),
+    })),
+    ...(entries.length > 0 ? [{ key: "entry", href: "#entry", label: t("walkin.walkIn") }] : []),
+    ...(coaches.length > 0 ? [{ key: "coaching", href: "#coaching", label: t("fac.coaching") }] : []),
+    ...(upcomingClasses.length > 0 ? [{ key: "classes", href: "#classes", label: t("nav.classes") }] : []),
+    ...(venueGames.length > 0 ? [{ key: "games", href: "#play-here", label: t("venue.playHere.games") }] : []),
+    ...(competitions > 0 ? [{ key: "competitions", href: "#play-here", label: t("venue.playHere.competitions") }] : []),
+  ];
   // As far ahead as this venue takes bookings from this viewer: further for its members.
   const rules = await houseRules(venue.id);
   const ahead = await aheadFor(venue.id, viewer.userId);
@@ -345,7 +396,28 @@ export default async function VenuePage({
           ))}
         </p>
         {loyalty !== null && <p className="mt-1 text-sm font-medium text-brand-700">🎁 {t("loyalty.note", { n: loyalty })}</p>}
+        {!preview && access.access !== "private" && <VenueShare text={shareText} url={shareUrl} />}
       </div>
+      {doHere.length > 0 && (
+        <section aria-labelledby="venue-do-title" data-testid="venue-do-here">
+          <h2 id="venue-do-title" className="text-sm font-semibold text-slate-700">
+            {t("venue.doHere")}
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {doHere.map((d) => (
+              <li key={d.key}>
+                {/* A plain link: a jump within the page, or the page again with the grid on that activity. */}
+                <a
+                  href={d.href}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 hover:border-brand-500"
+                >
+                  {d.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {access.access === "members" &&
         (member ? (
           <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
@@ -380,7 +452,7 @@ export default async function VenuePage({
         </section>
       )}
       {/* No booking needed where a resource takes entries with no set time (lib/entries.ts). */}
-      <EntryPanel entries={await publicEntries(venue.id)} t={t} />
+      <EntryPanel entries={entries} t={t} />
       {access.access === "private" && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
           🔒 {t("access.privateBadge")}
@@ -435,7 +507,9 @@ export default async function VenuePage({
       {/* Activities that need the venue's approval first: apply online. */}
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
-      <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
+      <div id="book" className="scroll-mt-20">
+        <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
+      </div>
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (
@@ -458,7 +532,7 @@ export default async function VenuePage({
         </div>
       )}
       {coaches.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <section id="coaching" className="scroll-mt-20 rounded-xl border border-slate-200 bg-white px-4 py-3">
           <h2 className="font-semibold">🎓 {t("coach.title")}</h2>
           <p className="mt-0.5 text-xs text-slate-500">{t("coach.intro")}</p>
           {venueAssigns && (
@@ -499,7 +573,7 @@ export default async function VenuePage({
         </section>
       )}
       {upcomingClasses.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3" data-testid="venue-classes">
+        <section id="classes" className="scroll-mt-20 rounded-xl border border-slate-200 bg-white px-4 py-3" data-testid="venue-classes">
           <h2 className="font-semibold">{t("cdt.venue.title")}</h2>
           <ul className="mt-2 divide-y divide-slate-100">
             {upcomingClasses.map((c) => (
@@ -518,6 +592,47 @@ export default async function VenuePage({
           <Link href="/classes" className="mt-1 inline-block text-xs font-medium text-brand-700 hover:underline">
             {t("cdt.venue.all")}
           </Link>
+        </section>
+      )}
+      {(venueGames.length > 0 || competitions > 0) && (
+        <section id="play-here" className="scroll-mt-20" aria-labelledby="play-here-title" data-testid="venue-play-here">
+          <h2 id="play-here-title" className="text-xl font-bold">
+            {t("venue.playHere")}
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-600">{t("venue.playHere.intro")}</p>
+          {venueGames.length > 0 && (
+            <div className="mt-3">
+              <h3 className="font-semibold text-slate-800">{t("venue.playHere.games")}</h3>
+              <GameCards t={t} games={venueGames} />
+            </div>
+          )}
+          {competitions > 0 && (
+            <div className="mt-4">
+              <h3 className="font-semibold text-slate-800">{t("venue.playHere.competitions")}</h3>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="venue-competitions">
+                {tournaments.map((x) => (
+                  <li key={`t${x.id}`}>
+                    <TournamentCard t={t} tournament={x} today={today} heading="h4" />
+                  </li>
+                ))}
+                {leagues.map((x) => (
+                  <li key={`l${x.id}`}>
+                    <LeagueCard t={t} league={x} today={today} heading="h4" />
+                  </li>
+                ))}
+                {teamLeagues.map((x) => (
+                  <li key={`m${x.id}`}>
+                    <TeamLeagueCard t={t} league={x} today={today} heading="h4" />
+                  </li>
+                ))}
+                {ladders.map((x) => (
+                  <li key={`d${x.id}`}>
+                    <LadderCard t={t} ladder={x} today={today} heading="h4" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
       {gifts && (
