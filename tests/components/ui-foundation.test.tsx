@@ -147,4 +147,28 @@ describe("asking for words in place of the browser's prompt()", () => {
     await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }));
     expect(answers).toEqual(["Not her guardian", null]);
   });
+
+  it("asks a date in a date field, with what describes it after the field", async () => {
+    let answer: string | null | undefined;
+    function DateHarness() {
+      const [dialog, ask] = useAskText();
+      return (
+        <>
+          <button onClick={async () => (answer = await ask({ title: "Give time?", label: "Until which date?", required: true, inputType: "date", describeValue: (v) => <span data-testid="words">{v ? `words for ${v}` : ""}</span>, confirmLabel: "Next", cancelLabel: "Cancel" }))}>
+            ask a date
+          </button>
+          {dialog}
+        </>
+      );
+    }
+    render(<DateHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "ask a date" }));
+    const field = screen.getByLabelText("Until which date?") as HTMLInputElement;
+    expect(field.type).toBe("date");
+    fireEvent.change(field, { target: { value: "2026-12-24" } });
+    expect(screen.getByTestId("words").textContent).toBe("words for 2026-12-24");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
+    expect(answer).toBe("2026-12-24");
+  });
 });
+

@@ -6,6 +6,7 @@ import type { FailedDocument, OnDemandHealth, ScannerHealth, ScannerProblem } fr
 import { fileSize } from "@/components/ApprovalDocumentLink";
 import type { Jurisdiction, RetentionPolicy, ScopeKey } from "@/lib/retention-policy";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 
 // The same lists as lib/retention-policy.ts, which a client component does not import (it reads the database).
 const JURISDICTIONS: Jurisdiction[] = ["MY", "SG"];
@@ -332,6 +333,7 @@ export default function DocumentPolicy() {
               <label className={label}>
                 {t("apr.retx.reviewedOn")}
                 <input type="date" value={review.reviewedOn} onChange={(e) => setReview({ ...review, reviewedOn: e.target.value })} className={`mt-1 ${input}`} />
+                <StaffDateWords value={review.reviewedOn} />
               </label>
               <label className={label}>
                 {t("apr.retx2.reviewerName")}

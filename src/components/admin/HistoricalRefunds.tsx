@@ -7,6 +7,7 @@ import type { DayCount, HistoricalCandidate, HistoricalFinding, HistoricalPrevie
 import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
+import { StaffDateWords } from "./StaffDateWords";
 
 interface Loaded {
   since: string | null;
@@ -208,7 +209,8 @@ export function HistoricalRefunds({ onDone, onError }: { onDone: (notice: string
                       </label>
                       <label>
                         {t("h78.f.earlierOn")}{" "}
-                        <input type="date" value={form.earlierOn} onChange={(e) => edit({ earlierOn: e.target.value })} className="rounded-md border border-slate-300 px-1 py-0.5" />
+                        <input type="date" value={form.earlierOn} onChange={(e) => edit({ earlierOn: e.target.value })} className="rounded-md border border-slate-300 px-1 py-0.5" />{" "}
+                        <StaffDateWords value={form.earlierOn} />
                       </label>
                       <label>
                         {t("h78.f.via")}{" "}

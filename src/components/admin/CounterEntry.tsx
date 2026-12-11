@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -142,12 +143,14 @@ export function CounterEntry({
           <label className="flex flex-col text-xs text-slate-500">
             {t("lg5.birthDate")}
             <input type="date" required value={f.birth} onChange={(e) => setF({ ...f, birth: e.target.value })} className={input} />
+            <StaffDateWords value={f.birth} weekday={false} />
           </label>
         )}
         {ageRange && teamSize === 2 && (
           <label className="flex flex-col text-xs text-slate-500">
             {t("lg5.partnerBirthDate")}
             <input type="date" required value={f.partnerBirth} onChange={(e) => setF({ ...f, partnerBirth: e.target.value })} className={input} />
+            <StaffDateWords value={f.partnerBirth} weekday={false} />
           </label>
         )}
         {ageRange && team && (

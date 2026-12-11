@@ -9,6 +9,7 @@ import type { ApprovalReason } from "@/lib/class-move-requests";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 
 /**
  * Move a class (POST /api/admin/classes/:id/move; lib/class-moves.ts): this session, it and the later ones of its weekly series,
@@ -94,6 +95,7 @@ export function ClassMovePanel({
           <label className={label}>
             {t("clsa.move.date")}
             <input type="date" required value={date} onChange={(e) => { setDate(e.target.value); changed(); }} className={input} />
+            <StaffDateWords value={date} />
           </label>
           <label className={label}>
             {t("clsa.move.start")}

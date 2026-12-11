@@ -752,7 +752,7 @@ function VenueStanding({
   // by marking it paid when it was not.
   async function giveTime() {
     const title = t("fx11.vn.timeTitle", { name: venue.name });
-    const until = await askText({ title, body: t("fx11.vn.timeBody", { name: venue.name }), label: t("fx11.vn.timeDate", { name: venue.name }), required: true, confirmLabel: t("fx11.vn.timeNext"), cancelLabel: t("c.cancel") });
+    const until = await askText({ title, body: t("fx11.vn.timeBody", { name: venue.name }), label: t("fx11.vn.timeDate", { name: venue.name }), required: true, inputType: "date", describeValue: (v) => <StaffDateWords value={v} />, confirmLabel: t("fx11.vn.timeNext"), cancelLabel: t("c.cancel") });
     if (!until || !until.trim()) return;
     const reason = await askWhy({ title, label: t("fx11.vn.timeReason"), required: true, multiline: true, confirmLabel: t("fx11.vn.giveTime"), cancelLabel: t("c.cancel") });
     if (!reason || !reason.trim()) return;

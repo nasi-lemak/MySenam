@@ -82,6 +82,10 @@ export interface AskTextOptions extends ConfirmOptions {
   /** Several lines (a note, a report) rather than one. */
   multiline?: boolean;
   maxLength?: number;
+  /** A date asked for (`YYYY-MM-DD`, the browser's date field) rather than words. */
+  inputType?: "text" | "date";
+  /** Shown after the field as the value changes: a date written out in words (`StaffDateWords`, `DateWords`). */
+  describeValue?: (value: string) => ReactNode;
 }
 
 export function AskTextDialog({
@@ -92,6 +96,8 @@ export function AskTextDialog({
   required = false,
   multiline = false,
   maxLength,
+  inputType = "text",
+  describeValue,
   confirmLabel,
   cancelLabel,
   tone = "primary",
@@ -128,8 +134,9 @@ export function AskTextDialog({
         {multiline ? (
           <textarea id={`${id}-field`} className={field} rows={4} value={text} maxLength={maxLength} required={required} onChange={(e) => setText(e.target.value)} data-autofocus />
         ) : (
-          <input id={`${id}-field`} className={field} value={text} maxLength={maxLength} required={required} onChange={(e) => setText(e.target.value)} data-autofocus />
+          <input id={`${id}-field`} type={inputType} className={field} value={text} maxLength={maxLength} required={required} onChange={(e) => setText(e.target.value)} data-autofocus />
         )}
+        {describeValue?.(text)}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" size="lg" onClick={onCancel}>
             {cancelLabel}
