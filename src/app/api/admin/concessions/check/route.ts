@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin } from "@/lib/admin-auth";
 import { logFromRequest } from "@/lib/activity";
 import { checkConcession } from "@/lib/concessions";
 import { getBookingById, getCourt } from "@/lib/store";
@@ -23,7 +23,8 @@ export async function POST(req: NextRequest) {
   const booking = await getBookingById(body.bookingId as number);
   const court = booking ? await getCourt(booking.courtId) : null;
   if (!booking || !court) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  const denied = denyVenue(admin, court.venueId);
+  // Another venue's booking answers as an unknown id does: an id never confirms a booking elsewhere (S39).
+  const denied = denyBookingVenue(admin, court.venueId);
   if (denied) return denied;
   const done = await checkConcession({
     bookingId: booking.id,

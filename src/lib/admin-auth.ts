@@ -412,9 +412,9 @@ export function denyVenue(admin: Admin, venueId: number): NextResponse | null {
 }
 
 /**
- * For a booking found by its code: 404, the same answer as for a code that
- * does not exist, when it is another venue's, so a code typed at one venue
- * never confirms a booking at another; else null.
+ * For a booking found by its code or its id: 404, the same answer as for one
+ * that does not exist, when it is another venue's, so a code or id sent at
+ * one venue never confirms a booking at another; else null.
  */
 export function denyBookingVenue(admin: Admin, venueId: number): NextResponse | null {
   if (canAccessVenue(admin, venueId)) return null;
