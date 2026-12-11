@@ -1094,6 +1094,47 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 12 December 2026, commit `c6e258f` (approved decisions: touch targets on staff screens, booking attempts linked to their bookings, contextual prices, what a coach teaches, a child's team place kept as the child's, faster agenda reads, refusals shown as well as announced; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`c6e258fda08efa05bddf6811137ebb8b017eaee1`, tree clean, source digest `bf45ca45a308d7e7973714d7e964fa1149c80ea49c8cdfcf0cdcd4620508d05f` (the same before
+and after the run). Started 16:49 UTC on 11 December (00:49 on 12 December, Malaysian time), 6384 seconds; the disk was 66.8% used at the start. Report:
+`artifacts/verify/c6e258fda08e-1797007750300.json` (not committed). It verifies everything since `721df1a`, the owner's decisions of 11 December, with two new
+migrations, `0394_booking_attempt_links.sql` and `0396_coach_teaching.sql`, and two decision records, ADR 0102 (a child's team place is the child's) and
+ADR 0103 (booking attempts linked to their bookings): every booking linked to its attempt in the transaction that makes it, so a lost answer, a stopped
+process or a part-made series is told apart and sent to a person (B124, `tests/booking-attempts.test.ts`, `tests/booking-attempt-recovery.test.ts`);
+a starting price on general venue cards and the lowest free price in a search for a time (B141, `tests/components/home-venues.test.tsx`); what a coach
+teaches, said by the venue and never taken as a restriction (B142, `tests/coach-teaching.test.ts`); coaches filtered before they are paged (B147,
+`tests/coach-finder.test.ts`); the coach's name to another guardian of the child (B144, `tests/family-bookings.test.ts`); Your matches, Play and the
+agenda read in a bounded number of queries (B145, `tests/my-matches-reads.test.ts`); a child's team place kept when the guardian who entered them
+goes, and a former guardian's export without the child's current data (S41, S42, `tests/team-guardian-succession.test.ts`,
+`tests/former-guardian-entries-export.test.ts`); former members keeping their history (B118, `tests/teams.test.ts`); staff controls of 44 px on a
+touch screen, measured on a build (B97, `tests/components/tap-targets.test.tsx`, `tests/measure-staff-targets.test.ts`); My Booking drawn on the
+server (B98, `tests/my-booking-server.test.tsx`); limits per staff account and per venue (B139, `tests/staff-booking-limits.test.ts`); refusals shown
+as well as announced (B146) and staff refusals fetched by language (`tests/staff-refusals-by-language.test.ts`); and the decisions on B113, B114, B119
+and B122. New open defects: B149 to B152. One earlier run failed: on `f4898a5`, two acceptance scenarios, each on this round's change: *Links AL*
+(a signed-in customer holding another booking's link with her own code put in it was shown her own booking; `c6e258f` opens nothing for such a link,
+as the lookup by link did) and *Teams 1* (a former member of a published team saw less than a visitor; `c6e258f` shows them its public view as well).
+Its build: `mysenam-build.tar.gz`, 29,552,017 bytes, SHA-256 `1219ac31476214239404f345071f92ab126c4b0c5881b57e4e1ffc543bd009b9`, build digest
+`c37f60f459d160b69b5e3aa79bddedc6628b590425e2b1f5a173c3513c21a0f6`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 212 of 212 passed |
+| Suite on PGlite | 9011 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 9026 |
+| Suite on PostgreSQL 19 | 9027 passed, 0 failed, **0 skipped**, of 9027; the server committed 3371 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
+Gaps: S38, S40, B129, B134 and B149 to B152 are open in [known limitations](../roadmap/known-limitations.md); no live integration has passed its check.
+
 #### 11 December 2026, commit `455a9bc` (product redesign, phase 3: results announced on every screen that writes, larger touch targets, lighter pages, a booking attempt claimed once, a former guardian's access ended; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
