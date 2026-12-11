@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { TournamentDetail } from "@/lib/tournaments";
 import { currencySymbol } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 
 /**
  * A tournament's details before its draw (PATCH /api/admin/tournaments/:id;
@@ -76,6 +77,7 @@ export function TournamentDetailsEditor({
         <label className={label}>
           {t("p8c.tn.closeOn")}
           <input type="date" value={form.entriesCloseOn} max={tn.startsOn} onChange={(e) => setForm({ ...form, entriesCloseOn: e.target.value })} className={input} />
+          <StaffDateWords value={form.entriesCloseOn} />
         </label>
         <label className={label}>
           {t("p8c.tn.maxEntries")}

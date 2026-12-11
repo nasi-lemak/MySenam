@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { Storefront } from "@/lib/storefront";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { BRAND } from "@/lib/brand-colours";
 
 const EMPTY = { hostname: "", name: "", tagline: "", accentColor: "", logoUrl: "", venueIds: [] as number[] };
@@ -22,6 +24,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -53,6 +56,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("sf.saveFailed")));
       setNotice(t("sf.saved", { host: data.storefront.hostname }));
+      announce(t("sf.saved", { host: data.storefront.hostname }));
       setEditing(null);
       await load();
     } catch (err) {
@@ -63,7 +67,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   async function remove(s: Storefront) {
-    if (!window.confirm(t("sf.removeConfirm", { host: s.hostname }))) return;
+    if (!(await ask({ title: t("sf.removeConfirm", { host: s.hostname }), body: t("sf.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -71,6 +75,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("sf.removeFailed")));
       setNotice(t("sf.removed", { host: s.hostname }));
+      announce(t("sf.removed", { host: s.hostname }));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("sf.removeFailed"));
@@ -85,6 +90,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
 
   return (
     <section>
+      {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("sf.title")}</h2>
         {!editing && (
@@ -247,7 +253,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
                 >
                   {t("c.change")}
                 </button>
-                <button disabled={busy} onClick={() => remove(s)} className="text-red-600 hover:underline">
+                <button disabled={busy} onClick={() => void remove(s)} className="text-red-600 hover:underline">
                   {t("c.remove")}
                 </button>
               </div>

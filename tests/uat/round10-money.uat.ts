@@ -1,6 +1,6 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
-import type { Dialog, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { bookCourt, confirmOnPage, dayAhead, fitsScreen, gone, openAccount, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 import { longDate } from "../../src/lib/region";
@@ -133,16 +133,6 @@ const monthOf = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStri
 /** The venue's grid at one court and hour, for an activity: where a customer books, and the counter too. */
 const slotLink = (venueId: number, sport: string, courtId: number, date: string, hour: number) =>
   `${url}/venue/${venueId}?date=${date}&sport=${sport}&court=${courtId}&start=${hour * 60}&minutes=60`;
-
-/** The one confirm the next action raises: its message, accepted. */
-function nextDialog(page: Page): () => string {
-  let message = "";
-  page.once("dialog", (d: Dialog) => {
-    message = d.message();
-    void d.accept();
-  });
-  return () => message;
-}
 
 /** The activity log of a venue, as its manager's API reads it (a check, not the screen). */
 async function activity(mgrApi: Actor, venueId: number): Promise<string> {
@@ -528,10 +518,11 @@ describe("a member asks to freeze", () => {
       const mp = manager.page;
       await staffSignIn(manager, club.manager.email);
       await tab(mp, "Credit & passes");
-      const asked = nextDialog(mp);
       await queueLine(mp).getByRole("button", { name: "Approve" }).click();
+      const asked = await confirmOnPage(mp);
       await mp.getByText(`Approved: suspended from ${from} until ${until}.`).waitFor();
-      expect(asked()).toBe(`Suspend ${code} from ${from} until ${until}? Bookings already made for those days are flagged for you, never cancelled.`);
+      expect(asked).toContain(`Suspend ${code} from ${from} until ${until}?`);
+      expect(asked).toContain("Bookings already made for those days are flagged for you, never cancelled.");
       await gone(queueLine(mp).getByRole("button", { name: "Approve" }));
       await mp.getByTestId("freeze-queue").getByText("No requests waiting.").waitFor();
       await membershipRow(mp, code).getByText(`Suspended from ${from} until ${until}`).first().waitFor();

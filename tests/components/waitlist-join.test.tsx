@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { WaitlistJoin, WaitlistQueue } from "../../src/components/admin/WaitlistJoin";
 import { LanguageProvider } from "../../src/components/Language";
 import type { WaitlistEntry } from "../../src/lib/types";
+import { goAhead, keepAsIs } from "./site-dialog";
 
 /**
  * "Add to the waiting list" at the counter (components/admin/WaitlistJoin.tsx;
@@ -42,7 +43,6 @@ beforeEach(() => {
       return { ok: true, status: 200, json: async () => ({ entries: QUEUE }) };
     })
   );
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -143,7 +143,12 @@ describe("the day's queues", () => {
     expect(screen.getByText("offer in Bahasa Malaysia")).toBeTruthy();
     const removes = screen.getAllByText("Remove");
     expect(removes).toHaveLength(2);
+    // Asked first, in the page's own dialog, saying nobody is messaged; kept, nothing is sent.
     await act(async () => void fireEvent.click(removes[0]));
+    expect(await keepAsIs()).toContain("They are not sent a message.");
+    expect(sent).toEqual([]);
+    await act(async () => void fireEvent.click(removes[0]));
+    await goAhead();
     expect(sent).toEqual([{ url: "/api/admin/waitlist", method: "DELETE", body: { venueId: 3, entryId: 2 } }]);
   });
 });

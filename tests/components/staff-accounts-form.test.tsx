@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { StaffAccounts } from "../../src/components/admin/StaffAccounts";
 import type { Admin } from "../../src/lib/admin-auth";
 import type { ManagedVenue } from "../../src/components/admin/shared";
+import { answer, goAhead, keepAsIs } from "./site-dialog";
 
 /**
  * B91: adding staff under *Branches & staff*. A business with one branch (a new venue's owner, signed up on the
@@ -70,5 +71,46 @@ describe("adding staff (B91)", () => {
     await addStaff([venue(9, "SS2"), venue(10, "Damansara")]);
     expect((screen.getByLabelText("Venue") as HTMLSelectElement).value).toBe("business");
     expect(screen.queryByLabelText("Role")).toBeNull();
+  });
+});
+
+describe("removing staff and resetting two-factor", () => {
+  const dina = { id: 7, name: "Dina Desk", email: "dina@example.test", venueId: 9, businessId: null, role: "desk", heldBranches: null, manageable: true };
+  let sent: { url: string; method: string; body: unknown }[];
+  beforeEach(() => {
+    sent = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method && init.method !== "GET") {
+          sent.push({ url: String(url), method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });
+          return json({ ok: true });
+        }
+        return json({ admins: [dina], invitations: [], invitationsPossible: true, typedPassword: false });
+      })
+    );
+  });
+
+  it("says what removing an account does before it is removed, and removes it only when gone ahead", async () => {
+    render(<StaffAccounts admin={manager} venues={[venue(9, "SS2")]} onError={() => {}} onNotice={() => {}} />);
+    await act(async () => {});
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+    const said = await keepAsIs();
+    expect(said).toContain("Remove dina@example.test?");
+    expect(said).toContain("they can no longer sign in");
+    expect(sent).toEqual([]);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+    await goAhead();
+    expect(sent).toEqual([{ url: "/api/admin/admins/7", method: "DELETE", body: undefined }]);
+  });
+
+  it("asks how they were confirmed, then the manager's own code, each in its own empty field, and sends both", async () => {
+    render(<StaffAccounts admin={manager} venues={[venue(9, "SS2")]} onError={() => {}} onNotice={() => {}} />);
+    await act(async () => {});
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Reset two-factor" })));
+    expect(await answer("Seen in person at the desk")).toContain("They will be signed out and told by email");
+    expect((screen.getByRole("dialog").querySelector("input") as HTMLInputElement).value).toBe("");
+    expect(await answer("123456")).toContain("Your own two-factor code");
+    expect(sent).toEqual([{ url: "/api/admin/admins/7/two-factor-reset", method: "POST", body: { reason: "Seen in person at the desk", code: "123456" } }]);
   });
 });

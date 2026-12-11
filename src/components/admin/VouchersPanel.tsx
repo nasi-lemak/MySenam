@@ -8,6 +8,8 @@ import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import type { ManagedVenue } from "./shared";
 import { money } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
 
 type Listed = Voucher & { printUrl: string };
@@ -32,6 +34,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
   const [form, setForm] = useState({ amount: "50", buyerName: "", buyerEmail: "", recipientName: "", message: "", via: "cash" });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; printUrl?: string } | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   // Found by code, name, email or number, by status, a page at a time (X1-7).
   const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);
   const [more, setMore] = useState(false);
@@ -62,6 +65,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("vch.sellFailed")));
       setNotice({ text: t("vch.sold", { code: data.voucher.code, amount: money(data.voucher.amount) }), printUrl: data.voucher.printUrl });
+      announce(t("vch.sold", { code: data.voucher.code, amount: money(data.voucher.amount) }));
       setForm({ ...form, buyerName: "", buyerEmail: "", recipientName: "", message: "" });
       await load();
     } catch (err) {
@@ -79,19 +83,33 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
   };
 
   async function cancel(v: Listed) {
-    if (!confirm(t(v.paidHow?.via === "online" ? "vch.cancelConfirmOnline" : "vch.cancelConfirmCounter", { code: v.code }))) return;
+    const online = v.paidHow?.via === "online";
+    if (
+      !(await ask({
+        title: t(online ? "vch.cancelConfirmOnline" : "vch.cancelConfirmCounter", { code: v.code }),
+        body: t(online ? "vch.cancelConfirmOnlineBody" : "vch.cancelConfirmCounterBody"),
+        confirmLabel: t("vch.cancelGo"),
+        cancelLabel: t("vch.keep"),
+        tone: "danger",
+      }))
+    )
+      return;
     setError(null);
     setNotice(null);
     const res = await fetch(`/api/admin/vouchers/${v.id}/void`, { method: "POST" });
     const data = await readJson(res);
     if (!res.ok) setError(t.err(data, t("vch.cancelFailed")));
-    else setNotice({ text: t("vch.cancelled", { code: v.code }) });
+    else {
+      setNotice({ text: t("vch.cancelled", { code: v.code }) });
+      announce(t("vch.cancelled", { code: v.code }));
+    }
     await load();
   }
 
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <section className="border-t border-slate-200 pt-6">
+      {confirmDialog}
       <h2 className="text-lg font-bold">{t("vch.title")}</h2>
       <p className="mt-1 text-sm text-slate-600">
         {t("vch.intro")}
@@ -163,7 +181,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
                   {t("c.print")}
                 </a>
                 {v.status === "active" && may("voucherVoid") && (
-                  <button onClick={() => cancel(v)} className="text-red-700">
+                  <button onClick={() => void cancel(v)} className="text-red-700">
                     {t("c.cancel")}
                   </button>
                 )}

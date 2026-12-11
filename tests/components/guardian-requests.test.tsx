@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import ManagedPeople from "../../src/components/ManagedPeople";
 import { ParticipantsPanel } from "../../src/components/admin/ParticipantsPanel";
+import { answer } from "./site-dialog";
 import { LanguageProvider } from "../../src/components/Language";
 
 /**
@@ -165,6 +166,8 @@ describe("the manager's participants panel", () => {
     });
 
     await act(async () => void fireEvent.click(screen.getByText("Pause")));
+    // Why is asked in the page's own dialog, which names who is paused for whom.
+    expect(await answer("Not somebody we know")).toContain("Pause Encik Lim acting for Irfan?");
     expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ venueId: 3, action: "suspendGuardian", guardianId: 5, reason: "Not somebody we know" });
   });
 });

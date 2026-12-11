@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, openDashboardTab, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { confirmOnPage, dayAhead, openDashboardTab, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 
 /**
  * Tournaments as their organisers run them, with the players, an official,
@@ -366,6 +366,7 @@ describe("tournaments, run by their organisers", () => {
 
     await s.step(organiser, "makes Open Singles' draw: two semi-finals, the final and the third-place match, each on a court at a time", async () => {
       await organiser.page.getByRole("button", { name: "Make the draw" }).click();
+      await confirmOnPage(organiser.page);
       await organiser.page.getByRole("heading", { name: /Open Singles · drawn/ }).waitFor();
       const matches = organiser.page.locator("section").filter({ has: organiser.page.getByRole("heading", { name: "Matches", exact: true }) }).locator("li");
       await matches.first().waitFor();
@@ -378,6 +379,7 @@ describe("tournaments, run by their organisers", () => {
       await organiser.page.getByRole("button", { name: "← All tournaments" }).click();
       await openTournament(organiser.page, "Veterans Singles");
       await organiser.page.getByRole("button", { name: "Make the draw" }).click();
+      await confirmOnPage(organiser.page);
       await organiser.page.getByRole("heading", { name: /Veterans Singles · drawn/ }).waitFor();
       await organiser.page.getByText("Fixed since the draw.").waitFor();
       const matches = organiser.page.locator("section").filter({ has: organiser.page.getByRole("heading", { name: "Matches", exact: true }) }).locator("li");
@@ -595,6 +597,7 @@ describe("tournaments, run by their organisers", () => {
       expect(await review.getByRole("button", { name: "Record only" }).isDisabled()).toBe(true);
       await review.getByLabel("Why (kept with the correction)").fill("Referee's scoresheet: the names were swapped");
       await review.getByRole("button", { name: "Record only" }).click();
+      await confirmOnPage(page);
       await page.getByRole("heading", { name: "What that changed" }).waitFor();
       const issues = page.getByRole("region", { name: "Progression to resolve" });
       await issues.first().waitFor();
@@ -654,6 +657,7 @@ describe("tournaments, run by their organisers", () => {
         const first = issues.first();
         await first.getByLabel("Why (kept with the resolution)").fill("Both players agreed to let the results stand");
         await first.getByRole("button", { name: "Let the results stand" }).click();
+        await confirmOnPage(page);
         await page.waitForFunction((n) => document.querySelectorAll('section[aria-label="Progression to resolve"]').length < n, left);
       }
       await page.getByRole("heading", { name: new RegExp(`${t.name} · finished`) }).waitFor();

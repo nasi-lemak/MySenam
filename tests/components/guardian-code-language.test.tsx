@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { ParticipantsPanel } from "../../src/components/admin/ParticipantsPanel";
+import { goAhead, keepAsIs } from "./site-dialog";
 import { LanguageProvider } from "../../src/components/Language";
 
 /**
@@ -74,8 +75,13 @@ describe("the language of a guardian's code", () => {
     expect(posts.at(-1)).toEqual({ venueId: 3, action: "sendCode", guardianId: 5, purpose: "verify", locale: "ms" });
 
     fireEvent.change(language, { target: { value: "ta" } });
-    vi.stubGlobal("confirm", vi.fn(() => true));
+    // Asked first, in the staff language, saying it is for good and a code goes to their number; kept, no code is sent.
+    const before = posts.length;
     await act(async () => void fireEvent.click(screen.getByText("Mereka menamatkan hubungan sendiri (dengan kod)")));
+    expect(await keepAsIs()).toContain("buat selama-lamanya");
+    expect(posts).toHaveLength(before);
+    await act(async () => void fireEvent.click(screen.getByText("Mereka menamatkan hubungan sendiri (dengan kod)")));
+    await goAhead();
     expect(posts.at(-1)).toEqual({ venueId: 3, action: "sendCode", guardianId: 5, purpose: "withdraw", locale: "ta" });
   });
 

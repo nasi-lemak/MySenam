@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import type { ReactElement } from "react";
 import { TournamentsTab } from "../../src/components/admin/TournamentsTab";
+import { goAhead, keepAsIs } from "./site-dialog";
 import { StaffMayProvider } from "../../src/components/admin/StaffMay";
 import { staffMay, type StaffRole } from "../../src/lib/roles";
 import { TEMPLATES } from "../../src/lib/competition-templates";
@@ -143,7 +144,6 @@ beforeEach(() => {
     return { ok: true, json: async () => ({ tournament: detail }) };
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -179,9 +179,25 @@ describe("progression a correction left wrong", () => {
     expect(stand.disabled).toBe(true);
     fireEvent.change(screen.getByPlaceholderText(/Both finalists agreed/), { target: { value: "Both finalists agreed it stands" } });
     expect(stand.disabled).toBe(false);
-    fireEvent.click(stand);
+    await act(async () => void fireEvent.click(stand));
+    expect(await goAhead()).toContain("It is recorded, with your reason.");
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ url: "/api/admin/tournaments/9/issues/4", body: { action: "stand", reason: "Both finalists agreed it stands", token: "tok-1" } });
+  });
+});
+
+describe("calling a tournament off", () => {
+  it("says first that fees paid online are owed back and entrants told; kept, nothing is sent; gone ahead, the same request as before", async () => {
+    detail = { ...cup, issues: [] };
+    await open();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Call it off" })));
+    const said = await keepAsIs();
+    expect(said).toContain("Call off Open Cup?");
+    expect(said).toContain("fees paid online are owed back");
+    expect(posts).toEqual([]);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Call it off" })));
+    await goAhead();
+    expect(posts).toEqual([{ url: "/api/admin/tournaments/9", body: { action: "cancel" } }]);
   });
 });
 

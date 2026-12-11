@@ -9,6 +9,9 @@ import { formatMinute } from "@/lib/interval";
 import { useStaffT } from "./StaffLanguage";
 import { sportLabel } from "@/lib/i18n";
 import { batchRefusal } from "./batch-refusal";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 interface Outage {
   id: number;
@@ -47,7 +50,13 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
   const together = form.allSport && sameSport.length > 1;
   const [affected, setAffected] = useState<Affected[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setShown] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  /** What an action did, shown and said (docs/development/design-system.md#announcing). */
+  const setNotice = (said: string | null) => {
+    setShown(said);
+    if (said) announce(said);
+  };
   const [busy, setBusy] = useState(false);
 
   // Outages whose last night's late hours, after midnight, are still open (from before migration 0090).
@@ -140,7 +149,8 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
   }
 
   async function end(o: Outage) {
-    if (!window.confirm(t("out.endConfirm"))) return;
+    const label = o.startsOn > today() ? t("out.callOff") : t("out.backInService");
+    if (!(await ask({ title: t("out.endConfirm"), body: t("out.endBody"), confirmLabel: label, cancelLabel: t("c.neverMind") }))) return;
     const res = await fetch(`/api/admin/outages?id=${o.id}`, { method: "DELETE" });
     if (res.ok) {
       setNotice(t("out.backToday", { court: o.courtName }));
@@ -151,6 +161,7 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
   if (courts.length === 0) return null;
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {confirmDialog}
       <h3 className="font-semibold">{t("out.title")}</h3>
       <p className="mt-1 text-sm text-slate-500">
         {t("out.intro")}
@@ -205,6 +216,7 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
         <label className="text-xs text-slate-500">
           {t("c.from")}
           <input type="date" value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} className={`block ${input}`} />
+          <StaffDateWords value={form.startsOn} />
         </label>
         <label className="text-xs text-slate-500">
           {t("out.to")}
@@ -216,6 +228,7 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
             onChange={(e) => setForm({ ...form, endsOn: e.target.value })}
             className={`block ${input}`}
           />
+          {!form.open && <StaffDateWords value={form.endsOn} />}
         </label>
         <label className="flex items-center gap-1 pb-2 text-sm text-slate-600">
           <input type="checkbox" checked={form.open} onChange={(e) => setForm({ ...form, open: e.target.checked })} />

@@ -1,6 +1,6 @@
 import { describe, expect, inject, vi } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, fitsScreen, openDashboardTab, scenario, signInOwner, signUp, type Actor, type Device, type Scenario } from "./harness";
+import { confirmOnPage, dayAhead, fitsScreen, openDashboardTab, scenario, signInOwner, signUp, type Actor, type Device, type Scenario } from "./harness";
 import { clockedServer, instantOfDay, rebase, type ClockedServer } from "./day-support";
 import { enterOnDashboard, formatsVenue, nameOf, openTournament, seed, sentEmails, staffApi, staffDetail, staffOnTournaments, type Match } from "./formats-support";
 
@@ -97,6 +97,7 @@ async function run(s: Scenario, server: ClockedServer): Promise<void> {
     await openTournament(page, name);
     await page.getByRole("button", { name: "Close entries" }).click();
     await page.getByRole("button", { name: "Make the draw" }).click();
+    await confirmOnPage(page);
     await page.getByRole("heading", { name: new RegExp(`${name} · drawn`) }).waitFor();
     await board(page).waitFor();
     const d = await staffDetail(organiser, id);
@@ -312,6 +313,7 @@ async function run(s: Scenario, server: ClockedServer): Promise<void> {
     const button = board(page).getByRole("button", { name: `${absent} did not come: give the match to the other side` });
     await button.waitFor({ timeout: 120_000 });
     await button.click();
+    await confirmOnPage(page);
     await board(page).getByText("walkover", { exact: false }).first().waitFor();
     const d = await detail();
     const result = d.matches.find((x) => x.id === otherLate.id)!;

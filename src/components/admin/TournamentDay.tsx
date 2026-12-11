@@ -8,6 +8,8 @@ import type { TournamentDetail } from "@/lib/tournaments";
 import type { Blocker, DayBoard, DayFixture } from "@/lib/tournament-day";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * The organiser's *Now and next* board for a tournament that is drawn
@@ -25,6 +27,7 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [outToo, setOutToo] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -56,6 +59,8 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
     setBoard(data.board);
     if (typeof data.moved === "string") setNote(data.moved);
     else if (typeof data.detail === "string") setNote(data.detail);
+    const said = typeof data.moved === "string" ? data.moved : typeof data.detail === "string" ? data.detail : null;
+    if (said) announce(said);
     return true;
   }
 
@@ -117,9 +122,17 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
                     key={i}
                     type="button"
                     className={`${button} border-red-200 text-red-700`}
-                    onClick={() => {
-                      const confirmText = `${t("dy1.forfeitConfirm", { match: `${f.label}: ${sides(f)}`, winner: other.name ?? "", absent: side.name ?? "" })}${outToo ? ` ${t("dy1.forfeitOutConfirm", { absent: side.name ?? "" })}` : ""}`;
-                      if (side.id !== null && window.confirm(confirmText)) void act({ action: "decide", matchId: f.id, decision: { action: "forfeit", absent: side.id, outOfEvent: outToo } });
+                    onClick={async () => {
+                      if (side.id === null) return;
+                      const body = `${t("dy1.forfeitConfirmBody")}${outToo ? ` ${t("dy1.forfeitOutConfirm", { absent: side.name ?? "" })}` : ""}`;
+                      const yes = await ask({
+                        title: t("dy1.forfeitConfirm", { match: `${f.label}: ${sides(f)}`, winner: other.name ?? "", absent: side.name ?? "" }),
+                        body,
+                        confirmLabel: t("dy1.forfeitGo"),
+                        cancelLabel: t("c.neverMind"),
+                        tone: "danger",
+                      });
+                      if (yes) void act({ action: "decide", matchId: f.id, decision: { action: "forfeit", absent: side.id, outOfEvent: outToo } });
                     }}
                   >
                     {t("dy1.forfeitFor", { name: side.name ?? "" })}
@@ -139,6 +152,7 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
 
   return (
     <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" aria-labelledby={`day-${tn.id}`}>
+      {confirmDialog}
       <div>
         <h3 id={`day-${tn.id}`} className="font-semibold">
           {t("dy1.title")}

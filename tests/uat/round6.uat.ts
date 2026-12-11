@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 
 /**
@@ -675,9 +675,9 @@ describe.skipIf(gateway === null)("membership validity on the session's date", (
     await s.step(manager, "marks the flag done, saying she was admitted", async () => {
       const mp = manager.page;
       const flags = mp.locator("section").filter({ has: mp.getByRole("heading", { name: "Bookings to decide: a membership no longer covers them" }) });
-      // Done asks what was done (a prompt, kept with the flag).
-      mp.once("dialog", (d) => void (d.type() === "prompt" ? d.accept("Admitted at the desk; renewal paid today.") : d.accept()));
+      // Done asks what was done (kept with the flag).
       await flags.locator("li").filter({ hasText: todayCode }).getByRole("button", { name: "Done" }).click();
+      await answerOnPage(mp, "Admitted at the desk; renewal paid today.");
       await gone(flags.locator("li").filter({ hasText: todayCode }));
     });
   });

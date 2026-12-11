@@ -5,6 +5,8 @@ import { readJson } from "@/lib/read-response";
 import type { FlaggedHost, MarkView } from "@/lib/no-show-marks";
 import { formatHour } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Hosts' no-show marks in open games, for a manager (their own venues') or the platform owner (all; `/api/admin/no-show-marks`,
@@ -18,6 +20,7 @@ export function NoShowMarksPanel() {
   const [marks, setMarks] = useState<MarkView[] | null>(null);
   const [hosts, setHosts] = useState<FlaggedHost[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(
     async (which: "review" | "recent") => {
@@ -35,7 +38,13 @@ export function NoShowMarksPanel() {
   }, [load, tab]);
 
   async function decide(m: MarkView, decision: "reverse" | "uphold" | "platform") {
-    const note = window.prompt(decision === "platform" ? t("ppls.ns.promptPlatform") : t("ppls.ns.promptNote"));
+    const note = await askText({
+      title: t(decision === "platform" ? "ppls.ns.platformTitle" : decision === "uphold" ? "ppls.ns.upholdTitle" : "ppls.ns.reverseTitle", { player: m.playerName }),
+      label: decision === "platform" ? t("ppls.ns.promptPlatform") : t("ppls.ns.promptNote"),
+      multiline: true,
+      confirmLabel: t(decision === "platform" ? "ppls.ns.platform" : decision === "uphold" ? "ppls.ns.uphold" : "ppls.ns.reverse"),
+      cancelLabel: t("c.cancel"),
+    });
     if (note === null) return;
     setError(null);
     const res = await fetch("/api/admin/no-show-marks", {
@@ -45,6 +54,7 @@ export function NoShowMarksPanel() {
     });
     const out = await readJson(res).catch(() => null);
     if (!res.ok) return setError(t.err(out, t("ppls.ns.failed")));
+    announce(t("c.saved"));
     await load(tab);
     window.dispatchEvent(new Event("attention:refresh"));
   }
@@ -54,6 +64,7 @@ export function NoShowMarksPanel() {
   return (
     <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" data-testid="no-show-marks-panel">
       <summary className="cursor-pointer font-semibold text-slate-800">{t("ppls.ns.title")}</summary>
+      {askDialog}
       <p className="mt-2 text-slate-600">{t("ppls.ns.intro")}</p>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("ppls.ns.title")}>
         {(["review", "recent"] as const).map((w) => (

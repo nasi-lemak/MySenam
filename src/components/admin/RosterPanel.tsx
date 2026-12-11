@@ -10,6 +10,7 @@ import { clockOf, formatMinute, parseClock } from "@/lib/interval";
 import { todayLocal, type ManagedVenue } from "./shared";
 import { ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 
 interface Overview {
@@ -421,6 +422,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
               <option value="extra">{t("rs1.exKind.extra")}</option>
             </select>
             <input aria-label={t("rs1.exDate")} type="date" value={exDraft.date} onChange={(e) => setExDraft({ ...exDraft, date: e.target.value })} className={field} />
+            <StaffDateWords value={exDraft.date} />
             {exDraft.kind === "extra" && (
               <select aria-label={t("rs1.ruleRole")} value={exDraft.roleId} onChange={(e) => setExDraft({ ...exDraft, roleId: e.target.value })} className={field}>
                 <option value="">{t("rs1.chooseRole")}</option>
@@ -508,6 +510,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
             </datalist>
             <input aria-label={t("rs1.qualRef")} placeholder={t("rs1.qualRef")} value={qualDraft.reference} onChange={(e) => setQualDraft({ ...qualDraft, reference: e.target.value })} className={field} />
             <input aria-label={t("rs1.qualLastDay")} type="date" value={qualDraft.expiresOn} onChange={(e) => setQualDraft({ ...qualDraft, expiresOn: e.target.value })} className={field} />
+            <StaffDateWords value={qualDraft.expiresOn} />
             <button
               type="button"
               disabled={busy || !qualDraft.person || qualDraft.qualification.trim() === ""}

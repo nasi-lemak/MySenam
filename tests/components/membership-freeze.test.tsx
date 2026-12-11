@@ -9,6 +9,7 @@ import { StaffMayProvider } from "../../src/components/admin/StaffMay";
 import { LanguageProvider } from "../../src/components/Language";
 import { staffTranslator } from "../../src/lib/staff-i18n";
 import { addDays, todayISO } from "../../src/lib/time";
+import { goAhead, keepAsIs } from "./site-dialog";
 
 /**
  * Asking to freeze a membership (components/MembershipFreeze.tsx) and the manager's queue of requests
@@ -121,13 +122,13 @@ describe("the manager's queue", () => {
       }
       return undefined;
     };
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await show(<MembershipFreezeQueue venueId={1} />);
     expect(screen.getByText("MB-AB12 · Siti · 2026-12-01 to 2026-12-10 (10 days)")).toBeTruthy();
     expect(screen.getByText("asked by Siti Aminah")).toBeTruthy();
     expect(screen.getByText("Their reason: Knee surgery")).toBeTruthy();
-    fireEvent.click(screen.getByText("Approve"));
-    expect(confirm).toHaveBeenCalled();
+    await act(async () => void fireEvent.click(screen.getByText("Approve")));
+    // Asked first, in the page's own dialog, saying what it does to bookings already made; kept, nothing is sent.
+    expect(await keepAsIs()).toContain("Bookings already made for those days are flagged for you, never cancelled.");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.click(screen.getByText("Decline"));
     fireEvent.change(screen.getByLabelText("Why it is declined (the member is told)"), { target: { value: "Peak season" } });
@@ -136,6 +137,23 @@ describe("the manager's queue", () => {
     expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/api/admin/membership-freezes/3", body: { decision: "decline", reason: "Peak season" } });
     expect(screen.getByText("Declined. The member is told.")).toBeTruthy();
     expect(screen.getByText(/declined by Manager Lee: Peak season/)).toBeTruthy();
+  });
+
+  it("approves only once the manager goes ahead in the dialog, with the same request as before", async () => {
+    let open = [request];
+    route = (u, m) => {
+      if (u === "/api/admin/membership-freezes?venueId=1") return json({ open, recent: [] });
+      if (u === "/api/admin/membership-freezes/3" && m === "POST") {
+        open = [];
+        return json({ request: { ...request, status: "approved" } });
+      }
+      return undefined;
+    };
+    await show(<MembershipFreezeQueue venueId={1} />);
+    await act(async () => void fireEvent.click(screen.getByText("Approve")));
+    expect(await goAhead()).toContain("Suspend MB-AB12 from 2026-12-01 until 2026-12-10?");
+    await settle();
+    expect(calls.filter((c) => c.method === "POST")).toEqual([expect.objectContaining({ url: "/api/admin/membership-freezes/3", body: { decision: "approve" } })]);
   });
 
   it("front desk reads it, with no buttons", async () => {

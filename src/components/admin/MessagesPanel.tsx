@@ -2,6 +2,8 @@
 
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import type { OutboxMessage, OutboxSummary } from "@/lib/outbox";
 import type { ManagedVenue } from "./shared";
 import type { StaffPhrase } from "@/lib/staff-i18n";
@@ -59,6 +61,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
   const [open, setOpen] = useState<number | null>(null);
   const [window24, setWindow24] = useState(72);
   const [resending, setResending] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     setError(null);
@@ -92,6 +95,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("msg.requeueFailed")));
       setNotice(t("msg.requeued"));
+      announce(t("msg.requeued"));
       setFixing(null);
       load();
     } catch (err) {
@@ -101,7 +105,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
 
   /** Every message of this venue that did not go in the chosen window, back in the queue (after a provider outage). */
   async function resendAll() {
-    if (!window.confirm(t("srv.fx6.resend.confirm"))) return;
+    if (!(await ask({ title: t("srv.fx6.resend.confirm"), body: t("srv.fx6.resend.body"), confirmLabel: t("srv.fx6.resend.go"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     setNotice(null);
     setResending(true);
@@ -113,10 +117,11 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("srv.fx6.resend.failed")));
-      setNotice(
+      const said =
         (data.left > 0 ? t("srv.fx6.resend.doneSome", { n: data.requeued, left: data.left }) : t("srv.fx6.resend.done", { n: data.requeued })) +
-          (data.more ? ` ${t("srv.fx6.resend.more")}` : "")
-      );
+        (data.more ? ` ${t("srv.fx6.resend.more")}` : "");
+      setNotice(said);
+      announce(said);
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("srv.fx6.resend.failed"));
@@ -127,6 +132,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
 
   return (
     <section>
+      {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("msg.title")}</h2>
         {(venues.length > 1 || isOwner) && (

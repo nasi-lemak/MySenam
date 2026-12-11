@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core";
 import { describe, expect } from "vitest";
-import { fitsScreen, scenario, url } from "./harness";
+import { confirmOnPage, fitsScreen, scenario, url } from "./harness";
 import { addChild, apiOwner, apiPeople, apiStaff, clearBoulder, climbersIn, farDay, openListed, openTab, people, site, staffSignIn, tapBoulder, showBoulder, type Count } from "./uatc-support";
 
 /**
@@ -108,6 +108,7 @@ describe("climbing: a bouldering event judged by an official from a phone", () =
       await reopened(page);
       await page.getByRole("button", { name: "Close entries" }).click();
       await page.getByRole("button", { name: "Make the draw" }).click();
+      await confirmOnPage(page);
       await page.getByRole("heading", { name: /^Group 1/ }).waitFor();
       await page.getByRole("heading", { name: /^Group 2/ }).waitFor();
       await page.getByText("Final: filled once the heats are in.").waitFor();

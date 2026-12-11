@@ -9,6 +9,9 @@ import { formatMinute } from "@/lib/interval";
 import type { WaitlistEntry } from "@/lib/types";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { agesFigure } from "@/lib/class-details-shared";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
@@ -96,6 +99,7 @@ export function WaitlistJoin({
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("wl5.failed")));
       setNotice(t("wl5.added", { n: data.position }));
+      announce(t("wl5.added", { n: data.position }));
       setForm({ name: "", phone: "", email: "" });
       setLanguage(firstLanguage);
       setPeople([]);
@@ -177,6 +181,7 @@ export function WaitlistJoin({
                 onChange={(e) => setBirthDates({ ...birthDates, [String(p.id)]: e.target.value })}
                 className={input}
               />
+              <StaffDateWords value={birthDates[String(p.id)]} weekday={false} />
             </label>
           ))}
         </div>
@@ -234,6 +239,7 @@ export function WaitlistQueue({
   const t = useStaffT();
   const [fetched, setFetched] = useState<WaitlistEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     if (!date) return;
@@ -252,7 +258,7 @@ export function WaitlistQueue({
   }, [load, refreshKey]);
 
   async function remove(entry: WaitlistEntry) {
-    if (!window.confirm(t("wl5.removeConfirm", { name: entry.name }))) return;
+    if (!(await ask({ title: t("wl5.removeConfirm", { name: entry.name }), body: t("wl5.removeConfirmBody"), confirmLabel: t("wl5.remove"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     try {
       const res = await fetch("/api/admin/waitlist", {
@@ -262,6 +268,7 @@ export function WaitlistQueue({
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("wl5.removeFailed")));
+      announce(t("wl5.removed", { name: entry.name }));
       await load();
       onChange?.();
     } catch (err) {
@@ -275,6 +282,7 @@ export function WaitlistQueue({
   if (entries.length === 0 && !error) return null;
   return (
     <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">
+      {confirmDialog}
       <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">{t("cls.waitingN", { n: entries.length })}</div>
       {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
       <ul className="mt-1 space-y-1 text-amber-900">

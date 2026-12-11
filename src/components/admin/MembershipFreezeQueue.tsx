@@ -5,6 +5,8 @@ import { readJson } from "@/lib/read-response";
 import type { FreezeRequest } from "@/lib/membership-freezes";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Members' requests to freeze their membership, at this venue (lib/membership-freezes.ts;
@@ -19,6 +21,7 @@ export function MembershipFreezeQueue({ venueId, onDecided }: { venueId: number;
   const [notice, setNotice] = useState<string | null>(null);
   const [declining, setDeclining] = useState<number | null>(null);
   const [why, setWhy] = useState("");
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/membership-freezes?venueId=${venueId}`, { cache: "no-store" });
@@ -30,7 +33,16 @@ export function MembershipFreezeQueue({ venueId, onDecided }: { venueId: number;
   }, [load]);
 
   async function decide(r: FreezeRequest, decision: "approve" | "decline") {
-    if (decision === "approve" && !window.confirm(t("frz.cr.approveConfirm", { code: r.membershipCode, from: r.from, until: r.until }))) return;
+    if (
+      decision === "approve" &&
+      !(await ask({
+        title: t("frz.cr.approveConfirm", { code: r.membershipCode, from: r.from, until: r.until }),
+        body: t("frz.cr.approveBody"),
+        confirmLabel: t("frz.cr.approve"),
+        cancelLabel: t("c.neverMind"),
+      }))
+    )
+      return;
     setError(null);
     setNotice(null);
     const res = await fetch(`/api/admin/membership-freezes/${r.id}`, {
@@ -40,7 +52,9 @@ export function MembershipFreezeQueue({ venueId, onDecided }: { venueId: number;
     });
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("frz.cr.failed")));
-    setNotice(decision === "approve" ? t("frz.cr.approved", { from: r.from, until: r.until }) : t("frz.cr.declined"));
+    const said = decision === "approve" ? t("frz.cr.approved", { from: r.from, until: r.until }) : t("frz.cr.declined");
+    setNotice(said);
+    announce(said);
     setDeclining(null);
     setWhy("");
     await load();
@@ -51,6 +65,7 @@ export function MembershipFreezeQueue({ venueId, onDecided }: { venueId: number;
   const line = (r: FreezeRequest) => t("frz.cr.line", { code: r.membershipCode, holder: r.holderName, from: r.from, until: r.until, days: r.days });
   return (
     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4" data-testid="freeze-queue">
+      {confirmDialog}
       <h3 className="font-semibold">{t("frz.cr.title")}</h3>
       <p className="mt-0.5 text-sm text-slate-600">{t("frz.cr.intro")}</p>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}

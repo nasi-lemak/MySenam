@@ -1,6 +1,6 @@
 import { describe, expect, vi } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { dayAhead, fitsScreen, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { confirmOnPage, dayAhead, fitsScreen, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import {
   accounts,
   drainOutbox,
@@ -80,6 +80,7 @@ async function closeAndDraw(page: Page, name: string): Promise<void> {
   await openTournament(page, name);
   await page.getByRole("button", { name: "Close entries" }).click();
   await page.getByRole("button", { name: "Make the draw" }).click();
+  await confirmOnPage(page);
   await page.getByRole("heading", { name: new RegExp(`${name} · drawn`) }).waitFor();
 }
 
@@ -134,6 +135,7 @@ describe("tournament formats, run by their organisers", () => {
       await openTournament(organiser.page, name);
       await organiser.page.getByRole("button", { name: "Close entries" }).click();
       await organiser.page.getByRole("button", { name: "Make the draw" }).click();
+      await confirmOnPage(organiser.page);
       await organiser.page.getByRole("heading", { name: new RegExp(`${name} · drawn`) }).waitFor();
       const d = await staffDetail(organiser, id);
       // 6 entries: five winners' matches, four losers' matches and the grand final (2n-2) and the reset.
@@ -205,6 +207,7 @@ describe("tournament formats, run by their organisers", () => {
       const review = organiser.page.getByRole("region", { name: "Correction" });
       await review.getByLabel("Why (kept with the correction)").fill("Referee's scoresheet: the names were swapped");
       await review.getByRole("button", { name: "Record only" }).click();
+      await confirmOnPage(organiser.page);
       await organiser.page.getByRole("heading", { name: "What that changed" }).waitFor();
       const issues = organiser.page.getByRole("region", { name: "Progression to resolve" });
       await issues.first().waitFor();
@@ -237,6 +240,7 @@ describe("tournament formats, run by their organisers", () => {
       }
       await panel.getByLabel("Why (kept with the resolution)").fill("Both players agreed to replay from the corrected result");
       await panel.getByRole("button", { name: "Replay", exact: true }).click();
+      await confirmOnPage(organiser.page);
       await organiser.page.getByRole("heading", { name: "What that changed" }).waitFor();
       await organiser.page.getByText(/replayed/i).first().waitFor();
       const d = await staffDetail(organiser, id);
@@ -435,6 +439,7 @@ describe("tournament formats, run by their organisers", () => {
     await s.step(organiser, "closes entries and makes the draw: refused, with the reason, and nothing is changed", async () => {
       await page.getByRole("button", { name: "Close entries" }).click();
       await page.getByRole("button", { name: "Make the draw" }).click();
+      await confirmOnPage(page);
       const banner = page.locator("div.border-red-200").first();
       await banner.waitFor();
       expect((await banner.textContent()) ?? "").toMatch(/Not enough court time: \d+ of 12 matches do not fit in the hours held/);
@@ -634,6 +639,7 @@ describe("tournament formats, run by their organisers", () => {
     await s.step(organiser, "pairs round 2 again from the corrected standings, with a reason: the pairings are replaced and no rule is broken", async () => {
       await review().getByLabel("Why (kept with the correction)").fill("Referee's scoresheet: the first match went the other way");
       await review().getByRole("button", { name: "Pair the next round again" }).click();
+      await confirmOnPage(page);
       await page.getByRole("heading", { name: "What that changed" }).waitFor();
       await swissPanel().getByText("2 of 3 rounds paired").waitFor();
       await page.getByText("is taken off: the round is paired again.", { exact: false }).first().waitFor();
@@ -660,6 +666,7 @@ describe("tournament formats, run by their organisers", () => {
       await review().getByText("Not safely: settle these by hand first", { exact: false }).waitFor();
       await review().getByLabel("Why (kept with the correction)").fill("Referee's scoresheet: the second match went the other way");
       await review().getByRole("button", { name: "Keep the pairings" }).click();
+      await confirmOnPage(page);
       await page.getByRole("heading", { name: "What that changed" }).waitFor();
       const after = await staffDetail(organiser, id);
       expect(rounds(after, 2).map((m) => `${m.id}:${m.a}:${m.b}`)).toEqual(second);
@@ -673,6 +680,7 @@ describe("tournament formats, run by their organisers", () => {
       const open = rounds(d, 2).find((m) => m.status === "scheduled")!;
       await swissPanel().getByLabel(`What happens to ${nameOf(d, open.a)} v ${nameOf(d, open.b)}`).selectOption({ label: "Neither came" });
       await swissPanel().getByRole("button", { name: "Close round 2" }).click();
+      await confirmOnPage(page);
       await swissPanel().getByText("3 of 3 rounds paired").waitFor();
       const after = await staffDetail(organiser, id);
       // Neither of the two came, and they count as having met.

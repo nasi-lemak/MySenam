@@ -9,6 +9,9 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { PhoneCheckAdvice } from "./PhoneCheckAdvice";
 import { startingLanguage } from "./WaitlistJoin";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 type Flag = "counter-shortcut" | "reported" | "exception" | "in-person-agreement";
 const CATEGORIES = ["custody_dispute", "guardian_unavailable", "safeguarding"] as const;
@@ -87,6 +90,10 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
   const [claimsPossible, setClaimsPossible] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
+  // A second question straight after the first (linking a login asks the email, then why): its own dialog, so it opens empty.
+  const [askAgainDialog, askTextAgain] = useAskText();
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm";
   const ready = phone.replace(/\D/g, "").length >= 7;
   // In the platform owner's review of every venue, corrections are the owner's ({ owner: true }); the counter's actions need a venue.
@@ -136,6 +143,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setNotice(done);
+      announce(done);
       await load(lastLook);
       return data;
     } catch (err) {
@@ -150,20 +158,34 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
   const contact = (participantId: number, body: Record<string, unknown>, done?: string) =>
     send(`/api/admin/participants/${participantId}/contact-guardians`, "POST", { venueId, ...body }, done);
 
-  function revoke(p: Found, g: Guardian) {
-    const reason = window.prompt(t("pbk.pp.revokeReason", { guardian: g.name, name: p.displayName }));
+  async function revoke(p: Found, g: Guardian) {
+    const reason = await askText({
+      title: t("pbk.pp.revokeTitle", { guardian: g.name, name: p.displayName }),
+      label: t("pbk.pp.revokeReason", { guardian: g.name, name: p.displayName }),
+      multiline: true,
+      confirmLabel: t("pbk.pp.revoke"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
     if (reason === null) return;
     void change(p.id, { action: "revokeGuardian", guardianId: g.id, reason });
   }
 
-  function review(p: Found, g: Guardian, action: "suspendGuardian" | "confirmGuardian") {
-    const reason = window.prompt(t(action === "suspendGuardian" ? "gv.pp.suspendReason" : "gv.pp.confirmReason", { guardian: g.name, name: p.displayName }));
+  async function review(p: Found, g: Guardian, action: "suspendGuardian" | "confirmGuardian") {
+    const vars = { guardian: g.name, name: p.displayName };
+    const reason = await askText({
+      title: t(action === "suspendGuardian" ? "gv.pp.suspendTitle" : "gv.pp.confirmTitle", vars),
+      label: t(action === "suspendGuardian" ? "gv.pp.suspendReason" : "gv.pp.confirmReason", vars),
+      multiline: true,
+      confirmLabel: t(action === "suspendGuardian" ? "gv.pp.suspend" : "gv.pp.confirm"),
+      cancelLabel: t("c.neverMind"),
+    });
     if (reason === null) return;
     void change(p.id, { action, guardianId: g.id, reason });
   }
 
-  function closeRequest(p: Found, r: Request) {
-    const reason = window.prompt(t("gv.pp.closeReason"));
+  async function closeRequest(p: Found, r: Request) {
+    const reason = await askText({ title: t("gv.pp.closeTitle"), label: t("gv.pp.closeReason"), multiline: true, confirmLabel: t("gv.pp.close"), cancelLabel: t("c.neverMind") });
     if (reason === null) return;
     void change(p.id, { action: "closeRequest", requestId: r.id, reason });
   }
@@ -193,17 +215,28 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
     }
   }
 
-  function link(p: Found) {
-    const email = window.prompt(t("pbk.pp.linkEmail", { name: p.displayName }));
+  async function link(p: Found) {
+    const title = t("pbk.pp.linkTitle", { name: p.displayName });
+    const email = await askText({ title, label: t("pbk.pp.linkEmail", { name: p.displayName }), confirmLabel: t("pbk.pp.linkNext"), cancelLabel: t("c.cancel") });
     if (email === null) return;
-    const reason = window.prompt(t("pbk.pp.linkReason"));
+    const reason = await askTextAgain({ title, label: t("pbk.pp.linkReason"), multiline: true, confirmLabel: t("pbk.pp.link"), cancelLabel: t("c.cancel") });
     if (reason === null) return;
     void change(p.id, { action: "link", email, reason });
   }
 
   /** A one-time code to the number recorded for them: the code and this venue's name, nothing about the child. */
   async function sendCode(p: Found, g: Guardian, purpose: Purpose, requestId?: number) {
-    if (purpose === "withdraw" && !window.confirm(t("gw5.pp.withdrawConfirm", { guardian: g.name, name: p.displayName }))) return;
+    if (
+      purpose === "withdraw" &&
+      !(await ask({
+        title: t("gw5.pp.withdrawTitle", { guardian: g.name, name: p.displayName }),
+        body: t("gw5.pp.withdrawConfirm", { guardian: g.name, name: p.displayName }),
+        confirmLabel: t("gw5.pp.withdrawGo"),
+        cancelLabel: t("c.neverMind"),
+        tone: "danger",
+      }))
+    )
+      return;
     const data = await contact(
       p.id,
       { action: "sendCode", guardianId: g.id, purpose, locale: codeLanguage, ...(requestId ? { requestId } : {}) },
@@ -227,8 +260,14 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
     if (data) setAwaiting(null);
   }
 
-  function inPerson(p: Found, g: Guardian, r: Request) {
-    const reason = window.prompt(t("gw5.pp.inPersonReason", { guardian: g.name }));
+  async function inPerson(p: Found, g: Guardian, r: Request) {
+    const reason = await askText({
+      title: t("gw5.pp.inPersonTitle", { guardian: g.name }),
+      label: t("gw5.pp.inPersonReason", { guardian: g.name }),
+      multiline: true,
+      confirmLabel: t("c.save"),
+      cancelLabel: t("c.cancel"),
+    });
     if (reason === null) return;
     void contact(p.id, { action: "inPerson", guardianId: g.id, requestId: r.id, reason });
   }
@@ -260,6 +299,9 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
 
   return (
     <section>
+      {confirmDialog}
+      {askDialog}
+      {askAgainDialog}
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("pbk.pp.title")}</h2>
         <HelpTip place="people.participants" venueId={venueId} />
@@ -338,17 +380,17 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                     {recorded(g) && <span className="text-slate-500">{t(g.contactVerified ? "gw5.pp.verified" : "gw5.pp.unverified")}</span>}
                     {g.reviewNote && <span className="text-slate-500">({g.reviewNote})</span>}
                     {manager && !g.suspended && (
-                      <button type="button" onClick={() => review(p, g, "suspendGuardian")} className="font-medium text-amber-700 underline">
+                      <button type="button" onClick={() => void review(p, g, "suspendGuardian")} className="font-medium text-amber-700 underline">
                         {t("gv.pp.suspend")}
                       </button>
                     )}
                     {manager && (g.suspended || g.review || g.reviewDue) && (
-                      <button type="button" onClick={() => review(p, g, "confirmGuardian")} className={link_}>
+                      <button type="button" onClick={() => void review(p, g, "confirmGuardian")} className={link_}>
                         {t("gv.pp.confirm")}
                       </button>
                     )}
                     {manager && (
-                      <button type="button" onClick={() => revoke(p, g)} className="font-medium text-red-700 underline">
+                      <button type="button" onClick={() => void revoke(p, g)} className="font-medium text-red-700 underline">
                         {t("pbk.pp.revoke")}
                       </button>
                     )}
@@ -469,7 +511,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                             </button>
                           )}
                           {manager && (
-                            <button type="button" onClick={() => closeRequest(p, r)} className="font-medium text-red-700 underline">
+                            <button type="button" onClick={() => void closeRequest(p, r)} className="font-medium text-red-700 underline">
                               {t("gv.pp.close")}
                             </button>
                           )}
@@ -484,7 +526,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                                     {t("gw5.pp.askAgree", { guardian: g.name })}
                                   </button>
                                 ) : manager ? (
-                                  <button key={g.id} type="button" onClick={() => inPerson(p, g, r)} className={link_}>
+                                  <button key={g.id} type="button" onClick={() => void inPerson(p, g, r)} className={link_}>
                                     {t("gw5.pp.inPerson", { guardian: g.name })}
                                   </button>
                                 ) : null
@@ -515,6 +557,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                             <label className="flex flex-wrap items-center gap-2">
                               {t("gv.pp.exc.reviewOn")}
                               <input type="date" value={exception.reviewOn} onChange={(e) => setException({ ...exception, reviewOn: e.target.value })} className={input} />
+                              <StaffDateWords value={exception.reviewOn} />
                             </label>
                             <label className="flex items-start gap-2">
                               <input
@@ -546,7 +589,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                 </div>
               )}
               {manager && !p.linked && !everywhere && (
-                <button type="button" onClick={() => link(p)} className="mt-1 text-xs font-medium text-brand-700 underline">
+                <button type="button" onClick={() => void link(p)} className="mt-1 text-xs font-medium text-brand-700 underline">
                   {t("pbk.pp.link")}
                 </button>
               )}

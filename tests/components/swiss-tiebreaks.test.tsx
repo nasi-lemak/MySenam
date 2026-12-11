@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import type { ReactElement } from "react";
 import { SwissPanel } from "../../src/components/admin/SwissPanel";
 import { SwissPerformancePanel } from "../../src/components/admin/SwissPerformancePanel";
 import { SwissTiebreaks } from "../../src/components/admin/SwissTiebreaks";
+import { goAhead } from "./site-dialog";
 import { StaffMayProvider } from "../../src/components/admin/StaffMay";
 import { SwissPerformanceStandings } from "../../src/components/SwissPerformanceStandings";
 import { SwissStandings } from "../../src/components/SwissStandings";
@@ -127,7 +128,6 @@ describe("the tie-break screen", () => {
         ? { ok: true, data: { preview: { current: ["buchholz", "median_buchholz", "wins"], proposed: ["median_buchholz", "buchholz", "wins"], locked: true, before: [], after: [{ entryId: 3, rank: 1, tie: null }, { entryId: 1, rank: 2, tie: { above: 3, by: "seed", ahead: 1, behind: 3 } }, { entryId: 2, rank: 3, tie: null }, { entryId: 4, rank: 4, tie: null }], moved: [{ entryId: 3, from: 2, to: 1 }, { entryId: 1, from: 1, to: 2 }], bySeed: [1], token: "tok1" } } }
         : { ok: true, data: {} };
     });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(as("manager", <SwissTiebreaks tn={swissTn()} names={names} base={BASE} call={call} />));
     const save = screen.getByRole("button", { name: "Change the order" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
@@ -140,7 +140,9 @@ describe("the tie-break screen", () => {
     expect(save.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Reason for the change"), { target: { value: "Club rule" } });
     expect(save.disabled).toBe(false);
-    fireEvent.click(save);
+    // Asked first, saying the table is worked out again.
+    await act(async () => void fireEvent.click(save));
+    expect(await goAhead()).toContain("The table is worked out again from the results");
     await waitFor(() => expect(call).toHaveBeenCalledWith(BASE, { action: "swiss_tiebreaks", tiebreaks: ["median_buchholz", "buchholz", "wins"], token: "tok1", reason: "Club rule" }));
   });
 
@@ -252,7 +254,6 @@ describe("a counted event played in Swiss rounds, for staff", () => {
         ? { ok: true, data: { preview: { round: 2, moves: [{ entryId: 3, from: 1, to: 2 }], dropped: [4], cleared: [3], token: "tk" } } }
         : { ok: true, data: {} }
     );
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(as("manager", <SwissPerformancePanel tn={perf()} names={names} base="/api/admin/tournaments/12" call={call} />));
     const keep = screen.getByRole("button", { name: "Keep the groups as they are" }) as HTMLButtonElement;
     expect(keep.disabled).toBe(true);
@@ -264,7 +265,8 @@ describe("a counted event played in Swiss rounds, for staff", () => {
     await waitFor(() => expect(call).toHaveBeenCalledWith("/api/admin/tournaments/12", { action: "swiss_regroup", round: 2, preview: true }));
     expect(await screen.findByText(/Not in the new groups \(they have left the event\): Devi/)).toBeTruthy();
     expect(screen.getByText(/The groups of later rounds \(3\) are cleared/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Group round 2 again" }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Group round 2 again" })));
+    expect(await goAhead()).toContain("the competitors are told their new group");
     await waitFor(() => expect(call).toHaveBeenCalledWith("/api/admin/tournaments/12", { action: "swiss_regroup", round: 2, token: "tk", reason: "Climbing has begun" }));
     cleanup();
     render(as("desk", <SwissPerformancePanel tn={perf()} names={names} base="/api/admin/tournaments/12" call={call} />));

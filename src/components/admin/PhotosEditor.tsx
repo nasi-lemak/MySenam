@@ -6,6 +6,8 @@ import { MAX_CAPTION, MAX_PHOTOS, type Photo } from "@/lib/photos-shared";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * A venue's photos: a cover and up to five more, all optional. Uploaded one
@@ -18,6 +20,7 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const base = `/api/admin/venues/${venue.id}/photos`;
 
   const load = useCallback(async () => {
@@ -57,12 +60,14 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("ph.failed")));
     setPhotos(data.photos);
+    if (method === "DELETE") announce(t("ph.removed"));
   }
 
   const count = photos?.length ?? 0;
   return (
     // Where the set-up checklist's photos step lands (SetupChecklist.tsx).
     <div id={`venue-photos-${venue.id}`} className="w-full border-t border-slate-100 pt-2 text-sm">
+      {confirmDialog}
       <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("ph.close") : photos === null ? t("ph.toggle") : t("ph.count", { count, max: MAX_PHOTOS })}
       </button>
@@ -108,8 +113,8 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
                     </button>
                   )}
                   <button
-                    onClick={() => {
-                      if (window.confirm(t("ph.removeConfirm"))) void change(p, "DELETE");
+                    onClick={async () => {
+                      if (await ask({ title: t("ph.removeConfirm"), body: t("ph.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" })) void change(p, "DELETE");
                     }}
                     className="text-red-700 underline"
                   >

@@ -7,6 +7,9 @@ import { todayLocal } from "./shared";
 import { addDays } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Put up a notice, for some days: a venue's on its own page and storefront,
@@ -17,6 +20,7 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
   const [open, setOpen] = useState(venueId === "site");
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const [f, setF] = useState({ text: "", link: "", startsOn: todayLocal(), endsOn: addDays(todayLocal(), 13) });
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/notices?venueId=${venueId}`, { cache: "no-store" });
@@ -29,6 +33,7 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
 
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
+      {confirmDialog}
       {venueId !== "site" && (
         <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
           {open ? t("ntc.close") : notices?.length ? t("ntc.count", { n: notices.length }) : t("ntc.toggle")}
@@ -52,9 +57,12 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
                 </span>
                 <button
                   onClick={async () => {
-                    if (!window.confirm(t("ntc.takeDownConfirm"))) return;
+                    if (!(await ask({ title: t("ntc.takeDownConfirm"), body: t("ntc.takeDownBody"), confirmLabel: t("ntc.takeDown"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
                     const res = await fetch(`/api/admin/notices/${n.id}`, { method: "DELETE" });
-                    if (res.ok) setNotices((await readJson(res)).notices);
+                    if (res.ok) {
+                      setNotices((await readJson(res)).notices);
+                      announce(t("ntc.takenDown"));
+                    }
                   }}
                   className="text-red-700 underline"
                 >
@@ -76,6 +84,7 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
               if (!res.ok) return setError(t.err(out));
               setNotices(out.notices);
               setF({ ...f, text: "", link: "" });
+              announce(t("ntc.putUpDone"));
             }}
             className="flex flex-wrap items-end gap-2"
           >
@@ -90,10 +99,12 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
             <label className="flex flex-col text-xs font-medium text-slate-500">
               {t("c.from")}
               <input type="date" value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value })} className={input} />
+              <StaffDateWords value={f.startsOn} />
             </label>
             <label className="flex flex-col text-xs font-medium text-slate-500">
               {t("c.until")}
               <input type="date" value={f.endsOn} min={f.startsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} className={input} />
+              <StaffDateWords value={f.endsOn} />
             </label>
             <button className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">{t("ntc.putUp")}</button>
           </form>

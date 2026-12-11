@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
-import { confirmOnPage, dayAhead, fillContact, fitsScreen, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { canReadEmails, emailed } from "./uatc-support";
 
 /**
@@ -481,8 +481,8 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       const line = owed.locator("li").filter({ hasText: later.code });
       expect(await line.innerText()).toContain(`RM${later.price} to Customer BC Tester`);
       expect(await line.innerText()).toContain(`due by ${dayAhead(7)}`);
-      page.once("dialog", (d) => void d.accept("DuitNow FT2611280001"));
       await line.getByRole("button", { name: "Refunded" }).tap();
+      await answerOnPage(page, "DuitNow FT2611280001");
       await page.getByText("Marked refunded.").waitFor();
       await gone(page.locator("li").filter({ hasText: later.code }).filter({ has: page.getByRole("button", { name: "Refunded" }) }));
     });

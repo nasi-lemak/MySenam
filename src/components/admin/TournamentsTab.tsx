@@ -34,6 +34,9 @@ import { sportLabel } from "@/lib/i18n";
 import type { StaffText } from "@/lib/staff-text";
 import { PayMark } from "./CounterMethod";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /** A sentence the server wrote: its English, and its phrase for the staff language where it sent one. */
 type Said = { text: string; phrase?: StaffText };
@@ -92,6 +95,7 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   const [error, setError] = useState<string | null>(null);
   // The list could not be read: said so, with Try again, never "None yet" (audit R8 X2-7).
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const venue = venues.find((v) => v.id === venueId);
 
   const load = useCallback(async () => {
@@ -154,17 +158,28 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   }
 
   async function callOff(c: Competition) {
-    if (!confirm(t("tn.callOffCompetitionConfirm", { name: c.name }))) return;
+    if (
+      !(await ask({
+        title: t("tn.callOffCompetitionConfirm", { name: c.name }),
+        body: t("tn.callOffCompetitionConfirmBody"),
+        confirmLabel: t("tn.callOff"),
+        cancelLabel: t("c.neverMind"),
+        tone: "danger",
+      }))
+    )
+      return;
     setError(null);
     const res = await fetch(`/api/admin/competitions/${c.id}`, { method: "DELETE" });
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) setError(t.err(data));
+    else announce(t("tn.calledOff", { name: c.name }));
     await load();
   }
 
   if (!venue) return <p className="text-sm text-slate-500">{t("tn.noVenue")}</p>;
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {venues.length > 1 && (
         <select aria-label={t("q8b.l.venue")} value={venueId} onChange={(e) => { setVenueId(Number(e.target.value)); setOpen(null); }} className={input}>
           {venues.map((v) => (
@@ -621,10 +636,12 @@ function Create({
         <label className={label}>
           {t("tn.firstDay")}
           <input type="date" value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value, endsOn: e.target.value > f.endsOn ? e.target.value : f.endsOn })} className={input} />
+          <StaffDateWords value={f.startsOn} />
         </label>
         <label className={label}>
           {t("tn.lastDay")}
           <input type="date" min={f.startsOn} value={f.endsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} className={input} />
+          <StaffDateWords value={f.endsOn} />
         </label>
         <label className={label}>
           {t("c.from")}
@@ -661,6 +678,7 @@ function Create({
         <label className={label}>
           {t("tn.entriesClose")}
           <input type="date" value={f.entriesCloseOn} onChange={(e) => setF({ ...f, entriesCloseOn: e.target.value })} className={input} />
+          <StaffDateWords value={f.entriesCloseOn} />
         </label>
         <label className={label}>
           {t("tn.ages")}
@@ -813,10 +831,12 @@ function CreateCompetition({ venue, post }: { venue: ManagedVenue; post: (url: s
           <label className={label}>
             {t("tn.firstDay")}
             <input type="date" value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value, endsOn: e.target.value > f.endsOn ? e.target.value : f.endsOn })} className={input} />
+            <StaffDateWords value={f.startsOn} />
           </label>
           <label className={label}>
             {t("tn.lastDay")}
             <input type="date" min={f.startsOn} value={f.endsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} className={input} />
+            <StaffDateWords value={f.endsOn} />
           </label>
           <label className={label}>
             {t("c.from")}
@@ -1480,6 +1500,8 @@ function Manage({
   const [said, setSaid] = useState<Said[]>([]);
   const [editingDetails, setEditingDetails] = useState(false);
   const [fixing, setFixing] = useState<{ matchId: number; input: ResultInput; preview: CorrectionPreview } | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
 
   /** Out of the competition, after seeing what it changes. */
   async function takeOut(entryId: number, name: string, reason: OutReason) {
@@ -1487,9 +1509,34 @@ function Manage({
     if (!preview.ok) return;
     const changes = changesSaid(preview.data).map((c) => t.say(c.phrase, c.text));
     // A disqualification is kept with why; anything else may have a note.
-    const note = window.prompt(reason === "disqualified" ? t("tn.out.whyDq", { name }) : t("tn.out.note", { name, reason: outLabel(t, reason) })) ?? null;
+    const note = await askText({
+      title: t("tn.out.confirm", { name, reason: outLabel(t, reason) }),
+      label: reason === "disqualified" ? t("tn.out.whyDq", { name }) : t("tn.out.note", { name, reason: outLabel(t, reason) }),
+      required: reason === "disqualified",
+      multiline: true,
+      confirmLabel: t("tn.out.next"),
+      cancelLabel: t("c.cancel"),
+    });
     if (note === null || (reason === "disqualified" && note.trim().length < 5)) return;
-    if (!window.confirm(t("tn.out.confirm", { name, reason: outLabel(t, reason), changes: changes.join("\n") || t("tn.out.nothingElse") }))) return;
+    if (
+      !(await ask({
+        title: t("tn.out.confirm", { name, reason: outLabel(t, reason) }),
+        body:
+          changes.length > 0 ? (
+            <ul className="list-disc pl-5">
+              {changes.map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ul>
+          ) : (
+            t("tn.out.nothingElse")
+          ),
+        confirmLabel: t("c.confirm"),
+        cancelLabel: t("c.neverMind"),
+        tone: "danger",
+      }))
+    )
+      return;
     const done = await call(`${base}/entries/${entryId}`, { withdraw: true, reason, note, token: preview.data.token });
     if (done.ok) setSaid(changesSaid(done.data));
   }
@@ -1508,6 +1555,8 @@ function Manage({
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
   return (
     <div className="space-y-4">
+      {confirmDialog}
+      {askDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <button onClick={close} className="text-sm text-brand-700 underline">
@@ -1538,7 +1587,10 @@ function Manage({
           )}
           {runs && (tn.status === "open" || tn.status === "closed") && (
             <button
-              onClick={() => window.confirm(t("tn.drawConfirm")) && void post(base, { action: "draw" })}
+              onClick={async () => {
+                if (await ask({ title: t("tn.drawConfirm"), body: t("tn.drawConfirmBody"), confirmLabel: t("tn.makeDraw"), cancelLabel: t("c.neverMind") }))
+                  void post(base, { action: "draw" });
+              }}
               className="rounded-md bg-brand-600 px-3 py-1 text-sm font-semibold text-white hover:bg-brand-700"
             >
               {t("tn.makeDraw")}
@@ -1546,9 +1598,22 @@ function Manage({
           )}
           {runs && (
             <button
-              onClick={() => {
-                const name = window.prompt(t("tn.saveTemplatePrompt"), tn.name);
-                if (name) void call(base, { action: "save_template", name }).then((r) => r.ok && setSaid([{ text: t("tn.savedTemplate", { name }) }]));
+              onClick={async () => {
+                const name = await askText({
+                  title: t("tn.saveTemplateTitle"),
+                  body: t("tn.saveTemplateBody"),
+                  label: t("tn.saveTemplatePrompt"),
+                  initial: tn.name,
+                  required: true,
+                  confirmLabel: t("tn.saveTemplate"),
+                  cancelLabel: t("c.cancel"),
+                });
+                if (name)
+                  void call(base, { action: "save_template", name }).then((r) => {
+                    if (!r.ok) return;
+                    setSaid([{ text: t("tn.savedTemplate", { name }) }]);
+                    announce(t("tn.savedTemplate", { name }));
+                  });
               }}
               className={small}
             >
@@ -1557,7 +1622,18 @@ function Manage({
           )}
           {runs && tn.status !== "finished" && tn.status !== "cancelled" && (
             <button
-              onClick={() => window.confirm(t("tn.callOffConfirm", { name: tn.name })) && void post(base, { action: "cancel" })}
+              onClick={async () => {
+                if (
+                  await ask({
+                    title: t("tn.callOffConfirm", { name: tn.name }),
+                    body: t("tn.callOffConfirmBody"),
+                    confirmLabel: t("tn.callItOff"),
+                    cancelLabel: t("c.neverMind"),
+                    tone: "danger",
+                  })
+                )
+                  void post(base, { action: "cancel" });
+              }}
               className="rounded-md border border-red-300 px-3 py-1 text-sm font-medium text-red-700"
             >
               {t("tn.callItOff")}
@@ -1881,6 +1957,7 @@ function CorrectionPanel({
 }) {
   const t = useStaffT();
   const [reason, setReason] = useState("");
+  const [confirmDialog, ask] = useConfirm();
   const { preview } = fixing;
   const list = (items: string[], phrases?: StaffText[]) => (
     <ul className="mt-1 list-disc pl-5">
@@ -1891,6 +1968,7 @@ function CorrectionPanel({
   );
   return (
     <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm" aria-label={t("tn.correction")}>
+      {confirmDialog}
       <h3 className="font-semibold">{t("tn.reviewCorrection", { what: fixing.input.winner === null ? t("tn.aDraw") : t("tn.nameWon", { name: names.get(fixing.input.winner) ?? "" }) })}</h3>
       <p className="mt-1 text-xs text-slate-600">
         {t("tn.correctionNote")}
@@ -1923,17 +2001,34 @@ function CorrectionPanel({
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           disabled={!preview.replace.possible || reason.trim().length < 5}
-          onClick={() => window.confirm(swiss ? t("sw.corr.pairAgainConfirm") : t("tn.putConfirm")) && void onApply("replace", reason)}
+          onClick={async () => {
+            if (
+              await ask({
+                title: swiss ? t("sw.corr.pairAgainConfirm") : t("tn.putConfirm"),
+                body: swiss ? t("sw.corr.pairAgainConfirmBody") : t("tn.putConfirmBody"),
+                confirmLabel: swiss ? t("sw.corr.pairAgain") : t("tn.putIntoKnockout"),
+                cancelLabel: t("c.neverMind"),
+              })
+            )
+              void onApply("replace", reason);
+          }}
           className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
         >
           {swiss ? t("sw.corr.pairAgain") : t("tn.putIntoKnockout")}
         </button>
         <button
           disabled={reason.trim().length < 5}
-          onClick={() =>
-            window.confirm(swiss ? t("sw.corr.standConfirm") : knockout ? t("tn.recordOnlyConfirm") : t("tn.groupOnlyConfirm")) &&
-            void onApply("standings_only", reason)
-          }
+          onClick={async () => {
+            if (
+              await ask({
+                title: swiss ? t("sw.corr.standConfirm") : knockout ? t("tn.recordOnlyConfirm") : t("tn.groupOnlyConfirm"),
+                body: swiss ? t("sw.corr.standConfirmBody") : knockout ? t("tn.recordOnlyConfirmBody") : t("tn.groupOnlyConfirmBody"),
+                confirmLabel: swiss ? t("sw.corr.stand") : knockout ? t("tn.recordOnly") : t("tn.groupTableOnly"),
+                cancelLabel: t("c.neverMind"),
+              })
+            )
+              void onApply("standings_only", reason);
+          }}
           className="rounded-md border border-amber-400 px-3 py-1.5 text-xs font-semibold text-amber-800 disabled:opacity-40"
         >
           {swiss ? t("sw.corr.stand") : knockout ? t("tn.recordOnly") : t("tn.groupTableOnly")}
@@ -1955,6 +2050,7 @@ function MoveFixture({ m, venue, save }: { m: Match; venue: ManagedVenue; save: 
       <summary className="cursor-pointer text-brand-700">{t("tn.move")}</summary>
       <div className="mt-1 flex flex-col gap-1">
         <input type="date" aria-label={t("c.date")} value={to.date} onChange={(e) => setTo({ ...to, date: e.target.value })} className={input} />
+        <StaffDateWords value={to.date} />
         <ClockField label={t("tn.start")} value={to.startMin} onChange={(v) => setTo({ ...to, startMin: v })} className={input} />
         <select aria-label={t("tn.court")} value={to.courtId} onChange={(e) => setTo({ ...to, courtId: Number(e.target.value) })} className={input}>
           {venue.courts.map((c) => (
@@ -2117,6 +2213,7 @@ function IssuePanel({
   const [review, setReview] = useState<IssueReview | null>(null);
   const [reason, setReason] = useState("");
   const [slots, setSlots] = useState<Record<number, { courtId: number; date: string; startMin: number }>>({});
+  const [confirmDialog, ask] = useConfirm();
   const url = `/api/admin/tournaments/${tn.id}/issues/${issueId}`;
   const issue = tn.issues.find((i) => i.id === issueId)!;
   useEffect(() => {
@@ -2125,12 +2222,21 @@ function IssuePanel({
   const courts = venue.courts.filter((c) => courtOffers(c, tn.sport));
   async function resolve(action: "stand" | "replay") {
     if (!review) return;
-    if (!window.confirm(action === "stand" ? t("tn.issue.standConfirm") : t("tn.issue.replayConfirm"))) return;
+    if (
+      !(await ask({
+        title: action === "stand" ? t("tn.issue.standConfirm") : t("tn.issue.replayConfirm"),
+        body: action === "stand" ? t("tn.issue.standConfirmBody") : t("tn.issue.replayConfirmBody"),
+        confirmLabel: action === "stand" ? t("tn.issue.stand") : t("tn.issue.replay"),
+        cancelLabel: t("c.neverMind"),
+      }))
+    )
+      return;
     const done = await call(url, { action, reason, token: review.token, slots: action === "replay" ? slots : undefined });
     if (done.ok) onDone(changesSaid(done.data));
   }
   return (
     <section className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm" aria-label={t("tn.issue.label")}>
+      {confirmDialog}
       <h3 className="font-semibold text-red-900">
         {t("tn.issue.title", {
           wrong: names.get(issue.wrongEntry) ?? "",
@@ -2176,6 +2282,7 @@ function IssuePanel({
                         onChange={(e) => setSlots({ ...slots, [m.matchId]: { ...(slots[m.matchId] ?? { courtId: courts[0]?.id ?? 0, startMin: tn.startMin }), date: e.target.value } })}
                         className={input}
                       />
+                      <StaffDateWords value={slots[m.matchId]?.date} />
                       <ClockField
                         label={t("tn.issue.timeFor", { name: m.name })}
                         value={slots[m.matchId]?.startMin ?? tn.startMin}
