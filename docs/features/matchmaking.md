@@ -302,8 +302,28 @@ catalogue (`gamePlayers` in `src/lib/activity-catalogue.ts`):
   the game is open (`gameSpotsOn` in `src/lib/court-activities.ts`). The
   places stay the host's booking: nobody joining is named on it, and the
   venue's own checks on each player (a sign-off, the game's rules) apply as on
-  any game. A court priced per player is not a resource with places, and
-  keeps the numbers below.
+  any game. A court priced per player is not a resource with places: it has
+  its own rule (next point).
+- **A booking on a court priced per player** (a pitch at so much a head,
+  `perPlayer`) has at most the players it was priced for, the host included:
+  a booking for four looks for up to three players, and a booking for the
+  host alone opens no game (`409 GAME_ONE_PLAYER`, *Your booking is for you
+  alone, and a game here has only the players your booking is for: book for
+  more players to host a game.*, and is not offered for hosting); more asked
+  for, on opening a game or changing its size, is `GAME_PLAYERS_BOOKED`,
+  naming the players booked (B151, the owner's decision of 11 December 2026:
+  participation is capped at the players purchased, and charges are never
+  raised automatically). Nobody who joins is added to the booking or priced
+  on it: the booking's price and players stay as sold, and the players'
+  shares go towards that price as on any game. Every place is taken under the
+  game's row lock against the booking's players (`lockPlaces`, by joining,
+  an invitation, the host accepting or a place passed on), and the game's
+  card, the list and its places left count no more. A game opened before the
+  rule with more places than that keeps everybody already in it, and takes
+  nobody more while the booking's players, besides the host, are in: it shows
+  and looks for the booking's number, somebody asking joins its waiting list
+  where it keeps one, and the host can still change its share, level or note,
+  its places left as they are. A court booked whole keeps the numbers above.
 - **A bound on the data:** no activity's number counts above 30
   (`MOST_GAME_PLAYERS`), whatever the catalogue or an operator's own activity
   says. A venue that lets one booking take more (a pitch priced per player,
@@ -319,7 +339,11 @@ catalogue (`gamePlayers` in `src/lib/activity-catalogue.ts`):
 Tested in `tests/places-per-booking.test.ts` (the numbers, the bound, a
 football game refused at 22 and opened at 21, and *B114*: a booking of one
 kayak place refused and not offered for hosting, one of four places taking
-three players at once and refusing a fourth) and
+three players at once and refusing a fourth; and *B151*: a futsal booking for
+four taking three players, refusing a fourth, its price unchanged, the last
+place to one of two asking at once, a booking for one refused and not offered,
+a size changed above the booking's players refused, and a game opened before
+the rule keeping its players and taking no more) and
 `tests/components/games-screens.test.tsx` (the box stops at the booking's
 number).
 
@@ -1236,7 +1260,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Your play: what waits on a signed-in player, what they wait on others for, their competitions | `src/lib/play-dashboard.ts` (`playDashboard`, `myCompetitions`), `src/components/play/PlayHub.tsx`, `src/components/play/PlayDiscovery.tsx` | `tests/play-dashboard.test.ts`, `tests/components/play-hub.test.tsx` |
 | The groups list's filters, a group's sport chosen, organising a group's game | `src/app/games/groups/page.tsx`, `src/app/games/groups/[id]/page.tsx` | `tests/components/play-community.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
-| How many a game looks for, by activity, and on a booking sold by the place (B114) | `src/lib/court-activities.ts` (`mostSpots`, `gameSpotsOn`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
+| How many a game looks for, by activity, on a booking sold by the place (B114) and on a court priced per player (B151) | `src/lib/court-activities.ts` (`mostSpots`, `gameSpotsOn`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
 | A court already paid in full takes no shares (B113) | `src/lib/games.ts` (`openGame`, `editGame`, `GAME_COURT_PAID`), `src/lib/payments.ts` (`startSharePayment`), `src/lib/play-dashboard.ts`, `src/components/games/` | `tests/games.test.ts`, `tests/play-dashboard.test.ts`, `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained, a level far from the player's own | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
@@ -1261,9 +1285,12 @@ Which parts are verified, and how, is in
   of settling a share once the court is paid is designed, and one would be a
   [roadmap](../roadmap/roadmap.md) proposal for the owner. On a booking sold by
   the place each player takes one of its places (B114,
-  [how many a game looks for](#how-many-a-game-looks-for)). Whether a court
-  priced per player should count its joiners the same way is open
-  ([known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+  [how many a game looks for](#how-many-a-game-looks-for)); on a court priced
+  per player a game has at most the players the booking was priced for, the
+  host included, and nothing is charged again (B151, the same section). The
+  owner kept the restriction on paid shares for courts paid in full and
+  deferred a settlement model (11 December 2026,
+  [roadmap](../roadmap/roadmap.md)).
 
 - Moving a game is decided by its owner: a called-off game does not block
   its booking, a game with players moves only as a proposal they answer or

@@ -1935,6 +1935,8 @@ export const ZH: Record<Phrase, string> = {
   "err.SHARE_COURT_PAID": "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。",
   "err.GAME_ONE_PLACE": "在这里，球局的每位玩家都占用您预订中的一个名额，而您的预订只有您自己的名额：请多订几个名额再发起球局。",
   "err.GAME_PLACES_HELD": "您的预订有 {places} 个名额：这里的球局可找 1 到 {most} 位玩家，除您自己外每个名额一位。",
+  "err.GAME_ONE_PLAYER": "您的预订只包括您自己，而这里的球局只能有您预订的人数：请为更多玩家预订后再发起球局。",
+  "err.GAME_PLAYERS_BOOKED": "您的预订为 {players} 位玩家（含您自己）：这里的球局可找 1 到 {most} 位玩家，不超过您预订的人数。",
   "err.ROLL_CALL_NOT_SENT": "点名尚未发出。",
   "err.ROLL_CALL_NUDGED": "您已提醒过他们：每次点名只提醒一次。",
   "err.ROLL_CALL_ALL_ANSWERED": "所有人都已回复点名。",

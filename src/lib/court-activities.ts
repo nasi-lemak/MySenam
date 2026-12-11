@@ -184,11 +184,14 @@ export function mostSpots(court: Pick<Court, "capacity" | "perPlayer" | "maxPlay
  * resource with places (a gym floor, pool lanes, a fleet of kayaks), every player needs a place of their own, so a game
  * looks only for the places the booking already holds beyond the host's own: each player who joins takes one of those
  * places, paid for with the booking, and the resource's places are never overrun. With no place beyond the host's (0),
- * no game opens there. Anywhere else, `mostSpots`.
+ * no game opens there. On a court priced per player (B151, decided by the owner on 11 December 2026), a game has at most
+ * the players the booking was priced for, the host included, so it looks for the rest of them (`placesHeld` is then the
+ * players booked): nobody joining is charged or priced on the booking, and a booking for the host alone opens none.
+ * A court booked whole, `mostSpots`.
  */
 export function gameSpotsOn(court: Pick<Court, "capacity" | "perPlayer" | "maxPlayers">, sport: Sport | null | undefined, placesHeld: number): number {
   const most = mostSpots(court, sport);
-  if (court.capacity <= 1) return most;
+  if (court.capacity <= 1 && !court.perPlayer) return most;
   const held = Number.isFinite(placesHeld) ? Math.floor(placesHeld) : 1;
   return Math.min(most, Math.max(0, held - 1));
 }

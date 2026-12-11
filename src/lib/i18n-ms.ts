@@ -2041,6 +2041,8 @@ export const MS: Record<Phrase, string> = {
   "err.SHARE_COURT_PAID": "Gelanggang sudah dibayar, jadi permainan ini tidak mengambil sebarang bahagian: anda tidak perlu membayar apa-apa untuknya.",
   "err.GAME_ONE_PLACE": "Setiap pemain dalam permainan di sini mengambil satu tempat daripada tempahan anda, dan tempahan itu hanya memegang tempat anda sendiri: tempah lebih banyak tempat untuk menganjurkan permainan.",
   "err.GAME_PLACES_HELD": "Tempahan anda memegang {places} tempat: permainan di sini mencari 1 hingga {most} pemain, seorang bagi setiap tempat selain tempat anda.",
+  "err.GAME_ONE_PLAYER": "Tempahan anda untuk anda seorang sahaja, dan permainan di sini hanya mempunyai pemain yang ditempah: tempah untuk lebih ramai pemain untuk menganjurkan permainan.",
+  "err.GAME_PLAYERS_BOOKED": "Tempahan anda untuk {players} pemain, termasuk anda: permainan di sini mencari 1 hingga {most} pemain, tidak lebih daripada yang ditempah.",
   "err.ROLL_CALL_NOT_SENT": "Panggilan kehadiran belum dihantar.",
   "err.ROLL_CALL_NUDGED": "Anda sudah mengingatkan mereka: panggilan kehadiran hanya diingatkan sekali.",
   "err.ROLL_CALL_ALL_ANSWERED": "Semua orang sudah menjawab panggilan kehadiran.",
