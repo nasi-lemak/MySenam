@@ -1049,6 +1049,45 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 11 December 2026, commit `18cb6b1` (product redesign, phase 2: a walk-in from the day list, the customer's agenda, classes and coaching, one setup plan, the site's own dialogs everywhere; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`18cb6b1166a0bed9f99a4eed00a26758032348fb`, tree clean, source digest `8c8b5b987b7d88c1b22ccd4e2f07fbe37bf58bc92efb558daa5cccf9db701873` (the same before
+and after the run). Started 03:48 UTC on 11 December (11:48 Malaysian time), 5621 seconds; the disk was 70.3% used at the start. Report:
+`artifacts/verify/18cb6b1166a0-1796960904283.json` (not committed). It verifies everything since `28c1ef1`, the second phase of the product redesign
+([audit](../audits/product-redesign-2026-12-10.md)), with no new migration: a walk-in booked from the day list in a side sheet that keeps the day in
+view (`tests/components/walk-in-sheet.test.tsx`); the customer's agenda on the account page, and *Your competitions* listing team leagues and partners
+(`tests/agenda.test.ts`, `tests/agenda-reads.test.ts`, `tests/components/agenda.test.tsx`); classes and coaching on one page with a list of coaches, and
+search results grouped by venue (`tests/coach-finder.test.ts`, `tests/components/classes-coaching.test.tsx`,
+`tests/components/search-by-venue.test.tsx`); one setup plan shared by the checklist and the guide (`tests/setup-plan-agreement.test.ts`); the site's
+own dialogs and text questions in place of the browser's, on customer and staff screens (`tests/no-native-dialogs-customer.test.ts`,
+`tests/no-native-dialogs-admin-a.test.ts`, `tests/no-native-dialogs-admin-b.test.ts`, `tests/components/money-and-place-dialogs.test.tsx`,
+`tests/components/staff-dialogs-money.test.tsx`, `tests/components/staff-dialogs-money-b.test.tsx`, `tests/components/ui-foundation.test.tsx`); dates in
+words beside every staff date field (`tests/staff-date-words.test.ts`); another venue's booking id refused with 404 (`tests/booking-id-other-venue.test.ts`);
+and a weekly series priced over its weeks (`tests/series-quote.test.ts`). Defects fixed: S39, B125 to B128, B130 to B133, B135, B136, B138 and part of
+B124. No earlier release run of this phase failed. Before it, the touched scenarios run by hand had failed on screen-reader announcements read as
+duplicate text, on the walk-in sheet's court field named "Court Court 1" and on its heading under the sticky header; `9249fe9` and `18cb6b1` fixed them.
+Its build: `mysenam-build.tar.gz`, 29,400,948 bytes, SHA-256 `37782e2e82630df393eb7ded2bcc9cb61980abd1c625d8bfb3ca4ae082aff4cb`, build digest
+`82f2009e99447ad416e7dc4eafa98144b896acde66d255b98c5e063ccea70dea`. **This is not CI** (no GitHub Actions job was started), **not production
+readiness, and not a run of `mysenam-deploy` on a real Droplet**.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 210 of 210 passed |
+| Suite on PGlite | 8801 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8816 |
+| Suite on PostgreSQL 19 | 8817 passed, 0 failed, **0 skipped**, of 8817; the server committed 3273 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
+Gaps: S38, S40, S41 (a former guardian still shown a child's team; fixed after this commit), B124 (in part), B129, B134, B137 and B139 to B145 are open
+in [known limitations](../roadmap/known-limitations.md); no live integration has passed its check.
+
 #### 10 December 2026, commit `28c1ef1` (product redesign, phase 1: five staff areas with Today first, the account as the customer's hub, safer booking sheet, public names that fail closed, the coach feed's own secret; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
