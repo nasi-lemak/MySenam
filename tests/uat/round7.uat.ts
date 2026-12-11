@@ -268,7 +268,7 @@ describe.skipIf(!serverLog)("withdrawing a resident's guest invitations", () => 
       await openList(manager, condo.manager.email);
       await listed(manager.page).getByRole("button", { name: "Withdraw invitation" }).click();
       const said = await answerOnPage(manager.page, "Unit B-03-1 asked us to cancel the visit.");
-      await manager.page.getByText("Invitation withdrawn.", { exact: true }).waitFor();
+      await manager.page.locator("main").getByText("Invitation withdrawn.", { exact: true }).waitFor();
       expect(said).toContain("Withdraw the invitation emailed for Ben Lee? Its link stops working; the guest stays on the list by their number.");
       expect(said).toContain("Why? (kept in the activity log)");
       await listed(manager.page).getByTestId("guest-invitation").getByText("Invitation withdrawn").waitFor();
@@ -558,7 +558,7 @@ describe.skipIf(gateway === null || !serverLog)("paying a dearer coach's differe
       const row = desk.page.locator("tr").filter({ hasText: lesson2 });
       await row.getByRole("button", { name: "RM20 owed for Ben Tan's fee: take it" }).click();
       await row.getByTitle("Cash", { exact: true }).click();
-      await desk.page.getByText(`RM20 taken for ${lesson2}, on a receipt of its own.`).waitFor();
+      await desk.page.locator("main").getByText(`RM20 taken for ${lesson2}, on a receipt of its own.`).waitFor();
       await row.getByText(/✓ RM20 for Ben Tan's fee: paid \(Cash\)/).waitFor();
       expect(await dayFigures(desk.page)).toEqual({ expected: "RM120", collected: "RM120", outstanding: "RM0" });
     });
@@ -908,7 +908,7 @@ describe("an account's credit paid back by hand", () => {
     await s.step(manager, "records the RM10 paid back by hand, writing down the transfer: told it will not come off an invoice, and the account leaves the list", async () => {
       await card().getByRole("button", { name: "Paid back by hand" }).click();
       const asked = await answerOnPage(mp, "DuitNow transfer ref 8812");
-      await mp.getByText(`Recorded RM10 paid back to ${school} by hand. It will not come off an invoice.`).waitFor();
+      await mp.locator("main").getByText(`Recorded RM10 paid back to ${school} by hand. It will not come off an invoice.`).waitFor();
       expect(asked).toContain(`Has the RM10 of credit on ${school} been paid back by hand? A bank transfer, say. It will then never come off an invoice.`);
       expect(asked).toContain("How it was paid back, to find it again");
       await gone(card());

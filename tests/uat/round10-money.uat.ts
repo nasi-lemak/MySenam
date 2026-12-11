@@ -520,7 +520,7 @@ describe("a member asks to freeze", () => {
       await tab(mp, "Credit & passes");
       await queueLine(mp).getByRole("button", { name: "Approve" }).click();
       const asked = await confirmOnPage(mp);
-      await mp.getByText(`Approved: suspended from ${from} until ${until}.`).waitFor();
+      await mp.locator("main").getByText(`Approved: suspended from ${from} until ${until}.`).waitFor();
       expect(asked).toContain(`Suspend ${code} from ${from} until ${until}?`);
       expect(asked).toContain("Bookings already made for those days are flagged for you, never cancelled.");
       await gone(queueLine(mp).getByRole("button", { name: "Approve" }));
@@ -594,7 +594,7 @@ describe("cancelling a membership with the unused months back", () => {
 
     await s.step(manager, "confirms: cancelled, RM250 given back with a credit note", async () => {
       await mp.getByRole("dialog", { name: "What goes back" }).getByRole("button", { name: "Cancel the membership" }).click();
-      await mp.getByText(`${code} cancelled. Bookings already made keep the price they were given. RM250 given back, with a credit note.`).waitFor();
+      await mp.locator("main").getByText(`${code} cancelled. Bookings already made keep the price they were given. RM250 given back, with a credit note.`).waitFor();
       expect(await activity(mgrApi, club.venueId)).toContain("given back for 5 of 6 months unused");
     });
 

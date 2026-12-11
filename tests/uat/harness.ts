@@ -267,7 +267,8 @@ export async function courtFor(sport = "badminton"): Promise<{ venueId: number; 
  * for, and is harmless once it is.
  */
 export async function openDashboardTab(page: Page, tab: string): Promise<void> {
-  const button = page.getByRole("button", { name: tab, exact: true });
+  // The tab bar's own button: a panel may carry a button of the same name (the checklist's *Guide*).
+  const button = page.getByTestId("dashboard-areas").getByRole("button", { name: tab, exact: true });
   for (let attempt = 1; ; attempt++) {
     await button.click();
     const deadline = Date.now() + 2_000;

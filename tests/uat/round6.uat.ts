@@ -618,7 +618,7 @@ describe.skipIf(gateway === null)("membership validity on the session's date", (
       const choose = mp.getByRole("dialog", { name: "What goes back" });
       await choose.getByRole("radio", { name: "Nothing" }).waitFor();
       await choose.getByRole("button", { name: "Cancel the membership", exact: true }).click();
-      await mp.getByText(`${counterCode} cancelled.`, { exact: false }).waitFor();
+      await mp.locator("main").getByText(`${counterCode} cancelled.`, { exact: false }).waitFor();
       await mp.getByRole("button", { name: "Bookings", exact: true }).click();
       const flags = mp.locator("section").filter({ has: mp.getByRole("heading", { name: "Bookings to decide: a membership no longer covers them" }) });
       await flags.locator("li").filter({ hasText: todayCode }).getByText(/Aina .* membership cancelled/).waitFor();

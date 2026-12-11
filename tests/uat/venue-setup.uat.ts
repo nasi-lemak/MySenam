@@ -143,7 +143,7 @@ describe.skipIf(!marketplace)("a venue's set-up, from sign-up to its first booki
         await card.getByLabel(new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)).check();
       await card.getByRole("button", { name: "Approve" }).click();
       await confirmOnPage(owner.page);
-      await owner.page.getByText(`${venueName} is live.`).waitFor();
+      await owner.page.locator("main").getByText(`${venueName} is live.`).waitFor();
     });
 
     const link = await s.step(operator, "sees the venue live, and its booking link to share", async () => {

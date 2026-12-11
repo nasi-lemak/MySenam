@@ -169,7 +169,7 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await opens.fill("00:00");
       await closes.fill("00:00");
       await page.locator("div").filter({ has: opens }).last().getByRole("button", { name: "Save", exact: true }).first().tap();
-      await page.getByText(`Saved ${venueName}.`).waitFor();
+      await page.locator("main").getByText(`Saved ${venueName}.`).waitFor();
       await checklist.getByText("1 step to go").waitFor();
     });
 
