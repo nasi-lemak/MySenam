@@ -2,7 +2,9 @@ import { allActivities } from "./activity-registry";
 import { teachingOf, type CoachTeaching } from "./coach-teaching";
 import { hasTeaching } from "./coach-teaching-shared";
 import { getDb } from "./db";
+import { activityPrices, type ActivityPrice } from "./activity-prices";
 import { listRule } from "./listing";
+import { courtsOfVenues } from "./store";
 import type { Sport } from "./types";
 
 /**
@@ -16,8 +18,9 @@ import type { Sport } from "./types";
  * Every choice is applied in the database before a page is taken (B147): which coaches are in reach (active, at a
  * venue customers may find, near a place within the distance, taking lessons on the day), then the activity and the
  * area; the page is cut from what matches, in a fixed order with the coach's id last, so paging never skips or repeats
- * one. How many match, and how many each activity and area has, are counted there too. Four reads (the page, the counts,
- * and what the page's coaches teach, lib/coach-teaching.ts), however many coaches.
+ * one. How many match, and how many each activity and area has, are counted there too. Five reads (the page, the counts,
+ * what the page's coaches teach, lib/coach-teaching.ts, and the page's venues' courts, for the court's starting price),
+ * however many coaches.
  */
 
 /** The most coaches one answer lists. */
@@ -39,6 +42,11 @@ export interface PublicCoach {
   venueAssigns: boolean;
   /** What the venue says they prefer to teach, where it said anything (B142): shown, never a condition of booking. */
   teaching?: CoachTeaching;
+  /**
+   * The court or space a lesson is on, at the venue's lowest configured rate for the activity (the one chosen, else the
+   * coach's first), as a venue card says it (lib/activity-prices.ts, B148); absent where the venue books none for it.
+   */
+  court?: Pick<ActivityPrice, "sport" | "from" | "varies" | "unit" | "noun">;
 }
 
 export interface CoachFilter {
@@ -172,6 +180,13 @@ export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOS
       .map((c) => ({ value: c.value, count: Number(c.n) }))
       .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   const teaching = await teachingOf(rows.map((r) => r.id));
+  // The page's venues' courts in one read, priced as each venue's card prices them (B148).
+  const courts = await courtsOfVenues([...new Set(rows.map((r) => r.venue_id))]);
+  const prices = new Map<number, ActivityPrice[]>();
+  const pricesAt = (venueId: number) => {
+    if (!prices.has(venueId)) prices.set(venueId, activityPrices(courts.filter((c) => c.venueId === venueId)));
+    return prices.get(venueId)!;
+  };
   const coaches = rows.map((r): PublicCoach => {
     const coach: PublicCoach = {
       id: r.id,
@@ -188,6 +203,9 @@ export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOS
     const said = teaching.get(r.id);
     const kept = said && { ...said, activities: said.activities.filter((a) => coach.sports.includes(a.sport)) };
     if (hasTeaching(kept)) coach.teaching = kept;
+    const lessonSport = filter.sport && coach.sports.includes(filter.sport as Sport) ? filter.sport : coach.sports[0];
+    const price = pricesAt(r.venue_id).find((p) => p.sport === lessonSport);
+    if (price) coach.court = { sport: price.sport, from: price.from, varies: price.varies, unit: price.unit, noun: price.noun };
     return coach;
   });
   return {

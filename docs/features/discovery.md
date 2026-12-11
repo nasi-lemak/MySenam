@@ -68,7 +68,9 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   are in, asked to join, are invited to or wait for says so in place of
   *Join*.
 - **Classes coming up**: the four soonest classes in the next fortnight not
-  yet started, with the coach, venue, level, places left and price.
+  yet started, with the coach, venue, level, places left and the class's own
+  fee for a place (*RM30 a person*, or *Free*), never a court's rate
+  ([prices on a card](#prices-on-a-card)).
 - **Drop in**: up to four places that let people walk in, today (else
   tomorrow), with their hours and the price at the desk (or *members only*),
   never how full, and none whose hours today are already over; each opens the
@@ -78,7 +80,8 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   such, not the places of all activities narrowed to it
   (`tests/drop-in-offer.test.ts`).
 - **Venues**: the venue list, each card with its activities priced
-  [per activity](#prices-per-activity) (up to three, the rest named; an
+  [per activity](#prices-per-activity), each at its starting price
+  ([prices on a card](#prices-on-a-card)) (up to three, the rest named; an
   activity run there only as classes is named *Classes*, with no price, and a
   venue running only classes is listed too) and
   its resources counted in their own nouns (*3 courts · 1 lane*); with an
@@ -95,17 +98,62 @@ on a phone narrower than about 420 pixels.
 
 A venue's prices are said per activity, in the activity's own unit, never as
 one lowest price across activities (a pool's entry is not a court's hourly
-rate): *Badminton · from RM12 a court-hour*, *Swimming · RM4 a person an
-hour*, *Gym · RM8 a player an hour* (`src/lib/activity-prices.ts`,
+rate): *Badminton · from RM12 a court-hour*, *Swimming · from RM4 a person
+an hour*, *Gym · from RM8 a player an hour* (`src/lib/activity-prices.ts`,
 `tests/activity-prices.test.ts`). The unit comes from the resources
 themselves, never from the activity's name: a resource priced per player is
 *a player an hour*; one with places priced per place is *a person an hour*,
 or a whole *boat-hour* where the activity hires out kit; one held whole, or
 with places at one rate for the whole booking, is *a court-hour* in its own
-noun. *From* is said where some time costs more (peak, or resources at
-different rates). Rooms run only as classes have no hourly price. The same
-words are used on the front page's venue cards, a venue's *Facilities* and
-its *What you can do here*.
+noun. Rooms run only as classes have no hourly price. A venue's *Facilities*
+and its *What you can do here* say *from* where some time costs more (peak, or
+resources at different rates); the front page's venue cards always say it, as
+a starting price ([below](#prices-on-a-card)).
+
+### Prices on a card
+
+Which price a card says depends on what was asked (B141,
+[known limitations](../roadmap/known-limitations.md)); the pricing rules
+themselves are the same everywhere ([pricing](pricing.md)), and checkout is
+always charged the server's quote for the booking made
+([`GET /api/quote`](../architecture/http-api.md)).
+
+- **No date or time asked** (the front page's venue cards): each activity's
+  lowest configured rate among the resources that take it, in its own unit,
+  always said as a starting price, *from RM12 a court-hour*, even where every
+  time costs the same, since the time, length and the venue's pricing rules
+  decide what a booking costs (`startingPriceText`); *Free* only where no
+  rate is anything.
+- **A date and a time asked** (court search's cards, [results by
+  venue](#results-by-venue)): the lowest price among the times actually free
+  for what was asked, each the server's price for that slot, its length and
+  the people counted, worked out as the quote works it out (peak and off-peak,
+  fixed prices, billing steps, last-minute prices): *Badminton · from RM15 a
+  court for 1 h* (`lowestFree`, `slotPriceText`). A resource taken then is
+  never its price, however cheap: with the RM10 court booked at 9, the card
+  says the next free court's RM15. Its unit is the activity's: *a court* (in
+  its own noun), *a player*, *a person*, *for 3 people*, *a game*. *From* is
+  said where another free time or resource costs more, or is counted in
+  another unit. It is the price for anybody: a member's own rate, where
+  lower, is in the quote when booking.
+- **A class** says its own configured fee, a place for one person at that
+  session (*RM30 a person*), on `/classes` and on the front page; a whole
+  term's price is offered when enrolling ([terms](programmes.md#terms)).
+  Never a court's rate.
+- **A coach** says the coach's fee, labelled as theirs (*Coach's fee: RM80 an
+  hour*), and the court or space apart from it, at the venue's lowest
+  configured rate for the activity (the one chosen, else the coach's first),
+  always as a starting price as a venue card says it (*+ court or space: from
+  RM15 a court-hour*, `startingPriceText`; B148). Where the venue books no
+  court or space for that activity, the card says the court is on top at its
+  own price, shown before booking. The lesson's form quotes both before it is
+  booked ([finding coaching](programmes.md#finding-coaching)).
+
+Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
+(*B141*: only free resources, priced for the slot, equal to the quote for it),
+`tests/components/search-by-venue.test.tsx` (*B141*),
+`tests/components/home-venues.test.tsx`,
+`tests/components/classes-coaching.test.tsx`.
 
 ### Search defaults and empty results
 
@@ -218,11 +266,10 @@ storage (private windows, blocked site data) just asks again.
 Court search answers with one card per venue
 ([product redesign audit](../audits/product-redesign-2026-12-10.md), DSC-15), never one row per venue and time: the
 venue's name (and *Members only* where it is), its area and, near
-somewhere, how far; the activity's price in its own unit as the venue cards
-say it ([prices per activity](#prices-per-activity), worked out by the
-server over every resource of the venue that takes the activity, as its card
-on the front page works it out, whatever is free: *Badminton · from RM12 a
-court-hour*, `activityPrice` on each result); what its
+somewhere, how far; the lowest price among its free times for what was
+asked, in the activity's own unit and for the length asked, never a taken
+resource's ([prices on a card](#prices-on-a-card): *Badminton · from RM15 a
+court for 1 h*); what its
 rules ask first; its highlights; and, under *Free for 1 h:*, every start
 free for the length asked as a chip, in time order, each with its own price
 (for the people counted, per game or per player where so sold) and going

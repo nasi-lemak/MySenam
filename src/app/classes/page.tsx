@@ -41,6 +41,7 @@ import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
 import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
+import { startingPriceText } from "@/lib/activity-prices";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
@@ -438,8 +439,10 @@ function dayHeading(t: T, date: string, today: string): string {
 
 /**
  * The coaches venues show on their own pages (lib/coach-finder.ts), and only what those pages show: name, what they
- * coach, the venue and how far, their fee for an hour in its own unit (on top of the court), the line about them, what
- * the venue says they prefer to teach where it says anything (B142), and the way to book a lesson there: with them by name, or for the activity where the venue assigns the coach.
+ * coach, the venue and how far, their fee for an hour, labelled as the coach's, with the court or space said apart
+ * as on top of it (its price is the booking's quote, shown before booking; B141), the line about them, what the venue
+ * says they prefer to teach where it says anything (B142), and the way to book a lesson there: with them by name, or
+ * for the activity where the venue assigns the coach.
  */
 function CoachList({
   t,
@@ -486,8 +489,13 @@ function CoachList({
               {c.venueArea && ` (${c.venueArea})`}
               {c.distanceKm !== undefined && ` · ${t("near.away", { km: c.distanceKm })}`}
             </p>
+            {/* The coach's own fee, and the court or space apart from it: a lesson's total is both (B141). */}
             <p className="mt-1 text-sm font-semibold text-brand-700" data-testid="coach-rate">
-              {t("coach.rate", { amount: money(c.rate) })}
+              {t("coach.cardFee", { amount: money(c.rate) })}
+            </p>
+            {/* The court or space at the venue's lowest configured rate for the activity, a starting price (B148). */}
+            <p className="text-xs text-slate-600" data-testid="coach-court">
+              {c.court ? t("coach.cardCourtFrom", { price: startingPriceText(t, c.court) }) : t("coach.cardCourt")}
             </p>
             {c.bio && <p className="mt-1 line-clamp-3 text-sm text-slate-600">{c.bio}</p>}
             {/* What the venue says they prefer to teach, where it said anything (B142): shown, never a condition. */}

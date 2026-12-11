@@ -21,7 +21,7 @@ import { DAY_PARTS, dayPartOf, type DayPart } from "@/lib/day-parts";
 import { Highlights } from "@/components/VenueFacilities";
 import { chipPhrase, FILTER_ICONS, highlights, type AmenityFilter, type CourtFilter } from "@/lib/facilities";
 import { photoAt, type Photo } from "@/lib/photos-shared";
-import { priceText } from "@/lib/activity-prices";
+import { lowestFree, slotPriceText } from "@/lib/activity-prices";
 import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
@@ -650,9 +650,10 @@ function KindGroups({
 
 /**
  * One card per venue (DSC-15), in the order the server sent them: by its soonest free time, or nearest or cheapest
- * first. Each says the venue, where it is and how far, the activity's price in its own unit as a venue card says it
- * (lib/activity-prices.ts), what its rules ask first, and every free start for the length asked as a chip under it,
- * each with its own price and straight to booking it on the venue's grid; kinds of kit under a heading follow.
+ * first. Each says the venue, where it is and how far, the lowest price among its free times for what was asked, in the
+ * activity's own unit and for the length asked (lib/activity-prices.ts `lowestFree`, B141), what its rules ask first, and
+ * every free start for the length asked as a chip under it, each with its own price and straight to booking it on the
+ * venue's grid; kinds of kit under a heading follow.
  */
 function VenueResults({
   t,
@@ -690,9 +691,9 @@ function VenueResults({
           const times: SearchResult[] = [];
           for (const r of slots) if (!times.some((x) => x.startMin === r.startMin)) times.push(r);
           times.sort((a, b) => a.startMin - b.startMin);
-          // The activity's price, in its unit, over all the venue's resources that take it, as its card says it (the
-          // server's, B141): never worked out from the resources that happen to be free.
-          const price = first.activityPrice;
+          // The lowest price among the times free for what was asked, each the server's for that slot as the quote prices
+          // it, in the activity's unit and for the length asked (B141): never the rate of a resource taken then.
+          const lowest = lowestFree(slots);
           const cover = covers[first.venue.id];
           const listId = `times-${first.venue.id}`;
           return (
@@ -722,9 +723,10 @@ function VenueResults({
                     📍 {first.venue.area}
                     {first.distanceKm !== undefined && ` · ${t("near.away", { km: first.distanceKm })}`}
                   </p>
-                  {price && (
+                  {lowest && (
                     <p className="text-sm text-slate-700" data-testid="search-venue-price">
-                      <ActivityGlyph sport={price.sport} /> {sportLabel(t, price.sport)} · <span className="font-semibold text-brand-700">{priceText(t, price)}</span>
+                      <ActivityGlyph sport={sport} /> {sportLabel(t, sport)} ·{" "}
+                      <span className="font-semibold text-brand-700">{slotPriceText(t, lowest.slot, lowest.varies)}</span>
                     </p>
                   )}
                   {first.needs && (

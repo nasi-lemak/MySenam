@@ -7,7 +7,7 @@ import { addTimeOff, retireCoach, saveCoach } from "../src/lib/coaching";
 import { findCoaches, hasPublicCoaching, MOST_COACHES, type CoachFilter, type PublicCoach } from "../src/lib/coach-finder";
 import { setCoachChoice } from "../src/lib/lesson-coaches";
 import { getDb } from "../src/lib/db";
-import { createVenue } from "../src/lib/store";
+import { createCourt, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { GET } from "../src/app/api/coaches/route";
 
@@ -256,11 +256,31 @@ describe("more coaches than were once read (B147)", () => {
     const many = await queries(() => findCoaches({ sport: "volleyball" }, 600));
     expect(many.value.coaches).toHaveLength(MOST_COACHES);
     expect(many.queries).toBe(few.queries);
-    expect(many.queries).toBeLessThanOrEqual(4);
+    expect(many.queries).toBeLessThanOrEqual(5);
   });
 
   it("past the last page, nothing, still saying how many match", async () => {
     const past = await ask("?sport=volleyball&from=5000");
     expect(past).toMatchObject({ coaches: [], total: 1080, next: null });
+  });
+});
+
+describe("the court's price beside the coach's fee (B148)", () => {
+  it("says the venue's lowest configured rate for the activity, as a starting price, read with the page", async () => {
+    const kepong = await venue("Kepong Courts", "Kepong", 3.21, 101.63);
+    for (const [name, off, peak] of [["K1", 15, 25], ["K2", 18, 18]] as const)
+      expect((await createCourt({ venueId: kepong, name, sport: "pickleball", offPeakRate: off, peakRate: peak })).ok).toBe(true);
+    expect((await createCourt({ venueId: kepong, name: "T1", sport: "tennis", offPeakRate: 30, peakRate: 30 })).ok).toBe(true);
+    const both = await coach(kepong, "Pick Coach", ["pickleball", "tennis"], [weekday]);
+    const none = await coach(kepong, "Squash Only", ["squash"], [weekday]);
+    const page = await findCoaches({ venueIds: [kepong] });
+    // The coach's first activity, unless one is chosen: pickleball from RM15 (some time costs more).
+    expect(page.coaches.find((c) => c.id === both)!.court).toEqual({ sport: "pickleball", from: 15, varies: true, unit: "whole", noun: "court" });
+    const tennis = await findCoaches({ venueIds: [kepong], sport: "tennis" });
+    expect(tennis.coaches.find((c) => c.id === both)!.court).toMatchObject({ sport: "tennis", from: 30 });
+    // No court the venue books for the activity: no price, never a made-up one.
+    expect(page.coaches.find((c) => c.id === none)).not.toHaveProperty("court");
+    // The same reads with courts as without.
+    expect((await queries(() => findCoaches({ venueIds: [kepong] }))).queries).toBe((await queries(() => findCoaches({ venueIds: [cheras] }))).queries);
   });
 });

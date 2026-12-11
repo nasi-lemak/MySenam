@@ -1,8 +1,16 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
-import { activityPrices } from "../src/lib/activity-prices";
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3000" }),
+  cookies: async () => ({ get: () => undefined }),
+}));
+
+import { NextRequest } from "next/server";
+import { GET as quote } from "../src/app/api/quote/route";
+import { activityPrices, lowestFree, slotPriceText, startingPriceText } from "../src/lib/activity-prices";
+import { translator } from "../src/lib/i18n";
 import { savePolicy } from "../src/lib/booking-policy";
 import { headedRows } from "../src/lib/court-activities";
 import { resetTransactionStats, transactionStats } from "../src/lib/db";
@@ -24,6 +32,7 @@ let longOnes: number;
 let boards: number;
 let n = 0;
 const phone = () => `0166100${String(++n).padStart(3, "0")}`;
+const en = translator("en");
 
 /** A weekday ahead: 9 AM off-peak. */
 let date = addDays(todayISO(), 2);
@@ -146,22 +155,96 @@ describe("a heading in search", () => {
   });
 });
 
-describe("the venue's price for the activity in search (B141)", () => {
-  it("is worked out over all the venue's resources, as its card does, not over those found free", async () => {
-    const AREA2 = "Taman Harga";
+/**
+ * Prices by what was asked (B141; docs/features/discovery.md#prices-on-a-card). With no date or time, a venue's card
+ * says the lowest configured rate as a starting price. For a date and a time, a search card says the lowest price among
+ * the resources actually free then, each priced for that slot as the quote prices it: a taken resource's price, however
+ * low, is never said, and the price is the one checkout is then quoted.
+ */
+describe("a card's price for the activity, by what was asked (B141)", () => {
+  const AREA2 = "Taman Harga";
+  let venue2: number;
+  // Off peak / peak: the cheapest off peak is the dearest at peak.
+  let courtA: number; // 10 / 30
+  let courtB: number; // 20 / 25
+  let courtC: number; // 15 / 40
+  let ip = 0;
+  const ask = async (query: string) => {
+    const res = await quote(new NextRequest(`http://localhost/api/quote?${query}`, { headers: { "x-forwarded-for": `198.51.100.${++ip}` } }));
+    return { status: res.status, body: await res.json() };
+  };
+  const search = async (hour: number) => searchAvailability({ sport: "badminton", date, area: AREA2, fromHour: hour, toHour: hour });
+
+  beforeAll(async () => {
     const v = await createVenue({ name: "Dewan Harga", area: AREA2, address: "x", phone: "0388883333" });
     if (!v.ok) throw new Error("venue");
-    const cheap = await createResources({ venueId: v.venue.id, sport: "badminton", name: "Court A", offPeakRate: 10, peakRate: 10 });
-    const dear = await createResources({ venueId: v.venue.id, sport: "badminton", name: "Court B", offPeakRate: 20, peakRate: 20 });
-    if (!cheap.ok || !dear.ok) throw new Error("courts");
-    // The cheap court is taken at 9: only the dear one is found free then.
-    expect(await createBooking({ courtId: cheap.courts[0].id, date, hours: [9], name: "Taken", phone: phone() })).toMatchObject({ ok: true });
-    const found = await searchAvailability({ sport: "badminton", date, area: AREA2, fromHour: 9, toHour: 9 });
+    venue2 = v.venue.id;
+    const make = async (name: string, offPeakRate: number, peakRate: number) => {
+      const made = await createResources({ venueId: venue2, sport: "badminton", name, offPeakRate, peakRate });
+      if (!made.ok) throw new Error(made.error);
+      return made.courts[0].id;
+    };
+    courtA = await make("Court A", 10, 30);
+    courtB = await make("Court B", 20, 25);
+    courtC = await make("Court C", 15, 40);
+    // The cheapest court is taken at 9.
+    expect(await createBooking({ courtId: courtA, date, hours: [9], name: "Taken", phone: phone() })).toMatchObject({ ok: true });
+  });
+
+  it("with no date or time, is the lowest configured rate, said as a starting price", async () => {
+    const courts = (await getAvailability(venue2, date, "badminton")).map((d) => d.court);
+    const price = activityPrices(courts).find((p) => p.sport === "badminton")!;
+    expect(price).toMatchObject({ from: 10, unit: "whole", noun: "court", count: 3 });
+    expect(startingPriceText(en, price)).toBe("from RM10 a court-hour");
+  });
+
+  it("with a date and time, is the lowest among the resources free then: the cheapest is taken, so the next one's", async () => {
+    const found = await search(9);
     expect(found).toHaveLength(1);
-    expect(found[0].court.id).toBe(dear.courts[0].id);
-    // The card's price is the venue card's: activityPrices over the venue's resources.
-    const card = activityPrices([cheap.courts[0], dear.courts[0]]).find((p) => p.sport === "badminton");
-    expect(found[0].activityPrice).toEqual(card);
-    expect(found[0].activityPrice).toMatchObject({ from: 10, varies: true, count: 2 });
+    expect(found[0].court.id).toBe(courtC);
+    const lowest = lowestFree(found)!;
+    expect(lowest.slot.totalPrice).toBe(15);
+    // Court B is free too, at RM20: so "from".
+    expect(lowest.varies).toBe(true);
+    expect(slotPriceText(en, lowest.slot, lowest.varies)).toBe("from RM15 a court for 1 h");
+    // The taken court's RM10 is never said, nor sent.
+    expect(JSON.stringify(found)).not.toMatch(/"activityPrice"/);
+    expect(found.every((r) => r.court.id !== courtA)).toBe(true);
+  });
+
+  it("is priced for the slot asked: at peak, the cheapest free resource is another", async () => {
+    const found = await search(19);
+    expect(found[0].court.id).toBe(courtB);
+    expect(lowestFree(found)!.slot.totalPrice).toBe(25);
+    // Two hours at peak: the slot's own price, for its length.
+    const two = await searchAvailability({ sport: "badminton", date, area: AREA2, fromHour: 19, toHour: 19, minutes: 120 });
+    const lowest = lowestFree(two)!;
+    expect(lowest.slot.totalPrice).toBe(50);
+    expect(slotPriceText(en, lowest.slot, lowest.varies)).toBe("from RM50 a court for 2 h");
+  });
+
+  it("is the quote for that slot, which checkout is charged by", async () => {
+    for (const [hour, price] of [
+      [9, 15],
+      [19, 25],
+    ] as const) {
+      const found = await search(hour);
+      const card = lowestFree(found)!.slot;
+      expect(card.totalPrice).toBe(price);
+      // The court the card's price is for, and "any court" as the booking sheet asks it.
+      const named = await ask(`courtId=${card.court.id}&date=${date}&start=${card.startMin}&minutes=60`);
+      const any = await ask(`venueId=${venue2}&sport=badminton&date=${date}&start=${card.startMin}&minutes=60`);
+      expect(named.status).toBe(200);
+      expect(any.status).toBe(200);
+      expect(named.body.total).toBe(card.totalPrice);
+      expect(any.body.total).toBe(card.totalPrice);
+    }
+  });
+
+  it("is said as the price, not from, where only one resource is free then", async () => {
+    expect(await createBooking({ courtId: courtB, date, hours: [9], name: "Also taken", phone: phone() })).toMatchObject({ ok: true });
+    const lowest = lowestFree(await search(9))!;
+    expect(lowest).toMatchObject({ varies: false, slot: { totalPrice: 15 } });
+    expect(slotPriceText(en, lowest.slot, lowest.varies)).toBe("RM15 a court for 1 h");
   });
 });

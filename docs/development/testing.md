@@ -190,7 +190,23 @@ the wait (`waitedForMidnightSeconds`); run by hand, start the scenarios outside 
 The build and the type-check need a 4 GB Node heap; the runner sets
 `--max-old-space-size=4096` for every step (Node's default of about 2 GB ran
 out on 6 November 2026), and the machine needs about 6 GB of memory and 3 GB of
-free disk (the runner is BLOCKED without them). The preflight also reads how full the disk is: it warns at 80% and, at 95% or more, notes the build, the browser tests and the acceptance scenarios BLOCKED with the reason and ends BLOCKED (the same `MYSENAM_DISK_WARN_PERCENT` and `MYSENAM_DISK_BLOCK_PERCENT` the application's disk alert reads; a full disk once crashed a restore test on 7 November 2026). The AI VM's writable disk is a fixed allowance: old `artifacts/uat/` folders and merged agent worktrees are removed by hand, never with a blanket prune.
+free disk (the runner is BLOCKED without them). The preflight also reads how full the disk is: it warns at 80% and, at 95% or more, notes the build, the browser tests and the acceptance scenarios BLOCKED with the reason and ends BLOCKED (the same `MYSENAM_DISK_WARN_PERCENT` and `MYSENAM_DISK_BLOCK_PERCENT` the application's disk alert reads; a full disk once crashed a restore test on 7 November 2026). The AI VM's writable disk is a fixed allowance: see [evidence retention](#evidence-retention); merged agent worktrees are removed by hand.
+
+#### Evidence retention
+
+Each acceptance run keeps about 1.7 GB of videos, traces and screenshots in
+`artifacts/uat/<UTC start>/`. `node scripts/prune-evidence.mjs` says what it
+would remove, and `--apply` removes it:
+
+- `artifacts/verify/` is never touched: every report, its logs, its JSON results
+  and its packed build stay, so every release record keeps its report.
+- In `artifacts/uat/`, only `.webm`, `.zip` and `.png` files are removed, and only
+  from folders that belong to neither the last two passing release reports
+  (`--keep N` for more) nor anything newer than the newest report (a run in
+  progress, or a run by hand since). Every folder's results, logs and text stay.
+- Nothing is removed by age alone, and nothing outside `artifacts/uat/`.
+
+Run it before a release check when the disk is over 80% used.
 
 Postgres is `TEST_DATABASE_URL`, `--pg <url>`, or else the throwaway container
 described above.
