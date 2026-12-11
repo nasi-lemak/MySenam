@@ -423,7 +423,7 @@ describe("more coaches than were once read (B147)", () => {
     ]);
     expect(levelCount("beginner")).toBeGreaterThan(500);
     expect(english.first.ageGroups).toEqual(
-      (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((ages) => ({ ages, count: expected.filter((c) => reaches(said(c.i).row, ...GROUPS[ages])).length }))
+      (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((ages) => ({ ages, count: expected.filter((c) => reaches(said(c.i).row, GROUPS[ages][0], GROUPS[ages][1])).length }))
     );
     expect(english.first.sports).toContainEqual({ sport: "volleyball", count: 1020 });
   });
