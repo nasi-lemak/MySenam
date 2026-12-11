@@ -31,8 +31,11 @@ let classes: unknown[];
 // A second page of coaches (`from=` asked), where there is one (B142).
 let morePage: PublicCoach[] | null;
 let asked: string[];
+// How many coaches each language, level and age group has, as the coaches' answer counts them (B142).
+let facets: Record<string, unknown>;
 beforeEach(() => {
   asked = [];
+  facets = { languages: [], levels: [], ageGroups: [] };
   classes = [CLASS];
   morePage = null;
   coaches = [coach({}), coach({ id: 6, name: "Mei Ling", sports: ["badminton", "tennis"], rate: 60, venueId: 3, venueName: "Shuttle Hall", venueArea: "Cheras", venueAssigns: true, bio: null })];
@@ -49,6 +52,7 @@ beforeEach(() => {
             next: !later && morePage ? coaches.length : null,
             sports: [{ sport: "tennis", count: 2 }, { sport: "badminton", count: 1 }],
             areas: [{ area: "Cheras", count: 1 }, { area: "Bangsar", count: 1 }],
+            ...facets,
           }
         : u.startsWith("/api/classes")
           ? { classes, sports: [{ sport: "gym", count: 1 }, { sport: "tennis", count: 1 }], areas: [{ area: "Cheras", count: 1 }], listYourClasses: true }
@@ -177,12 +181,22 @@ describe("classes and coaching", () => {
     const [kumar, mei] = screen.getAllByTestId("coach-card");
     const said = within(kumar).getByTestId("coach-teaching").textContent;
     expect(said).toContain("Tennis: Beginner, Intermediate · ages 8–12 · one-to-one, groups · Specialities: footwork");
-    expect(said).toContain("Qualifications, as the venue states them: National coaching level 1");
+    // Qualifications as declared, never presented as checked.
+    expect(said).toContain("Qualifications, as declared by the coach or venue (not verified): National coaching level 1");
     expect(said).toContain("Teaches in English, Bahasa Malaysia");
     expect(said).toContain("anyone may still book a lesson");
     // Nothing said, nothing shown: never "all levels".
     expect(within(mei).queryByTestId("coach-teaching")).toBeNull();
     expect(mei.textContent).not.toMatch(/levels|Teaches/i);
+  });
+
+  it("says no qualifications where none were declared, the rest of what was said still shown (B142)", async () => {
+    coaches = [coach({ teaching: { languages: ["ta"], activities: [{ sport: "tennis", levels: ["advanced"], ageMin: null, ageMax: null, formats: [], specialities: null, qualifications: null }] } })];
+    await open();
+    const said = screen.getByTestId("coach-teaching").textContent;
+    expect(said).toContain("Tennis: Advanced");
+    expect(said).toContain("Teaches in தமிழ்");
+    expect(said).not.toMatch(/Qualifications|declared|verified/);
   });
 
   it("offers no more coaches where every one is shown", async () => {
@@ -205,6 +219,60 @@ describe("classes and coaching", () => {
     coaches = [];
     await open();
     expect(screen.getByTestId("empty-state").textContent).toContain("No upcoming classes.");
+  });
+
+  it("offers what a coach teaches as choices for the coaches, each counted, saying who is left out (B142)", async () => {
+    facets = {
+      languages: [{ language: "en", count: 2 }, { language: "ms", count: 1 }],
+      levels: [{ level: "beginner", count: 2 }],
+      ageGroups: [{ ages: "children", count: 1 }, { ages: "adults", count: 1 }],
+    };
+    await open();
+    const filters = screen.getByTestId("coach-filters");
+    const chips = (name: string) => within(screen.getByTestId(`coach-filter-${name}`)).getAllByRole("button").map((b) => b.textContent);
+    expect(chips("language")).toEqual(["Any", "English 2", "Bahasa Malaysia 1"]);
+    expect(chips("level")).toEqual(["Any", "Beginner 2"]);
+    expect(chips("ages")).toEqual(["Any", "Children (up to 12) 1", "Adults (18+) 1"]);
+    // Unknown stays unknown, and the page says so.
+    expect(filters.textContent).toContain("Coaches who have not said are not shown when you choose one of these.");
+    for (const [name, chip, param] of [["language", "Bahasa Malaysia 1", "lang=ms"], ["level", "Beginner 2", "level=beginner"], ["ages", "Adults (18+) 1", "ages=adults"]] as const) {
+      asked = [];
+      await act(async () => void fireEvent.click(within(screen.getByTestId(`coach-filter-${name}`)).getByRole("button", { name: chip })));
+      await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+      // Sent to the coaches with the other choices kept; never to the classes, which have their own level and age.
+      expect(asked.some((u) => u.startsWith("/api/coaches?") && u.includes(param))).toBe(true);
+      expect(asked.some((u) => u.startsWith("/api/classes"))).toBe(false);
+    }
+    const last = asked.find((u) => u.startsWith("/api/coaches?"))!;
+    expect(last).toMatch(/lang=ms/);
+    expect(last).toMatch(/level=beginner/);
+    expect(last).toMatch(/ages=adults/);
+  });
+
+  it("with no coach saying what was chosen, says so and offers every coach again (B142)", async () => {
+    facets = { languages: [{ language: "en", count: 2 }], levels: [], ageGroups: [] };
+    window.history.replaceState(null, "", "/classes?coachLang=ta");
+    try {
+      coaches = [];
+      await open();
+      // Asked from the address; the chosen language stays on offer at nought, to be let go of.
+      expect(asked.find((u) => u.startsWith("/api/coaches"))).toMatch(/lang=ta/);
+      expect(within(screen.getByTestId("coach-filter-language")).getByRole("button", { name: "தமிழ் 0" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByTestId("coach-none").textContent).toContain("No coach has said this yet.");
+      coaches = [coach({})];
+      asked = [];
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Show all coaches" })));
+      await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+      expect(asked.find((u) => u.startsWith("/api/coaches"))).not.toMatch(/lang=/);
+      expect(screen.getAllByTestId("coach-card")).toHaveLength(1);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("offers no such choice where no coach has said any of it", async () => {
+    await open();
+    expect(screen.queryByTestId("coach-filters")).toBeNull();
   });
 
   it("shows no coaching section and no jump where no venue offers coaching publicly", async () => {

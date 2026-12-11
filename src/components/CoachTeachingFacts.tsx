@@ -4,8 +4,8 @@ import { LOCALE_NAMES, sportLabel, type T } from "@/lib/i18n";
 
 /**
  * What a venue says a coach prefers to teach, on the coach's public card (B142; docs/features/programmes.md#what-a-coach-teaches):
- * for each activity something is said of, its levels, ages, kinds of lesson and specialities, then its qualifications as the
- * venue states them; the languages they teach in; and that these are preferences, not rules. Nothing at all where nothing
+ * for each activity something is said of, its levels, ages, kinds of lesson and specialities, then its qualifications as
+ * declared by the coach or venue, said to be unverified (none where none were declared); the languages they teach in; and that these are preferences, not rules. Nothing at all where nothing
  * is said, never "all levels". Server and client alike: no hooks; spans, so it sits inside a line of text too.
  */
 export function CoachTeachingFacts({ t, teaching, className = "" }: { t: T; teaching: CoachTeaching | undefined; className?: string }) {

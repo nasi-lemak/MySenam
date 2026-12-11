@@ -40,6 +40,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
+import { isTeachingAgeGroup, isTeachingLevel, type TeachingAgeGroup } from "@/lib/coach-teaching-shared";
+import { isLocale, LOCALE_NAMES, type Locale } from "@/lib/i18n";
 import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
 import { startingPriceText } from "@/lib/activity-prices";
 
@@ -81,6 +83,12 @@ export default function ClassesPage() {
   const [coachTotal, setCoachTotal] = useState(0);
   const [coachNext, setCoachNext] = useState<number | null>(null);
   const [coachMore, setCoachMore] = useState(false);
+  // What the venue says a coach teaches, as choices for the coaches only (B142): a language, a level, an age group, each
+  // counted beside the others; a coach with nothing said for one is never found by it.
+  const [coachLanguage, setCoachLanguage] = useState<Locale | "">("");
+  const [coachLevel, setCoachLevel] = useState<Level | "">("");
+  const [coachAges, setCoachAges] = useState<TeachingAgeGroup | "">("");
+  const [coachFacets, setCoachFacets] = useState<CoachFacets>({ languages: [], levels: [], ageGroups: [] });
   // The choices the coaches shown were asked with: a later page is asked with the same, and kept only if they still hold.
   const coachQuery = useRef("");
   // The address may start the choice — `?sport=yoga&date=2026-11-21`, as court search links here — read once before the first load.
@@ -95,6 +103,13 @@ export default function ClassesPage() {
     if (start.near) setNear(start.near);
     const a = q.get("age");
     if (a && /^\d{1,2}$/.test(a)) setAge(a);
+    // What a coach teaches, as a shared link may give it (B142).
+    const teaches = q.get("coachLang");
+    if (isLocale(teaches)) setCoachLanguage(teaches);
+    const coachLevelAsked = q.get("coachLevel");
+    if (isTeachingLevel(coachLevelAsked)) setCoachLevel(coachLevelAsked);
+    const coachAgesAsked = q.get("coachAges");
+    if (isTeachingAgeGroup(coachAgesAsked)) setCoachAges(coachAgesAsked);
     // One class, from a link to it (the next term's email): opened to enrol, wherever it is in the diary.
     const one = q.get("class");
     if (one && /^\d{1,10}$/.test(one))
@@ -108,8 +123,8 @@ export default function ClassesPage() {
     setReady(true);
   }, []);
 
-  const load = useCallback(async () => {
-    setError(null);
+  /** The choices both lists take: the activity, the day, and the area or a place. */
+  const placeParams = useCallback(() => {
     const params = new URLSearchParams();
     if (sport) params.set("sport", sport);
     if (date) params.set("date", date);
@@ -117,13 +132,17 @@ export default function ClassesPage() {
       params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`);
       params.set("km", String(near.km));
     } else if (area) params.set("area", area);
-    if (level) params.set("level", level);
-    const ageN = age.trim() === "" ? null : Number(age);
-    if (ageN !== null && Number.isInteger(ageN) && ageN >= 0 && ageN <= CLASS_AGE_MAX) params.set("age", String(ageN));
-    // Coaching by activity, place and day (a day: those taking lessons then); a class's level or age is not a coach's.
-    const coachParams = new URLSearchParams([...params].filter(([k]) => k !== "level" && k !== "age"));
-    // Both at once, not one after the other: each is a round trip on mobile data. Coaching that cannot be read is left out.
-    const asked = coachParams.toString();
+    return params;
+  }, [sport, date, area, near]);
+
+  // Coaching by activity, place and day (a day: those taking lessons then), and by what the venue says they teach
+  // (B142); a class's level or age is not a coach's. Coaching that cannot be read is left out.
+  const loadCoaches = useCallback(() => {
+    const params = placeParams();
+    if (coachLanguage) params.set("lang", coachLanguage);
+    if (coachLevel) params.set("level", coachLevel);
+    if (coachAges) params.set("ages", coachAges);
+    const asked = params.toString();
     coachQuery.current = asked;
     void fetch(`/api/coaches${asked ? `?${asked}` : ""}`, { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : null))
@@ -135,12 +154,25 @@ export default function ClassesPage() {
         setCoachNext(typeof d?.next === "number" ? d.next : null);
         setCoachSports(Array.isArray(d?.sports) ? d.sports : []);
         setCoachAreas(Array.isArray(d?.areas) ? d.areas : []);
+        setCoachFacets({
+          languages: Array.isArray(d?.languages) ? d.languages : [],
+          levels: Array.isArray(d?.levels) ? d.levels : [],
+          ageGroups: Array.isArray(d?.ageGroups) ? d.ageGroups : [],
+        });
       })
       .catch(() => {
         setCoaches([]);
         setCoachTotal(0);
         setCoachNext(null);
       });
+  }, [placeParams, coachLanguage, coachLevel, coachAges]);
+
+  const load = useCallback(async () => {
+    setError(null);
+    const params = placeParams();
+    if (level) params.set("level", level);
+    const ageN = age.trim() === "" ? null : Number(age);
+    if (ageN !== null && Number.isInteger(ageN) && ageN >= 0 && ageN <= CLASS_AGE_MAX) params.set("age", String(ageN));
     try {
       const res = await fetch(`/api/classes${params.size ? `?${params}` : ""}`, {
         cache: "no-store",
@@ -158,7 +190,7 @@ export default function ClassesPage() {
       setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses(null);
     }
-  }, [sport, date, area, near, level, age, t]);
+  }, [placeParams, level, age, t]);
 
   // The next page of coaches for the same choices, added under those shown (B142).
   const moreCoaches = async () => {
@@ -189,6 +221,9 @@ export default function ClassesPage() {
     setNear(null);
     setLevel("");
     setAge("");
+    setCoachLanguage("");
+    setCoachLevel("");
+    setCoachAges("");
   };
   // Each activity and area counted for its classes and its coaches together.
   const sum = <K extends string>(lists: { key: K; count: number }[][]) => {
@@ -208,8 +243,12 @@ export default function ClassesPage() {
     }`;
 
   useEffect(() => {
+    if (ready) loadCoaches();
+  }, [loadCoaches, ready]);
+  useEffect(() => {
     if (ready) load();
   }, [load, ready]);
+  const coachFiltered = coachLanguage !== "" || coachLevel !== "" || coachAges !== "";
 
   // Classes read best grouped by the day they fall on.
   const byDate = new Map<string, ClassSession[]>();
@@ -406,13 +445,22 @@ export default function ClassesPage() {
         </div>
       )}
 
-      {coaches.length > 0 && (
+      {(coaches.length > 0 || coachFiltered) && (
         <CoachList
           t={t}
           coaches={coaches}
           sport={sport}
           listed={listYourClasses}
           more={coachNext !== null ? { busy: coachMore, onMore: () => void moreCoaches() } : null}
+          filters={{
+            facets: coachFacets,
+            language: coachLanguage,
+            level: coachLevel,
+            ages: coachAges,
+            setLanguage: setCoachLanguage,
+            setLevel: setCoachLevel,
+            setAges: setCoachAges,
+          }}
         />
       )}
 
@@ -442,7 +490,7 @@ function dayHeading(t: T, date: string, today: string): string {
  * coach, the venue and how far, their fee for an hour, labelled as the coach's, with the court or space said apart
  * as on top of it (its price is the booking's quote, shown before booking; B141), the line about them, what the venue
  * says they prefer to teach where it says anything (B142), and the way to book a lesson there: with them by name, or
- * for the activity where the venue assigns the coach.
+ * for the activity where the venue assigns the coach. Above them, the choices of what a coach teaches (B142).
  */
 function CoachList({
   t,
@@ -450,6 +498,7 @@ function CoachList({
   sport,
   listed,
   more,
+  filters,
 }: {
   t: T;
   coaches: PublicCoach[];
@@ -457,6 +506,7 @@ function CoachList({
   listed: boolean;
   /** More coaches than shown match: the next page, added under these (B142). */
   more: { busy: boolean; onMore: () => void } | null;
+  filters: CoachFilterChoices;
 }) {
   const via = listed ? `${sourceQuery("marketplace")}` : "";
   const lessonHref = (c: PublicCoach) => {
@@ -472,6 +522,24 @@ function CoachList({
         </h2>
         <p className="mt-1 text-sm text-slate-600">{t("coach.intro")}</p>
       </div>
+      <CoachFilters t={t} filters={filters} />
+      {coaches.length === 0 && (
+        // Only a choice of what a coach teaches leaves none: said so, with the way back to every coach.
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" data-testid="coach-none">
+          {t("coach.f.none")}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              filters.setLanguage("");
+              filters.setLevel("");
+              filters.setAges("");
+            }}
+            className="min-h-11 font-semibold text-brand-700 underline underline-offset-2"
+          >
+            {t("coach.f.clear")}
+          </button>
+        </div>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2" data-testid="coach-cards">
         {coaches.map((c) => (
           <li key={c.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-card">
@@ -522,6 +590,64 @@ function CoachList({
         </button>
       )}
     </section>
+  );
+}
+
+/** How many coaches each language, level and age group has, with the other choices applied (`GET /api/coaches`). */
+interface CoachFacets {
+  languages: { language: Locale; count: number }[];
+  levels: { level: Level; count: number }[];
+  ageGroups: { ages: TeachingAgeGroup; count: number }[];
+}
+
+interface CoachFilterChoices {
+  facets: CoachFacets;
+  language: Locale | "";
+  level: Level | "";
+  ages: TeachingAgeGroup | "";
+  setLanguage: (v: Locale | "") => void;
+  setLevel: (v: Level | "") => void;
+  setAges: (v: TeachingAgeGroup | "") => void;
+}
+
+/**
+ * The coaches by what their venue says they teach (B142; docs/features/programmes.md#finding-coaching): the language,
+ * the level and the age group, each offered only where some coach has it (a choice made stays, to be let go of), each
+ * with how many. Unknown stays unknown: the page says that coaches who have not said are not shown by them.
+ */
+function CoachFilters({ t, filters }: { t: T; filters: CoachFilterChoices }) {
+  const { facets } = filters;
+  const keep = <V extends string, R extends { count: number }>(rows: R[], chosen: V | "", of: (r: R) => V, make: (v: V) => R): R[] =>
+    chosen && !rows.some((r) => of(r) === chosen) ? [...rows, make(chosen)] : rows;
+  const languages = keep(facets.languages, filters.language, (r) => r.language, (language) => ({ language, count: 0 }));
+  const levels = keep(facets.levels, filters.level, (r) => r.level, (level) => ({ level, count: 0 }));
+  const ageGroups = keep(facets.ageGroups, filters.ages, (r) => r.ages, (ages) => ({ ages, count: 0 }));
+  if (languages.length === 0 && levels.length === 0 && ageGroups.length === 0) return null;
+  const chip = (on: boolean) =>
+    `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
+      on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
+    }`;
+  const row = <V extends string>(name: string, label: string, chosen: V | "", set: (v: V | "") => void, values: { value: V; text: string; count: number }[]) =>
+    values.length > 0 && (
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label} data-testid={`coach-filter-${name}`}>
+        <span className="text-sm font-medium text-slate-700">{label}</span>
+        <button type="button" onClick={() => set("")} aria-pressed={chosen === ""} className={chip(chosen === "")}>
+          {t("coach.f.any")}
+        </button>
+        {values.map((v) => (
+          <button key={v.value} type="button" onClick={() => set(v.value)} aria-pressed={chosen === v.value} className={chip(chosen === v.value)}>
+            {v.text} <span className="opacity-70">{v.count}</span>
+          </button>
+        ))}
+      </div>
+    );
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-filters">
+      {row("language", t("coach.f.languages"), filters.language, filters.setLanguage, languages.map((r) => ({ value: r.language, text: LOCALE_NAMES[r.language], count: r.count })))}
+      {row("level", t("coach.f.levels"), filters.level, filters.setLevel, levels.map((r) => ({ value: r.level, text: t(`games.level.${r.level}`), count: r.count })))}
+      {row("ages", t("coach.f.ages"), filters.ages, filters.setAges, ageGroups.map((r) => ({ value: r.ages, text: t(`coach.f.age.${r.ages}`), count: r.count })))}
+      <p className="text-xs text-slate-500">{t("coach.f.unknown")}</p>
+    </div>
   );
 }
 

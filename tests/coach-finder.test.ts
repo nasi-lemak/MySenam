@@ -4,7 +4,7 @@ process.env.MYSENAM_DB = ":memory:";
 
 import { NextRequest } from "next/server";
 import { addTimeOff, retireCoach, saveCoach } from "../src/lib/coaching";
-import { findCoaches, hasPublicCoaching, MOST_COACHES, type CoachFilter, type PublicCoach } from "../src/lib/coach-finder";
+import { findCoaches, hasPublicCoaching, MOST_COACHES, type CoachFilter, type CoachPage, type PublicCoach } from "../src/lib/coach-finder";
 import { setCoachChoice } from "../src/lib/lesson-coaches";
 import { getDb } from "../src/lib/db";
 import { createCourt, createVenue } from "../src/lib/store";
@@ -32,8 +32,8 @@ async function venue(name: string, area: string, lat: number, lng: number) {
   return made.venue.id;
 }
 
-async function coach(venueId: number, name: string, sports: string[], weekdays: number[], bio?: string) {
-  const saved = await saveCoach(venueId, { name, sports, rate: 80, hours: HOURS(weekdays), ...(bio ? { bio } : {}) });
+async function coach(venueId: number, name: string, sports: string[], weekdays: number[], bio?: string, teaching?: unknown) {
+  const saved = await saveCoach(venueId, { name, sports, rate: 80, hours: HOURS(weekdays), ...(bio ? { bio } : {}), ...(teaching ? { teaching } : {}) });
   if (!saved.ok) throw new Error(saved.error);
   return saved.coach.id;
 }
@@ -142,6 +142,115 @@ describe("more coaches than one page (B142)", () => {
   });
 });
 
+/**
+ * What the venue says a coach teaches, as a choice (B142, the owner's decision of 11 December 2026: practical filters for
+ * teaching languages, levels and age groups from the structured information; unknown stays unknown). Each matched only
+ * as said: a coach with nothing said for it is never found by it, and a level and an age group asked together must be
+ * said of the same activity.
+ */
+describe("finding coaches by what they teach (B142)", () => {
+  let teach: number;
+  let aida: number;
+  let bala: number;
+  let chen: number;
+  let dina: number;
+  const ids = async (filter: CoachFilter) => (await findCoaches({ venueIds: [teach], ...filter })).coaches.map((c) => c.id);
+  beforeAll(async () => {
+    teach = await venue("Teach Hall", "Teachton", 3.4, 101.4);
+    const act = (sport: string, over: Record<string, unknown>) => ({ sport, levels: [], ageMin: null, ageMax: null, formats: [], ...over });
+    aida = await coach(teach, "T1 Aida", ["tennis"], [weekday], undefined, { languages: ["en", "ms"], activities: [act("tennis", { levels: ["beginner"], ageMin: 6, ageMax: 12 })] });
+    bala = await coach(teach, "T2 Bala", ["tennis", "badminton"], [weekday], undefined, {
+      languages: ["ta"],
+      activities: [act("tennis", { levels: ["advanced"], ageMin: 18 }), act("badminton", { levels: ["beginner"] })],
+    });
+    // Nothing said at all: in the list, never found by any of these choices.
+    chen = await coach(teach, "T3 Chen", ["tennis"], [otherDay]);
+    // An oldest age only, no level: a child or a teen, never matched by a level.
+    dina = await coach(teach, "T4 Dina", ["tennis"], [weekday], undefined, { languages: ["en"], activities: [act("tennis", { ageMax: 15 })] });
+  });
+
+  it("finds by the language they teach in, as said", async () => {
+    expect(await ids({})).toEqual([aida, bala, chen, dina]);
+    expect(await ids({ language: "en" })).toEqual([aida, dina]);
+    expect(await ids({ language: "ms" })).toEqual([aida]);
+    expect(await ids({ language: "ta" })).toEqual([bala]);
+    expect(await ids({ language: "zh" })).toEqual([]);
+  });
+
+  it("finds by a level they teach, in the activity chosen or any they coach", async () => {
+    expect(await ids({ level: "beginner" })).toEqual([aida, bala]);
+    expect(await ids({ level: "beginner", sport: "tennis" })).toEqual([aida]);
+    expect(await ids({ level: "beginner", sport: "badminton" })).toEqual([bala]);
+    expect(await ids({ level: "advanced" })).toEqual([bala]);
+    expect(await ids({ level: "competitive" })).toEqual([]);
+  });
+
+  it("finds by an age group their said ages reach", async () => {
+    expect(await ids({ ages: "children" })).toEqual([aida, dina]);
+    expect(await ids({ ages: "teens" })).toEqual([dina]);
+    expect(await ids({ ages: "adults" })).toEqual([bala]);
+  });
+
+  it("never finds a coach by what was not said of them, nor reads silence as teaching everybody", async () => {
+    for (const filter of [{ language: "en" }, { language: "ms" }, { language: "zh" }, { language: "ta" }, { level: "beginner" }, { level: "intermediate" }, { ages: "children" }, { ages: "teens" }, { ages: "adults" }] as CoachFilter[])
+      expect(await ids(filter)).not.toContain(chen);
+    // Dina said ages and no level: found by her ages, never by a level.
+    for (const level of ["beginner", "intermediate", "advanced", "competitive"] as const) expect(await ids({ level })).not.toContain(dina);
+    // Bala said beginners in badminton and adults in tennis: not a coach of adult beginners.
+    expect(await ids({ level: "beginner", ages: "adults" })).toEqual([]);
+    expect(await ids({ level: "advanced", ages: "adults" })).toEqual([bala]);
+  });
+
+  it("combines with the other choices, the total and every count taken with the others applied", async () => {
+    expect(await ids({ language: "en", ages: "children", sport: "tennis", area: "Teachton" })).toEqual([aida, dina]);
+    expect(await ids({ language: "en", level: "beginner" })).toEqual([aida]);
+    expect(await ids({ language: "en", area: "Bangsar" })).toEqual([]);
+    expect(await ids({ language: "en", date: day })).toEqual([aida, dina]);
+    expect(await ids({ language: "ta", sport: "badminton", level: "beginner", ages: "children" })).toEqual([]);
+    const none = await findCoaches({ venueIds: [teach] });
+    expect(none.total).toBe(4);
+    // Only values some coach has, each with how many, in their own order; nobody counted for what was not said.
+    expect(none.languages).toEqual([
+      { language: "en", count: 2 },
+      { language: "ms", count: 1 },
+      { language: "ta", count: 1 },
+    ]);
+    expect(none.levels).toEqual([
+      { level: "beginner", count: 2 },
+      { level: "advanced", count: 1 },
+    ]);
+    expect(none.ageGroups).toEqual([
+      { ages: "children", count: 2 },
+      { ages: "teens", count: 1 },
+      { ages: "adults", count: 1 },
+    ]);
+    const en = await findCoaches({ venueIds: [teach], language: "en" });
+    expect(en.total).toBe(2);
+    // The language's own chips are counted without it, so another can be chosen; the rest with it.
+    expect(en.languages).toEqual(none.languages);
+    expect(en.levels).toEqual([{ level: "beginner", count: 1 }]);
+    expect(en.ageGroups).toEqual([
+      { ages: "children", count: 2 },
+      { ages: "teens", count: 1 },
+    ]);
+    expect(en.sports).toEqual([{ sport: "tennis", count: 2 }]);
+    expect(en.areas).toEqual([{ area: "Teachton", count: 2 }]);
+    // A level asked: an activity is counted only where the level is said of it.
+    const beginner = await findCoaches({ venueIds: [teach], level: "beginner" });
+    expect(beginner.sports).toEqual([
+      { sport: "badminton", count: 1 },
+      { sport: "tennis", count: 1 },
+    ]);
+    expect((await findCoaches({ venueIds: [teach], level: "advanced" })).sports).toEqual([{ sport: "tennis", count: 1 }]);
+  });
+
+  it("takes them on the address, refusing what it does not understand", async () => {
+    expect((await ask("?lang=ta")).coaches.map((c: PublicCoach) => c.id)).toEqual([bala]);
+    expect((await ask("?level=advanced&ages=adults")).coaches.map((c: PublicCoach) => c.id)).toEqual([bala]);
+    for (const bad of ["?lang=fr", "?level=all", "?ages=kids"]) expect((await GET(new NextRequest(`http://localhost/api/coaches${bad}`))).status).toBe(400);
+  });
+});
+
 /** How many times the database is asked while `read` runs. */
 async function queries<T>(read: () => Promise<T>): Promise<{ value: T; queries: number }> {
   const spy = vi.spyOn(getDb(), "prepare");
@@ -153,7 +262,7 @@ async function queries<T>(read: () => Promise<T>): Promise<{ value: T; queries: 
 }
 
 /** Every page of an answer, followed by `next` until none is left, each checked to say the same total. */
-async function everyPage(query: string): Promise<{ ids: number[]; total: number; pages: number; first: { sports: { sport: string; count: number }[]; areas: { area: string; count: number }[] } }> {
+async function everyPage(query: string): Promise<{ ids: number[]; total: number; pages: number; first: Omit<CoachPage, "coaches" | "total" | "next"> }> {
   const first = await ask(query);
   const ids: number[] = first.coaches.map((c: PublicCoach) => c.id);
   let pages = 1;
@@ -171,6 +280,9 @@ describe("more coaches than were once read (B147)", () => {
   // 1,200 coaches of volleyball at three venues, 400 each, named in order, so venue then name is the order they were
   // made in. Every tenth is retired (the 5th, the 15th…); the odd ones take lessons on `weekday`, the even ones on `otherDay`; the 1,100th
   // alone also coaches table tennis. A private venue's 100 volleyball coaches are never listed nor counted.
+  // What each is said to teach (B142), by its number `n` (`said` below): English for all but every 20th from the 3rd,
+  // Malay for the even ones, Tamil for the 1,100th; for volleyball, a level (none said for every third, beginner, or
+  // beginner and intermediate) and ages (6–12, 16 and over, none, up to 10); nothing at all for every 20th from the 7th.
   const BULK = 1200;
   let made: { id: number; i: number; venue: number }[] = [];
   let farside: number;
@@ -196,9 +308,35 @@ describe("more coaches than were once read (B147)", () => {
     await getDb()
       .prepare("INSERT INTO coaches (venue_id, name, sports, rate) SELECT ?, 'Hidden ' || i, 'volleyball', 50 FROM generate_series(1, 100) AS i")
       .run(condo);
+    await getDb().exec(`
+      UPDATE coaches SET teaching_languages = ARRAY['en'] WHERE name LIKE 'Hidden %';
+      UPDATE coaches SET teaching_languages =
+             (CASE WHEN substr(name, 6)::int % 20 = 3 THEN ARRAY[]::text[] ELSE ARRAY['en'] END)
+          || (CASE WHEN substr(name, 6)::int % 2 = 0 THEN ARRAY['ms'] ELSE ARRAY[]::text[] END)
+          || (CASE WHEN substr(name, 6)::int = 1100 THEN ARRAY['ta'] ELSE ARRAY[]::text[] END)
+       WHERE name LIKE 'Bulk %';
+      INSERT INTO coach_teaching (coach_id, sport, levels, age_min, age_max)
+      SELECT id, 'volleyball',
+             CASE n % 3 WHEN 0 THEN ARRAY[]::text[] WHEN 1 THEN ARRAY['beginner'] ELSE ARRAY['beginner', 'intermediate'] END,
+             CASE n % 4 WHEN 0 THEN 6 WHEN 1 THEN 16 END,
+             CASE n % 4 WHEN 0 THEN 12 WHEN 3 THEN 10 END
+        FROM (SELECT id, substr(name, 6)::int AS n FROM coaches WHERE name LIKE 'Bulk %') b
+       WHERE n % 20 <> 7 AND NOT (n % 3 = 0 AND n % 4 = 2);
+    `);
   });
 
   const active = () => made.filter((c) => c.i % 10 !== 5);
+  /** What coach `n` is said to teach, as the SQL above says it: null where nothing is said for volleyball. */
+  const said = (n: number) => {
+    const languages = [...(n % 20 === 3 ? [] : ["en"]), ...(n % 2 === 0 ? ["ms"] : []), ...(n === 1100 ? ["ta"] : [])];
+    const levels = n % 3 === 0 ? [] : n % 3 === 1 ? ["beginner"] : ["beginner", "intermediate"];
+    const [min, max] = [[6, 12], [16, null], [null, null], [null, 10]][n % 4];
+    const row = n % 20 === 7 || (levels.length === 0 && min === null && max === null) ? null : { levels, min, max };
+    return { languages, row };
+  };
+  const reaches = (row: { min: number | null; max: number | null } | null, lo: number, hi: number) =>
+    !!row && (row.min !== null || row.max !== null) && (row.min ?? 0) <= hi && (row.max ?? 99) >= lo;
+  const GROUPS = { children: [0, 12], teens: [13, 17], adults: [18, 99] } as const;
 
   it("reaches every matching coach once, past the 500th and the 1,000th, in a fixed order, counting each exactly", async () => {
     const all = await everyPage("?sport=volleyball");
@@ -257,6 +395,64 @@ describe("more coaches than were once read (B147)", () => {
     expect(many.value.coaches).toHaveLength(MOST_COACHES);
     expect(many.queries).toBe(few.queries);
     expect(many.queries).toBeLessThanOrEqual(5);
+    // As many with every choice of what a coach teaches (B142).
+    const chosen = await queries(() => findCoaches({ sport: "volleyball", language: "en", level: "beginner", ages: "adults" }, 60));
+    expect(chosen.value.coaches).toHaveLength(MOST_COACHES);
+    expect(chosen.queries).toBe(few.queries);
+  });
+
+  it("finds by the language a coach teaches in past the 500th and the 1,000th, counting each language exactly (B142)", async () => {
+    const english = await everyPage("?sport=volleyball&lang=en");
+    const expected = active().filter((c) => said(c.i).languages.includes("en"));
+    expect(expected).toHaveLength(1020);
+    expect(english.total).toBe(1020);
+    // Every one once, in the same fixed order; never one with no language said (every 20th from the 3rd).
+    expect(english.ids).toEqual(expected.map((c) => c.id));
+    expect(english.pages).toBe(Math.ceil(1020 / MOST_COACHES));
+    expect(english.ids).not.toContain(made.find((c) => c.i === 3)!.id);
+    // Each language counted without the language chosen, the rest with it; the private venue's never.
+    expect(english.first.languages).toEqual([
+      { language: "en", count: 1020 },
+      { language: "ms", count: 600 },
+      { language: "ta", count: 1 },
+    ]);
+    const levelCount = (level: string) => expected.filter((c) => said(c.i).row?.levels.includes(level)).length;
+    expect(english.first.levels).toEqual([
+      { level: "beginner", count: levelCount("beginner") },
+      { level: "intermediate", count: levelCount("intermediate") },
+    ]);
+    expect(levelCount("beginner")).toBeGreaterThan(500);
+    expect(english.first.ageGroups).toEqual(
+      (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((ages) => ({ ages, count: expected.filter((c) => reaches(said(c.i).row, ...GROUPS[ages])).length }))
+    );
+    expect(english.first.sports).toContainEqual({ sport: "volleyball", count: 1020 });
+  });
+
+  it("finds by a level and an age group with the other choices, every page, never a coach who said nothing (B142)", async () => {
+    const query = "?sport=volleyball&area=Bulkton&level=beginner&ages=adults";
+    const found = await everyPage(query);
+    const expected = active().filter((c) => c.venue !== farside && said(c.i).row?.levels.includes("beginner") && reaches(said(c.i).row, 18, 99));
+    expect(expected.length).toBeGreaterThan(MOST_COACHES);
+    expect(found.total).toBe(expected.length);
+    expect(found.ids).toEqual(expected.map((c) => c.id));
+    const silent = new Set(made.filter((c) => said(c.i).row === null).map((c) => c.id));
+    expect(found.ids.some((id) => silent.has(id))).toBe(false);
+    // Each area counted with the level and ages chosen, and the activity only where they are said of it.
+    expect(found.first.areas).toEqual([
+      { area: "Bulkton", count: expected.length },
+      { area: "Farside", count: active().filter((c) => c.venue === farside && said(c.i).row?.levels.includes("beginner") && reaches(said(c.i).row, 18, 99)).length },
+    ]);
+    expect(found.first.sports).toEqual([{ sport: "volleyball", count: expected.length }]);
+    // Beyond 500: every beginner, counted exactly with nothing else of what they teach asked.
+    const beginners = await ask("?sport=volleyball&level=beginner");
+    const allBeginners = active().filter((c) => said(c.i).row?.levels.includes("beginner"));
+    expect(allBeginners.length).toBeGreaterThan(500);
+    expect(beginners.total).toBe(allBeginners.length);
+    expect(beginners.coaches.map((c: PublicCoach) => c.id)).toEqual(allBeginners.slice(0, MOST_COACHES).map((c) => c.id));
+    // The 1,100th teaches beginners volleyball and says nothing of table tennis: table tennis has no beginner's coach.
+    expect(said(1100).row?.levels).toContain("beginner");
+    expect(beginners.sports.map((x: { sport: string }) => x.sport)).not.toContain("table_tennis");
+    expect((await ask("?sport=volleyball")).sports).toContainEqual({ sport: "table_tennis", count: 1 });
   });
 
   it("past the last page, nothing, still saying how many match", async () => {

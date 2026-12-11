@@ -113,17 +113,20 @@ a starting price ([below](#prices-on-a-card)).
 ### Prices on a card
 
 Which price a card says depends on what was asked (B141,
-[known limitations](../roadmap/known-limitations.md)); the pricing rules
+[known limitations](../roadmap/known-limitations.md); the owner's decision of
+11 December 2026: *From* pricing on general venue discovery cards, while a
+search for a date and a time says the prices actually available); the pricing rules
 themselves are the same everywhere ([pricing](pricing.md)), and checkout is
 always charged the server's quote for the booking made
 ([`GET /api/quote`](../architecture/http-api.md)).
 
 - **No date or time asked** (the front page's venue cards): each activity's
   lowest configured rate among the resources that take it, in its own unit,
-  always said as a starting price, *from RM12 a court-hour*, even where every
-  time costs the same, since the time, length and the venue's pricing rules
-  decide what a booking costs (`startingPriceText`); *Free* only where no
-  rate is anything.
+  always said as a starting price, *From RM12 a court-hour*, *From RM4 a
+  person an hour* (*Dari RM12 …*, *… RM12 起*, *… RM12 முதல்*), even where
+  every time costs the same, since the time, length and the venue's pricing
+  rules decide what a booking costs (`startingPriceText`); *Free* only where
+  no rate is anything.
 - **A date and a time asked** (court search's cards, [results by
   venue](#results-by-venue)): the lowest price among the times actually free
   for what was asked, each the server's price for that slot, its length and
@@ -152,7 +155,7 @@ always charged the server's quote for the booking made
 Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
 (*B141*: only free resources, priced for the slot, equal to the quote for it),
 `tests/components/search-by-venue.test.tsx` (*B141*),
-`tests/components/home-venues.test.tsx`,
+`tests/components/home-venues.test.tsx` (*B141*: *From* in all four languages),
 `tests/components/classes-coaching.test.tsx`.
 
 ### Search defaults and empty results
