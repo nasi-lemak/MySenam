@@ -11,6 +11,7 @@ import { SetupChecklist } from "@/components/admin/SetupChecklist";
 import { BookingLinkCard } from "@/components/admin/BookingLinkCard";
 import { ApprovalsReview, RevocationFlags } from "@/components/admin/ApprovalsPanel";
 import MembershipFlags from "@/components/admin/MembershipFlags";
+import { TodayPlaceholder } from "@/components/admin/TodayOverview";
 import type { ManagedVenue } from "@/components/admin/shared";
 import { TwoFactorPanel } from "@/components/admin/TwoFactorPanel";
 import { AssistantsPanel } from "@/components/admin/AssistantsPanel";
@@ -317,12 +318,20 @@ export default function AdminPage() {
       ))}
     </>
   ) : null;
-  // Where a screen's script is still arriving: its place kept, so what is below does not jump when it comes.
-  const opening = (
-    <div className="min-h-64 rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500" role="status">
-      {t("sh.tabLoading")}
-    </div>
-  );
+  // Where a screen's script is still arriving: its place kept, so what is below does not jump when it comes. The day
+  // list's opens on *Today* unless the address names a day: its place is *Today*'s own, as the day list keeps it while
+  // the day is read (B137).
+  const opening =
+    tab === "bookings" && !new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).has("date") ? (
+      <div role="status">
+        <span className="sr-only">{t("sh.tabLoading")}</span>
+        <TodayPlaceholder walkIn={venues.length > 0} />
+      </div>
+    ) : (
+      <div className="min-h-64 rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500" role="status">
+        {t("sh.tabLoading")}
+      </div>
+    );
 
   // Times on every screen below are read in the zone of the venue they belong to (useStaffClock).
   return (

@@ -39,6 +39,7 @@ import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
 import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/device-bookings";
 import { rememberedGuest } from "@/lib/guest-memory";
+import { signedInUser } from "@/components/signed-in";
 
 interface Result {
   booking: Booking;
@@ -162,18 +163,22 @@ export default function MyBookingPage() {
 
   useEffect(() => {
     let live = true;
-    fetch("/api/my/bookings", { cache: "no-store" })
+    // A guest: the bookings this device knows, and the number it last booked with, so nothing is typed twice.
+    const asGuest = () => {
+      setOnDevice(deviceBookings(todayISO()));
+      const guest = rememberedGuest();
+      if (guest) setPhone((v) => v || guest.phone);
+      setSignedIn(false);
+    };
+    // Who is signed in is the header's question for this page (components/signed-in.ts): the account's bookings are
+    // asked only of an account, never refused to a guest (B98).
+    signedInUser()
+      .then((user) => (user ? fetch("/api/my/bookings", { cache: "no-store" }) : null))
       .then(async (res) => {
         if (!live) return;
-        const data = res.ok ? await readJson(res) : null;
-        // Signed out, the route answers 401; anything but a list is taken as signed out too.
-        if (!Array.isArray(data?.bookings)) {
-          // A guest: the bookings this device knows, and the number it last booked with, so nothing is typed twice.
-          setOnDevice(deviceBookings(todayISO()));
-          const guest = rememberedGuest();
-          if (guest) setPhone((v) => v || guest.phone);
-          return setSignedIn(false);
-        }
+        const data = res?.ok ? await readJson(res) : null;
+        // Anything but a list (signed out since, or the request refused) is taken as signed out too.
+        if (!Array.isArray(data?.bookings)) return asGuest();
         setMine(data.bookings);
         setSignedIn(true);
       })

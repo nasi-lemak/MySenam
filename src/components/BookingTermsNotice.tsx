@@ -24,24 +24,55 @@ function writeLocal(venueId: number, version: string) {
   }
 }
 
+type TermsAnswer = { terms: BookingTerms; dismissed: boolean | null; you: YourStanding | null } | null;
+
+/**
+ * The answers a page has had, by address, for the forms it opens one after another (B98): a venue's booking grid
+ * opens a new form for each time picked, and booking does not change the venue's rules, so the second form takes the
+ * first one's answer. Held by the page that opens the forms (`useTermsMemo`), so a new page, signed in since, asks again.
+ */
+export type TermsMemo = Map<string, Promise<TermsAnswer>>;
+
+/** One memo for as long as the component holding it is shown. */
+export function useTermsMemo(): TermsMemo {
+  const [memo] = useState<TermsMemo>(() => new Map());
+  return memo;
+}
+
 /**
  * "Before you book": the venue's cancellation, no-show and payment rules,
  * next to the button that commits to them (lib/booking-terms.ts). Can be put
  * away for this venue until its rules change; the customer's own strikes are
- * shown regardless.
+ * shown regardless. Given a `memo`, it asks only what the page has not asked already.
  */
-export default function BookingTermsNotice({ venueId, sport }: { venueId: number; sport?: string }) {
+export default function BookingTermsNotice({ venueId, sport, memo }: { venueId: number; sport?: string; memo?: TermsMemo }) {
   const t = useT();
   const [terms, setTerms] = useState<BookingTerms | null>(null);
   const [you, setYou] = useState<YourStanding | null>(null);
   const [open, setOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
 
+  const url = `/api/venues/${venueId}/terms${sport ? `?sport=${sport}` : ""}`;
   useEffect(() => {
-    void fetch(`/api/venues/${venueId}/terms${sport ? `?sport=${sport}` : ""}`, { cache: "no-store" })
-      .then((r) => (r.ok ? readJson(r) : null))
-      .then((d: { terms: BookingTerms; dismissed: boolean | null; you: YourStanding | null } | null) => {
-        if (!d) return;
+    let asked = memo?.get(url);
+    if (!asked) {
+      asked = fetch(url, { cache: "no-store" }).then((r) => (r.ok ? (readJson(r) as Promise<TermsAnswer>) : null));
+      // A failed or refused answer is not kept: the next form asks again.
+      const kept = asked;
+      memo?.set(url, kept);
+      kept.then(
+        (d) => {
+          if (!d && memo?.get(url) === kept) memo.delete(url);
+        },
+        () => {
+          if (memo?.get(url) === kept) memo.delete(url);
+        }
+      );
+    }
+    let live = true;
+    void asked
+      .then((d) => {
+        if (!d || !live) return;
         setTerms(d.terms);
         setYou(d.you);
         setSignedIn(d.dismissed !== null);
@@ -49,7 +80,10 @@ export default function BookingTermsNotice({ venueId, sport }: { venueId: number
         setOpen(!dismissed);
       })
       .catch(() => undefined);
-  }, [venueId, sport]);
+    return () => {
+      live = false;
+    };
+  }, [url, venueId, memo]);
 
   if (!terms) return null;
 
@@ -57,6 +91,9 @@ export default function BookingTermsNotice({ venueId, sport }: { venueId: number
     if (!terms) return;
     setOpen(false);
     writeLocal(venueId, terms.version);
+    // Put away for the forms this page opens next, as it is for the account.
+    const asked = memo?.get(url);
+    if (asked && signedIn) memo?.set(url, asked.then((d) => (d ? { ...d, dismissed: true } : d)));
     if (signedIn)
       await fetch(`/api/venues/${venueId}/terms`, {
         method: "POST",

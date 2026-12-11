@@ -24,8 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("meta.title"),
     description: t("meta.description"),
-    // Added to a home screen: its icon, and a title bar in the site's colour (app/manifest.ts).
-    icons: { apple: "/app-icon/192" },
+    // Added to a home screen: its icon, and a title bar in the site's colour (app/manifest.ts). The same icon in the
+    // browser's tab, named here so a first visit does not ask for a `/favicon.ico` there is none of (B98).
+    icons: { icon: [{ url: "/app-icon/192", type: "image/png", sizes: "192x192" }], apple: "/app-icon/192" },
     appleWebApp: { capable: true, title: siteName() },
     // A staging or acceptance install (invented data only) is kept out of search engines, page by page as well as in
     // robots.txt; a page that sets its own `robots` is already noindex.

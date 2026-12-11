@@ -37,7 +37,11 @@ styles in use).
 - **`link`**: an action inside a line of text.
 
 Sizes: `lg` 44 px for customers' touch targets, `md` 40 px, `sm` 32 px for staff density. Nothing a person taps is
-under 24 px (WCAG 2.2, 2.5.8). While the server has not answered, a button is `busy`: disabled, `aria-busy`, and saying
+under 24 px (WCAG 2.2, 2.5.8). A control that is not a `Button` (a link in a line, a field, a chip) is 44 px tall on a
+phone and on any touch screen with `TAP` (its own height again from 640 px with a mouse) or `TAP_NAV` (the header's,
+36 px from 1,024 px with a mouse), both in `ui/Button.tsx`; a staff control a tablet at the counter is tapped on takes
+`pointer-coarse:min-h-11`. A box to tick is drawn at least 24 px on a touch screen (`app/globals.css`), its label the
+larger target where it is one. While the server has not answered, a button is `busy`: disabled, `aria-busy`, and saying
 so (*Recording…*). Nothing looks done before it is.
 
 ## Colour, type and space

@@ -43,7 +43,7 @@ import { SessionMessageButton } from "./SessionMessages";
 import { StatusPill } from "@/components/StatusPill";
 import { KitStillOut } from "./KitStillOut";
 import { DeskExtras } from "./DeskExtras";
-import { TodayOverview } from "./TodayOverview";
+import { TodayOverview, TodayPlaceholder } from "./TodayOverview";
 import { FocusPanel } from "./FocusPanel";
 import { StaffDateWords } from "./StaffDateWords";
 import { WalkInSheet, type WalkInBooked } from "./WalkInSheet";
@@ -1271,8 +1271,8 @@ export function BookingsTab({
             onWalkIn={venues.length > 0 ? () => setWalkIn("today") : undefined}
           />
         ) : (
-          // Its place kept while the day is read, so nothing below moves when it arrives.
-          <div className="min-h-32 rounded-xl border border-slate-200 bg-white" aria-hidden="true" data-testid="today-placeholder" />
+          // Its place kept while the day is read, sized like it, so nothing below moves when it arrives (B137).
+          <TodayPlaceholder walkIn={venues.length > 0} />
         ))}
       {walkIn === "today" && walkInSheet}
       {decisions}
@@ -1404,11 +1404,11 @@ export function BookingsTab({
 
       {bookings && bookings.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="day-filters">
-          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1">
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1 pointer-coarse:min-h-11">
             <input type="checkbox" className="h-5 w-5" checked={onlyUnpaid} onChange={(e) => setOnlyUnpaid(e.target.checked)} />
             {t("p8a.day.unpaid")}
           </label>
-          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1">
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1 pointer-coarse:min-h-11">
             <input type="checkbox" className="h-5 w-5" checked={onlyNotIn} onChange={(e) => setOnlyNotIn(e.target.checked)} />
             {t("p8a.day.notIn")}
           </label>
@@ -2262,7 +2262,7 @@ function SeriesChip({ b, act }: { b: AdminBookingRow; act: Act }) {
     <button
       onClick={() => act.paySeries(b.seriesCode!)}
       title={t("bk.seriesPayAll", { series: b.seriesCode })}
-      className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-violet-50 text-[10px] font-semibold text-violet-700 hover:bg-violet-100"
+      className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-violet-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-[10px] font-semibold text-violet-700 hover:bg-violet-100"
     >
       🔁
     </button>
@@ -2285,7 +2285,7 @@ function StaffNote({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   if (!b.staffNote)
     return (
-      <button type="button" onClick={() => act.writeNote(b)} className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-slate-600 hover:text-brand-700" title={t("bk.writeNote")} aria-label={t("bk.writeNote")}>
+      <button type="button" onClick={() => act.writeNote(b)} className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-slate-600 hover:text-brand-700 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title={t("bk.writeNote")} aria-label={t("bk.writeNote")}>
         📝
       </button>
     );
@@ -2295,11 +2295,11 @@ function StaffNote({ b, act }: { b: AdminBookingRow; act: Act }) {
         type="button"
         onClick={() => act.writeNote(b)}
         title={t("bk.changeNote")}
-        className="mt-1 block max-w-xs rounded bg-amber-50 px-2 py-0.5 text-left text-xs text-amber-900 ring-1 ring-amber-200"
+        className="mt-1 block max-w-xs rounded bg-amber-50 px-2 py-0.5 text-left text-xs text-amber-900 ring-1 ring-amber-200 pointer-coarse:min-h-11"
       >
         📝 {b.staffNote}
       </button>
-      <button type="button" onClick={() => act.showNoteHistory(b)} className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-slate-600 hover:text-brand-700" title={t("sec.note.historyButton")} aria-label={t("sec.note.historyButton")}>
+      <button type="button" onClick={() => act.showNoteHistory(b)} className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-slate-600 hover:text-brand-700 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title={t("sec.note.historyButton")} aria-label={t("sec.note.historyButton")}>
         🕘
       </button>
     </>

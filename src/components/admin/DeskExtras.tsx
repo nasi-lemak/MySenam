@@ -8,7 +8,8 @@ import type { AddonPurchaseView } from "@/lib/addon-purchases";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 
-const CHIP = "inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold transition";
+/** 28 px at the desk with a mouse; 44 on a touch screen, the tablet at the counter (B97). */
+const CHIP = "inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold transition pointer-coarse:min-h-11";
 
 type Offered = { id: number; name: string; kind: "rental" | "sale"; price: number; left: number | null };
 
@@ -81,7 +82,7 @@ export function DeskExtras({
           {t(`c.via.${m}`)}
         </button>
       ))}
-      <button type="button" onClick={() => setTaking(null)} aria-label={t("c.cancel")} className="px-1 text-xs text-slate-500">
+      <button type="button" onClick={() => setTaking(null)} aria-label={t("c.cancel")} className="inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-xs text-slate-500 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
         ✕
       </button>
     </span>
@@ -105,13 +106,13 @@ export function DeskExtras({
               type="button"
               disabled={!confirmed}
               onClick={() => setTaking(p.id)}
-              className="rounded bg-amber-50 px-2 py-0.5 text-left font-medium text-amber-800 ring-1 ring-amber-200"
+              className="rounded bg-amber-50 px-2 py-0.5 text-left font-medium text-amber-800 ring-1 ring-amber-200 pointer-coarse:min-h-11"
             >
               🎒 {t(p.paying ? "xa.bk.paying" : "xa.bk.owed", { lines: linesText(p), amount: money(p.amount) })}
               {p.boughtBy === "player" && ` · ${t("xa.bk.player", { name: p.name })}`}
             </button>
             {confirmed && (
-              <button type="button" disabled={busy} onClick={() => void post({ action: "remove", purchaseId: p.id }, t("xa.bk.removed", { code }))} className="text-slate-500 underline">
+              <button type="button" disabled={busy} onClick={() => void post({ action: "remove", purchaseId: p.id }, t("xa.bk.removed", { code }))} className="inline-flex min-h-6 items-center text-slate-500 underline pointer-coarse:min-h-11">
                 {t("xa.bk.remove")}
               </button>
             )}
@@ -120,7 +121,7 @@ export function DeskExtras({
       )}
       {confirmed &&
         (offered === null ? (
-          <button type="button" onClick={() => void openPicker()} className="mt-1 inline-flex min-h-6 items-center font-medium text-brand-700 underline" data-testid={`desk-extras-add-${code}`}>
+          <button type="button" onClick={() => void openPicker()} className="mt-1 inline-flex min-h-6 items-center font-medium text-brand-700 underline pointer-coarse:min-h-11" data-testid={`desk-extras-add-${code}`}>
             {t("xa.bk.add")}
           </button>
         ) : (
@@ -140,11 +141,11 @@ export function DeskExtras({
                       {a.left !== null ? ` · ${t("xa.bk.left", { n: a.left })}` : ""}
                     </span>
                     <span className="flex items-center gap-1">
-                      <button type="button" onClick={() => set(q - 1)} disabled={q === 0} aria-label={t("xa.bk.less", { name: a.name })} className="h-6 w-6 rounded border border-slate-300 disabled:opacity-30">
+                      <button type="button" onClick={() => set(q - 1)} disabled={q === 0} aria-label={t("xa.bk.less", { name: a.name })} className="h-6 w-6 rounded border border-slate-300 disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11">
                         −
                       </button>
                       <span className="w-4 text-center tabular-nums">{q}</span>
-                      <button type="button" onClick={() => set(q + 1)} disabled={q >= most} aria-label={t("xa.bk.more", { name: a.name })} className="h-6 w-6 rounded border border-slate-300 disabled:opacity-30">
+                      <button type="button" onClick={() => set(q + 1)} disabled={q >= most} aria-label={t("xa.bk.more", { name: a.name })} className="h-6 w-6 rounded border border-slate-300 disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11">
                         +
                       </button>
                     </span>
@@ -161,7 +162,7 @@ export function DeskExtras({
                     {t("xa.bk.addFree")}
                   </button>
                 ))}
-              <button type="button" onClick={() => { setOffered(null); setPicked({}); }} aria-label={t("c.cancel")} className="px-1 text-slate-500">
+              <button type="button" onClick={() => { setOffered(null); setPicked({}); }} aria-label={t("c.cancel")} className="inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-slate-500 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
                 ✕
               </button>
             </div>

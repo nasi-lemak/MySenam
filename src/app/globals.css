@@ -165,3 +165,30 @@ body {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
+
+/*
+ * The map's zoom buttons (Leaflet's own, 30 px) are 44 px on a phone and on any touch screen (B97), as the rest of the
+ * booking path; its credit is a link under the map (components/PinMap.tsx). Leaflet's rule is `.leaflet-touch
+ * .leaflet-bar a`: this one is more specific, whichever stylesheet comes last.
+ */
+@media (width < 40rem), (pointer: coarse) {
+  .pin-map .leaflet-control-zoom.leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}
+
+/*
+ * A box to tick is at least 24 px on a touch screen (WCAG 2.2, 2.5.8; B97), where the browser's own is 13: on the
+ * dashboard's tablet view most were. In the base layer, so a control's own size classes still win where they are
+ * larger; the label around it is the larger target where a screen makes it one.
+ */
+@layer base {
+  @media (pointer: coarse) {
+    :where(input[type="checkbox"], input[type="radio"]) {
+      min-width: 1.5rem;
+      min-height: 1.5rem;
+    }
+  }
+}

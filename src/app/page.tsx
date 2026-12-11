@@ -8,6 +8,7 @@ import { HomeSearch } from "./HomeSearch";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
 import { HomeLink } from "@/components/home/HomeLink";
 import { VenueCard } from "@/components/home/VenueCard";
+import { TAP } from "@/components/ui/Button";
 import { ALL_ACTIVITIES, homeScope, panelParams, readHomeChoice, type HomeModeOffer } from "@/lib/home-modes";
 import { addDays, isPastSlot, todayISO } from "@/lib/time";
 import { NoticeBar } from "@/components/NoticeBar";
@@ -171,8 +172,9 @@ export default async function HomePage({
     const qs = q.toString();
     return fromHere(qs ? `/venue/${id}?${qs}` : `/venue/${id}`);
   };
+  // 44 pixels tall on a phone and any touch screen (B97), 36 with a mouse on a wider one.
   const chip = (on: boolean) =>
-    `inline-flex min-h-9 items-center rounded-full border px-3 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`;
+    `inline-flex min-h-11 items-center rounded-full border px-3 sm:min-h-9 pointer-coarse:min-h-11 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`;
 
   return (
     <div className="space-y-10">
@@ -281,7 +283,7 @@ export default async function HomePage({
               <select
                 name="area"
                 defaultValue={area ?? ""}
-                className="rounded-md border border-slate-300 px-2 py-1.5"
+                className={`rounded-md border border-slate-300 px-2 py-1.5 ${TAP}`}
                 aria-label={t("search.area")}
               >
                 <option value="">
@@ -293,7 +295,7 @@ export default async function HomePage({
                   </option>
                 ))}
               </select>
-              <button type="submit" className="rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white">
+              <button type="submit" className={`rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white ${TAP}`}>
                 {t("search.area")}
               </button>
             </form>
@@ -316,7 +318,7 @@ export default async function HomePage({
             );
           })}
           {has.length > 0 && (
-            <HomeLink href={link({ area, has: [] })} scroll={false} className="text-brand-700 underline">
+            <HomeLink href={link({ area, has: [] })} scroll={false} className={`inline-flex items-center text-brand-700 underline ${TAP}`}>
               {t("fac.clear")}
             </HomeLink>
           )}

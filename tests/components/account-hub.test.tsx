@@ -6,7 +6,7 @@ const { router } = vi.hoisted(() => ({ router: { push: () => {}, replace: vi.fn(
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/account" }));
 
 import AccountHub from "../../src/app/account/AccountHub";
-import { LazySection } from "../../src/app/account/sections";
+import { LazySection, SETTLE_MS } from "../../src/app/account/sections";
 import ManagedPeople from "../../src/components/ManagedPeople";
 import { LanguageProvider } from "../../src/components/Language";
 import { addDays, todayISO } from "../../src/lib/time";
@@ -243,6 +243,75 @@ describe("a part drawn only near the screen", () => {
     expect(part.dataset.state).toBe("shown");
     expect(part.style.minHeight).toBe("");
     expect(screen.getByText("the detail")).toBeTruthy();
+  });
+
+  describe("once its detail is drawn (B137)", () => {
+    let sized: (() => void)[];
+    /** Where the detail ends, measured from the section's top: jsdom draws no layout, so the test says. */
+    let detailBottom: number;
+    beforeEach(() => {
+      sized = [];
+      detailBottom = 0;
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            sized.push(callback);
+          }
+          observe() {}
+          disconnect() {}
+          unobserve() {}
+        }
+      );
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const bottom = this.dataset.testid?.startsWith("hub-") ? 0 : detailBottom;
+        return { top: 0, bottom, height: bottom, left: 0, right: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    /** Comes near the screen; the clock is the test's from here. */
+    const near = async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await act(async () => observers[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    };
+
+    it("keeps its place while its parts are still asking for what they show, and lets it go once they are still", async () => {
+      await show(
+        <LazySection id="money" title="Money" reserve={420}>
+          <p>the detail</p>
+        </LazySection>
+      );
+      const part = screen.getByTestId("hub-money");
+      await near();
+      // Drawn, its parts not yet filled: the place is kept, rather than falling to the heading and climbing back.
+      expect(screen.getByText("the detail")).toBeTruthy();
+      expect(part.style.minHeight).toBe("420px");
+      // A part fills, smaller than the place: still kept, and the wait starts again.
+      detailBottom = 200;
+      await act(async () => sized[0]());
+      await act(async () => void vi.advanceTimersByTime(SETTLE_MS - 1));
+      expect(part.style.minHeight).toBe("420px");
+      // Still for long enough: let go, in one step.
+      await act(async () => void vi.advanceTimersByTime(1));
+      expect(part.style.minHeight).toBe("");
+    });
+
+    it("lets its place go at once when the detail fills it, when nothing moves", async () => {
+      await show(
+        <LazySection id="money" title="Money" reserve={420}>
+          <p>the detail</p>
+        </LazySection>
+      );
+      const part = screen.getByTestId("hub-money");
+      await near();
+      expect(part.style.minHeight).toBe("420px");
+      detailBottom = 480;
+      await act(async () => sized[0]());
+      expect(part.style.minHeight).toBe("");
+    });
   });
 
   it("is drawn at once when the address asks for it or a place inside it", async () => {

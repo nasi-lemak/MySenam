@@ -15,6 +15,7 @@ import { money, shortDate } from "@/lib/region";
 import { sourceQuery } from "@/lib/booking-source";
 import { GameCard } from "@/components/games/GameCard";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
+import { TAP } from "@/components/ui/Button";
 
 /** "Today", "Tomorrow" or the day itself. */
 export function dayWord(t: T, date: string): string {
@@ -32,7 +33,7 @@ export function SectionHead({ id, title, all }: { id: string; title: string; all
         {title}
       </h2>
       {all && (
-        <Link href={all.href} className="shrink-0 text-sm font-semibold text-brand-700 hover:underline">
+        <Link href={all.href} className={`inline-flex shrink-0 items-center text-sm font-semibold text-brand-700 hover:underline ${TAP}`}>
           {all.label} →
         </Link>
       )}

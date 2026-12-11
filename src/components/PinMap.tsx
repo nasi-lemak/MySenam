@@ -5,6 +5,7 @@ import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { region } from "@/lib/region";
 import { BRAND } from "@/lib/brand-colours";
+import { TAP } from "@/components/ui/Button";
 
 export interface MapPoint {
   lat: number;
@@ -12,6 +13,10 @@ export interface MapPoint {
 }
 
 const STREET_ZOOM = 17;
+/** OpenStreetMap's tiles, which ask for credit (drawn under the map) and light use. */
+export const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** How near the screen the map is before its script and tiles are fetched, in pixels: about a phone's screen. */
+const NEAR_PX = 600;
 
 /** A pin in the brand's blue drawn in place, so there are no marker images to ship. */
 const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 0C6.3 0 0 6.2 0 13.9 0 24.3 14 40 14 40s14-15.7 14-26.1C28 6.2 21.7 0 14 0z" fill="${BRAND.primary}"/><circle cx="14" cy="14" r="5.5" fill="${BRAND.white}"/></svg>`;
@@ -25,9 +30,14 @@ const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="t
  * believe it.
  *
  * Leaflet reaches for `window` the moment it loads, so it is loaded here,
- * in the browser, rather than imported where the server would run it too.
- * Tiles are OpenStreetMap's, which ask for credit and light use; an
- * application form and an approvals list are both.
+ * in the browser, rather than imported where the server would run it too;
+ * and only once the map comes within a screen of being seen (B98): on a
+ * venue's page it is far below the grid, and its script and tiles wait until
+ * somebody scrolls towards it. Tiles are OpenStreetMap's, which ask for
+ * credit and light use; an application form and an approvals list are both.
+ * The credit is a link under the map, 44 pixels tall on a phone and any touch
+ * screen (B97), as Leaflet's own zoom buttons are made there (`.pin-map` in
+ * `app/globals.css`).
  */
 export default function PinMap({
   pin,
@@ -52,26 +62,41 @@ export default function PinMap({
   onPinNow.current = onPin;
   const editable = onPin !== undefined;
   const [ready, setReady] = useState(false);
+  // Near the screen, or a browser that cannot tell: the map is loaded.
+  const [near, setNear] = useState(false);
 
   // Where it opens: on the pin, on what the address found, or on the country.
   const start = useRef(pin ?? focus ?? found ?? null);
 
   useEffect(() => {
+    if (near) return;
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setNear(true);
+    }, { rootMargin: `${NEAR_PX}px 0px` });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (!near) return;
     let gone = false;
     void import("leaflet").then((mod) => {
       if (gone || !box.current) return;
       const L = (mod as unknown as { default?: typeof Leaflet }).default ?? mod;
       lib.current = L;
       const at = start.current;
-      const m = L.map(box.current, { scrollWheelZoom: false }).setView(
+      // The credit is drawn under the map instead (below), where it can be tapped.
+      const m = L.map(box.current, { scrollWheelZoom: false, attributionControl: false }).setView(
         // With nothing on it yet: the whole country.
         at ? [at.lat, at.lng] : region().map.center,
         at ? STREET_ZOOM : region().map.zoom
       );
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(m);
+      L.tileLayer(TILES, { maxZoom: 19 }).addTo(m);
       if (editable) m.on("click", (e: Leaflet.LeafletMouseEvent) => onPinNow.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
       map.current = m;
       setReady(true);
@@ -81,7 +106,7 @@ export default function PinMap({
       map.current?.remove();
       map.current = marker.current = ring.current = null;
     };
-  }, [editable]);
+  }, [editable, near]);
 
   const [pinLat, pinLng] = [pin?.lat, pin?.lng];
   useEffect(() => {
@@ -133,12 +158,20 @@ export default function PinMap({
   }, [ready, focusLat, focusLng]);
 
   return (
-    <div
-      ref={box}
-      style={{ height }}
-      className="relative z-0 w-full overflow-hidden rounded-lg border border-slate-300 bg-slate-100"
-      data-testid="pin-map"
-    />
+    <div>
+      <div
+        ref={box}
+        style={{ height }}
+        className="pin-map relative z-0 w-full overflow-hidden rounded-lg border border-slate-300 bg-slate-100"
+        data-testid="pin-map"
+        data-state={ready ? "shown" : "waiting"}
+      />
+      <p className="text-right text-xs text-fg-muted">
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center underline ${TAP}`} data-testid="map-credit">
+          &copy; OpenStreetMap
+        </a>
+      </p>
+    </div>
   );
 }
 

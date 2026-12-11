@@ -5,7 +5,7 @@ import { announce } from "@/components/ui/Announcer";
 import { newAttemptKey } from "@/lib/attempt-key";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
-import BookingTermsNotice from "@/components/BookingTermsNotice";
+import BookingTermsNotice, { useTermsMemo, type TermsMemo } from "@/components/BookingTermsNotice";
 import { Fragment, Suspense, type ReactNode, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Booking, busyness, COUNTER_METHODS, Court, CourtAvailability, hireDeposit, hiredByItem, isHire, isShared, MAX_RECUR_WEEKS, MAX_GROUP_COURTS, Sport, Pass, PublicPolicy, StartOption, VenueClosure, type CounterMethod } from "@/lib/types";
 import { headedRows, placesPerBooking } from "@/lib/court-activities";
@@ -59,7 +59,7 @@ import { promoDiscount } from "@/lib/promo-math";
 import type { PromoKind } from "@/lib/types";
 import { longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
 import { DateStrip } from "@/components/DateStrip";
-import { Button } from "@/components/ui/Button";
+import { Button, TAP } from "@/components/ui/Button";
 import type { LinkChannel } from "@/lib/booking-source";
 
 interface Props {
@@ -288,6 +288,8 @@ const hostingIntent = () => typeof window !== "undefined" && new URLSearchParams
 
 export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null, source = null }: Props) {
   const t = useT();
+  // The venue's booking terms, read once for every form this grid opens (B98): a booking does not change them.
+  const termsMemo = useTermsMemo();
   const [sport, setSport] = useState<Sport>(
     initial?.sport && sports.includes(initial.sport) ? initial.sport : sports[0]
   );
@@ -1054,6 +1056,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             loadAvailability();
           }}
           takeFocus={formTakesFocus}
+          termsMemo={termsMemo}
         />
       )}
 
@@ -1105,6 +1108,7 @@ function BookingForm({
   onBooked,
   onError,
   takeFocus,
+  termsMemo,
 }: {
   t: T;
   venueName: string;
@@ -1154,6 +1158,8 @@ function BookingForm({
   onError: (msg: string) => void;
   /** True when the form was opened from the keyboard: it takes focus once, on opening, so the next Tab is inside it. */
   takeFocus?: React.MutableRefObject<boolean>;
+  /** The venue's booking terms as the grid has read them, for the next form (B98). */
+  termsMemo?: TermsMemo;
 }) {
   const { start, length } = selection;
   const end = start + length;
@@ -1675,7 +1681,7 @@ function BookingForm({
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
         placeholder={t("auth.phonePlaceholder")}
-        className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+        className={`mt-1 w-36 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none ${TAP}`}
       />
     </label>
   );
@@ -1794,7 +1800,7 @@ function BookingForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("auth.namePlaceholder")}
-              className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+              className={`mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none ${TAP}`}
             />
           </label>
           {!atCounter && phoneField}
@@ -1806,7 +1812,7 @@ function BookingForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t("auth.emailPlaceholder")}
-              className="mt-1 w-44 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+              className={`mt-1 w-44 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none ${TAP}`}
             />
           </label>
         </BookingAs>
@@ -1828,7 +1834,7 @@ function BookingForm({
           <select
             value={weeks}
             onChange={(e) => setWeeks(Number(e.target.value))}
-            className="mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+            className={`mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none ${TAP}`}
           >
             <option value={1}>{t("form.justOnce")}</option>
             {Array.from({ length: maxWeeks - 1 }, (_, i) => i + 2).map((w) => (
@@ -2113,7 +2119,7 @@ function BookingForm({
           <select
             value={chargeTo ?? ""}
             onChange={(e) => setChargeTo(e.target.value === "" ? null : Number(e.target.value))}
-            className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900"
+            className={`rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900 ${TAP}`}
           >
             <option value="">{t("form.payMyself")}</option>
             {accounts.map((a) => (
@@ -2179,7 +2185,7 @@ function BookingForm({
           value={promoCode}
           onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
           placeholder="RAYA20"
-          className="w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none"
+          className={`w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none ${TAP}`}
         />
         {promoAsked !== "" &&
           (codeRefusal !== null ? (
@@ -2245,7 +2251,7 @@ function BookingForm({
             value={passCode}
             onChange={(e) => setPassCode(e.target.value.toUpperCase())}
             placeholder="PS-XXXXXX"
-            className="w-36 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none"
+            className={`w-36 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none ${TAP}`}
           />
         )}
       </div>
@@ -2281,7 +2287,7 @@ function BookingForm({
       {/* Signed out: their credit and passes are on their account, a sign-in away, and back to this choice. */}
       {signedOut && !atCounter && (
         <p className="mt-2 text-xs">
-          <a href={`/login?next=${encodeURIComponent(here)}`} className="font-medium text-brand-700 underline" data-testid="sign-in-for-credit">
+          <a href={`/login?next=${encodeURIComponent(here)}`} className={`inline-flex items-center font-medium text-brand-700 underline ${TAP}`} data-testid="sign-in-for-credit">
             {t("bf1.form.signIn")}
           </a>
         </p>
@@ -2305,7 +2311,7 @@ function BookingForm({
         </label>
       )}
       <div className="mt-3">
-        <BookingTermsNotice venueId={court.venueId} sport={court.sport} />
+        <BookingTermsNotice venueId={court.venueId} sport={court.sport} memo={termsMemo} />
       </div>
       {/* Why the last try was refused, here by the button where it is seen, and read out (audit R8 X2-6). */}
       {error && (
@@ -2427,7 +2433,8 @@ function TimePicker({
   /** Sold by the game: the numbers of games that fit, offered in place of a length (the form works the length out). */
   games?: number[];
 }) {
-  const field = "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
+  // 44 pixels tall on a phone and any touch screen (B97, `TAP`), as the rest of the booking path.
+  const field = `mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none ${TAP}`;
   const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   // Typed: "18:07", read as a minute of the day this booking's day (past midnight stays after it).
   const typed = (text: string) => {
