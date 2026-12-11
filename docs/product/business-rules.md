@@ -117,6 +117,11 @@ change, update this page, and update [feature status](feature-status.md).
   had already paid the rest online, what they paid stands on a receipt of its
   own, dated when it was paid, and the booking is unpaid for just the share.
   The same holds for a friend's share in a split cost.
+- **A court paid in full takes no game shares.** A game with a share is not
+  opened on a booking already paid in full, and once a game's booking is paid
+  in full no share is taken through the app and nobody is told to pay the
+  host (owner's decision, 11 December 2026;
+  [open games](../features/matchmaking.md#hosting-and-joining)).
 - **Chargebacks take back what they paid for.** Lost on a top-up, the credit
   goes (a balance can go below zero until the next top-up); on a gift voucher,
   the voucher is void, or its credit goes if redeemed; on a membership, it is

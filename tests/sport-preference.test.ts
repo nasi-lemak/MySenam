@@ -12,8 +12,10 @@ import {
   PLAY_HISTORY_DAYS,
   PLAY_SPORT_COOKIE,
   playSportCookie,
+  PLAY_KIND_MIN,
   playSportDefault,
   readPlaySportCookie,
+  recentPlay,
   recentPlaySports,
 } from "../src/lib/sport-preference";
 
@@ -157,5 +159,42 @@ describe("the sport Play and Games open on", () => {
       { sport: "badminton", times: 1, latest: expect.any(String) },
     ]);
     expect(await playSportDefault({ viewerId: entrant.id, offered: OFFERED })).toEqual({ sport: "tennis", source: "history" });
+  });
+});
+
+describe("a default for each activity (B122)", () => {
+  it("opens each activity on the person's own play of it, then on their play of every activity together", async () => {
+    // Badminton courts and games, three times; one tennis tournament entered; nothing on a ladder.
+    const both = await account();
+    for (let i = 0; i < 3; i++) await book("badminton", both);
+    const soon = addDays(todayISO(), 12);
+    await getDb().prepare("INSERT INTO tournament_entries (tournament_id, user_id, name) VALUES (?, ?, 'B')").run(await tournament("tennis", soon), both.id);
+    const played = await recentPlay(both.id);
+    expect(played.byKind.games).toEqual([{ sport: "badminton", times: 3, latest: expect.any(String) }]);
+    expect(played.byKind.tournaments).toEqual([{ sport: "tennis", times: 1, latest: soon }]);
+    expect(played.byKind.ladders).toEqual([]);
+    expect(played.all.map((p) => [p.sport, p.times])).toEqual([["badminton", 3], ["tennis", 1]]);
+
+    const base = { viewerId: both.id, cookie: "pickleball", offered: OFFERED };
+    // The tournaments view opens on the sport of their own entries, not on the badminton they play most.
+    expect(await playSportDefault({ ...base, kind: "tournaments" })).toEqual({ sport: "tennis", source: "activity" });
+    expect(await playSportDefault({ ...base, kind: "games" })).toEqual({ sport: "badminton", source: "activity" });
+    // An activity they have not played falls back to every activity together, as D2 did; then the choice by hand.
+    expect(await playSportDefault({ ...base, kind: "ladders" })).toEqual({ sport: "badminton", source: "history" });
+    expect(await playSportDefault(base)).toEqual({ sport: "badminton", source: "history" });
+    expect(await playSportDefault({ ...base, kind: "tournaments", offered: ["badminton", "pickleball"] })).toEqual({ sport: "badminton", source: "history" });
+    // The address still comes first.
+    expect(await playSportDefault({ ...base, kind: "tournaments", url: "pickleball" })).toEqual({ sport: "pickleball", source: "url" });
+  });
+
+  it("needs a game's sport played twice, as every activity does, and a competition's once", async () => {
+    expect(PLAY_KIND_MIN).toEqual({ games: 2, tournaments: 1, leagues: 1, ladders: 1 });
+    const once = await account();
+    await book("tennis", once);
+    expect(await playSportDefault({ viewerId: once.id, cookie: "pickleball", offered: OFFERED, kind: "games" })).toEqual({ sport: "pickleball", source: "chosen" });
+    const league = (await getDb().prepare("INSERT INTO leagues (venue_id, name, sport) VALUES (?, 'Box B', 'badminton') RETURNING id").get(venueId)) as { id: number };
+    await getDb().prepare("INSERT INTO league_players (league_id, user_id, name) VALUES (?, ?, 'C')").run(league.id, once.id);
+    expect(await playSportDefault({ viewerId: once.id, cookie: "pickleball", offered: OFFERED, kind: "leagues" })).toEqual({ sport: "badminton", source: "activity" });
+    expect(await playSportDefault({ viewerId: once.id, cookie: "pickleball", offered: OFFERED, kind: "games" })).toEqual({ sport: "pickleball", source: "chosen" });
   });
 });

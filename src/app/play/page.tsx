@@ -81,8 +81,8 @@ async function loadMode(mode: PlayMode, venueIds: number[] | undefined, sport: S
  * Play (docs/features/matchmaking.md#play-the-hub): somewhere to find a game, a competition and people to play with,
  * for somebody with nobody to play with yet as much as for a regular. A short welcome with *Find a game* and *Host a
  * game*; for somebody signed in, *Your play*; the four activities (`?mode=games|tournaments|leagues|ladders`, games by
- * default) and the sports each has (`?sport=`, `all` for all; else the server's default: the person's own recent play,
- * then the sport last chosen by hand, then all sports); a few real listings of the activity with its full list a link
+ * default) and the sports each has (`?sport=`, `all` for all; else the server's default: the person's own recent play
+ * of that activity, then of every activity, then the sport last chosen by hand, then all sports); a few real listings of the activity with its full list a link
  * away, or an empty state that says which empty it is; an invitation code; the sporting community; how the money goes.
  * `?opponent=ID`, the link a booker shares to find an opposing team, opens that request first (components/Opponents.tsx).
  */
@@ -102,6 +102,8 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     viewerId: user?.id ?? null,
     cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null,
     offered,
+    // The activity shown starts on the person's own play of it (B122): tournaments from their entries, games from their games.
+    kind: mode,
   });
   const sport = chosen.sport;
   // A sport the address chose (all included) goes along to another activity; a default is worked out afresh there.

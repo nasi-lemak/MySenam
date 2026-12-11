@@ -72,7 +72,7 @@ export const REFUSALS: Record<string, { ms: string; zh: string }> = {
   "The MSIC code is five digits, like 93119.": { ms: "Kod MSIC ialah lima digit, contohnya 93119.", zh: "MSIC 代码为五位数字，例如 93119。" },
   "The account could not be created.": { ms: "Akaun tidak dapat dicipta.", zh: "无法创建账户。" },
   "The colour is a hex code like #1d4ed8.": { ms: "Warna ialah kod heks seperti #1d4ed8.", zh: "颜色须为十六进制代码，例如 #1d4ed8。" },
-  "The court is paid for already: settle your share with the host.": { ms: "Gelanggang sudah dibayar: selesaikan bahagian anda dengan hos.", zh: "场地费已付清：请与发起人结算您的份额。" },
+  "The court is paid already, so this game takes no shares: you have nothing to pay for it.": { ms: "Gelanggang sudah dibayar, jadi permainan ini tidak mengambil sebarang bahagian: anda tidak perlu membayar apa-apa untuknya.", zh: "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。" },
   "The discount is 5% to 50%.": { ms: "Diskaun ialah 5% hingga 50%.", zh: "优惠为 5% 至 50%。" },
   "The discount must be a whole number above zero.": { ms: "Diskaun mesti nombor bulat melebihi sifar.", zh: "优惠必须是大于零的整数。" },
   "The draw is made already, or it is over.": { ms: "Undian sudah dibuat, atau ia sudah tamat.", zh: "已经抽签，或比赛已结束。" },

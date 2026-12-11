@@ -26,6 +26,7 @@ import {
   askToJoin,
   closeGame,
   decide,
+  editGame,
   findGames,
   gameById,
   remindPlayers,
@@ -306,6 +307,53 @@ describe("shares", () => {
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const row = (await getDb().prepare("SELECT payment_status FROM bookings WHERE id = ?").get(b.id)) as { payment_status: string };
     expect(row.payment_status).toBe("paid");
+  });
+});
+
+describe("a court already paid in full (B113)", () => {
+  /** The host pays the whole of what the booking still owes online, as the venue's own page takes it. */
+  async function payCourt(host: User, code: string) {
+    const paying = await startBookingPayment({ codes: [code], phone: host.phone });
+    if (!paying.ok) throw new Error(paying.error);
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+  }
+  const sharePayments = async (gameId: number) =>
+    ((await getDb()
+      .prepare("SELECT COUNT(*)::int AS n FROM online_payments op JOIN open_game_players p ON p.id = op.game_player_id WHERE p.game_id = ?")
+      .get(gameId)) as { n: number }).n;
+
+  it("takes no shares: a game with one is refused on it, in words that send nobody to the host; a game free to join opens", async () => {
+    fakeBillplz();
+    const host = await player("Host");
+    const b = await booking(host);
+    await payCourt(host, b.code);
+    const refused = await openGame(host.id, { bookingCode: b.code, spots: 2, level: null, share: 5, autoAccept: true });
+    expect(refused).toMatchObject({ ok: false, code: "GAME_COURT_PAID", status: 409 });
+    expect(refused.ok ? "" : refused.error).toMatch(/paid already/);
+    expect(refused.ok ? "" : refused.error).not.toMatch(/host/i);
+    const free = await openGame(host.id, { bookingCode: b.code, spots: 2, level: null, share: 0, autoAccept: true });
+    expect(free).toMatchObject({ ok: true, game: { share: 0, courtPaid: true } });
+  });
+
+  it("paid after the game opened: a share not yet started is refused before any payment is begun, and the game says shares are closed", async () => {
+    fakeBillplz();
+    const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    expect((await gameById(game.id))?.courtPaid).toBe(false);
+    await payCourt(host, b.code);
+    const bills = billNumber;
+    const before = await sharePayments(game.id);
+    const refused = await startSharePayment(a, game.id);
+    expect(refused).toMatchObject({ ok: false, code: "SHARE_COURT_PAID", status: 409 });
+    expect(refused.ok ? "" : refused.error).not.toMatch(/host/i);
+    // No payment page asked for, none recorded.
+    expect(billNumber).toBe(bills);
+    expect(await sharePayments(game.id)).toBe(before);
+    expect(await gameById(game.id)).toMatchObject({ share: 5, courtPaid: true });
+    // The share cannot be raised again on a paid court; it may come down to nothing.
+    expect(await editGame(host.id, game.id, { share: 4 })).toMatchObject({ ok: false, code: "GAME_COURT_PAID" });
+    expect(await editGame(host.id, game.id, { share: 0 })).toMatchObject({ ok: true, game: { share: 0 } });
   });
 });
 

@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 const state = vi.hoisted(() => ({
   jar: {} as Record<string, string>,
   offered: ["badminton", "pickleball", "tennis", "futsal", "squash"] as string[],
-  history: [] as { sport: string; times: number; latest: string }[],
+  history: [] as { kind?: string; sport: string; times: number; latest: string }[],
   games: [] as unknown[],
   gamesAsked: [] as unknown[],
   tournaments: [] as unknown[],
@@ -297,6 +297,25 @@ describe("the sport the hub opens on", () => {
     expect(modeLinks()[1].getAttribute("href")).toBe("/play?mode=tournaments");
   });
 
+  it("then the person's own play of the activity shown: the tournaments their entries are in (B122)", async () => {
+    state.jar = { ms_session: "good", ms_play_sport: "pickleball" };
+    state.tournamentSports = ["badminton", "tennis"];
+    state.history = [
+      { kind: "games", sport: "badminton", times: 4, latest: today },
+      { kind: "tournaments", sport: "tennis", times: 1, latest: today },
+    ];
+    await open({ mode: "tournaments" });
+    expect(chipOn()).toEqual(["Tennis"]);
+    cleanup();
+    await open();
+    expect(chipOn()).toEqual(["Badminton"]);
+    cleanup();
+    // Nothing on a ladder: their play of every activity together, as before.
+    state.ladderSports = ["badminton", "tennis"];
+    await open({ mode: "ladders" });
+    expect(chipOn()).toEqual(["Badminton"]);
+  });
+
   it("then the sport last chosen by hand", async () => {
     state.jar = { ms_play_sport: "tennis" };
     await open();
@@ -586,5 +605,14 @@ describe("/games, opening on the same default", () => {
     state.jar = {};
     state.history = [];
     expect((await GamesServerPage({ searchParams: Promise.resolve({}) })).props.defaultSport).toBe("");
+  });
+
+  it("opens on the sport of the person's own games, not on a sport they only enter tournaments in (B122)", async () => {
+    state.jar = { ms_session: "good" };
+    state.history = [
+      { kind: "tournaments", sport: "tennis", times: 5, latest: today },
+      { kind: "games", sport: "badminton", times: 2, latest: today },
+    ];
+    expect((await GamesServerPage({ searchParams: Promise.resolve({}) })).props.defaultSport).toBe("badminton");
   });
 });

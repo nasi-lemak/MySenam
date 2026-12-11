@@ -18,7 +18,7 @@ import { NAMES_PARTICIPANTS } from "./participants";
 import { blockedBetween, blockedInGame, related } from "./player-safety";
 import { declaredAdult, type Intensity } from "./player-profiles";
 import { contactDetail } from "./messages";
-import { mostSpots, OPEN_GAME_SPOTS } from "./court-activities";
+import { gameSpotsOn, OPEN_GAME_SPOTS } from "./court-activities";
 import {
   claimInvitation,
   EMAIL_INVITES_TODAY,
@@ -202,6 +202,12 @@ export interface OpenGame {
   /** Whether the venue takes shares online. */
   payOnline: boolean;
   /**
+   * The court is paid in full (by the host, at the counter, or by shares that covered it): a game with a share takes no
+   * more of them through the app, and says so (B113). Nothing is asked of the players still to pay, and nobody is told
+   * to pay the host.
+   */
+  courtPaid?: boolean;
+  /**
    * For its host and those it invited: the community group its roll call goes to, and when it went (null: not yet).
    * Never on a listed game: a private group's name is for its members (lib/roll-call.ts).
    */
@@ -242,6 +248,7 @@ interface GameRow {
   note: string | null;
   status: GameStatus;
   pay_online: boolean;
+  court_paid: boolean;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -259,7 +266,8 @@ const GAME_SELECT = `
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'waitlisted') AS waiting,
          g.visibility, g.waitlist, g.intensity, g.adults_only, g.series_id,
          g.share::float AS share, g.auto_accept, g.note, g.status,
-         EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online
+         EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online,
+         (b.payment_status = 'paid') AS court_paid
     FROM open_games g
     JOIN bookings b ON b.id = g.booking_id
     JOIN courts c ON c.id = b.court_id
@@ -302,6 +310,7 @@ function toGame(r: GameRow): OpenGame {
     note: r.note,
     status: r.status,
     payOnline: Boolean(r.pay_online),
+    courtPaid: Boolean(r.court_paid),
   };
 }
 
@@ -361,6 +370,30 @@ export const NOTE_CONTACT = "Leave phone numbers and email addresses out of the 
 const noteRefusal = (note: string | null | undefined): GameResult | null =>
   note && contactDetail(note) ? { ok: false, error: NOTE_CONTACT, code: "NOTE_CONTACT", status: 400 } : null;
 
+/**
+ * On a resource with places, each player in a game takes one of the places the booking holds (B114,
+ * lib/court-activities.ts `gameSpotsOn`): a booking holding only the host's own has none for anybody else.
+ */
+export const GAME_ONE_PLACE = "Each player in a game here takes one of your booking's places, and it holds only your own: book more places to host a game.";
+/** Too many players asked for: on a resource with places (`held`, the places the booking holds), said in its terms. */
+function spotsRefusal(most: number, held: number | null): Extract<GameResult, { ok: false }> {
+  return held === null
+    ? { ok: false, error: `Look for 1 to ${most} players.` }
+    : {
+        ok: false,
+        error: `Your booking holds ${held} places: a game here looks for 1 to ${most} players, one for each place beyond your own.`,
+        code: "GAME_PLACES_HELD",
+        vars: { places: held, most },
+      };
+}
+
+/**
+ * A booking already paid in full takes no shares through the app (B113, decided by the owner on 11 December 2026): there
+ * is no supported way to settle a share once the court is paid, and nothing moves between players (ADR 0016). A game on
+ * it is free to join; a share above nothing is refused, on opening the game and on changing it.
+ */
+export const GAME_COURT_PAID = "The court is paid already, so the app takes no shares for this game: open it with the share at 0.";
+
 /** A share that splits the court evenly among everybody playing, to the 50 sen. */
 export function suggestedShare(totalPrice: number, spots: number): number {
   return Math.ceil((totalPrice / (spots + 1)) * 2) / 2;
@@ -371,6 +404,8 @@ type HostableRow = {
   id: number; code: string; user_id: number | null; date: string; start_min: number; status: string; class_id: number | null;
   total_price: number; open: boolean; time_zone: string | null; lat: number | null; lng: number | null;
   hold_until: string | null; payment_status: string;
+  /** The places the booking holds (on a resource with places; one elsewhere). */
+  players: number;
   capacity: number; per_player: number; max_players: number | null; participant_id: number | null; sport: Sport;
   /** Already a game (even one called off), looking for an opposing team, or split with friends. */
   has_game: boolean; listed: boolean; split: boolean;
@@ -378,7 +413,7 @@ type HostableRow = {
 
 const HOSTABLE_SELECT = `
   SELECT b.id, b.code, b.user_id, b.date, b.start_min, b.status, b.class_id, b.total_price::float AS total_price,
-         b.hold_until, b.payment_status, v.time_zone, v.lat, v.lng, (${OPEN_TO_CUSTOMERS}) AS open,
+         b.hold_until, b.payment_status, b.players, v.time_zone, v.lat, v.lng, (${OPEN_TO_CUSTOMERS}) AS open,
          CASE WHEN ${NAMES_PARTICIPANTS("b")} THEN 1 END AS participant_id,
          c.capacity, c.per_player, c.max_players, b.sport,
          EXISTS (SELECT 1 FROM open_games og WHERE og.booking_id = b.id) AS has_game,
@@ -399,6 +434,9 @@ function bookingRefusal(booking: HostableRow | undefined, hostId: number): Extra
   // Held only until paid: players' shares could arrive after it was let go.
   if (booking.hold_until && booking.payment_status === "unpaid")
     return { ok: false, error: "Pay for the court first: this venue holds it only until it is paid." };
+  // On a resource with places each player takes one of the booking's own (B114): one that holds only the host's has none to offer.
+  if (gameSpotsOn({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport, Number(booking.players)) < 1)
+    return { ok: false, error: GAME_ONE_PLACE, code: "GAME_ONE_PLACE", status: 409 };
   return null;
 }
 
@@ -471,10 +509,11 @@ export async function openGame(
   const refused = bookingRefusal(found, hostId);
   if (refused) return refused;
   const booking = found!;
-  // Ten, or more where the activity's game takes more (futsal, football) or the venue lets one booking here take more.
-  const most = mostSpots({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport);
-  if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most)
-    return { ok: false, error: `Look for 1 to ${most} players.` };
+  // Ten, or more where the activity's game takes more (futsal, football) or the venue lets one booking here take more;
+  // on a resource with places, the places the booking holds beyond the host's own (B114).
+  const placesSold = booking.capacity > 1;
+  const most = gameSpotsOn({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport, Number(booking.players));
+  if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most) return spotsRefusal(most, placesSold ? Number(booking.players) : null);
   if (input.level !== null && !LEVELS.includes(input.level)) return { ok: false, error: "Unknown level." };
   {
     const badNote = noteRefusal(input.note);
@@ -482,6 +521,7 @@ export async function openGame(
   }
   if (!Number.isFinite(input.share) || input.share < 0 || input.share > booking.total_price)
     return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(booking.total_price)}.` };
+  if (booking.payment_status === "paid" && input.share > 0) return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
   const inUse = bookingInUse(booking);
   if (inUse) return inUse;
   const who = input.who ?? "anyone";
@@ -498,29 +538,46 @@ export async function openGame(
   const groupId = input.rollCallGroupId ?? null;
   if (groupId !== null && !(await rollCall.groupForRollCall(hostId, groupId))) return { ok: false, error: rollCall.NOT_YOUR_GROUP, status: 404 };
 
-  const info = await db
-    .prepare(
-      `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id,
-                               roll_call_group_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      booking.id,
-      hostId,
-      input.level,
-      who,
-      input.spots,
-      Math.round(input.share * 100) / 100,
-      input.autoAccept ? 1 : 0,
-      input.note?.trim().slice(0, 300) || null,
-      visibility,
-      input.waitlist ? 1 : 0,
-      intensity,
-      input.adultsOnly ? 1 : 0,
-      input.seriesId ?? null,
-      groupId
-    );
-  const id = info.lastInsertRowid as number;
+  // Under the booking's row lock, as taking a person off it is (lib/place-withdrawals.ts, which refuses a booking with a
+  // game): the places it holds and whether it is paid are read again, so neither changes between the checks and the game.
+  const made = await withTransaction(async (): Promise<{ id: number } | Extract<GameResult, { ok: false }>> => {
+    const now = (await db.prepare("SELECT players, payment_status FROM bookings WHERE id = ? FOR UPDATE").get(booking.id)) as
+      | { players: number; payment_status: string }
+      | undefined;
+    if (!now) return { ok: false, error: "That is not one of your bookings.", status: 404 };
+    if (placesSold) {
+      const held = gameSpotsOn({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport, Number(now.players));
+      if (held < 1) return { ok: false, error: GAME_ONE_PLACE, code: "GAME_ONE_PLACE", status: 409 };
+      if (input.spots > held) return spotsRefusal(held, Number(now.players));
+    }
+    if (now.payment_status === "paid" && input.share > 0) return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
+    if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id)) return { ok: false, error: "That booking is already open to other players." };
+    const info = await db
+      .prepare(
+        `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id,
+                                 roll_call_group_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        booking.id,
+        hostId,
+        input.level,
+        who,
+        input.spots,
+        Math.round(input.share * 100) / 100,
+        input.autoAccept ? 1 : 0,
+        input.note?.trim().slice(0, 300) || null,
+        visibility,
+        input.waitlist ? 1 : 0,
+        intensity,
+        input.adultsOnly ? 1 : 0,
+        input.seriesId ?? null,
+        groupId
+      );
+    return { id: info.lastInsertRowid as number };
+  });
+  if (!("id" in made)) return made;
+  const id = made.id;
   // A one-off game's roll call goes now; a weekly game's dates each get theirs once they are near (lib/roll-call.ts).
   if (groupId !== null && !input.seriesId) await rollCall.sendRollCall(id);
   return { ok: true, game: (await gameById(id))! };
@@ -783,13 +840,17 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
   if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
   const court = (await db
     .prepare(
-      `SELECT c.capacity, c.per_player, c.max_players, b.total_price::float AS total_price, b.sport FROM open_games g
+      `SELECT c.capacity, c.per_player, c.max_players, b.total_price::float AS total_price, b.sport, b.players, b.payment_status FROM open_games g
          JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id WHERE g.id = ?`
     )
-    .get(game.id)) as { capacity: number; per_player: number; max_players: number | null; total_price: number; sport: Sport };
+    .get(game.id)) as {
+    capacity: number; per_player: number; max_players: number | null; total_price: number; sport: Sport; players: number; payment_status: string;
+  };
   const spots = changes.spots ?? game.spots;
-  const most = mostSpots({ capacity: court.capacity, perPlayer: court.per_player === 1, maxPlayers: court.max_players }, court.sport);
-  if (!Number.isInteger(spots) || spots < 1 || spots > most) return { ok: false, error: `Look for 1 to ${most} players.` };
+  // On a resource with places, never more than the booking holds beyond the host's own (B114); taking a person off a
+  // booking with a game is refused (lib/place-withdrawals.ts), so what it holds stays as it is while the game is open.
+  const most = gameSpotsOn({ capacity: court.capacity, perPlayer: court.per_player === 1, maxPlayers: court.max_players }, court.sport, Number(court.players));
+  if (!Number.isInteger(spots) || spots < 1 || spots > most) return spotsRefusal(most, court.capacity > 1 ? Number(court.players) : null);
   const level = changes.level === undefined ? game.level : changes.level;
   if (level !== null && !LEVELS.includes(level)) return { ok: false, error: "Unknown level." };
   const share = changes.share === undefined ? game.share : Math.round(changes.share * 100) / 100;
@@ -802,6 +863,8 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
     if (badNote) return badNote;
   }
   const shareChanged = share !== game.share;
+  // A court paid in full takes no shares through the app (B113): its share may be changed only to nothing.
+  if (shareChanged && share > 0 && court.payment_status === "paid") return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
 
   const refused = await withTransaction(async (): Promise<Omit<Extract<GameResult, { ok: false }>, "ok"> | null> => {
     const places = await lockPlaces(game.id);
@@ -1927,7 +1990,9 @@ export async function remindPlayers(now = new Date()): Promise<number> {
         ? ""
         : r.paid_at !== null
           ? tr("mail.game.sharePaid")
-          : tr(game.payOnline ? "mail.game.shareDueOnline" : "mail.game.shareDueVenue", { share: money(game.share.toFixed(2)) });
+          : game.courtPaid
+            ? tr("mail.game.courtPaid")
+            : tr(game.payOnline ? "mail.game.shareDueOnline" : "mail.game.shareDueVenue", { share: money(game.share.toFixed(2)) });
     await emailUser(
       r.user_id,
       game.venueId,
@@ -1977,7 +2042,7 @@ async function tellPlayer(
         sentences(
           tr,
           tr("mail.game.accepted.b", { host: g.hostName, game: game(tr), code: g.bookingCode }),
-          g.share > 0 && tr(g.payOnline ? "mail.game.shareOnline" : "mail.game.shareVenue", { share })
+          g.share > 0 && (g.courtPaid ? tr("mail.game.courtPaid") : tr(g.payOnline ? "mail.game.shareOnline" : "mail.game.shareVenue", { share }))
         ),
     ],
     declined: [(tr) => tr("mail.game.declined.s", at(tr)), (tr) => tr("mail.game.declined.b", { host: g.hostName, game: game(tr) })],
@@ -2006,7 +2071,7 @@ async function tellPlayer(
         sentences(
           tr,
           tr("mail.game.invited.b", { by, host: g.hostName, game: game(tr) }),
-          g.share > 0 && tr("mail.game.eachShare", { share }),
+          g.share > 0 && (g.courtPaid ? tr("mail.game.courtPaid") : tr("mail.game.eachShare", { share })),
           // A roll call's invitation stands until the game starts (ADR 0089), and its member is told whose roll call it is.
           opts.rollCallGroup !== undefined ? tr("mail.game.invited.askRollCall", { group: opts.rollCallGroup }) : tr("mail.game.invited.ask", { hours: INVITE_HOURS })
         ),

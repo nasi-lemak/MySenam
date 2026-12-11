@@ -54,6 +54,25 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+- **A court already paid in full takes no shares** (B113, the owner's decision
+  of 11 December 2026: the venue-direct model is kept, and with no supported
+  way to settle a share once the court is paid, paid participation is
+  restricted rather than passed between players). A game with a share is
+  refused on a booking paid in full (`409 GAME_COURT_PAID`, *The court is paid
+  already, so the app takes no shares for this game: open it with the share at
+  0.*); one free to join opens, and the form offers no share for it. A booking
+  paid in full after its game opened (the host paying the whole of it, at the
+  counter or online, or shares that covered it) closes the game's shares: a
+  share not yet started is refused before any payment is begun
+  (`startSharePayment`, `409 SHARE_COURT_PAID`, *The court is paid already, so
+  this game takes no shares: you have nothing to pay for it.*), the share can
+  be changed only to nothing, and the game's card, summary, the player's own
+  game, the host's glance, *Your play* and the game's emails say shares are
+  closed because the court is paid, never that anybody should pay the host. A
+  share already paid stays paid; one that arrives after the court was paid in
+  full is owed back (next point). Tested in `tests/games.test.ts`,
+  `tests/play-dashboard.test.ts`, `tests/components/games-play.test.tsx` and
+  `tests/components/games-screens.test.tsx` (each *B113*).
 - **Owed back when the game does not happen to them**: a player leaving or
   being removed, the host calling the game off, or the booking being
   cancelled by anyone, puts their paid share on the venue's list of refunds to
@@ -111,7 +130,8 @@ front page and [Play](#play-the-hub): the sport, the day and the start and end
 time, the venue and its area (the court too on `/games`), how far away when a
 place was chosen, the level, women or men only and 18+ where the game says
 so, *x of y players, host included* and the places left, the host's first name (with their
-level), the share each player pays *to the venue* or *Free to join*, and the
+level), the share each player pays *to the venue*, *Free to join*, or *Court
+paid: no shares* where the court is paid in full ([above](#hosting-and-joining)), and the
 way in, worded by what the game does: *Join* where the host lets everybody
 in, *Ask to join* where the host decides, *Join the waiting list* where it is
 full; *View game* where there is nothing to join (yours, already asked, or
@@ -153,10 +173,10 @@ history. A sport picked by hand (or *All sports*) is remembered in the
 [privacy](../architecture/privacy.md#the-play-sport-cookie)); *All sports*
 picked by hand is kept in the address as `?sport=all`, so a reload, Back or a
 link passed on does not bring a default sport back. The sport chips
-are every activity offered here, gym, swimming and kayak hire included,
-because a game opens on any booking that is not a class place (`openGame`
-refuses classes, not activities); whether a game suits a booking sold per
-place is [known limitation B114](../roadmap/known-limitations.md#booking-and-availability-b).
+are every activity offered here, gym, swimming and kayak hire included: a
+game can be opened on a booking of several places at such a resource, each
+player taking one of the booking's own places
+([how many a game looks for](#how-many-a-game-looks-for)).
 
 **When nothing is listed**, the page says which: *No open games match these
 choices*, with *Any day*, *All sports* or *Anywhere* for each choice that
@@ -173,7 +193,8 @@ starts and ends, the host's first name and level, the level and kind of game,
 who can join (and 18 and over, as each player declares), the players and
 places left, and what each player pays: the share to the venue, online once
 they are in where the venue takes payment online, else at its counter,
-towards the court; nobody pays the host, and joining books no court. It says
+towards the court, or nothing where the court is paid in full and the game
+takes no shares ([above](#hosting-and-joining)); nobody pays the host, and joining books no court. It says
 how joining works (straight in, the host decides, the waiting list, or full
 with none), shows the host's note, and under *If plans change*: leaving until
 the start with a share paid refunded by the venue and the place passed on;
@@ -197,7 +218,8 @@ ask the server (`GET /api/games/hostable`, `hostableBookings` in
 `src/lib/games.ts`), which applies the rules opening a game applies to the
 booking itself: the person's own, not for somebody they manage, confirmed,
 not a class place, not started, at a venue taking bookings, not held until
-paid, not already a game, not looking for an opposing team, and not split
+paid, on a resource with places holding more than the host's own
+([below](#how-many-a-game-looks-for)), not already a game, not looking for an opposing team, and not split
 with friends. A booking used one way is not used another: a split refuses a
 booking with a game, and opening a game refuses a booking split with friends
 (`409 GAME_BOOKING_SPLIT`, B112). There is no *Organise again* from a past
@@ -222,7 +244,9 @@ every place fills; that places left empty stay the host's, each adding its
 share, and the game still goes ahead; that a player who leaves or is removed
 is refunded by the venue and the booking owes it again, as for every share
 paid when the game is called off; that the share can change only until
-somebody has paid it; and that nobody pays the host. These are words only:
+somebody has paid it; and that nobody pays the host. For a booking already
+paid in full the form offers no share and says the game takes none: players
+join free ([above](#hosting-and-joining)). These are words only:
 the server decides as before (`tests/components/games-play.test.tsx`).
 
 ### A game's note
@@ -262,6 +286,24 @@ catalogue (`gamePlayers` in `src/lib/activity-catalogue.ts`):
 | Water polo | 14 | 13 | seven a side |
 | Racket sports, sepak takraw and everything else | not set | 10 | as before |
 
+- **A booking sold by the place** (a resource with places: a gym floor, pool
+  lanes, a fleet of kayaks) looks only for the places it already holds beyond
+  the host's own: a booking of four places looks for up to three players, and
+  a booking of one place opens no game (`409 GAME_ONE_PLACE`, *Each player in a
+  game here takes one of your booking's places, and it holds only your own:
+  book more places to host a game.*; too many asked for is `GAME_PLACES_HELD`,
+  naming the places held). Each player who joins takes one of those places,
+  already paid for with the booking, under the game's row lock as every place
+  is taken, so a game never puts more people on the resource than its places
+  sold (B114, the owner's decision of 11 December 2026: every participant on a
+  capacity-based resource has a place of their own). A game is opened under
+  the booking's row lock, and taking a person off a booking with a game is
+  refused (`ENT_WITHDRAW_GAME`), so the places it holds stay as they are while
+  the game is open (`gameSpotsOn` in `src/lib/court-activities.ts`). The
+  places stay the host's booking: nobody joining is named on it, and the
+  venue's own checks on each player (a sign-off, the game's rules) apply as on
+  any game. A court priced per player is not a resource with places, and
+  keeps the numbers below.
 - **A bound on the data:** no activity's number counts above 30
   (`MOST_GAME_PLAYERS`), whatever the catalogue or an operator's own activity
   says. A venue that lets one booking take more (a pitch priced per player,
@@ -275,7 +317,9 @@ catalogue (`gamePlayers` in `src/lib/activity-catalogue.ts`):
   game is doubles as before.
 
 Tested in `tests/places-per-booking.test.ts` (the numbers, the bound, a
-football game refused at 22 and opened at 21) and
+football game refused at 22 and opened at 21, and *B114*: a booking of one
+kayak place refused and not offered for hosting, one of four places taking
+three players at once and refusing a fourth) and
 `tests/components/games-screens.test.tsx` (the box stops at the booking's
 number).
 
@@ -817,10 +861,15 @@ for the organiser (`tests/components/play-community.test.tsx`). A member of an
 active group is offered *Organise a group game* on its page: it leads to
 opening a game from a court they booked on `/games`, with this group's
 [roll call](#roll-call-for-a-groups-games), the one way a group's game is
-organised; nothing new is booked or paid by the group. A list of *my groups*
-is read from the same page of the list as public groups, so a member's older
-group can fall off it (B119 in
-[known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+organised; nothing new is booked or paid by the group. The groups a member is
+offered on `/games` (the roll call's group when opening a game, and *Invite a
+group* on a hosted game) are read by their own membership, never sifted from a
+page of every public group: `GET /api/groups?mine=1` (signed in only,
+`myGroups` in `src/lib/groups.ts`) answers the open groups they are a member
+of, by name, at most 100, so an older group of theirs is offered however many
+newer public groups there are (B119, fixed 11 December 2026;
+`tests/community.test.ts` and `tests/components/roll-call-screens.test.tsx`,
+each with 31 newer public groups).
 
 A group's organiser may mark it a **supervised youth group**, an advanced setting: members
 who have not said they are 18 or over can then write in the group's shared conversation, each
@@ -1043,39 +1092,50 @@ redesign (6 December 2026), besides D1 to D7: the hub lists the venues' own
 lists' rows through their own functions (`findGames`, `publicTournaments`,
 `publicLeagues`, `publicTeamLeagues`, `publicLadders`), never a search of its
 own; *Your play* sits above the activities rather than between the sport
-chips and what they choose, so the chips stay beside their listings; one
-default sport for every activity. Tested in `tests/components/play-hub.test.tsx`.
+chips and what they choose, so the chips stay beside their listings. The
+default sport is each activity's own since 11 December 2026
+([below](#the-sport-play-and-games-open-on)). Tested in `tests/components/play-hub.test.tsx`.
 
 ## The sport Play and Games open on
 
 Decided on the server, so the page is drawn once and nothing switches after
 it loads (`src/lib/sport-preference.ts`, `playSportDefault`; decision D2 of
-the Play redesign, 6 December 2026):
+the Play redesign, 6 December 2026, changed by the owner on 11 December 2026
+to a default for each activity, as the Play brief asked: B122):
 
 1. **The address**: `?sport=` a sport offered there, or `all` (or empty) for
    all sports.
-2. **The person's own recent play**: the sport they played most over the
-   last half year (183 days, and what is already arranged for the next 60):
-   games joined (a place accepted) or hosted, the tournaments, box leagues,
-   ladders and team leagues they entered themselves, and their own court
-   bookings that were not cancelled, classes, lessons and bookings for
-   somebody they look after apart. It counts once it is played at least twice
-   (`PLAY_HISTORY_MIN`). Worked out afresh each time, as
-   [your usual](booking.md#your-usual) is, from at most one bounded query.
-3. **The last sport they chose by hand** on Play or Games: the `ms_play_sport`
+2. **The person's own recent play of the activity shown**: on `/games` and
+   Play's *Games*, the games they joined (a place accepted) or hosted and their
+   own court bookings; on *Tournaments*, the tournaments they entered
+   themselves; on *Leagues*, their box-league places and their teams' leagues;
+   on *Ladders*, their ladder places. The sport they played most of it over
+   the last half year (183 days, and what is already arranged for the next
+   60), once it is played at least twice for games and once for a competition,
+   whose one entry or place is itself weeks of play (`PLAY_KIND_MIN`).
+3. **Their recent play of every activity together**, as D2 first decided: the
+   same games, bookings, entries and places added up, once a sport is played
+   at least twice (`PLAY_HISTORY_MIN`). Classes, lessons and bookings for
+   somebody they look after are never counted. Steps 2 and 3 are worked out
+   afresh each time, as [your usual](booking.md#your-usual) is, from one
+   bounded query (`recentPlay`).
+4. **The last sport they chose by hand** on Play or Games: the `ms_play_sport`
    preference cookie (a sport's id or `all`, half a year,
    [privacy](../architecture/privacy.md#the-play-sport-cookie)).
-4. **All sports.**
+5. **All sports.**
 
 Every value is checked against the sports offered where the page lists, and
 passed over if it is not one of them (or is not a sport's id at all). There
 is **no stored favourite sport**: keeping one would need the owner's approval.
 It personalises where the page starts, never the choices: every sport offered
-stays one tap away, and *All sports* is always there. One default serves every
-activity: somebody whose games are badminton and whose tournaments are tennis
-starts on badminton on both ([B122](../roadmap/known-limitations.md#booking-and-availability-b)).
+stays one tap away, and *All sports* is always there. Somebody whose games are
+badminton and whose tournaments are tennis starts on badminton on `/games` and
+Play's *Games*, and on tennis on *Tournaments*; on *Ladders*, which they have
+not played, on badminton, their play of every activity. Classes have no
+default of their own: Play has no classes view, and *Classes and coaching*
+starts on all sports unless its address names one.
 [Play](#play-the-hub) and `/games` use it (`tests/sport-preference.test.ts`
-for the order itself; `tests/components/play-hub.test.tsx` and
+for the order itself, *B122* for each activity; `tests/components/play-hub.test.tsx` and
 `tests/components/games-play.test.tsx` through the pages).
 
 ## Your play
@@ -1100,7 +1160,8 @@ Apart, closed under *Waiting on others (n)*: their own asking to join a game
 or place on its waiting list, a result they reported for the other side to
 confirm, and the share they owe for the next game they play in (not host),
 until it is paid: *Pay your RM6.25 share at the venue*, or online where the
-venue takes it. Then *Your competitions* (`myCompetitions`): one row for each
+venue takes it; none once the court is paid in full and the game takes no
+shares ([B113](#hosting-and-joining)). Then *Your competitions* (`myCompetitions`): one row for each
 tournament entry not withdrawn in a tournament still to finish (entered and
 when entries close, on the waiting list, when it starts, or being played),
 each box-league place not left in a league still running (the season
@@ -1162,7 +1223,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Earned levels: which level matching uses, similar ratings, what a host sees, who may share one | `src/lib/matchmaking.ts` (`levelFor`, `earnedLevelReason`), `src/lib/ratings.ts` (`matchingThreshold`, `earnedRatingsOf`, `gameReferenceRatings`, `poolEarned`), `src/lib/player-profiles.ts`, `src/app/games/preferences/page.tsx` | `tests/rating-matchmaking.test.ts`, `tests/ratings.test.ts` |
 | Blocking and reporting | `src/lib/player-safety.ts` | `tests/matchmaking.test.ts`, `tests/matchmaking-routes.test.ts` |
 | Messages between players (a block can be made from a conversation: `blockPlayer`'s `related` option) | `src/lib/messages.ts`, [messages](player-messages.md) | `tests/player-messages.test.ts` |
-| Weekly games, groups, suggestion emails | `src/lib/game-series.ts`, `src/lib/groups.ts` | `tests/community.test.ts` |
+| Weekly games, groups, suggestion emails; the groups a member may invite, read by membership (B119) | `src/lib/game-series.ts`, `src/lib/groups.ts` (`myGroups`), `src/app/api/groups/route.ts` | `tests/community.test.ts`, `tests/components/roll-call-screens.test.tsx` |
 | A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0356_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
 | Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/GamesClient.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
@@ -1175,7 +1236,8 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Your play: what waits on a signed-in player, what they wait on others for, their competitions | `src/lib/play-dashboard.ts` (`playDashboard`, `myCompetitions`), `src/components/play/PlayHub.tsx`, `src/components/play/PlayDiscovery.tsx` | `tests/play-dashboard.test.ts`, `tests/components/play-hub.test.tsx` |
 | The groups list's filters, a group's sport chosen, organising a group's game | `src/app/games/groups/page.tsx`, `src/app/games/groups/[id]/page.tsx` | `tests/components/play-community.test.tsx`, `tests/components/games-screens.test.tsx` |
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
-| How many a game looks for, by activity | `src/lib/court-activities.ts` (`mostSpots`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
+| How many a game looks for, by activity, and on a booking sold by the place (B114) | `src/lib/court-activities.ts` (`mostSpots`, `gameSpotsOn`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
+| A court already paid in full takes no shares (B113) | `src/lib/games.ts` (`openGame`, `editGame`, `GAME_COURT_PAID`), `src/lib/payments.ts` (`startSharePayment`), `src/lib/play-dashboard.ts`, `src/components/games/` | `tests/games.test.ts`, `tests/play-dashboard.test.ts`, `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained, a level far from the player's own | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The bookings a game opens on (B112) and why the others cannot, *Book a court to host*, a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `notHostable`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx`, `src/components/BookingBoard.tsx` | `tests/games-play.test.ts`, `tests/components/games-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
@@ -1187,14 +1249,21 @@ Which parts are verified, and how, is in
 ## Open decisions and known issues
 
 - Decided for the Play redesign (6 December 2026): the default sport on Play
-  and Games comes from the server (D2, [above](#the-sport-play-and-games-open-on));
+  and Games comes from the server (D2, [above](#the-sport-play-and-games-open-on);
+  each activity's own since the owner's decision of 11 December 2026, B122);
   the hub's layout and lists ([Play: the hub](#play-the-hub)); games
   get no title, format or equipment fields in this round (D4); a wrong,
   withdrawn, run-out or closed invitation code keeps its one answer (D5,
   [ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md));
-  no analytics are added (D6). A player whose share cannot be paid online
-  because the court is already paid in full is told to settle with the host,
-  which these pages do not say ([B113](../roadmap/known-limitations.md#booking-and-availability-b)).
+  no analytics are added (D6).
+- Decided by the owner on 11 December 2026: a court already paid in full takes
+  no shares, and the game says so (B113, [above](#hosting-and-joining)); no way
+  of settling a share once the court is paid is designed, and one would be a
+  [roadmap](../roadmap/roadmap.md) proposal for the owner. On a booking sold by
+  the place each player takes one of its places (B114,
+  [how many a game looks for](#how-many-a-game-looks-for)). Whether a court
+  priced per player should count its joiners the same way is open
+  ([known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
 
 - Moving a game is decided by its owner: a called-off game does not block
   its booking, a game with players moves only as a proposal they answer or

@@ -2008,7 +2008,11 @@ async function refundToCredit(row: PaymentRow, bookingIds: number[], amount: num
 /**
  * A player in somebody else's open game paying their share to the venue
  * (lib/games.ts). Towards the host's booking: what the host then owes is the
- * rest. Not once the court is paid for in full — that is between them.
+ * rest. Not once the court is paid for in full (B113, the owner's decision of
+ * 11 December 2026): the game takes no more shares, refused before any payment
+ * is begun, and nobody is told to pay the host, since nothing moves between
+ * players (ADR 0016). A share already paid follows the owed-back rule
+ * (`settleShare`).
  */
 export async function startSharePayment(user: { id: number; name: string; phone: string; email: string }, gameId: number): Promise<StartResult> {
   const db = getDb();
@@ -2044,7 +2048,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   if (row.share <= 0) return { ok: false, error: "There is nothing to pay for this game.", status: 409 };
   if (row.booking_status !== "confirmed") return { ok: false, error: "That game is off.", status: 409 };
   if (row.payment_status === "paid")
-    return { ok: false, error: "The court is paid for already: settle your share with the host.", status: 409 };
+    return { ok: false, error: "The court is paid already, so this game takes no shares: you have nothing to pay for it.", code: "SHARE_COURT_PAID", status: 409 };
   const venue = (await getVenue(row.venue_id))!;
   if (!isOpen(venue))
     return { ok: false, error: `${venue.name} is not taking payment online at the moment.`, status: 409 };

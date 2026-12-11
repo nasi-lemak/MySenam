@@ -63,7 +63,7 @@ export function Suggested({ t, refreshKey, join }: { t: T; refreshKey: number; j
                   </ul>
                 </div>
                 <div className="text-right">
-                  <div className="font-bold">{g.share > 0 ? t("games.share", { amount: g.share.toFixed(2) }) : t("games.free")}</div>
+                  <div className="font-bold">{g.share > 0 && g.courtPaid ? t("games.card.courtPaid") : g.share > 0 ? t("games.share", { amount: g.share.toFixed(2) }) : t("games.free")}</div>
                   <div className="mt-1">{join(g)}</div>
                 </div>
               </div>

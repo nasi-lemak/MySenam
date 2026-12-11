@@ -175,6 +175,28 @@ export async function listGroups(filter: { sport?: Sport; area?: string; viewerI
   return groups;
 }
 
+/** The most groups `myGroups` reads for one person: far more than anybody plays in, a bound on the read all the same. */
+export const MY_GROUPS_LIMIT = 100;
+
+/**
+ * The open groups this person is a member of (organiser or member), and so may invite to a game or give a game's roll
+ * call to (B119): read directly, by their own membership, never sifted from a page of every public group, so an older
+ * group of theirs is found however many newer public groups there are. By name, then the oldest first; one query.
+ */
+export async function myGroups(userId: number): Promise<Group[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT g.id, g.name, g.sport, g.area, g.description, g.privacy, g.capacity, g.organiser_id, g.status, u.name AS organiser_name,
+              (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id AND m.status = 'member') AS members,
+              mm.id AS member_id, mm.role AS member_role
+         FROM group_members mm JOIN community_groups g ON g.id = mm.group_id JOIN users u ON u.id = g.organiser_id
+        WHERE mm.user_id = ? AND mm.status = 'member' AND g.status = 'active'
+        ORDER BY LOWER(g.name), g.id LIMIT ${MY_GROUPS_LIMIT}`
+    )
+    .all(userId)) as (GroupRow & { member_id: number; member_role: "organiser" | "member" })[];
+  return rows.map((r) => ({ ...toGroup(r), mine: { memberId: Number(r.member_id), role: r.member_role, status: "member" } }));
+}
+
 /**
  * One group as this person may see it: a public one to anybody, a private one
  * to its members and those invited. Members see the roster of members; the

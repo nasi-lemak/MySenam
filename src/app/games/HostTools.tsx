@@ -44,8 +44,9 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
   if (g.status !== "open") return null;
 
   async function showGroups() {
-    const res = await fetch("/api/groups", { cache: "no-store" });
-    const data = await readJson(res);
+    // The groups this host is a member of, read by their own membership rather than sifted from a page of all (B119).
+    const res = await fetch("/api/groups?mine=1", { cache: "no-store" });
+    const data = res.ok ? await readJson(res) : { groups: [] };
     setGroups(((data.groups ?? []) as Group[]).filter((x) => x.mine?.status === "member").map((x) => ({ id: x.id, name: x.name })));
   }
 

@@ -2,11 +2,24 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
-import { registerUser, type User } from "../src/lib/auth";
+import { NextRequest } from "next/server";
+import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { endSeries, extendSeries, inviteRegulars, mySeries, startSeries } from "../src/lib/game-series";
 import { askToJoin, gamePlayers, invitePlayer, openGame, setPlayerLevel } from "../src/lib/games";
-import { closeGroup, createGroup, decideMember, groupView, GROUPS_PER_ORGANISER, inviteGroupToGame, inviteToGroup, joinGroup, leaveGroup, listGroups } from "../src/lib/groups";
+import {
+  closeGroup,
+  createGroup,
+  decideMember,
+  groupView,
+  GROUPS_PER_ORGANISER,
+  inviteGroupToGame,
+  inviteToGroup,
+  joinGroup,
+  leaveGroup,
+  listGroups,
+  myGroups,
+} from "../src/lib/groups";
 import { sendMatchNotices } from "../src/lib/matchmaking";
 import { acceptPlayerInvitation } from "../src/lib/player-invitations";
 import { saveProfile } from "../src/lib/player-profiles";
@@ -142,6 +155,37 @@ describe("community groups", () => {
     expect(await joinGroup(pest.id, made.group.id)).toMatchObject({ ok: false });
     for (let i = 1; i < GROUPS_PER_ORGANISER; i++) await createGroup(organiser.id, { name: `Group ${i}`, sport });
     expect(await createGroup(organiser.id, { name: "One too many", sport })).toMatchObject({ ok: false });
+  });
+
+  it("a member may invite from are read by their own membership, however many newer public groups there are (B119)", async () => {
+    const organiser = await player({ adult: true });
+    const old = await createGroup(organiser.id, { name: "Old crowd", sport });
+    const asked = await createGroup(organiser.id, { name: "Only asked", sport });
+    const shut = await createGroup(organiser.id, { name: "Closed since", sport });
+    if (!old.ok || !asked.ok || !shut.ok) throw new Error("group");
+    const member = await player({ adult: true });
+    for (const g of [old.group, shut.group]) {
+      await joinGroup(member.id, g.id);
+      await decideMember(organiser.id, (await memberRow(g.id, member.id))!.id, "accept");
+    }
+    await joinGroup(member.id, asked.group.id);
+    await closeGroup(organiser.id, shut.group.id);
+    // 31 newer public groups, none of them the member's: the first page of every group no longer reaches theirs.
+    const other = await player({ adult: true });
+    for (let i = 0; i < 31; i++)
+      await getDb().prepare("INSERT INTO community_groups (name, sport, organiser_id, privacy) VALUES (?, ?, ?, 'public')").run(`Newer ${i}`, sport, other.id);
+    expect((await listGroups({ viewerId: member.id })).map((g) => g.id)).not.toContain(old.group.id);
+    const mine = await myGroups(member.id);
+    expect(mine.map((g) => g.name)).toEqual(["Old crowd"]);
+    expect(mine[0]).toMatchObject({ id: old.group.id, status: "active", mine: { role: "member", status: "member" } });
+    expect((await myGroups(organiser.id)).map((g) => g.name)).toEqual(["Old crowd", "Only asked"]);
+    // The same through the route the game screens ask: signed in only.
+    const route = await import("../src/app/api/groups/route");
+    expect((await route.GET(new NextRequest("http://localhost/api/groups?mine=1"))).status).toBe(401);
+    const cookie = `${SESSION_COOKIE}=${(await createSession(member.id)).token}`;
+    const res = await route.GET(new NextRequest("http://localhost/api/groups?mine=1", { headers: { cookie } }));
+    expect(res.status).toBe(200);
+    expect(((await res.json()).groups as { id: number }[]).map((g) => g.id)).toEqual([old.group.id]);
   });
 });
 

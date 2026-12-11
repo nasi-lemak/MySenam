@@ -1,7 +1,7 @@
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
 import { activityPrices, type ActivityPrice } from "./activity-prices";
-import { courtFor, courtOffers, courtOn, groupByHeading, mostPerBookingAllowed, mostSpots, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
+import { courtFor, courtOffers, courtOn, gameSpotsOn, groupByHeading, mostPerBookingAllowed, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
 import { eligibilityAt, type EligibilityLine, type Taking } from "./eligibility";
 import { signOffHolds, type SignOffChannel } from "./sign-offs";
 import { bookingPlaces, CUSTOMER_TAKES_PART, guardianshipOf, PARTICIPANT_TAKES_PART, placeParticipants, placesInducted } from "./participants";
@@ -5620,7 +5620,7 @@ export interface UserBookingRow extends Booking {
   venueStrikeLimit: number | null;
   /** Where to rate the visit, once it has been played (lib/reviews.ts); null otherwise. */
   reviewUrl: string | null;
-  /** The most players an open game on it can look for (lib/court-activities.ts `mostSpots`). */
+  /** The most players an open game on it can look for (lib/court-activities.ts `gameSpotsOn`: on a resource with places, those it holds beyond the booker's own). */
   mostSpots: number;
   /** The venue's number, and its WhatsApp where it takes it (lib/venue-contact.ts). */
   venueContact?: VenueContact | null;
@@ -5714,7 +5714,7 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
     venueStrikeLimit: r.venue_strike_limit,
     venueLateGiveBack: r.venue_give_back === true,
     reviewUrl: mayReviewByDate(r, venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng })) ? reviewPath(r.code) : null,
-    mostSpots: mostSpots({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }, r.court_sport),
+    mostSpots: gameSpotsOn({ capacity: r.court_capacity, perPlayer: r.court_per_player === 1, maxPlayers: r.court_max_players }, r.court_sport, Number(r.players ?? 1)),
     venueContact: venueContact({ phone: r.venue_phone, phoneWhatsapp: r.venue_phone_whatsapp }),
     openGameId: r.open_game_id === null ? null : Number(r.open_game_id),
     openGamePlayers: Number(r.open_game_players ?? 0),

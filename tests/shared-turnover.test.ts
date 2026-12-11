@@ -253,7 +253,8 @@ describe("turned over whole", () => {
       users.push(made.user);
     }
     const [host, guest] = users;
-    const booked = await createBooking({ courtId: whole3, date, start: at(10), end: at(11), name: host.name, phone: host.phone, userId: host.id });
+    // Three places: the host's and one for each player the game looks for (B114: each player takes one of the booking's places).
+    const booked = await createBooking({ courtId: whole3, date, start: at(10), end: at(11), name: host.name, phone: host.phone, userId: host.id, players: 3 });
     if (!booked.ok) throw new Error(booked.error);
     const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: 2, level: null, share: 5, autoAccept: true });
     if (!game.ok) throw new Error(game.error);

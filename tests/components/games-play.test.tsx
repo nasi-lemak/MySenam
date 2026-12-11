@@ -280,6 +280,54 @@ describe("Host a game", () => {
   });
 });
 
+describe("a court already paid in full (B113)", () => {
+  it("is said on the card, the summary and the host's form: shares closed, nobody sent to the host, in every language", () => {
+    const paid = game({ courtPaid: true });
+    render(<GameCard t={t} game={paid} href="/x" testId="card" />);
+    expect(within(screen.getByTestId("card")).getByText("Court paid: no shares")).toBeTruthy();
+    expect(within(screen.getByTestId("card")).queryByText("RM12.50 each")).toBeNull();
+    render(<GameSummary t={t} game={paid} heading="h" action={<button>Join</button>} />);
+    expect(screen.getByTestId("game-summary-cost").textContent).toBe(
+      "Nothing: the court is paid already, so this game takes no shares. Nobody pays the host, and joining books no court."
+    );
+    expect(screen.getByTestId("game-summary-rules").textContent).not.toContain("change the share");
+    render(<CostExplained t={t} total={30} spots={2} share={10} courtPaid />);
+    const cost = screen.getByTestId("cost-explained").textContent!;
+    expect(cost).toContain("Your booking is paid already, so this game takes no shares: players join free.");
+    expect(cost).not.toContain("each pay");
+    for (const locale of ["en", "ms", "zh", "ta"] as const) {
+      const said = translator(locale);
+      for (const key of ["games.card.courtPaid", "games.courtPaid", "games.sum.courtPaid", "games.cost.courtPaid", "mail.game.courtPaid", "err.SHARE_COURT_PAID", "err.GAME_COURT_PAID"] as const) {
+        const words = said(key);
+        expect(words, `${key} in ${locale}`).not.toBe(key);
+        if (locale !== "en") expect(words, `${key} in ${locale}`).not.toBe(t(key));
+        // Nothing tells a player to pay, or settle with, the host.
+        expect(words).not.toMatch(/host|hos\b|发起人|நடத்துபவர்/i);
+      }
+    }
+  });
+
+  it("offers no share on the host's form for a booking paid in full, and opens the game free to join", async () => {
+    routes["/api/my/bookings"] = {
+      body: {
+        bookings: [
+          { code: "MS-PAID1", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 40, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton", paymentStatus: "paid" },
+        ],
+      },
+    };
+    routes["/api/games"] = { body: { games: [], signedIn: true } };
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["POST /api/games"] = { body: { ok: true } };
+    render(<GamesPage />);
+    await settle();
+    await settle();
+    const share = screen.getByLabelText(/Each player pays/) as HTMLInputElement;
+    expect(share.disabled).toBe(true);
+    expect(share.value).toBe("0");
+    expect(screen.getByTestId("cost-explained").textContent).toContain("Your booking is paid already, so this game takes no shares");
+  });
+});
+
 describe("one game's summary", () => {
   it("answers what, where, when, who hosts, the level, who can join, the places, what each pays the venue and how", () => {
     render(<GameSummary t={t} game={game({ adultsOnly: true, note: "Doubles, friendly" })} heading="A game shared with you" action={<button>Ask to join</button>} />);

@@ -179,6 +179,20 @@ export function mostSpots(court: Pick<Court, "capacity" | "perPlayer" | "maxPlay
   return Math.max(OPEN_GAME_SPOTS, (gamePlayersOf(sport) ?? 0) - 1, placesPerBooking(court) - 1);
 }
 
+/**
+ * The most players an open game on one booking can look for (B114, decided by the owner on 11 December 2026). On a
+ * resource with places (a gym floor, pool lanes, a fleet of kayaks), every player needs a place of their own, so a game
+ * looks only for the places the booking already holds beyond the host's own: each player who joins takes one of those
+ * places, paid for with the booking, and the resource's places are never overrun. With no place beyond the host's (0),
+ * no game opens there. Anywhere else, `mostSpots`.
+ */
+export function gameSpotsOn(court: Pick<Court, "capacity" | "perPlayer" | "maxPlayers">, sport: Sport | null | undefined, placesHeld: number): number {
+  const most = mostSpots(court, sport);
+  if (court.capacity <= 1) return most;
+  const held = Number.isFinite(placesHeld) ? Math.floor(placesHeld) : 1;
+  return Math.min(most, Math.max(0, held - 1));
+}
+
 /** The most ways a booking for this activity can be split, the booker included: ten, or as many as its game takes (`gamePlayers`). */
 export function mostSplitParts(sport?: Sport | null): number {
   return Math.max(MAX_SPLIT_PARTS, gamePlayersOf(sport) ?? 0);

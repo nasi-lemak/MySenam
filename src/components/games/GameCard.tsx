@@ -113,8 +113,9 @@ export function PlacesLine({ t, g }: { t: T; g: OpenGame }) {
   );
 }
 
-/** The share each player pays, said as paid to the venue; or that joining is free. */
+/** The share each player pays, said as paid to the venue; that the court is paid and shares are closed (B113); or that joining is free. */
 export function ShareLine({ t, g }: { t: T; g: OpenGame }) {
+  if (g.share > 0 && g.courtPaid) return <span className="font-bold text-slate-900">{t("games.card.courtPaid")}</span>;
   return g.share > 0 ? (
     <span>
       <span className="font-bold text-slate-900">{t("games.share", { amount: g.share.toFixed(2) })}</span>{" "}
