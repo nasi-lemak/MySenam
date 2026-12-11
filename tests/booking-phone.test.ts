@@ -40,6 +40,8 @@ import { GET as reschedule } from "../src/app/api/bookings/reschedule/route";
 let courtId: number;
 let n = 0;
 let ip = 0;
+// Each booking its own hour: twelve a day, from three days ahead, well inside the booking window.
+let slot = 0;
 const phone = () => `0177${String(++n).padStart(6, "0")}`;
 const from = () => `198.18.${++ip % 250}.${ip % 200}`;
 
@@ -50,7 +52,7 @@ const header = (p: string) => ({ [BOOKING_PHONE_HEADER]: encodeURIComponent(p) }
 
 async function booked(opts: { userId?: number } = {}) {
   const who = phone();
-  const made = await createBooking({ courtId, date: addDays(todayISO(), 5 + (n % 20)), hours: [8 + (n % 12)], name: "Nurul", phone: who, ...opts });
+  const made = await createBooking({ courtId, date: addDays(todayISO(), 3 + Math.floor(slot / 12)), hours: [8 + (slot++ % 12)], name: "Nurul", phone: who, ...opts });
   if (!made.ok) throw new Error(made.error);
   return { code: made.booking.code, phone: who, date: made.booking.date };
 }
