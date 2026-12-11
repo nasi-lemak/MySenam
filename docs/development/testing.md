@@ -1094,6 +1094,44 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 12 December 2026, commit `2c0769d` (owner decisions of 11 December: stopped booking requests finished automatically, places capped at players booked, a match between two of an account's sides listed once, phone numbers out of request addresses, coaches found by what they declare, captaincy accepted, children without a guardian in needs attention; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`2c0769dbe0c66ff3b5fbf4bdac4ff09414722c79`, tree clean, source digest `567d8fffe904ef3621450c89341073336e9adb285b9d901e2f40e08abd5823f6` (the same before
+and after the run). Started 19:19 UTC on 11 December (03:19 on 12 December, Malaysian time), 5722 seconds; the disk was 80.5% used at the start. Report:
+`artifacts/verify/2c0769dbe0c6-1797016750133.json` (not committed). It verifies everything since `0790474`, the owner's thirteen decisions of 11 December,
+with two new migrations, `0397_booking_attempt_recovery.sql` and `0398_team_captain_proposals.sql`: a booking request stopped part-way finished or undone
+by the scheduler when the outcome is certain, without a second charge, booking or deduction, and sent to a person otherwise, with completed attempts kept
+seven days and platform owners and the venue's managers told (B150 narrowed, B124, `tests/booking-attempt-recovery.test.ts`); a game on a court priced per
+player capped at the players booked (B151, `tests/places-per-booking.test.ts`); a match between two of an account's sides listed once, both sides shown
+(B149, `tests/my-matches-reads.test.ts`, `tests/components/competition-matches.test.tsx`); a booking's phone number kept out of request addresses
+(B152, `tests/booking-phone.test.ts`); From on general venue cards in every language and coaches found by language, level and ages as declared (B141,
+B142, `tests/coach-finder.test.ts`, `tests/components/home-venues.test.tsx`); a captaincy handed over only when the proposed captain accepts
+(`tests/team-captaincy-accepted.test.ts`), a child left without a guardian in needs attention (`tests/team-no-guardian-attention.test.ts`) and captains
+shown the minimum (`tests/captain-sees-minimum.test.ts`); the stranded-booking sweep on demo and persona bookings (`tests/booking-price-handshake.test.ts`,
+`tests/personas.test.ts`); the owner's confirmation of the staff booking limits (B139); and the platform owner's support queue showing only the latest
+read (B157, `tests/components/support.test.tsx`). New open defects: B153, B154 and B156. No full run failed; a targeted run of the acceptance scenarios
+on `a91efd3` failed *Support AR* once and passed again, which found B157, fixed in `2c0769d`.
+Its build: `mysenam-build.tar.gz`, 29,610,002 bytes, SHA-256 `0fb3cd87b4c0df1299aab5d63438eeb4ed9e3fd6019e632344830c309b2fcf4f`, build digest
+`353c53dd816325ae3e6219c5d05f05e95289ae648e1c560b9fd9e1aeb3036987`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 212 of 212 passed |
+| Suite on PGlite | 9095 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 9110 |
+| Suite on PostgreSQL 19 | 9111 passed, 0 failed, **0 skipped**, of 9111; the server committed 3371 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
+Gaps: S38, S40, B129, B134, B150, B153, B154 and B156 are open in [known limitations](../roadmap/known-limitations.md); no live integration has passed its check.
+
 #### 12 December 2026, commit `c6e258f` (approved decisions: touch targets on staff screens, booking attempts linked to their bookings, contextual prices, what a coach teaches, a child's team place kept as the child's, faster agenda reads, refusals shown as well as announced; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
