@@ -368,12 +368,12 @@ describe("the /games page, signed in", () => {
     expect(book.className).toContain("min-h-11");
   });
 
-  it("with no bookings at all, leads to the search for a court", async () => {
+  it("with no bookings at all, leads to the search for a court, carrying the wish to host through it (B127)", async () => {
     routes["/api/games/hostable"] = { body: { codes: [], notHostable: [] } };
     render(<GamesPage />);
     await settle();
     expect(screen.queryByTestId("not-hostable")).toBeNull();
-    expect(screen.getByTestId("book-to-host").getAttribute("href")).toBe("/search");
+    expect(screen.getByTestId("book-to-host").getAttribute("href")).toBe("/search?host=1");
   });
 
   it("keeps Block and Report out of the way under More, and answers a host's new time with big buttons and a deadline (PLY-08)", async () => {

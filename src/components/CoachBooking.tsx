@@ -5,6 +5,7 @@ import { newAttemptKey } from "@/lib/attempt-key";
 import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { signedInUser } from "@/components/signed-in";
 import { useT } from "@/components/Language";
 import PayOnline from "@/components/PayOnline";
 import BookingTermsNotice from "@/components/BookingTermsNotice";
@@ -81,12 +82,11 @@ export default function CoachBooking({
   const [known, setKnown] = useState<boolean | null>(null);
 
   useEffect(() => {
-    void fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => readJson(r))
-      .then((d: { user?: { name: string; phone: string; email: string } }) => {
-        setKnown(accountGives(d.user));
-        if (d.user) {
-          setWho({ name: d.user.name, phone: d.user.phone, email: d.user.email });
+    void signedInUser()
+      .then((user) => {
+        setKnown(accountGives(user));
+        if (user) {
+          setWho({ name: user.name, phone: user.phone, email: user.email });
           setSignedIn(true);
           return fetch(`/api/my/wallet?venueId=${venueId}`, { cache: "no-store" });
         }

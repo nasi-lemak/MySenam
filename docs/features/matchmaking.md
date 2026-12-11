@@ -208,10 +208,12 @@ still to come that cannot take one, in the words opening a game on it would
 refuse it with (`notHostable`, the same query, answered as `notHostable` by
 `GET /api/games/hostable`), and offers *Book a badminton court to host*: to
 the venue they last booked for the sport, the sport and `host=1` in the
-address, else to the search for the sport (which does not carry the intent).
-Booked that way, the booking's confirmation leads on with *Open this booking
+address, else to court search for the sport with `host=1`, which search keeps
+and carries on every time it offers
+([results by venue](discovery.md#results-by-venue)).
+Booked either way, the booking's confirmation leads on with *Open this booking
 to players* as its main button, to the form with that booking chosen
-(`src/components/BookingBoard.tsx` reads `host=1`, in that one place).
+(`src/components/BookingBoard.tsx` reads `host=1`; search only carries it).
 
 The form explains the money as it is filled in
 (`src/components/games/CostExplained.tsx`): the court's price, the host's

@@ -104,8 +104,8 @@ export async function GET(req: NextRequest) {
 
   const results = walkInOnly ? [] : await searchAvailability({
     sort,
-    // By venue, each venue's times come together: room for more than the first few.
-    limit: sort === "soonest" ? undefined : 200,
+    // Shown by venue in every order (DSC-15), each venue's times together: room for more than the first few.
+    limit: 200,
     sport: sport as Sport,
     date,
     fromMin,

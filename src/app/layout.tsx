@@ -14,6 +14,7 @@ import { region } from "@/lib/region";
 import "./globals.css";
 import { Announcer } from "@/components/ui/Announcer";
 import { hasUpcomingClasses, sportsOfferedAt } from "@/lib/store";
+import { hasPublicCoaching } from "@/lib/coach-finder";
 import { sportLabel } from "@/lib/i18n";
 
 export const viewport: Viewport = { themeColor: BRAND.field };
@@ -85,7 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <span>{site}</span>
                 )}
               </Link>
-              <SiteNav listVenue={isMarketplace() && !storefront} classes={(isMarketplace() && !storefront) || (await hasUpcomingClasses(storefront?.venueIds).catch(() => true))} />
+              <SiteNav listVenue={isMarketplace() && !storefront} classes={(isMarketplace() && !storefront) || (await hasUpcomingClasses(storefront?.venueIds).catch(() => true)) || (await hasPublicCoaching(storefront?.venueIds).catch(() => true))} />
             </div>
           </header>
           <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 focus:outline-none">{children}</main>

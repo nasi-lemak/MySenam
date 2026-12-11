@@ -113,8 +113,9 @@ list for them ([membership validity](pricing.md#membership-validity)); a parent 
 
 ### Finding a class
 
-The public classes page (`/classes`) lists the next fourteen days' classes
-across the venues customers may reach, by day, at most six of one venue's a day
+The public page *Classes and coaching* (`/classes`) lists the next fourteen
+days' classes across the venues customers may reach, by day, at most six of
+one venue's a day
 ([ADR 0082](../architecture/decisions/0082-the-classes-page-offers-only-choices-that-lead-to-a-class.md)).
 The choices on it are only those that lead to a class, each with how many:
 the activities that have classes, the next fourteen days (each with how many,
@@ -126,9 +127,15 @@ for the activity chosen. On MySenam's own site the navigation always offers
 *Classes*, and with no class at all coming up the page also says that venues and
 coaches list their classes here and offers *List your classes*
 (`/list-your-venue`); on a venue's storefront, or an install of one business, the
-navigation offers it only while a class is coming up in those fourteen days, and
+navigation offers it only while a class is coming up in those fourteen days or
+one of its venues shows coaching ([below](#finding-coaching)), and
 the page itself stays reachable
 ([ADR 0095](../architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)).
+Each day is headed in words (*Today · Fri, 11 Dec*, *Tomorrow · …*, then the
+day), and each class's card says what it is by the activity's own name
+(*Gym · with Ravi · Arena (Cheras)*), its time, its price in its own unit,
+a place for one person (*RM30 a person*, or *Free*), and the places left
+(`tests/components/classes-coaching.test.tsx`).
 On a phone each class's card puts its time beside the class and its price,
 places left and *Enrol* at its foot, the button at the right; on a wider
 screen they are one row (`tests/components/dates-and-cards.test.tsx`).
@@ -733,6 +740,29 @@ and pays the way any booking is paid. A venue can instead assign the coach itsel
   part (the booking's participants), with the adult's number to reach them.
 - Staff see *🎓 Lesson with Ana Lim* on the booking, and the staff calendar
   feed names the coach. *Stop* retires a coach; lessons already booked stand.
+
+### Finding coaching
+
+Below the classes, *Classes and coaching* (`/classes`) lists the coaches
+venues show on their own pages, across the venues customers may reach
+(the public listing rule, a storefront's own venues only), and nothing a
+venue page does not show: the coach's name, the activities they coach, the
+venue and its area (and how far, near somewhere), their fee for an hour
+(*RM80 an hour, plus the court*) and the line about them, never a coach's
+own link, contact details or lessons. Each card's *Book a lesson* opens the
+venue's lesson form for that coach; where the venue assigns the coach
+([who chooses the coach](#who-chooses-the-coach)), *Book a Badminton lesson*
+opens it for the activity instead. A link at the top of the page says how
+many coaches there are and jumps to them.
+
+The page's choices apply to both lists: the activity (each chip counts the
+classes and the coaches together), the area or a place and distance, and a
+day, which keeps the coaches who take lessons on that weekday and are not on
+time off that day. A class's level and age are not a coach's, and leave the
+coaches as they are. Coaches are listed by venue then name, at most 60
+(`GET /api/coaches`, `publicCoaches` in `src/lib/coach-finder.ts`, one
+bounded query; no ranking). Tests: `tests/coach-finder.test.ts`,
+`tests/components/classes-coaching.test.tsx`.
 
 ### Moving a lesson
 

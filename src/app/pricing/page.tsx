@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { serverT } from "@/lib/locale";
 import { isMarketplace } from "@/lib/mode";
-import { venueOffer } from "@/lib/venue-offer";
-import { money } from "@/lib/region";
+import { feeShown, venueOffer } from "@/lib/venue-offer";
+import { plainAmount } from "@/lib/region";
 import { gatewayUnverified, monthsText } from "@/components/fit/offer-text";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("pricing.title") };
 }
 
-const rm = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /**
  * What a venue pays, published: worked out from the same tiers and settings
@@ -54,11 +53,11 @@ export default async function PricingPage() {
             return (
               <li key={tier.name} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 className="font-semibold text-slate-700">{tier.name}</h2>
-                <p className="mt-2 text-3xl font-bold text-brand-700">{money(tier.monthlyFee.toFixed(2))}</p>
+                <p className="mt-2 text-3xl font-bold text-brand-700">{feeShown(tier.monthlyFee)}</p>
                 <p className="text-sm text-slate-500">{t("pricing.month")}</p>
                 <p className="mt-2 text-sm text-slate-600">{span(from, tier.upTo)}</p>
                 {last && plan.extraEach > 0 && (
-                  <p className="text-sm text-slate-500">{t("pricing.extra", { fee: rm(plan.extraEach) })}</p>
+                  <p className="text-sm text-slate-500">{t("pricing.extra", { fee: plainAmount(plan.extraEach) })}</p>
                 )}
               </li>
             );
@@ -66,7 +65,7 @@ export default async function PricingPage() {
         </ul>
       ) : (
         <p className="rounded-xl border border-slate-200 bg-white p-5 text-lg font-semibold">
-          {flat > 0 ? t("pricing.flat", { fee: rm(flat) }) : t("pricing.free")}
+          {flat > 0 ? t("pricing.flat", { fee: plainAmount(flat) }) : t("pricing.free")}
         </p>
       )}
 
@@ -99,7 +98,7 @@ export default async function PricingPage() {
         {offer.pack && (
           <section>
             <h2 className="font-bold">{t("pricing.extras")}</h2>
-            <p className="mt-2 text-sm text-slate-700">{t("pricing.whatsapp", { price: rm(offer.pack.price), n: offer.pack.size })}</p>
+            <p className="mt-2 text-sm text-slate-700">{t("pricing.whatsapp", { price: plainAmount(offer.pack.price), n: offer.pack.size })}</p>
           </section>
         )}
       </div>

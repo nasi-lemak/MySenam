@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { priceFor, type PlanTiers } from "@/lib/plan-price";
+import { plainAmount } from "@/lib/region";
 
 /**
  * What a venue of a given size would pay a month, by the same function its invoices use (`priceFor`), from the tiers
@@ -12,7 +13,7 @@ export default function FeeEstimator({ plan, currency, label, result }: { plan: 
   const id = useId();
   const [count, setCount] = useState(4);
   const price = priceFor(Math.max(1, count), plan);
-  const text = price ? result.replace("{tier}", price.name).replace("{price}", `${currency}${price.fee.toFixed(2)}`) : "";
+  const text = price ? result.replace("{tier}", price.name).replace("{price}", `${currency}${plainAmount(price.fee)}`) : "";
   return (
     <div className="rounded-xl border border-brand-200 bg-brand-50 p-4">
       <label htmlFor={id} className="block text-sm font-semibold text-slate-900">

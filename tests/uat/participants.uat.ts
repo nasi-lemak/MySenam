@@ -440,8 +440,9 @@ describe("participants: children apart from the account that books for them", ()
       expect(await badge(page).getAttribute("data-eligibility")).toBe("not-all");
     });
 
-    await s.step(parent, "opens the venue from the result: its lanes say the same for the people chosen; choosing Alya alone there says approved", async () => {
-      await page.locator("li").filter({ hasText: range.name }).first().getByRole("link", { name: "Book" }).click();
+    await s.step(parent, "opens the venue from one of the range's times on its result: its lanes say the same for the people chosen; choosing Alya alone there says approved", async () => {
+      // Results are by venue, each with its free times as links (DSC-15).
+      await page.locator("li").filter({ hasText: range.name }).first().getByTestId("search-time").first().click();
       await page.waitForURL(/\/venue\//);
       await expect.poll(() => page.locator("[data-needs]").first().textContent()).toBe("You: approval required; Bilal: application pending");
       await page.goto(search);

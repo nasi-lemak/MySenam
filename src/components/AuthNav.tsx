@@ -1,12 +1,12 @@
 "use client";
 
-import { readJson } from "@/lib/read-response";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { User } from "@/lib/auth";
 import { useT } from "@/components/Language";
 import { safePath } from "@/lib/safe-path";
+import { signedInUser } from "@/components/signed-in";
 
 /** Pages that are signing in, or where it ends anyway: sent to sign in from these, nothing to come back to. */
 const NO_RETURN = ["/login", "/register", "/account", "/forgot-password", "/reset-password"];
@@ -25,24 +25,8 @@ export function signInHref(pathname: string | null, search: string): string {
   return next ? `/login?next=${encodeURIComponent(next)}` : "/login";
 }
 
-/** The question in flight: the header's chip and the phone's are both on the page, and ask together. */
-let asking: { path: string | null; answer: Promise<User | null> } | null = null;
-
-/**
- * Who is signed in, asked of the server once for every copy of the chip on the page (it asked twice on every page
- * load: mobile audit, 25 November 2026). Asked again on the next page, once this answer is in.
- */
-export function signedInUser(path: string | null): Promise<User | null> {
-  if (asking && asking.path === path) return asking.answer;
-  const answer = fetch("/api/auth/me", { cache: "no-store" })
-    .then((res) => readJson(res))
-    .then((data) => (data.user ?? null) as User | null)
-    .finally(() => {
-      if (asking?.answer === answer) asking = null;
-    });
-  asking = { path, answer };
-  return answer;
-}
+/** Who is signed in, asked once for the page and shared with its forms (components/signed-in.ts). */
+export { signedInUser };
 
 export default function AuthNav() {
   const pathname = usePathname();

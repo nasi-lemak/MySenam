@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 
@@ -8,6 +8,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/venue/1", useRouter: ()
 import AccountHub from "../../src/app/account/AccountHub";
 import AuthNav from "../../src/components/AuthNav";
 import BookingBoard from "../../src/components/BookingBoard";
+import CoachBooking from "../../src/components/CoachBooking";
+import ClassesPage from "../../src/app/classes/page";
 import { addDays, todayISO } from "../../src/lib/time";
 import { LanguageProvider } from "../../src/components/Language";
 import { forgetStaffRole, rememberStaffRole, useStaffRole } from "../../src/components/admin/useStaffRole";
@@ -176,5 +178,91 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
     );
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
     expect(log.filter((e) => e.path === "/api/auth/me")).toHaveLength(1);
+  });
+});
+
+describe("the forms that book, opened under the header (B133)", () => {
+  const ME = { id: 7, name: "Aina Rahman", phone: "0123456789", email: "aina@example.my" };
+  const DAY = addDays(todayISO(), 1);
+  const COURT = { id: 1, venueId: 1, name: "Court 1", sport: "badminton" as const, offPeakRate: 15, peakRate: 25, capacity: 1 };
+  const POLICY = { startEvery: 60, startOffset: 0, startTimes: null, lengthStep: 60, minLength: 60, maxLength: 60, lengths: null, defaultLength: 60, noticeMinutes: 0 };
+  const availability = [
+    { court: COURT, grid: 60, unit: 1, policy: POLICY, starts: [{ minute: 480, maxLength: 60 }], slots: [{ minute: 480, hour: 8, available: true, rate: 15, booked: 0, capacity: 1, blocked: false, className: null }] },
+  ];
+  const CLASS = { id: 77, venueId: 1, venueName: "Arena", venueArea: "Cheras", courtId: 3, name: "Morning Spin", instructor: "Ravi", sport: "gym", date: DAY, startHour: 9, endHour: 10, startMin: 540, endMin: 600, capacity: 10, enrolled: 4, price: 20, who: "anyone", seriesCode: null };
+  let asked: string[];
+  beforeEach(() => {
+    asked = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        asked.push(u.split("?")[0]);
+        await new Promise((r) => setTimeout(r, 5));
+        const body = u.includes("/api/auth/me")
+          ? { user: ME }
+          : u.includes("/api/availability")
+            ? { availability, closure: null, memberRates: false }
+            : u.includes("/api/quote")
+              ? { total: 15, court: 15, fees: 0, billedMinutes: 60, allowed: true, others: [] }
+              : u.includes("/api/classes")
+                ? { classes: [CLASS] }
+                : u.includes("/api/coaching/slots")
+                  ? { starts: [{ minute: 600, maxLength: 120 }], policy: { lengths: [60], minLength: 60, maxLength: 120, lengthStep: 30, defaultLength: 60 } }
+                  : { people: [], accounts: [], passes: [], balance: 0, coaches: [], sports: [], areas: [] };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+  });
+  const settle = (ms = 60) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+  const whoAsks = () => asked.filter((p) => p === "/api/auth/me");
+
+  it("the booking sheet takes the header's answer rather than asking again", async () => {
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <BookingBoard venueId={1} sports={["badminton"]} dates={[DAY]} />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    await act(async () => void fireEvent.click(within(screen.getByRole("table")).getAllByRole("button")[0], { detail: 1 }));
+    await settle(300);
+    expect(screen.getByRole("form", { name: "Your booking" })).toBeTruthy();
+    expect(whoAsks()).toHaveLength(1);
+  });
+
+  it("the classes page's enrolment form takes the header's answer rather than asking again", async () => {
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <ClassesPage />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    await act(async () => screen.getByRole("button", { name: /Enrol/ }).click());
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Morning Spin" })).toBeTruthy();
+    expect(whoAsks()).toHaveLength(1);
+  });
+
+  it("the coach booking form takes the header's answer rather than asking again", async () => {
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <CoachBooking venueId={3} venueName="Court House" coach={{ id: 7, name: "Ben Tan", sports: ["tennis"] }} dates={["2026-11-02"]} payOnline={false} timeZone="Asia/Kuala_Lumpur" />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "10:00 AM" })));
+    await settle();
+    // Signed in with a name and a phone: the form books as the account, which it learned from the header's answer.
+    expect(screen.getByTestId("booking-as")).toBeTruthy();
+    expect(whoAsks()).toHaveLength(1);
   });
 });

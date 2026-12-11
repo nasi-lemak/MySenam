@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 const params = { id: "41" };
 vi.mock("next/navigation", () => ({ useParams: () => params }));
@@ -116,6 +116,51 @@ describe("a ladder's page for a player", () => {
     await act(async () => {});
     expect(screen.getByRole("button", { name: t("ldp.joinBtn") })).toBeTruthy();
     expect(screen.queryByTestId("ladder-share-note")).toBeNull();
+  });
+
+  it("chooses nobody to join for an account that manages people, until it is asked, as entering a tournament does (B136, FAM-13)", async () => {
+    answer = { ladder: ladder({ audience: "juniors" }), mine: [], partnered: [], people: [{ id: 5, name: "Nur Iman" }, { id: 6, name: "Adam" }], signedIn: true };
+    const posts: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") posts.push(JSON.parse(String(init.body)));
+        return { ok: true, json: async () => answer };
+      })
+    );
+    render(<LadderPage />);
+    await act(async () => {});
+    const who = screen.getByRole("combobox", { name: t("ldp.joinWho") }) as HTMLSelectElement;
+    expect(who.value).toBe("");
+    expect(who.required).toBe(true);
+    expect(within(who).getByRole("option", { name: t("lg5.choose") })).toBeTruthy();
+    // Nobody chosen: nothing is sent.
+    await act(async () => void fireEvent.submit(who.closest("form")!));
+    expect(posts).toEqual([]);
+    await act(async () => void fireEvent.change(who, { target: { value: "6" } }));
+    await act(async () => void fireEvent.submit(who.closest("form")!));
+    expect(posts).toEqual([{ action: "join", participantId: 6 }]);
+    // The account holder themself, chosen as such.
+    await act(async () => void fireEvent.change(who, { target: { value: "me" } }));
+    await act(async () => void fireEvent.submit(who.closest("form")!));
+    expect(posts[1]).toEqual({ action: "join" });
+  });
+
+  it("with only the account holder to join, asks nothing and joins them", async () => {
+    answer = { ladder: ladder({ audience: "juniors" }), mine: [], partnered: [], people: [], signedIn: true };
+    const posts: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") posts.push(JSON.parse(String(init.body)));
+        return { ok: true, json: async () => answer };
+      })
+    );
+    render(<LadderPage />);
+    await act(async () => {});
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t("ldp.joinBtn") })));
+    expect(posts).toEqual([{ action: "join" }]);
   });
 
   it("asks for the result while the match waits for one, and folds it to Change your report once sent", async () => {

@@ -1179,7 +1179,11 @@ partly supported activities is English only.
 `/for-venues` with nothing chosen is the marketplace's page for the businesses
 it sells to, built around the picker. It says only what the registry, the
 catalogue and the price settings already say; nothing on it is a figure, a
-customer or a quotation that the application does not hold. Its sections, each
+customer or a quotation that the application does not hold. Every fee on it,
+on `/pricing`, in the fee estimator and on the go-live banner is written in
+the site's one money format, a whole amount without decimals (*RM30*,
+but *RM19.90*; `feeShown` in `src/lib/venue-offer.ts`,
+`tests/for-venues-sales.test.tsx`). Its sections, each
 an `h2` with its own anchor (`src/components/fit/`):
 
 | Section | Component | Where it comes from |

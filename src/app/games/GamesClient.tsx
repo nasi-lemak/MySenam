@@ -584,8 +584,8 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
 /**
  * "Host a game" with no booking a game can be opened on (PLY-03): why each booking still to come cannot take one, in
  * the words opening one would refuse it with, and *Book a court to host*. It leads to the venue they last booked for
- * the sport (else to the search for it) with `?host=1`, which the booking's confirmation reads (components/BookingBoard.tsx)
- * to lead straight back here with that booking chosen.
+ * the sport (else to the search for it, which carries it on to the venue chosen, B127) with `?host=1`, which the
+ * booking's confirmation reads (components/BookingBoard.tsx) to lead straight back here with that booking chosen.
  */
 function NoBookingToHost({ t, sport, bookings, refused }: { t: T; sport: Sport | ""; bookings: MyBooking[]; refused: NotHostable[] }) {
   const byCode = new Map(bookings.map((b) => [b.code, b]));
@@ -595,7 +595,7 @@ function NoBookingToHost({ t, sport, bookings, refused }: { t: T; sport: Sport |
   const want = sport || last?.sport || "";
   const href = last?.venueId
     ? `/venue/${last.venueId}?${new URLSearchParams({ ...(want ? { sport: want } : {}), host: "1" })}`
-    : `/search${want ? `?sport=${encodeURIComponent(want)}` : ""}`;
+    : `/search?${new URLSearchParams({ ...(want ? { sport: want } : {}), host: "1" })}`;
   return (
     <div className="mt-2 space-y-3 text-sm" data-testid="no-booking-to-host">
       <p className="text-fg-muted">{lines.length > 0 ? t("games.host.noneUsable") : t("games.noBookings")}</p>

@@ -64,6 +64,32 @@ describe("dropping in, on the front page", () => {
     expect((await dropInOffer()).sports.sort()).toEqual(["climbing", "gym"]);
   });
 
+  it("with an activity chosen, shows up to four of that activity's own places, not those of the top four for all (B128)", async () => {
+    // Five places letting people in for both: the offer for all activities takes each place once, for the first.
+    const both: number[] = [];
+    for (const name of ["Dual One", "Dual Two", "Dual Three", "Dual Four", "Dual Five"]) {
+      const id = await venue(name);
+      for (const sport of ["bouldering", "gym"]) {
+        const r = await resource(id, sport, 8);
+        expect((await updatePolicy({ court: r }, { entryMode: true, entryPrice: 12 })).ok).toBe(true);
+      }
+      both.push(id);
+    }
+    forgetDropInOffer();
+    const ids = { venueIds: both };
+    const all = await dropInOffer(ids);
+    expect(all.sports.sort()).toEqual(["bouldering", "gym"]);
+    const second = all.sports.find((s) => !all.places.some((p) => p.sport === s))!;
+    // What the page used to show for it: the top four for all, filtered to it, which is none.
+    expect(all.places.filter((p) => p.sport === second)).toEqual([]);
+    const scoped = await dropInOffer({ ...ids, sport: second });
+    expect(scoped.places).toHaveLength(4);
+    expect(scoped.places.every((p) => p.sport === second && both.includes(p.venue.id))).toBe(true);
+    // The ways in are the same, whichever activity is chosen; one nobody lets people in for has no places.
+    expect(scoped.sports.sort()).toEqual(all.sports.sort());
+    expect((await dropInOffer({ ...ids, sport: "badminton" })).places).toEqual([]);
+  });
+
   it("leaves out a place once it has shut for the day: tomorrow is offered instead", async () => {
     const early = await createVenue({ name: "Early Pool", area: "Bangsar", address: "2 Early", phone: "0355550001", openMin: 7 * 60, closeMin: 20 * 60 });
     if (!early.ok) throw new Error(early.error);

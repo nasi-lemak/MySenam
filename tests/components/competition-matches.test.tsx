@@ -93,27 +93,39 @@ describe("your matches on the account page", () => {
 });
 
 describe("a box league's result form", () => {
+  const season = { id: 9, number: 1, startsOn: "2026-11-01", endsOn: "2026-11-29", status: "running" };
+  const boxLeague = {
+    league: {
+      id: 2, venueId: 1, venueName: "Arena", area: "PJ", name: "Tennis Box", sport: "tennis", teamSize: 1, who: "anyone", level: null, boxSize: 4, moves: 1,
+      seasonDays: 28, fee: 0, description: null, status: "running", players: 2, current: season, payOnline: false, rules: DEFAULT_RULES, template: "tennis_sets", rated: false,
+      seasons: [season], viewing: season, boxes: [{ boxNo: 1, table: [] }], places: [],
+      matches: [{ id: 40, boxNo: 1, a: 1, b: 2, score: null, winner: null, status: "unplayed", reportedBy: null, reportedAt: null, version: 0 }],
+      people: [{ id: 1, name: "Me Player", status: "active" }, { id: 2, name: "Them Player", status: "active" }],
+    },
+    mine: { playerId: 1, name: "Me Player", place: { id: 1, playerId: 1, boxNo: 1, finish: null, move: null, paid: true, withdrawn: false }, contacts: [] },
+    managed: [],
+    people: [],
+    signedIn: true,
+  };
   it("hints the sport's own score and anchors each match for the emails' links", async () => {
     params.id = "2";
-    const season = { id: 9, number: 1, startsOn: "2026-11-01", endsOn: "2026-11-29", status: "running" };
-    answer = {
-      league: {
-        id: 2, venueId: 1, venueName: "Arena", area: "PJ", name: "Tennis Box", sport: "tennis", teamSize: 1, who: "anyone", level: null, boxSize: 4, moves: 1,
-        seasonDays: 28, fee: 0, description: null, status: "running", players: 2, current: season, payOnline: false, rules: DEFAULT_RULES, template: "tennis_sets", rated: false,
-        seasons: [season], viewing: season, boxes: [{ boxNo: 1, table: [] }], places: [],
-        matches: [{ id: 40, boxNo: 1, a: 1, b: 2, score: null, winner: null, status: "unplayed", reportedBy: null, reportedAt: null, version: 0 }],
-        people: [{ id: 1, name: "Me Player", status: "active" }, { id: 2, name: "Them Player", status: "active" }],
-      },
-      mine: { playerId: 1, name: "Me Player", place: { id: 1, playerId: 1, boxNo: 1, finish: null, move: null, paid: true, withdrawn: false }, contacts: [] },
-      managed: [],
-      people: [],
-      signedIn: true,
-    };
+    answer = boxLeague;
     const { container } = render(<LeaguePage />);
     await act(async () => {});
     expect(container.querySelector("#match-40")).toBeTruthy();
     fireEvent.click(screen.getByText("Report the score"));
     expect(screen.getByLabelText("Score, your games first").getAttribute("placeholder")).toBe("6-4, 3-6, 7-5");
+  });
+
+  it("heads the season with its days in words, as the competition cards do, not as stored (B138)", async () => {
+    params.id = "2";
+    answer = boxLeague;
+    const { container } = render(<LeaguePage />);
+    await act(async () => {});
+    const heading = screen.getByRole("heading", { name: /^Season 1/ });
+    expect(heading.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(heading.textContent).toMatch(/1 Nov.* – .*29 Nov/);
+    expect(container.textContent).not.toContain("2026-11-01");
   });
 });
 

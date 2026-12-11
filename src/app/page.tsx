@@ -74,8 +74,10 @@ export default async function HomePage({
   // Only what can still be joined: a class or game that started earlier today is gone from here.
   const classes = listed.filter((c) => !isPastSlot(c.date, c.startMin / 60));
   const games = found.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone));
-  // The drop-in offer is kept ten minutes: a place that has shut since is left out.
-  const dropInPlaces = dropIn.places.filter((p) => !isPastSlot(p.date, p.closeMin / 60) && (!scope || p.sport === scope));
+  // The chosen activity's own places to drop in (B128), not those of the top few for all that happen to be it. The offer
+  // is kept ten minutes: a place that has shut since is left out.
+  const dropInShown = scope && dropIn.sports.includes(scope) ? await dropInOffer({ venueIds, sport: scope }).catch(() => dropIn) : dropIn;
+  const dropInPlaces = dropInShown.places.filter((p) => !isPastSlot(p.date, p.closeMin / 60) && (!scope || p.sport === scope));
   const byPopularity = (list: string[]) => {
     const rank = (s: string) => (sportsOffered.indexOf(s) + 1 || 999) * 1000 + anyOffered.indexOf(s);
     return [...new Set(list)].sort((a, b) => rank(a) - rank(b));

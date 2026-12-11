@@ -73,7 +73,10 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   tomorrow), with their hours and the price at the desk (or *members only*),
   never how full, and none whose hours today are already over; each opens the
   venue's page at its entry
-  (`dropInOffer` in `src/lib/store.ts`, kept ten minutes).
+  (`dropInOffer` in `src/lib/store.ts`, kept ten minutes). With an activity
+  chosen they are up to four of that activity's own places, looked for as
+  such, not the places of all activities narrowed to it
+  (`tests/drop-in-offer.test.ts`).
 - **Venues**: the venue list, each card with its activities priced
   [per activity](#prices-per-activity) (up to three, the rest named; an
   activity run there only as classes is named *Classes*, with no price, and a
@@ -138,8 +141,10 @@ an area or a *Must have* filter there changes the list and keeps the page
 where it was, rather than jumping back to the top.
 
 The menu is four items — *Book* (court search, whatever is booked: a court,
-a lane, a floor), *Classes* (while a class is coming up:
-[finding a class](programmes.md#finding-a-class)), *Play* (open games,
+a lane, a floor), *Classes* (classes and coaching, while a class is coming up
+or a venue shows coaching on its page:
+[finding a class](programmes.md#finding-a-class) and
+[finding coaching](programmes.md#finding-coaching)), *Play* (open games,
 tournaments, leagues and ladders, and people to play with, at
 [`/play`](matchmaking.md#play-the-hub)) and *My Booking* — and a
 venue's page puts its booking grid straight after the venue's details and what
@@ -183,9 +188,9 @@ under it that takes the length asked for, each as itself: its own price for
 that time (each, for one place), its own places left, *not free then* where
 it is full or cannot start then, and what its rules ask for first. Nothing
 adds the kinds up: two single kayaks and three doubles are never *5 kayaks*.
-A heading shows only when one of its kinds is free at that time; the result
-itself is still the venue's cheapest free resource, its others counted as
-before, less the kinds already listed. A free kind goes straight to booking
+A heading shows only when one of its kinds is free at that time; under a
+venue's card the kinds are those of its first time listed (the soonest, or
+the cheapest when sorted so). A free kind goes straight to booking
 it on the venue's page; *See all Kayaks here* opens the venue's page at
 that date and time with the heading marked and every kind under it, each
 with its own availability and price. The venue's page reads `heading=` from
@@ -207,6 +212,35 @@ an account, the name, phone and email are kept in that browser only
 Aisyah? Clear* forgets them. Nothing is sent anywhere for this, nothing is
 kept on the server beyond the booking itself, and a browser that refuses
 storage (private windows, blocked site data) just asks again.
+
+### Results by venue
+
+Court search answers with one card per venue
+([product redesign audit](../audits/product-redesign-2026-12-10.md), DSC-15), never one row per venue and time: the
+venue's name (and *Members only* where it is), its area and, near
+somewhere, how far; the activity's price in its own unit as the venue cards
+say it ([prices per activity](#prices-per-activity), worked out from the
+resources found free there: *Badminton · from RM12 a court-hour*); what its
+rules ask first; its highlights; and, under *Free for 1 h:*, every start
+free for the length asked as a chip, in time order, each with its own price
+(for the people counted, per game or per player where so sold) and going
+straight to booking it on the venue's grid. A chip is a link of at least 44
+pixels, read as *Book 9:00 AM · RM12*. A line above the cards counts the
+venues (*3 venues with a time free: badminton on Fri, 11 Dec*). The order is the sort's:
+**soonest** puts the venue with the soonest free time first, **nearest** the
+closest, **cheapest** the one with the cheapest booking
+([courts near me](#courts-near-me)). The activity chosen, the filters and the
+empty search's causes ([above](#search-defaults-and-empty-results)) are as
+before; `/api/search` reads up to 200 free starts for every sort, so each
+card lists its venue's times (`src/app/search/SearchClient.tsx`,
+`tests/components/search-by-venue.test.tsx`). A map beside the results is
+not built: map tiles need a contracted provider, the owner's decision D-10
+([roadmap](../roadmap/roadmap.md)).
+
+Search carries a wish to host a game: arriving with `host=1` (*Book a court
+to host* on `/games`, with no venue booked for that sport before) it keeps it
+in its address and on every time it offers, so the booking's confirmation
+leads on to hosting ([hosting](matchmaking.md#hosting-where-it-starts-and-what-it-costs)).
 
 ### Walk in or a time, and how many
 
@@ -331,13 +365,14 @@ take the same `near` and `km`.
 
 Search results can be sorted three ways (`sort=` on `/api/search`):
 
-- **Soonest**, the default: by start time, the nearest venue first at each.
-- **Nearest**, offered only once there is a place: one row per venue, the
-  closest first, with every free start time under it as a button straight to
-  booking — for "the closest place with anything tonight".
-- **Cheapest**: one row per venue, the one with the cheapest booking first.
+- **Soonest**, the default: the venue with the soonest free time first.
+- **Nearest**, offered only once there is a place: the closest venue first —
+  for "the closest place with anything tonight".
+- **Cheapest**: the venue with the cheapest booking first.
 
-Each venue and time is still its cheapest court whichever way it is sorted.
+Whichever way it is sorted, each venue is one card with its free times
+under it ([results by venue](#results-by-venue)), and each time is its
+cheapest free court.
 Following a result or a card from a search near somewhere carries the place
 along, so the venue's page says "6 km from Bangsar" (or "from you") beside
 *Directions*. Distances are as the crow flies, not by road.

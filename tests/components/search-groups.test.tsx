@@ -57,8 +57,6 @@ describe("kinds under a heading in search results", () => {
     await act(async () => {});
     const group = screen.getByTestId("group-Kayaks");
     expect(within(group).getByText(/Kayaks: pick a kind/)).toBeTruthy();
-    // The result names the heading with its kind, as the booking form does.
-    expect(screen.getByText(/Kayaks · Single kayak/)).toBeTruthy();
 
     const singles = within(screen.getByTestId("kind-21")).getByRole("link");
     expect(singles.textContent).toBe("Single kayak · RM30 each · 2 left");
@@ -77,7 +75,7 @@ describe("kinds under a heading in search results", () => {
     const all = within(group).getByRole("link", { name: "See all Kayaks here" });
     expect(all.getAttribute("href")).toBe(`/venue/7?date=${DATE}&sport=kayak&start=540&minutes=60&heading=Kayaks&via=marketplace`);
 
-    // Of the three others free, two are listed above: one more is counted.
-    expect(screen.getByText(/\+1 more free/)).toBeTruthy();
+    // Nothing adds the kinds up into a count of kayaks free.
+    expect(screen.queryByText(/more free/)).toBeNull();
   });
 });

@@ -70,6 +70,8 @@ describe("the classes page", () => {
       "fetch",
       vi.fn(async (url: string) => {
         asked.push(url);
+        // Coaching is asked beside the classes (DSC-24): none here unless a test says.
+        if (url.startsWith("/api/coaches")) return new Response(JSON.stringify({ coaches: [], sports: [], areas: [] }), { status: 200 });
         return new Response(JSON.stringify(answer(url)), { status: 200 });
       })
     );

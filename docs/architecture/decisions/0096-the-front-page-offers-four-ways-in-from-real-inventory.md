@@ -66,3 +66,11 @@ link and search kept working.
   - **Prices per activity (D-3).** A venue's prices are said per activity with its unit (*from RM12 a court-hour*, *RM4 a person an
     hour*), worked out from its resources (`src/lib/activity-prices.ts`), never one lowest price across activities.
   - The front page's address also keeps the length (`minutes`), and the venue list's links carry the search panel's choices.
+- **11 December 2026, building DSC-15 and DSC-24 of the product redesign audit (no business rule changed):**
+  - **Search by venue.** Court search, where *Book a venue* hands over, answers with one card per venue, its free times as chips under it,
+    and the activity's price in its own unit as the venue cards say it, in every sort
+    ([results by venue](../../features/discovery.md#results-by-venue)). The map beside it waits on decision D-10.
+  - **Drop in for the activity chosen.** With an activity chosen, the places to drop in are up to four of that activity's own, looked for as
+    such (`dropInOffer` with `sport`), not the top four for all activities narrowed to it.
+  - **Classes and coaching.** *Join a class* and the navigation's *Classes* lead to one page for classes and the coaching venues show on
+    their own pages ([finding coaching](../../features/programmes.md#finding-coaching)); see [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md#changes).
