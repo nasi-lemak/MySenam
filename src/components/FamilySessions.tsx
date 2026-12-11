@@ -46,7 +46,7 @@ export default function FamilySessions() {
       )}
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {sessions.map((s) => (
-          <li key={s.bookingId} className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" data-testid="family-session">
+          <li key={s.bookingId} id={`family-session-${s.bookingId}`} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" data-testid="family-session">
             <div className="font-semibold">{s.names.join(", ")}</div>
             <div className="mt-1">
               <ActivityGlyph sport={s.sport as Sport} /> {s.classTitle ? `${s.classTitle} · ${s.where}` : s.where}

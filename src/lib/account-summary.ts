@@ -7,6 +7,7 @@ import { windowFor } from "./house-rules";
 import { addDays, todayISO } from "./time";
 import { customerCourtName, laneHidden } from "./lanes";
 import { currentLocale } from "./locale";
+import type { Locale } from "./i18n";
 import { openLessonMove, type MovedLessonOffer } from "./lesson-venue-moves";
 import { phoneStatus, type PhoneStatus } from "./phone-check";
 import { playerGender } from "./who";
@@ -15,6 +16,8 @@ import { documentsForUser } from "./documents";
 import { listManaged } from "./managed-people";
 import { accountRequests } from "./guardian-requests";
 import { creditScope } from "./mode";
+import { accountAgenda } from "./agenda-reads";
+import type { AgendaItem } from "./agenda";
 
 /**
  * The account page's first screen in one read (FAM-15, SYS-P2 of the product redesign audit): who is signed in, their
@@ -22,7 +25,7 @@ import { creditScope } from "./mode";
  * how many passes, memberships and receipts, and whether the account manages anybody). The page draws its top from
  * this on the server, and reads it again with `GET /api/my/summary` after a cancellation; the sections below fetch their
  * own detail only once they are near the screen. Each figure is the same library call the section's own route makes,
- * so a headline and its section never disagree.
+ * so a headline and its section never disagree. The agenda (`agenda`) is read here too, after the bookings it starts from.
  */
 
 /** One of the account's bookings, with what My Booking says of it while it is still to come. */
@@ -56,6 +59,12 @@ export interface AccountSummary {
   hostable: string[];
   money: MoneyHeadlines;
   family: FamilyHeadlines;
+  /**
+   * Everything the account and the people it books for have coming that has a time, in time order, with clashes for the
+   * same person marked (lib/agenda.ts, lib/agenda-reads.ts): drawn at the top of *Coming up* from this same answer, so
+   * the page asks nothing more for it.
+   */
+  agenda: AgendaItem[];
 }
 
 /**
@@ -108,10 +117,14 @@ export async function accountSummary(user: User): Promise<AccountSummary> {
     listManaged(user.id),
     accountRequests(user.id),
   ]);
+  // Its own bookings as just read; the rest of what it has coming in a fixed number of queries. A child's lane given on
+  // arrival is named in the reader's words.
+  const agenda = await accountAgenda(user.id, own.bookings, { locale: await currentLocale().catch((): Locale => "en") });
   return {
     user,
     phone,
     gender,
+    agenda,
     bookings: own.bookings,
     refunds: own.refunds,
     hostable,

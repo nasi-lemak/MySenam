@@ -19,6 +19,8 @@ import { createLeague, join as joinLeague, startSeason } from "../src/lib/league
 import { addManaged } from "../src/lib/managed-people";
 import { saveProfile } from "../src/lib/player-profiles";
 import { createTournament, enter, enterAs, withdraw, type TournamentInput } from "../src/lib/tournaments";
+import { acceptInvitation, createInviteLink, createTeam, teamView } from "../src/lib/teams";
+import { createTeamLeague, enterTeam } from "../src/lib/team-leagues";
 import { closeGroup, createGroup, joinGroup } from "../src/lib/groups";
 import { myMatches } from "../src/lib/my-matches";
 import { myCompetitions, PLAY_DASHBOARD_MAX, playDashboard } from "../src/lib/play-dashboard";
@@ -335,5 +337,117 @@ describe("your competitions", () => {
     // Withdrawn, the entry drops off.
     expect(await withdraw(mine.value.id)).toMatchObject({ ok: true });
     expect((await myCompetitions(mum.id)).map((c) => c.name)).not.toContain("Dash Open");
+  });
+
+  /** A team the captain makes and `members` join by its link, entered in a new league of teams starting `startsIn` days on. */
+  async function teamInLeague(captain: User, members: User[], name: string, startsIn: number) {
+    const team = await createTeam(captain.id, { name: `${name} Shuttlers`, sport: "badminton" });
+    if (!team.ok) throw new Error(team.error);
+    for (const m of members) {
+      const link = await createInviteLink(captain.id, team.value.id);
+      if (!link.ok) throw new Error(link.error);
+      const done = await acceptInvitation(m, new URL(link.value.link).searchParams.get("token"), {});
+      if (!done.ok) throw new Error(done.error);
+    }
+    const startsOn = addDays(todayISO(), startsIn);
+    const tl = await createTeamLeague({ venueId, name, sport: "badminton", startsOn, endsOn: addDays(startsOn, 100), courtIds: courts }, ownerId);
+    if (!tl.ok) throw new Error(tl.error);
+    const roster = (await teamView(team.value.id, captain.id))!.roster!.map((m) => m.id);
+    const entered = await enterTeam(captain.id, tl.value.id, { teamId: team.value.id, memberIds: roster });
+    if (!entered.ok) throw new Error(entered.error);
+    return { leagueId: tl.value.id, startsOn };
+  }
+
+  /** `partner` accepted as the partner on `holder`'s place in a new league of pairs, or on a ladder place. */
+  async function partnerOn(kind: "league" | "ladder", holder: User, partner: User, name: string): Promise<number> {
+    let playerId: number;
+    if (kind === "league") {
+      const league = await createLeague({ venueId, name, sport: "badminton", teamSize: 2, level: null, fee: 0, startsOn: addDays(todayISO(), 5) }, ownerId);
+      if (!league.ok) throw new Error(league.error);
+      const j = await joinLeague(holder, league.value.id, { partnerName: partner.name });
+      if (!j.ok) throw new Error(j.error);
+      playerId = j.value.id;
+    } else {
+      const ladder = await createLadder({ venueId, name, sport: "badminton", teamSize: 2, level: null }, ownerId);
+      if (!ladder.ok) throw new Error(ladder.error);
+      const j = await joinLadder(holder, ladder.value.id, { adult: true, partnerName: partner.name });
+      if (!j.ok) throw new Error(j.error);
+      playerId = j.value.playerId;
+    }
+    await getDb()
+      .prepare(
+        `INSERT INTO entry_partners (${kind}_player_id, invited_by, token_hash, email_hash, expires_at, accepted_at, user_id)
+         VALUES (?, ?, ?, 'x', datetime('now', '+14 days'), datetime('now'), ?)`
+      )
+      .run(playerId, holder.id, `tok-${kind}-${playerId}-${partner.id}`, partner.id);
+    return playerId;
+  }
+
+  async function reads<T>(read: () => Promise<T>): Promise<{ value: T; reads: number }> {
+    const spy = vi.spyOn(getDb(), "prepare");
+    try {
+      const value = await read();
+      return { value, reads: spy.mock.calls.length };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("lists a team in a league of teams and a pair's places the account is the partner on, in the same few reads however many places (B126)", async () => {
+    const me = await adult("Busy Player");
+    const captain = await adult("Team Captain");
+    const holder = await adult("Pair Holder");
+    const others = [await adult("Box Four"), await adult("Box Five")];
+
+    // One of each: a tournament entry, a box-league place in a season being played, a ladder place, a team, a partner's place.
+    expect(await enter(me, await tournament("Busy Open", 14))).toMatchObject({ ok: true });
+    const box = await createLeague({ venueId, name: "Busy Box", sport: "badminton", teamSize: 1, level: null, fee: 0, startsOn: addDays(todayISO(), 1) }, ownerId);
+    if (!box.ok) throw new Error(box.error);
+    for (const p of [me, ...others]) expect(await joinLeague(p, box.value.id)).toMatchObject({ ok: true });
+    expect(await startSeason(box.value.id, { startsOn: todayISO() })).toMatchObject({ ok: true });
+    const ladder = await createLadder({ venueId, name: "Busy Ladder", sport: "badminton", teamSize: 1, level: null }, ownerId);
+    if (!ladder.ok) throw new Error(ladder.error);
+    expect(await joinLadder(others[0], ladder.value.id, { adult: true })).toMatchObject({ ok: true });
+    expect(await joinLadder(me, ladder.value.id, { adult: true })).toMatchObject({ ok: true });
+    const team = await teamInLeague(captain, [me], "Team Dash", 20);
+    await partnerOn("league", holder, me, "Pairs Dash");
+
+    const few = await reads(() => myCompetitions(me.id));
+    expect(few.value.map((c) => [c.kind, c.name, c.forName, c.asPartner, c.place.kind])).toEqual([
+      ["tournament", "Busy Open", null, false, "entered"],
+      ["league", "Busy Box", null, false, "in_box"],
+      ["league", "Pairs Dash", null, true, "season_starts"],
+      ["ladder", "Busy Ladder", null, false, "ranked"],
+      ["team_league", "Team Dash", null, false, "team_entered"],
+    ]);
+    expect(few.value.find((c) => c.kind === "team_league")).toMatchObject({
+      id: team.leagueId,
+      link: `/team-leagues/${team.leagueId}`,
+      venueName: "Arena Dash",
+      place: { kind: "team_entered", team: "Team Dash Shuttlers", starts: team.startsOn },
+    });
+    expect(few.value.find((c) => c.name === "Busy Ladder")!.place).toEqual({ kind: "ranked", rank: 2, of: 2, canChallenge: 1, frozenUntil: null });
+    // The holder sees their own place, not as a partner; the partner is never shown the holder's name.
+    expect((await myCompetitions(holder.id)).map((c) => [c.name, c.asPartner])).toEqual([["Pairs Dash", false]]);
+    expect(JSON.stringify(few.value)).not.toContain("Pair Holder");
+
+    // More of every kind, a partner's ladder place among them: the same number of reads.
+    for (const k of [15, 16]) expect(await enter(me, await tournament(`Busy Open ${k}`, k))).toMatchObject({ ok: true });
+    const box2 = await createLeague({ venueId, name: "Busy Box 2", sport: "badminton", teamSize: 1, level: null, fee: 0, startsOn: addDays(todayISO(), 1) }, ownerId);
+    if (!box2.ok) throw new Error(box2.error);
+    for (const p of [me, ...others]) expect(await joinLeague(p, box2.value.id)).toMatchObject({ ok: true });
+    expect(await startSeason(box2.value.id, { startsOn: todayISO() })).toMatchObject({ ok: true });
+    const ladder2 = await createLadder({ venueId, name: "Busy Ladder 2", sport: "badminton", teamSize: 1, level: null }, ownerId);
+    if (!ladder2.ok) throw new Error(ladder2.error);
+    expect(await joinLadder(me, ladder2.value.id, { adult: true })).toMatchObject({ ok: true });
+    await teamInLeague(captain, [me], "Team Dash 2", 25);
+    await partnerOn("ladder", holder, me, "Pairs Ladder");
+
+    const many = await reads(() => myCompetitions(me.id));
+    expect(many.value.length).toBe(few.value.length + 6);
+    expect(many.value.find((c) => c.name === "Pairs Ladder")).toMatchObject({ kind: "ladder", asPartner: true, place: { kind: "ranked", rank: 1, canChallenge: 0 } });
+    expect(many.reads).toBe(few.reads);
+    // Seven reads of places, then the competitions together: no longer one or more per competition (B126).
+    expect(many.reads).toBeLessThanOrEqual(22);
   });
 });

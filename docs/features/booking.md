@@ -2408,7 +2408,8 @@ first booking.
 The account page (`/account`) is the customer's hub, in four parts with a menu of them at the top (*Coming up*, *Money*,
 *Family*, *Settings & data*; plain links to each, `src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
-- **Coming up**: the bookings, classes and lessons of everybody on the account, soonest first, each saying who it is for
+- **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
+  lessons of everybody on the account, soonest first, each saying who it is for
   (*For Arjun*, the account's own saying nothing), what it is (*Junior swim · Pool 1*, *Lesson with Ravi · Court 2*, or the
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
@@ -2428,7 +2429,7 @@ The account page (`/account`) is the customer's hub, in four parts with a menu o
   and closing the account.
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
-bookings, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
+bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
 Money, Family and Settings fetch their own detail only when they come within a screen of being seen, or a link asks for them
 (`/account#money`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill; a link to a
 place inside one lands on it once it is drawn (`tests/components/account-hub.test.tsx`,
@@ -2466,6 +2467,46 @@ button to pay (or the venue's deposit); one not held offers paying online
 where the venue takes it, and splitting the cost; *Change date or time*. A class
 place offers [can't come](programmes.md#cant-come-to-a-class) instead of a change of
 time.
+
+### Your agenda
+
+At the top of *Coming up*, *Your agenda* lists in time order everything the account and the people it books for have
+coming that has a time (`src/lib/agenda.ts`, `src/lib/agenda-reads.ts`, `src/app/account/Agenda.tsx`):
+
+- the account's court bookings, class places and lessons still to come, and a family's sessions somebody else booked
+  ([below](#a-familys-sessions));
+- open games it hosts or has a place in, at the time their players see (a game whose move waits for answers keeps its
+  old time); a game on the account's own booking is that booking's item, saying *you host an open game on it*;
+- competition matches with a day and a time: a drawn tournament's scheduled matches, a ladder's accepted challenges
+  with a booking, a court the venue holds or an agreed time, and a team league's scheduled fixtures, for places the
+  account holds, holds for somebody it acts for, or is the accepted partner on. The competition is named, not the other
+  side.
+
+Each item says what it is, when (*Today*, *Tomorrow* or the date in words, from and to, in the venue's time), where, and
+for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page, the game, or
+the match on its competition's page. Eight are shown, the rest behind *Show all*.
+
+**Clashes are said, never acted on.** Where two items for the same person overlap, both are marked *Clash* with what
+they clash with and when (and for whom, where only some of the people on them clash), and a line above the list says
+nothing has been changed or cancelled. One ending at 7:00 PM and the next starting at 7:00 PM do not clash; two items on
+the same booking (a court and the game or challenge played on it) are the same court time and never clash. Nothing is
+refused, moved or cancelled because of a clash.
+
+**Whose items come in.** A child's items come only to an account that acts for the child now (the person who manages
+them, or a live guardian: [participants](../architecture/privacy.md#participants)); a guardianship revoked, paused or
+waiting shows none. Children are named only to that account, as on their bookings. Nothing on the agenda makes anybody
+findable, and nobody else's agenda carries another person's items.
+
+The agenda comes with the page's one summary request and is read in a fixed number of queries, sixteen at most, however
+many bookings, children, games or competitions there are. There is no calendar feed of the agenda: [the feed of
+*Your matches*](tournaments.md#a-calendar-feed-of-your-matches) carries matches only, and a wider one is
+[proposed](../roadmap/roadmap.md).
+
+Tests: `tests/agenda.test.ts` (order, time zones, items under way and ended, merging, clashes: edge-touching, different
+people, a child's part of a booking, the same booking, past midnight), `tests/agenda-reads.test.ts` (what is read for
+each person, a child's items only to a live guardian, the query count, the summary carries no code or phone) and
+`tests/components/agenda.test.tsx` (the list, its words and links, clash marks, *Show all*, no request of its own,
+Malay).
 
 ### A family's sessions
 

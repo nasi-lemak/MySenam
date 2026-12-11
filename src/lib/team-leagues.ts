@@ -215,6 +215,14 @@ export async function teamLeagueById(id: number): Promise<TeamLeague | null> {
   return r ? toLeague(r) : null;
 }
 
+/** Leagues of teams by their ids, read together (four queries however many; lib/play-dashboard.ts); unknown ids are left out. */
+export async function teamLeaguesByIds(ids: number[]): Promise<Map<number, TeamLeague>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Map();
+  const rows = (await getDb().prepare(`${LEAGUE_SELECT} WHERE l.id IN (${wanted.map(() => "?").join(",")})`).all(...wanted)) as LeagueRow[];
+  return new Map((await toLeagues(rows)).map((l) => [l.id, l]));
+}
+
 export async function listTeamLeagues(venueIds: number[]): Promise<TeamLeague[]> {
   if (venueIds.length === 0) return [];
   const rows = (await getDb()

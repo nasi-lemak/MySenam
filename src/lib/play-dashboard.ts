@@ -23,8 +23,9 @@ import { venueZoneOf } from "./zones";
  * - Groups (lib/groups.ts): a group's standing invitation to them, and, for an organiser, people asking to join.
  * - What they wait on others for, apart: their own asking to join or place in line, a result they reported for the
  *   other side to confirm, and the share they owe the venue for their next game.
- * - Their places in competitions (`myCompetitions`): tournament entries, box-league places and ladder places, with
- *   where each stands and what comes next.
+ * - Their places in competitions (`myCompetitions`): tournament entries, box-league places, ladder places and teams in
+ *   leagues of teams, their own, their children's and a pair's they are the partner on, with where each stands and
+ *   what comes next.
  *   An invitation sent by email is a token for an address, never looked up against accounts (ADR 0080), so it is
  *   not listed here, as a team's or a doubles partner's is not.
  *
@@ -101,12 +102,16 @@ export type CompetitionPlace =
   /** A ladder: their rank of how many, and how many above they may challenge now (or frozen until a day). */
   | { kind: "ranked"; rank: number; of: number; canChallenge: number; frozenUntil: string | null }
   /** On a ladder, not ranked yet. */
-  | { kind: "on_ladder" };
+  | { kind: "on_ladder" }
+  /** A team of theirs entered in a league of teams still forming: its first day. */
+  | { kind: "team_entered"; team: string; starts: string }
+  /** A team of theirs in a league of teams being played, to its last day. */
+  | { kind: "team_playing"; team: string; ends: string };
 
 export interface MyCompetition {
   /** "tournament-12": unique in the list. */
   key: string;
-  kind: "tournament" | "league" | "ladder";
+  kind: "tournament" | "league" | "ladder" | "team_league";
   /** The competition's id (its page is `link`). */
   id: number;
   name: string;
@@ -114,6 +119,8 @@ export interface MyCompetition {
   sport: Sport;
   /** A child this account acts for whose place it is (their name, to this account only), or null for its own. */
   forName: string | null;
+  /** A pair's entry or place held by somebody else, on which this account is the accepted partner. */
+  asPartner: boolean;
   link: string;
   place: CompetitionPlace;
 }
@@ -124,7 +131,7 @@ export interface PlayDashboard {
   more: boolean;
   /** What they wait on others for: a request to join, a result the other side is to confirm, a share owed at the venue. */
   waiting: PlayItem[];
-  /** Their current places in tournaments, box leagues and ladders. */
+  /** Their current places in tournaments, box leagues, ladders and leagues of teams. */
   competitions: MyCompetition[];
   /** Whether the account page's *Your matches* has anything (so a link to it never leads to nothing). */
   hasMatches: boolean;
@@ -372,19 +379,28 @@ async function groupItems(personId: number): Promise<PlayItem[]> {
 
 /**
  * Their current places in competitions (docs/features/matchmaking.md#your-play): each tournament entry not withdrawn in
- * one still to finish, each box-league place not left in a league still running, each ladder place on an open ladder;
- * their own, and those held for a child they act for (named to them alone). Each read through the competition's own
- * functions (`tournamentById` and `tournamentStatus`, `leagueById`, the ladders' `myPlaces`), as its page reads it.
+ * one still to finish, each box-league place not left in a league still running, each ladder place on an open ladder,
+ * and each team of theirs entered in a league of teams still forming or being played; their own, those held for a child
+ * they act for (named to them alone), and a pair's entry or place they are the accepted partner on (`asPartner`; the
+ * holder is not named, and a partner challenges nobody).
+ *
+ * Read in a fixed number of queries however many places there are (B126): the places of each kind in one query each
+ * (at most `PLACES` of each), then the competitions together (`tournamentsByIds`, `leaguesByIds`, `teamLeaguesByIds`),
+ * the boxes in one, and the ladders' standings by the ladders' own rules (`placeStandings`), where each place was read
+ * through its own function before.
  */
 export async function myCompetitions(personId: number): Promise<MyCompetition[]> {
   const db = getDb();
-  const [{ tournamentById }, { leagueById }, { ladderById, myPlaces }, { tournamentStatus }] = await Promise.all([
+  const [{ tournamentsByIds }, { leaguesByIds }, { placeStandings }, { teamLeaguesByIds }, { tournamentStatus }, { partneredEntries }, { partneredPlaces }] = await Promise.all([
     import("./tournaments"),
     import("./leagues"),
     import("./ladders"),
+    import("./team-leagues"),
     import("./competition-status"),
+    import("./entry-partners"),
+    import("./place-partners"),
   ]);
-  const [entries, places, rungs] = await Promise.all([
+  const [entries, places, rungs, teams, entryPartners, leaguePartners, ladderPartners] = await Promise.all([
     db
       .prepare(
         `SELECT e.id, e.tournament_id, e.status, p.display_name, e.participant_id FROM tournament_entries e
@@ -404,51 +420,116 @@ export async function myCompetitions(personId: number): Promise<MyCompetition[]>
       .all(personId, personId, personId) as Promise<{ id: number; league_id: number; name: string; participant_id: number | null }[]>,
     db
       .prepare(
-        `SELECT DISTINCT lp.ladder_id FROM ladder_players lp JOIN ladders l ON l.id = lp.ladder_id LEFT JOIN participants p ON p.id = lp.participant_id
+        `SELECT lp.id, lp.ladder_id, lp.name, lp.participant_id FROM ladder_players lp JOIN ladders l ON l.id = lp.ladder_id LEFT JOIN participants p ON p.id = lp.participant_id
           WHERE lp.user_id = ? AND lp.status = 'active' AND l.status = 'open' AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})
-          ORDER BY lp.ladder_id LIMIT ${PLACES}`
+          ORDER BY lp.ladder_id, lp.id LIMIT ${PLACES}`
       )
-      .all(personId, personId, personId) as Promise<{ ladder_id: number }[]>,
+      .all(personId, personId, personId) as Promise<{ id: number; ladder_id: number; name: string; participant_id: number | null }[]>,
+    // A team of theirs in a league of teams, or one they put a child on whom they still act for (then the child's name, to them).
+    db
+      .prepare(
+        `SELECT x.id AS league_team_id, x.league_id, t.name AS team_name, m.user_id, p.display_name
+           FROM team_league_teams x JOIN teams t ON t.id = x.team_id JOIN team_leagues l ON l.id = x.league_id
+           JOIN team_members m ON m.team_id = t.id AND m.status = 'member' LEFT JOIN participants p ON p.id = m.participant_id
+          WHERE x.status = 'entered' AND l.status IN ('forming', 'scheduled')
+            AND (m.user_id = ? OR (m.acting_user_id = ? AND (m.participant_id IS NULL OR ${ACTS_FOR("p")})))
+          ORDER BY x.league_id, x.id, m.id LIMIT ${PLACES * 4}`
+      )
+      .all(personId, personId, personId, personId) as Promise<{ league_team_id: number; league_id: number; team_name: string; user_id: number | null; display_name: string | null }[]>,
+    partneredEntries(personId),
+    partneredPlaces(personId, "league"),
+    partneredPlaces(personId, "ladder"),
   ]);
+  const heldEntries = new Set(entries.map((e) => e.id));
+  const partnerEntries = entryPartners.filter((p) => !heldEntries.has(p.entryId)).slice(0, PLACES);
+  const heldPlaces = new Set(places.map((p) => p.id));
+  const partnerLeague = leaguePartners.filter((p) => !heldPlaces.has(p.playerId)).slice(0, PLACES);
+  const heldRungs = new Set(rungs.map((p) => p.id));
+  const partnerLadder = ladderPartners.filter((p) => !heldRungs.has(p.playerId)).slice(0, PLACES);
+  // One row per team (a guardian with two children on it: both named).
+  const forTeam = new Map<number, { leagueId: number; team: string; forName: string | null; own: boolean }>();
+  for (const r of teams) {
+    const had = forTeam.get(r.league_team_id);
+    const own = r.user_id === personId;
+    if (!had && forTeam.size >= PLACES) continue;
+    if (!had) forTeam.set(r.league_team_id, { leagueId: r.league_id, team: r.team_name, forName: own ? null : r.display_name, own });
+    else if (own) Object.assign(had, { own: true, forName: null });
+    else if (!had.own && r.display_name && had.forName !== r.display_name) had.forName = had.forName ? `${had.forName}, ${r.display_name}` : r.display_name;
+  }
+
+  const leagueIds = [...places.map((p) => p.league_id), ...partnerLeague.map((p) => p.eventId)];
+  const [tournaments, leagues, standings, teamLeagues] = await Promise.all([
+    tournamentsByIds([...entries.map((e) => e.tournament_id), ...partnerEntries.map((p) => p.tournamentId)]),
+    leaguesByIds(leagueIds),
+    placeStandings([...rungs.map((p) => ({ playerId: p.id, ladderId: p.ladder_id })), ...partnerLadder.map((p) => ({ playerId: p.playerId, ladderId: p.eventId }))]),
+    teamLeaguesByIds([...forTeam.values()].map((x) => x.leagueId)),
+  ]);
+  // The box of each place in its league's season being played, in one query.
+  const boxed = [...places.map((p) => ({ id: p.id, league: p.league_id })), ...partnerLeague.map((p) => ({ id: p.playerId, league: p.eventId }))].flatMap((p) => {
+    const season = leagues.get(p.league)?.current;
+    return season?.status === "running" ? [{ season: season.id, player: p.id }] : [];
+  });
+  const boxes = new Map<number, number>();
+  if (boxed.length > 0) {
+    const rows = (await db
+      .prepare(`SELECT player_id, box_no FROM league_places WHERE withdrawn_at IS NULL AND (season_id, player_id) IN (${boxed.map(() => "(?, ?)").join(", ")})`)
+      .all(...boxed.flatMap((b) => [b.season, b.player]))) as { player_id: number; box_no: number }[];
+    for (const r of rows) boxes.set(r.player_id, r.box_no);
+  }
+
   const out: MyCompetition[] = [];
   const today = todayISO();
-  for (const e of entries) {
-    const t = await tournamentById(e.tournament_id);
-    if (!t) continue;
+  const tournamentRows = [
+    ...entries.map((e) => ({ key: e.id, tournamentId: e.tournament_id, waitlisted: e.status === "waitlisted", forName: e.participant_id !== null ? e.display_name : null, asPartner: false })),
+    ...partnerEntries.map((p) => ({ key: p.entryId, tournamentId: p.tournamentId, waitlisted: false, forName: p.childName, asPartner: true })),
+  ];
+  for (const e of tournamentRows) {
+    const t = tournaments.get(e.tournamentId);
+    if (!t || !["open", "closed", "drawn"].includes(t.status)) continue;
     const s = tournamentStatus(t, today);
+    if (s.state === "finished" || s.state === "cancelled") continue;
     const place: CompetitionPlace =
       s.state === "in_progress"
         ? { kind: "playing", ends: t.endsOn }
-        : e.status === "waitlisted"
+        : e.waitlisted
           ? { kind: "waitlisted", closes: s.dateIs === "closes" ? s.date : null }
           : s.dateIs === "closes" && s.date
             ? { kind: "entered", closes: s.date }
             : { kind: "starts", on: t.startsOn };
-    if (s.state === "finished" || s.state === "cancelled") continue;
-    out.push({ key: `tournament-${e.id}`, kind: "tournament", id: t.id, name: t.name, venueName: t.venueName, sport: t.sport, forName: e.participant_id !== null ? e.display_name : null, link: `/tournaments/${t.id}`, place });
+    out.push({ key: `tournament-${e.key}`, kind: "tournament", id: t.id, name: t.name, venueName: t.venueName, sport: t.sport, forName: e.forName, asPartner: e.asPartner, link: `/tournaments/${t.id}`, place });
   }
-  for (const p of places) {
-    const l = await leagueById(p.league_id);
+  const leagueRows = [
+    ...places.map((p) => ({ id: p.id, leagueId: p.league_id, forName: p.participant_id !== null ? p.name : null, asPartner: false })),
+    // A partner is never shown the holder's (perhaps a child's) name.
+    ...partnerLeague.map((p) => ({ id: p.playerId, leagueId: p.eventId, forName: null, asPartner: true })),
+  ];
+  for (const p of leagueRows) {
+    const l = leagues.get(p.leagueId);
     if (!l || l.status !== "running") continue;
     let place: CompetitionPlace = { kind: "signed_up" };
     if (l.current?.status === "forming") place = { kind: "season_starts", season: l.current.number, on: l.current.startsOn };
-    else if (l.current?.status === "running") {
-      const box = (await db.prepare("SELECT box_no FROM league_places WHERE season_id = ? AND player_id = ? AND withdrawn_at IS NULL").get(l.current.id, p.id)) as { box_no: number } | undefined;
-      place = { kind: "in_box", box: box?.box_no ?? null, ends: l.current.endsOn };
-    }
-    out.push({ key: `league-${p.id}`, kind: "league", id: l.id, name: l.name, venueName: l.venueName, sport: l.sport, forName: p.participant_id !== null ? p.name : null, link: `/leagues/${l.id}`, place });
+    else if (l.current?.status === "running") place = { kind: "in_box", box: boxes.get(p.id) ?? null, ends: l.current.endsOn };
+    out.push({ key: `league-${p.id}`, kind: "league", id: l.id, name: l.name, venueName: l.venueName, sport: l.sport, forName: p.forName, asPartner: p.asPartner, link: `/leagues/${l.id}`, place });
   }
-  for (const { ladder_id } of rungs) {
-    const ladder = await ladderById(ladder_id);
-    if (!ladder || ladder.status !== "open") continue;
-    // A team's place, captained, is the team's (on its own page); a pair's partner's is the holder's to show.
-    for (const p of (await myPlaces(personId, ladder_id)).filter((x) => !x.asPartner)) {
-      const place: CompetitionPlace =
-        p.rank === null
-          ? { kind: "on_ladder" }
-          : { kind: "ranked", rank: p.rank, of: ladder.players, canChallenge: p.frozenUntil ? 0 : p.targets.filter((x) => x.not === null).length, frozenUntil: p.frozenUntil };
-      out.push({ key: `ladder-${p.playerId}`, kind: "ladder", id: ladder.id, name: ladder.name, venueName: ladder.venueName, sport: ladder.sport, forName: p.participantId !== null ? p.name : null, link: `/ladders/${ladder.id}`, place });
-    }
+  const ladderRows = [
+    ...rungs.map((p) => ({ id: p.id, forName: p.participant_id !== null ? p.name : null, asPartner: false })),
+    ...partnerLadder.map((p) => ({ id: p.playerId, forName: null, asPartner: true })),
+  ];
+  for (const p of ladderRows) {
+    const at = standings.get(p.id);
+    if (!at || at.ladder.status !== "open") continue;
+    const place: CompetitionPlace =
+      at.rank === null
+        ? { kind: "on_ladder" }
+        : // A partner answers no challenge and makes none: that is the holder's.
+          { kind: "ranked", rank: at.rank, of: at.ladder.players, canChallenge: at.frozenUntil || p.asPartner ? 0 : at.canChallenge, frozenUntil: at.frozenUntil };
+    out.push({ key: `ladder-${p.id}`, kind: "ladder", id: at.ladder.id, name: at.ladder.name, venueName: at.ladder.venueName, sport: at.ladder.sport, forName: p.forName, asPartner: p.asPartner, link: `/ladders/${at.ladder.id}`, place });
+  }
+  for (const [leagueTeamId, x] of forTeam) {
+    const l = teamLeagues.get(x.leagueId);
+    if (!l || (l.status !== "forming" && l.status !== "scheduled")) continue;
+    const place: CompetitionPlace = l.status === "forming" ? { kind: "team_entered", team: x.team, starts: l.startsOn } : { kind: "team_playing", team: x.team, ends: l.endsOn };
+    out.push({ key: `team_league-${leagueTeamId}`, kind: "team_league", id: l.id, name: l.name, venueName: l.venueName, sport: l.sport as Sport, forName: x.forName, asPartner: false, link: `/team-leagues/${l.id}`, place });
   }
   return out;
 }

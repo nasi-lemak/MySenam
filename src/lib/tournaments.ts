@@ -430,6 +430,14 @@ export async function tournamentById(id: number): Promise<Tournament | null> {
   return row ? toTournament(row) : null;
 }
 
+/** Tournaments by their ids, in one query however many (a person's places on Play, lib/play-dashboard.ts); unknown ids are left out. */
+export async function tournamentsByIds(ids: number[]): Promise<Map<number, Tournament>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Map();
+  const rows = (await getDb().prepare(`${T_SELECT} WHERE t.id IN (${wanted.map(() => "?").join(",")})`).all(...wanted)) as TRow[];
+  return new Map(rows.map((r) => [r.id, toTournament(r)]));
+}
+
 /** A venue's own tournaments, newest first, for its staff. */
 export async function listTournaments(venueIds: number[]): Promise<Tournament[]> {
   if (venueIds.length === 0) return [];

@@ -28,6 +28,16 @@ describe("booking", () => {
       await customer.page.goto(`${url}/account`);
       await customer.page.getByText(code).first().waitFor();
     });
+    await s.step(customer, "sees it at the top of Coming up, on their agenda: for them, its day in words, leading to its card, no clash", async () => {
+      const agenda = customer.page.getByTestId("agenda");
+      const item = agenda.getByTestId("agenda-item");
+      await item.first().waitFor();
+      expect(await item.count()).toBe(1);
+      expect(await item.first().textContent()).toContain("You");
+      expect(await item.first().textContent()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      expect(await item.first().getByRole("link").getAttribute("href")).toMatch(/^\/account#booking-\d+$/);
+      expect(await agenda.getByTestId("agenda-clash-summary").count()).toBe(0);
+    });
   });
 
   scenario("Booking 2: two customers race for the same court at the same hour", async (s) => {

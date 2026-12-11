@@ -272,6 +272,14 @@ export async function leagueById(id: number): Promise<League | null> {
   return row ? await toLeague(row) : null;
 }
 
+/** Box leagues by their ids, with their current seasons, in two queries however many (lib/play-dashboard.ts); unknown ids are left out. */
+export async function leaguesByIds(ids: number[]): Promise<Map<number, League>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Map();
+  const rows = (await getDb().prepare(`${L_SELECT} WHERE l.id IN (${wanted.map(() => "?").join(",")})`).all(...wanted)) as LRow[];
+  return new Map((await toLeagues(rows)).map((l) => [l.id, l]));
+}
+
 /** A venue's own leagues, for its staff. */
 export async function listLeagues(venueIds: number[]): Promise<League[]> {
   if (venueIds.length === 0) return [];
