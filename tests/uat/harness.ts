@@ -398,6 +398,21 @@ export async function confirmOnPage(page: Page, opts: { choose?: boolean } = {})
 }
 
 /**
+ * Answers the site's own text dialog (`useAskText`, in place of `prompt()`): types `text` into its one field and sends
+ * it, or closes it unanswered with `{ choose: false }`. Returns what the dialog said, for the scenario to check.
+ */
+export async function answerOnPage(page: Page, text: string, opts: { choose?: boolean } = {}): Promise<string> {
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  const said = ((await dialog.innerText()) ?? "").replace(/\s+/g, " ").trim();
+  await dialog.getByRole("textbox").fill(text);
+  const buttons = dialog.getByRole("button");
+  await (opts.choose === false ? buttons.first() : buttons.last()).click();
+  await dialog.waitFor({ state: "detached" });
+  return said;
+}
+
+/**
  * The booking form's promo code (and pass), folded behind one link until asked for, or open already when the account holds
  * a pass (docs/features/booking.md#on-the-venue-page): opens it if it is folded, and waits for the code's field.
  */
