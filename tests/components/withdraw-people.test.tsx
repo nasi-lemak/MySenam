@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { LanguageProvider } from "../../src/components/Language";
 import { WithdrawPeople, withdrawMoneyLine } from "../../src/components/WithdrawPeople";
 import { translator } from "../../src/lib/i18n";
@@ -38,7 +38,6 @@ beforeEach(() => {
       return json({ options });
     })
   );
-  vi.spyOn(window, "confirm").mockReturnValue(true);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -64,8 +63,23 @@ describe("who is on a booking, and taking one of them off", () => {
     // A place nobody is named on: given up, the venue keeping its late share.
     expect(screen.getByText("A place nobody is named on")).toBeTruthy();
     expect(screen.getByText(/The venue keeps .* for a late change\. .* goes back to your credit\./)).toBeTruthy();
+    // Asked in the page's own dialog, which says what it does to the money; closing it sends nothing.
     await act(async () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Take off" })[0]);
+    });
+    let dialog = screen.getByRole("dialog", { name: "Take Alya off this booking?" });
+    expect(dialog.textContent).toContain("Everybody else stays booked. RM10 less to pay.");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls.some((c) => c.init?.method === "POST")).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Take off" })[0]);
+    });
+    dialog = screen.getByRole("dialog", { name: "Take Alya off this booking?" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Take off" }));
     });
     const post = calls.find((c) => c.init?.method === "POST")!;
     expect(post.url).toBe("/api/bookings/withdraw");

@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { WaitlistEntry } from "@/lib/types";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /** Classes this customer is queuing for, and any live offer. */
 export default function MyWaitlist({ phone }: { phone: string }) {
   const t = useT();
   const [entries, setEntries] = useState<WaitlistEntry[]>([]);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -30,12 +33,13 @@ export default function MyWaitlist({ phone }: { phone: string }) {
   }, [load]);
 
   async function leave(entryId: number) {
-    if (!window.confirm(t("wait.leaveConfirm"))) return;
-    await fetch("/api/waitlist", {
+    if (!(await ask({ title: t("wait.leaveConfirm"), body: t("wait.leaveBody"), confirmLabel: t("wait.leave"), cancelLabel: t("dlg.notNow"), tone: "danger" }))) return;
+    const res = await fetch("/api/waitlist", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ entryId, phone }),
     });
+    if (res.ok) announce(t("wait.left"));
     load();
   }
 
@@ -79,6 +83,7 @@ export default function MyWaitlist({ phone }: { phone: string }) {
           </li>
         ))}
       </ul>
+      {confirmDialog}
     </section>
   );
 }

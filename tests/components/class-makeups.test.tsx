@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CantCome } from "../../src/components/CantCome";
 import MyMakeups from "../../src/components/MyMakeups";
@@ -69,12 +69,15 @@ describe("the make-up on the can't-come card", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Choose a session" })));
     expect(screen.getByTestId("makeup").textContent).toContain("Pool 1");
     expect(screen.getByTestId("makeup").textContent).toContain("2 left");
-    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
+    // Asked in the page's own dialog: it costs nothing and uses the make-up; closing it books nothing.
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Take this place" })));
-    expect(asked.mock.calls[0][0]).toBe(`Take a make-up place for Aisha on ${on}? It costs nothing and uses this make-up.`);
+    let dialog = screen.getByRole("dialog", { name: `Take a make-up place for Aisha on ${on}?` });
+    expect(dialog.textContent).toContain("It costs nothing and uses this make-up.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    asked.mockReturnValue(true);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Take this place" })));
+    dialog = screen.getByRole("dialog", { name: `Take a make-up place for Aisha on ${on}?` });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Take this place" })));
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/my/makeups", method: "POST", body: { makeupId: 5, classId: 41 } });
     expect(done).toHaveBeenCalledWith(`Booked: a make-up place for Aisha on ${on}. Nothing to pay.`);
     await act(async () => void (await new Promise((r) => setTimeout(r, 0))));

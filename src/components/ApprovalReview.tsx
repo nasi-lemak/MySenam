@@ -8,6 +8,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { formatMinute } from "@/lib/interval";
 import { intlTag, region } from "@/lib/region";
 import { DocumentLink } from "@/components/ApprovalDocumentLink";
+import { useAskText } from "@/components/ui/ConfirmDialog";
 
 /**
  * Reviewing applications to be approved for an activity (lib/approvals.ts):
@@ -51,6 +52,7 @@ export type ReviewKey =
   | "apr.r.askPrompt"
   | "apr.r.rejectPrompt"
   | "apr.r.inPersonPrompt"
+  | "apr.r.notNow"
   | "apr.r.failed"
   | "apr.r.declaredNote"
   | "apr.r.check"
@@ -258,6 +260,7 @@ export function ApprovalReview({
   const [payLater, setPayLater] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(() => {
     // Shared with a panel asking the same address at the same moment (lib/shared-get.ts): one request, not two.
@@ -284,9 +287,29 @@ export function ApprovalReview({
               : action === "authority"
                 ? "apr.child.authorityPrompt"
                 : "apr.r.inPersonPrompt";
-      reason = window.prompt(say(prompt, { name: r.name, adult: r.appliedBy ?? "" }));
+      // Asked in the page's own dialog, named by the action it does; a reason the decision needs cannot be sent empty.
+      const label: ReviewKey =
+        action === "ask"
+          ? "apr.r.ask"
+          : action === "reject"
+            ? "apr.r.reject"
+            : action === "revoke"
+              ? "apr.r.revoke"
+              : action === "authority"
+                ? "apr.child.reviewAuthority"
+                : "apr.r.recordInPerson";
+      const needed = action === "ask" || action === "reject" || action === "revoke";
+      reason = await askText({
+        title: say(label),
+        label: say(prompt, { name: r.name, adult: r.appliedBy ?? "" }),
+        required: needed,
+        multiline: true,
+        confirmLabel: say(label),
+        cancelLabel: say("apr.r.notNow"),
+        tone: action === "reject" || action === "revoke" ? "danger" : "primary",
+      });
       if (reason === null) return;
-      if ((action === "ask" || action === "reject" || action === "revoke") && reason.trim() === "") return;
+      if (needed && reason.trim() === "") return;
     }
     setBusy(r.id);
     setError(null);
@@ -444,6 +467,7 @@ export function ApprovalReview({
           );
         })}
       </ul>
+      {askDialog}
     </section>
   );
 }

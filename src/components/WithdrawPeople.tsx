@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError, type T } from "@/lib/i18n";
 import { money } from "@/lib/region";
 import type { Booking } from "@/lib/types";
@@ -67,6 +68,7 @@ export function WithdrawPeople({
   const [options, setOptions] = useState<Option[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const byCode = "code" in source;
   const url = byCode ? "/api/bookings/withdraw" : "/api/my/bookings/withdraw";
 
@@ -90,7 +92,15 @@ export function WithdrawPeople({
 
   async function takeOff(o: Option) {
     const line = withdrawMoneyLine(t, o);
-    if (!window.confirm(o.who === "unnamed" ? t("ent.who.confirmPlace", { money: line }) : t("ent.who.confirm", { name: o.name ?? "", money: line }))) return;
+    // Asked in the page's own dialog, which says what taking them off does to the money.
+    const yes = await ask({
+      title: o.who === "unnamed" ? t("ent.who.confirmPlaceTitle") : t("ent.who.confirmTitle", { name: o.name ?? "" }),
+      body: o.who === "unnamed" ? line : t("ent.who.confirm", { money: line }),
+      confirmLabel: o.who === "unnamed" ? t("ent.who.giveUp") : t("ent.who.takeOff"),
+      cancelLabel: t("dlg.notNow"),
+      tone: "danger",
+    });
+    if (!yes) return;
     setBusy(true);
     setError(null);
     try {
@@ -156,6 +166,7 @@ export function WithdrawPeople({
         ))}
       </ul>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}
+      {confirmDialog}
     </section>
   );
 }

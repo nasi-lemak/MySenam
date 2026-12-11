@@ -16,6 +16,7 @@ import { MessagesLink } from "@/components/MessagesLink";
 import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { PartnerInvite, PartneredPlaces } from "@/components/PartnerInvite";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /**
  * One league, for anybody: what it is, the boxes and tables of a season, and
@@ -266,6 +267,7 @@ function ourSide(m: LeagueMatch, ours: Set<number>): number | null {
 function PlaceCard({ t, x, p, own, post }: { t: T; x: LeagueDetail; p: MyLeague; own: boolean; post: (body: object) => Promise<boolean> }) {
   const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   const which = own ? {} : { playerId: p.playerId };
+  const [confirmDialog, ask] = useConfirm();
   return (
     <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -286,8 +288,9 @@ function PlaceCard({ t, x, p, own, post }: { t: T; x: LeagueDetail; p: MyLeague;
               <span>{t("leag.payAtVenue", { amount: x.fee.toFixed(2) })}</span>
             ))}
           <button
-            onClick={() => {
-              if (window.confirm(t("leag.leaveConfirm"))) void post({ action: "leave", ...which });
+            onClick={async () => {
+              if (await ask({ title: t("leag.leaveTitle"), body: t("leag.leaveConfirm"), confirmLabel: t("leag.leave"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+                void post({ action: "leave", ...which });
             }}
             className="text-slate-600 underline"
           >
@@ -323,6 +326,7 @@ function PlaceCard({ t, x, p, own, post }: { t: T; x: LeagueDetail; p: MyLeague;
           </ul>
         </div>
       )}
+      {confirmDialog}
     </section>
   );
 }

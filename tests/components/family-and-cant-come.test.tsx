@@ -64,12 +64,15 @@ describe("can't come on a class place", () => {
     const done = vi.fn();
     await show(<CantCome source={{ bookingId: 7 }} who="Aisha" onDone={done} />);
     expect(screen.getByTestId("cant-come").textContent).toContain("the venue is told Aisha can't come and the place is kept. Nothing is refunded.");
-    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
+    // Asked in the page's own dialog, which says the place is kept and nothing is refunded; closing it tells nobody.
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Can't come" })));
-    expect(asked.mock.calls[0][0]).toBe("Tell the venue Aisha can't come to this session? The place is kept and nothing is refunded.");
+    let dialog = screen.getByRole("dialog", { name: "Tell the venue Aisha can't come to this session?" });
+    expect(dialog.textContent).toContain("The place is kept and nothing is refunded.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    asked.mockReturnValue(true);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Can't come" })));
+    dialog = screen.getByRole("dialog", { name: "Tell the venue Aisha can't come to this session?" });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Can't come" })));
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/my/bookings/absence", method: "POST", body: { bookingId: 7 } });
     expect(done).toHaveBeenCalledWith(expect.stringContaining("marked excused in the register"));
     expect(screen.getByText("You told the venue Aisha can't come.")).toBeTruthy();

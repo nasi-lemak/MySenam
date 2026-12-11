@@ -2,7 +2,7 @@ import fs from "fs";
 import net from "net";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { applyFor, archeryRange, confirmedCode, decideApi, family, laneLink, STAFF_PASSWORD, staffApi, staffSignIn, type Child, type Range } from "./families";
 
 /**
@@ -277,8 +277,9 @@ describe("guardians by verified consent", () => {
       const people = peopleOf(mother.page);
       const waiting = people.locator("div").filter({ has: mother.page.getByText("Waiting for your answer", { exact: true }) });
       await waiting.getByText(/^Stranger Tester asked to become Aisyah's guardian/).waitFor();
-      mother.page.once("dialog", (d) => void d.accept("I do not know this person."));
       await waiting.getByRole("button", { name: "Refuse", exact: true }).click();
+      // Asked in the page's own dialog, which names the request; the reason is optional and given here.
+      expect(await answerOnPage(mother.page, "I do not know this person.")).toContain("Refuse the request to act for Aisyah?");
       await people.getByText("Refused. Nothing changed.").waitFor();
     });
 
@@ -292,8 +293,8 @@ describe("guardians by verified consent", () => {
       await openAccount(mother.page, "people");
       const row = peopleOf(mother.page).locator("li").filter({ hasText: "Aisyah" });
       await row.getByText(/^Another guardian was added on /).waitFor();
-      mother.page.once("dialog", (d) => void d.accept("He is not her guardian at the moment; the court is deciding."));
       await row.getByRole("button", { name: "Report a mistake" }).click();
+      expect(await answerOnPage(mother.page, "He is not her guardian at the moment; the court is deciding.")).toContain("A manager will look at it; nothing changes until they do.");
       await peopleOf(mother.page).getByText("Reported. A manager will look at it; nothing changes until they do.").waitFor();
       await row.getByText("Reported: the venue will look at it.").waitFor();
     });
@@ -746,14 +747,11 @@ describe("places: one person's place on a booking of several", () => {
 
     await s.step(mother, "takes Bella off: Amani stays booked, and RM10 less is owed", async () => {
       const card = bookingCard(page, code);
-      let asked = "";
-      page.once("dialog", (d) => {
-        asked = d.message();
-        void d.accept();
-      });
       await card.getByRole("region", { name: "Who is taking part" }).locator("li").filter({ hasText: "Bella" }).getByRole("button", { name: "Take off" }).click();
+      const asked = await confirmOnPage(page);
       await page.locator("main").getByText("Bella is off the booking. RM10 less to pay.").waitFor();
-      expect(asked).toBe("Take Bella off this booking? Everybody else stays booked. RM10 less to pay.");
+      expect(asked).toContain("Take Bella off this booking?");
+      expect(asked).toContain("Everybody else stays booked. RM10 less to pay.");
       const mine = (await mother.api("GET", "/api/my/bookings")).body.bookings as { code: string; totalPrice: number; participantName: string | null; status: string }[];
       const booked = mine.find((b) => b.code === code)!;
       expect([booked.status, booked.totalPrice, booked.participantName]).toEqual(["confirmed", 10, "Amani"]);

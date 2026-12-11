@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 
 /**
@@ -832,14 +832,11 @@ describe.skipIf(gateway === null)("one person off a booking held by a deposit", 
       const who = card.getByRole("region", { name: "Who is taking part" });
       const li = who.locator("li").filter({ hasText: name });
       await li.getByText(line, { exact: true }).waitFor();
-      let asked = "";
-      p.once("dialog", (d) => {
-        asked = d.message();
-        void d.accept();
-      });
       await li.getByRole("button", { name: "Take off" }).click();
+      const asked = await confirmOnPage(p);
       await p.locator("main").getByText(`${name} is off the booking. ${line}`).waitFor();
-      expect(asked).toBe(`Take ${name} off this booking? Everybody else stays booked. ${line}`);
+      expect(asked).toContain(`Take ${name} off this booking?`);
+      expect(asked).toContain(`Everybody else stays booked. ${line}`);
     };
 
     await s.step(mother, "takes Chloe off: before confirming she is told RM10 less to pay, nothing back yet, since RM15 of the RM30 is still owed", async () => {

@@ -136,6 +136,21 @@ describe("the guardian's controls", () => {
     });
     expect(bodyOf(posts()[2])).toEqual({ action: "notices", participantId: 9, mode: "off" });
   });
+
+  it("switches messaging off everywhere only once confirmed in the page's own dialog, which says what it does", async () => {
+    fetchMock.mockImplementation(async (_u: string, init?: RequestInit) => (init?.method === "POST" ? json({ ok: true, children: [child()], digestHours: 6 }) : json({ children: [child({ consentOn: true, active: true })], digestHours: 6 })));
+    wrap(<GuardianMessaging />);
+    await act(async () => {});
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Switch off messaging for Aina Lee everywhere" })));
+    let dialog = screen.getByRole("dialog", { name: "Switch off messaging for Aina Lee everywhere?" });
+    expect(dialog.textContent).toContain("Aina Lee cannot write in any supervised youth group's conversation until messaging is switched on again.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts()).toHaveLength(0);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Switch off messaging for Aina Lee everywhere" })));
+    dialog = screen.getByRole("dialog");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Switch off messaging for Aina Lee everywhere" })));
+    expect(posts().map(bodyOf)).toEqual([{ action: "allOff", participantId: 9 }]);
+  });
 });
 
 describe("the organiser's advanced settings", () => {
@@ -177,6 +192,22 @@ describe("the organiser's advanced settings", () => {
     expect(bodyOf(posts()[0])).toEqual({ action: "adult", memberUserId: 2, role: "adult", declaredRole: "coach" });
   });
 
+  it("stops being a youth group only once confirmed in the page's own dialog, which says the conversation closes for good", async () => {
+    fetchMock.mockImplementation(async (_u: string, init?: RequestInit) => (init?.method === "POST" ? json({ ok: true }) : json({ state: state({ marked: true }) })));
+    wrap(<YouthGroupPanel groupId={4} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Why? (kept in the group's record)"), { target: { value: "The juniors moved to another club" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Stop being a youth group (closes the conversation for good)" })));
+    let dialog = screen.getByRole("dialog", { name: "Stop being a supervised youth group?" });
+    expect(dialog.textContent).toContain("The group's conversation is closed for good.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts()).toHaveLength(0);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Stop being a youth group (closes the conversation for good)" })));
+    dialog = screen.getByRole("dialog");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Stop being a youth group (closes the conversation for good)" })));
+    expect(posts().map(bodyOf)).toEqual([{ action: "end", reason: "The juniors moved to another club" }]);
+  });
+
   it("renders nothing for somebody who is not the organiser", async () => {
     fetchMock.mockImplementation(async () => json({ state: state({ organiser: false }) }));
     const { container } = wrap(<YouthGroupPanel groupId={4} />);
@@ -211,6 +242,18 @@ describe("a supervisor's tools in the conversation", () => {
       fireEvent.click(screen.getByText("Lift"));
     });
     expect(posts().map(bodyOf).at(-1)).toEqual({ action: "unmute", muteId: 5 });
+    // Closing the conversation for good is asked in the page's own dialog: it is final, and who is told.
+    fireEvent.change(screen.getByLabelText("Why? (kept in the group's record)", { selector: "input[name=threadReason]" }), { target: { value: "Bullying" } });
+    const before = posts().length;
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close the conversation for good" })));
+    let dialog = screen.getByRole("dialog", { name: "Close the conversation for good?" });
+    expect(dialog.textContent).toContain("It cannot be opened again. The adults in it and the young members' guardians are told at once.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts()).toHaveLength(before);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close the conversation for good" })));
+    dialog = screen.getByRole("dialog");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Close the conversation for good" })));
+    expect(posts().map(bodyOf).at(-1)).toEqual({ action: "thread", state: "closed", reason: "Bullying" });
   });
 
   it("shows a child the banner and the shorter limit, and none of the supervisor's tools", async () => {

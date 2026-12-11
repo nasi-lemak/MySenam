@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { confirmOnPage, dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 import { IDLE_KEEP_MS } from "../e2e/server";
 
@@ -411,8 +411,8 @@ describe("several passes for one booking", () => {
       await card.getByRole("button", { name: "Take somebody off" }).click();
       const who = card.getByRole("region", { name: "Who is taking part" });
       await who.locator("li").filter({ hasText: "Bella" }).getByText(/1 back on the pass/).waitFor();
-      page.once("dialog", (d) => void d.accept());
       await who.locator("li").filter({ hasText: "Bella" }).getByRole("button", { name: "Take off" }).click();
+      await confirmOnPage(page);
       await page.locator("main").getByText(/^Bella is off the booking\. 1 back on the pass/).waitFor();
       expect(await passesLeft(mother)).toEqual({ [amanis.name]: 3, [bellas.name]: 4 });
       const mine = (await mother.api("GET", "/api/my/bookings")).body.bookings as { code: string; status: string; participantName: string | null }[];

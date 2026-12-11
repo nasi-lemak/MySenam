@@ -73,14 +73,17 @@ describe("the resident's guests", () => {
     expect(within(row("Mei")).queryByRole("button", { name: en("rv7.withdraw") })).toBeNull();
     expect(within(row("Raj")).queryByRole("button", { name: en("rv7.withdraw") })).toBeNull();
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    // Asked in the page's own dialog, which says the link stops and who is told; closing it sends nothing.
     await act(async () => void fireEvent.click(within(row("Ali")).getByRole("button", { name: en("rv7.withdraw") })));
-    expect(confirm).toHaveBeenCalledWith(en("rv7.withdrawConfirm"));
+    let dialog = screen.getByRole("dialog", { name: en("rv7.withdrawTitle") });
+    expect(dialog.textContent).toContain(en("rv7.withdrawConfirm"));
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: en("dlg.notNow") })));
     expect(sent("PATCH", "/api/my/guests")).toHaveLength(0);
 
-    confirm.mockReturnValue(true);
     routes["PATCH /api/my/guests"] = { body: { withdrawn: true, venues: [venue([guest(1, "Ali", { withdrawn: true })])] } };
     await act(async () => void fireEvent.click(within(row("Ali")).getByRole("button", { name: en("rv7.withdraw") })));
+    dialog = screen.getByRole("dialog", { name: en("rv7.withdrawTitle") });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: en("rv7.withdraw") })));
     expect(sent("PATCH", "/api/my/guests").map((c) => c.body)).toEqual([{ action: "withdrawInvitation", id: 1 }]);
     expect(row("Ali").textContent).toContain(en("rv7.withdrawn"));
     expect(within(row("Ali")).queryByRole("button", { name: en("rv7.withdraw") })).toBeNull();
@@ -90,9 +93,9 @@ describe("the resident's guests", () => {
 
   it("says why it was refused: already accepted, take the guest off instead", async () => {
     await open([guest(1, "Ali", { invited: true })]);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     routes["PATCH /api/my/guests"] = { status: 409, body: { error: en("err.INVITATION_ACCEPTED_GUEST"), code: "INVITATION_ACCEPTED_GUEST" } };
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: en("rv7.withdraw") })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: en("rv7.withdraw") })));
     expect(screen.getByText(en("err.INVITATION_ACCEPTED_GUEST"))).toBeTruthy();
   });
 });
@@ -157,11 +160,12 @@ describe("the host's game", () => {
     expect(gone.textContent).toBe(en("rv7.withdrawnEmail"));
     expect(within(gone).queryAllByRole("button")).toHaveLength(0);
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await act(async () => void fireEvent.click(within(out).getByRole("button", { name: en("rv7.withdraw") })));
+    expect(screen.getByRole("dialog", { name: en("rv7.withdrawTitle") }).textContent).toContain(en("rv7.withdrawConfirm"));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: en("dlg.notNow") })));
     expect(sent("POST", "/api/games/15")).toHaveLength(0);
-    confirm.mockReturnValue(true);
     await act(async () => void fireEvent.click(within(out).getByRole("button", { name: en("rv7.withdraw") })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: en("rv7.withdraw") })));
     expect(sent("POST", "/api/games/15").map((c) => c.body)).toEqual([{ action: "withdrawInvitation", invitationId: 5 }]);
     expect(screen.getByText(en("rv7.withdrawnOk"))).toBeTruthy();
   });
@@ -192,8 +196,8 @@ describe("the organiser's group", () => {
     render(<GroupPage params={resolved({ id: "7" })} />);
     await settle();
     await settle();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     await act(async () => void fireEvent.click(within(screen.getByTestId("email-invite")).getByRole("button", { name: en("rv7.withdraw") })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog", { name: en("rv7.withdrawTitle") })).getByRole("button", { name: en("rv7.withdraw") })));
     expect(sent("POST", "/api/groups/7").map((c) => c.body)).toEqual([{ action: "withdrawInvitation", invitationId: 9 }]);
     expect(screen.getByText(en("err.INVITATION_ACCEPTED_GROUP"))).toBeTruthy();
   });

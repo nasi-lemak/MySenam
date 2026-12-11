@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
 
@@ -25,6 +26,7 @@ export default function EntryPass() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState(false);
+  const [confirmDialog, askConfirm] = useConfirm();
 
   useEffect(() => {
     let live = true;
@@ -84,8 +86,8 @@ export default function EntryPass() {
               type="button"
               className={button}
               disabled={busy}
-              onClick={() => {
-                if (window.confirm(t("ep.newConfirm"))) void ask(true);
+              onClick={async () => {
+                if (await askConfirm({ title: t("ep.newTitle"), body: t("ep.newConfirm"), confirmLabel: t("ep.new"), cancelLabel: t("dlg.notNow"), tone: "danger" })) void ask(true);
               }}
             >
               {t("ep.new")}
@@ -102,6 +104,7 @@ export default function EntryPass() {
           {error}
         </p>
       )}
+      {confirmDialog}
     </section>
   );
 }

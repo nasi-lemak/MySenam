@@ -68,7 +68,8 @@ Labels are visible and stay visible. An error is a `FormError` (an alert), and t
 
 Destructive and money-moving actions use `ConfirmDialog`, never `confirm()`. Its body says the consequence in plain
 words: where the money goes, what is released, who is told. The cancel choice has the focus first. A reason or a
-note is asked with `useAskText`, never `prompt()`.
+note is asked with `useAskText`, never `prompt()`. Outside the staff dashboard (`src/components/admin/`) no screen
+calls the browser's `confirm()` or `prompt()`, which `tests/no-native-dialogs-customer.test.ts` checks.
 
 ## Announcing
 

@@ -12,6 +12,7 @@ import { History, StatusBadge, customerKey, slotText, when, type Say } from "@/c
 import CoachApprovals from "@/components/CoachApprovals";
 import PayOnline from "@/components/PayOnline";
 import { DocumentLink } from "@/components/ApprovalDocumentLink";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /**
  * The customer's applications to be approved for an activity, and where they
@@ -134,6 +135,7 @@ function RequestCard({
   const [files, setFiles] = useState<File[]>([]);
   const [slot, setSlot] = useState({ courtId: r.slot ? String(r.slot.courtId) : "", date: "", start: "", end: "" });
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
   const live = r.status === "pending" || r.status === "info_requested" || r.status === "in_person_due";
   const question = [...r.events].reverse().find((e) => e.action === "asked");
   const decision = [...r.events].reverse().find((e) => e.action === "rejected");
@@ -248,7 +250,10 @@ function RequestCard({
           <button
             type="button"
             disabled={busy}
-            onClick={() => window.confirm(t("apr.withdrawConfirm")) && void send({ action: "withdraw" }, t("apr.withdrawn"))}
+            onClick={async () => {
+              if (await ask({ title: t("apr.withdrawTitle"), body: t("apr.withdrawConfirm"), confirmLabel: t("apr.withdraw"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+                void send({ action: "withdraw" }, t("apr.withdrawn"));
+            }}
             className="text-red-600 underline"
           >
             {t("apr.withdraw")}
@@ -263,6 +268,7 @@ function RequestCard({
           </Link>
         )}
       </div>
+      {confirmDialog}
     </li>
   );
 }

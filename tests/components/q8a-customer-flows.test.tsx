@@ -432,10 +432,12 @@ describe("the account's bookings (X2-4, X2-11)", () => {
     const answer = route;
     route = (u, init) => (u === "/api/my/bookings/cancel-moved" && init?.method === "POST" ? json({ booking: moved, refunds: [] }) : answer(u, init));
     await show(<AccountHub />);
-    const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
     await act(async () => void screen.getByRole("button", { name: within(screen.getByTestId("moved-lesson")).getByRole("button").textContent! }).click());
+    // Asked in the page's own dialog, which says where the money goes.
+    const dialog = screen.getByRole("dialog", { name: "Cancel this lesson and get everything back?" });
+    expect(dialog.textContent).toContain("What you paid goes back the way you paid. It cannot be undone.");
+    await act(async () => void within(dialog).getByRole("button", { name: "Cancel for everything back" }).click());
     await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
-    asked.mockRestore();
     const notice = screen.getByTestId("booking-notice");
     const card = notice.closest(".rounded-xl")!;
     expect(card.textContent).toContain("MS-MOVED1");

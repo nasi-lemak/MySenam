@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import type { CantCome as CantComeState } from "@/lib/absence-notices";
 import { MakeupChooser } from "@/components/MakeupChooser";
@@ -35,6 +36,7 @@ export function CantCome({
   const [state, setState] = useState<CantComeState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const byCode = "code" in source;
   const url = byCode ? "/api/bookings/absence" : "/api/my/bookings/absence";
   const query = byCode ? `code=${encodeURIComponent(source.code)}&phone=${encodeURIComponent(source.phone)}` : `bookingId=${source.bookingId}`;
@@ -54,7 +56,8 @@ export function CantCome({
   }, [load]);
 
   async function send(withdraw: boolean) {
-    if (!withdraw && !window.confirm(t("abs.confirm", { who: name }))) return;
+    // Telling the venue is asked first in the page's own dialog: the place is kept and nothing is refunded.
+    if (!withdraw && !(await ask({ title: t("abs.confirmTitle", { who: name }), body: t("abs.confirm"), confirmLabel: t("abs.cantCome"), cancelLabel: t("dlg.notNow") }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -137,6 +140,7 @@ export function CantCome({
           {error}
         </p>
       )}
+      {confirmDialog}
     </div>
   );
 }

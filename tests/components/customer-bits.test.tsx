@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 
 import AuthNav from "../../src/components/AuthNav";
 import CheckInQr from "../../src/components/CheckInQr";
@@ -315,16 +315,21 @@ describe("a place in a queue", () => {
     expect(screen.getByRole("button", { name: "Leave" })).toBeTruthy();
   });
 
-  it("asks before taking you out of the queue", async () => {
+  it("asks before taking you out of the queue, in the page's own dialog", async () => {
     fetchMock.mockImplementation(async () =>
       json({ entries: [{ id: 4, label: "Yoga Flow", status: "waiting" }] })
     );
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     show(<MyWaitlist phone="0191234567" />);
     await act(async () => {});
     await act(async () => screen.getByRole("button", { name: "Leave" }).click());
-    expect(confirm).toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "Leave this waitlist?" });
+    expect(dialog.textContent).toContain("You lose your place in the queue.");
+    await act(async () => within(dialog).getByRole("button", { name: "Not now" }).click());
     expect(fetchMock.mock.calls.filter((c) => c[1]?.method === "DELETE")).toHaveLength(0);
+    await act(async () => screen.getByRole("button", { name: "Leave" }).click());
+    await act(async () => within(screen.getByRole("dialog")).getByRole("button", { name: "Leave" }).click());
+    const sent = fetchMock.mock.calls.filter((c) => c[1]?.method === "DELETE");
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String(sent[0][1].body))).toEqual({ entryId: 4, phone: "0191234567" });
   });
 });

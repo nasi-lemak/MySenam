@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
 
@@ -25,6 +27,7 @@ export default function CancelPlace({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   if (now === "cancelled")
     return <p className="mt-3 font-semibold text-emerald-700">✓ {done ? t("clsa.page.done") : t("clsa.page.cancelled")}</p>;
@@ -37,7 +40,8 @@ export default function CancelPlace({
         type="button"
         disabled={busy}
         onClick={async () => {
-          if (!window.confirm(t("clsa.page.confirm"))) return;
+          // Asked in the page's own dialog: what comes back, and that it is final.
+          if (!(await ask({ title: t("clsa.page.confirmTitle"), body: t("clsa.page.confirm"), confirmLabel: t("clsa.page.cancel"), cancelLabel: t("dlg.notNow"), tone: "danger" }))) return;
           setBusy(true);
           setError(null);
           const res = await fetch("/api/class-moves/cancel", {
@@ -50,6 +54,7 @@ export default function CancelPlace({
           const data = await readJson(res);
           if (res.ok) {
             setDone(true);
+            announce(t("clsa.page.done"));
             return setNow("cancelled");
           }
           setError(translateError(t, data) || t("clsa.page.failed"));
@@ -58,6 +63,7 @@ export default function CancelPlace({
       >
         {busy ? t("clsa.page.working") : t("clsa.page.cancel")}
       </button>
+      {confirmDialog}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
@@ -29,6 +30,7 @@ export function PlaceMover({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const byCode = "code" in source;
   const url = byCode ? "/api/bookings/move-place" : "/api/my/bookings/move-place";
   const date = (d: string) => shortDate(d, t.locale, true);
@@ -57,7 +59,7 @@ export function PlaceMover({
   }
 
   async function take(s: PlaceMoveSession) {
-    if (!window.confirm(t("pmv.confirm", { date: date(s.date) }))) return;
+    if (!(await ask({ title: t("pmv.confirmTitle", { date: date(s.date) }), body: t("pmv.confirm"), confirmLabel: t("pmv.take"), cancelLabel: t("dlg.notNow") }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -117,6 +119,7 @@ export function PlaceMover({
           {error}
         </p>
       )}
+      {confirmDialog}
     </div>
   );
 }

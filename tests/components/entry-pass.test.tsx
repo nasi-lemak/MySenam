@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import EntryPass from "../../src/components/EntryPass";
 
@@ -59,13 +59,16 @@ describe("your entry code", () => {
     // Never put in an address the page fetches.
     expect(calls.every((c) => !c.url.includes("mse_"))).toBe(true);
 
-    // Declined: nothing changes.
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    // Asked in the page's own dialog, which says the old code stops at once; declined, nothing changes.
     await act(async () => fireEvent.click(screen.getByText("Make a new code")));
+    let dialog = screen.getByRole("dialog", { name: "Make a new code?" });
+    expect(dialog.textContent).toContain("The one you have now stops working at once.");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
 
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await act(async () => fireEvent.click(screen.getByText("Make a new code")));
+    dialog = screen.getByRole("dialog", { name: "Make a new code?" });
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Make a new code" })));
     expect(calls.filter((c) => c.method === "POST").pop()).toEqual({ url: "/api/my/entry-code", method: "POST", body: { new: true } });
     expect(screen.getByRole("status").textContent).toContain("The old one no longer works");
     expect(decodeURIComponent((screen.getByAltText("Your entry code as a QR code") as HTMLImageElement).src)).toContain("b".repeat(32));

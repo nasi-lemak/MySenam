@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 const params = { id: "31" };
 vi.mock("next/navigation", () => ({ useParams: () => params }));
@@ -28,7 +28,6 @@ beforeEach(() => {
       return { ok: true, json: async () => answer };
     })
   );
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -79,6 +78,45 @@ describe("the holder's card", () => {
     fireEvent.click(screen.getByRole("button", { name: t("ptn.ui.send") }));
     await act(async () => {});
     expect(acts).toEqual([{ action: "invite_partner", email: "kim@example.my" }]);
+  });
+
+  it("takes the partner off only once confirmed in the page's own dialog, which says what stops, what stays and who is told", async () => {
+    const t = translator("en");
+    const acts: object[] = [];
+    render(<PartnerInvite t={t} state={{ invited: null, accepted: { at: "2026-11-22 10:00:00" } }} words="place" act={async (b) => void acts.push(b)} />);
+    fireEvent.click(screen.getByRole("button", { name: t("ptn.ui.remove") }));
+    await act(async () => {});
+    let dialog = screen.getByRole("dialog", { name: t("ptn.ui.removeTitle") });
+    expect(dialog.textContent).toContain("They stop seeing this pair's matches and getting its emails; the name it was entered under stays. The other side is told.");
+    fireEvent.click(within(dialog).getByRole("button", { name: t("dlg.notNow") }));
+    await act(async () => {});
+    expect(acts).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: t("ptn.ui.remove") }));
+    await act(async () => {});
+    dialog = screen.getByRole("dialog", { name: t("ptn.ui.removeTitle") });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("ptn.ui.remove") }));
+    await act(async () => {});
+    expect(acts).toEqual([{ action: "end_partner" }]);
+  });
+
+  it("leaves a league only once confirmed in the page's own dialog, which says unplayed matches become walkovers", async () => {
+    answer = { league: pairs, mine: { playerId: 12, name: "Alya R. / Coach D.", place: null, contacts: [], partner: null }, managed: [], people: [], signedIn: true };
+    render(<LeaguePage />);
+    await act(async () => {});
+    const t = translator("en");
+    fireEvent.click(screen.getByRole("button", { name: t("leag.leave") }));
+    await act(async () => {});
+    let dialog = screen.getByRole("dialog", { name: t("leag.leaveTitle") });
+    expect(dialog.textContent).toContain("Matches you haven't played this season become walkovers.");
+    fireEvent.click(within(dialog).getByRole("button", { name: t("dlg.notNow") }));
+    await act(async () => {});
+    expect(posts).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: t("leag.leave") }));
+    await act(async () => {});
+    dialog = screen.getByRole("dialog", { name: t("leag.leaveTitle") });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("leag.leave") }));
+    await act(async () => {});
+    expect(posts).toEqual([{ action: "leave" }]);
   });
 
   it("names to a guardian the adult who accepted for their child's place, and nobody to an adult's own", () => {
@@ -132,7 +170,18 @@ describe("the partner's view", () => {
     expect(screen.queryByText(t("pmsg.open", { what: t("pmsg.what.match") }))).toBeNull();
     // No fee to pay and no leaving the league: those are the holder's.
     expect(screen.queryByText(t("leag.leave"))).toBeNull();
+    // Asked in the page's own dialog: what stops, what stays, and that the holder is told; closing it sends nothing.
     fireEvent.click(screen.getByRole("button", { name: t("ptn.ui.leave") }));
+    await act(async () => {});
+    let dialog = screen.getByRole("dialog", { name: t("ptn.ui.leaveTitle") });
+    expect(dialog.textContent).toContain(`${t("ptp.ui.leaveConfirm")} ${t("ptn.ui.otherTold")}`);
+    fireEvent.click(within(dialog).getByRole("button", { name: t("dlg.notNow") }));
+    await act(async () => {});
+    expect(posts.some((p) => p.action === "end_partner")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: t("ptn.ui.leave") }));
+    await act(async () => {});
+    dialog = screen.getByRole("dialog", { name: t("ptn.ui.leaveTitle") });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("ptn.ui.leave") }));
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "end_partner", playerId: 12 });
   });
