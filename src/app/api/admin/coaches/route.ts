@@ -24,7 +24,10 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ venueId, id?, name, bio?, sports, rate, hours: [{ weekday, from, until }] }`: add a coach, or change one.
+ * `{ venueId, id?, name, bio?, sports, rate, hours: [{ weekday, from, until }], teaching? }`: add a coach, or change one;
+ * `teaching` is what they prefer to teach (`{ languages, activities: [{ sport, levels, ageMin, ageMax, formats,
+ * specialities, qualifications }] }`, lib/coach-teaching-shared.ts), shown to customers and never enforced; left out,
+ * what was said stands.
  * `{ venueId, id, action: "email", email }`: where they hear of lessons.
  * `{ venueId, id, action: "locale", locale }`: the language they are written to in (any the install offers; null for none chosen), which they can also choose at their link.
  * `{ venueId, id, action: "link", on }`: their private schedule link, made afresh (`link`: shown this once) or withdrawn.
@@ -65,6 +68,7 @@ export async function POST(req: NextRequest) {
     sports: body.sports,
     rate: body.rate,
     hours: body.hours,
+    teaching: body.teaching,
   });
   if (!result.ok) return NextResponse.json(result, { status: 400 });
   await logAction(v.admin, { venueId: v.venueId, action: "settings.changed", detail: `Coach: ${result.coach.name}` });

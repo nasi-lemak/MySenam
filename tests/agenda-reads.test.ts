@@ -11,6 +11,9 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import * as bookingsRoute from "../src/app/api/bookings/route";
 import { GET as summaryRoute } from "../src/app/api/my/summary/route";
+import { GET as familyRoute } from "../src/app/api/my/family/route";
+import { setCoachEmail } from "../src/lib/coach-schedule";
+import { reviewGuardian } from "../src/lib/guardian-requests";
 import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { accountAgenda } from "../src/lib/agenda-reads";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
@@ -22,7 +25,7 @@ import { addManaged } from "../src/lib/managed-people";
 import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
 import { myMatches } from "../src/lib/my-matches";
 import { saveProfile } from "../src/lib/player-profiles";
-import { createBooking, createClassSessions, createCourt, createVenue, enrolPeople, listUserBookings } from "../src/lib/store";
+import { createBooking, createClassSessions, createCourt, createVenue, enrolPeople, listUserBookings, setPaymentStatus } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { createTournament, enter, makeDraw, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
 import { answer, challenge, createLadder, join as joinLadder } from "../src/lib/ladders";
@@ -224,6 +227,56 @@ describe("a person's agenda", () => {
     // The same as on the father's, who booked it.
     expect((await agendaOf(dad)).find((i) => i.key === `booking-${booking.id}`)).toMatchObject({ kind: "lesson", coachName: "Coach Ana" });
     expect((await familySessions(mum.id)).find((x) => x.bookingId === booking.id)).toMatchObject({ coachName: "Coach Ana", classTitle: null });
+  });
+
+  it("shows a co-guardian the lesson and its coach's name whoever booked it, re-checking the guardianship at each read, with nothing private (B144)", async () => {
+    const mum = await account("Booking Mum");
+    const dad = await account("Other Dad");
+    const kid = await child(mum, "Nadia Lesson");
+    await coGuardian(mum, kid.id, dad);
+    const hours = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, from: H(8), until: H(21) }));
+    const coach = await saveCoach(venueId, { name: "Coach Farah", sports: ["badminton"], rate: 45, hours });
+    if (!coach.ok) throw new Error(coach.error);
+    // The coach's own contact details, which the venue keeps: never shown to a customer.
+    expect(await setCoachEmail(coach.coach.id, venueId, "farah.private@coach.test")).toEqual({ ok: true });
+    // The mother books Nadia a lesson with Coach Farah, and pays it.
+    const res = await bookingsRoute.POST(
+      new NextRequest("http://localhost/api/bookings", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.88.1.2", cookie: mum.cookie },
+        body: JSON.stringify({ name: mum.name, phone: mum.phone, email: mum.email, courtId: courts[1], date: day(6), start: H(18), end: H(19), coachId: coach.coach.id, participantIds: [kid.id] }),
+      })
+    );
+    expect(res.status).toBe(201);
+    const { booking } = (await res.json()) as { booking: { id: number; code: string } };
+    expect((await setPaymentStatus(booking.code, true, "cash")).ok).toBe(true);
+    const familyOf = async (who: User & { cookie: string }) =>
+      (await familyRoute(new NextRequest("http://localhost/api/my/family", { headers: { cookie: who.cookie } }))).json();
+
+    // The father, a current guardian: the lesson, for Nadia, with the coach by the name the venue shows.
+    const seen = (await agendaOf(dad)).find((i) => i.key === `booking-${booking.id}`);
+    expect(seen).toMatchObject({ kind: "lesson", coachName: "Coach Farah", people: [{ key: `p${kid.id}`, name: "Nadia Lesson" }] });
+    const family = await familyOf(dad);
+    expect(family.sessions.find((x: { bookingId: number }) => x.bookingId === booking.id)).toMatchObject({ coachName: "Coach Farah", bookedByYou: false, names: ["Nadia Lesson"] });
+    // Nothing of the mother's account or payment, nor the coach's contact details, in what the father is sent.
+    const sent = JSON.stringify([seen, family, (await agendaOf(dad)).filter((i) => i.key === `booking-${booking.id}`)]);
+    for (const secret of [mum.email, mum.phone, mum.name, booking.code, "farah.private@coach.test"]) expect(sent).not.toContain(secret);
+    expect(sent).not.toMatch(/"(email|phone|code|price|totalPrice|coachFee|coachRate|paid|payment\w*|userId|bookedBy\w*Name)"/i);
+
+    // Paused for a manager's review: at the next read, nothing of Nadia's; confirmed again, the lesson is back.
+    const g = (await getDb().prepare("SELECT id FROM participant_guardians WHERE participant_id = ? AND user_id = ?").get(kid.id, dad.id)) as { id: number };
+    expect(await reviewGuardian({ owner: true }, { id: null, name: "Platform owner" }, kid.id, g.id, "suspend", "Reported as a mistake")).toEqual({ ok: true });
+    expect(JSON.stringify(await agendaOf(dad))).not.toContain("Nadia");
+    expect(JSON.stringify(await familyOf(dad))).not.toContain("Nadia");
+    expect(JSON.stringify(await familyOf(dad))).not.toContain("Coach Farah");
+    expect(await reviewGuardian({ owner: true }, { id: null, name: "Platform owner" }, kid.id, g.id, "confirm", "Checked")).toEqual({ ok: true });
+    expect((await familySessions(dad.id)).map((x) => x.bookingId)).toContain(booking.id);
+
+    // Revoked: nothing, on the agenda or the family's sessions, while the mother still sees her booking.
+    expect(await revokeGuardianship(g.id, { userId: dad.id, name: dad.name }, "Moved away")).toMatchObject({ ok: true });
+    expect(JSON.stringify(await agendaOf(dad))).not.toContain("Coach Farah");
+    expect((await familyOf(dad)).sessions).toEqual([]);
+    expect((await agendaOf(mum)).find((i) => i.key === `booking-${booking.id}`)).toMatchObject({ kind: "lesson", coachName: "Coach Farah" });
   });
 
   it("is read in the same few queries however many bookings, children, games and matches there are", async () => {

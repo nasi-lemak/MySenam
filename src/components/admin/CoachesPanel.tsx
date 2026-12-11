@@ -15,11 +15,23 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { LanguageChoice } from "./LanguageChoice";
-import { offeredLocales } from "@/lib/i18n";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { LESSON_FORMATS, TEACHING_AGE_MAX, TEACHING_LEVELS, type LessonFormat } from "@/lib/coach-teaching-shared";
+import type { Level } from "@/lib/games";
+import { LOCALE_NAMES, offeredLocales, type Locale } from "@/lib/i18n";
 
 const DAYS: StaffPhrase[] = ["coach.day.0", "coach.day.1", "coach.day.2", "coach.day.3", "coach.day.4", "coach.day.5", "coach.day.6"];
+
+/** What they prefer to teach in one activity, as typed (B142, lib/coach-teaching-shared.ts): every part optional. */
+interface TeachDraft {
+  levels: Level[];
+  ageMin: string;
+  ageMax: string;
+  formats: LessonFormat[];
+  specialities: string;
+  qualifications: string;
+}
 
 interface Draft {
   id?: number;
@@ -30,9 +42,13 @@ interface Draft {
   days: number[];
   from: number;
   until: number;
+  languages: Locale[];
+  teach: Partial<Record<Sport, TeachDraft>>;
 }
 
-const blank = (sports: Sport[]): Draft => ({ name: "", bio: "", sports: sports.slice(0, 1), rate: "80", days: [1, 2, 3, 4, 5], from: 9 * 60, until: 17 * 60 });
+const NOTHING_SAID: TeachDraft = { levels: [], ageMin: "", ageMax: "", formats: [], specialities: "", qualifications: "" };
+
+const blank = (sports: Sport[]): Draft => ({ name: "", bio: "", sports: sports.slice(0, 1), rate: "80", days: [1, 2, 3, 4, 5], from: 9 * 60, until: 17 * 60, languages: [], teach: {} });
 
 /**
  * A venue's coaches for one-to-one lessons: who, what they coach, their fee
@@ -107,6 +123,13 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
       days: [...new Set(c.hours.map((h) => h.weekday))],
       from: first?.from ?? 9 * 60,
       until: first?.until ?? 17 * 60,
+      languages: c.teaching?.languages ?? [],
+      teach: Object.fromEntries(
+        (c.teaching?.activities ?? []).map((a) => [
+          a.sport,
+          { levels: a.levels, ageMin: a.ageMin === null ? "" : String(a.ageMin), ageMax: a.ageMax === null ? "" : String(a.ageMax), formats: a.formats, specialities: a.specialities ?? "", qualifications: a.qualifications ?? "" },
+        ])
+      ),
     });
   }
 
@@ -124,6 +147,14 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
         sports: draft.sports,
         rate: Number(draft.rate),
         hours: draft.days.map((weekday) => ({ weekday, from: draft.from, until: draft.until })),
+        // What they prefer to teach, for the activities they coach; blank parts are not said (B142).
+        teaching: {
+          languages: draft.languages,
+          activities: draft.sports.map((sport) => {
+            const d = draft.teach[sport] ?? NOTHING_SAID;
+            return { sport, levels: d.levels, ageMin: d.ageMin === "" ? null : Number(d.ageMin), ageMax: d.ageMax === "" ? null : Number(d.ageMax), formats: d.formats, specialities: d.specialities, qualifications: d.qualifications };
+          }),
+        },
       }),
     });
     const data = await readJson(res);
@@ -286,6 +317,57 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
             {t("coach.to")}
             <ClockField label={t("c.until")} value={draft.until} after={draft.from} onChange={(m) => setDraft({ ...draft, until: m })} className={input} />
           </div>
+          <fieldset className="space-y-2 rounded-md border border-slate-200 p-2">
+            <legend className="px-1 text-xs font-medium text-slate-700">{t("coach.t.title")}</legend>
+            <p className="text-xs text-slate-500">{t("coach.t.help")}</p>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-1 text-xs text-slate-600">{t("coach.t.languages")}</span>
+              {offeredLocales().map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={draft.languages.includes(l)}
+                  onClick={() => setDraft({ ...draft, languages: draft.languages.includes(l) ? draft.languages.filter((x) => x !== l) : [...draft.languages, l] })}
+                  className={toggle(draft.languages.includes(l))}
+                >
+                  {LOCALE_NAMES[l]}
+                </button>
+              ))}
+            </div>
+            {draft.sports.map((s) => {
+              const d = draft.teach[s] ?? NOTHING_SAID;
+              const set = (next: Partial<TeachDraft>) => setDraft({ ...draft, teach: { ...draft.teach, [s]: { ...d, ...next } } });
+              const flip = <K extends string>(list: K[], v: K) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+              const sport = sportLabel(t.customer, s);
+              return (
+                <div key={s} className="space-y-1 border-t border-slate-100 pt-2" data-testid={`coach-teach-${s}`}>
+                  <p className="text-xs font-medium text-slate-700">{sport}</p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="mr-1 text-xs text-slate-600">{t("coach.t.levels")}</span>
+                    {TEACHING_LEVELS.map((l) => (
+                      <button key={l} type="button" aria-pressed={d.levels.includes(l)} onClick={() => set({ levels: flip(d.levels, l) })} className={toggle(d.levels.includes(l))}>
+                        {t.customer(`games.level.${l}`)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="mr-1 text-xs text-slate-600">{t("coach.t.formats")}</span>
+                    {LESSON_FORMATS.map((f) => (
+                      <button key={f} type="button" aria-pressed={d.formats.includes(f)} onClick={() => set({ formats: flip(d.formats, f) })} className={toggle(d.formats.includes(f))}>
+                        {t.customer(`coach.t.format.${f}`)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input aria-label={`${t("coach.t.ageFrom")} · ${sport}`} placeholder={t("coach.t.ageFrom")} type="number" min={0} max={TEACHING_AGE_MAX} step={1} value={d.ageMin} onChange={(e) => set({ ageMin: e.target.value })} className={`w-28 ${input}`} />
+                    <input aria-label={`${t("coach.t.ageTo")} · ${sport}`} placeholder={t("coach.t.ageTo")} type="number" min={0} max={TEACHING_AGE_MAX} step={1} value={d.ageMax} onChange={(e) => set({ ageMax: e.target.value })} className={`w-28 ${input}`} />
+                  </div>
+                  <input aria-label={`${t("coach.t.specialPh")} · ${sport}`} placeholder={t("coach.t.specialPh")} maxLength={120} value={d.specialities} onChange={(e) => set({ specialities: e.target.value })} className={`w-full ${input}`} />
+                  <input aria-label={`${t("coach.t.qualifiedPh")} · ${sport}`} placeholder={t("coach.t.qualifiedPh")} maxLength={200} value={d.qualifications} onChange={(e) => set({ qualifications: e.target.value })} className={`w-full ${input}`} />
+                </div>
+              );
+            })}
+          </fieldset>
           <div className="flex gap-2">
             <button onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
               {t("coach.save")}

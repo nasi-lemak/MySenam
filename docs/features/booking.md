@@ -2546,14 +2546,21 @@ itself, the child's other guardian, or the venue's counter (`src/lib/family-book
 the child, what it is (the class and its room, *Lesson with* the coach and the court,
 or the court), the venue, when, and whether this account booked it.
 
-- **Live relationships only.** A guardianship that is revoked, paused for a
-  manager's review, or archived by this guardian shows nothing, and an adult whose
-  request to become a guardian still waits is nobody's guardian yet
-  ([participants](../architecture/privacy.md#participants)).
+- **Live relationships only, checked at each read.** A guardianship that is revoked,
+  paused for a manager's review, or archived by this guardian shows nothing, and an
+  adult whose request to become a guardian still waits is nobody's guardian yet
+  ([participants](../architecture/privacy.md#participants)). The relationship is read
+  as it is now every time the list, the agenda or a reminder copy is made, never as it
+  was when the session was booked: a guardian paused sees nothing from the next read,
+  and sees the sessions again once a manager confirms them.
 - **Only what the guardian may see.** Each session names only this guardian's own
   children on it, by the name the guardian knows them by: never another person on the
-  booking, the booking's code, its price or who made it. The child's name is shown to
+  booking, the booking's code, its price, its payment or who made it, nor anything of
+  the other guardian's account (their name, email or number). The child's name is shown to
   their guardians only, never in public.
+- **A lesson names its coach** by the name the venue shows them by (the owner's
+  decision on B144), to every guardian who acts for the child now, whichever of them
+  booked it; never the coach's email, link or anything else the venue keeps of them.
 - **Acting on it.** A booking the account made is acted on from its own card above. On a
   class place somebody else booked, a guardian may say the child
   [can't come](programmes.md#cant-come-to-a-class); only whoever booked it may cancel it.
@@ -2578,7 +2585,10 @@ or the court), the venue, when, and whether this account booked it.
 
 Tests: `tests/family-bookings.test.ts` (who sees what, live relationships only, only
 their own children named, the copy's recipients and its words, the class named in the
-reminder and on the account, the order) and `tests/components/family-and-cant-come.test.tsx`
+reminder and on the account, the order), `tests/agenda-reads.test.ts` (*B144*: a lesson
+the other guardian booked, with its coach, on the agenda and from `GET /api/my/family`,
+gone while the guardianship is paused or revoked and back once confirmed, with no private
+field in the answer) and `tests/components/family-and-cant-come.test.tsx`
 (the account page's order and class name, the family's sessions, each child's links and
 the copy's tick box, one child's attendance and ratings).
 

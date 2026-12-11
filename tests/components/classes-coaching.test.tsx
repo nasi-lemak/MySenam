@@ -149,6 +149,28 @@ describe("classes and coaching", () => {
     expect(screen.queryByTestId("coach-more")).toBeNull();
   });
 
+  it("shows what the venue says a coach prefers to teach where it said it, and nothing where not (B142)", async () => {
+    coaches = [
+      coach({
+        teaching: {
+          languages: ["en", "ms"],
+          activities: [{ sport: "tennis", levels: ["beginner", "intermediate"], ageMin: 8, ageMax: 12, formats: ["private", "group"], specialities: "footwork", qualifications: "National coaching level 1" }],
+        },
+      }),
+      coach({ id: 6, name: "Mei Ling", sports: ["badminton"], bio: null }),
+    ];
+    await open();
+    const [kumar, mei] = screen.getAllByTestId("coach-card");
+    const said = within(kumar).getByTestId("coach-teaching").textContent;
+    expect(said).toContain("Tennis: Beginner, Intermediate · ages 8–12 · one-to-one, groups · Specialities: footwork");
+    expect(said).toContain("Qualifications, as the venue states them: National coaching level 1");
+    expect(said).toContain("Teaches in English, Bahasa Malaysia");
+    expect(said).toContain("anyone may still book a lesson");
+    // Nothing said, nothing shown: never "all levels".
+    expect(within(mei).queryByTestId("coach-teaching")).toBeNull();
+    expect(mei.textContent).not.toMatch(/levels|Teaches/i);
+  });
+
   it("offers no more coaches where every one is shown", async () => {
     await open();
     expect(screen.queryByTestId("coach-more")).toBeNull();

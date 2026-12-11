@@ -40,6 +40,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
+import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
@@ -437,8 +438,8 @@ function dayHeading(t: T, date: string, today: string): string {
 
 /**
  * The coaches venues show on their own pages (lib/coach-finder.ts), and only what those pages show: name, what they
- * coach, the venue and how far, their fee for an hour in its own unit (on top of the court), the line about them, and
- * the way to book a lesson there: with them by name, or for the activity where the venue assigns the coach.
+ * coach, the venue and how far, their fee for an hour in its own unit (on top of the court), the line about them, what
+ * the venue says they prefer to teach where it says anything (B142), and the way to book a lesson there: with them by name, or for the activity where the venue assigns the coach.
  */
 function CoachList({
   t,
@@ -489,6 +490,8 @@ function CoachList({
               {t("coach.rate", { amount: money(c.rate) })}
             </p>
             {c.bio && <p className="mt-1 line-clamp-3 text-sm text-slate-600">{c.bio}</p>}
+            {/* What the venue says they prefer to teach, where it said anything (B142): shown, never a condition. */}
+            <CoachTeachingFacts t={t} teaching={c.teaching} className="mt-1" />
             <div className="mt-auto pt-3">
               <ButtonLink href={lessonHref(c)} variant="primary" size="lg">
                 {c.venueAssigns ? t("co6.bookSport", { sport: sportLabel(t, sport && c.sports.includes(sport) ? sport : c.sports[0]) }) : t("coach.book")}
