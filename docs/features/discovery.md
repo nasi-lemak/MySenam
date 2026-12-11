@@ -144,7 +144,7 @@ always charged the server's quote for the booking made
   hour*), and the court or space apart from it (*+ court or space hire, at its
   own price, shown before you book*); the lesson's form quotes both before it
   is booked ([finding coaching](programmes.md#finding-coaching)). The card
-  does not yet say what the court costs (B148+coaching-court-price,
+  does not yet say what the court costs (B148,
   [known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
 
 Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
