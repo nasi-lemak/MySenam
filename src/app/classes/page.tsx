@@ -37,6 +37,7 @@ import { CLASS_AGE_MAX, hasAgeRange } from "@/lib/class-details-shared";
 import type { Level } from "@/lib/games";
 import { DateWords } from "@/components/DateWords";
 import { ButtonLink } from "@/components/ui/Button";
+import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
 
@@ -604,6 +605,12 @@ function EnrolModal({
             `${t("done.extras")}: ${(data.addons as { name: string; quantity: number }[]).map((a) => `${a.quantity} × ${a.name}`).join(", ")} · ${t("done.total")} ${money(data.booking.totalPrice)}`
           );
       }
+      // What the dialog now says, to a screen reader too (docs/development/design-system.md#announcing).
+      announce(
+        isFull
+          ? `${t("classes.queuedTitle")} ${t("classes.queuedBody", { position: data.position, name: session.name })}`
+          : `${typeof data.holdUntil === "string" ? t("hold.title") : t("classes.enrolledTitle")} ${t("classes.enrolledWith", { name: session.name, instructor: session.instructor })}`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.failed"));
     } finally {

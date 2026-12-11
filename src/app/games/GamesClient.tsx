@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { ActivityGlyph } from "@/components/Glyph";
 import { WHO, type Who } from "@/lib/who-shared";
 import { accountDetour } from "@/lib/phone-detour";
@@ -221,6 +222,16 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
     if (focus !== null) document.getElementById(`game-${focus}`)?.scrollIntoView?.({ block: "center" });
   }, [focus, mine]);
 
+  // What came of an action, shown at the top and said to a screen reader (docs/development/design-system.md#announcing).
+  const tell = (text: string) => {
+    setNotice(text);
+    announce(text);
+  };
+  const fail = (text: string) => {
+    setError(text);
+    announce(text);
+  };
+
   /** Do something to a game; with `at`, what came of it is said beside that game rather than at the top. */
   async function act(url: string, body: object, done?: string, at?: string) {
     setError(null);
@@ -231,14 +242,18 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
     if (!res.ok && accountDetour(data)) return;
     if (!res.ok) {
       const said = translateError(t, data) || data.error;
-      return at ? setOutcome({ at, error: said }) : setError(said);
+      // Beside the game it is an alert of its own; at the top it is said as well as shown.
+      if (at) return setOutcome({ at, error: said });
+      return fail(said);
     }
     if (data.url) {
       window.location.href = data.url;
       return;
     }
     if (done && at) setOutcome({ at, notice: done });
-    else if (done) setNotice(done);
+    else if (done) tell(done);
+    // With no words of its own, the change shows on the game: a screen reader hears that it worked.
+    else announce(t("ann.done"));
     await load();
   }
 
@@ -264,7 +279,10 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sport: s, level: l }),
     });
-    if (res.ok) setLevels((await readJson(res)).levels);
+    if (res.ok) {
+      setLevels((await readJson(res)).levels);
+      announce(t("games.levelSaved"));
+    }
   }
 
   const chip = (on: boolean) =>
@@ -341,7 +359,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       )}
 
       {signedIn && mine && (mine.hosting.length > 0 || mine.playing.length > 0) && (
-        <MyGames t={t} mine={mine} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? setError(err) : setNotice(msg))} />
+        <MyGames t={t} mine={mine} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />
       )}
 
       {series.length > 0 && (

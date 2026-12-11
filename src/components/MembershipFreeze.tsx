@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { announce } from "@/components/ui/Announcer";
 import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
 import { useT } from "@/components/Language";
@@ -80,6 +81,7 @@ function FreezeCard({ m, onChange }: { m: Freezable; onChange: () => void }) {
       if (!res.ok) throw new Error(translateError(t, data) || t("frz.failed"));
       setAsking(false);
       setNote(t("frz.sent"));
+      announce(t("frz.sent"));
       onChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("frz.failed"));
@@ -96,6 +98,7 @@ function FreezeCard({ m, onChange }: { m: Freezable; onChange: () => void }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("frz.failed"));
       setNote(t("frz.withdrawn"));
+      announce(t("frz.withdrawn"));
       onChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("frz.failed"));

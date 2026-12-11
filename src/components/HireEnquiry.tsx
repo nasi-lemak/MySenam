@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -46,8 +47,11 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("form.failed"));
       setSent(form.phone);
+      announce(t("hire.sent", { venue: venueName, phone: form.phone }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("form.failed"));
+      const message = err instanceof Error ? err.message : t("form.failed");
+      setError(message);
+      announce(message);
     } finally {
       setSending(false);
     }

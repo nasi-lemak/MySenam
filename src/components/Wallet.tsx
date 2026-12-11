@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { WalletBalance, WalletEntry } from "@/lib/types";
 import { useT } from "@/components/Language";
@@ -36,10 +37,14 @@ export default function Wallet() {
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("pay.failed"));
       setVoucher("");
-      setVoucherNote({ ok: true, text: t("wallet.redeemDone", { amount: money(data.amount), venue: data.venueName }) });
+      const text = t("wallet.redeemDone", { amount: money(data.amount), venue: data.venueName });
+      setVoucherNote({ ok: true, text });
+      announce(text);
       await load();
     } catch (err) {
-      setVoucherNote({ ok: false, text: err instanceof Error ? err.message : t("pay.failed") });
+      const text = err instanceof Error ? err.message : t("pay.failed");
+      setVoucherNote({ ok: false, text });
+      announce(text);
     }
   }
 
@@ -57,7 +62,9 @@ export default function Wallet() {
       if (!res.ok || typeof data.url !== "string") throw new Error(translateError(t, data) || t("pay.failed"));
       window.location.assign(data.url);
     } catch (err) {
-      setTopUpError(err instanceof Error ? err.message : t("pay.failed"));
+      const message = err instanceof Error ? err.message : t("pay.failed");
+      setTopUpError(message);
+      announce(message);
       setPaying(false);
     }
   }

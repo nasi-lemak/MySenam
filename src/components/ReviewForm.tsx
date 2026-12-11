@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -38,8 +39,11 @@ export function ReviewForm({
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data));
       setDone(true);
+      announce(t("review.thanks"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }

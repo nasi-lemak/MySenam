@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -59,6 +60,8 @@ function MatchFeed({ feed, onChange }: { feed: Feed; onChange: (f: Feed) => void
       if (!res.ok) throw new Error(String(res.status));
       onChange({ ...OFF, ...(await readJson(res)) });
       setStopped(method === "DELETE");
+      // What the panel now says: the feed stopped, or made with its warning (a failure is an alert).
+      announce(method === "DELETE" ? t("ym.feed.stopped") : `${t("ann.done")} ${t("ym.feed.warning")}`);
     } catch {
       setFailed(true);
     } finally {

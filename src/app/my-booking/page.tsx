@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
 import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
@@ -242,8 +243,11 @@ export default function MyBookingPage() {
         emergencyInfo: data.emergencyInfo,
         presentNow: data.presentNow,
       });
+      announce(`${data.accessCode}. ${t("door.yoursUntil", { time: data.until })}`);
     } catch (err) {
-      setDoorError(err instanceof Error ? err.message : t("door.failed"));
+      const message = err instanceof Error ? err.message : t("door.failed");
+      setDoorError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }
@@ -300,8 +304,12 @@ export default function MyBookingPage() {
       if (!res.ok) throw new Error(translateError(t, data) || t("mine.cancelFailed"));
       setResult({ ...result, booking: data.booking });
       setKept(data.kept ?? null);
-      setRefunded(refundLines(t, data.refunds));
+      const lines = refundLines(t, data.refunds);
+      setRefunded(lines);
       setJustCancelled(data.refunds ?? []);
+      // What the booking now shows, said as one: cancelled, what was kept, what goes back (a refusal is an alert above).
+      const kept = typeof data.kept === "number" && data.kept > 0 ? t(data.kept >= bk.totalPrice ? "u8.keptAll" : "mine.lateCancelDone", { kept: money(data.kept) }) : t("mine.cancelled");
+      announce([kept, ...lines].join(" "));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("mine.cancelFailed"));
     } finally {
@@ -615,7 +623,9 @@ export default function MyBookingPage() {
                   }
                   onCancelled={(booking, refunds) => {
                     setResult({ ...result, booking, movedLesson: null });
-                    setRefunded(refundLines(t, refunds));
+                    const lines = refundLines(t, refunds);
+                    setRefunded(lines);
+                    announce([t("clsb.moved.done"), ...lines].join(" "));
                   }}
                 />
               )}

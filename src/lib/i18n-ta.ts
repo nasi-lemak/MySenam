@@ -6397,6 +6397,7 @@ export const TA: Record<Phrase, string> = {
   "pmy.sup.mute": "அனுப்பியவரை இடைநிறுத்து",
   "pmy.sup.why": "ஏன்? (குழுவின் பதிவில் வைக்கப்படும்)",
   "pmy.sup.done": "முடிந்தது.",
+  "ann.done": "முடிந்தது.",
   "pmy.sup.paused": "இடைநிறுத்தப்பட்டவர்: {name}",
   "pmy.sup.pausedReport": "{name} (புகாரில் குறிப்பிடப்பட்டவர்; மதிப்பாய்வு வரை இடைநிறுத்தம்)",
   "pmy.sup.lift": "நீக்கு",

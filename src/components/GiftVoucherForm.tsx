@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -43,7 +44,9 @@ export default function GiftVoucherForm({ venueId, venueName, min, max }: { venu
       if (!res.ok || typeof data.url !== "string") throw new Error(translateError(t, data) || t("pay.failed"));
       window.location.assign(data.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("pay.failed"));
+      const message = err instanceof Error ? err.message : t("pay.failed");
+      setError(message);
+      announce(message);
       setBusy(false);
     }
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import Link from "next/link";
 import { useT } from "@/components/Language";
@@ -102,6 +103,13 @@ export default function JoinMembership({
   const [family, setFamily] = useState(families);
   const [saved, setSaved] = useState<number | null>(null);
 
+  // A refusal, shown and said to a screen reader (docs/development/design-system.md#announcing).
+  const fail = (err: unknown) => {
+    const message = err instanceof Error ? err.message : t("pay.failed");
+    setError(message);
+    announce(message);
+  };
+
   async function stop(r: RenewalView) {
     setError(null);
     try {
@@ -110,8 +118,9 @@ export default function JoinMembership({
       if (!res.ok) throw new Error(translateError(t, data) || t("pay.failed"));
       setRenewing(renewing.filter((x) => x.id !== r.id));
       setStopped(true);
+      announce(t("member.stopped"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("pay.failed"));
+      fail(err);
     }
   }
 
@@ -164,7 +173,7 @@ export default function JoinMembership({
       if (!res.ok || typeof data.url !== "string") throw new Error(explain(t, data));
       window.location.assign(data.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("pay.failed"));
+      fail(err);
       setBusy(false);
     }
   }
@@ -184,8 +193,9 @@ export default function JoinMembership({
       const now = (data.membership?.covers ?? []) as Dependant[];
       setFamily(family.map((x) => (x.id === f.id ? { ...x, covers: now, ...(data.standing ? { standing: data.standing } : {}) } : x)));
       setSaved(f.id);
+      announce(t("mbo.familySaved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("pay.failed"));
+      fail(err);
     }
   }
 

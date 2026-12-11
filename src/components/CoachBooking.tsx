@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { newAttemptKey } from "@/lib/attempt-key";
 import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
 import Link from "next/link";
@@ -183,6 +184,8 @@ export default function CoachBooking({
       setWalletError(payFromWallet && data.walletError ? t("rg7.lesson.creditNotUsed") : null);
       setGiven(data.lessonCoach?.name ?? null);
       setBooked(data.booking);
+      // The confirmation's first line, said as it appears (a refusal is an alert).
+      announce(t("coach.booked", { code: data.booking.code }));
       setAll(data.bookings ?? [data.booking]);
       setHoldUntil(data.holdUntil ?? null);
       setDepositPercent(data.depositPercent ?? null);

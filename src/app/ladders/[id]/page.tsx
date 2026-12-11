@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import Link from "next/link";
@@ -82,6 +83,8 @@ export default function LadderPage() {
       return false;
     }
     await load();
+    // The page shows the change; a screen reader hears that it worked (a refusal is an alert above).
+    announce(t("ann.done"));
     return true;
   }
 

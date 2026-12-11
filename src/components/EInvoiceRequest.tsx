@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -92,7 +93,9 @@ export function EInvoiceRequest({ refCode, token }: { refCode: string; token: st
       if (!res.ok) throw new Error(translateError(t, data));
       window.location.reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      announce(message);
       setBusy(false);
     }
   }

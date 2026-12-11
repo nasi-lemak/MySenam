@@ -1,6 +1,7 @@
 "use client";
 
 import { isSiteBusy, readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { newAttemptKey } from "@/lib/attempt-key";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
@@ -2936,6 +2937,8 @@ function SlotWaitlistModal({
       if (!res.ok) throw new Error(translateError(t, data) || t("queue.failed"));
       setPosition(data.position);
       setLeaveToken(typeof data.leaveToken === "string" ? data.leaveToken : null);
+      // The dialog turns to the place on the list without moving the focus: said, as its heading and first line say it.
+      announce(`${t("queue.onTitle")} ${t("queue.onBody", { position: data.position, court: court.name, time: formatMinute(minute, t.locale) })}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("queue.failed"));
     } finally {

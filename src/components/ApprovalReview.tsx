@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { sharedGet } from "@/lib/shared-get";
 import { useCallback, useEffect, useState } from "react";
 import type { ApprovalRequest, Decision } from "@/lib/approvals";
@@ -319,8 +320,13 @@ export function ApprovalReview({
       if (!res.ok) throw new Error(explain(data));
       load();
       onChange?.();
+      // Where the application now stands, as its badge shows it (docs/development/design-system.md#announcing).
+      const status = (data?.request as ApprovalRequest | undefined)?.status;
+      if (status) announce(say(`apr.status.${status}` as ReviewKey));
     } catch (err) {
-      setError(err instanceof Error ? err.message : say("apr.r.failed"));
+      const message = err instanceof Error ? err.message : say("apr.r.failed");
+      setError(message);
+      announce(message);
     } finally {
       setBusy(null);
     }

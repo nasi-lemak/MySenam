@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import Link from "next/link";
@@ -65,7 +66,9 @@ export default function LeaguePage() {
     const out = await readJson(res);
     if (!res.ok && accountDetour(out)) return false;
     if (!res.ok) {
-      setError(translateError(t, out) || out.error);
+      const message = translateError(t, out) || out.error;
+      setError(message);
+      announce(message);
       return false;
     }
     if (out.url) {
@@ -73,6 +76,8 @@ export default function LeaguePage() {
       return true;
     }
     await load();
+    // The page shows the change; a screen reader hears that it worked.
+    announce(t("ann.done"));
     return true;
   }
 

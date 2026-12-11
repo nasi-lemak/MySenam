@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -56,14 +57,24 @@ export default function PreferencesPage() {
     setNotice(null);
     const res = await fetch("/api/my/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
     const data = await readJson(res);
-    if (!res.ok) return setError(translateError(t, data));
+    if (!res.ok) {
+      const message = translateError(t, data);
+      setError(message);
+      announce(message);
+      return;
+    }
     setProfile(data.profile);
     setNotice(t("prefs.saved"));
+    announce(t("prefs.saved"));
   }
 
   async function unblock(userId: number) {
     const res = await fetch("/api/players/blocks", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId }) });
-    if (res.ok) setBlocks((await readJson(res)).blocks);
+    if (res.ok) {
+      setBlocks((await readJson(res)).blocks);
+      // The player leaves the list of blocked people: said, as it is seen.
+      announce(t("ann.done"));
+    }
   }
 
   return (

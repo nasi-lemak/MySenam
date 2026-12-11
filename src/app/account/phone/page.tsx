@@ -8,6 +8,7 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import type { PhoneStatus } from "@/lib/phone-check";
 import { region } from "@/lib/region";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Add the account's phone number and check it — by sending us a message from
@@ -63,7 +64,9 @@ export default function PhonePage() {
       const res = await fetch("/api/my/phone", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const out = await readJson(res);
       if (!res.ok) {
-        setError(translateError(t, out) || out.error);
+        const message = translateError(t, out) || out.error;
+        setError(message);
+        announce(message);
         return null;
       }
       setStatus(out.status);
@@ -155,7 +158,10 @@ export default function PhonePage() {
                   disabled={busy || phone.trim() === ""}
                   onClick={async () => {
                     const out = await post({ action: "whatsapp", phone });
-                    if (out) setWa({ phone, link: out.link, text: out.text });
+                    if (out) {
+                      setWa({ phone, link: out.link, text: out.text });
+                      announce(t("phone.waStep", { phone }));
+                    }
                   }}
                   className="w-full rounded-lg border-2 border-brand-600 bg-brand-50 p-3 text-left hover:bg-brand-100 disabled:opacity-50"
                 >
@@ -171,7 +177,10 @@ export default function PhonePage() {
                   type="button"
                   disabled={busy || phone.trim() === ""}
                   onClick={async () => {
-                    if (await post({ action: "send", phone })) setSentTo(phone);
+                    if (await post({ action: "send", phone })) {
+                      setSentTo(phone);
+                      announce(status.methods?.codeBy === "whatsapp" ? t("phone.sent", { phone }) : t("phone.smsSent", { phone }));
+                    }
                   }}
                   className="w-full rounded-lg border border-slate-300 p-3 text-left hover:border-brand-500 disabled:opacity-50"
                 >

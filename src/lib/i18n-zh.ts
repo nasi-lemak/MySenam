@@ -6393,6 +6393,7 @@ export const ZH: Record<Phrase, string> = {
   "pmy.sup.mute": "暂停发送者",
   "pmy.sup.why": "原因？（记入小组记录）",
   "pmy.sup.done": "已完成。",
+  "ann.done": "已完成。",
   "pmy.sup.paused": "已暂停：{name}",
   "pmy.sup.pausedReport": "{name}（有举报涉及此人；审核前暂停）",
   "pmy.sup.lift": "解除",

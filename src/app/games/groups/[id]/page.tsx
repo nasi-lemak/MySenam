@@ -11,6 +11,7 @@ import type { Group } from "@/lib/groups";
 import { MessagesLink } from "@/components/MessagesLink";
 import { YouthGroupPanel } from "@/components/YouthGroupPanel";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /** One community group: asking to join or answering an invitation; for its organiser, who is in and who is asking. */
 export default function GroupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,26 +25,43 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDialog, ask] = useConfirm();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Group | null> => {
     const res = await fetch(`/api/groups/${id}`, { cache: "no-store" });
-    if (!res.ok) return setMissing(true);
+    if (!res.ok) {
+      setMissing(true);
+      return null;
+    }
     const data = await readJson(res);
     setGroup(data.group);
     setSignedIn(Boolean(data.signedIn));
+    return data.group as Group;
   }, [id]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function post(url: string, body: object, done?: string) {
+  /** One change, then the group read again; `done` is what to say once it is made (a sentence, or read from the group as it now is). */
+  async function post(url: string, body: object, done?: string | ((now: Group) => string | null)) {
     setError(null);
     setNotice(null);
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await readJson(res);
-    if (!res.ok) return setError(translateError(t, data) || data.error);
-    if (done) setNotice(done);
-    await load();
+    if (!res.ok) {
+      const message = translateError(t, data) || data.error;
+      setError(message);
+      announce(message);
+      return;
+    }
+    if (typeof done === "string") {
+      setNotice(done);
+      announce(done);
+    }
+    const now = await load();
+    // Asking to join changes the button to where the request stands: said, as it is shown; any other change, that it worked.
+    if (typeof done !== "string") announce((typeof done === "function" && now ? done(now) : null) ?? t("ann.done"));
   }
+
+  const joined = (now: Group) => (now.mine?.status === "requested" ? t("groups.asked") : now.mine?.status === "member" ? t("groups.member") : null);
 
   if (missing) return <p className="text-slate-500">{t("groups.none")}</p>;
   if (!group) return null;
@@ -90,7 +108,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
         </Link>
       ) : !group.mine || ["left", "declined"].includes(group.mine.status) ? (
         group.status === "active" && (
-          <button onClick={() => void post(`/api/groups/${group.id}`, { action: "join" })} className={button}>
+          <button onClick={() => void post(`/api/groups/${group.id}`, { action: "join" }, joined)} className={button}>
             {t("groups.ask")}
           </button>
         )
@@ -99,7 +117,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
       ) : group.mine.status === "invited" ? (
         <div className="flex items-center gap-3 text-sm">
           {t("groups.invited")}
-          <button onClick={() => void post(`/api/groups/${group.id}`, { action: "join" })} className={button}>
+          <button onClick={() => void post(`/api/groups/${group.id}`, { action: "join" }, joined)} className={button}>
             {t("groups.join")}
           </button>
           <button onClick={() => void post(`/api/groups/${group.id}`, { action: "leave" })} className="underline">

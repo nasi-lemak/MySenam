@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
@@ -31,6 +32,8 @@ export default function FamilyChildLinks({ person }: { person: ManagedPerson }) 
       if (!res.ok) throw new Error();
       const data = await readJson(res);
       setCopy(((data.copies as number[] | undefined) ?? []).includes(person.id));
+      // The box shows the change once the server has it; a refusal is an alert.
+      announce(t("ann.done"));
     } catch {
       setError(t("fam.copyFailed"));
     } finally {

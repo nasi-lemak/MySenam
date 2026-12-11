@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { LOCALE_NAMES, offeredLocales, translateError, type Locale } from "@/lib/i18n";
@@ -32,7 +33,10 @@ export default function CoachLanguage({ token, chosen }: { token: string; chosen
     setBusy(false);
     if (!res?.ok) {
       setValue(chosen ?? "");
-      return setError(translateError(t, data) || data.error || t("sl8.coach.langFailed"));
+      const message = translateError(t, data) || data.error || t("sl8.coach.langFailed");
+      setError(message);
+      announce(message);
+      return;
     }
     window.location.reload();
   }
