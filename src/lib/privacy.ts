@@ -1,5 +1,6 @@
 import { DELIVERIES_OF_USER, PAYMENTS_OF_USER } from "./erasure-traces";
 import { getDb } from "./db";
+import { ATTEMPT_EMPTY_DAYS, ATTEMPT_REPLAY_DAYS } from "./booking-attempts";
 import { addDays, todayISO } from "./time";
 import { deleteStaleDrafts, STALE_DRAFT_DAYS, staleDrafts } from "./drafts";
 import { forgetPlayer } from "./games";
@@ -559,16 +560,21 @@ export async function pruneOldData(): Promise<PruneResult> {
     await db.prepare("DELETE FROM staff_actions WHERE created_at < ? AND action NOT LIKE 'messages.youth%'").run(`${addDays(todayISO(), -730)} 00:00:00`);
     // The record that a customer was owed a message (lib/notices-owed.ts), once it was told: nothing in it is personal, and 60 days is long past any sweep.
     await db.prepare("DELETE FROM notices_owed WHERE told_at IS NOT NULL AND told_at < ?").run(`${addDays(todayISO(), -60)} 00:00:00`);
-    // Booking attempts' keys (lib/booking-attempts.ts; ADR 0103): two days, long past any retry, where answered, finished or
-    // with nothing standing under it; one stopped part-way (bookings made, never finished) only once it has been flagged to
-    // the owners and the last date it was for has passed, so its key never books again while that booking could still be
-    // made. Nothing personal in them; their links to bookings go with them.
+    // Booking attempts' keys (lib/booking-attempts.ts; ADR 0103; B124 as decided 11 December 2026): an answered or finished
+    // one seven days after it was answered or finished, answered again all that time; one with nothing standing under it
+    // two days after it was made; one stopped part-way (bookings made, never finished) never before it is reconciled (the
+    // app finished it, or the owner marked its alert dealt with), then seven days after that and not before the day after
+    // the last date it was for, so its key never books again while that booking could still be made. Nothing personal in
+    // them; their links to bookings go with them.
     await db
       .prepare(
-        `DELETE FROM booking_attempts a WHERE a.created_at < now() - interval '2 days'
-           AND (a.booking_ids IS NOT NULL OR a.settled_at IS NOT NULL
-             OR (NOT EXISTS (SELECT 1 FROM booking_attempt_bookings l WHERE l.attempt_key = a.key) AND NOT (a.made > 0 AND a.plan IS NULL))
-             OR (a.flagged_at IS NOT NULL AND a.keep_until < CURRENT_DATE))`
+        `DELETE FROM booking_attempts a
+          WHERE ((a.booking_ids IS NOT NULL OR a.settled_at IS NOT NULL)
+                  AND COALESCE(a.answered_at, a.settled_at, a.created_at) < now() - interval '${ATTEMPT_REPLAY_DAYS} days')
+             OR (a.booking_ids IS NULL AND a.settled_at IS NULL AND a.created_at < now() - interval '${ATTEMPT_EMPTY_DAYS} days'
+                  AND NOT EXISTS (SELECT 1 FROM booking_attempt_bookings l WHERE l.attempt_key = a.key) AND NOT (a.made > 0 AND a.plan IS NULL))
+             OR (a.booking_ids IS NULL AND a.settled_at IS NULL AND a.resolved_at < now() - interval '${ATTEMPT_REPLAY_DAYS} days'
+                  AND (a.keep_until IS NULL OR a.keep_until < CURRENT_DATE))`
       )
       .run();
     // The sales pages' daily totals (lib/venue-sales-counts.ts): nothing personal in them, kept 400 days to compare a month with last year's.

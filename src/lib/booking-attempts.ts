@@ -1,9 +1,12 @@
 import crypto from "crypto";
 import { getDb } from "./db";
-import { findBookingsByIds } from "./store";
+import { findBookingsByIds, payBookingFromWallet, payBookingWithPasses } from "./store";
 import { bookingLinkPath } from "./booking-access";
 import { phoneKey } from "./phone";
 import { raiseAlert } from "./alerts";
+import { AttemptSuperseded, type AfterBooking } from "./attempt-fence";
+import { isLocale } from "./i18n";
+import { tellVenueStaffEach } from "./owner-alerts";
 import { englishOf, said, type StaffText } from "./staff-text";
 import type { Booking } from "./types";
 
@@ -35,16 +38,21 @@ import type { Booking } from "./types";
  *      nothing more is booked under the key;
  *    - **unresolved**: the request stopped having made all it meant to, before its steps after booking were known to
  *      be done (payment, a pass, extras, a coach): `ATTEMPT_UNRESOLVED`, naming the bookings that stand.
- *    Partial and unresolved attempts are flagged and told to the platform owners (`flagStoppedAttempts`, also run by
- *    the scheduler), so somebody checks the money and the bookings, whether or not the customer comes back.
+ *    A partial or unresolved attempt is first finished by the app where that is safe (`recoverStoppedAttempt`, run by
+ *    the scheduler each minute and by the retry that finds it; B150): it is then completed, and the retry is answered
+ *    with its bookings. One it cannot safely finish is flagged and told to the platform owners and the venue's
+ *    managers (`flagStoppedAttempt`), so somebody checks the money and the bookings, whether or not the customer comes
+ *    back; only then is the retry told it is partial or unresolved.
  * 4. The same key with other material choices (another day, court, payment, extras, people) is refused
  *    (`ATTEMPT_KEY_REUSED`), never answered with the first's bookings nor booked again; a key whose request failed with
  *    nothing standing may be taken over with other choices, as a refused one may be used again.
  *
  * The caller is an account, a member of staff, or a guest's phone number, kept only as a digest. A key from another
- * caller books nothing and returns nothing of theirs. Answered attempts, and those with nothing standing, are kept two
- * days (`ATTEMPT_REPLAY_DAYS`), long past any retry; an attempt that stopped part-way is kept, flagged, until the day
- * after the last date it was for (lib/privacy.ts), so its key never books again while that booking could still be made.
+ * caller books nothing and returns nothing of theirs. Answered and finished attempts are kept seven days
+ * (`ATTEMPT_REPLAY_DAYS`), answered again all that time; those with nothing standing two (`ATTEMPT_EMPTY_DAYS`); an
+ * attempt that stopped part-way is kept until it is reconciled (by the app finishing it, or by the owner marking its
+ * alert dealt with), then seven days more and at least until the day after the last date it was for (lib/privacy.ts;
+ * B124 as the owner decided 11 December 2026).
  */
 
 /** A key as the form makes them (`crypto.randomUUID()`), or anything else of letters, digits and dashes, 16 to 100 long. */
@@ -108,8 +116,12 @@ export function attemptFingerprint(body: unknown): string {
 export const ATTEMPT_STALE_MS = 20_000;
 /** How long a request that has booked must have been quiet before a retry, or the scheduler, takes it to have stopped part-way. */
 export const ATTEMPT_ABANDONED_MS = 120_000;
-/** How long an answered attempt, or one with nothing standing under it, is kept to be answered again. */
-export const ATTEMPT_REPLAY_DAYS = 2;
+/** How long an answered or finished attempt is kept to be answered again (B124, decided 11 December 2026), and a reconciled one kept after it was. */
+export const ATTEMPT_REPLAY_DAYS = 7;
+/** How long an attempt with nothing standing under it is kept. */
+export const ATTEMPT_EMPTY_DAYS = 2;
+/** How many times the app takes a stopped attempt over to finish it before leaving it to a person. */
+export const ATTEMPT_MAX_RECOVERIES = 3;
 
 interface AttemptRow {
   caller: string;
@@ -120,6 +132,8 @@ interface AttemptRow {
   fingerprint: string | null;
   plan: string | null;
   settled: boolean;
+  /** Left to a person (`flagStoppedAttempt`). */
+  flagged: boolean;
   /** How many bookings stand linked to it. */
   linked: number;
   /** Quiet longer than `ATTEMPT_STALE_MS` (or the wait asked), by the database's clock. */
@@ -132,6 +146,7 @@ async function attemptRow(key: string, staleMs: number, abandonedMs: number): Pr
   const row = (await getDb()
     .prepare(
       `SELECT a.caller, a.booking_ids, a.answer, a.claim, a.made, a.fingerprint, a.plan, a.settled_at IS NOT NULL AS settled,
+              a.flagged_at IS NOT NULL AS flagged,
               (SELECT COUNT(*)::int FROM booking_attempt_bookings l WHERE l.attempt_key = a.key) AS linked,
               COALESCE(a.touched_at, a.created_at) <= now() - (?::int * interval '1 millisecond') AS stale,
               COALESCE(a.touched_at, a.created_at) <= now() - (?::int * interval '1 millisecond') AS abandoned
@@ -242,7 +257,8 @@ export async function claimAttempt(
     if (state === "failed") {
       const took = await getDb()
         .prepare(
-          `UPDATE booking_attempts SET claim = ?, fingerprint = ?, plan = NULL, keep_until = NULL, created_at = now(), touched_at = now()
+          `UPDATE booking_attempts SET claim = ?, fingerprint = ?, plan = NULL, keep_until = NULL, created_at = now(), touched_at = now(),
+                  after_booking = NULL, priced_at = NULL, recoveries = 0, stop_reason = NULL, flagged_at = NULL, resolved_at = NULL, resolved_how = NULL
             WHERE key = ? AND caller = ? AND booking_ids IS NULL AND settled_at IS NULL AND made = ? AND claim IS NOT DISTINCT FROM ?
               AND NOT EXISTS (SELECT 1 FROM booking_attempt_bookings l WHERE l.attempt_key = booking_attempts.key)`
         )
@@ -253,7 +269,16 @@ export async function claimAttempt(
     if (fingerprint !== null && row.fingerprint !== null && row.fingerprint !== fingerprint) return { state: "mismatch" };
     if (state === "completed") return { state: "answered", body: row.booking_ids !== null ? await replayAttempt(row) : await rebuildAttempt(key, row) };
     if (state === "partial" || state === "unresolved") {
-      await flagStoppedAttempts({ key, abandonedMs });
+      // Finished by the app where that is safe (B150): answered then with its bookings, as a completed attempt is; or
+      // another server finishing it is waited for. One left to a person is said as it stands.
+      let outcome: Recovery;
+      try {
+        outcome = await recoverStoppedAttempt(key, { abandonedMs });
+      } catch (err) {
+        console.error("[mysenam] could not finish a booking request stopped part-way; the scheduler tries again:", err instanceof Error ? err.name : "unknown");
+        outcome = "failed";
+      }
+      if (outcome === "recovered" || outcome === "busy" || outcome === "not_stopped") continue;
       const { bookings, madeFor } = await linked(key);
       if (state === "unresolved") return { state, bookings };
       const plan = planOf(row) ?? [];
@@ -349,64 +374,349 @@ async function rebuildAttempt(key: string, row: AttemptRow): Promise<Record<stri
   return { ...rest, booking: first, bookings, link: first ? bookingLinkPath(first.code, first.date) : null, replayed: true };
 }
 
-/** The alert's key: one for every attempt stopped part-way, its detail naming each (lib/alerts.ts). */
+/** The alert's key: one for every attempt stopped part-way and left to a person, its detail naming each (lib/alerts.ts). */
 export const STOPPED_ATTEMPTS_ALERT = "booking-attempts-stopped";
 
 /**
- * Attempts whose request booked and then stopped part-way (quiet longer than `abandonedMs`, never settled nor answered):
- * flagged, and the platform owners told once for each new one, with the bookings that stand under each and how many
- * are paid (lib/alerts.ts; the owners' dashboard lists it until cleared, and email and the webhook say it). Only
- * `key` where given (a retry that found it); every one otherwise (the scheduler, each minute). How many were flagged now.
+ * Why a stopped attempt was left to a person rather than finished by the app:
+ * - `terms`: it stopped before its bookings' terms were settled (a coach, extras, a discount, the price the customer
+ *   accepted, the account), each of which the request would have put on or refused by undoing the bookings;
+ * - `by_hand`: something after booking the app does not do by itself (people named, a renewal, a guest at the counter,
+ *   a manager's override, a ladder challenge, payment taken at the counter);
+ * - `online_payment`: an online payment was started for a booking still unpaid: what the payment provider holds is not known;
+ * - `hold`: the venue does not hold bookings for payment, but this number or a guest surge would have been asked to pay
+ *   online to hold it, which cannot be told again now;
+ * - `unknown`: from before the steps after booking were recorded;
+ * - `failed`: finishing it failed `ATTEMPT_MAX_RECOVERIES` times.
  */
-export async function flagStoppedAttempts(opts: { key?: string; abandonedMs?: number } = {}): Promise<number> {
-  const abandonedMs = opts.abandonedMs ?? ATTEMPT_ABANDONED_MS;
-  const flagged = (await getDb()
+export type StopReason = "terms" | "by_hand" | "online_payment" | "hold" | "unknown" | "failed";
+
+/** What `recoverStoppedAttempt` did: finished it; left it to a person; found another at it (or the request awake); found it not stopped; or failed (thrown). */
+export type Recovery = "recovered" | "escalated" | "busy" | "not_stopped" | "failed";
+
+interface StoppedBooking {
+  id: number;
+  status: string;
+  payment_status: string;
+  user_id: number | null;
+  account_id: number | null;
+  phone: string;
+  name: string;
+  venue_id: number;
+  /** An online payment was started for it. */
+  payment_started: boolean;
+}
+
+async function stoppedBookings(key: string): Promise<StoppedBooking[]> {
+  const rows = (await getDb()
     .prepare(
-      `UPDATE booking_attempts a SET flagged_at = now()
+      `SELECT b.id, b.status, b.payment_status, b.user_id, b.account_id, b.phone, b.name, c.venue_id,
+              EXISTS (SELECT 1 FROM online_payment_bookings pb WHERE pb.booking_id = b.id) AS payment_started
+         FROM booking_attempt_bookings l JOIN bookings b ON b.id = l.booking_id JOIN courts c ON c.id = b.court_id
+        WHERE l.attempt_key = ? ORDER BY b.id`
+    )
+    .all(key)) as StoppedBooking[];
+  return rows.map((r) => ({ ...r, id: Number(r.id), venue_id: Number(r.venue_id) }));
+}
+
+function afterOf(raw: string | null): AfterBooking | null {
+  try {
+    const v = raw ? (JSON.parse(raw) as AfterBooking) : null;
+    return v && typeof v === "object" && Array.isArray(v.byHand) && typeof v.online === "boolean" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Why the app should not finish this attempt itself, or null where it safely can (the rules: docs/features/booking.md#a-booking-sent-twice). */
+async function leftToAPerson(
+  key: string,
+  taken: { recoveries: number; after_booking: string | null; priced: boolean; plan: string | null }
+): Promise<StopReason | null> {
+  if (taken.recoveries > ATTEMPT_MAX_RECOVERIES) return "failed";
+  const after = afterOf(taken.after_booking);
+  if (!after || taken.plan === null) return "unknown";
+  if (!taken.priced) return "terms";
+  if (after.byHand.length > 0) return "by_hand";
+  const bookings = await stoppedBookings(key);
+  const unpaid = bookings.filter((b) => b.status === "confirmed" && b.payment_status === "unpaid");
+  if (unpaid.some((b) => b.payment_started)) return "online_payment";
+  // The venue holds bookings for payment (or not) for everybody: decided now as it was. A number past its no-shows, or a
+  // guest in a surge, asked to pay online where the venue does not hold, is not something to decide again later.
+  const venueId = bookings[0]?.venue_id;
+  if (venueId !== undefined && after.online && after.pay !== "account" && unpaid.length > 0) {
+    const { holdPolicy } = await import("./holds");
+    if (!(await holdPolicy(venueId)).active) {
+      const { takesPaymentOnline } = await import("./payments");
+      if (await takesPaymentOnline(venueId)) {
+        const { struckOut } = await import("./cancel-policy");
+        const { guestSurge } = await import("./limits");
+        if ((await struckOut(venueId, bookings[0].phone)).out || (bookings[0].user_id === null && (await guestSurge(venueId)))) return "hold";
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Finish a booking request that stopped after booking (partial or unresolved; B150, as the owner decided 11 December
+ * 2026), where that is safe, or leave it to a person. The attempt is first taken over from the request that stopped,
+ * only as it was read (its claim, never answered, finished or flagged, quiet `abandonedMs`), so of two servers, or a
+ * server and the customer's retry, one finishes it and the other waits for it; the request, should it wake, can book
+ * nothing more under the key.
+ *
+ * It is finished only where its bookings' terms were settled before it stopped and nothing after booking is a person's
+ * (`leftToAPerson`). Then, in one transaction, under the new claim: each booking still standing and unpaid is paid as
+ * the request asked (from the account's credit, or with the passes named), each payment refused where the credit or
+ * pass does not cover it, as the request itself would have left it; the booker's agreement to the waiver recorded; the
+ * venue's hold put where the venue holds bookings for payment, from when the booking was made (lib/holds.ts
+ * `holdAsMade`), so one whose time has passed is let go as an unpaid hold is; the language kept; and the attempt marked
+ * finished and answered with its bookings (`recovered: true`), reconciled. Every step checks what is already done (a
+ * booking paid is not paid again, a pass entry is written once per place, a hold is never moved), so a run that stops
+ * part-way is undone whole and the next run, or a request that woke, does each step once. Anything else is flagged
+ * with its reason (`flagStoppedAttempt`).
+ */
+export async function recoverStoppedAttempt(key: string, opts: { abandonedMs?: number } = {}): Promise<Recovery> {
+  const abandonedMs = opts.abandonedMs ?? ATTEMPT_ABANDONED_MS;
+  const row = await attemptRow(key, ATTEMPT_STALE_MS, abandonedMs);
+  if (!row) return "not_stopped";
+  const state = stateOf(row);
+  if (state === "processing") return "busy";
+  if (state !== "partial" && state !== "unresolved") return "not_stopped";
+  if (row.flagged) return "escalated";
+  const claim = newClaim();
+  const db = getDb();
+  const taken = (await db
+    .prepare(
+      `UPDATE booking_attempts SET claim = ?, touched_at = now(), recoveries = recoveries + 1
+        WHERE key = ? AND claim IS NOT DISTINCT FROM ? AND booking_ids IS NULL AND settled_at IS NULL AND flagged_at IS NULL
+          AND COALESCE(touched_at, created_at) <= now() - (?::int * interval '1 millisecond')
+        RETURNING recoveries, after_booking, priced_at IS NOT NULL AS priced, plan`
+    )
+    .get(claim, key, row.claim, abandonedMs)) as { recoveries: number; after_booking: string | null; priced: boolean; plan: string | null } | undefined;
+  if (!taken) return "busy";
+  const why = await leftToAPerson(key, { ...taken, recoveries: Number(taken.recoveries) });
+  if (why) {
+    await flagStoppedAttempt(key, why);
+    return "escalated";
+  }
+  await finishStopped(key, claim, afterOf(taken.after_booking)!, planOf(taken));
+  // A hold whose time has already passed lets its booking go now, as any unpaid hold is (it would at the next tick).
+  try {
+    await (await import("./holds")).releaseExpiredHolds();
+  } catch (err) {
+    console.error("[mysenam] letting go of holds after finishing a booking request failed:", err instanceof Error ? err.name : "unknown");
+  }
+  return "recovered";
+}
+
+/** The steps after booking that the app finishes, all in one transaction under `claim` (`recoverStoppedAttempt`). */
+async function finishStopped(key: string, claim: string, after: AfterBooking, plan: string[] | null): Promise<void> {
+  const db = getDb();
+  const { signWaiver } = await import("./waivers");
+  const { holdAsMade, holdPolicy } = await import("./holds");
+  const { rememberLocale } = await import("./notify");
+  await db.transaction(async () => {
+    // Still this run's: one taken over again meanwhile (this run thought dead) is the other's to finish.
+    const mine = await db
+      .prepare("UPDATE booking_attempts SET touched_at = now() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL AND flagged_at IS NULL")
+      .run(key, claim);
+    if (mine.changes !== 1) throw new AttemptSuperseded();
+    const bookings = await stoppedBookings(key);
+    const ids = bookings.map((b) => b.id);
+    const payable = () => bookings.filter((b) => b.status === "confirmed" && b.payment_status === "unpaid");
+    // Paid as asked. Each payment locks its booking and pays it only while it is unpaid: one paid already (by the request
+    // before it stopped, by the request woken, by the customer since) is refused as paid and left as it is.
+    if (after.pay === "credit") {
+      for (const b of payable()) await payBookingFromWallet(b.id);
+    } else if (after.pay === "pass" && after.passes && after.passes.length > 0) {
+      const found = (await db
+        .prepare(`SELECT id, code FROM passes WHERE id IN (${after.passes.map(() => "?").join(",")})`)
+        .all(...after.passes)) as { id: number; code: string }[];
+      const codes = after.passes.map((id) => found.find((p) => Number(p.id) === id)?.code).filter((c): c is string => typeof c === "string");
+      // A pass gone since cannot be told apart from the rest: nothing is paid, as the request's payment would have been refused.
+      if (codes.length === after.passes.length)
+        for (const b of payable()) await payBookingWithPasses(b.id, codes, { skipAbsent: after.group === true });
+    }
+    // The booker's own agreement to the waiver, which they ticked to book (once per number and waiver: never twice).
+    if (after.waiver && bookings[0]) await signWaiver(bookings[0].venue_id, { phone: bookings[0].phone, name: bookings[0].name, bookingId: bookings[0].id });
+    // The venue's hold, from when each booking was made, on what is still unpaid (never on an account's).
+    if (bookings[0] && after.pay !== "account") {
+      const policy = await holdPolicy(bookings[0].venue_id);
+      if (policy.active) await holdAsMade(ids, policy.minutes);
+    }
+    if (isLocale(after.locale)) await rememberLocale(ids, after.locale);
+    // Finished, and answered with its bookings as they stand: a retry is answered with them from now on.
+    const { bookings: made, madeFor } = await linked(key);
+    const rest = {
+      skipped: notMade(plan, madeFor).map((date) => ({ date, reason: "not booked" })),
+      seriesCode: made[0]?.seriesCode ?? null,
+      rebuilt: true,
+      recovered: true,
+    };
+    const done = await db
+      .prepare(
+        `UPDATE booking_attempts SET settled_at = now(), booking_ids = ?, answer = ?, answered_at = now(), resolved_at = now(), resolved_how = 'recovered',
+                touched_at = now()
+          WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL`
+      )
+      .run(JSON.stringify(made.map((b) => b.id)), JSON.stringify(rest), key, claim);
+    if (done.changes !== 1) throw new AttemptSuperseded();
+  })();
+}
+
+/**
+ * The scheduler's look, each minute: every attempt whose request booked and then stopped (quiet longer than
+ * `abandonedMs`, never finished, answered or flagged) is finished where that is safe, or left to a person
+ * (`recoverStoppedAttempt`). One that fails is tried again once it has been quiet as long again, and left to a person
+ * after `ATTEMPT_MAX_RECOVERIES`; the run goes on with the others and then throws, so the scheduler's own alert says it
+ * failed. While any is left to a person and not yet reconciled, the owners' alert is raised again once a day.
+ */
+export async function recoverStoppedAttempts(opts: { abandonedMs?: number } = {}): Promise<{ recovered: number; escalated: number; failed: number }> {
+  const abandonedMs = opts.abandonedMs ?? ATTEMPT_ABANDONED_MS;
+  const keys = (await getDb()
+    .prepare(
+      `SELECT a.key FROM booking_attempts a
         WHERE a.booking_ids IS NULL AND a.settled_at IS NULL AND a.flagged_at IS NULL
           AND COALESCE(a.touched_at, a.created_at) <= now() - (?::int * interval '1 millisecond')
           AND (EXISTS (SELECT 1 FROM booking_attempt_bookings l WHERE l.attempt_key = a.key) OR (a.made > 0 AND a.plan IS NULL))
-          ${opts.key ? "AND a.key = ?" : ""}
-        RETURNING a.key`
+        ORDER BY a.created_at, a.key LIMIT 100`
     )
-    .all(...(opts.key ? [abandonedMs, opts.key] : [abandonedMs]))) as { key: string }[];
-  if (flagged.length === 0) return 0;
-  await tellStoppedAttempts();
-  return flagged.length;
+    .all(abandonedMs)) as { key: string }[];
+  const counts = { recovered: 0, escalated: 0, failed: 0 };
+  for (const { key } of keys) {
+    try {
+      const outcome = await recoverStoppedAttempt(key, { abandonedMs });
+      if (outcome === "recovered") counts.recovered++;
+      else if (outcome === "escalated") counts.escalated++;
+    } catch (err) {
+      counts.failed++;
+      console.error("[mysenam] could not finish a booking request stopped part-way:", err instanceof Error ? err.name : "unknown");
+    }
+  }
+  await remindStoppedAttempts();
+  if (counts.failed > 0) throw new Error(`${counts.failed} booking request(s) stopped part-way could not be finished now; each is tried again, and left to a person after ${ATTEMPT_MAX_RECOVERIES} tries`);
+  return counts;
 }
 
-/** The owners told of the attempts stopped part-way in the last week, newest first (twenty at most), one line each. */
-async function tellStoppedAttempts(): Promise<void> {
-  const rows = (await getDb()
+/**
+ * Leave a stopped attempt to a person: flagged with why, the platform owners told (the alert lists every one not yet
+ * reconciled) and the managers of its venue told by email, in their staff language, of their own venue's bookings only.
+ * Once per attempt. True where it was flagged now.
+ */
+export async function flagStoppedAttempt(key: string, reason: StopReason): Promise<boolean> {
+  const flagged = await getDb()
     .prepare(
-      `SELECT key, plan, made FROM booking_attempts
-        WHERE flagged_at >= now() - interval '7 days' AND booking_ids IS NULL AND settled_at IS NULL
-        ORDER BY flagged_at DESC, key LIMIT 20`
+      `UPDATE booking_attempts SET flagged_at = now(), stop_reason = ?
+        WHERE key = ? AND flagged_at IS NULL AND booking_ids IS NULL AND settled_at IS NULL RETURNING key`
     )
-    .all()) as { key: string; plan: string | null; made: number }[];
-  const lines: StaffText[] = [];
-  for (const row of rows) {
-    const { bookings, madeFor } = await linked(row.key);
-    if (bookings.length === 0) {
-      lines.push(said("srv.alert.attemptUnknown"));
-      continue;
-    }
-    const venue = (await getDb()
-      .prepare("SELECT v.name FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?")
-      .get(bookings[0].courtId)) as { name: string } | undefined;
-    const plan = planOf(row);
-    const vars = {
-      venue: venue?.name ?? "",
-      codes: bookings.map((b) => b.code).join(", "),
-      made: bookings.length,
-      paid: bookings.filter((b) => b.paymentStatus === "paid").length,
-    };
-    lines.push(
+    .get(reason, key);
+  if (!flagged) return false;
+  await tellStoppedAttempts();
+  await tellVenueManagers(key, reason);
+  return true;
+}
+
+const unreconciled = "flagged_at IS NOT NULL AND resolved_at IS NULL AND booking_ids IS NULL AND settled_at IS NULL";
+
+/**
+ * The owner marked the alert dealt with (POST /api/admin/system): every attempt it named, flagged before it was last
+ * raised, is reconciled, and kept from then on only as long as a finished one is (lib/privacy.ts). A retry of one still
+ * says which bookings stand. How many.
+ */
+export async function reconcileStoppedAttempts(): Promise<number> {
+  const done = await getDb()
+    .prepare(
+      `UPDATE booking_attempts SET resolved_at = now(), resolved_how = 'owner'
+        WHERE ${unreconciled}
+          AND date_trunc('second', flagged_at AT TIME ZONE 'UTC') <= (SELECT s.last_at::timestamp FROM system_alerts s WHERE s.key = ?)`
+    )
+    .run(STOPPED_ATTEMPTS_ALERT);
+  return done.changes;
+}
+
+/** The owners' alert raised again where any attempt left to a person is unreconciled and it was not raised in the last day (or was dealt with). */
+async function remindStoppedAttempts(): Promise<void> {
+  const db = getDb();
+  if (!(await db.prepare(`SELECT 1 FROM booking_attempts WHERE ${unreconciled} LIMIT 1`).get())) return;
+  const recent = await db.prepare("SELECT 1 FROM system_alerts WHERE key = ? AND last_at >= datetime('now', '-24 hours')").get(STOPPED_ATTEMPTS_ALERT);
+  if (!recent) await tellStoppedAttempts();
+}
+
+/** What is said of one stopped attempt: its bookings, how many paid, the dates not booked; null for one whose bookings are not known. */
+async function stoppedLine(row: { key: string; plan: string | null }): Promise<{ venueId: number; venue: string; line: StaffText; codes: string; made: number; paid: number } | null> {
+  const { bookings, madeFor } = await linked(row.key);
+  if (bookings.length === 0) return null;
+  const venue = (await getDb()
+    .prepare("SELECT v.id, v.name FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?")
+    .get(bookings[0].courtId)) as { id: number; name: string } | undefined;
+  const plan = planOf(row);
+  const vars = {
+    venue: venue?.name ?? "",
+    codes: bookings.map((b) => b.code).join(", "),
+    made: bookings.length,
+    paid: bookings.filter((b) => b.paymentStatus === "paid").length,
+  };
+  return {
+    venueId: Number(venue?.id ?? 0),
+    venue: vars.venue,
+    codes: vars.codes,
+    made: vars.made,
+    paid: vars.paid,
+    line:
       plan && bookings.length < plan.length
         ? said("srv.alert.attemptPartial", { ...vars, of: plan.length, missing: notMade(plan, madeFor).join(", ") })
-        : said("srv.alert.attemptUnresolved", vars)
-    );
+        : said("srv.alert.attemptUnresolved", vars),
+  };
+}
+
+const WHY: Record<StopReason, "srv.alert.attemptWhyTerms" | "srv.alert.attemptWhyByHand" | "srv.alert.attemptWhyOnline" | "srv.alert.attemptWhyHold" | "srv.alert.attemptWhyUnknown" | "srv.alert.attemptWhyFailed"> = {
+  terms: "srv.alert.attemptWhyTerms",
+  by_hand: "srv.alert.attemptWhyByHand",
+  online_payment: "srv.alert.attemptWhyOnline",
+  hold: "srv.alert.attemptWhyHold",
+  unknown: "srv.alert.attemptWhyUnknown",
+  failed: "srv.alert.attemptWhyFailed",
+};
+const whyOf = (raw: string | null): StopReason => (raw && raw in WHY ? (raw as StopReason) : "unknown");
+
+/** The owners told of every attempt left to a person and not yet reconciled, newest first (twenty listed), two lines each. */
+async function tellStoppedAttempts(): Promise<void> {
+  const db = getDb();
+  const n = Number(((await db.prepare(`SELECT COUNT(*)::int AS n FROM booking_attempts WHERE ${unreconciled}`).get()) as { n: number }).n);
+  if (n === 0) return;
+  const rows = (await db
+    .prepare(`SELECT key, plan, stop_reason FROM booking_attempts WHERE ${unreconciled} ORDER BY flagged_at DESC, key LIMIT 20`)
+    .all()) as { key: string; plan: string | null; stop_reason: string | null }[];
+  const lines: StaffText[] = [];
+  for (const row of rows) {
+    const told = await stoppedLine(row);
+    lines.push(told ? told.line : said("srv.alert.attemptUnknown"));
+    lines.push(said(WHY[whyOf(row.stop_reason)]));
   }
   lines.push(said("srv.alert.attemptsStoppedHelp"));
-  await raiseAlert(STOPPED_ATTEMPTS_ALERT, said("srv.alert.attemptsStopped", { n: rows.length }), lines.map(englishOf).join("\n"), lines);
+  await raiseAlert(STOPPED_ATTEMPTS_ALERT, said("srv.alert.attemptsStopped", { n }), lines.map(englishOf).join("\n"), lines);
+}
+
+/**
+ * The managers of the venue whose bookings the attempt made, told once by email (the outbox's dedupe), each in their
+ * staff language, as other venue alerts are (lib/owner-alerts.ts `tellVenueStaffEach`): that venue's booking codes, how
+ * many are paid, and why the app left it to them. Nothing of any other venue or customer. Never throws.
+ */
+async function tellVenueManagers(key: string, reason: StopReason): Promise<void> {
+  try {
+    const row = (await getDb().prepare("SELECT key, plan FROM booking_attempts WHERE key = ?").get(key)) as { key: string; plan: string | null } | undefined;
+    const told = row ? await stoppedLine(row) : null;
+    if (!told || told.venueId === 0) return;
+    await tellVenueStaffEach(
+      told.venueId,
+      (t) => ({
+        subject: t("srv.attempt.venueSubject", { venue: told.venue, codes: told.codes }),
+        body: `${t.say(told.line)}\n${t(WHY[reason])}\n\n${t("srv.attempt.venueBody")}`,
+      }),
+      { managersOnly: true, dedupeKey: `booking-attempt-stopped:${key}` }
+    );
+  } catch (err) {
+    console.error("[mysenam] could not tell a venue's managers of a booking request stopped part-way:", err instanceof Error ? err.name : "unknown");
+  }
 }

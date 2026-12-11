@@ -20,28 +20,77 @@ export class AttemptSuperseded extends Error {
   }
 }
 
+/** Whether this request holds a booking attempt (it was sent with a key). */
+export function attemptHeld(): boolean {
+  return holding.getStore() !== undefined;
+}
+
 /** Run `work` as the request holding `key` with `claim`: each booking it makes is linked to the key, or not made. */
 export function underAttempt<T>(key: string, claim: string, work: () => Promise<T>): Promise<T> {
   return holding.run({ key, claim }, work);
 }
 
 /**
+ * What a request will do once its bookings are made (migration 0397; B150): what the app may finish by itself should the
+ * request stop before it does (lib/booking-attempts.ts `recoverStoppedAttempt`), and the steps it leaves to a person.
+ * Ids and choices only: no name, number, email or pass code.
+ */
+export interface AfterBooking {
+  /** How it is paid: from the account's credit, with passes (by id), on a company account, or nothing now. */
+  pay: "credit" | "pass" | "account" | null;
+  /** The passes named, by id, in the order given; where one named does not exist, the request's payment would fail and the list is empty. */
+  passes?: number[];
+  /** Several courts booked as one: each person's pass pays where they are (`skipAbsent`). */
+  group?: boolean;
+  /** The booker agreed to the venue's waiver for themself. */
+  waiver?: boolean;
+  /** Booked online by the customer, not by the venue's staff. */
+  online: boolean;
+  /** The language the request was made in. */
+  locale: string;
+  /**
+   * The steps after booking the app does not finish by itself, named: people named on it (`people`), a renewal of a
+   * weekly booking (`renewal`), a member's guest at the counter (`guest`), a manager's override (`override`), a ladder
+   * challenge (`ladder`), payment taken at the counter (`counter`).
+   */
+  byHand: string[];
+}
+
+/**
  * Before anything is booked: what the request means to book, one date for each booking it will make (a weekly booking's
  * weeks, or one per court of several booked as one), so a retry can tell a request that made all of it from one that
- * made part. Kept until a day after the last of them where the request stops part-way (lib/privacy.ts). Throws
- * `AttemptSuperseded` where the key is no longer this request's. Nothing where no attempt is held.
+ * made part, and what it will do after booking (`after`). Kept until a day after the last of them at least where the
+ * request stops part-way (lib/privacy.ts). Throws `AttemptSuperseded` where the key is no longer this request's.
+ * Nothing where no attempt is held.
  */
-export async function attemptPlanned(dates: string[]): Promise<void> {
+export async function attemptPlanned(dates: string[], after: AfterBooking | null = null): Promise<void> {
   const held = holding.getStore();
   if (!held || dates.length === 0) return;
   const last = dates.reduce((a, b) => (b > a ? b : a));
   const done = await getDb()
     .prepare(
-      `UPDATE booking_attempts SET plan = ?, keep_until = (?::date + 1), touched_at = now()
+      `UPDATE booking_attempts SET plan = ?, after_booking = ?, keep_until = (?::date + 1), touched_at = now()
         WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL`
     )
-    .run(JSON.stringify(dates), last, held.key, held.claim);
+    .run(JSON.stringify(dates), after ? JSON.stringify(after) : null, last, held.key, held.claim);
   if (done.changes !== 1) throw new AttemptSuperseded();
+}
+
+/**
+ * The bookings' terms are settled: a coach, extras and discounts put on, the price the customer accepted checked, the
+ * account charged. What is left is paying, holding and recording, which the app can finish by itself should the request
+ * stop now (B150). Never throws: where it cannot be written, a request that stops is left to a person, as before.
+ */
+export async function attemptPriced(): Promise<void> {
+  const held = holding.getStore();
+  if (!held) return;
+  try {
+    await getDb()
+      .prepare("UPDATE booking_attempts SET priced_at = now(), touched_at = now() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL")
+      .run(held.key, held.claim);
+  } catch (err) {
+    console.error("[mysenam] could not mark a booking attempt's terms settled:", err instanceof Error ? err.name : "unknown");
+  }
 }
 
 /**

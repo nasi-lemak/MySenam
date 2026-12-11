@@ -257,9 +257,10 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
   }
 
   try {
-    // Booking requests that booked and then stopped before finishing (lib/booking-attempts.ts, B124): flagged, and the owners
-    // told which bookings stand, whether or not the customer comes back.
-    await (await import("./booking-attempts")).flagStoppedAttempts();
+    // Booking requests that booked and then stopped before finishing (lib/booking-attempts.ts, B124, B150): finished where
+    // that is safe, otherwise flagged and the owners and the venue's managers told which bookings stand, whether or not
+    // the customer comes back.
+    await (await import("./booking-attempts")).recoverStoppedAttempts();
   } catch (err) {
     console.error("[mysenam] looking for booking requests stopped part-way failed:", err);
     await raiseAlert("scheduler:booking-attempts-failed", failed("srv.work.bookingAttempts"), err instanceof Error ? err.stack ?? err.message : String(err));

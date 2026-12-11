@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, requireOwner } from "@/lib/admin-auth";
 import { clearAlert, recentAlerts, schedulerAlive, schedulerHeartbeat } from "@/lib/alerts";
+import { reconcileStoppedAttempts, STOPPED_ATTEMPTS_ALERT } from "@/lib/booking-attempts";
 import { schedulerEnabled } from "@/lib/scheduler";
 import { jsonObject } from "@/lib/api";
 import { claimsArchiveStatus } from "@/lib/claims-archive";
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ key }`: dealt with; the next one is news again.
+ * `{ key }`: dealt with; the next one is news again. For `booking-attempts-stopped`, every booking request it named is reconciled.
  * `{ check: "email" }`: ask the email provider whether it answers and accepts the credentials, without sending a message (the opt-in
  * "provider reachable" check, lib/email-config.ts). Reachable is not delivered: a person confirms the inbox.
  */
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest) {
   const body = (await jsonObject(req).catch(() => ({}))) as { key?: unknown; check?: unknown };
   if (body.check === "email") return NextResponse.json({ email: { ...(await emailHealth()), ...(await checkProviderReachable()) } });
   if (typeof body.key !== "string") return NextResponse.json({ error: "key is required." }, { status: 400 });
+  // Booking requests stopped part-way: each one the alert named is reconciled (lib/booking-attempts.ts, B124).
+  if (body.key === STOPPED_ATTEMPTS_ALERT) await reconcileStoppedAttempts();
   await clearAlert(body.key);
   return NextResponse.json({ alerts: await recentAlerts() });
 }

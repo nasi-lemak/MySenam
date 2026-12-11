@@ -1932,7 +1932,7 @@ Every choice made on the grid or a lesson form carries a key of its own
 made afresh when the court, time, length or day changes and kept across every
 *Try again* of that choice. `POST /api/bookings` records the key and links to
 it every booking made under it (`booking_attempts` and
-`booking_attempt_bookings`, migrations 0391, 0393 and 0394,
+`booking_attempt_bookings`, migrations 0391, 0393, 0394 and 0397,
 `lib/booking-attempts.ts`, `lib/attempt-fence.ts`,
 [ADR 0103](../architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md)):
 
@@ -1941,15 +1941,21 @@ it every booking made under it (`booking_attempts` and
   claim carries a random token and a digest of the request's material choices.
 - Before booking, the request writes what it means to book (one date for each
   booking: each week of a weekly booking, the date once for each court of
-  several booked as one). Each booking is then linked to the key in the
+  several booked as one) and what it will do once they are made: how they are
+  paid (credit, passes named by id, a company account), the booker's own
+  agreement to the waiver, the language, and which steps are a person's
+  (people named, a renewal, a member's guest at the counter, a manager's
+  override, a ladder challenge, payment taken at the counter); no name,
+  number, email or pass code. Each booking is then linked to the key in the
   transaction that makes it, and only while the key is still that request's:
   the booking and its link commit together or not at all. A weekly booking
   and several courts booked as one are each made in one transaction, so a
   request that stops while booking leaves all of it or none of it; weeks
   skipped because they were taken are not made, as the customer asked.
-- Once every step after booking is done (the coach, extras, discounts, an
-  account, credit or a pass, the hold) the request marks itself finished, then
-  keeps its answer.
+- Once the bookings' terms are settled (the coach, extras, discounts, the
+  price the customer accepted, an account charged) the request marks them so;
+  once every step after booking is done (credit or a pass, the hold) it marks
+  itself finished, then keeps its answer.
 
 The same key sent again by the same caller (the signed-in account, the member
 of staff, or for a guest the phone number given) books nothing more and is
@@ -1960,17 +1966,56 @@ answered by what became of the first request:
 | **Completed**: answered, or finished with its answer lost | `201` with the bookings it made (every week and court), as they stand now, the first answer's code and payment, and `replayed: true`; where the answer was never kept, the answer is made again from the linked bookings (`rebuilt: true`), a week not made named in `skipped` |
 | **Processing**: the first request showed it was at work in the last 20 seconds, or, once it has booked, the last two minutes | It waits for it, up to 20 seconds, then *This booking is still being made* (`ATTEMPT_BUSY`), nothing booked |
 | **Failed**: nothing stands under the key and its request has been quiet 20 seconds | The retry takes the key over and books; the first request, should it still be at work, books nothing more (it is answered `ATTEMPT_BUSY`) |
-| **Partial**: the request stopped (quiet two minutes, never finished) having made fewer bookings than it meant to | `409` `ATTEMPT_PARTIAL`: how many of how many were made, their codes, the dates not booked, and that nothing more is booked from it; the bookings and the first one's link come with it. Never answered as done |
-| **Unresolved**: the request stopped having made every booking, before its steps after booking were known to be done | `409` `ATTEMPT_UNRESOLVED`: the bookings stand (their codes), the rest (payment, a pass, extras, a coach) could not be confirmed, do not book again; the bookings and the link come with it |
+| **Stopped, finished by the app**: the request stopped (quiet two minutes, never finished) after booking, and the app could finish it ([below](#a-request-that-stopped-after-booking)) | As **completed**: `201` with the bookings as they stand now, `replayed: true`, `rebuilt: true`, `recovered: true`, a week not made named in `skipped` |
+| **Partial**: the request stopped having made fewer bookings than it meant to, and was left to a person | `409` `ATTEMPT_PARTIAL`: how many of how many were made, their codes, the dates not booked, and that nothing more is booked from it; the bookings and the first one's link come with it. Never answered as done |
+| **Unresolved**: the request stopped having made every booking, before its steps after booking were known to be done, and was left to a person | `409` `ATTEMPT_UNRESOLVED`: the bookings stand (their codes), the rest (payment, a pass, extras, a coach) could not be confirmed, do not book again; the bookings and the link come with it |
 
-- A partial or unresolved attempt is flagged and told to the platform owners
-  (*Booking requests stopped part-way*, on the owners' dashboard, by email and
-  the alert webhook, [monitoring](../operations/monitoring.md#being-told-when-something-breaks)), naming the venue,
-  each booking's code and how many are paid, whether or not the customer comes
-  back: the scheduler looks each minute, and a retry that finds one flags it.
-  Nothing is booked, charged or spent again under its key; the bookings that
-  stand are the customer's, as made, for the venue to settle (payment, extras,
-  a coach) with the customer.
+#### A request that stopped after booking
+
+A request that made its bookings and then stopped (the process killed, the
+database gone mid-request) is found two minutes after it was last heard from,
+by the scheduler each minute or at once by a retry of it (`recoverStoppedAttempt`,
+B150). The app takes the attempt over (a new token, so of two servers, or a
+server and the customer's retry, one does it and the other waits for it, and
+the request itself, should it wake, books nothing more under the key), then
+decides, step by step:
+
+| Step after booking | Rule | Why |
+|---|---|---|
+| The coach, extras, discounts, the price check, a company account | **Left to a person** when the request stopped before marking the bookings' terms settled | Each either puts something on the booking or, refused, undoes the bookings; done again later it could undo a booking the customer has been told stands, or charge a price they did not accept |
+| Paying from credit | **Completed**: each booking still standing and unpaid is paid from the account's credit, as asked; credit that does not cover it leaves it unpaid, as the request itself would have | One credit line per booking, written under the booking's lock only while it is unpaid: a booking paid already is never paid again |
+| Paying with passes | **Completed** with the passes named (by id), the same rule; a pass gone since: nothing paid | Pass entries are written once per place under the booking's lock, and the database refuses a second |
+| A company account | Nothing to do: charged before the terms were settled, never held | |
+| Paying at the counter, people named, a renewal, a member's guest, a manager's override, a ladder challenge | **Left to a person** | Money in a person's hand, or a record that is a person's to make |
+| An online payment started for a booking still unpaid | **Left to a person** | What the payment provider holds is not known here |
+| The venue's hold, where it asks payment online to hold a booking | **Completed** from when each booking was made (`holdAsMade`), on what is still unpaid; one whose time has passed is **let go** as any unpaid hold is | The hold the booking would have had; a hold that is there is never moved |
+| A number past its no-shows, or a guest in a surge, at a venue that does not hold | **Left to a person** where that would now ask payment online to hold it | It cannot be told again whether it did then |
+| The booker's agreement to the waiver | **Completed** (once per number and waiver) | They ticked it to book |
+| The language | **Completed** | |
+| News consent | **Not recorded** | Consent is not assumed; it is asked again next time |
+| From before these steps were recorded | **Left to a person** | |
+
+What is completed is done in one transaction, with the attempt marked
+finished and answered (`recovered: true`) and reconciled at its end: a run
+that stops part-way is undone whole and tried again once it has been quiet
+two minutes more, at most three times, then left to a person. Every step
+checks what is already done, so the app finishing it twice, on two servers at
+once, while the customer sends it again, or while the request itself wakes,
+writes each payment, pass entry and hold once. The confirmation the booking
+owes its customer is sent by the outbox's sweep as for any booking, once paid
+where it is held ([a message a stopped request never wrote](../integrations/messaging.md#when-a-provider-is-down-and-what-keeps-a-message-from-being-lost)).
+
+One left to a person is flagged with why and told to the platform owners
+(*Booking requests stopped part-way*, on the owners' dashboard, by email and
+the alert webhook, [monitoring](../operations/monitoring.md#being-told-when-something-breaks)),
+naming the venue, each booking's code, how many are paid, and why it was left
+to them, and to the managers of the venue whose bookings they are, each by
+email in their staff language, with that venue's codes only. Every one not yet
+reconciled is listed, and the alert is raised again each day while any is;
+the owner's *Dealt with* marks every one it named reconciled. Nothing is
+booked, charged or spent again under its key; the bookings that stand are the
+customer's, as made, for the venue to settle (payment, extras, a coach) with
+the customer ([incident response](../operations/incident-response.md#a-booking-request-stopped-part-way)).
 - The same key with other material choices (the day, time, court, weeks,
   people, extras, a code or concession, how it is paid) is refused
   (`ATTEMPT_KEY_REUSED`: *already sent with other choices; check My
@@ -1991,12 +2036,18 @@ answered by what became of the first request:
   it could not).
 
 A request with no key books as before. The record holds a digest of who sent
-it, a digest of what it asked for, the dates it meant to book, the bookings'
-ids and links, and the answer without the bookings or their signed link (no
-name, number or email). Answered attempts, finished ones and those with
-nothing standing under them are deleted after two days; one stopped part-way
-is kept, flagged, until the day after the last date it was for, so its key
-never books again while that booking could still be made
+it, a digest of what it asked for, the dates it meant to book, what it was to
+do after booking, the bookings' ids and links, and the answer without the
+bookings or their signed link (no name, number or email). Answered and
+finished attempts are answered again for seven days from then, and deleted by
+the daily retention run after that (B124, decided 11 December 2026); the same
+request sent later is a new request, checked as any is: for a chosen court
+the court is taken by its own first booking, but one for any court, or for
+places on a shared session, can book again (B154). Those with nothing standing under them are
+deleted after two days. One stopped part-way is never deleted before it is
+reconciled (finished by the app, or marked dealt with by the owner), and then
+kept seven days more and at least until the day after the last date it was
+for, so its key never books again while that booking could still be made
 ([retention](../architecture/privacy.md#retention)). Tests:
 `tests/booking-attempts.test.ts`, `tests/booking-attempt-recovery.test.ts`,
 `tests/components/booking-sheet-safety.test.tsx`.

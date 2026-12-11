@@ -138,6 +138,25 @@ export async function holdNewBookings(bookingIds: number[], minutes: number): Pr
 }
 
 /**
+ * The hold these bookings would have had, had the request that made them not stopped before holding them (a booking
+ * request finished by the app, lib/booking-attempts.ts `recoverStoppedAttempt`, B150): the venue's minutes from when each
+ * was made, on those still standing, unpaid with nothing paid towards them and not on an account; a hold that is there
+ * is never moved. Its time passed, `releaseExpiredHolds` lets it go as any unpaid hold. A class place no later than its
+ * class starts (`capHoldsAtClassStart`). Run twice, it changes nothing more.
+ */
+export async function holdAsMade(bookingIds: number[], minutes: number): Promise<void> {
+  if (bookingIds.length === 0) return;
+  await getDb()
+    .prepare(
+      `UPDATE bookings SET hold_until = datetime(created_at, '+${Math.round(minutes)} minutes')
+        WHERE id IN (${bookingIds.map(() => "?").join(",")}) AND hold_until IS NULL AND status = 'confirmed' AND payment_status = 'unpaid'
+          AND total_price > 0 AND deposit_paid = 0 AND account_id IS NULL`
+    )
+    .run(...bookingIds);
+  await capHoldsAtClassStart(bookingIds);
+}
+
+/**
  * A booking made online whose request died after the booking was saved and before its hold was applied
  * (`holdNewBookings` runs last in the booking route) stands confirmed and unpaid with no hold at a venue that asks
  * for payment online to hold, and nothing would ever let it go (ADR 0054). The scheduler's sweep puts the hold such

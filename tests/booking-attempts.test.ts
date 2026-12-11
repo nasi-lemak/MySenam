@@ -310,8 +310,8 @@ describe("what paid", () => {
   });
 });
 
-describe("kept two days", () => {
-  it("is deleted by the daily retention run once two days old, and holds no name or number", async () => {
+describe("kept seven days (B124)", () => {
+  it("is answered again for seven days, deleted by the daily retention run once older, and holds no name or number", async () => {
     const phone = guestPhone();
     const attemptKey = key();
     expect((await post({ venueId, sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Dina Test", phone, attemptKey })).status).toBe(201);
@@ -321,7 +321,11 @@ describe("kept two days", () => {
     expect(`${row.answer}${row.booking_ids}`).not.toContain(phone);
     // Nor the booking's signed link, a key to it.
     expect(row.answer).not.toContain("my-booking");
-    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '3 days' WHERE key = ?").run(attemptKey);
+    // Three days on (past the two days it used to be kept): still answered again.
+    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '3 days', answered_at = now() - interval '3 days' WHERE key = ?").run(attemptKey);
+    await pruneOldData();
+    expect(await getDb().prepare("SELECT 1 FROM booking_attempts WHERE key = ?").get(attemptKey)).toBeDefined();
+    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '8 days', answered_at = now() - interval '8 days' WHERE key = ?").run(attemptKey);
     await pruneOldData();
     expect(await getDb().prepare("SELECT 1 FROM booking_attempts WHERE key = ?").get(attemptKey)).toBeUndefined();
   });
