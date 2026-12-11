@@ -35,7 +35,7 @@ import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { ACTS_FOR, participantEvent } from "./participants";
 import { venueHours } from "./store";
 import { venueZoneOf } from "./zones";
-import { authorisedParticipants, publicName, shortName } from "./public-names";
+import { authorisedParticipants, authorisedParticipantsOf, eventKey, publicName, shortName } from "./public-names";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { listLimit } from "./competition-status";
 import { parseRules, readRules, type CompetitionRules } from "./tournament-rules";
@@ -652,8 +652,29 @@ export async function playersOf(ladderId: number): Promise<Map<number, PlayerRow
   const juniors = ladder?.audience === "juniors";
   const authorised = juniors && ladder ? await authorisedParticipants({ kind: "ladder", id: ladderId, venueId: ladder.venue_id }, rows.map((r) => r.participant_id)) : new Set<number>();
   const on = todayISO();
-  // Every player on a junior ladder is a declared minor; an adult ladder's are shown as given (the one rule, lib/public-names.ts).
-  return new Map(rows.map((r) => [r.id, { ...r, shown: publicName({ name: r.name, guardian: juniors, participantId: r.participant_id }, { on, authorised }) }]));
+  return new Map(rows.map((r) => [r.id, { ...r, shown: shownOn(r, juniors, authorised, on) }]));
+}
+
+/** Every player on a junior ladder is a declared minor; an adult ladder's are shown as given (the one rule, lib/public-names.ts). */
+const shownOn = (r: { name: string; participant_id: number | null }, juniors: boolean, authorised: ReadonlySet<number>, on: string): string =>
+  publicName({ name: r.name, guardian: juniors, participantId: r.participant_id }, { on, authorised });
+
+/**
+ * These players' names as their ladders show them (`playersOf`'s `shown`), of any number of ladders, read together (three
+ * queries however many): the other side of each challenge in *Your matches* (lib/my-matches.ts).
+ */
+export async function shownPlayers(playerIds: number[]): Promise<Map<number, string>> {
+  const ids = [...new Set(playerIds)];
+  if (ids.length === 0) return new Map();
+  const rows = (await getDb()
+    .prepare(`SELECT lp.id, lp.ladder_id, lp.name, lp.participant_id, l.venue_id, l.audience FROM ladder_players lp JOIN ladders l ON l.id = lp.ladder_id WHERE lp.id IN (${ids.map(() => "?").join(",")})`)
+    .all(...ids)) as { id: number; ladder_id: number; name: string; participant_id: number | null; venue_id: number; audience: "adults" | "juniors" }[];
+  const juniors = rows.filter((r) => r.audience === "juniors");
+  const authorised = await authorisedParticipantsOf(
+    [...new Map(juniors.map((r) => [r.ladder_id, r.venue_id]))].map(([id, venueId]) => ({ kind: "ladder" as const, id, venueId, participantIds: juniors.filter((r) => r.ladder_id === id).map((r) => r.participant_id) }))
+  );
+  const on = todayISO();
+  return new Map(rows.map((r) => [r.id, shownOn(r, r.audience === "juniors", authorised.get(eventKey({ kind: "ladder", id: r.ladder_id })) ?? new Set(), on)]));
 }
 
 /** A name as the ladder shows it: as given on an adult ladder, first name and the initial of the next on a junior one. */

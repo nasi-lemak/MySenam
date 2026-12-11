@@ -98,6 +98,15 @@ export async function openReports(tournamentId: number): Promise<MatchReport[]> 
   return rows.map(toReport);
 }
 
+/** `openReports` of these matches, of any number of tournaments, in one query (*Your matches*, lib/my-matches.ts). */
+export async function openReportsOf(matchIds: number[]): Promise<MatchReport[]> {
+  if (matchIds.length === 0) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT * FROM tournament_reports WHERE match_id IN (${matchIds.map(() => "?").join(",")}) AND status IN ('pending', 'disputed') ORDER BY id`)
+    .all(...matchIds)) as ReportRow[];
+  return rows.map(toReport);
+}
+
 /** The results that stood because the other side said nothing, newest first: who reported each and when stay in the record for staff (ADR 0059). */
 export async function standingBySilence(tournamentId: number, limit = 20): Promise<MatchReport[]> {
   const rows = (await getDb()

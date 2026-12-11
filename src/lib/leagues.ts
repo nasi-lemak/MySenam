@@ -10,7 +10,7 @@ import { isPartnerGender, isWho, type Who } from "./who";
 import { categoryOfWho, declaredGender, entrantCategoryRefusal, entrantParticipantId, entrantUserId, entrantVenueRefusal, recordEntered, selfEntrant, type Entrant } from "./competition-entrants";
 import { refuse } from "./entitlements";
 import { ACTS_FOR } from "./participants";
-import { authorisedParticipants, publicName } from "./public-names";
+import { authorisedParticipantsOf, eventKey, publicName } from "./public-names";
 import { listRule, OPEN_TO_CUSTOMERS } from "./listing";
 import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { tellVenueStaffEach } from "./owner-alerts";
@@ -262,9 +262,17 @@ function leagueOf(r: LRow, current: Season | null): League {
  * places keep the full names; everything public, and a notice to another family, goes through here.
  */
 async function publicLeagueNames(league: { id: number; venueId: number }, rows: { id: number; name: string; participant_id: number | null }[]): Promise<Map<number, string>> {
-  const authorised = await authorisedParticipants({ kind: "league", id: league.id, venueId: league.venueId }, rows.map((r) => r.participant_id));
+  return publicLeagueNamesOf(rows.map((r) => ({ ...r, leagueId: league.id, venueId: league.venueId })));
+}
+
+/** `publicLeagueNames` for players of any number of leagues, each in its own league, read together (two queries however many: *Your matches*, lib/my-matches.ts). */
+export async function publicLeagueNamesOf(rows: { id: number; leagueId: number; venueId: number; name: string; participant_id: number | null }[]): Promise<Map<number, string>> {
+  const leagues = new Map(rows.map((r) => [r.leagueId, r.venueId]));
+  const authorised = await authorisedParticipantsOf(
+    [...leagues].map(([id, venueId]) => ({ kind: "league" as const, id, venueId, participantIds: rows.filter((r) => r.leagueId === id).map((r) => r.participant_id) }))
+  );
   const on = todayISO();
-  return new Map(rows.map((r) => [r.id, publicName({ name: r.name, participantId: r.participant_id }, { on, authorised })]));
+  return new Map(rows.map((r) => [r.id, publicName({ name: r.name, participantId: r.participant_id }, { on, authorised: authorised.get(eventKey({ kind: "league", id: r.leagueId })) })]));
 }
 
 export async function leagueById(id: number): Promise<League | null> {

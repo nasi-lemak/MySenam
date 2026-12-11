@@ -11,8 +11,9 @@ import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
  *   lib/place-partners.ts); a league of teams' team it is on, or has put a child on whom it still acts for
  *   (`TEAM_MEMBER_FOR`, S41);
  * - the matches of those sides still to be played or settled: a drawn tournament's scheduled group and knockout matches,
- *   a ladder's open challenges (pending, accepted, reported, disputed) in its season under way, a league of teams'
- *   fixtures scheduled, reported or disputed.
+ *   a box league's unplayed, reported and disputed matches in its season being played, a ladder's open challenges
+ *   (pending, accepted, reported, disputed) in its season under way, a league of teams' fixtures scheduled, reported or
+ *   disputed.
  *
  * Each reader then says what it needs of them: the agenda those with a day and a time to come, *Your matches* what is
  * waiting on each. Nothing here names the other side, and a child's name is the account's own to see.
@@ -136,6 +137,55 @@ export async function tournamentMatchesOf(entryIds: number[]): Promise<MyTournam
     startMin: r.start_min,
     minutes: Number(r.minutes),
     court: r.court,
+    name: r.name,
+    sport: r.sport,
+    venue: r.venue,
+    timeZone: r.time_zone,
+    lat: r.lat,
+    lng: r.lng,
+  }));
+}
+
+/** A box league's match of the account's places, still to be played or settled. */
+export interface MyLeagueMatch {
+  id: number;
+  leagueId: number;
+  playerA: number;
+  playerB: number;
+  status: "unplayed" | "reported" | "disputed";
+  reportedBy: number | null;
+  reportedAt: string | null;
+  /** The last day of the season being played. */
+  endsOn: string;
+  name: string;
+  sport: string;
+  venue: string;
+  timeZone: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+/** The matches of these box-league places unplayed, reported or disputed in their league's season being played (a league has one at most), in one query. */
+export async function openLeagueMatchesOf(placeIds: number[]): Promise<MyLeagueMatch[]> {
+  if (placeIds.length === 0) return [];
+  const rows = (await getDb()
+    .prepare(
+      `SELECT m.id, s.league_id, m.player_a, m.player_b, m.status, m.reported_by, m.reported_at, s.ends_on, l.name, l.sport, v.name AS venue, v.time_zone, v.lat, v.lng
+         FROM league_matches m JOIN league_seasons s ON s.id = m.season_id AND s.status = 'running' JOIN leagues l ON l.id = s.league_id JOIN venues v ON v.id = l.venue_id
+        WHERE m.status IN ('unplayed', 'reported', 'disputed')
+          AND (m.player_a IN (${marks(placeIds.length)}) OR m.player_b IN (${marks(placeIds.length)}))
+        ORDER BY m.id`
+    )
+    .all(...placeIds, ...placeIds)) as { id: number; league_id: number; player_a: number; player_b: number; status: MyLeagueMatch["status"]; reported_by: number | null; reported_at: string | null; ends_on: string; name: string; sport: string; venue: string; time_zone: string | null; lat: number | null; lng: number | null }[];
+  return rows.map((r) => ({
+    id: r.id,
+    leagueId: r.league_id,
+    playerA: r.player_a,
+    playerB: r.player_b,
+    status: r.status,
+    reportedBy: r.reported_by,
+    reportedAt: r.reported_at,
+    endsOn: r.ends_on,
     name: r.name,
     sport: r.sport,
     venue: r.venue,
