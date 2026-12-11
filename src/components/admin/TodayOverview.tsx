@@ -50,6 +50,7 @@ export function TodayOverview({
   collected,
   outstanding,
   onOpen,
+  onWalkIn,
 }: {
   date: string;
   bookings: AdminBookingRow[];
@@ -62,6 +63,8 @@ export function TodayOverview({
   outstanding: number;
   /** Pick a booking out in the day list and scroll to it. */
   onOpen: (code: string) => void;
+  /** Open the staff booking sheet for a walk-in (components/admin/WalkInSheet.tsx), where the staff member works at a venue. */
+  onWalkIn?: () => void;
 }) {
   const t = useStaffT();
   const signals = useTodaySignals();
@@ -80,10 +83,17 @@ export function TodayOverview({
 
   return (
     <section aria-labelledby="today-heading" data-testid="today-overview" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 id="today-heading" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-slate-900">
-        {t("sh.area.today")}
-        <StaffDateWords value={date} />
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="today-heading" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-slate-900">
+          {t("sh.area.today")}
+          <StaffDateWords value={date} />
+        </h2>
+        {onWalkIn && (
+          <Button variant="primary" size="sm" onClick={onWalkIn} data-testid="today-walk-in">
+            {t("wi.open")}
+          </Button>
+        )}
+      </div>
       <div className="mt-3 grid gap-4 md:grid-cols-3">
         {nothing ? (
           <p className="text-sm text-slate-600 md:col-span-2" data-testid="today-nothing">

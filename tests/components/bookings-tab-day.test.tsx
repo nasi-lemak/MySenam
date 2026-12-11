@@ -123,11 +123,13 @@ describe("the day list", () => {
     expect(print).toHaveBeenCalled();
   });
 
-  it("opens the venue's booking page on the day shown for a new booking, in this tab, to come back to the day list", async () => {
+  it("opens the staff booking sheet on this list for a new booking, with the venue's full booking form one link away (OPS-9)", async () => {
     await show();
-    const link = screen.getByText("New booking").closest("a")!;
-    expect(link.getAttribute("href")).toMatch(/^\/venue\/1\?date=\d{4}-\d{2}-\d{2}&desk=1$/);
-    expect(link.getAttribute("target")).toBeNull();
+    await act(async () => screen.getByRole("button", { name: "New booking" }).click());
+    const sheet = screen.getByTestId("walk-in-sheet");
+    const full = within(sheet).getByText("Full booking form").closest("a")!;
+    expect(full.getAttribute("href")).toMatch(/^\/venue\/1\?date=\d{4}-\d{2}-\d{2}&desk=1$/);
+    expect(full.getAttribute("target")).toBeNull();
   });
 
   it("lists what was handed back at the counter that day, for the till", async () => {

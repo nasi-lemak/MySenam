@@ -11,7 +11,8 @@ import type { KnownCustomer } from "@/lib/counter-lookup";
  * The front desk's pieces of the booking form, at the counter only
  * (docs/features/venue-operations.md#a-walk-in-at-the-counter): the venue's
  * own customers found by the number as it is typed, *Book & paid* by the
- * method staff press (never assumed), and the way back to the day list.
+ * method staff press (never assumed), and the way back to the day list. The
+ * first two are the staff booking sheet's too (components/admin/WalkInSheet.tsx).
  */
 
 /** Digits typed before the venue's customers are looked up (lib/counter-lookup.ts `LOOKUP_MIN_DIGITS`). */
@@ -109,7 +110,7 @@ export function CounterLookup({
                 setUsed(c.phone.replace(/\D/g, ""));
                 onUse({ name: c.name, phone: c.phone, email: c.email ?? "" });
               }}
-              className="ml-auto rounded-md bg-brand-600 px-2 py-0.5 font-semibold text-white hover:bg-brand-700"
+              className="ml-auto min-h-8 rounded-md bg-brand-600 px-3 font-semibold text-white hover:bg-brand-700"
             >
               {t("fd.form.use")}
             </button>

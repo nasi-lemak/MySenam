@@ -168,7 +168,7 @@ describe("keys and the booking the address names", () => {
     await act(async () => void fireEvent.keyDown(document.body, { key: "/" }));
     expect(document.activeElement).toBe(search);
     // "n" typed in the box is a letter, not a new booking.
-    const link = screen.getByText("New booking").closest("a")!;
+    const link = screen.getByRole("button", { name: "New booking" });
     const clicked = vi.spyOn(link, "click").mockImplementation(() => undefined);
     await act(async () => void fireEvent.keyDown(search, { key: "n" }));
     expect(clicked).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe("keys and the booking the address names", () => {
 
   it("starts a new booking on n", async () => {
     await show();
-    const link = screen.getByText("New booking").closest("a")!;
+    const link = screen.getByRole("button", { name: "New booking" });
     const clicked = vi.spyOn(link, "click").mockImplementation(() => undefined);
     await act(async () => void fireEvent.keyDown(document.body, { key: "n" }));
     expect(clicked).toHaveBeenCalled();

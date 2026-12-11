@@ -19,9 +19,10 @@ import { canReadEmails, emailed } from "./uatc-support";
  *   today, pays online, is emailed the confirmation and opens My Booking from
  *   its link.
  * - **First day BD** (docs/architecture/authentication.md#staff-invitations,
- *   docs/features/venue-operations.md#a-walk-in-at-the-counter): the owner adds
+ *   docs/features/venue-operations.md#a-walk-in-from-the-day-list): the owner adds
  *   the front desk, invited by email; the desk person, on a tablet, checks the
- *   customer in and takes a walk-in in cash, checked in at once.
+ *   customer in and takes a walk-in in cash from the dashboard's own booking
+ *   sheet, checked in at once.
  * - **First day BE** (docs/features/reporting.md#reporting, docs/features/payments-and-credit.md#refunds-made-by-hand):
  *   the owner reads the week's money and the day's cash-up on the phone; the
  *   customer books again, pays online and cancels in time; the owner refunds
@@ -351,17 +352,32 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await row.getByText(/^in \d{1,2}:\d{2} [AP]M$/).waitFor();
     });
 
-    day.walkIn = await s.step(desk, "takes a walk-in at the counter: the next free hour on Court 2, the number first, paid in cash and checked in at once, and is back on the day list", async () => {
-      await dp.getByRole("link", { name: "New booking" }).tap();
-      await dp.waitForURL(/desk=1/);
-      const { price } = await firstFreeHour(dp, "Court 2");
-      await dp.getByLabel("Phone", { exact: true }).fill("0127788990");
-      await dp.getByLabel("Name", { exact: true }).fill("Wan Walk-in");
-      await dp.getByLabel("Check them in now").check();
+    day.walkIn = await s.step(desk, "takes a walk-in from Today without leaving the dashboard: the booking sheet opens in view and focused, the first free hour on Court 2, the number first, paid in cash and checked in at once, and the day list shows it picked out", async () => {
+      await dp.getByRole("button", { name: "Book a walk-in", exact: true }).tap();
+      const sheet = dp.getByRole("region", { name: "New booking", exact: true });
+      await sheet.waitFor();
+      // Opened in view on the tablet, with the focus in it (OPS-9, as a booking's own panels: OPS-5).
+      expect(await sheet.evaluate((el) => el === document.activeElement)).toBe(true);
+      expect(await sheet.evaluate((el) => {
+        const top = el.getBoundingClientRect().top;
+        return top >= 0 && top < window.innerHeight;
+      })).toBe(true);
+      await sheet.getByLabel("Court", { exact: true }).selectOption({ label: "Court 2" });
+      await sheet.getByRole("group", { name: "Free times on Court 2" }).getByRole("button").first().tap();
+      const choice = sheet.getByTestId("walk-in-choice");
+      await choice.getByText(/RM\d+/).waitFor();
+      const price = Number(/RM(\d+)/.exec(await choice.innerText())![1]);
+      await sheet.getByLabel("Phone", { exact: true }).fill("0127788990");
+      await sheet.getByLabel("Name", { exact: true }).fill("Wan Walk-in");
+      await sheet.getByLabel("Check them in now").check();
       expect(await fitsScreen(dp)).toBeLessThanOrEqual(1);
-      await dp.getByRole("button", { name: "Cash", exact: true }).tap();
-      await dp.waitForURL(/tab=bookings.*found=MS-/, { timeout: 15_000 });
-      const code = new URL(dp.url()).searchParams.get("found")!;
+      await sheet.getByRole("button", { name: "Cash", exact: true }).tap();
+      // Still on the dashboard: what was booked is shown above the list (and said to a screen reader: the first of the two), and the day list picks it out.
+      const said = dp.getByText(/^Booked MS-[A-Z0-9]+: Court 2 at \d{1,2}:\d{2} [AP]M, paid \(Cash\)\. Checked in\.$/).filter({ visible: true }).first();
+      await said.waitFor({ timeout: 15_000 });
+      expect(new URL(dp.url()).pathname).toBe("/admin");
+      const code = /MS-[A-Z0-9]+/.exec(await said.innerText())![0];
+      expect(new URL(dp.url()).searchParams.get("found")).toBe(code);
       const row = dayRow(dp, code);
       await row.getByText("Wan Walk-in").waitFor();
       await row.getByText(/^in \d{1,2}:\d{2} [AP]M$/).waitFor();

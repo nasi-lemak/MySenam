@@ -72,10 +72,13 @@ browser dialog.
 Staff book on the venue's own booking page while signed in to the dashboard
 (the counter): the customer is whoever stands in front of them, by name and
 number, and sign-offs are checked as the venue's staff see them
-([sign-offs](activities.md#sign-offs)). *New booking* on the Bookings tab
-(or the key *n*) opens that page in the same tab on the day being shown
-(`&desk=1`; for staff of several venues, a choice of venue), and the booking
-made there comes back to the day list ([a walk-in at the counter](#a-walk-in-at-the-counter)).
+([sign-offs](activities.md#sign-offs)). One court booked by time for the
+person at the desk is booked without leaving the dashboard, on the day list's
+own booking sheet, by the same request ([a walk-in from the day list](#a-walk-in-from-the-day-list)):
+*New booking* on the Bookings tab (or the key *n*), and *Book a walk-in* on
+[Today](#today), open it. Its *Full booking form* opens the venue's page in
+the same tab on the day being shown (`&desk=1`), at the court and time picked,
+and the booking made there comes back to the day list ([a walk-in at the counter](#a-walk-in-at-the-counter)).
 On *Court schedule*, a click on a free cell asks
 first: *Book this* opens the venue's page at that court, day and time
 (`/venue/:id?court=&date=&start=&sport=&desk=1`, which the page already reads),
@@ -187,6 +190,58 @@ The refusal panel's *Take payment now* (a number with strikes) still starts
 on cash: see [known limitations](../roadmap/known-limitations.md#the-front-desk).
 Tests: `tests/components/counter-walk-in.test.tsx`,
 `tests/counter-lookup.test.ts` (the scope, the prefixes, the throttle).
+
+### A walk-in from the day list
+
+The front desk books a walk-in, or a caller, without leaving the dashboard
+(`src/components/admin/WalkInSheet.tsx`). *New booking* above the day list (or
+*n*) opens the booking sheet under the day's toolbar, and *Book a walk-in* on
+[Today](#today) opens it under *Today*; either way it scrolls into view at its
+top and takes the keyboard's focus as it opens, at 1,024 × 768 and on a phone,
+and *Escape* or *Close* closes it with the focus back on the button that opened
+it, as a booking's own panels do ([the day list](#the-day-list)).
+
+- **What it books.** One court, booked by time, on the day the list shows
+  (written out in words in its heading); staff of several venues choose the
+  venue in it. It lists the courts with a free time that day, as the venue's
+  page reads them for its staff (`GET /api/availability`), and each court's
+  free starts as buttons to press, the soonest pressed first; a length from
+  those the court's rules allow from that start; how many, where the court is
+  priced or filled by the place. The price is the server's
+  (`GET /api/quote`), shown before booking.
+- **Who it is for.** The number first, with the venue's own customer on it
+  offered to fill in with one tap, exactly as at the counter
+  ([above](#a-walk-in-at-the-counter)); the name; an email if they give one.
+  The venue's waiver is ticked where it asks for one.
+- **Paid, unpaid, checked in.** *Book & paid:* has one button per counter
+  method (the method pressed, never assumed), and *Book unpaid* sends none;
+  a booking that costs nothing offers no payment. Booking for today, *Check
+  them in now* checks the booking in as it is made by the desk's own check-in.
+- **The same request as the counter.** It sends the counter form's own
+  `POST /api/bookings` for that choice (with an attempt key per choice of
+  court, day, start and length, kept for *Try again*:
+  [a booking sent twice](booking.md#a-booking-sent-twice)), so who may book,
+  the price (the total shown is sent as `expectedTotal`; a changed price is
+  said and booked at on the next press), the venue's policies and paying as it
+  is booked are the counter's, unchanged. A refusal is said as the sheet's
+  error with what was typed kept; no answer at all says it is not known
+  whether it was booked and *Try again* sends the same attempt.
+- **Afterwards.** The sheet closes; what was booked (code, court, time, paid
+  by what or unpaid, checked in or why not) is shown above the list and said
+  to a screen reader; the day is read again with the new booking picked out
+  and scrolled to (`&found=`).
+- **The full form for the rest.** A weekly booking, children or others taking
+  part, several courts, extras, a promo code, a pass, a concession, a member's
+  or resident's guest, a manager's booking outside the rules or past a policy,
+  and lanes sold by the game or given on arrival are booked on the venue's
+  page: the sheet's *Full booking form* opens it at the court and time picked
+  (`&desk=1`), and it comes back to the day list as above. A free cell on
+  *Court schedule* still opens that page.
+
+Tests: `tests/components/walk-in-sheet.test.tsx` (the same request as the
+counter form, compared field by field; in view and focused; a refusal; a lost
+answer; the day list after it), `tests/components/bookings-tab-day.test.tsx`,
+`tests/components/front-desk-day.test.tsx` (*n*).
 
 ### Another guardian by invitation
 
@@ -520,7 +575,9 @@ parts:
   the list; five of each show, then *n more*.
 - **The day in numbers:** bookings, expected, collected and outstanding.
 
-With nothing to decide or do it says so. The counts come from the panels
+*Book a walk-in* in its heading opens the staff booking sheet under it
+([a walk-in from the day list](#a-walk-in-from-the-day-list)). With nothing to
+decide or do it says so. The counts come from the panels
 below as they read themselves (the attention panel, the approvals queue and
 flags, the owed refunds), so *Today* makes no request of its own beyond the
 day list's. Another day shows the day's counts as before, with *Back to
