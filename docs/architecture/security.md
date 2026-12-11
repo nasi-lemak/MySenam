@@ -12,6 +12,7 @@ Every response carries (`src/lib/security-headers.ts`; the policy from `src/midd
 | `X-Frame-Options` | `DENY`, for browsers that do not read `frame-ancestors` |
 | `Strict-Transport-Security` | A year, not preloaded, and not for sub-domains (a storefront may be a venue's own domain, whose other sites are not ours to bind); ignored over plain HTTP |
 | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`; `strict-origin-when-cross-origin`; only geolocation, for *near me*, and the camera on the staff dashboard (`/admin`) alone, for [scanning customers in](../features/venue-operations.md#scanning-a-customers-qr-code) |
+| On *My Booking* (`/my-booking`) only | `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer` in place of the referrer policy above (`privatePageHeaders`), and a `no-referrer` meta tag: it is [drawn on the server](../features/booking.md#my-booking-drawn-on-the-server) for whoever proves the booking is theirs, and its address may carry the booking's link, so no browser or shared cache keeps it and its address is sent on to no site, this one included (`tests/my-booking-server.test.tsx`) |
 
 The middleware makes a fresh nonce for every request and names it in the
 policy, on the request (so Next.js puts it on its own scripts) and on the
@@ -111,8 +112,13 @@ holds it may do what the code and phone allow: the booking route answers it
 with the booking's phone, which the page uses for every action after, and
 `POST /api/payments` takes it in place of the phone. It goes where the
 booking's messages already go, so it gives nobody more than the inbox did.
-Pages keep it out of other sites' logs by the referrer policy
-(`strict-origin-when-cross-origin`), and the error log keeps no query.
+My Booking, which it opens, sends no referrer at all and is never cached
+([response headers](#response-headers)); other pages keep it out of other
+sites' logs by the referrer policy (`strict-origin-when-cross-origin`), and
+the error log keeps no query. The page puts the booking in what it draws only
+for its own link or the account whose booking it is, and adds no link of its
+own; Next.js writes the page's address into the page it sends, as for any
+address, so the link the address carries is there and nowhere else.
 
 ## Private links and who decides approvals
 

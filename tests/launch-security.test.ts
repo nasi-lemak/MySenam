@@ -91,7 +91,7 @@ describe("security headers", () => {
     expect(staff.get("Permissions-Policy")).toBe("camera=(self), microphone=(), geolocation=(self), payment=()");
     expect(STAFF_CAMERA_SOURCE).toBe("/admin/:path*");
     const rules = await (await import("../next.config")).default.headers!();
-    expect(rules.map((r) => r.source)).toEqual(["/:path*", "/admin/:path*"]);
+    expect(rules.map((r) => r.source)).toEqual(["/:path*", "/admin/:path*", "/my-booking"]);
   });
 
   it("makes a fresh, unguessable nonce for each response", () => {

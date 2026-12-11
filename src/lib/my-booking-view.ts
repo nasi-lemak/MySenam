@@ -1,0 +1,150 @@
+import type { User } from "./auth";
+import { accountBookings, type AccountBooking } from "./account-summary";
+import { checkBookingLink } from "./booking-access";
+import { normaliseBookingCode } from "./booking-code";
+import { bookingCancelTerms, cancelPolicy, cancelPolicyFor, struckOut } from "./cancel-policy";
+import { coachById } from "./coaching";
+import { getDb } from "./db";
+import { refuse } from "./entitlements";
+import { openGameOn } from "./games";
+import { holdPolicy } from "./holds";
+import { windowFor } from "./house-rules";
+import { customerCourt, laneHidden } from "./lanes";
+import { coachDifferences } from "./lesson-coaches";
+import { openLessonMove } from "./lesson-venue-moves";
+import { currentLocale } from "./locale";
+import { refundStatusFor, takesPaymentOnline } from "./payments";
+import { receiptPath } from "./receipts";
+import { reviewable, reviewPath } from "./reviews";
+import { rolesOnBookings } from "./rosters";
+import { addonsFor } from "./addons";
+import { cutoffFor } from "./sport-rules";
+import { ACCOUNT_BOOKING, findBooking, gameUnder, getClass, getCourt, getVenue, inductionStillNeeded } from "./store";
+import { addDays, todayISO } from "./time";
+import { doorFor, type Booking } from "./types";
+import { venueContact } from "./venue-contact";
+
+/**
+ * My Booking drawn on the server (`/my-booking`, B98; docs/features/booking.md#finding-your-booking).
+ *
+ * A booking is put in the page only where the request itself proves the page may show it, by the proofs that already
+ * open it: the booking's own signed link (`?code=…&t=…`, lib/booking-access.ts), still working; or a signed-in account
+ * whose booking it is (lib/store.ts `ACCOUNT_BOOKING`: made with the account, or under the address it proved), which is
+ * what the account's own list opens. A guardian of a child on somebody else's booking is not its booker and is shown
+ * none of it here (lib/family-bookings.ts). Anything else draws the lookup form as before, with no more said for a code
+ * that exists than for one that does not; a working link to a booking that has gone, and an expired one, say what the
+ * lookup by link says.
+ */
+
+/**
+ * What My Booking shows of one booking: what `GET /api/bookings` answers but its `link`, which the page never adds (the
+ * two are held equal by a test).
+ */
+export async function myBookingView(booking: Booking) {
+  const found = (await getCourt(booking.courtId))!;
+  const venue = (await getVenue(found.venueId))!;
+  // A lane given on arrival is not named before check-in (lib/lanes.ts).
+  const court = laneHidden(booking) ? customerCourt(found, booking, await currentLocale()) : found;
+  // The terms this booking was sold on (ADR 0069); the venue's current ones for a booking made before they were kept.
+  const terms = (await bookingCancelTerms(booking.id)) ?? { ...(await cancelPolicyFor(venue.id, booking.sport)), cutoffHours: await cutoffFor(venue.id, booking.sport, venue.cancelCutoffHours) };
+  const game = await gameUnder(booking.id);
+  return {
+    booking,
+    court,
+    venue: {
+      id: venue.id,
+      name: venue.name,
+      area: venue.area,
+      address: venue.address,
+      cancelCutoffHours: terms.cutoffHours,
+      timeZone: venue.timeZone,
+      lateCancelKeep: terms.lateKeep,
+      lateGiveBack: terms.giveBack,
+      strikeLimit: (await cancelPolicy(venue.id)).strikeLimit,
+      lastDate: addDays(todayISO(venue.timeZone), await windowFor(venue.id, [booking.phone])),
+      contact: venueContact(venue),
+    },
+    payOnline: await takesPaymentOnline(venue.id),
+    door: court.unmanned ? doorFor(venue, Math.round(booking.startHour * 60), Math.round(booking.endHour * 60)) : null,
+    inductionNeeded: booking.status === "confirmed" ? await inductionStillNeeded(booking) : false,
+    depositPercent:
+      booking.holdUntil && (booking.depositPaid ?? 0) === 0 && !(await struckOut(venue.id, booking.phone)).out
+        ? (await holdPolicy(venue.id)).depositPercent
+        : null,
+    addons: (await addonsFor([booking.id])).get(booking.id) ?? [],
+    supervisedBy: (await rolesOnBookings([booking.id])).get(booking.id) ?? [],
+    receiptUrl: booking.paymentStatus === "paid" && booking.totalPrice > 0 ? receiptPath(booking.code) : null,
+    reviewUrl: (await reviewable(booking.code)).ok ? reviewPath(booking.code) : null,
+    refunds: await refundStatusFor([booking.id]),
+    coachDifferences: booking.coachId
+      ? (await coachDifferences({ bookingId: booking.id }))
+          .flatMap((d) => (d.state === "cleared" ? [] : [{ ...d, state: d.state }]))
+          .map((d) => ({ changeId: d.changeId, amount: d.amount, coach: d.toCoach, state: d.state, via: d.via, receiptUrl: d.receipt ? receiptPath(d.receipt) : null }))
+      : [],
+    movedLesson: booking.coachId && booking.status === "confirmed" ? await openLessonMove(booking.id) : null,
+    openGameId: await openGameOn(booking.id),
+    openGamePlayers: game && game.status !== "cancelled" ? game.players : 0,
+    classTitle: booking.classId ? ((await getClass(booking.classId))?.name ?? null) : null,
+    coachName: booking.coachId ? ((await coachById(booking.coachId))?.name ?? null) : null,
+  };
+}
+
+export type MyBookingView = Awaited<ReturnType<typeof myBookingView>>;
+
+/** What the page starts from, read on the server for this request. */
+export interface MyBookingStart {
+  /** Whether an account is signed in: the page needs not ask. */
+  signedIn: boolean;
+  /** Signed in: the account's bookings, as `GET /api/my/bookings` answers them; null signed out. */
+  mine: AccountBooking[] | null;
+  /** The code the address names, made the code it is, to fill the form with; null for none. */
+  code: string | null;
+  /** Opened from the "your weekly booking ends" email: its renewal unfolded. */
+  renew: boolean;
+  /** The booking, where the request proved the page may show it; null otherwise. */
+  found: MyBookingView | null;
+  /** How it was proved: its own link (kept on this device, lib/device-bookings.ts), or the account. */
+  via: "link" | "account" | null;
+  /** A link that did not open it: run out, or not a working link to a booking (said as the lookup by link says it). */
+  refused: { error: string; code?: string } | null;
+}
+
+/** The page's start for this request: the address's `code`, `t` and `renew`, and who is signed in (or nobody). */
+export async function myBookingStart(input: { user: User | null; code?: string | null; token?: string | null; renew?: boolean }): Promise<MyBookingStart> {
+  const { user } = input;
+  const typed = input.code?.trim() ? input.code.trim().slice(0, 40) : null;
+  const code = typed ? normaliseBookingCode(typed).toUpperCase() : null;
+  const token = input.token?.trim() ? input.token.trim().slice(0, 100) : null;
+  const start: MyBookingStart = {
+    signedIn: user !== null,
+    mine: user ? (await accountBookings(user.id)).bookings : null,
+    code,
+    renew: input.renew === true,
+    found: null,
+    via: null,
+    refused: null,
+  };
+  if (!code) return start;
+  // The booking's own link: the same check as the lookup by link (lib/booking-access.ts `phoneForLink`).
+  const check = token ? checkBookingLink(code, token) : null;
+  if (check === "ok") {
+    const row = (await getDb().prepare("SELECT phone FROM bookings WHERE UPPER(code) = UPPER(?)").get(code)) as { phone: string } | undefined;
+    const booking = row ? await findBooking(code, row.phone) : null;
+    // No link is put in the page: the address already carries it, and the browser keeps it from there.
+    if (booking) return { ...start, found: await myBookingView(booking), via: "link" };
+  }
+  // One of the signed-in account's own bookings: opened as its list opens it, by its code and the number it was booked with.
+  if (user) {
+    const own = (await getDb()
+      .prepare(`SELECT b.phone FROM bookings b WHERE UPPER(b.code) = UPPER(?) AND ${ACCOUNT_BOOKING("b")}`)
+      .get(code, user.id, user.id)) as { phone: string } | undefined;
+    const booking = own ? await findBooking(code, own.phone) : null;
+    if (booking) return { ...start, found: await myBookingView(booking), via: "account" };
+  }
+  // A link that opened nothing says so, as the lookup by link does; a code alone fills the form and says nothing.
+  if (token) {
+    const expired = refuse("Q8A_LINK_EXPIRED");
+    start.refused = check === "expired" ? { error: expired.error, code: expired.code } : { error: "Booking not found. Check the code and phone number." };
+  }
+  return start;
+}

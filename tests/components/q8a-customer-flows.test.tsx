@@ -10,7 +10,8 @@ const { push, router } = vi.hoisted(() => {
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
 
 import LoginPage from "../../src/app/login/page";
-import MyBookingPage from "../../src/app/my-booking/page";
+import MyBookingClient from "../../src/app/my-booking/MyBookingClient";
+import { myBookingStartOf } from "../helpers/my-booking-start";
 import { forgetSignedInUser } from "../../src/components/signed-in";
 import ClaimPage from "../../src/app/waitlist/[token]/page";
 import AccountHub from "../../src/app/account/AccountHub";
@@ -132,10 +133,15 @@ describe("My Booking from a link (X2-8, X2-4)", () => {
   };
 
   it("opens the booking the link names without the phone typed, held as held in the reader's language", async () => {
+    window.localStorage.clear();
     at("/my-booking?code=MS-HELD01&t=abc.def");
-    route = (u) => (u.startsWith("/api/bookings?") ? json(found) : undefined);
-    await show(<MyBookingPage />, "zh");
-    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=MS-HELD01&t=abc.def");
+    // Drawn with the page, which the server read by the link (lib/my-booking-view.ts): nothing asked for it here (B98).
+    const { link: _sent, ...drawn } = found;
+    await show(<MyBookingClient start={myBookingStartOf({ code: "MS-HELD01", found: drawn })} />, "zh");
+    expect(called("/api/bookings?")).toEqual([]);
+    // Kept on this device by the address's own link, as a lookup keeps it.
+    expect(JSON.parse(window.localStorage.getItem("mysenam.bookings")!)[0]).toMatchObject({ code: "MS-HELD01", link: "/my-booking?code=MS-HELD01&t=abc.def" });
+    window.localStorage.clear();
     expect(screen.getByTestId("hold-notice").textContent).toMatch(/在线付款期间保留至 下午6:45/);
     expect(screen.getByRole("button", { name: /RM22/ })).toBeTruthy();
     // Paying sends the phone the link answered with, as typing it would.
@@ -147,13 +153,9 @@ describe("My Booking from a link (X2-8, X2-4)", () => {
   it("a court given back late, all of it kept, says nothing is refunded, never that the rest goes back", async () => {
     const paid = { ...heldBooking, holdUntil: null, paymentStatus: "paid", date: addDays(todayISO(), 1) };
     at("/my-booking?code=MS-HELD01&t=abc.def");
-    route = (u, init) =>
-      u.startsWith("/api/bookings?")
-        ? json({ ...found, booking: paid, venue: { ...found.venue, cancelCutoffHours: 1000, lateCancelKeep: null, lateGiveBack: true } })
-        : u === "/api/bookings/cancel" && init?.method === "POST"
-          ? json({ booking: { ...paid, status: "cancelled" }, kept: 22, refunds: [] })
-          : undefined;
-    await show(<MyBookingPage />);
+    route = (u, init) => (u === "/api/bookings/cancel" && init?.method === "POST" ? json({ booking: { ...paid, status: "cancelled" }, kept: 22, refunds: [] }) : undefined);
+    const drawn = { ...found, booking: paid, venue: { ...found.venue, cancelCutoffHours: 1000, lateCancelKeep: null, lateGiveBack: true } };
+    await show(<MyBookingClient start={myBookingStartOf({ code: "MS-HELD01", found: drawn })} />);
     await act(async () => void screen.getByRole("button", { name: "Give the court back (no refund)" }).click());
     const dialog = screen.getByRole("dialog", { name: "Give the court back?" });
     expect(within(dialog).getByTestId("cancel-consequences").textContent).toContain("giving the court back refunds nothing");
@@ -163,10 +165,20 @@ describe("My Booking from a link (X2-8, X2-4)", () => {
     expect(document.body.textContent).not.toContain("the rest goes back");
   });
 
+  it("a link that has run out says so in the reader's language, with its code filled in to type the number", async () => {
+    at("/my-booking?code=MS-HELD01&t=old.sig");
+    const refused = { error: "This link has run out. Type the booking code and the phone number it was booked with.", code: "Q8A_LINK_EXPIRED" };
+    await show(<MyBookingClient start={myBookingStartOf({ code: "MS-HELD01", refused })} />, "ms");
+    expect(screen.getByRole("alert").textContent).toContain("Pautan ini telah tamat tempoh.");
+    expect((screen.getByPlaceholderText("MS-XXXXXX") as HTMLInputElement).value).toBe("MS-HELD01");
+    expect(screen.queryByTestId("hold-notice")).toBeNull();
+    expect(called("/api/bookings?")).toEqual([]);
+  });
+
   it("a lookup by code and phone puts the booking's link, never the phone, in the address", async () => {
     at("/my-booking");
     route = (u) => (u.startsWith("/api/bookings?") ? json(found) : undefined);
-    await show(<MyBookingPage />);
+    await show(<MyBookingClient start={myBookingStartOf()} />);
     fireEvent.change(screen.getByPlaceholderText("MS-XXXXXX"), { target: { value: "ms-held01" } });
     fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: "0123000111" } });
     await act(async () => void fireEvent.submit(screen.getByRole("button", { name: "Find my booking" }).closest("form")!));
@@ -202,8 +214,11 @@ describe("My Booking, signed in", () => {
     const later = listed({ id: 2, code: "MS-LATER1", date: addDays(todayISO(), 5) });
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), phone: "0199999999" });
     const gone = listed({ id: 3, code: "MS-GONE01", date: addDays(todayISO(), -3) });
-    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [later, gone, soon], refunds: [] }) : u.startsWith("/api/bookings?") ? json(found) : undefined);
-    await show(<MyBookingPage />);
+    route = (u) => (u.startsWith("/api/bookings?") ? json(found) : undefined);
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [later, gone, soon] })} />);
+    // The account's bookings came with the page: nothing asked for them, or for who is signed in (B98).
+    expect(called("/api/my/bookings")).toEqual([]);
+    expect(called("/api/auth/me")).toEqual([]);
     const shown = [...screen.getByTestId("my-bookings").querySelectorAll("section [data-testid^='my-booking-']")].map((e) => e.getAttribute("data-testid"));
     expect(shown).toEqual(["my-booking-MS-SOON01", "my-booking-MS-LATER1"]);
     // Past ones are below, folded; the lookup by code is still there, folded.
@@ -222,8 +237,8 @@ describe("My Booking, signed in", () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), status: "confirmed" });
     const confirmed = { ...found, booking: { ...found.booking, status: "confirmed", paymentStatus: "paid" } };
-    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [soon], refunds: [] }) : u.startsWith("/api/bookings?") ? json(confirmed) : undefined);
-    await show(<MyBookingPage />);
+    route = (u) => (u.startsWith("/api/bookings?") ? json(confirmed) : undefined);
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [soon] })} />);
     await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
     expect(screen.getByTestId("find-players").getAttribute("href")).toBe("/games?booking=MS-SOON01");
   });
@@ -231,8 +246,7 @@ describe("My Booking, signed in", () => {
   it("points to the account page, where everything for the account is, and keeps its own list for the emails' links", async () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1) });
-    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [soon], refunds: [] }) : undefined);
-    await show(<MyBookingPage />);
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [soon] })} />);
     expect(within(screen.getByTestId("my-booking-to-account")).getByRole("link", { name: "Open your account" }).getAttribute("href")).toBe("/account");
     expect(screen.getByTestId("my-booking-MS-SOON01")).toBeTruthy();
   });
@@ -241,8 +255,8 @@ describe("My Booking, signed in", () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1) });
     const withGame = { ...found, booking: { ...found.booking, status: "confirmed", paymentStatus: "paid", paidVia: "credit" }, openGameId: 9, openGamePlayers: 2, classTitle: null, coachName: "Ravi" };
-    route = (u) => (u.startsWith("/api/my/bookings") ? json({ bookings: [soon], refunds: [] }) : u.startsWith("/api/bookings?") ? json(withGame) : undefined);
-    await show(<MyBookingPage />);
+    route = (u) => (u.startsWith("/api/bookings?") ? json(withGame) : undefined);
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [soon] })} />);
     await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
     expect(screen.queryByTestId("my-booking-to-account")).toBeNull();
     expect(screen.getByText("Lesson with Ravi · Court 1")).toBeTruthy();
@@ -252,8 +266,7 @@ describe("My Booking, signed in", () => {
 
   it("signed out, asks for the code as before and says signing in lists them", async () => {
     at("/my-booking");
-    route = (u) => (u.startsWith("/api/my/bookings") ? json({ error: "Please sign in." }, false, 401) : undefined);
-    await show(<MyBookingPage />);
+    await show(<MyBookingClient start={myBookingStartOf()} />);
     expect(screen.queryByTestId("my-bookings")).toBeNull();
     // Nobody signed in: the account's bookings are not asked, so not refused (B98).
     expect(called("/api/my/bookings")).toEqual([]);
@@ -273,8 +286,8 @@ describe("My Booking, signed in", () => {
       ])
     );
     window.localStorage.setItem("mysenam.guest", JSON.stringify({ name: "Bala", phone: "0123000111", email: "" }));
-    route = (u) => (u.startsWith("/api/my/bookings") ? json({ error: "Please sign in." }, false, 401) : u.startsWith("/api/bookings?") ? json(found) : undefined);
-    await show(<MyBookingPage />);
+    route = (u) => (u.startsWith("/api/bookings?") ? json(found) : undefined);
+    await show(<MyBookingClient start={myBookingStartOf()} />);
     const list = screen.getByTestId("device-bookings");
     expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/my-booking?code=MS-SOON02&t=x.y"]);
     expect(within(list).getByText("MS-SOON02")).toBeTruthy();

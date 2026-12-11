@@ -70,6 +70,21 @@ export function staffCameraHeaders(): { key: string; value: string }[] {
 }
 
 /**
+ * My Booking (`/my-booking`, B98): drawn on the server for whoever proves the booking is theirs, by its signed link in the
+ * address or by their account, so never kept by a browser's or a shared cache, and its address (which may carry that
+ * link) never sent on as a referrer, not even to this site. Sent after `securityHeaders`, so it replaces that one
+ * header there.
+ */
+export const PRIVATE_PAGE_SOURCE = "/my-booking";
+
+export function privatePageHeaders(): { key: string; value: string }[] {
+  return [
+    { key: "Cache-Control", value: "private, no-store" },
+    { key: "Referrer-Policy", value: "no-referrer" },
+  ];
+}
+
+/**
  * The policy on a supporting document handed out by the app (an approval
  * application's PDF or image; lib/approval-documents.ts): nothing may load or
  * run, the document is sandboxed as if from another origin, and nothing may

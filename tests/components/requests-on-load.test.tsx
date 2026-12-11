@@ -34,7 +34,8 @@ import { forgetStaffRole, rememberStaffRole, useStaffRole } from "../../src/comp
 import { accountSummaryOf } from "../helpers/account-summary";
 import { buildAgenda, ME } from "../../src/lib/agenda";
 import PinMap from "../../src/components/PinMap";
-import MyBookingPage from "../../src/app/my-booking/page";
+import MyBookingClient from "../../src/app/my-booking/MyBookingClient";
+import { myBookingStartOf } from "../helpers/my-booking-start";
 import { ApprovalsReview, RevocationFlags } from "../../src/components/admin/ApprovalsPanel";
 import { forgetSignedInUser } from "../../src/components/signed-in";
 
@@ -351,39 +352,44 @@ describe("requests that can wait or go (B98)", () => {
     expect(screen.getByTestId("map-credit").getAttribute("href")).toBe("https://www.openstreetmap.org/copyright");
   });
 
-  it("My Booking from a link, signed out, does not ask the account's bookings (no 401): the header's answer says nobody is signed in", async () => {
+  it("My Booking from a link, signed out, is drawn with its booking and asks nothing itself: only the header asks who is signed in", async () => {
     window.history.replaceState(null, "", "/my-booking?code=MS-ABC123&t=abc.def");
     const urls = asked((u) => (u.startsWith("/api/auth/me") ? { user: null } : u.startsWith("/api/bookings?") ? [404, { error: "Booking not found" }] : undefined));
+    const booking = { id: 1, code: "MS-ABC123", courtId: 3, classId: null, date: "2030-05-01", startHour: 18, endHour: 19, name: "Aina", phone: "0123000111", status: "confirmed", paymentStatus: "paid", totalPrice: 20, checkInToken: null, players: 1 };
+    const found = { booking, court: { id: 3, name: "Court 1", unmanned: false }, venue: { name: "Arena", area: "PJ", address: "1 Jalan", cancelCutoffHours: 0, timeZone: "Asia/Kuala_Lumpur" }, payOnline: false };
     await act(async () =>
       void render(
         <LanguageProvider locale="en">
           <AuthNav />
-          <MyBookingPage />
+          <MyBookingClient start={myBookingStartOf({ code: "MS-ABC123", found })} />
         </LanguageProvider>
       )
     );
     await settle();
+    expect(screen.getByText("MS-ABC123")).toBeTruthy();
     expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
     expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toEqual([]);
-    // The booking the link names is still looked up.
-    expect(urls.filter((u) => u.startsWith("/api/bookings?code=MS-ABC123"))).toHaveLength(1);
+    // The booking the link names came with the page (B98): not looked up again.
+    expect(urls.filter((u) => u.startsWith("/api/bookings?"))).toEqual([]);
     window.history.replaceState(null, "", "/");
   });
 
-  it("My Booking signed in asks the account's bookings once, after the header's one question", async () => {
+  it("My Booking signed in is drawn with the account's bookings: it asks neither who is signed in nor the bookings", async () => {
     window.history.replaceState(null, "", "/my-booking");
     const urls = asked((u) => (u.startsWith("/api/auth/me") ? { user: { id: 7, name: "Aina Rahman" } } : u.startsWith("/api/my/bookings") ? { bookings: [], refunds: [] } : undefined));
     await act(async () =>
       void render(
         <LanguageProvider locale="en">
           <AuthNav />
-          <MyBookingPage />
+          <MyBookingClient start={myBookingStartOf({ mine: [] })} />
         </LanguageProvider>
       )
     );
     await settle();
+    expect(screen.getByTestId("my-booking-to-account")).toBeTruthy();
+    // The header's one question is its own; the page asks nothing (B98).
     expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
-    expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toHaveLength(1);
+    expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toEqual([]);
     window.history.replaceState(null, "", "/");
   });
 
