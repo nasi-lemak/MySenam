@@ -17,6 +17,7 @@ import { enter, enterAs, myEntry, tournamentDetail, createTournament, withdraw, 
 import {
   acceptInvitation,
   addOwnChild,
+  answerCaptainProposal,
   archiveTeam,
   createInviteLink,
   createTeam,
@@ -24,13 +25,13 @@ import {
   leaveTeam,
   myTeams,
   previewInvitation,
+  proposeCaptain,
   removeMember,
   restoreTeam,
   setMemberDetails,
   teamHistory,
   teamHousekeeping,
   teamView,
-  transferCaptain,
   updateTeam,
   withdrawInvitation,
   MAX_TEAMS_PER_CAPTAIN,
@@ -290,13 +291,14 @@ describe("a team's life", () => {
     expect(await removeMember(b.id, t.id, bid)).toMatchObject({ ok: false, code: "TM_CAPTAIN_ONLY" });
     expect((await removeMember(cap.id, t.id, bid)).ok).toBe(true);
     expect((await mail(b.email)).some((x) => x.subject.includes("off"))).toBe(true);
-    // Handing it on goes to a member with an account who has said they are an adult.
+    // Handing it on is asking a member with an account who has said they are an adult; they become captain by accepting (ADR 0102).
     const c = await adult({ name: "Chong" });
     await joinTeam(t, cap, c);
     const cid = await memberId(t, cap, "Chong");
-    expect(await transferCaptain(c.id, t.id, cid)).toMatchObject({ ok: false, code: "TM_CAPTAIN_ONLY" });
-    const handed = await transferCaptain(cap.id, t.id, cid);
-    expect(handed).toMatchObject({ ok: true });
+    expect(await proposeCaptain(c.id, t.id, cid)).toMatchObject({ ok: false, code: "TM_CAPTAIN_ONLY" });
+    expect(await proposeCaptain(cap.id, t.id, cid)).toMatchObject({ ok: true });
+    expect((await teamView(t.id, c.id))!.isCaptain).toBe(false);
+    expect(await answerCaptainProposal(c.id, t.id, true)).toMatchObject({ ok: true });
     expect((await teamView(t.id, c.id))!.isCaptain).toBe(true);
     expect((await teamView(t.id, cap.id))!.isCaptain).toBe(false);
     expect((await teamView(t.id, cap.id))!.roster).toHaveLength(2);
@@ -651,7 +653,7 @@ describe("privacy", () => {
     expect(mine.teams).toEqual([expect.objectContaining({ team: t.name, role: "member", declared_birth_date: "1991-01-01", on_behalf_of: null })]);
   });
 
-  it("hands the captaincy to the longest-standing adult member when the captain's account is erased, and archives a team nobody can lead", async () => {
+  it("asks the longest-standing adult member to take the team on when the captain's account is erased, and archives a team nobody can lead", async () => {
     const cap = await adult({ name: "Captain" });
     const t = await team(cap);
     const a = await adult({ name: "Aina" });
@@ -663,6 +665,9 @@ describe("privacy", () => {
     const entry = await enter(cap, tour.id, { teamId: t.id, rosterMemberIds: ids });
     if (!entry.ok) throw new Error(entry.error);
     expect(await eraseCustomer(cap.id)).toMatchObject({ ok: true });
+    // Nobody is appointed: the team has no captain until Aina, asked, accepts (ADR 0102).
+    expect((await teamView(t.id, a.id))!).toMatchObject({ isCaptain: false, captainName: null, captainProposal: { toYou: true, by: null } });
+    expect(await answerCaptainProposal(a.id, t.id, true)).toMatchObject({ ok: true });
     const view = (await teamView(t.id, a.id))!;
     expect(view.isCaptain).toBe(true);
     expect(view.roster!.map((m) => m.name).sort()).toEqual(["Aina", "Bala"]);

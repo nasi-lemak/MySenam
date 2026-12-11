@@ -928,8 +928,12 @@ describe("racing and erasure", () => {
     expect(staff.roster!.map((r) => r.name)).not.toContain(home.players[0].name);
     const lineups = (await getDb().prepare("SELECT name FROM team_fixture_lineups WHERE fixture_id = ?").all(f.id)) as { name: string }[];
     expect(lineups.map((x) => x.name)).not.toContain(home.players[0].name);
-    // The captain's erasure: the team goes on under the longest-standing adult member.
+    // The captain's erasure: the longest-standing adult member is asked, and the team goes on under them once they accept (ADR 0102).
     expect(await eraseCustomer(home.captain.id)).toMatchObject({ ok: true });
+    const asked = (await getDb().prepare("SELECT captain_user_id FROM teams WHERE id = ?").get(home.team.id)) as { captain_user_id: number | null };
+    expect(asked.captain_user_id).toBeNull();
+    const { answerCaptainProposal } = await import("../src/lib/teams");
+    expect(await answerCaptainProposal(home.players[1].id, home.team.id, true)).toMatchObject({ ok: true });
     const after = (await getDb().prepare("SELECT captain_user_id FROM teams WHERE id = ?").get(home.team.id)) as { captain_user_id: number | null };
     expect(after.captain_user_id).toBe(home.players[1].id);
     expect((await teamLeagueDetail(l.id, { viewerId: home.players[1].id }))!.entered.find((e) => e.id === home.leagueTeamId)).toMatchObject({ captain: true });

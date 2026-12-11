@@ -67,7 +67,8 @@ async function windowOverrideAlerts(venueIds: number[] | null) {
  * And `messageModeration` (same readers): open reports of messages by number and age, automatic suspensions to review with their date, and requests for a review (ADR 0059).
  * And `people` (ADR 0072): players' answers to hosts' no-show marks waiting for a decision, older marks that count everywhere, and hosts whose marks are
  * often reversed (managers and the owner); passes, memberships and vouchers ending within two weeks; passes nearly used; strikes lately and numbers at the limit;
- * coaches with lessons coming and no email address (lib/people-attention.ts).
+ * coaches with lessons coming and no email address; and children on teams whom nobody acts for now, by team and since when, nothing of
+ * the child (managers and the owner, ADR 0102) (lib/people-attention.ts).
  */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
     accountsOverdue: await overdueAccountsAttention(admin.venueIds ?? null),
     // Private hire enquiries nobody has answered, with a nudge for the ones waiting longest (lib/enquiries.ts).
     enquiries: await enquiriesAttention(admin.venueIds ?? null),
-    // People (lib/people-attention.ts): no-show marks answered, what ends soon, strikes, coaches nobody can tell.
+    // People (lib/people-attention.ts): no-show marks answered, what ends soon, strikes, coaches nobody can tell, children on teams nobody acts for.
     people: await peopleAttention(admin),
   });
 }

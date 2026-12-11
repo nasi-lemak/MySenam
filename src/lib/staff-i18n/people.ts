@@ -63,6 +63,11 @@ const en = {
   "ppls.coach.line": "{coach} ({venue}): {lessons} lesson(s) from {date}.",
   "ppls.coach.link": "Has a schedule link.",
   "ppls.coach.help": "Nothing is sent to them. Tell them another way, or add their address: they are then told of every lesson still to come.",
+  "ppls.ng.title_one": "{n} child on a team has nobody acting for them",
+  "ppls.ng.title_other": "{n} children on teams have nobody acting for them",
+  "ppls.ng.line": "A child on {team}: nobody has acted for them since {date}.",
+  "ppls.ng.lineVenue": "A child on {team} ({venue}): nobody has acted for them since {date}.",
+  "ppls.ng.help": "Their guardians' authority ended (revoked, paused for review, or their account closed). They stay on the team and are picked for nothing new; nothing of them is shown here. The team's captain can take them off, or a guardian can be recorded for them (Venues → Participants); the line then goes. Nothing is deleted. Interim, pending legal and child-safeguarding review.",
   // The coach report: lessons not yet held
   "ppls.cpay.scheduled": "Still to come",
   "ppls.cpay.scheduledNote": "Lessons in the period that have not ended yet are counted apart, under Still to come: they are booked, not delivered, and owe the coach nothing yet.",

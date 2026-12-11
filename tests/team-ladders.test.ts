@@ -38,7 +38,7 @@ import {
 } from "../src/lib/ladders";
 import { selfEntrant } from "../src/lib/competition-entrants";
 import { joinTeam, reportTeamResult, setTeamLineup, teamViews } from "../src/lib/team-ladders";
-import { acceptInvitation, archiveTeam, createInviteLink, createTeam, forgetTeamsOfUser, removeMember, teamView, transferCaptain, type Team } from "../src/lib/teams";
+import { acceptInvitation, answerCaptainProposal, archiveTeam, createInviteLink, createTeam, forgetTeamsOfUser, proposeCaptain, removeMember, teamView, type Team } from "../src/lib/teams";
 import { requestLadderForfeit } from "../src/lib/team-forfeits";
 import * as adminLadder from "../src/app/api/admin/ladders/[id]/route";
 import * as adminForfeits from "../src/app/api/admin/ladders/[id]/forfeit-requests/route";
@@ -446,8 +446,9 @@ describe("a team leaving", () => {
     const { l, sides } = await populated(3);
     const [, mid, low] = sides;
     expect(await archiveTeam(mid.captain.id, mid.team.id)).toMatchObject({ ok: false, code: "TM_ARCHIVE_ENTERED" });
-    // Handed over, the new captain acts for the place.
-    expect(await transferCaptain(mid.captain.id, mid.team.id, mid.members[1])).toMatchObject({ ok: true });
+    // Handed over (asked, and accepted: ADR 0102), the new captain acts for the place.
+    expect(await proposeCaptain(mid.captain.id, mid.team.id, mid.members[1])).toMatchObject({ ok: true });
+    expect(await answerCaptainProposal(mid.players[0].id, mid.team.id, true)).toMatchObject({ ok: true });
     expect((await myPlaces(mid.players[0].id, l.id)).map((p) => p.playerId)).toEqual([mid.place]);
     expect(await myPlaces(mid.captain.id, l.id)).toEqual([]);
     const made = ok(await challenge(low.captain.id, l.id, low.place!, mid.place!, {}));

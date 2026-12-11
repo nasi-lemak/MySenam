@@ -49,6 +49,15 @@ import type { Refusal } from "./types";
  * name and sport, and only if the captain published it. An event a team is
  * entered in shows the name the captain entered it as (the captain's act),
  * as a typed team always did.
+ *
+ * **Captaincy is accepted, never handed over** (ADR 0102, decided 11 December
+ * 2026). The captain asks a member with an account of their own who has said
+ * they are an adult (never a child); that member becomes captain only by
+ * accepting, and until then the captain stays captain. The captain may
+ * withdraw the request and the member may decline; it lapses if the member
+ * leaves, is taken off or erased, or no longer says they are an adult. A team
+ * whose captain's account is erased has no captain until a member it asks
+ * accepts (`askNextCaptain`).
  */
 
 export const MAX_TEAMS_PER_CAPTAIN = 5;
@@ -117,6 +126,12 @@ export interface Team {
   isCaptain?: boolean;
   /** For the captain: invitations out and not yet used. */
   invitations?: TeamInvitationOut[];
+  /**
+   * An open request that a member become the captain (ADR 0102, decided 11 December 2026: captaincy is accepted, never handed
+   * over): to the captain, whom they asked and since when; to the member asked, that it is them and who asked (`by` null: the app
+   * asked, the team having no captain). Nobody else sees it.
+   */
+  captainProposal?: { memberId: number; name: string; at: string; toYou: boolean; by: string | null };
   /** To somebody who was on the team (or a child they act for was) and is no longer: the team's name and sport only, and its history of their time on it (B118). */
   former?: boolean;
 }
@@ -264,12 +279,17 @@ export async function teamView(teamId: number, viewerId: number | null): Promise
       joinedAt: m.joined_at,
     } satisfies TeamMember;
   });
+  const proposal = await openProposal(teamId);
+  const askedMe = proposal !== null && proposal.userId === viewerId;
   return {
     ...team,
     roster,
     mine: mine.map((m) => ({ memberId: m.id, participantId: m.participant_id, role: m.role })),
     isCaptain: captain,
     ...(captain ? { invitations: await openInvitations(teamId) } : {}),
+    ...(proposal && (captain || askedMe)
+      ? { captainProposal: { memberId: proposal.memberId, name: firstName(proposal.name), at: proposal.at, toYou: askedMe, by: proposal.byName ? firstName(proposal.byName) : null } }
+      : {}),
   };
 }
 
@@ -432,6 +452,39 @@ async function childNameForCaptain(teamId: number, participantId: number, name: 
   const t = await teamRow(teamId);
   if (t?.captainUserId && (await restrictedFrom(t.captainUserId, [participantId])).has(participantId)) return null;
   return name;
+}
+
+/**
+ * Names of a team's people as `viewerId` may be told them, in a refusal or on an entry of theirs (ADR 0102): an adult's as recorded;
+ * a child's only to the team's captain (unless a safeguarding step keeps that captain from the child, `restrictedFrom`) and to an
+ * account that acts for the child now; to anybody else, a former captain or a former guardian among them, "a junior player".
+ */
+export async function namesAsSeenBy(teamId: number | null, viewerId: number, rows: { participantId: number | null; name: string }[]): Promise<string[]> {
+  const ids = [...new Set(rows.map((r) => r.participantId).filter((x): x is number => x !== null))];
+  if (ids.length === 0) return rows.map((r) => r.name);
+  const captain = teamId !== null && (await teamRow(teamId))?.captainUserId === viewerId;
+  const kept = captain ? await restrictedFrom(viewerId, ids) : new Set<number>();
+  const own = new Set(
+    ((await getDb()
+      .prepare(`SELECT p.id FROM participants p WHERE p.id IN (${ids.map(() => "?").join(",")}) AND ${ACTS_FOR("p")}`)
+      .all(...ids, viewerId, viewerId)) as { id: number }[]).map((r) => Number(r.id))
+  );
+  return rows.map((r) => (r.participantId === null || own.has(r.participantId) || (captain && !kept.has(r.participantId)) ? r.name : ENGLISH("rt.junior")));
+}
+
+/**
+ * The roster of names on a tournament entry that names a team, as the account that made the entry may see it now: a child named only
+ * while it is the team's captain and not kept from the child, or acts for them (`namesAsSeenBy`). Null for an entry naming no team.
+ */
+export async function entryRosterAsSeenBy(entryId: number, viewerId: number): Promise<string[] | null> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT x.name, m.participant_id, e.team_id FROM tournament_entry_members x JOIN tournament_entries e ON e.id = x.entry_id
+         LEFT JOIN team_members m ON m.id = x.team_member_id WHERE x.entry_id = ? ORDER BY x.id`
+    )
+    .all(entryId)) as { name: string; participant_id: number | null; team_id: number | null }[];
+  if (rows.length === 0) return null;
+  return namesAsSeenBy(rows[0].team_id, viewerId, rows.map((r) => ({ participantId: r.participant_id, name: r.name })));
 }
 
 /** Everybody on the team (a child's guardian for them) is told, but for the one who acted. */
@@ -751,11 +804,13 @@ async function dropFromRosters(memberId: number, why: "left" | "removed"): Promi
 async function endMembership(m: MemberRow, status: "left" | "removed"): Promise<void> {
   await getDb().prepare("UPDATE team_members SET status = ?, left_at = datetime('now'), role = 'member' WHERE id = ?").run(status, m.id);
   await dropFromRosters(m.id, status);
+  // A request that they captain the team lapses with their place (ADR 0102).
+  await proposalLapses(m);
 }
 
 /**
  * Leave a team: the member themself, or the guardian for a child. The captain
- * hands the team to somebody else first (or archives it); leaving takes the
+ * asks somebody else to captain it, who accepts, first (or archives it); leaving takes the
  * member off event rosters not yet played, as it does for a team entered in
  * an event. What was played stays in the team's history.
  */
@@ -802,33 +857,202 @@ export async function removeMember(captainId: number, teamId: number, memberId: 
   return { ok: true, value: (await teamView(teamId, captainId))! };
 }
 
+// ------------------------------------------------------------ captaincy, accepted (ADR 0102)
+
 /**
- * The captain handing the team to a member with an account of their own who
- * has said they are 18 or over. At once, and the new captain is told; the old
- * one stays a member.
+ * The open request that a member become this team's captain, if it can still be accepted: the member is on the team with an
+ * account of their own and has said they are an adult, and the team is active. One that can no longer be (they left, were taken
+ * off or erased, or no longer say they are an adult) has lapsed and reads as none (owner's decision of 11 December 2026).
  */
-export async function transferCaptain(captainId: number, teamId: number, toMemberId: unknown): Promise<TeamResult<Team>> {
+async function openProposal(teamId: number): Promise<{ memberId: number; userId: number; name: string; joinedAt: string; byName: string | null; byUserId: number | null; at: string } | null> {
+  const r = (await getDb()
+    .prepare(
+      `SELECT m.id, m.user_id, m.status, m.joined_at, u.name, t.status AS team_status, t.proposed_captain_by AS by_id, b.name AS by_name, t.proposed_captain_at AS at
+         FROM teams t JOIN team_members m ON m.id = t.proposed_captain_member_id LEFT JOIN users u ON u.id = m.user_id LEFT JOIN users b ON b.id = t.proposed_captain_by
+        WHERE t.id = ?`
+    )
+    .get(teamId)) as
+    | { id: number; user_id: number | null; status: string; joined_at: string; name: string | null; team_status: string; by_id: number | null; by_name: string | null; at: string }
+    | undefined;
+  if (!r || r.user_id === null || r.status !== "member" || r.team_status !== "active" || (await declaredAdult(r.user_id)) !== true) return null;
+  return { memberId: r.id, userId: r.user_id, name: r.name ?? "", joinedAt: r.joined_at, byName: r.by_name, byUserId: r.by_id, at: r.at };
+}
+
+const clearProposal = (teamId: number) =>
+  getDb().prepare("UPDATE teams SET proposed_captain_member_id = NULL, proposed_captain_by = NULL, proposed_captain_at = NULL WHERE id = ?").run(teamId);
+
+/** Who may be asked to captain a team: a member with an account of their own (never a child) who has said they are 18 or over. */
+async function captainRefusal(to: MemberRow | undefined, teamId: number): Promise<TeamRefusal | null> {
+  if (!to || to.team_id !== teamId || to.status !== "member") return teamRefusal("TM_NOT_MEMBER", {}, 404);
+  if (to.user_id === null || to.role === "captain" || (await declaredAdult(to.user_id)) !== true) return teamRefusal("TM_TRANSFER_TO");
+  return null;
+}
+
+/**
+ * The captain asking a member with an account of their own who has said they are 18 or over to take the team on. Nothing changes
+ * until they accept: the captain stays captain, and may withdraw the request; the member is emailed and answers on the team's page.
+ * One request at a time (`TM_CAPTAIN_ASKED`: withdraw the one open first).
+ */
+export async function proposeCaptain(captainId: number, teamId: number, toMemberId: unknown): Promise<TeamResult<Team>> {
   const cap = await captainOf(captainId, teamId);
   if (!cap.ok) return cap;
   const to = Number.isInteger(toMemberId) ? await memberRow(toMemberId as number) : undefined;
-  if (!to || to.team_id !== teamId || to.status !== "member") return teamRefusal("TM_NOT_MEMBER", {}, 404);
-  if (to.user_id === null || to.role === "captain" || (await declaredAdult(to.user_id)) !== true) return teamRefusal("TM_TRANSFER_TO");
-  await withTransaction(async () => {
+  const refused = await captainRefusal(to, teamId);
+  if (refused) return refused;
+  const done = await withTransaction(async (): Promise<TeamResult<boolean>> => {
     const db = getDb();
     await db.prepare("SELECT id FROM teams WHERE id = ? FOR UPDATE").get(teamId);
-    await db.prepare("UPDATE team_members SET role = 'member' WHERE team_id = ? AND role = 'captain' AND status = 'member'").run(teamId);
-    await db.prepare("UPDATE team_members SET role = 'captain' WHERE id = ?").run(to.id);
-    await db.prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(to.user_id, teamId);
+    const open = await openProposal(teamId);
+    if (open?.memberId === to!.id) return { ok: true, value: false };
+    if (open) return teamRefusal("TM_CAPTAIN_ASKED", { name: firstName(open.name) });
+    await db.prepare("UPDATE teams SET proposed_captain_member_id = ?, proposed_captain_by = ?, proposed_captain_at = datetime('now') WHERE id = ?").run(to!.id, captainId, teamId);
+    return { ok: true, value: true };
   });
-  await tellMember(
-    to,
-    null,
-    (tr) => tr("tm.mail.captain.s", { team: cap.value.name }),
-    (tr) => tr("tm.mail.captain.b", { team: cap.value.name }),
-    `${baseUrl()}/teams/${teamId}`
-  );
-  // The old captain is a member still, and may see the team as one.
+  if (!done.ok) return done;
+  if (done.value) {
+    const by = (await getDb().prepare("SELECT name FROM users WHERE id = ?").get(captainId)) as { name: string };
+    await tellMember(
+      to!,
+      null,
+      (tr) => tr("tm.mail.captainAsk.s", { by: firstName(by.name), team: cap.value.name }),
+      (tr) => tr("tm.mail.captainAsk.b", { by: firstName(by.name), team: cap.value.name }),
+      `${baseUrl()}/teams/${teamId}`,
+      true
+    );
+  }
   return { ok: true, value: (await teamView(teamId, captainId))! };
+}
+
+/** The captain withdrawing their request before it is answered: nothing changes, and the member asked is told. */
+export async function withdrawCaptainProposal(captainId: number, teamId: number): Promise<TeamResult<Team>> {
+  const cap = await captainOf(captainId, teamId);
+  if (!cap.ok) return cap;
+  const open = await withTransaction(async () => {
+    await getDb().prepare("SELECT id FROM teams WHERE id = ? FOR UPDATE").get(teamId);
+    const was = await openProposal(teamId);
+    await clearProposal(teamId);
+    return was;
+  });
+  if (!open) return teamRefusal("TM_NO_CAPTAIN_PROPOSAL", {}, 404);
+  const m = await memberRow(open.memberId);
+  if (m)
+    await tellMember(
+      m,
+      null,
+      (tr) => tr("tm.mail.captainWithdrawn.s", { team: cap.value.name }),
+      (tr) => tr("tm.mail.captainWithdrawn.b", { team: cap.value.name }),
+      `${baseUrl()}/teams/${teamId}`
+    );
+  return { ok: true, value: (await teamView(teamId, captainId))! };
+}
+
+/**
+ * The member asked answering. Accepting makes them the captain (checked again: still on the team, their own account, a declared
+ * adult; and within the limit of teams one person captains, with no other active team of theirs by that name); the captain who asked
+ * becomes an ordinary member and is told. Declining changes nothing, and whoever asked is told; on a team with no captain, the next
+ * longest-standing adult member is asked instead (`askNextCaptain`).
+ */
+export async function answerCaptainProposal(userId: number, teamId: number, accept: boolean): Promise<TeamResult<Team | null>> {
+  const done = await withTransaction(async (): Promise<TeamResult<{ name: string; memberId: number; joinedAt: string; by: number | null; captainless: boolean }>> => {
+    const db = getDb();
+    await db.prepare("SELECT id FROM teams WHERE id = ? FOR UPDATE").get(teamId);
+    const team = await teamRow(teamId);
+    const open = team ? await openProposal(teamId) : null;
+    if (!team || !open || open.userId !== userId) return teamRefusal("TM_NO_CAPTAIN_PROPOSAL", {}, 404);
+    const out = { name: team.name, memberId: open.memberId, joinedAt: open.joinedAt, by: team.captainUserId, captainless: team.captainUserId === null };
+    if (!accept) {
+      await clearProposal(teamId);
+      return { ok: true, value: out };
+    }
+    // One person captains at most a few active teams, no two of them by the same name (as when they start one).
+    await db.prepare("SELECT id FROM users WHERE id = ? FOR UPDATE").get(userId);
+    const { n } = (await db.prepare("SELECT COUNT(*)::int AS n FROM teams WHERE captain_user_id = ? AND status = 'active'").get(userId)) as { n: number };
+    if (n >= MAX_TEAMS_PER_CAPTAIN) return teamRefusal("TM_TOO_MANY", { n: MAX_TEAMS_PER_CAPTAIN });
+    if (await db.prepare("SELECT 1 FROM teams WHERE captain_user_id = ? AND status = 'active' AND lower(name) = lower(?) AND id <> ?").get(userId, team.name, teamId))
+      return teamRefusal("TM_NAME_TAKEN");
+    await db.prepare("UPDATE team_members SET role = 'member' WHERE team_id = ? AND role = 'captain' AND status = 'member'").run(teamId);
+    await db.prepare("UPDATE team_members SET role = 'captain' WHERE id = ?").run(open.memberId);
+    await db.prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(userId, teamId);
+    await clearProposal(teamId);
+    return { ok: true, value: out };
+  });
+  if (!done.ok) return done;
+  const { name, by, captainless } = done.value;
+  const who = (await getDb().prepare("SELECT name FROM users WHERE id = ?").get(userId)) as { name: string };
+  const link = `${baseUrl()}/teams/${teamId}`;
+  if (accept) {
+    await emailPlayer({ venueId: null, userId, subject: (tr) => tr("tm.mail.captain.s", { team: name }), body: (tr) => tr("tm.mail.captain.b", { team: name }), link });
+    if (by !== null)
+      await emailPlayer({
+        venueId: null,
+        userId: by,
+        subject: (tr) => tr("tm.mail.captainAccepted.s", { name: firstName(who.name), team: name }),
+        body: (tr) => tr("tm.mail.captainAccepted.b", { name: firstName(who.name), team: name }),
+        link,
+      });
+  } else if (!captainless && by !== null) {
+    await emailPlayer({
+      venueId: null,
+      userId: by,
+      subject: (tr) => tr("tm.mail.captainDeclined.s", { name: firstName(who.name), team: name }),
+      body: (tr) => tr("tm.mail.captainDeclined.b", { name: firstName(who.name), team: name }),
+      link,
+    });
+  } else if (captainless) await askNextCaptain(teamId, { after: { joinedAt: done.value.joinedAt, id: done.value.memberId }, tell: true });
+  return { ok: true, value: await teamView(teamId, userId) };
+}
+
+/**
+ * A team with no captain (its captain's account erased, or the member asked to take it on declined, left or can no longer): the
+ * longest-standing member with an account of their own who has said they are an adult, after `after` in that order, is asked to take
+ * it on, and becomes captain only by accepting (never appointed). With nobody left to ask, it is withdrawn from what it is entered in
+ * and archived, as a team nobody can lead always was; with `tell`, its members are told why.
+ */
+async function askNextCaptain(teamId: number, opts: { after?: { joinedAt: string; id: number }; except?: number; tell?: boolean } = {}): Promise<void> {
+  const db = getDb();
+  const next = (await db
+    .prepare(
+      `SELECT m.id FROM team_members m JOIN player_profiles p ON p.user_id = m.user_id
+        WHERE m.team_id = ? AND m.status = 'member' AND m.user_id IS NOT NULL AND m.user_id <> ? AND p.adult = 1
+          ${opts.after ? "AND (m.joined_at > ? OR (m.joined_at = ? AND m.id > ?))" : ""}
+        ORDER BY m.joined_at, m.id LIMIT 1`
+    )
+    .get(teamId, opts.except ?? 0, ...(opts.after ? [opts.after.joinedAt, opts.after.joinedAt, opts.after.id] : []))) as { id: number } | undefined;
+  const team = (await teamRow(teamId))!;
+  if (next) {
+    await db.prepare("UPDATE teams SET proposed_captain_member_id = ?, proposed_captain_by = NULL, proposed_captain_at = datetime('now') WHERE id = ?").run(next.id, teamId);
+    await tellMember(
+      (await memberRow(next.id))!,
+      null,
+      (tr) => tr("tm.mail.captainNeeded.s", { team: team.name }),
+      (tr) => tr("tm.mail.captainNeeded.b", { team: team.name }),
+      `${baseUrl()}/teams/${teamId}`,
+      true
+    );
+    return;
+  }
+  // Nobody to ask: withdrawn from what it is entered in, then archived.
+  await db
+    .prepare("UPDATE teams SET captain_user_id = NULL, status = 'archived', archived_at = datetime('now'), published = false, proposed_captain_member_id = NULL, proposed_captain_by = NULL, proposed_captain_at = NULL WHERE id = ?")
+    .run(teamId);
+  const { withdrawTeamFromEvents } = await import("./team-leagues");
+  await withdrawTeamFromEvents(teamId);
+  if (opts.tell)
+    await tellTeam(
+      teamId,
+      (tr) => tr("tm.mail.noCaptain.s", { team: team.name }),
+      (tr) => tr("tm.mail.noCaptain.b", { team: team.name })
+    );
+}
+
+/** The request to captain a team lapsing because its member is no longer on it; on a team with no captain, the next is asked. */
+async function proposalLapses(m: { id: number; team_id: number; joined_at: string }, except?: number): Promise<void> {
+  const t = (await getDb().prepare("SELECT proposed_captain_member_id AS asked, captain_user_id, status FROM teams WHERE id = ?").get(m.team_id)) as
+    | { asked: number | null; captain_user_id: number | null; status: string }
+    | undefined;
+  if (!t || t.asked !== m.id) return;
+  await clearProposal(m.team_id);
+  if (t.captain_user_id === null && t.status === "active") await askNextCaptain(m.team_id, { after: { joinedAt: m.joined_at, id: m.id }, except, tell: true });
 }
 
 /** The events a team is still entered in, which stop it being archived (names for the refusal). */
@@ -856,7 +1080,10 @@ export async function archiveTeam(captainId: number, teamId: number): Promise<Te
   if (!cap.ok) return cap;
   const entered = await liveEntries(teamId);
   if (entered.length > 0) return teamRefusal("TM_ARCHIVE_ENTERED", { team: cap.value.name, event: entered[0] });
-  await getDb().prepare("UPDATE teams SET status = 'archived', archived_at = datetime('now'), published = false WHERE id = ?").run(teamId);
+  // A request to captain it goes with it.
+  await getDb()
+    .prepare("UPDATE teams SET status = 'archived', archived_at = datetime('now'), published = false, proposed_captain_member_id = NULL, proposed_captain_by = NULL, proposed_captain_at = NULL WHERE id = ?")
+    .run(teamId);
   await tellTeam(
     teamId,
     (tr) => tr("tm.mail.archived.s", { team: cap.value.name }),
@@ -1098,6 +1325,60 @@ export async function teamHistory(userId: number, teamId: number): Promise<TeamR
   return { ok: true, value: { ...(current ? {} : { former: true }), tournaments, leagues } };
 }
 
+// ------------------------------------------------------------ for review: a child nobody acts for
+
+/** A child on a team nobody acts for now, as needs-attention shows it: the team, and since when; never the child (ADR 0102). */
+export interface ChildWithoutGuardian {
+  teamId: number;
+  team: string;
+  venueName: string | null;
+  /** When the last guardian stopped acting for the child (revoked, paused or erased), or they joined, whichever is later. */
+  since: string;
+}
+
+/**
+ * The children on active teams whom nobody acts for now, for the people entitled to review them under *Needs attention* (the owner's
+ * decision of 11 December 2026: the existing interface, no separate subsystem): the platform owner, every one; a venue's managers,
+ * those on a team that names their venue or is entered in a tournament, league of teams or ladder still to be played there. Front desk,
+ * none (null). One line per child, naming the team and since when, and nothing of the child: not their name, id or anything they or a
+ * guardian declared. The review is what it always was: the captain taking the child off, or a guardian being recorded for them by the
+ * existing routes; a line goes when either happens. Nothing is deleted.
+ */
+export async function childrenWithoutGuardian(admin: { venueIds: number[] | null; role: string; venueId: number | null; businessId: number | null }): Promise<ChildWithoutGuardian[] | null> {
+  const { isOwner } = await import("./admin-auth");
+  if (admin.role === "desk" && !isOwner(admin)) return null;
+  const venues = admin.venueIds;
+  if (venues !== null && venues.length === 0) return [];
+  const inList = venues === null ? "" : `(${venues.map(() => "?").join(",")})`;
+  const scope =
+    venues === null
+      ? ""
+      : `AND (t.venue_id IN ${inList}
+          OR EXISTS (SELECT 1 FROM tournament_entries e JOIN tournaments tt ON tt.id = e.tournament_id
+                      WHERE e.team_id = t.id AND e.status <> 'withdrawn' AND tt.status IN ('open', 'closed', 'drawn') AND tt.venue_id IN ${inList})
+          OR EXISTS (SELECT 1 FROM team_league_teams x JOIN team_leagues l ON l.id = x.league_id
+                      WHERE x.team_id = t.id AND x.status = 'entered' AND l.status IN ('forming', 'scheduled') AND l.venue_id IN ${inList})
+          OR EXISTS (SELECT 1 FROM ladder_players lp JOIN ladders ld ON ld.id = lp.ladder_id
+                      WHERE lp.team_id = t.id AND lp.status = 'active' AND ld.status = 'open' AND ld.venue_id IN ${inList}))`;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT t.id AS team_id, t.name AS team, v.name AS venue_name,
+              GREATEST((m.joined_at::timestamp AT TIME ZONE 'UTC'),
+                       (SELECT MAX(COALESCE(g.revoked_at, g.suspended_at)) FROM participant_guardians g WHERE g.participant_id = m.participant_id),
+                       (SELECT MAX(e.created_at) FROM participant_events e WHERE e.participant_id = m.participant_id AND e.action = 'guardian.account_closed')) AS since
+         FROM team_members m JOIN teams t ON t.id = m.team_id LEFT JOIN venues v ON v.id = t.venue_id
+        WHERE m.status = 'member' AND m.participant_id IS NOT NULL AND t.status = 'active' AND NOT ${TEAM_MEMBER_REACHABLE("m")} ${scope}
+        ORDER BY since, t.id, m.id`
+    )
+    .all(...(venues === null ? [] : Array<number[]>(4).fill(venues).flat()))) as { team_id: number; team: string; venue_name: string | null; since: unknown }[];
+  return rows.map((r) => ({
+    teamId: r.team_id,
+    team: r.team,
+    venueName: r.venue_name,
+    since: r.since instanceof Date ? r.since.toISOString() : String(r.since),
+  }));
+}
+
 // ------------------------------------------------------------ their own data
 
 /**
@@ -1177,8 +1458,11 @@ async function anonymiseHistory(memberIds: number[], anonymous: string): Promise
 }
 
 /**
- * An account erased: off every team, and the captaincy handed to the longest-standing member who has an account of their own and has said
- * they are an adult, else the team archived and withdrawn from what it is entered in; invitations they sent are cancelled. What they
+ * An account erased: off every team. A team it captained has no captain from then on (a request it made goes with it): the
+ * longest-standing member who has an account of their own and has said they are an adult is asked to take it on, and becomes captain
+ * only by accepting, the next in order of joining when one declines or can no longer (`askNextCaptain`); with nobody to ask, the team
+ * is archived and withdrawn from what it is entered in. A request that the account captain a team lapses (on a team with no captain,
+ * the next is asked). Invitations they sent are cancelled. What they
  * played stays in the events' records, their name anonymised. A child they enrolled is not taken off: the place is the child's (ADR
  * 0102). One another guardian acts for stays as it was; one nobody is left to act for stays too, flagged as needing a guardian for the
  * captain's and staff's review, unless the team was archived here for want of a captain, when the child's record goes with the
@@ -1186,30 +1470,22 @@ async function anonymiseHistory(memberIds: number[], anonymous: string): Promise
  */
 export async function forgetTeamsOfUser(userId: number, anonymous: string): Promise<void> {
   const db = getDb();
-  const live = (await db.prepare("SELECT id, team_id, role FROM team_members WHERE user_id = ? AND status = 'member'").all(userId)) as {
+  const live = (await db.prepare("SELECT id, team_id, role, joined_at FROM team_members WHERE user_id = ? AND status = 'member'").all(userId)) as {
     id: number;
     team_id: number;
     role: MemberRole;
+    joined_at: string;
   }[];
   for (const m of live) {
     if (m.role === "captain") {
-      const next = (await db
-        .prepare(
-          `SELECT m.id, m.user_id FROM team_members m JOIN player_profiles p ON p.user_id = m.user_id
-            WHERE m.team_id = ? AND m.status = 'member' AND m.user_id IS NOT NULL AND m.user_id <> ? AND p.adult = 1 ORDER BY m.joined_at, m.id LIMIT 1`
-        )
-        .get(m.team_id, userId)) as { id: number; user_id: number } | undefined;
+      // The team has no captain from now on; nobody is appointed. Any request the captain made goes with them, and the members are
+      // asked in the order they joined, the longest-standing adult first, each becoming captain only by accepting; with nobody to
+      // ask, it is archived (ADR 0102).
       await db.prepare("UPDATE team_members SET role = 'member' WHERE id = ?").run(m.id);
-      if (next) {
-        await db.prepare("UPDATE team_members SET role = 'captain' WHERE id = ?").run(next.id);
-        await db.prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(next.user_id, m.team_id);
-      } else {
-        // Nobody to hand it to: withdrawn from what it is entered in, then archived.
-        await db.prepare("UPDATE teams SET captain_user_id = NULL, status = 'archived', archived_at = datetime('now'), published = false WHERE id = ?").run(m.team_id);
-        const { withdrawTeamFromEvents } = await import("./team-leagues");
-        await withdrawTeamFromEvents(m.team_id);
-      }
-    }
+      await db.prepare("UPDATE teams SET captain_user_id = NULL WHERE id = ?").run(m.team_id);
+      await clearProposal(m.team_id);
+      await askNextCaptain(m.team_id, { except: userId });
+    } else await proposalLapses(m, userId);
     await dropFromRosters(m.id, "left");
   }
   const all = (await db.prepare("SELECT id FROM team_members WHERE user_id = ?").all(userId)) as { id: number }[];
@@ -1238,10 +1514,10 @@ export async function forgetTeamsOfParticipant(participantId: number, anonymous:
  * Retention: a year after a member left or was taken off, what they declared for events (a date of birth, woman or man) is cleared,
  * being of use only for an event to come; the row itself stays, as long as the account or the child's record does, as the link
  * between them and the team that their history of it (`teamHistory`) and *Past competitions* read (B118): which team, when they
- * joined and left, and for a child who enrolled them and when that guardian agreed. Invitations long past their time are deleted.
- * Returns how many of each.
+ * joined and left, and for a child who enrolled them and when that guardian agreed. Invitations long past their time are deleted. A
+ * team with no captain whose request to take it on has lapsed asks the next member (`captaincies`). Returns how many of each.
  */
-export async function teamHousekeeping(): Promise<{ members: number; invitations: number }> {
+export async function teamHousekeeping(): Promise<{ members: number; invitations: number; captaincies: number }> {
   const db = getDb();
   const done = await db
     .prepare(
@@ -1250,7 +1526,22 @@ export async function teamHousekeeping(): Promise<{ members: number; invitations
     )
     .run();
   const inv = await db.prepare("DELETE FROM team_invitations WHERE expires_at < datetime('now', '-2 days')").run();
-  return { members: done.changes, invitations: inv.changes };
+  // A team with no captain whose request to take it on has lapsed (the member asked no longer says they are an adult, say): the next
+  // is asked, or, with nobody, it is archived (ADR 0102).
+  const captainless = (await db
+    .prepare(
+      `SELECT t.id, m.id AS member_id, m.joined_at FROM teams t LEFT JOIN team_members m ON m.id = t.proposed_captain_member_id
+        WHERE t.status = 'active' AND t.captain_user_id IS NULL ORDER BY t.id`
+    )
+    .all()) as { id: number; member_id: number | null; joined_at: string | null }[];
+  let asked = 0;
+  for (const t of captainless) {
+    if (await openProposal(t.id)) continue;
+    await clearProposal(t.id);
+    await askNextCaptain(t.id, { ...(t.member_id !== null && t.joined_at !== null ? { after: { joinedAt: t.joined_at, id: t.member_id } } : {}), tell: true });
+    asked++;
+  }
+  return { members: done.changes, invitations: inv.changes, captaincies: asked };
 }
 
 export type { Vars };

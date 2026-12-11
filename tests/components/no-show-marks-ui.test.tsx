@@ -103,12 +103,14 @@ describe("the people block of needs-attention", () => {
     low: [{ id: 3, code: "PS9", venueId: 1, venueName: "Arena One", what: "5 sessions", holder: "Chen", left: 1, expiresOn: "2027-01-01" }],
     strikes: [{ venueId: 1, venueName: "Arena One", name: "Gina", phone: "0125551001", strikes: 3, limit: 3, out: true, lastOn: "2026-11-06" }],
     coaches: [{ coachId: 5, coach: "Tala", venueId: 1, venueName: "Arena One", lessons: 4, firstDate: "2026-11-09", hasLink: false }],
+    noGuardian: [{ teamId: 8, team: "Waris Juniors", venueName: "Arena One", since: "2026-12-01T10:00:00.000Z" }],
     ...over,
   });
 
   it("counts its lines, and is empty with nothing to say", () => {
-    expect(peopleLineCount(data())).toBe(1 + 1 + 1 + 1 + 1 + 1);
-    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [] })).toBe(0);
+    expect(peopleLineCount(data())).toBe(1 + 1 + 1 + 1 + 1 + 1 + 1);
+    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [], noGuardian: null })).toBe(0);
+    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [], noGuardian: [] })).toBe(0);
     expect(peopleLineCount(null)).toBe(0);
   });
 
@@ -125,5 +127,8 @@ describe("the people block of needs-attention", () => {
     expect(screen.getByText(/At the limit: must pay online to book/)).toBeTruthy();
     expect(screen.getByText(/1 coach has lessons coming and no email address/)).toBeTruthy();
     expect(screen.getByText(/Tala \(Arena One\): 4 lesson\(s\) from 2026-11-09\./)).toBeTruthy();
+    // A child on a team nobody acts for (ADR 0102): the team and since when, nothing of the child.
+    expect(screen.getByText(/1 child on a team has nobody acting for them/)).toBeTruthy();
+    expect(screen.getByText("A child on Waris Juniors (Arena One): nobody has acted for them since 2026-12-01.")).toBeTruthy();
   });
 });

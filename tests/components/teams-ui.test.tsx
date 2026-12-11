@@ -71,8 +71,68 @@ describe("a team's page", () => {
     expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "inviteLink" } });
     expect(await screen.findByText("Your link (shown once)")).toBeTruthy();
     expect((screen.getByLabelText("Your link (shown once)") as HTMLInputElement).value).toContain("team-invitation?token=");
-    // Handing the team on is offered for a member with an account, never for a child.
-    expect(screen.getAllByText("Make captain")).toHaveLength(1);
+    // Asking a member to take the team on is offered for a member with an account, never for a child (ADR 0102).
+    expect(screen.getAllByText("Ask to captain")).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(screen.getByText("Ask to captain"));
+    });
+    expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "askCaptain", memberId: 2 } });
+  });
+
+  it("shows the captain the request they made, with a withdrawal, and no second request (ADR 0102)", async () => {
+    const asked = { ...team, captainProposal: { memberId: 2, name: "Bala", at: "2026-12-11 09:00:00", toYou: false, by: "Amir" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+        if (init?.method && init.method !== "GET") {
+          posts.push({ url, body: JSON.parse(init.body ?? "{}") });
+          return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ team }), text: async (): Promise<string> => "" };
+        }
+        const body = url.includes("/history") ? { history: { tournaments: [], leagues: [] } } : url.includes("/api/my/people") ? { people: [] } : { team: asked, signedIn: true };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamPage />);
+    expect(await screen.findByText("You asked Bala to captain the team on 2026-12-11. You stay captain until they accept.")).toBeTruthy();
+    expect(screen.getByText("asked to captain")).toBeTruthy();
+    expect(screen.queryByText("Ask to captain")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Withdraw the request"));
+    });
+    expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "withdrawCaptain" } });
+  });
+
+  it("asks the member asked to accept or decline; a team with no captain says so", async () => {
+    const offered = {
+      ...team,
+      isCaptain: false,
+      captainName: null,
+      invitations: undefined,
+      mine: [{ memberId: 2, participantId: null, role: "member" }],
+      captainProposal: { memberId: 2, name: "Bala", at: "2026-12-11 09:00:00", toYou: true, by: null },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+        if (init?.method && init.method !== "GET") {
+          posts.push({ url, body: JSON.parse(init.body ?? "{}") });
+          return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ team: offered }), text: async (): Promise<string> => "" };
+        }
+        const body = url.includes("/history") ? { history: { tournaments: [], leagues: [] } } : url.includes("/api/my/people") ? { people: [] } : { team: offered, signedIn: true };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamPage />);
+    expect(await screen.findByText("This team has no captain. You are asked to take it on; you become captain only if you accept.")).toBeTruthy();
+    expect(screen.getByText("This team has no captain just now.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Decline"));
+    });
+    expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "declineCaptain" } });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Accept the captaincy"));
+    });
+    expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "acceptCaptain" } });
   });
 
   it("does not show a stranger anything but the name", async () => {

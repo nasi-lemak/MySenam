@@ -22,7 +22,8 @@ const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-wh
 /**
  * One team: for its members the roster (a child named only to the captain and their guardians; to the captain, a child
  * nobody acts for now marked as needing a guardian), what each declared for events' age ranges and categories, and the
- * captain's tools (invitations by email or a link, a child they manage, handing over, archiving); for somebody who was on
+ * captain's tools (invitations by email or a link, a child they manage, asking a member to take the team on, archiving), and
+ * for the member asked, accepting or declining the captaincy (ADR 0102); for somebody who was on
  * it, its history of their time (B118); for anybody else its name and sport, if published (lib/teams.ts).
  */
 export default function TeamPage() {
@@ -80,6 +81,8 @@ export default function TeamPage() {
   const member = team.roster !== undefined;
   const captain = team.isCaptain === true;
   const mineIds = new Set((team.mine ?? []).map((m) => m.memberId));
+  // An open request that a member take the team on (ADR 0102): the captain's, or the one asked (nobody else is sent it).
+  const proposal = team.captainProposal ?? null;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -121,6 +124,29 @@ export default function TeamPage() {
         </p>
       )}
 
+      {member && team.status === "active" && !team.captainName && <p className="text-sm text-amber-800">{t("tm.ui.noCaptain")}</p>}
+      {proposal?.toYou && (
+        <section className="space-y-2 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm" data-testid="captain-offer">
+          <p>{proposal.by ? t("tm.ui.captainOffer", { by: proposal.by }) : t("tm.ui.captainOfferNone")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className={primary} onClick={() => void call("POST", { action: "acceptCaptain" })}>
+              {t("tm.ui.acceptCaptain")}
+            </button>
+            <button className={small} onClick={() => void call("POST", { action: "declineCaptain" })}>
+              {t("tm.ui.declineCaptain")}
+            </button>
+          </div>
+        </section>
+      )}
+      {captain && proposal && !proposal.toYou && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-700" data-testid="captain-asked">
+          {t("tm.ui.captainAsked", { name: proposal.name, date: proposal.at.slice(0, 10) })}
+          <button className={small} onClick={() => void call("POST", { action: "withdrawCaptain" })}>
+            {t("tm.ui.withdrawCaptain")}
+          </button>
+        </p>
+      )}
+
       {member && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold">{t("tm.ui.roster")}</h2>
@@ -132,12 +158,13 @@ export default function TeamPage() {
                   {m.role === "captain" && <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-800">{t("tm.ui.captain")}</span>}
                   {m.mine && <span className="ml-2 text-xs text-slate-500">{m.participantId ? t("tm.ui.forChild") : t("tm.ui.you")}</span>}
                   {m.needsGuardian && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">{t("tm.ui.needsGuardian")}</span>}
+                  {proposal?.memberId === m.id && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">{t("tm.ui.askedBadge")}</span>}
                 </span>
                 <span className="space-x-1">
                   {captain && m.role !== "captain" && team.status === "active" && (
                     <>
-                      {!m.junior && (
-                        <button className={small} onClick={() => void call("POST", { action: "transfer", memberId: m.id })}>
+                      {!m.junior && !proposal && (
+                        <button className={small} onClick={() => void call("POST", { action: "askCaptain", memberId: m.id })}>
                           {t("tm.ui.makeCaptain")}
                         </button>
                       )}

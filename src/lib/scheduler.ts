@@ -212,7 +212,7 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
   try {
     // League results nobody answered, and seasons due to end or start.
     await leagueHousekeeping();
-    // Team leagues' unanswered fixture reports stand; teams' left members and old invitations are forgotten (lib/team-leagues.ts, lib/teams.ts).
+    // Team leagues' unanswered fixture reports stand; teams' left members and old invitations are forgotten, and a team with no captain whose request lapsed asks the next member (lib/team-leagues.ts, lib/teams.ts).
     await (await import("./team-leagues")).teamLeagueHousekeeping();
     await (await import("./teams")).teamHousekeeping();
     // Partner invitations never accepted, long past their time (lib/entry-partners.ts).

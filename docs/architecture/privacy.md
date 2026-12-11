@@ -943,10 +943,18 @@ members; it holds no court and no money (`teams`, `team_members`,
   they agreed stay as history (`acting_user_id`, `agreed_at`, the child's
   `participant_events`). A child nobody acts for stays on the team marked *needs
   a guardian* to the captain and staff, nothing more, and is neither deleted nor
-  picked for anything new until reviewed.
+  picked for anything new until reviewed. Staff are shown the case in the
+  *People* block of *Needs attention* ([venue operations](../features/venue-operations.md#people-needing-attention)):
+  the team, its venue and since when, never the child's name or id; the owner
+  for every team, a manager for teams at their venues, never the desk.
 - **A captain sees the minimum**: the child's name as the roster shows it to the
   captain, whether a date of birth or woman or man was declared (never what),
-  and the flag above; no participant's id. A **safeguarding step outranks the
+  and the flag above; no participant's id, date of birth, gender or guardian's
+  name or contact details. The member's id is kept, as the captain's actions
+  (take off, pick, ask to captain) name it. Refusals naming a member, and the
+  roster of a tournament entry in *Your entries*, name a child only to the team's
+  current captain and the child's guardians: a former captain sees *a junior
+  player* (`namesAsSeenBy`, `entryRosterAsSeenBy`). A **safeguarding step outranks the
   captaincy**: a captain whose guardianship of that child is paused for review,
   or was ended by staff, sees the child as *a junior player* everywhere a captain
   would see the name (`restrictedFrom`).
@@ -966,9 +974,10 @@ members; it holds no court and no money (`teams`, `team_members`,
   or gender, what happened since or the team as it is now. Nothing is deleted
   to keep it out.
 - **Erasure:** an account's erasure takes it off every team and off event rosters
-  not yet played; a captain's team goes to the longest-standing member with an
-  account of their own who is a declared adult, else it is archived and withdrawn
-  from its events; and its name, and the name of an erased participant, on rosters
+  not yet played; a captain's team is left with no captain and its adult members,
+  by account and declared adult, are asked in turn to take it on, becoming captain
+  only by accepting; if nobody does, it is archived and withdrawn from its events
+  ([ADR 0102](decisions/0102-a-childs-team-place-is-the-childs.md), point 9); and its name, and the name of an erased participant, on rosters
   and lineups kept for events becomes `(removed)` (`forgetTeamsOfUser`,
   `forgetTeamsOfParticipant`). A child the account enrolled stays on the team:
   unchanged if another guardian acts for them; marked *needs a guardian*, and kept
@@ -982,8 +991,9 @@ members; it holds no court and no money (`teams`, `team_members`,
 - **Interim, pending legal and child-safeguarding review:** who sees a child's
   team place, what a former guardian's export holds, keeping a child with nobody
   acting for them, and keeping a former member's place without a fixed end are
-  the owner's interim decision of 11 December 2026, not settled law
-  ([roadmap](../roadmap/roadmap.md)).
+  the owner's interim decision of 11 December 2026, approved the same day as the
+  operating rule (owner decisions 5 and 6), and still not settled law: the
+  review remains required ([roadmap](../roadmap/roadmap.md)).
 - **Nothing leaves the country:** no team data goes anywhere but the install's own
   database and backups ([backups held abroad](#backups-held-abroad)).
 
