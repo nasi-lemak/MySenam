@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { IntegrationsPanel } from "../../src/components/admin/IntegrationsPanel";
 
@@ -63,7 +63,6 @@ beforeEach(() => {
   posted.length = 0;
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -139,8 +138,20 @@ describe("the integrations screen", () => {
     expect(screen.getByText(/also signed with the old secret until/)).toBeTruthy();
     const stops = screen.getAllByRole("button", { name: "Stop the old one now" });
     expect(stops).toHaveLength(2);
+    // Asked first in the page's own dialog, which says what stops working; kept, nothing is sent.
     await act(async () => fireEvent.click(stops[0]));
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe(`Stop the old key of ${KEY.name} now?`);
+    expect(dialog.textContent).toContain("Anything still using it stops working at once.");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posted).toEqual([]);
+    await act(async () => fireEvent.click(stops[0]));
+    await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop the old one now" })));
     await act(async () => fireEvent.click(stops[1]));
+    dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("A receiver still checking with it will refuse them.");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Stop the old one now" })));
     expect(posted).toEqual([
       { venueId: 1, action: "stopOld", kind: "key", id: 7 },
       { venueId: 1, action: "stopOld", kind: "webhook", id: 3 },

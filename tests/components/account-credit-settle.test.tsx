@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { AccountsPanel } from "../../src/components/admin/AccountsPanel";
 import type { ManagedVenue } from "../../src/components/admin/shared";
@@ -52,7 +52,6 @@ const venues = [{ id: 3, name: "Credit Pool", courts: [] }] as unknown as Manage
 
 describe("an account's credit paid back by hand", () => {
   it("a closed account shows its credit and the way to record it paid back, and nothing else", async () => {
-    vi.stubGlobal("prompt", vi.fn(() => "DuitNow ref 8812"));
     render(<AccountsPanel venues={venues} />);
     await act(async () => {});
     expect(screen.getByText("closed")).toBeTruthy();
@@ -60,17 +59,28 @@ describe("an account's credit paid back by hand", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Paid back by hand" }));
     });
+    // Asked in the page's own dialog, which says what it means for the money.
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toMatch(/RM10(\.00)? of credit on SK Tutup been paid back by hand\?/);
+    expect(dialog.textContent).toContain("It will then never come off an invoice.");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "DuitNow ref 8812" } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Paid back by hand" }));
+    });
     expect(posted).toEqual({ venueId: 3, accountId: 1, note: "DuitNow ref 8812" });
     expect(screen.getByText(/Recorded RM10(\.00)? paid back to SK Tutup by hand/)).toBeTruthy();
   });
 
   it("asks first, and sends nothing when the manager thinks again", async () => {
-    vi.stubGlobal("prompt", vi.fn(() => null));
     render(<AccountsPanel venues={venues} />);
     await act(async () => {});
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Paid back by hand" }));
     });
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Never mind" }));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(posted).toBeNull();
   });
 });

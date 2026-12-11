@@ -24,6 +24,8 @@ import { SURFACES, type CourtFeatures } from "@/lib/facilities";
 import { hasPhrase, sportLabel, type T } from "@/lib/i18n";
 import { region } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { HelpTip } from "./guide/HelpTip";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
@@ -80,6 +82,11 @@ export function CourtsTab({
   const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 1, (v) => venues.some((x) => x.id === v));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   // The door being looked at. The code is fetched only when staff ask for it,
   // so it is not sitting on a counter screen all shift.
   const [door, setDoor] = useState<{
@@ -135,7 +142,14 @@ export function CourtsTab({
   async function saveRatesForSport(court: Court, edits: CourtEdits) {
     if (!venue) return;
     const same = venue.courts.filter((c) => c.sport === court.sport);
-    if (!window.confirm(t("ct.allSportConfirm", { n: same.length, sport: sportLabel(t.customer, court.sport) }))) return;
+    const sport = sportLabel(t.customer, court.sport);
+    const yes = await ask({
+      title: t("ct.allSportQuestion", { n: same.length, sport }),
+      body: t("ct.allSportBody"),
+      confirmLabel: t("ct.allSport", { n: same.length, sport }),
+      cancelLabel: t("c.neverMind"),
+    });
+    if (!yes) return;
     setError(null);
     setNotice(null);
     try {
@@ -694,6 +708,7 @@ export function CourtsTab({
         {/* Holds are a manager's to read as well as to place: not asked for at all for front desk. */}
         {venue && may("approvalHolds") && <ApprovalHolds key={`approval-holds-${venue.id}`} venueId={venue.id} />}
       </MoreSettings>
+      {confirmDialog}
     </div>
   );
 }
@@ -935,6 +950,10 @@ function InductionsPanel({ venueId }: { venueId: number }) {
   const [checking, setChecking] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -975,7 +994,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
   }
 
   async function revoke(induction: Induction) {
-    if (!window.confirm(t("ct.withdrawConfirm", { name: induction.name }))) return;
+    if (!(await ask({ title: t("ct.withdrawConfirm", { name: induction.name }), confirmLabel: t("ct.ind.withdraw"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     setError(null);
     setNotice(null);
     try {
@@ -1109,6 +1128,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
             </table>
           </div>
         ))}
+      {confirmDialog}
     </div>
   );
 }

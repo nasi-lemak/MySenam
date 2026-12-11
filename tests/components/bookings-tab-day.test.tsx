@@ -187,8 +187,13 @@ describe("correcting a booking's details", () => {
           : { ok: true, json: async () => ({ codes: ["MS-UNPAID"], changed: { name: false, phone: true, email: false }, overridden: [] }) };
       return { ok: true, json: async () => ({ ...day, revenue: 0, collected: 0, outstanding: 0 }) };
     });
-    vi.stubGlobal("prompt", () => "Regular customer, our mistake");
     await act(async () => within(panel).getByText("Save the correction").click());
+    // The reason is asked in the page's own dialog, which says why the save was refused.
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Override this for one booking?");
+    expect(dialog.textContent).toContain("This number has no-shows.");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Regular customer, our mistake" } });
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Override and save" })));
     const patches = fetchMock.mock.calls.filter((c) => c[1]?.method === "PATCH").map((c) => JSON.parse(c[1].body));
     expect(patches[0]).toEqual({ code: "MS-UNPAID", name: "Ali Hassan", phone: "0129998888", email: null, scope: "booking" });
     expect(patches[1]).toMatchObject({ overridePolicies: ["strikes"], overrideReason: "Regular customer, our mistake" });

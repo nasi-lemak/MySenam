@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CourtChangesFromDate, HoursFromDate } from "../../src/components/admin/DatedChanges";
 import { LanguageProvider } from "../../src/components/Language";
@@ -49,7 +49,6 @@ beforeEach(() => {
     return url.includes("court-changes") ? json({ courts: COURT_WAITING }) : json({ changes: WAITING });
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,6 +56,15 @@ const field = (label: string) => screen.getByLabelText(label, { exact: false, se
 const click = async (name: string) => {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
+  });
+};
+/** Answers the page's own confirmation: what it asks, and the button pressed. */
+const answer = async (date: RegExp, name: string) => {
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("heading").textContent).toMatch(new RegExp(`^Withdraw the change from ${date.source}\\?$`));
+  expect(dialog.textContent).toContain("What applies before it carries on.");
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole("button", { name }));
   });
 };
 
@@ -81,6 +89,11 @@ describe("hours from a date", () => {
     await click("Save the change");
     expect(sent[0]).toMatchObject({ url: "/api/admin/venues/3/hours-changes/7", method: "PATCH", body: { from: "2027-01-04", openMin: 600, closeMin: 1200 } });
     await click("Withdraw");
+    await answer(/Mon, 4 Jan 2027/, "Never mind");
+    expect(sent).toHaveLength(1);
+    await click("Withdraw");
+    await answer(/Mon, 4 Jan 2027/, "Withdraw");
+    expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual({ url: "/api/admin/venues/3/hours-changes/7", method: "DELETE", body: undefined });
   });
 
@@ -141,6 +154,7 @@ describe("a court's rates from a date", () => {
     render(<CourtChangesFromDate venueId={3} courts={COURTS} />);
     await act(async () => {});
     await click("Withdraw");
+    await answer(/Fri, 1 Jan 2027/, "Withdraw");
     expect(sent).toEqual([{ url: "/api/admin/courts/11/changes/9", method: "DELETE", body: undefined }]);
   });
 });

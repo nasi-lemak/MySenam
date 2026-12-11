@@ -16,6 +16,8 @@ import type { SafetyFlag } from "@/lib/safety-flags";
 import { ClassMoveRequestList } from "./ClassMoveRequests";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import type { CompetitionFixture, UndrawnTournament } from "@/lib/competition-fixtures";
 import type { ModerationAttention } from "@/lib/message-moderation";
 import type { OverdueInvoice } from "@/lib/accounts";
@@ -125,6 +127,8 @@ export function AttentionPanel() {
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
   const [moved, setMoved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/attention", { cache: "no-store" });
@@ -229,7 +233,14 @@ export function AttentionPanel() {
 
   /** Cancel a flagged booking with a refund (the ordinary staff cancellation: what was paid goes back as it was paid). */
   async function cancelFlagged(f: SafetyFlag) {
-    if (!window.confirm(t("fx9.att.cancelConfirm", { code: f.bookingCode }))) return;
+    const yes = await ask({
+      title: t("fx9.att.cancelTitle", { code: f.bookingCode }),
+      body: t("fx9.att.cancelBody"),
+      confirmLabel: t("fx9.att.cancel"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
+    if (!yes) return;
     setError(null);
     const res = await fetch("/api/admin/bookings/cancel", {
       method: "POST",
@@ -243,7 +254,13 @@ export function AttentionPanel() {
 
   /** A manager leaves a flagged booking as it is, and says why (kept on record). */
   async function leaveFlagged(f: SafetyFlag) {
-    const note = window.prompt(t("fx9.att.leavePrompt", { code: f.bookingCode }));
+    const note = await askText({
+      title: t("fx9.att.leaveTitle", { code: f.bookingCode }),
+      label: t("fx9.att.leaveLabel"),
+      multiline: true,
+      confirmLabel: t("fx9.att.leave"),
+      cancelLabel: t("c.neverMind"),
+    });
     if (note === null) return;
     setError(null);
     const res = await fetch("/api/admin/attention", {
@@ -270,6 +287,7 @@ export function AttentionPanel() {
               <p key={key} className="flex flex-wrap items-center gap-2">
                 <span>{t("fx10.att.stranded", { name: d.name, n: d.n, date: d.date, why: t(d.why === "closure" ? "fx10.att.why.closure" : "fx10.att.why.outage") })}</span>
                 <input type="date" aria-label={t("fx10.att.moveTo")} value={moveTo[key] ?? ""} onChange={(e) => setMoveTo((had) => ({ ...had, [key]: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1 text-xs" />
+                <StaffDateWords value={moveTo[key]} />
                 <button type="button" onClick={() => void postpone(d)} className="font-semibold text-brand-700 underline">
                   {t("fx10.att.move")}
                 </button>
@@ -569,6 +587,8 @@ export function AttentionPanel() {
           </li>
         ))}
       </ul>
+      {confirmDialog}
+      {askDialog}
     </section>
   );
 }

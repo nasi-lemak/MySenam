@@ -8,6 +8,8 @@ import { STATE_CODES } from "@/lib/myinvois/states";
 import { money } from "@/lib/region";
 import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * LHDN e-invoicing (MyInvois) for a Malaysian venue: its tax details, how
@@ -72,6 +74,7 @@ const blank = (s: EInvoiceSettings): Form => ({
 
 export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   const clock = useStaffClock();
   const STATUS: Record<EInvoice["status"], string> = {
     pending: t("einv.status.pending"),
@@ -134,7 +137,9 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("einv.requestFailed")));
-      setNotice(typeof data.period === "string" ? t.plural("einv.consolidatedPeriod", data.made, { period: data.period }) : ok);
+      const said = typeof data.period === "string" ? t.plural("einv.consolidatedPeriod", data.made, { period: data.period }) : ok;
+      setNotice(said);
+      announce(said);
       await load();
       return true;
     } catch (err) {
@@ -346,9 +351,9 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => {
-              if (window.confirm(t("einv.consolidateConfirm")))
-                void act({ action: "consolidate" }, t("einv.consolidated"));
+            onClick={async () => {
+              const yes = await ask({ title: t("einv.consolidateTitle"), body: t("einv.consolidateBody"), confirmLabel: t("einv.sendLastMonth"), cancelLabel: t("c.neverMind"), tone: "danger" });
+              if (yes) void act({ action: "consolidate" }, t("einv.consolidated"));
             }}
             className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium disabled:opacity-50"
           >
@@ -415,9 +420,9 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("ei10.notAtLhdnConfirm", { code: e.codeNumber })))
-                          void act({ action: "retry", id: e.id, notAtLhdn: true }, t("ei10.sentAgain"));
+                      onClick={async () => {
+                        const yes = await ask({ title: t("ei10.notAtLhdnTitle", { code: e.codeNumber }), body: t("ei10.notAtLhdnBody"), confirmLabel: t("ei10.hasNot"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                        if (yes) void act({ action: "retry", id: e.id, notAtLhdn: true }, t("ei10.sentAgain"));
                       }}
                       className="text-brand-700 hover:underline"
                     >
@@ -433,8 +438,9 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("ei7.replaceConfirm", { code: e.codeNumber }))) void act({ action: "retry", id: e.id }, t("ei7.replaced"));
+                      onClick={async () => {
+                        const yes = await ask({ title: t("ei7.replaceTitle", { code: e.codeNumber }), body: t("ei7.replaceBody", { code: e.codeNumber }), confirmLabel: t("ei7.replace"), cancelLabel: t("c.neverMind") });
+                        if (yes) void act({ action: "retry", id: e.id }, t("ei7.replaced"));
                       }}
                       className="text-brand-700 hover:underline"
                     >
@@ -554,6 +560,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
           ))}
         </ul>
       )}
+      {confirmDialog}
     </section>
   );
 }

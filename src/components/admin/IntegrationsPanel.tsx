@@ -8,6 +8,8 @@ import type { ApiKey } from "@/lib/api-keys";
 import type { Endpoint } from "@/lib/webhooks";
 import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /** A phrase with `{name}` places filled by elements (code samples), in the phrase's own word order. */
 function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -21,6 +23,7 @@ function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] 
  */
 export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOwner: boolean }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   const clock = useStaffClock();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -80,7 +83,10 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   async function sendAgain(body: Record<string, unknown>) {
     setNotice(null);
     const d = await act({ action: "redeliver", ...body });
-    if (d) setNotice(d.requeued > 0 ? t("whd.queued", { n: d.requeued }) : t("whd.nothingQueued"));
+    if (!d) return;
+    const said = d.requeued > 0 ? t("whd.queued", { n: d.requeued }) : t("whd.nothingQueued");
+    setNotice(said);
+    announce(said);
   }
 
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
@@ -175,8 +181,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   <button
                     type="button"
                     className="font-medium text-rose-700 underline"
-                    onClick={() => {
-                      if (window.confirm(t("sec.stopOldKeyConfirm", { name: k.name }))) void act({ action: "stopOld", kind: "key", id: k.id });
+                    onClick={async () => {
+                      const yes = await ask({ title: t("sec.stopOldKeyTitle", { name: k.name }), body: t("sec.stopOldKeyBody"), confirmLabel: t("sec.stopOldNow"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                      if (yes) void act({ action: "stopOld", kind: "key", id: k.id });
                     }}
                   >
                     {t("sec.stopOldNow")}
@@ -195,8 +202,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                     <button
                       type="button"
                       className="font-medium text-brand-700 underline"
-                      onClick={() => {
-                        if (window.confirm(t("sec.hand.confirmVenue", { name: k.name, owner: k.ownerName ?? "" }))) void act({ action: "handOver", kind: "key", id: k.id, to: "venue" });
+                      onClick={async () => {
+                        const yes = await ask({ title: t("sec.hand.venueTitle", { name: k.name }), body: t("sec.hand.venueBody", { owner: k.ownerName ?? "" }), confirmLabel: t("sec.hand.toVenue"), cancelLabel: t("c.neverMind") });
+                        if (yes) void act({ action: "handOver", kind: "key", id: k.id, to: "venue" });
                       }}
                     >
                       {t("sec.hand.toVenue")}
@@ -206,7 +214,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   type="button"
                   className="font-medium text-brand-700 underline"
                   onClick={async () => {
-                    if (!window.confirm(t("sec.rotateKeyConfirm", { name: k.name }))) return;
+                    if (!(await ask({ title: t("sec.rotateKeyTitle", { name: k.name }), body: t("sec.rotateKeyBody"), confirmLabel: t("sec.rotate"), cancelLabel: t("c.neverMind") }))) return;
                     const d = await act({ action: "rotate", kind: "key", id: k.id });
                     if (d) setShown({ label: t("int.apiKeyLabel", { name: d.record.name }), value: d.key });
                   }}
@@ -216,8 +224,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                 <button
                   type="button"
                   className="font-medium text-rose-700 underline"
-                  onClick={() => {
-                    if (window.confirm(t("int.revokeConfirm", { name: k.name }))) void act({ action: "revoke", id: k.id });
+                  onClick={async () => {
+                    const yes = await ask({ title: t("int.revokeTitle", { name: k.name }), body: t("int.revokeBody"), confirmLabel: t("int.revoke"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                    if (yes) void act({ action: "revoke", id: k.id });
                   }}
                 >
                   {t("int.revoke")}
@@ -301,8 +310,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                     <button
                       type="button"
                       className="font-medium text-rose-700 underline"
-                      onClick={() => {
-                        if (window.confirm(t("sec.stopOldHookConfirm", { name: e.url }))) void act({ action: "stopOld", kind: "webhook", id: e.id });
+                      onClick={async () => {
+                        const yes = await ask({ title: t("sec.stopOldHookTitle", { name: e.url }), body: t("sec.stopOldHookBody"), confirmLabel: t("sec.stopOldNow"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                        if (yes) void act({ action: "stopOld", kind: "webhook", id: e.id });
                       }}
                     >
                       {t("sec.stopOldNow")}
@@ -331,8 +341,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                     <button
                       type="button"
                       className="font-medium text-brand-700 underline"
-                      onClick={() => {
-                        if (window.confirm(t("sec.hand.confirmVenue", { name: e.url, owner: e.ownerName ?? "" }))) void act({ action: "handOver", kind: "webhook", id: e.id, to: "venue" });
+                      onClick={async () => {
+                        const yes = await ask({ title: t("sec.hand.venueTitle", { name: e.url }), body: t("sec.hand.venueBody", { owner: e.ownerName ?? "" }), confirmLabel: t("sec.hand.toVenue"), cancelLabel: t("c.neverMind") });
+                        if (yes) void act({ action: "handOver", kind: "webhook", id: e.id, to: "venue" });
                       }}
                     >
                       {t("sec.hand.toVenue")}
@@ -342,7 +353,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                   type="button"
                   className="font-medium text-brand-700 underline"
                   onClick={async () => {
-                    if (!window.confirm(t("sec.rotateHookConfirm", { name: e.url }))) return;
+                    if (!(await ask({ title: t("sec.rotateHookTitle", { name: e.url }), body: t("sec.rotateHookBody"), confirmLabel: t("sec.rotate"), cancelLabel: t("c.neverMind") }))) return;
                     const d = await act({ action: "rotate", kind: "webhook", id: e.id });
                     if (d) setShown({ label: t("int.signingSecret"), value: d.secret });
                   }}
@@ -364,8 +375,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                     <button
                       type="button"
                       className="font-medium text-brand-700 underline"
-                      onClick={() => {
-                        if (window.confirm(t("whd.confirmAll", { n: Math.min(e.failedCount, retry.most), url: e.url }))) void sendAgain({ id: e.id });
+                      onClick={async () => {
+                        const yes = await ask({ title: t("whd.confirmAllTitle", { n: Math.min(e.failedCount, retry.most), url: e.url }), body: t("whd.confirmAllBody"), confirmLabel: t("whd.sendAllAgain"), cancelLabel: t("c.neverMind") });
+                        if (yes) void sendAgain({ id: e.id });
                       }}
                     >
                       {t("whd.sendAllAgain")}
@@ -467,10 +479,10 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         <input
           type="checkbox"
           checked={ai.on}
-          onChange={(e) => {
+          onChange={async (e) => {
             const on = e.target.checked;
             // Turning it on is said plainly first; turning it off needs no warning.
-            if (on && !window.confirm(t("int.aiDataConfirm"))) return;
+            if (on && !(await ask({ title: t("int.aiDataTitle"), body: t("int.aiDataBody"), confirmLabel: t("int.aiDataGo"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
             void act({ action: "aiPersonalData", on });
           }}
           className="mt-1"
@@ -478,6 +490,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         <span>{t("int.aiDataToggle")}</span>
       </label>
       {ai.changedAt && ai.changedBy && <p className="mt-1 text-xs text-slate-500">{t("int.aiDataChanged", { name: ai.changedBy, date: clock.when(ai.changedAt, venueId) })}</p>}
+      {confirmDialog}
     </section>
   );
 }

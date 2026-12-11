@@ -18,7 +18,7 @@ import { addDays, todayISO } from "../../src/lib/time";
  * 2026): on each emailed invitation not yet accepted where whoever sent it
  * lists them — the resident's guests, the host's game, the organiser's group
  * — and for the venue's manager on the list of a private venue. Each asks
- * first (a confirm; staff give a reason); nothing is sent when it is
+ * first (a confirm; staff give a reason, in the page's own dialog); nothing is sent when it is
  * cancelled; a withdrawn one is shown as such, with nothing more to do.
  */
 
@@ -245,15 +245,26 @@ describe("a private venue's list, for its manager", () => {
     expect(within(rowOf("Mei")).queryByRole("button", { name: staff["rv7.withdraw"] })).toBeNull();
     expect(within(rowOf("Raj")).queryByTestId("guest-invitation")).toBeNull();
 
-    const prompt = vi.spyOn(window, "prompt").mockReturnValue(null);
-    await act(async () => void fireEvent.click(within(rowOf("Ali")).getByRole("button", { name: staff["rv7.withdraw"] })));
-    expect(prompt).toHaveBeenCalledWith(staff["rv7.reasonPrompt"].replace("{name}", "Ali"));
-    prompt.mockReturnValue("  ");
-    await act(async () => void fireEvent.click(within(rowOf("Ali")).getByRole("button", { name: staff["rv7.withdraw"] })));
+    // Asked in the page's own dialog: what happens, and why (required). Cancelled, nothing is sent.
+    const withdraw = () => act(async () => void fireEvent.click(within(rowOf("Ali")).getByRole("button", { name: staff["rv7.withdraw"] })));
+    await withdraw();
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe(staff["rv7.reasonTitle"].replace("{name}", "Ali"));
+    expect(dialog.textContent).toContain(staff["rv7.reasonBody"]);
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: staff["c.neverMind"] })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Left blank, it cannot be sent.
+    await withdraw();
+    dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(staff["rv7.reasonLabel"]), { target: { value: "  " } });
+    expect((within(dialog).getByRole("button", { name: staff["rv7.withdraw"] }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: staff["c.neverMind"] })));
     expect(sent("POST", "/api/admin/venue-access")).toHaveLength(0);
 
-    prompt.mockReturnValue("Owner asked us to");
-    await act(async () => void fireEvent.click(within(rowOf("Ali")).getByRole("button", { name: staff["rv7.withdraw"] })));
+    await withdraw();
+    dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(staff["rv7.reasonLabel"]), { target: { value: "Owner asked us to" } });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: staff["rv7.withdraw"] })));
     expect(sent("POST", "/api/admin/venue-access").map((c) => c.body)).toEqual([{ venueId: 7, action: "withdrawInvitation", id: 1, reason: "Owner asked us to" }]);
     expect(screen.getByText(staff["rv7.withdrawnOk"])).toBeTruthy();
     expect(within(rowOf("Ali")).getByTestId("guest-invitation").textContent).toBe(staff["rv7.withdrawn"]);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { TournamentsTab } from "../../src/components/admin/TournamentsTab";
 import { TEMPLATES } from "../../src/lib/competition-templates";
@@ -188,17 +188,24 @@ describe("a counted event's group", () => {
     click("Top reached: Aina, boulder 1");
     click("Save results");
     await act(async () => {});
+    // Asked in the page's own dialog, which lists what changes in the final.
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Make the correction?");
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual(preview.changes);
+    expect(posts).toHaveLength(1);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Make the correction" })));
     expect(posts.map((p) => Object.keys(p.body))).toEqual([["performances", "preview"], ["performances", "confirm"]]);
     expect(posts[1].body.confirm).toEqual({ token: "tok-77" });
   });
 
   it("makes no correction when the organiser declines the preview", async () => {
     preview = { consequential: true, token: "t", changes: ["The final's field changes."] };
-    vi.stubGlobal("confirm", () => false);
     await open();
     click("Add an attempt: Aina, boulder 1");
     click("Save results");
     await act(async () => {});
+    await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Never mind" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(posts).toHaveLength(1);
     expect(posts[0].body.preview).toBe(true);
   });

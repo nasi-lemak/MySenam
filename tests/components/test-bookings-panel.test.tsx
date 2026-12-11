@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { GoLiveBanner } from "../../src/components/admin/GoLiveBanner";
 import { BranchRequestPanel } from "../../src/components/admin/BusinessPanels";
@@ -41,9 +41,18 @@ beforeEach(() => {
     return json({ requests: [] });
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
+
+/** Answers the page's own confirmation before clearing: what it asks, and the button pressed. */
+async function answer(title: string, name: string) {
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("heading").textContent).toBe(title);
+  expect(dialog.textContent).toContain("Nobody is messaged.");
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole("button", { name }));
+  });
+}
 
 describe("test bookings on the go-live banner", () => {
   it("a live venue's are listed; a manager keeps one as real and clears the rest, nobody messaged", async () => {
@@ -62,6 +71,13 @@ describe("test bookings on the go-live banner", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Clear all test bookings" }));
     });
+    await answer("Cancel 2 test bookings?", "Never mind");
+    expect(posts).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear all test bookings" }));
+    });
+    await answer("Cancel 2 test bookings?", "Clear all test bookings");
+    expect(posts).toHaveLength(2);
     expect(posts[1].body).toEqual({ venueId: 7, action: "clear" });
     expect(screen.getByText("2 test bookings cleared.")).toBeTruthy();
   });
@@ -85,6 +101,7 @@ describe("test bookings on the go-live banner", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Clear all test bookings" }));
     });
+    await answer("Cancel 1 test booking?", "Clear all test bookings");
     await act(async () => {});
     // The panel has gone with the last test booking; the notice stays where it was.
     expect(screen.queryByText("1 test booking from setting up")).toBeNull();
@@ -154,6 +171,7 @@ describe("a counter payment on a test booking", () => {
     await act(async () => {
       fireEvent.click(clear);
     });
+    await answer("Cancel 2 test bookings?", "Clear all test bookings");
     expect(posts[0]).toEqual({ url: "/api/admin/test-bookings", body: { venueId: 7, action: "clear", moneyTaken: "real" } });
     expect(screen.getByText(/Money taken at the counter is owed back/)).toBeTruthy();
   });

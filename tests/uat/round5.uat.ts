@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { confirmOnPage, dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 import { IDLE_KEEP_MS } from "../e2e/server";
 
@@ -609,8 +609,8 @@ describe("who a private venue is for", () => {
     });
 
     await s.step(manager, "links the entry to the resident's account by his email: the editor names the account", async () => {
-      manager.page.once("dialog", (d) => void d.accept(resident.email));
       await row(manager.page).getByRole("button", { name: "Link account" }).click();
+      await answerOnPage(manager.page, resident.email);
       await editor(manager.page).getByText("Linked.").waitFor();
       await row(manager.page).getByText(resident.email).waitFor();
       await gone(editor(manager.page).getByText(/^Not linked to an account, and their number not checked/));
@@ -627,8 +627,8 @@ describe("who a private venue is for", () => {
     });
 
     await s.step(manager, "unlinks the account: the entry is back to counter only", async () => {
-      manager.page.once("dialog", (d) => void d.accept());
       await row(manager.page).getByRole("button", { name: "Unlink" }).click();
+      await confirmOnPage(manager.page);
       await editor(manager.page).getByText("Unlinked.").waitFor();
       await row(manager.page).getByText("Not linked: an account has this number, unchecked").waitFor();
     });

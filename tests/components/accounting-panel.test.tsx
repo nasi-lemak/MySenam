@@ -208,15 +208,21 @@ describe("when it is connected", () => {
 
   it("disconnects only after asking, and says when Xero could not be reached to take the access back", async () => {
     answer({ disconnect: () => ({ revoked: false, connection: view().connection }) }, view());
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     panel();
     const button = await screen.findByRole("button", { name: "Disconnect" });
     fireEvent.click(button);
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Disconnect Xero?");
+    expect(dialog.textContent).toContain("What was already sent stays in Xero; what was not sent stays unsent.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.some((c) => c.body?.action === "disconnect")).toBe(false);
     fireEvent.click(button);
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(calls.some((c) => c.body?.action === "disconnect")).toBe(true));
+    expect(calls.filter((c) => c.body?.action === "disconnect")).toHaveLength(1);
     expect(await screen.findByText(/Xero could not be reached to remove the access/)).toBeTruthy();
-    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it("shows a refusal from the server in the staff language, not as a code", async () => {

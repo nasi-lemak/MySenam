@@ -8,6 +8,9 @@ import type { HoldBasis, RetentionHold } from "@/lib/approval-retention";
 import type { RetentionPolicy } from "@/lib/retention-policy";
 import { sportLabel } from "@/lib/i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * What a venue says about the documents it asks for and how long its
@@ -101,6 +104,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
   const [form, setForm] = useState({ requestId: "", basis: "legal" as HoldBasis, reason: "", reviewBy: "" });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(() => {
     fetch(`/api/admin/approvals/holds?venueId=${venueId}`, { cache: "no-store" })
@@ -123,6 +127,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
       if (!res.ok) throw new Error(t.err(data));
       if (method === "POST") {
         setDone(true);
+        announce(t("apr.ret.placed"));
         setForm({ requestId: "", basis: "legal", reason: "", reviewBy: "" });
       }
       load();
@@ -131,8 +136,15 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
     }
   }
 
-  function release(h: RetentionHold) {
-    const reason = window.prompt(t("apr.ret.releasePrompt"));
+  async function release(h: RetentionHold) {
+    const reason = await askText({
+      title: t("apr.ret.releaseTitle", { id: h.requestId }),
+      label: t("apr.ret.releasePrompt"),
+      required: true,
+      multiline: true,
+      confirmLabel: t("apr.ret.release"),
+      cancelLabel: t("c.neverMind"),
+    });
     if (reason) void send("PATCH", { id: h.id, reason });
   }
 
@@ -157,7 +169,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
                 </span>
               </span>
               {h.active && (
-                <button type="button" onClick={() => release(h)} className="text-xs font-medium text-red-700 hover:underline">
+                <button type="button" onClick={() => void release(h)} className="text-xs font-medium text-red-700 hover:underline">
                   {t("apr.ret.release")}
                 </button>
               )}
@@ -193,12 +205,14 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
         <label className={label}>
           {t("apr.ret.reviewBy")}
           <input type="date" required value={form.reviewBy} onChange={(e) => setForm({ ...form, reviewBy: e.target.value })} className={`mt-1 ${input}`} />
+          <StaffDateWords value={form.reviewBy} />
         </label>
         <button type="submit" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           {t("apr.ret.place")}
         </button>
         {done && <span className="text-sm text-emerald-700">{t("apr.ret.placed")}</span>}
       </form>
+      {askDialog}
     </section>
   );
 }

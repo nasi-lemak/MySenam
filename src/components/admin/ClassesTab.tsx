@@ -13,10 +13,13 @@ import { MAX_CLASS_WEEKS } from "@/lib/types";
 import type { Booking, ClassSession, WaitlistEntry } from "@/lib/types";
 import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
-import { intlTag, money } from "@/lib/region";
+import { intlTag, longDate, money } from "@/lib/region";
 import type { ClassStatus } from "@/lib/types";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { WaitlistJoin, WaitlistQueue } from "./WaitlistJoin";
 import { ClassEditor } from "./ClassEditor";
 import { ClassDetailsFields, detailsBody, detailsForm } from "./ClassDetailsFields";
@@ -62,6 +65,11 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   const [coachConflicts, setCoachConflicts] = useState<ClassCoachConflict[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   const [form, setForm] = useState({
     courtId: "",
     name: "",
@@ -221,7 +229,14 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   }
 
   async function cancelClass(session: ClassSession) {
-    if (!window.confirm(t("cls.cancelConfirm", { name: session.name, date: session.date, n: session.enrolled }))) return;
+    const yes = await ask({
+      title: t("cls.cancelTitle", { name: session.name, date: longDate(session.date, t.locale) }),
+      body: t("cls.cancelBody", { n: session.enrolled }),
+      confirmLabel: t("cls.cancelGo"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
+    if (!yes) return;
     setError(null);
     setNotice(null);
     try {
@@ -542,6 +557,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               onChange={(e) => setForm({ ...form, date: e.target.value })}
               className={inputClass}
             />
+            <StaffDateWords value={form.date} />
           </label>
           <label className={fieldClass}>
             {t("cls.starts")}
@@ -812,6 +828,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           <CoachesPanel key={venue.id} venue={venue} />
         </ManagerOnly>
       )}
+      {confirmDialog}
     </div>
   );
 }

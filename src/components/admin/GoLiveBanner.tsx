@@ -4,6 +4,8 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { useTabName } from "./TabNames";
 import { HelpTip } from "./guide/HelpTip";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
@@ -311,11 +313,22 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
   const [message, setMessage] = useState<string | null>(null);
   const may = useStaffMay();
   const [moneyTaken, setMoneyTaken] = useState<MoneyAnswer>("");
+  const [confirmDialog, ask] = useConfirm();
   const asks = bookings.some((b) => b.counterPaid === true);
   const imported = bookings.filter((b) => b.broughtAcross === true);
 
   async function post(action: "clear" | "keep", codes?: string[]) {
-    if (action === "clear" && !window.confirm(t.plural("r9c.test.confirm", bookings.length))) return;
+    if (
+      action === "clear" &&
+      !(await ask({
+        title: t.plural("r9c.test.confirmTitle", bookings.length),
+        body: t.plural("r9c.test.confirmBody", bookings.length),
+        confirmLabel: t("r9c.test.clearAll"),
+        cancelLabel: t("c.neverMind"),
+        tone: "danger",
+      }))
+    )
+      return;
     setBusy(true);
     setMessage(null);
     try {
@@ -336,6 +349,7 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
         .filter(Boolean)
         .join(" ");
       setMessage(said);
+      if (said) announce(said);
       onDone(said);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : t("r9c.test.failed"));
@@ -396,6 +410,7 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
           ))}
         </ul>
       )}
+      {confirmDialog}
     </section>
   );
 }

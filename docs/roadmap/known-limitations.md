@@ -268,7 +268,7 @@ and are not counted below.
 | [Sign-offs online rest on the account](#activities); [approval applications](#activities): retention periods provisional pending legal review, the off-site erasure ledger unverified against a real bucket | 5 / 7 / 3 | Climbing, archery and hire venues | A lawyer's review of the periods per activity and jurisdiction |
 | [No CSRF token; inline styles](#operations-and-security-s); [refunding to credit](#money-m) by its transaction; [disputes lost in part](#money-m) settled by hand; [negative credit after a chargeback](#accepted) | 5 | — | Kept |
 | [Staff moves not asked the house rules; the class page without override or pay-now buttons; overrides not in the bookings export](#booking-and-availability-b) | 3 / 5 | Venues | Kept for now: the activity log carries overrides; the class page's buttons when a venue needs them |
-| [The front desk](#the-front-desk): a part-paid or account booking is not extended, and a paid one's extension has limits; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; dialogs left in the day list; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a part-paid or account booking's extension); the scenarios run on the AI VM with the next release check |
+| [The front desk](#the-front-desk): a part-paid or account booking is not extended, and a paid one's extension has limits; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; a note's history in a browser alert; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a part-paid or account booking's extension); the scenarios run on the AI VM with the next release check |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
 | [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; the matches' calendar feed unchecked with real calendar apps; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders and the attachment are [roadmap](roadmap.md) rows; the feed checked by subscribing a real calendar to it |
@@ -528,7 +528,7 @@ code); scripts need the response's nonce (resolved below).
 | B128 | With an activity chosen, the front page's places to drop in are filtered from the cached top four for all activities, so it can show fewer than there are | `src/app/page.tsx` | Four places for the chosen activity where four exist | P3 |
 | B129 | A coach's calendar subscribed before migration 0392 stops updating until the coach opens their page and subscribes to the new address; events are made again, as their identifiers changed | migration `0392`; `src/lib/coach-schedule.ts`; [programmes](../features/programmes.md) | — (a one-off for links made before 0392; staff may tell their coaches) | P3 |
 | B130 | A block refused over bookings names the bookings in its way, not classes or outages | `src/app/api/admin/blocks/route.ts` | A block over a class: the class named | P3 |
-| B131 | About 50 staff date fields that record an entry (not the day list, schedule, reports, occupancy, cash-up or counter, which have it) still show only the browser's own date order, without the date in words beside them | `src/components/admin/` | Each staff date field with its date in words | P3 |
+| B131 | About 30 staff date fields that record an entry still show only the browser's own date order, without the date in words beside them: those in `ClassMovePanel`, `CounterEntry`, `DocumentPolicy` and `HistoricalRefunds`, and those in the panels from `MembershipSuspension` to `WaitlistJoin` (outages, notices, peak hours, prices, resources, rosters, team leagues, tournaments, venue details, the waiting list). The day list, schedule, reports, occupancy, cash-up, counter and the panels from `AccessEditor` to `LeaguesTab` have it | `src/components/admin/` | Each staff date field with its date in words | P3 |
 | B133 | The booking sheet, the classes page and a coach's booking form still ask who is signed in themselves, beside the page's own request | `src/components/BookingBoard.tsx`, `src/app/classes/page.tsx`, `src/components/CoachBooking.tsx` | One request on each page (`tests/components/requests-on-load.test.tsx`) | P3 |
 | B134 | The demo, corrected on 10 December 2026, keeps its waiver, launch window, gym entry, day pass and plan after the venue starts trading (staff change them as any other); its badminton class has one place, a class having no more places than its court; it sets no minimum age on the kayaks, no pool lanes and no lifeguard requirement, which the app either cannot express for hire (a minimum age) or would refuse every swim without (a lifeguard rostered) | `src/lib/demo.ts` | — (a decision on a class's own activity, D-4, and a minimum age on hire, in the roadmap) | P3 |
 | B135 | A flat listing fee is written *RM30* on `/pricing` and *RM30.00* on the sales page's hero and the go-live banner | `src/app/pricing/`, `src/app/for-venues/` | One money format on every venue sales page | P3 |
@@ -664,11 +664,11 @@ What the counter's one-screen tools ([check in & paid](../features/venue-operati
   anywhere in the number is the day list's search, by Enter). Counted per
   staff account (240 an hour) as the other staff lookups are, in memory per
   process unless shared limits are on (P3).
-- **Some confirmations are still browser dialogs** in the day list: marking
-  a paid booking unpaid, a no-show, letting strikes off, a paper waiver,
-  blocking a number, an account past its limit, a note's history. The
-  lapsed member's admission and the customer's note are asked in the row
-  (P3).
+- **A note's history is still shown in a browser alert** in the day list
+  (`window.alert`). Its confirmations (marking a paid booking unpaid, a
+  no-show, letting strikes off, a paper waiver, blocking a number, an
+  account past its limit) are asked in the page's own dialog; the lapsed
+  member's admission and the customer's note are asked in the row (P3).
 - **The acceptance scenarios that admit a lapsed member** (*Membership W*,
   and the suspension step of round 7) were changed for the question asked
   in the row and *In & paid*, and have not been run since: they run on the

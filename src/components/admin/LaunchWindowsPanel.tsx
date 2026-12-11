@@ -8,12 +8,15 @@ import { sportLabel } from "@/lib/i18n";
 import { offersWaterHire } from "@/lib/court-activities";
 import { courtSports } from "@/lib/court-activities";
 import { formatMinute } from "@/lib/interval";
-import { offsetMs } from "@/lib/region";
+import { longDate, offsetMs } from "@/lib/region";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import type { LaunchReason } from "@/lib/launch-day";
 import type { RowFault, RowWarning } from "@/lib/tide-import";
 import type { Stranded } from "@/lib/launch-worklist";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { WindowOverridesPanel } from "./WindowOverridesPanel";
 
 /**
@@ -134,6 +137,7 @@ const formOf = (r: Rule): Form => ({
 
 export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; courts: Court[] }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   const [rules, setRules] = useState<Rule[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
   const [stranded, setStranded] = useState<Stranded[]>([]);
@@ -220,13 +224,14 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
   }
 
   async function remove(r: Rule) {
-    if (!window.confirm(t("wtrs.removeConfirm"))) return;
+    if (!(await ask({ title: t("wtrs.removeTitle"), body: t("wtrs.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     const res = await fetch(`/api/admin/launch-windows?venueId=${venueId}&id=${r.id}`, { method: "DELETE" });
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("c.failed")));
     worklist(data);
     setNotice(t("wtrs.removed"));
+    announce(t("wtrs.removed"));
     await load();
   }
 
@@ -501,6 +506,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
 
       <Preview venueId={venueId} rules={rules} courtName={courtName} activity={activity} reasonText={reasonText} windowsText={windowsText} />
       <TideTable venueId={venueId} stations={stations} reload={load} onWorklist={worklist} />
+      {confirmDialog}
     </section>
   );
 }
@@ -600,6 +606,7 @@ function TideTable({
   onWorklist: (data: { stranded?: Stranded[]; kept?: Stranded[] }) => void;
 }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   const [station, setStation] = useState("");
   const [csv, setCsv] = useState("");
   const [times, setTimes] = useState<"venue" | "utc">("venue");
@@ -675,11 +682,18 @@ function TideTable({
   }
 
   async function removeRange() {
-    if (!window.confirm(t("wtrs.tt.rangeConfirm", { station: shown, from: range.from, until: range.until }))) return;
+    const yes = await ask({
+      title: t("wtrs.tt.rangeConfirm", { station: shown, from: longDate(range.from, t.locale), until: longDate(range.until, t.locale) }),
+      confirmLabel: t("wtrs.tt.removeRangeNow"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
+    if (!yes) return;
     const { res, data } = await post({ action: "delete", station: shown, from: range.from, until: range.until });
     if (!res.ok) return setProblem(t.err(data, t("c.failed")));
     onWorklist(data);
     setMessage(t("wtrs.tt.removedN", { n: data.removed }));
+    announce(t("wtrs.tt.removedN", { n: data.removed }));
     await reload();
     await loadEntries();
   }
@@ -767,6 +781,7 @@ function TideTable({
           <label className="text-xs text-slate-500">
             {t("wtrs.tt.date")}
             <input type="date" value={one.date} onChange={(e) => setOne({ ...one, date: e.target.value })} className={`block ${input}`} />
+            <StaffDateWords value={one.date} />
           </label>
           <label className="text-xs text-slate-500">
             {t("wtrs.tt.time")}
@@ -796,6 +811,7 @@ function TideTable({
             <label className="text-xs text-slate-500">
               {t("wtrs.tt.entriesFrom")}
               <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`block ${input}`} />
+              <StaffDateWords value={from} />
             </label>
           </div>
           <ul className="mt-1 max-h-60 space-y-0.5 overflow-y-auto text-sm">
@@ -816,10 +832,12 @@ function TideTable({
             <label className="text-xs text-slate-500">
               {t("wtrs.tt.rangeFrom")}
               <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} className={`block ${input}`} />
+              <StaffDateWords value={range.from} />
             </label>
             <label className="text-xs text-slate-500">
               {t("wtrs.tt.rangeUntil")}
               <input type="date" value={range.until} onChange={(e) => setRange({ ...range, until: e.target.value })} className={`block ${input}`} />
+              <StaffDateWords value={range.until} />
             </label>
             <button type="button" className={link} onClick={() => void removeRange()}>
               {t("wtrs.tt.removeRangeNow")}
@@ -827,6 +845,7 @@ function TideTable({
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -8,6 +8,9 @@ import type { PlanTiers } from "@/lib/plans";
 import { PlanTiersEditor } from "./PlanTiersEditor";
 import { money } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * What a marketplace venue owes the platform, month by month.
@@ -32,6 +35,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ venueId: number; fee: string; start: string } | null>(null);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     try {
@@ -64,7 +68,10 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
         window.location.assign(data.url);
         return;
       }
-      if (ok) setNotice(ok);
+      if (ok) {
+        setNotice(ok);
+        announce(ok);
+      }
       setEditing(null);
       await load();
     } catch (err) {
@@ -211,7 +218,8 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                         value={editing.start}
                         onChange={(e) => setEditing({ ...editing, start: e.target.value })}
                         className="rounded-md border border-slate-300 px-2 py-1"
-                      />
+                      />{" "}
+                      <StaffDateWords value={editing.start} />
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <button
@@ -344,9 +352,17 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                         {" "}
                         <button
                           disabled={busy}
-                          onClick={() => {
+                          onClick={async () => {
                             // Money said to be received outside the app: why, kept in the activity log with the owner's name.
-                            const reason = window.prompt(t("fx7.bill.paidReason", { venue: i.venueName, period: i.period }));
+                            const reason = await askText({
+                              title: t("fx7.bill.paidTitle", { venue: i.venueName, period: i.period }),
+                              body: t("fx7.bill.paidBody"),
+                              label: t("c.reason"),
+                              required: true,
+                              multiline: true,
+                              confirmLabel: t("bill.markPaid"),
+                              cancelLabel: t("c.neverMind"),
+                            });
                             if (reason && reason.trim()) act({ action: "markPaid", invoiceId: i.id, reason: reason.trim() }, t("bill.markedPaid"));
                           }}
                           className="text-xs font-semibold text-brand-700 hover:underline"
@@ -355,11 +371,26 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                         </button>{" "}
                         <button
                           disabled={busy}
-                          onClick={() => {
+                          onClick={async () => {
                             // More time, not a payment and not a pardon: a date and a reason, kept in the activity log with the owner's name.
-                            const until = window.prompt(t("fx11.bill.timeDate", { venue: i.venueName, period: i.period }), i.graceUntil ?? "");
+                            const until = await askText({
+                              title: t("fx11.bill.timeTitle", { venue: i.venueName, period: i.period }),
+                              body: t("fx11.bill.timeBody"),
+                              label: t("fx11.bill.timeLabel"),
+                              initial: i.graceUntil ?? "",
+                              confirmLabel: t("c.next"),
+                              cancelLabel: t("c.neverMind"),
+                            });
                             if (until === null) return;
-                            const reason = window.prompt(t("fx11.bill.timeReason"));
+                            const reason = await askText({
+                              title: t("fx11.bill.timeReasonTitle", { venue: i.venueName, period: i.period }),
+                              body: t("fx11.bill.timeReasonBody"),
+                              label: t("c.reason"),
+                              required: true,
+                              multiline: true,
+                              confirmLabel: t("fx11.bill.giveTime"),
+                              cancelLabel: t("c.neverMind"),
+                            });
                             if (reason && reason.trim()) act({ action: "giveTime", invoiceId: i.id, until: until.trim() || null, reason: reason.trim() }, t("fx11.bill.timeGiven"));
                           }}
                           className="text-xs font-semibold text-brand-700 hover:underline"
@@ -368,9 +399,18 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
                         </button>{" "}
                         <button
                           disabled={busy}
-                          onClick={() => {
+                          onClick={async () => {
                             // Nothing will be owed: why, kept in the activity log with the owner's name.
-                            const reason = window.prompt(t("fx7.bill.voidReason", { venue: i.venueName, period: i.period }));
+                            const reason = await askText({
+                              title: t("fx7.bill.voidTitle", { venue: i.venueName, period: i.period }),
+                              body: t("fx7.bill.voidBody"),
+                              label: t("c.reason"),
+                              required: true,
+                              multiline: true,
+                              confirmLabel: t("bill.voidButton"),
+                              cancelLabel: t("c.neverMind"),
+                              tone: "danger",
+                            });
                             if (reason && reason.trim()) act({ action: "void", invoiceId: i.id, reason: reason.trim() }, t("bill.voided"));
                           }}
                           className="text-xs text-slate-500 hover:underline"
@@ -386,6 +426,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
           </table>
         </div>
       )}
+      {askDialog}
     </section>
   );
 }

@@ -14,6 +14,7 @@ import type { StaffT } from "@/lib/staff-i18n";
 import type { Court } from "@/lib/types";
 import { ApprovalReview, type Say } from "@/components/ApprovalReview";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText } from "@/components/ui/ConfirmDialog";
 import { HelpTip } from "./guide/HelpTip";
 import { DocumentPurposeField, EMPTY_RETENTION, RetentionFields, retentionBody, retentionFormOf } from "./ApprovalRetention";
 
@@ -405,6 +406,7 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   // The applications waiting (shown above by ApprovalsReview) come in the same answer: counted for *Today* from here.
   const [waiting, setWaiting] = useState(0);
+  const [askDialog, askText] = useAskText();
   const load = useCallback(() => {
     // The same address as the waiting applications above, asked once for both (lib/shared-get.ts).
     sharedGet(`/api/admin/approvals?venueId=${venueId}&waiting=1`)
@@ -431,7 +433,14 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
   );
 
   async function resolve(f: FlaggedBooking) {
-    const note = window.prompt(t("apr.flags.resolvePrompt", { code: f.bookingCode }));
+    const note = await askText({
+      title: t("apr.flags.resolveTitle", { code: f.bookingCode }),
+      label: t("apr.flags.resolvePrompt", { code: f.bookingCode }),
+      required: true,
+      multiline: true,
+      confirmLabel: t("apr.flags.resolve"),
+      cancelLabel: t("c.neverMind"),
+    });
     if (note === null || note.trim() === "") return;
     try {
       const res = await fetch("/api/admin/approvals", {
@@ -466,6 +475,7 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
           </li>
         ))}
       </ul>
+      {askDialog}
     </section>
   );
 }

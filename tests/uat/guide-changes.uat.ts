@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { dayAhead, fillContact, scenario, signInOwner, url } from "./harness";
+import { confirmOnPage, dayAhead, fillContact, scenario, signInOwner, url } from "./harness";
 import { staffSignIn } from "./families";
 import { BILLPLZ_STAND_IN } from "./gateway";
 import { answerDiscovery, doItHere, expectNoPrivate, freeHourAt, madeVenue, marketplace, openGuide, planSteps, playbookApi, playbookText, sectionTitles, signUpVenue, stamp, stepCard } from "./guide-support";
@@ -117,8 +117,8 @@ describe.skipIf(!marketplace)("the venue guide when things change", () => {
       await page.getByRole("button", { name: /sign out/i }).waitFor();
       const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Rates and a court's own hours from a date" }) });
       await section.scrollIntoViewIfNeeded();
-      page.once("dialog", (d) => void d.accept());
       await section.getByRole("button", { name: "Withdraw" }).click();
+      await confirmOnPage(page);
       await section.getByText("Withdrawn.", { exact: false }).waitFor();
       await openGuide(page, "How to run it");
       const text = await playbookText(page);

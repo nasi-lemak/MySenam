@@ -79,14 +79,19 @@ describe("a booking at the counter", () => {
     expect(screen.getByRole("table").parentElement!.className).toContain("min-[1100px]:block");
   });
 
-  it("marks a booking unpaid from either one, once staff confirm", async () => {
-    vi.stubGlobal("confirm", () => true);
+  it("marks a booking unpaid from either one, once staff confirm in the page's own dialog", async () => {
     await show();
     const card = screen.getByRole("list").querySelector("li")!;
+    const posts = () => fetchMock.mock.calls.filter((c) => c[1]?.method === "POST");
     await act(async () => within(card as HTMLElement).getByText("✓ paid").click());
-    const posts = fetchMock.mock.calls.filter((c) => c[1]?.method === "POST");
-    expect(posts).toHaveLength(1);
-    expect(JSON.parse(posts[0][1].body)).toMatchObject({ code: "MS-59FNSZ", paid: false });
+    expect(within(screen.getByRole("dialog")).getByRole("heading").textContent).toBe("Mark MS-59FNSZ unpaid?");
+    await act(async () => within(screen.getByRole("dialog")).getByRole("button", { name: "Never mind" }).click());
+    expect(posts()).toHaveLength(0);
+    await act(async () => within(card as HTMLElement).getByText("✓ paid").click());
+    await act(async () => within(screen.getByRole("dialog")).getByRole("button", { name: "Mark unpaid" }).click());
+    expect(posts()).toHaveLength(1);
+    const [post] = posts();
+    expect(JSON.parse(post[1].body)).toMatchObject({ code: "MS-59FNSZ", paid: false });
   });
 
   it("asks how an unpaid booking was paid: cash, QR, transfer or card", async () => {
