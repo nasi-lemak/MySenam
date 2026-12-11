@@ -2844,15 +2844,30 @@ league's season end, a ladder's play-by day), *report the result* (a tournament 
 on or after its day; a team fixture, to its captain), *waiting for the other side*, *disputed: the venue decides*,
 or *to play*. Each links to the match on its page (`#match-`, `#challenge-`, `#fixture-`), and one with a day and a
 time has a calendar file (*Add to calendar (.ics)*, `src/lib/match-calendar.ts`, in the style of a booking's: the
-venue's time as UTC, the match's own UID so a second download updates it, a reminder an hour before). A match
-between two entries the account answers for (two children of one guardian) is listed for neither, as it reports
-for neither; a ladder challenge between two such places is still listed once for each
-([B149](../roadmap/known-limitations.md#booking-and-availability-b)). Nothing is listed when there is nothing to play and no calendar address to stop.
+venue's time as UTC, the match's own UID so a second download updates it, a reminder an hour before). Nothing is
+listed when there is nothing to play and no calendar address to stop.
+
+**A match between two sides the account answers for** (a guardian's two children, or the account and a child of its
+own, in any kind of competition) is listed once, never hidden and never twice (decided by the owner, 11 December 2026;
+[B149](../roadmap/known-limitations.md#fixed-since-the-audit)). It is listed for the side the account holds before one
+it partners, its own before a child's, else the first-named (the challenger; in a league of teams, the team it
+captains, else the home team), marked *Both sides yours*, and names both: each child of the account's by their name, to
+it alone, and a side it holds no child's name for (its own, or a pair's place it partners) as the public sees it; a
+team by its team name. Nothing about it changes for anybody else: a guardian of only one of the two children, the
+other players and the venue see it as before, the other child shortened. Each side's confirmation stays its own: a
+tournament, a box league and a ladder take no report, confirmation or dispute from an account on both sides of a match,
+nor an answer to a challenge between two places it holds, so where the players would otherwise report or answer, the
+match says *The venue settles the result* (staff enter it or decide it; *disputed* where it is); a challenge waiting on the one place it holds, beside a pair's place it
+partners, is still its to answer. In a league of teams a captain reports and answers for their own team only, so where
+the account captains one team and its child is on the other, it reports for its team and the other team's captain
+confirms. Two gaps in that independence are recorded as
+[B156](../roadmap/known-limitations.md#booking-and-availability-b). *Play* lists such a match once, naming each child
+of the account's on it, and the [agenda](booking.md#your-agenda) once, for both children.
 
 Which entries, places and teams are the account's, and which of their matches are open, is one answer
 (`src/lib/my-sides.ts`, in a fixed number of reads), the one the [agenda](booking.md#your-agenda) takes too, so the
-two list the same matches (the agenda those with a day and a time to come, and a match between two of the account's
-own entries as well). What the list shows of each is then read for those matches only, all competitions of a kind
+two list the same matches, a match between two of the account's sides once (the agenda those with a day and a time to
+come). What the list shows of each is then read for those matches only, all competitions of a kind
 together, never through each competition's whole detail: the other side by the competitions' own naming rules
 (`publicEntryNames`, `publicLeagueNamesOf`, `shownPlayers`; a team by its team name), a report waiting on a tournament
 match, a challenge's booking or court hold, and the day a reported result stands on the venue's clock. *Your matches*,

@@ -9,17 +9,17 @@ import { accountAgenda } from "../src/lib/agenda-reads";
 import { registerUser, type User } from "../src/lib/auth";
 import { guardianEntrant, isEntrantRefusal, type Entrant } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
-import { answer, attachBooking, challenge, createLadder, join as joinLadder, joinAs as joinLadderAs } from "../src/lib/ladders";
-import { createLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
+import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, report as reportLadder } from "../src/lib/ladders";
+import { confirmResult as confirmLeague, createLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
 import { addManaged } from "../src/lib/managed-people";
-import { reportResult as reportTournament } from "../src/lib/match-reports";
+import { answerReport as answerTournamentReport, reportResult as reportTournament } from "../src/lib/match-reports";
 import { myMatches, type MyMatch } from "../src/lib/my-matches";
 import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
 import { playDashboard } from "../src/lib/play-dashboard";
 import { saveProfile } from "../src/lib/player-profiles";
 import { authorise } from "../src/lib/public-name-consents";
 import { createBooking, createCourt, createVenue, listUserBookings } from "../src/lib/store";
-import { createTeamLeague, enterTeam, generateFixtures, teamLeagueDetail } from "../src/lib/team-leagues";
+import { confirmFixture, createTeamLeague, enterTeam, generateFixtures, reportFixture, teamLeagueById, teamLeagueDetail } from "../src/lib/team-leagues";
 import { acceptInvitation, createInviteLink, createTeam, teamView } from "../src/lib/teams";
 import { addDays, todayISO } from "../src/lib/time";
 import { createTournament, enter, enterAs, makeDraw, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
@@ -271,7 +271,7 @@ describe("Your matches, read together (B145)", () => {
 
     const mumsList = await myMatches(mum.id);
     expect(new Set(mumsList.map((m) => m.kind))).toEqual(new Set(["tournament", "league", "ladder", "team_league"]));
-    expect(new Set(mumsList.map((m) => m.action.kind))).toEqual(new Set(["confirm", "waiting", "disputed", "report", "play", "arrange", "respond"]));
+    expect(new Set(mumsList.map((m) => m.action.kind))).toEqual(new Set(["confirm", "waiting", "disputed", "report", "play", "arrange", "respond", "venue"]));
     // Every account in the fixture: the same list, item for item, as each competition's own detail gives.
     for (const who of accounts) expect(await myMatches(who.id)).toEqual(await myMatchesByDetail(who.id));
   });
@@ -281,18 +281,19 @@ describe("Your matches, read together (B145)", () => {
     // Aina's own matches carry her name, to the guardian who entered her; her opponent Zara is shortened. Her team's fixture is
     // mum's too though dad put her on the team: a child's team place is the child's, and every guardian acting for her now sees it
     // (S41, ADR 0102).
-    const aina = (list: MyMatch[]) => list.filter((m) => m.forName === "Aina Lee Rahman");
+    const aina = (list: MyMatch[]) => list.filter((m) => m.forName === "Aina Lee Rahman" && !m.alsoFor);
     expect(aina(mums).map((m) => [m.kind, m.opponent]).sort()).toEqual([
-      ["ladder", "Bilal L."],
       ["team_league", "Other Shuttlers"],
       ["tournament", "Zara A."],
     ]);
-    // Her ladder challenge against her brother is listed for each of them, the other shortened, as before the reads were batched
-    // (B149, known limitations: a tournament match between them is listed for neither, as the venue's to settle).
-    expect(mums.filter((m) => m.kind === "ladder" && m.forName !== null).map((m) => [m.forName, m.opponent]).sort()).toEqual([
-      ["Aina Lee Rahman", "Bilal L."],
-      ["Bilal Lee Rahman", "Aina L."],
+    // Her ladder challenge and her tournament match against her brother are each listed once, naming both of mum's children in
+    // full (B149): the venue settles the challenge's result, and the tournament's venue enters every result.
+    const both = mums.filter((m) => m.alsoFor);
+    expect(both.map((m) => [m.kind, [m.forName, m.opponent].sort(), [m.forName, m.alsoFor!.forName].sort(), m.action.kind]).sort()).toEqual([
+      ["ladder", ["Aina Lee Rahman", "Bilal Lee Rahman"], ["Aina Lee Rahman", "Bilal Lee Rahman"], "venue"],
+      ["tournament", ["Aina Lee Rahman", "Bilal Lee Rahman"], ["Aina Lee Rahman", "Bilal Lee Rahman"], "play"],
     ]);
+    expect(new Set(mums.map((m) => m.key)).size).toBe(mums.length);
     // Dad's: Zara in full where her guardian authorised it for that event; the league and the team he put Aina in.
     const dads = aina(await myMatches(dad.id));
     expect(dads.map((m) => [m.kind, m.opponent]).sort()).toEqual([
@@ -325,28 +326,212 @@ describe("Your matches, read together (B145)", () => {
   });
 });
 
-/** An account in `k` competitions of one kind, each with one match of its open; more added on each call. */
-function growing(kind: "tournament" | "league" | "ladder" | "team_league") {
+describe("a match between two sides one account answers for (B149)", () => {
+  let parent: User;
+  let coParent: User;
+  let rival: User;
+  let capX: User;
+  let capQ: User;
+  let nadia: number;
+  let hana: number;
+  const NADIA = "Nadia Omar Hakim";
+  const HANA = "Hana Omar Hakim";
+  let t1: Awaited<ReturnType<typeof tournamentOf>>;
+  let t2: Awaited<ReturnType<typeof tournamentOf>>;
+  let t3: Awaited<ReturnType<typeof tournamentOf>>;
+  let box: Awaited<ReturnType<typeof leagueOf>>;
+  let ladder: Awaited<ReturnType<typeof ladderOf>>;
+  let pending: Awaited<ReturnType<typeof ladderOf>>;
+  let kidsLeague: Awaited<ReturnType<typeof teamLeagueOf>>;
+  let captainsLeague: Awaited<ReturnType<typeof teamLeagueOf>>;
+  const mine: User[] = [];
+
+  it("lists it once in Your matches, for every kind of competition, naming both of the guardian's children", async () => {
+    parent = await adult("Parent Omar");
+    coParent = await adult("Co Parent Omar");
+    rival = await adult("Rival Box");
+    capX = await adult("Captain Kids X");
+    const capY = await adult("Captain Kids Y");
+    capQ = await adult("Captain Kids Q");
+    mine.push(parent, coParent, rival, capX, capY, capQ);
+    nadia = await child(parent, NADIA);
+    hana = await child(parent, HANA);
+    // The co-parent is a guardian of Nadia only.
+    const { code } = (await createInvite(parent, nadia, "guardian")) as { code: string };
+    expect(await acceptInvite(coParent, { code, relationship: "parent", authority: true })).toMatchObject({ ok: true });
+
+    // A tournament whose players enter results, under way today; another whose venue enters them; and one where the co-parent
+    // entered Nadia and the parent Hana.
+    t1 = await tournamentOf(await asGuardian(parent, nadia), await asGuardian(parent, hana), { resultsBy: "players", startsIn: 0 });
+    t3 = await tournamentOf(await asGuardian(parent, nadia), await asGuardian(parent, hana), { startsIn: 4 });
+    t2 = await tournamentOf(await asGuardian(coParent, nadia), await asGuardian(parent, hana), { startsIn: 9 });
+    // A box league of the two and a rival; a junior ladder where Hana challenges Nadia, accepted at a time; one still pending.
+    box = await leagueOf([await asGuardian(parent, nadia), await asGuardian(parent, hana), rival]);
+    ladder = await ladderOf(await asGuardian(parent, nadia), await asGuardian(parent, hana), { top: parent, low: parent }, { juniors: true });
+    pending = await ladderOf(await asGuardian(parent, nadia), await asGuardian(parent, hana), { top: parent, low: parent }, { juniors: true, pending: true });
+    // Leagues of teams: Nadia and Hana on two teams others captain; the parent's own team against Hana's.
+    const x = await teamOf(capX, "Kids X", [{ who: parent, participantId: nadia }]);
+    const y = await teamOf(capY, "Kids Y", [{ who: parent, participantId: hana }]);
+    kidsLeague = await teamLeagueOf([x, y], 15);
+    const p = await teamOf(parent, "Parent Smashers", [{ who: await adult("Parent Mate") }]);
+    const q = await teamOf(capQ, "Kids Q", [{ who: parent, participantId: hana }]);
+    captainsLeague = await teamLeagueOf([p, q], 50);
+
+    const list = await myMatches(parent.id);
+    expect(new Set(list.map((m) => m.key)).size).toBe(list.length);
+    const at = (key: string) => list.filter((m) => m.key === key);
+    const names = (m: MyMatch) => [m.forName, m.alsoFor?.forName].sort();
+    // Tournaments: once each, both children named in full; the players' own results are the venue's to enter here.
+    for (const t of [t1, t3]) {
+      expect(at(`tournament-${t.match.id}`)).toHaveLength(1);
+      const [m] = at(`tournament-${t.match.id}`);
+      expect(names(m)).toEqual([HANA, NADIA]);
+      expect([m.forName, m.opponent].sort()).toEqual([HANA, NADIA]);
+    }
+    expect(at(`tournament-${t1.match.id}`)[0].action).toEqual({ kind: "venue" });
+    expect(at(`tournament-${t3.match.id}`)[0].action).toEqual({ kind: "play" });
+    // Box league: the match between them once; each against the rival once, as before.
+    const ab = box.matches.find((m) => [m.a, m.b].includes(box.places[0]) && [m.a, m.b].includes(box.places[1]))!;
+    expect(at(`league-${ab.id}`)).toHaveLength(1);
+    expect(names(at(`league-${ab.id}`)[0])).toEqual([HANA, NADIA]);
+    expect([at(`league-${ab.id}`)[0].forName, at(`league-${ab.id}`)[0].opponent].sort()).toEqual([HANA, NADIA]);
+    expect(at(`league-${ab.id}`)[0].action).toEqual({ kind: "venue" });
+    const leagueOnes = list.filter((m) => m.kind === "league");
+    expect(leagueOnes).toHaveLength(3);
+    expect(leagueOnes.filter((m) => !m.alsoFor).map((m) => [m.forName, m.opponent]).sort()).toEqual([
+      [HANA, "Rival Box"],
+      [NADIA, "Rival Box"],
+    ]);
+    // Ladder: once (it was listed for each child), the challenger first; neither the accepted nor the pending one waits on the parent.
+    for (const c of [ladder, pending]) {
+      expect(at(`ladder-${c.challengeId}`)).toHaveLength(1);
+      expect(at(`ladder-${c.challengeId}`)[0]).toMatchObject({ forName: HANA, opponent: NADIA, alsoFor: { forName: NADIA, asPartner: false }, action: { kind: "venue" } });
+    }
+    expect(at(`ladder-${ladder.challengeId}`)[0].date).toBe(addDays(today, 5));
+    // Leagues of teams: once each; the other team by its team name, the children by theirs; the captain's own team first.
+    for (const f of kidsLeague.fixtures) {
+      expect(at(`team_league-${f.id}`)).toHaveLength(1);
+      expect(names(at(`team_league-${f.id}`)[0])).toEqual([HANA, NADIA]);
+      expect(["Kids X", "Kids Y"]).toContain(at(`team_league-${f.id}`)[0].opponent);
+    }
+    for (const f of captainsLeague.fixtures)
+      expect(at(`team_league-${f.id}`)).toEqual([expect.objectContaining({ forName: null, opponent: "Kids Q", alsoFor: { forName: HANA, asPartner: false } })]);
+    // The co-parent's own entry for Nadia: the parent holds only Hana's side of that match, which is as before.
+    expect(at(`tournament-${t2.match.id}`)).toEqual([expect.objectContaining({ forName: HANA, opponent: "Nadia O." })]);
+    expect(at(`tournament-${t2.match.id}`)[0].alsoFor).toBeUndefined();
+    // The answer each competition's own detail gives.
+    for (const who of mine) expect(await myMatches(who.id)).toEqual(await myMatchesByDetail(who.id));
+  });
+
+  it("shows a guardian of one side, and anybody else, what they saw before", async () => {
+    // The co-parent acts for Nadia only: her matches once each, Hana as the public sees her, never both sides.
+    const co = await myMatches(coParent.id);
+    expect(co.every((m) => m.alsoFor === undefined)).toBe(true);
+    expect(co.find((m) => m.key === `tournament-${t2.match.id}`)).toMatchObject({ forName: NADIA, opponent: "Hana O." });
+    expect(co.filter((m) => m.kind === "team_league").map((m) => [m.forName, m.opponent])).toEqual(kidsLeague.fixtures.map(() => [NADIA, "Kids Y"]));
+    expect(JSON.stringify(co)).not.toContain(HANA);
+    // The rival in the box league: both children shortened, as before.
+    const theirs = await myMatches(rival.id);
+    expect(theirs.map((m) => m.opponent).sort()).toEqual(["Hana O.", "Nadia O."]);
+    expect(theirs.every((m) => m.alsoFor === undefined && m.forName === null)).toBe(true);
+    expect(JSON.stringify(theirs)).not.toMatch(/Omar Hakim/);
+    // Kids X's captain: the fixtures against Kids Y, by the team's name, nobody's child.
+    const captain = await myMatches(capX.id);
+    expect(captain.map((m) => m.opponent)).toEqual(kidsLeague.fixtures.map(() => "Kids Y"));
+    expect(JSON.stringify(captain)).not.toMatch(/Omar Hakim/);
+    const stranger = await adult("Not Omar");
+    expect(await myMatches(stranger.id)).toEqual([]);
+  });
+
+  it("lists it once on Play and on the agenda, with both children", async () => {
+    const play = await playDashboard(parent.id);
+    const all = [...play.items, ...play.waiting];
+    expect(new Set(all.map((i) => i.key)).size).toBe(all.length);
+    for (const link of [`/tournaments/${t1.id}#match-${t1.match.id}`, `/tournaments/${t3.id}#match-${t3.match.id}`, `/ladders/${ladder.id}#challenge-${ladder.challengeId}`])
+      expect(all.filter((i) => i.link === link).length).toBeLessThanOrEqual(1);
+    // The next match is the one under way today between the two: one item, naming both, marked as both sides the account's.
+    const next = all.filter((i) => i.kind === "next_match");
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ link: `/tournaments/${t1.id}#match-${t1.match.id}`, bothSides: true });
+    expect(next[0].forName?.split(", ").sort()).toEqual([HANA, NADIA]);
+    // Nobody else is named on Play.
+    expect(JSON.stringify(all)).not.toContain("Rival Box");
+
+    const agenda = await accountAgenda(parent.id, await listUserBookings(parent.id));
+    const once = (key: string) => agenda.filter((a) => a.key === key);
+    for (const key of [`tournament-${t3.match.id}`, `ladder-${ladder.challengeId}`, ...kidsLeague.fixtures.map((f) => `team_league-${f.id}`)]) {
+      expect(once(key)).toHaveLength(1);
+      expect(once(key)[0].people.map((p) => p.name).sort()).toEqual([HANA, NADIA]);
+    }
+    for (const f of captainsLeague.fixtures) expect(once(`team_league-${f.id}`)[0].people.map((p) => p.name).sort()).toEqual([HANA, null]);
+    expect(new Set(agenda.map((a) => a.key)).size).toBe(agenda.length);
+  });
+
+  it("keeps each side's confirmation its own: one account on both sides reports and answers for neither, and a captain for their own team only", async () => {
+    // Tournament: the players' report is refused to an account on both sides; staff enter it.
+    expect(await reportTournament(parent.id, t1.match.id, { winner: t1.match.a!, score: "21-10, 21-12" })).toMatchObject({ ok: false, error: "That is not your match." });
+    expect(await answerTournamentReport(parent.id, t1.match.id, { confirm: true })).toMatchObject({ ok: false, error: "That is not your match." });
+    // Box league: neither reporting nor confirming.
+    const ab = box.matches.find((m) => [m.a, m.b].includes(box.places[0]) && [m.a, m.b].includes(box.places[1]))!;
+    expect(await reportLeague(parent.id, ab.id, { winner: box.places[0], score: "21-10, 21-12" })).toMatchObject({ ok: false });
+    await getDb().prepare("UPDATE league_matches SET status = 'reported', winner = ?, score = '21-10, 21-12', reported_by = ?, reported_at = datetime('now') WHERE id = ?").run(box.places[0], box.places[0], ab.id);
+    expect(await confirmLeague(parent.id, ab.id)).toMatchObject({ ok: false });
+    expect((await myMatches(parent.id)).find((m) => m.key === `league-${ab.id}`)!.action).toEqual({ kind: "venue" });
+    // Ladder: no result reported or confirmed, and the pending challenge not answered, by the account on both sides.
+    expect(await reportLadder(parent.id, ladder.challengeId, { winner: ladder.top, score: "21-10, 21-12" })).toMatchObject({ ok: false });
+    await getDb().prepare("UPDATE ladder_challenges SET status = 'reported', reported_by = ?, reported_at = datetime('now'), winner = ?, score = '21-10, 21-12' WHERE id = ?").run(ladder.low, ladder.low, ladder.challengeId);
+    expect(await confirmLadder(parent.id, ladder.challengeId)).toMatchObject({ ok: false });
+    expect(await answer(parent.id, pending.challengeId, { accept: true })).toMatchObject({ ok: false });
+    // A league of teams: the parent captains one team, Hana is on the other; the parent reports for their own team, cannot
+    // confirm it, and the other team's captain does.
+    const f = captainsLeague.fixtures[0];
+    await getDb().prepare("UPDATE team_fixtures SET date = ? WHERE id = ?").run(today, f.id);
+    expect((await myMatches(parent.id)).find((m) => m.key === `team_league-${f.id}`)!.action).toEqual({ kind: "report" });
+    const rubbers = (await teamLeagueById(captainsLeague.id))!.rubbers.length;
+    const ownHome = f.home.name === "Parent Smashers";
+    const games = Array.from({ length: rubbers }, () => ({ winner: ownHome ? "home" : "away", score: ownHome ? "21-10, 21-12" : "10-21, 12-21" }));
+    expect(await reportFixture(parent.id, f.id, games)).toMatchObject({ ok: true });
+    expect((await myMatches(parent.id)).find((m) => m.key === `team_league-${f.id}`)!.action).toEqual({ kind: "waiting" });
+    expect(await confirmFixture(parent.id, f.id)).toMatchObject({ ok: false, code: "TL_NOTHING_TO_CONFIRM" });
+    expect((await myMatches(capQ.id)).find((m) => m.key === `team_league-${f.id}`)!.action.kind).toBe("confirm");
+    expect(await confirmFixture(capQ.id, f.id)).toMatchObject({ ok: true });
+    for (const who of mine) expect(await myMatches(who.id)).toEqual(await myMatchesByDetail(who.id));
+  });
+});
+
+/**
+ * An account in `k` competitions of one kind, each with one match of its open; more added on each call. `shared`: a
+ * guardian whose two children are both sides of each (B149), a box league's with a rival too.
+ */
+function growing(kind: "tournament" | "league" | "ladder" | "team_league", shared = false) {
   let player: User | null = null;
   let count = 0;
   let team: { id: number; captain: User } | null = null;
   let rivalTeam: { id: number; captain: User } | null = null;
+  let kids: [number, number] | null = null;
   return {
     get player() {
       return player!;
     },
     async to(k: number) {
-      player ??= await adult(`Busy ${kind}`);
+      player ??= await adult(`Busy ${kind}${shared ? " Guardian" : ""}`);
+      if (shared && !kids) kids = [await child(player, `Busy Elder ${kind}`), await child(player, `Busy Younger ${kind}`)];
+      const [a, b] = kids ?? [0, 0];
       if (kind === "team_league" && !team) {
-        team = await teamOf(player, `Busy Team ${++n}`, [{ who: await adult("Busy Mate") }]);
-        rivalTeam = await teamOf(await adult("Busy Rival Captain"), `Busy Rival ${++n}`, [{ who: await adult("Busy Rival Mate") }]);
+        team = shared
+          ? await teamOf(await adult("Busy Captain"), `Busy Team ${++n}`, [{ who: player, participantId: a }])
+          : await teamOf(player, `Busy Team ${++n}`, [{ who: await adult("Busy Mate") }]);
+        rivalTeam = await teamOf(await adult("Busy Rival Captain"), `Busy Rival ${++n}`, [shared ? { who: player, participantId: b } : { who: await adult("Busy Rival Mate") }]);
       }
       for (; count < k; count++) {
-        const rival = kind === "team_league" ? null : await adult(`Busy Rival ${count}`);
-        if (kind === "tournament") await tournamentOf(player, rival!, { resultsBy: "players", startsIn: count % 5 });
+        const rival = kind === "team_league" || (shared && kind !== "league") ? null : await adult(`Busy Rival ${count}`);
+        if (shared && kind === "tournament") await tournamentOf(await asGuardian(player, a), await asGuardian(player, b), { resultsBy: "players", startsIn: count % 5 });
+        else if (shared && kind === "league") await leagueOf([await asGuardian(player, a), await asGuardian(player, b), rival!]);
+        else if (shared && kind === "ladder") await ladderOf(await asGuardian(player, a), await asGuardian(player, b), { top: player, low: player }, { juniors: true });
+        else if (kind === "tournament") await tournamentOf(player, rival!, { resultsBy: "players", startsIn: count % 5 });
         else if (kind === "league") await leagueOf([player, rival!, await adult(`Busy Third ${count}`)]);
         else if (kind === "ladder") await ladderOf(rival!, player, { top: rival!, low: player });
-        else await teamLeagueOf([team!, rivalTeam!], 20 + count);
+        else await teamLeagueOf([team!, rivalTeam!], (shared ? 70 : 20) + count);
       }
     },
   };
@@ -354,6 +539,26 @@ function growing(kind: "tournament" | "league" | "ladder" | "team_league") {
 
 describe("reads that do not grow with the competitions an account plays in (B145)", () => {
   const sizes = MEASURE ? [1, 10, 50] : [1, 4];
+
+  it("reads a guardian's matches between their own two children (B149) in the same number of queries, however many competitions", async () => {
+    for (const kind of ["tournament", "league", "ladder", "team_league"] as const) {
+      const g = growing(kind, true);
+      const counts: number[][] = [];
+      for (const k of [1, 4]) {
+        await g.to(k);
+        const id = g.player.id;
+        const bookings = await listUserBookings(id);
+        const list = await queries(() => myMatches(id));
+        // One match between the two children in each, listed once; in a box league of three, each against the rival too.
+        expect(list.value.filter((m) => m.alsoFor)).toHaveLength(k);
+        expect(list.value.length).toBe(kind === "league" ? 3 * k : k);
+        expect(list.value).toEqual(await myMatchesByDetail(id));
+        counts.push([list.queries, (await queries(() => playDashboard(id))).queries, (await queries(() => accountAgenda(id, bookings))).queries]);
+      }
+      // Not one query more, in Your matches, Play or the agenda, for the fourth competition than for the first.
+      expect({ kind, counts }).toEqual({ kind, counts: counts.map(() => counts[0]) });
+    }
+  });
 
   it("reads Your matches, Play and the agenda in the same number of queries for each kind, however many competitions", async () => {
     const rows: string[] = [];

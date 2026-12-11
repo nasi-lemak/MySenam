@@ -23,6 +23,15 @@ import { venueZoneOf } from "./zones";
  * competitions the account plays in (`tests/my-matches-reads.test.ts` counts them, and checks the answer is the one
  * each competition's own detail gives). The person the account acts for is named to it alone (`forName`). Nothing
  * here changes anything.
+ *
+ * A match between two sides the account answers for (a guardian's two children, or the account and a child of its own)
+ * is listed once (B149): for the side it holds before one it partners, its own before a child's, else the first-named
+ * (a league of teams': the side it captains), with the other side in `alsoFor` and named in `opponent` by the name the
+ * account may see (its child's in full; a side it holds no child's name for as the public sees it; a team by its team
+ * name). What waits on it is what the competition lets the account do: a tournament, box league or ladder takes no
+ * report or answer from an account on both sides, so it is the venue's to settle (`venue`), unless disputed or a
+ * challenge waits on the one side it alone holds; a league of teams' captain still reports and confirms for their own
+ * team only, so the other team's captain answers.
  */
 
 export type MatchKind = "tournament" | "league" | "ladder" | "team_league";
@@ -35,7 +44,9 @@ export type MatchAction =
   | { kind: "respond"; by: string | null }
   | { kind: "arrange"; by: string | null }
   | { kind: "disputed" }
-  | { kind: "play" };
+  | { kind: "play" }
+  /** Both sides are the account's, and the competition takes neither's report or answer from it: the venue settles the result (B149). */
+  | { kind: "venue" };
 
 export interface MyMatch {
   /** Unique in the list, and the calendar entry's id: "tournament-12". */
@@ -49,8 +60,14 @@ export interface MyMatch {
   forName: string | null;
   /** On a pair's entry held by somebody else, as the partner who accepted. */
   asPartner: boolean;
-  /** The other side, as the public sees them; null while not known. */
+  /** The other side, as the public sees them; null while not known. Where both sides are the account's, by the name it may see (`alsoFor`). */
   opponent: string | null;
+  /**
+   * Present only where the account answers for the other side too (B149): that side as it holds it, the person it acts for
+   * there (their name, to this account only; null for its own, or a place it partners) and whether as partner. The match
+   * is listed once.
+   */
+  alsoFor?: { forName: string | null; asPartner: boolean };
   date: string | null;
   startMin: number | null;
   minutes: number | null;
@@ -71,15 +88,28 @@ const plusHours = (at: string, hours: number) => new Date(Date.parse(`${at.repla
 type Zoned = { timeZone: string | null; lat: number | null; lng: number | null };
 const zoneOf = (r: Zoned) => venueZoneOf({ time_zone: r.timeZone, lat: r.lat, lng: r.lng });
 
+/**
+ * A match's two sides (first-named first) as the account holds them: the one it is listed for, and the other where the
+ * account answers for that one too (B149), else null. A side it holds comes before one it partners, its own before a
+ * child's, then the first-named.
+ */
+function sidesOf<S extends { participantId: number | null; asPartner: boolean }>(a: number | null, b: number | null, mine: Map<number, S>): { side: number; other: number | null; both: boolean } {
+  const onA = a !== null && mine.has(a);
+  const onB = b !== null && mine.has(b);
+  if (!(onA && onB)) return onA ? { side: a!, other: b, both: false } : { side: b!, other: a, both: false };
+  const rank = (id: number) => (mine.get(id)!.asPartner ? 2 : 0) + (mine.get(id)!.participantId === null ? 0 : 1);
+  return rank(b!) < rank(a!) ? { side: b!, other: a!, both: true } : { side: a!, other: b!, both: true };
+}
+
 /** A drawn tournament's scheduled matches of the account's entries: the tournaments, the other sides' public names and the reports waiting, read together. */
 async function tournamentMatches(userId: number): Promise<MyMatch[]> {
   const [{ tournamentsByIds }, { publicEntryNames }, { openReportsOf, REPORT_STANDS_HOURS }] = await Promise.all([import("./tournaments"), import("./public-names"), import("./match-reports")]);
   const mine = await myEntries(userId);
-  // A match between two entries this account answers for is the venue's to settle, and is listed for neither.
-  const open = (await tournamentMatchesOf([...mine.keys()])).filter((m) => (m.entryA !== null && mine.has(m.entryA)) !== (m.entryB !== null && mine.has(m.entryB)));
+  // A match between two entries this account answers for is listed once, for one of them (B149).
+  const open = await tournamentMatchesOf([...mine.keys()]);
   if (open.length === 0) return [];
   const tournaments = await tournamentsByIds(open.map((m) => m.tournamentId));
-  const otherOf = (m: (typeof open)[number]) => (m.entryA !== null && mine.has(m.entryA) ? m.entryB : m.entryA);
+  const otherOf = (m: (typeof open)[number]) => sidesOf(m.entryA, m.entryB, mine).other;
   const [names, reports] = await Promise.all([
     // The other side as the public sees them, as on the tournament's page; a notice's shortening of everybody does not apply.
     publicEntryNames(open.flatMap((m) => (otherOf(m) === null ? [] : [otherOf(m)!])), tournaments, { everybody: false }),
@@ -91,21 +121,22 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
     if (!d || d.status !== "drawn") continue;
     const zone = zoneOf(m);
     const today = todayISO(zone);
-    const onA = m.entryA !== null && mine.has(m.entryA);
-    const side = onA ? m.entryA! : m.entryB!;
-    const other = otherOf(m);
+    const { side, other, both } = sidesOf(m.entryA, m.entryB, mine);
     const report = reports.find((r) => r.matchId === m.id);
+    // An account on both sides reports and answers for neither (lib/match-reports.ts `sideOf`): staff enter that result.
     const action: MatchAction =
       d.resultsBy === "players" && other !== null
         ? report?.status === "disputed"
           ? { kind: "disputed" }
-          : report && report.entryId === side
-            ? { kind: "waiting" }
-            : report
-              ? { kind: "confirm", by: plusHours(report.createdAt, REPORT_STANDS_HOURS) }
-              : m.date !== null && m.date <= today
-                ? { kind: "report" }
-                : { kind: "play" }
+          : both
+            ? { kind: "venue" }
+            : report && report.entryId === side
+              ? { kind: "waiting" }
+              : report
+                ? { kind: "confirm", by: plusHours(report.createdAt, REPORT_STANDS_HOURS) }
+                : m.date !== null && m.date <= today
+                  ? { kind: "report" }
+                  : { kind: "play" }
         : { kind: "play" };
     const e = mine.get(side)!;
     out.push({
@@ -116,7 +147,8 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
       timeZone: zone,
       forName: e.name,
       asPartner: e.asPartner,
-      opponent: other === null ? null : (names.get(other) ?? null),
+      opponent: other === null ? null : ((both ? mine.get(other)!.name : null) ?? names.get(other) ?? null),
+      ...(both ? { alsoFor: { forName: mine.get(other!)!.name, asPartner: mine.get(other!)!.asPartner } } : {}),
       date: m.date,
       startMin: m.startMin,
       minutes: m.minutes,
@@ -133,10 +165,10 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
   const { publicLeagueNamesOf, CONFIRM_DAYS } = await import("./leagues");
   // Its places, and a pair's place it is the partner on: listed as partner, and the child's place of somebody else never by the child's name.
   const mine = await mySidePlaces(userId, "league");
-  // A match between two of its places is listed for neither.
-  const open = (await openLeagueMatchesOf([...mine.keys()])).filter((m) => mine.has(m.playerA) !== mine.has(m.playerB));
+  // A match between two of its places is listed once, for one of them (B149).
+  const open = await openLeagueMatchesOf([...mine.keys()]);
   if (open.length === 0) return [];
-  const others = [...new Set(open.map((m) => (mine.has(m.playerA) ? m.playerB : m.playerA)))];
+  const others = [...new Set(open.map((m) => sidesOf(m.playerA, m.playerB, mine).other!))];
   // The other side as the league's page names them: a player still in it, or placed in the season being played.
   const rows = (await getDb()
     .prepare(
@@ -148,16 +180,18 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
   const names = await publicLeagueNamesOf(rows.map((r) => ({ id: r.id, leagueId: r.league_id, venueId: r.venue_id, name: r.name, participant_id: r.participant_id })));
   return open.map((m) => {
     const zone = zoneOf(m);
-    const onA = mine.has(m.playerA);
-    const side = onA ? m.playerA : m.playerB;
+    const { side, other, both } = sidesOf(m.playerA, m.playerB, mine);
+    // An account on both sides reports and answers for neither (lib/leagues.ts `sideOf`): staff enter that result.
     const action: MatchAction =
       m.status === "disputed"
         ? { kind: "disputed" }
-        : m.status === "reported"
-          ? m.reportedBy === side
-            ? { kind: "waiting" }
-            : { kind: "confirm", by: m.reportedAt ? standsOn(m.reportedAt, CONFIRM_DAYS, zone) : null }
-          : { kind: "arrange", by: m.endsOn };
+        : both
+          ? { kind: "venue" }
+          : m.status === "reported"
+            ? m.reportedBy === side
+              ? { kind: "waiting" }
+              : { kind: "confirm", by: m.reportedAt ? standsOn(m.reportedAt, CONFIRM_DAYS, zone) : null }
+            : { kind: "arrange", by: m.endsOn };
     const p = mine.get(side)!;
     return {
       key: `league-${m.id}`,
@@ -167,7 +201,8 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
       timeZone: zone,
       forName: p.name,
       asPartner: p.asPartner,
-      opponent: names.get(onA ? m.playerB : m.playerA) ?? null,
+      opponent: (both ? mine.get(other!)!.name : null) ?? names.get(other!) ?? null,
+      ...(both ? { alsoFor: { forName: mine.get(other!)!.name, asPartner: mine.get(other!)!.asPartner } } : {}),
       date: null,
       startMin: null,
       minutes: null,
@@ -193,7 +228,7 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
     getDb()
       .prepare(`SELECT id, awaiting, respond_by, play_by, reported_by, reported_at FROM ladder_challenges WHERE id IN (${marks(ids.length)})`)
       .all(...ids) as Promise<{ id: number; awaiting: "challenged" | "challenger"; respond_by: string | null; play_by: string | null; reported_by: number | null; reported_at: string | null }[]>,
-    shownPlayers(open.flatMap((c) => [c.challenger, c.challenged].filter((p) => !places.has(p) || places.has(c.challenger) === places.has(c.challenged)))),
+    shownPlayers(open.map((c) => sidesOf(c.challenger, c.challenged, places).other!)),
   ]);
   const rowOf = new Map(more.map((r) => [r.id, r]));
   const out: MyMatch[] = [];
@@ -202,15 +237,20 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
     const row = rowOf.get(c.id);
     if (!ladder?.season || !row) continue;
     const zone = zoneOf(c);
-    // Each of its places in the challenge: those it holds first, then one it is the partner on.
-    const sides = [c.challenger, c.challenged].filter((p) => places.has(p)).sort((a, b) => Number(places.get(a)!.asPartner) - Number(places.get(b)!.asPartner) || a - b);
-    for (const playerId of sides) {
-      const place = places.get(playerId)!;
-      const iChallenged = c.challenger === playerId;
-      const mine = iChallenged ? "challenger" : "challenged";
-      const action: MatchAction =
-        c.status === "disputed"
-          ? { kind: "disputed" }
+    // Listed once, for the place it holds before one it partners (B149): the other in `alsoFor` where it is the account's too.
+    const { side: playerId, other: otherId, both } = sidesOf(c.challenger, c.challenged, places);
+    const place = places.get(playerId)!;
+    const iChallenged = c.challenger === playerId;
+    const mine = iChallenged ? "challenger" : "challenged";
+    // An account on both sides reports and answers results for neither, nor answers a challenge between two places it holds
+    // (lib/ladders.ts `resultSideFor`, `challengeFor`): staff settle it. A pair's place it partners answers no challenge, so
+    // a challenge waiting on the one place it holds is still its to answer.
+    const heldBoth = both && !place.asPartner && !places.get(otherId!)!.asPartner;
+    const action: MatchAction =
+      c.status === "disputed"
+        ? { kind: "disputed" }
+        : both && (c.status !== "pending" || heldBoth)
+          ? { kind: "venue" }
           : c.status === "reported"
             ? row.reported_by === playerId
               ? { kind: "waiting" }
@@ -220,28 +260,30 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
                 ? { kind: "respond", by: row.respond_by }
                 : { kind: "waiting" }
               : { kind: "arrange", by: row.play_by };
-      // When and where, as far as known: the booking attached, the court the venue holds, or the day and time agreed.
-      const booking = carried.get(c.id);
-      const hold = holds.get(c.id);
-      const when = booking
-        ? { date: booking.date as string | null, startMin: booking.startMin as number | null, minutes: (booking.endMin - booking.startMin) as number | null, court: booking.court as string | null }
-        : hold
-          ? { date: hold.date, startMin: hold.startMin, minutes: ladder.courtTime.matchMinutes, court: hold.court as string | null }
-          : { date: c.agreedOn, startMin: c.agreedMin, minutes: c.agreedMin !== null ? ladder.courtTime.matchMinutes : null, court: null };
-      out.push({
-        key: `ladder-${c.id}`,
-        kind: "ladder",
-        event: ladder.name,
-        venueName: ladder.venueName,
-        timeZone: zone,
-        forName: place.asPartner ? null : place.name,
-        asPartner: place.asPartner,
-        opponent: names.get(iChallenged ? c.challenged : c.challenger) ?? "",
-        ...when,
-        action: action.kind === "arrange" && when.date ? { kind: "play" } : action,
-        link: `/ladders/${ladder.id}#challenge-${c.id}`,
-      });
-    }
+    // When and where, as far as known: the booking attached, the court the venue holds, or the day and time agreed.
+    const booking = carried.get(c.id);
+    const hold = holds.get(c.id);
+    const when = booking
+      ? { date: booking.date as string | null, startMin: booking.startMin as number | null, minutes: (booking.endMin - booking.startMin) as number | null, court: booking.court as string | null }
+      : hold
+        ? { date: hold.date, startMin: hold.startMin, minutes: ladder.courtTime.matchMinutes, court: hold.court as string | null }
+        : { date: c.agreedOn, startMin: c.agreedMin, minutes: c.agreedMin !== null ? ladder.courtTime.matchMinutes : null, court: null };
+    const also = both ? places.get(otherId!)! : null;
+    out.push({
+      key: `ladder-${c.id}`,
+      kind: "ladder",
+      event: ladder.name,
+      venueName: ladder.venueName,
+      timeZone: zone,
+      forName: place.asPartner ? null : place.name,
+      asPartner: place.asPartner,
+      // The other side as the public sees them; where it is a child of the account's, by the child's name.
+      opponent: (also && !also.asPartner ? also.name : null) ?? names.get(otherId!) ?? "",
+      ...(also ? { alsoFor: { forName: also.asPartner ? null : also.name, asPartner: also.asPartner } } : {}),
+      ...when,
+      action: action.kind === "arrange" && when.date ? { kind: "play" } : action,
+      link: `/ladders/${ladder.id}#challenge-${c.id}`,
+    });
   }
   return out;
 }
@@ -253,11 +295,11 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
   const forOf = new Map<number, string | null>();
   for (const [id, team] of await myLeagueTeams(userId))
     forOf.set(id, team.people.some((p) => p.participantId === null) ? null : team.people.map((p) => p.name ?? "").join(", ") || null);
-  // A fixture between two of its teams is listed for neither.
-  const open = (await openFixturesOf([...forOf.keys()])).filter((f) => forOf.has(f.home) !== forOf.has(f.away));
+  // A fixture between two of its teams is listed once (B149), for the team it captains, else the home team.
+  const open = await openFixturesOf([...forOf.keys()]);
   if (open.length === 0) return [];
   const ids = open.map((f) => f.id);
-  const sides = [...new Set(open.map((f) => (forOf.has(f.home) ? f.home : f.away)))];
+  const sides = [...new Set(open.flatMap((f) => [f.home, f.away].filter((t) => forOf.has(t))))];
   const [more, captains] = await Promise.all([
     // A team is shown by its team name, to everybody, its members never.
     getDb()
@@ -277,7 +319,10 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
     const row = rowOf.get(f.id);
     const zone = zoneOf(f);
     const today = todayISO(zone);
-    const home = forOf.has(f.home);
+    const both = forOf.has(f.home) && forOf.has(f.away);
+    // A captain reports and answers for the team they captain only (lib/team-leagues.ts `sideOfCaptain`, the home team's
+    // first), so the other team's captain answers even where the account is on both.
+    const home = both ? captained.has(f.home) || !captained.has(f.away) : forOf.has(f.home);
     const side = home ? f.home : f.away;
     const captain = captained.has(side);
     const action: MatchAction =
@@ -299,6 +344,7 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
       forName: forOf.get(side) ?? null,
       asPartner: false,
       opponent: (home ? row?.away_name : row?.home_name) ?? "",
+      ...(both ? { alsoFor: { forName: forOf.get(home ? f.away : f.home) ?? null, asPartner: false } } : {}),
       date: f.date,
       startMin: f.startMin,
       minutes: f.minutes,

@@ -2710,6 +2710,8 @@ const EN = {
   "ym.action.report": "Report the result",
   "ym.action.disputed": "Disputed: the venue decides",
   "ym.action.play": "To play",
+  "ym.action.venue": "The venue settles the result",
+  "ym.bothSides": "Both sides yours",
   "ym.open": "Open",
   "pc.title": "Past competitions",
   "pc.intro": "Tournaments, box-league seasons and team leagues that are over, latest first: yours and those of the people you act for.",

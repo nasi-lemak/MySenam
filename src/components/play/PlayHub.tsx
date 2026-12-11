@@ -109,6 +109,7 @@ function itemLine(t: T, item: PlayItem, today: string): string {
     item.date ? whenWords(t, item.date, item.startMin, today) : null,
     item.dueDate ? t("play.yours.by", { when: whenWords(t, item.dueDate, item.dueMin, today) }) : null,
     item.forName ? t("play.yours.for", { name: item.forName }) : null,
+    item.bothSides ? t("ym.bothSides") : null,
   ]
     .filter(Boolean)
     .join(" · ");

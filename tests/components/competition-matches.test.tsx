@@ -84,6 +84,22 @@ describe("your matches on the account page", () => {
     expect(text).toContain("SUMMARY:Club Open: v Aina L.");
   });
 
+  it("shows a match between two of the account's children once, naming both, with the venue settling it (B149)", async () => {
+    answer = {
+      matches: [
+        match({ key: "ladder-9", kind: "ladder", forName: "Hana Omar", opponent: "Nadia Omar", alsoFor: { forName: "Nadia Omar", asPartner: false }, action: { kind: "venue" }, link: "/ladders/1#challenge-9" }),
+      ],
+    };
+    render(<MyMatches />);
+    await act(async () => {});
+    const rows = screen.getAllByTestId("my-match");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain("v Nadia Omar");
+    expect(rows[0].textContent).toContain("For Hana Omar");
+    expect(rows[0].textContent).toContain("Both sides yours");
+    expect(rows[0].textContent).toContain("The venue settles the result");
+  });
+
   it("shows nothing when there is nothing to play", async () => {
     answer = { matches: [] };
     const { container } = render(<MyMatches />);
