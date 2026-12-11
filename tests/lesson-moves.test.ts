@@ -19,6 +19,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { POST as book } from "../src/app/api/bookings/route";
 import * as customerReschedule from "../src/app/api/bookings/reschedule/route";
 import * as staffReschedule from "../src/app/api/admin/bookings/reschedule/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * Moving a one-to-one lesson to another time (lib/store.ts rescheduleBooking;
@@ -76,7 +77,7 @@ const customerMove = (b: { code: string; phone: string }, date: string, hour: nu
 const customerOptions = async (b: { code: string; phone: string }, date: string) =>
   (await (
     await customerReschedule.GET(
-      new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&phone=${b.phone}&date=${date}`, { headers: { "x-forwarded-for": ip() } })
+      withPhone(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&date=${date}`, { headers: { "x-forwarded-for": ip() } }), b.phone)
     )
   ).json()) as { options: { startMin: number; difference: number }[] };
 const staffMove = (cookie: string, body: Record<string, unknown>) =>

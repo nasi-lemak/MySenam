@@ -31,6 +31,7 @@ import { POST as payDifference } from "../src/app/api/payments/coach-difference/
 import { POST as callback } from "../src/app/api/payments/[provider]/callback/route";
 import PaymentReturnPage from "../src/app/payments/return/page";
 import CoachDifferencePage from "../src/app/coach-difference/[token]/page";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * A dearer coach's difference paid online (owner's decision of 28 October
@@ -152,7 +153,7 @@ const startPay = (body: Record<string, unknown>) =>
   payDifference(new NextRequest("http://localhost/api/payments/coach-difference", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify(body) }));
 const customerView = async (l: Lesson) =>
   (await (
-    await lookup(new NextRequest(`http://localhost/api/bookings?code=${l.code}&phone=${l.phone}`, { headers: { "x-forwarded-for": ip() } }))
+    await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${l.code}`, { headers: { "x-forwarded-for": ip() } }), l.phone))
   ).json()) as { payOnline: boolean; coachDifferences: { changeId: number; amount: number; coach: string; state: string; via: string | null; receiptUrl: string | null }[]; refunds: { owed: number }[] };
 const figures = async (v: Venue, date: string) =>
   (await (await dayList(new NextRequest(`http://localhost/api/admin/bookings?date=${date}`, { headers: { cookie: v.manager } }))).json()) as {

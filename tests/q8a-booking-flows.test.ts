@@ -45,6 +45,7 @@ import { GET as myBookings } from "../src/app/api/my/bookings/route";
 import { POST as myCancel } from "../src/app/api/my/bookings/cancel/route";
 import { GET as quote } from "../src/app/api/quote/route";
 import { POST as enrol } from "../src/app/api/classes/enrol/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * The customer's booking and payment flows (audit R8 X2): where sign-in may
@@ -211,7 +212,7 @@ describe("links that open a booking on My Booking (X2-8)", () => {
 
   it("opens the booking without the phone typed, and a lookup hands back the link", async () => {
     const b = await book(10);
-    const byPhone = await lookup(get(`http://localhost/api/bookings?code=${b.code}&phone=${b.phone}`));
+    const byPhone = await lookup(withPhone(get(`http://localhost/api/bookings?code=${b.code}`), b.phone));
     expect(byPhone.status).toBe(200);
     const found = await byPhone.json();
     expect(found.link).toMatch(/^\/my-booking\?code=/);

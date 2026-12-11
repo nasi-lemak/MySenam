@@ -3,6 +3,7 @@ import path from "path";
 import { afterAll, beforeAll, inject, it } from "vitest";
 import { chromium, type APIResponse, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { OWNER } from "../e2e/server";
+import { BOOKING_PHONE_HEADER } from "../../src/lib/booking-phone";
 
 /**
  * The visual acceptance harness. A scenario is several people, each an
@@ -53,9 +54,20 @@ export interface Actor {
   id?: number;
   /** The output of the server this actor uses, where its emails are, when it is not the acceptance server's (a second server's). */
   serverOutput?: () => string;
-  /** A request from this person's browser: their cookies, their address, this site as the origin. */
-  api(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }>;
+  /**
+   * A request from this person's browser: their cookies, their address, this site as the origin; `headers` as a page adds
+   * them (a booking's phone in `X-Booking-Phone`, never in the address: lib/booking-phone.ts).
+   */
+  api(
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>
+  ): Promise<{ status: number; body: Record<string, unknown> }>;
 }
+
+/** A booking's phone as a page sends it on a read, in its header and never the address (lib/booking-phone.ts): for `api`'s `headers`. */
+export const withBookingPhoneHeader = (phone: string): Record<string, string> => ({ [BOOKING_PHONE_HEADER]: encodeURIComponent(phone) });
 
 interface Step {
   n: number;
@@ -130,10 +142,10 @@ export class Scenario {
       email: `uat-${RUN}-${emailCounter}@uat.mysenam.test`,
       password: "an acceptance-test password",
       phone: `0138${String(process.pid % 100).padStart(2, "0")}${String(emailCounter).padStart(4, "0")}`,
-      async api(method, p, body) {
+      async api(method, p, body, headers) {
         const res: APIResponse = await context.request.fetch(`${url}${p}`, {
           method,
-          headers: { "content-type": "application/json", origin: url },
+          headers: { "content-type": "application/json", origin: url, ...headers },
           data: body === undefined ? undefined : JSON.stringify(body),
         });
         return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };

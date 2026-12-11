@@ -28,6 +28,7 @@ import * as customerReschedule from "../src/app/api/bookings/reschedule/route";
 import * as staffReschedule from "../src/app/api/admin/bookings/reschedule/route";
 import * as cancelMoved from "../src/app/api/bookings/cancel-moved/route";
 import * as myCancelMoved from "../src/app/api/my/bookings/cancel-moved/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * A coached lesson's time moved by staff (lib/lesson-venue-moves.ts; docs/features/programmes.md#a-lesson-moved-by-the-venue): through the
@@ -267,7 +268,7 @@ describe("telling the customer and the coach, and the new time everywhere", () =
     expect(ics).not.toContain(l.code);
     expect(ics).toContain(`DTSTART:${to.replace(/-/g, "")}T080000Z`);
     // The customer's own page shows where it was and is, and until when they may cancel with everything back.
-    const page = await lookup(new NextRequest(`http://localhost/api/bookings?code=${l.code}&phone=${l.phone}`, { headers: { "x-forwarded-for": ip() } }));
+    const page = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${l.code}`, { headers: { "x-forwarded-for": ip() } }), l.phone));
     const data = await page.json();
     expect(data.movedLesson).toMatchObject({ from: { date, startMin: H(10) }, to: { date: to, startMin: H(16) }, priceDifference: 0 });
     expect(new Date(data.movedLesson.until).getTime()).toBeGreaterThan(Date.now());

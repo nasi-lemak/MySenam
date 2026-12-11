@@ -12,7 +12,7 @@ import { money } from "../../src/lib/region";
  * for the booking's customer, the same for a player in an open game for themselves, and the desk's own at the counter.
  */
 
-let calls: { url: string; method: string; body: Record<string, unknown> | null }[];
+let calls: { url: string; method: string; body: Record<string, unknown> | null; phone?: string }[];
 type Route = (url: string, method: string, body: Record<string, unknown> | null) => unknown;
 let route: Route = () => undefined;
 const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 409, json: async () => body });
@@ -24,10 +24,12 @@ beforeEach(() => {
   route = () => undefined;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: HeadersInit }) => {
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(init.body) : null;
-      calls.push({ url: String(url), method, body });
+      // A booking's phone, where a read sends it: in its header, never the address (lib/booking-phone.ts, B152).
+      const phone = new Headers(init?.headers).get("X-Booking-Phone");
+      calls.push({ url: String(url), method, body, ...(phone ? { phone } : {}) });
       return route(String(url), method, body) ?? json({});
     })
   );
@@ -66,7 +68,7 @@ describe("My Booking's Add extras", () => {
           ? json({ purchase: { ...owed }, state: state({ purchases: [owed] }) })
           : undefined;
     await show(<AddExtras source={{ code: "MS-ABC123", phone: "0123456789" }} />);
-    expect(calls[0].url).toBe("/api/bookings/extras?code=MS-ABC123&phone=0123456789");
+    expect(calls[0]).toMatchObject({ url: "/api/bookings/extras?code=MS-ABC123", phone: "0123456789" });
     expect(screen.queryByText("Racket")).toBeNull();
     fireEvent.click(screen.getByText("+ Add extras"));
     // Only two rackets are left: the third cannot be picked.

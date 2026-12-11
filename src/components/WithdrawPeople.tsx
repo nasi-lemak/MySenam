@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { useT } from "@/components/Language";
@@ -77,10 +78,10 @@ export function WithdrawPeople({
     setError(null);
     setBusy(true);
     try {
-      const query = byCode
-        ? `code=${encodeURIComponent(source.code)}&phone=${encodeURIComponent(source.phone)}`
-        : `bookingId=${source.bookingId}`;
-      const res = await fetch(`${url}?${query}`, { cache: "no-store" });
+      // By code, the phone goes in its header, never the address (lib/booking-phone.ts, B152).
+      const res = byCode
+        ? await fetch(`${url}?code=${encodeURIComponent(source.code)}`, withBookingPhone(source.phone))
+        : await fetch(`${url}?bookingId=${source.bookingId}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("ent.who.failed"));
       setOptions(data.options as Option[]);

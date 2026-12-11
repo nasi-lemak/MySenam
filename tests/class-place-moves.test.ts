@@ -34,6 +34,7 @@ import {
 } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/bookings/move-place/route";
 import * as guestRoute from "../src/app/api/bookings/move-place/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * A customer moving their own class place to another session of the same class, from can't come (lib/class-place-moves.ts;
@@ -319,8 +320,8 @@ describe("the routes", () => {
     const made = await enrolInClass({ classId: sessions[0].id, name: "Guest Parent", phone: guestPhone });
     if (!made.ok) throw new Error(made.error);
     const { code } = made.booking;
-    expect((await guestRoute.GET(req(`http://localhost/api/bookings/move-place?code=${code}&phone=0100000000`, "GET", null))).status).toBe(404);
-    const got = await guestRoute.GET(req(`http://localhost/api/bookings/move-place?code=${code}&phone=${guestPhone}`, "GET", null));
+    expect((await guestRoute.GET(withPhone(req(`http://localhost/api/bookings/move-place?code=${code}`, "GET", null), "0100000000"))).status).toBe(404);
+    const got = await guestRoute.GET(withPhone(req(`http://localhost/api/bookings/move-place?code=${code}`, "GET", null), guestPhone));
     expect(await got.json()).toMatchObject({ sessions: [{ classId: sessions[1].id }, { classId: sessions[2].id }, { classId: sessions[3].id }] });
     const moved = await guestRoute.POST(req("http://localhost/api/bookings/move-place", "POST", null, { code, phone: guestPhone, classId: sessions[3].id }));
     expect(moved.status).toBe(200);

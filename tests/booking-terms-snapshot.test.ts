@@ -30,6 +30,7 @@ import {
 } from "../src/lib/store";
 import { previewStaffCancel, staffCancel } from "../src/lib/counter-refunds";
 import { addDays, todayISO } from "../src/lib/time";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * ADR 0069 / DEC-09: the cancellation terms a customer was shown when they booked are the terms that govern that booking. A manager
@@ -165,7 +166,7 @@ describe("a policy edit after booking changes nothing already sold", () => {
     const b = await book(court.id);
     await terms({ cutoff: FAR, keep: 90 });
 
-    const res = await lookup(new NextRequest(`http://localhost/api/bookings?code=${b.code}&phone=${b.who}`));
+    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${b.code}`), b.who));
     expect(res.status).toBe(200);
     expect((await res.json()).venue).toMatchObject({ cancelCutoffHours: NEAR, lateCancelKeep: 40 });
 

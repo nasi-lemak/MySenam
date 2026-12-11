@@ -23,6 +23,7 @@ import { shortDate } from "../src/lib/region";
 import * as bookingsRoute from "../src/app/api/bookings/route";
 import * as renewRoute from "../src/app/api/bookings/renew/route";
 import * as endingRoute from "../src/app/api/admin/bookings/series-ending/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * A regular's weekly court booking, warned before it ends and renewed in one step (the decisions of 22 November 2026;
@@ -184,7 +185,7 @@ describe("renewing a weekly booking", () => {
     const far = await series(await court(), { weeks: 8, first: 1 });
     expect(await renewalFor(far.seriesCode!, far.who)).toMatchObject({ ok: false, code: "RENEW_NOT_YET" });
     // The plan the page shows: each week's price at today's rates.
-    const res = await renewRoute.GET(req(`http://localhost/api/bookings/renew?code=${made.bookings[1].code}&phone=${made.who}`, "GET", null));
+    const res = await renewRoute.GET(withPhone(req(`http://localhost/api/bookings/renew?code=${made.bookings[1].code}`, "GET", null), made.who));
     expect(res.status).toBe(200);
     const shown = (await res.json()) as { renewal: { weeks: number; from: string }; prices: (number | null)[] };
     expect(shown.renewal).toMatchObject({ weeks: 2, from: day(15) });

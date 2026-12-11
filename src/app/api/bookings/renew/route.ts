@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { isRenewal, renewalFor } from "@/lib/series-renewal";
 import { quoteFor } from "@/lib/store";
@@ -9,7 +10,7 @@ import { addDays } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 /**
- * `?code&phone` (a booking of a weekly series, and the number it was booked with) → `{renewal, prices}`: what renewing the series
+ * `?code` (a booking of a weekly series), with the number it was booked with in `X-Booking-Phone` (lib/booking-phone.ts) → `{renewal, prices}`: what renewing the series
  * would book (lib/series-renewal.ts `renewalFor`: the court, weekday, start and length, from `from`, `weeks` weeks by default and at
  * most `maxWeeks`) and each of those weeks' price at today's rates (`prices`, `null` for a week the court's rules would not take),
  * or why it is not offered (`RENEW_NOT_FOUND`, `RENEW_CANCELLED`, `RENEW_DONE`, `RENEW_NOT_YET`, `RENEW_TOO_LATE`). Advisory: the
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code") ?? "";
-  const phone = req.nextUrl.searchParams.get("phone") ?? "";
+  const phone = bookingPhone(req) ?? "";
   if (!code.trim() || !phone.trim()) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
@@ -40,19 +41,22 @@ export async function GET(req: NextRequest) {
     });
     prices.push(q.ok && q.allowed ? q.quote.total : null);
   }
-  return NextResponse.json({
-    renewal: {
-      seriesCode: plan.seriesCode,
-      code: plan.code,
-      lastDate: plan.lastDate,
-      from: plan.from,
-      weeks: plan.weeks,
-      maxWeeks: plan.maxWeeks,
-      venueName: plan.venueName,
-      courtName: plan.courtName,
-      startMin: plan.startMin,
-      endMin: plan.endMin,
+  return NextResponse.json(
+    {
+      renewal: {
+        seriesCode: plan.seriesCode,
+        code: plan.code,
+        lastDate: plan.lastDate,
+        from: plan.from,
+        weeks: plan.weeks,
+        maxWeeks: plan.maxWeeks,
+        venueName: plan.venueName,
+        courtName: plan.courtName,
+        startMin: plan.startMin,
+        endMin: plan.endMin,
+      },
+      prices,
     },
-    prices,
-  });
+    { headers: PRIVATE_ANSWER }
+  );
 }

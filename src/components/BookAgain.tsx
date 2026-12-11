@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 
@@ -18,10 +19,8 @@ export function BookAgain({ code, phone, className }: { code: string; phone?: st
     setBusy(true);
     setFailed(false);
     try {
-      const res = await fetch(
-        `/api/bookings/again?code=${encodeURIComponent(code)}${phone ? `&phone=${encodeURIComponent(phone)}` : ""}`,
-        { cache: "no-store" }
-      );
+      // The phone, where there is one, goes in its header, never the address (lib/booking-phone.ts, B152).
+      const res = await fetch(`/api/bookings/again?code=${encodeURIComponent(code)}`, phone ? withBookingPhone(phone) : { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok || typeof data.url !== "string") throw new Error();
       window.location.assign(data.url);

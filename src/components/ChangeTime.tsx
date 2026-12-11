@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -43,6 +44,7 @@ function moneyLines(t: ReturnType<typeof useT>, m: MoveMoney): string[] {
 export function ChangeTime({
   booking,
   optionsUrl,
+  optionsPhone,
   submit,
   preview,
   quote,
@@ -53,6 +55,8 @@ export function ChangeTime({
 }: {
   booking: Booking;
   optionsUrl: (date: string) => string;
+  /** A customer's booking found by its code: its phone, sent with the options' request in its header, never the address (lib/booking-phone.ts). */
+  optionsPhone?: string;
   /** `extra.difference`: staff moving a paid booking cheaper, give the difference back or keep it (lib/move-money.ts). */
   submit: (option: RescheduleOption, date: string, reason?: string, extra?: { difference?: DifferenceChoice }) => Promise<Response>;
   /** What moving there would do, changing nothing (lib/game-moves.ts, previewMove). */
@@ -86,7 +90,7 @@ export function ChangeTime({
     let live = true;
     setOptions(null);
     setError(null);
-    fetch(optionsUrl(date), { cache: "no-store" })
+    fetch(optionsUrl(date), optionsPhone === undefined ? { cache: "no-store" } : withBookingPhone(optionsPhone))
       .then(async (res) => {
         const data = await readJson(res);
         if (!res.ok) throw new Error(translateError(t, data) || "Could not load times");
@@ -96,7 +100,7 @@ export function ChangeTime({
     return () => {
       live = false;
     };
-  }, [date, optionsUrl, t]);
+  }, [date, optionsUrl, optionsPhone, t]);
 
   const when = (o: RescheduleOption) => `${date}, ${formatMinute(o.startMin, t.locale)}–${formatMinute(o.startMin + length, t.locale)}`;
 

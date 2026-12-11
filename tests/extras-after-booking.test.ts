@@ -25,6 +25,7 @@ import { venueReport } from "../src/lib/reports";
 import { cancelBooking, createBooking, createCourt, createVenue, findBookingByCode } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { PAID_VIA_LABELS } from "../src/lib/types";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * Extras added after booking (docs/features/payments-and-credit.md#extras-added-after-booking; the team's decisions of
@@ -115,7 +116,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the customer, from My Booking", () => {
   it("adds extras owed at the counter at a venue that takes no payment online; the desk takes them by the method chosen, on a receipt of their own", async () => {
     const b = await booked();
-    const state = await (await extrasGet(req("GET", `/api/bookings/extras?code=${b.code}&phone=${b.phone}`))).json();
+    const state = await (await extrasGet(withPhone(req("GET", `/api/bookings/extras?code=${b.code}`), b.phone))).json();
     expect(state).toMatchObject({ open: true, payOnline: false, purchases: [] });
     expect(state.offered.map((a: { name: string }) => a.name).sort()).toEqual(["Racket", "Shuttle tube"]);
 
@@ -131,7 +132,7 @@ describe("the customer, from My Booking", () => {
     expect((await pay.json()).code).toBe("XA_PAY_OFFLINE");
 
     // A wrong phone sees nothing.
-    expect((await extrasGet(req("GET", `/api/bookings/extras?code=${b.code}&phone=0100000000`))).status).toBe(404);
+    expect((await extrasGet(withPhone(req("GET", `/api/bookings/extras?code=${b.code}`), "0100000000"))).status).toBe(404);
 
     // The desk: no method preselected, so none is refused.
     const none = await deskPost(req("POST", "/api/admin/bookings/extras", { code: b.code, action: "collect", purchaseId: purchase.id }, deskCookie));

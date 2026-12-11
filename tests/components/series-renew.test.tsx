@@ -15,7 +15,7 @@ import { money, shortDate } from "../../src/lib/region";
  * or next, renewed in one step, paid there if staff say so, a manager asked why where the venue lets them go past a policy.
  */
 
-let calls: { url: string; method: string; body: Record<string, unknown> | null }[];
+let calls: { url: string; method: string; body: Record<string, unknown> | null; phone?: string }[];
 type Route = (url: string, method: string, body: Record<string, unknown> | null) => unknown;
 let route: Route = () => undefined;
 const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 409, json: async () => body });
@@ -25,10 +25,12 @@ beforeEach(() => {
   route = () => undefined;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: HeadersInit }) => {
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(init.body) : null;
-      calls.push({ url: String(url), method, body });
+      // A booking's phone, where a read sends it: in its header, never the address (lib/booking-phone.ts).
+      const phone = new Headers(init?.headers).get("X-Booking-Phone");
+      calls.push({ url: String(url), method, body, ...(phone ? { phone } : {}) });
       return route(String(url), method, body) ?? json({});
     })
   );
@@ -62,7 +64,7 @@ describe("renewing a weekly booking, for the customer", () => {
   it("shows nothing where renewal is not offered", async () => {
     route = (u) => (u.startsWith("/api/bookings/renew?") ? json({ error: "This weekly booking has already been renewed.", code: "RENEW_DONE" }, false) : undefined);
     await show(<SeriesRenew code="MS-LAST01" phone="0123456789" signedIn={true} />);
-    expect(calls[0].url).toBe("/api/bookings/renew?code=MS-LAST01&phone=0123456789");
+    expect(calls[0]).toMatchObject({ url: "/api/bookings/renew?code=MS-LAST01", phone: "0123456789" });
     expect(screen.queryByTestId("series-renew")).toBeNull();
   });
 

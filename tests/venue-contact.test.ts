@@ -18,6 +18,7 @@ import { venueContact } from "../src/lib/venue-contact";
 import { venueChangeDetail } from "../src/lib/venue-changes";
 import * as venueRoute from "../src/app/api/admin/venues/[id]/route";
 import * as bookingsRoute from "../src/app/api/bookings/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * The venue's number wherever a customer may be told to call it (audit R8
@@ -90,7 +91,7 @@ describe("where a customer reads their booking", () => {
     const made = await createBookingSeries({ courtId: court, date: addDays(todayISO(), 3), start: 600, end: 660, weeks: 1, name: "Kay Caller", phone: "0161112233" });
     if (!made.ok) throw new Error(made.error);
     const look = async () =>
-      (await (await bookingsRoute.GET(req(`http://localhost/api/bookings?code=${made.bookings[0].code}&phone=0161112233`, "GET"))).json()).venue.contact;
+      (await (await bookingsRoute.GET(withPhone(req(`http://localhost/api/bookings?code=${made.bookings[0].code}`, "GET"), "0161112233"))).json()).venue.contact;
     expect(await look()).toEqual({ phone: "03-4251 7788", whatsapp: null });
     await patch({ phone: "012-777 8899", phoneWhatsapp: true });
     expect(await look()).toEqual({ phone: "012-777 8899", whatsapp: "60127778899" });

@@ -2488,7 +2488,10 @@ opens with it [drawn on the server](#my-booking-drawn-on-the-server), without
 the code and phone being typed, and every action there
 (pay, change the time, split the cost, cancel) then works as with them typed.
 Looked up by code and phone, the page puts the booking's link in the address,
-so a refresh or the Back button keeps it; the phone is never in the address.
+so a refresh or the Back button keeps it; the phone is never in the address,
+nor in the address of any request the page makes: a read by code sends it in
+a header, a change in its body
+([security](../architecture/security.md#a-bookings-phone-never-in-an-address)).
 The link runs out 30 days after the booking's day (`Q8A_LINK_EXPIRED`: type
 the code and phone instead). A series' and a group's messages link to their
 first booking.

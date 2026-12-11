@@ -4,6 +4,7 @@ import { currentLocale } from "@/lib/locale";
 import { isMinute, parseClock } from "@/lib/interval";
 import { jsonObject, refusal } from "@/lib/api";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { customerChangeRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
 import { houseRuleRefusal } from "@/lib/house-rules";
@@ -11,11 +12,11 @@ import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** `?code&phone&date` → the start times this booking could change to that day; refused, saying why, once it is too late to change. */
+/** `?code&date`, the phone in `X-Booking-Phone` (lib/booking-phone.ts) → the start times this booking could change to that day; refused, saying why, once it is too late to change. */
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
   const code = p.get("code") ?? "";
-  const phone = p.get("phone") ?? "";
+  const phone = bookingPhone(req) ?? "";
   const date = p.get("date") ?? "";
   if (!code || !phone || !/^\d{4}-\d{2}-\d{2}$/.test(date))
     return NextResponse.json({ error: "code, phone and date are required." }, { status: 400 });
@@ -28,9 +29,12 @@ export async function GET(req: NextRequest) {
   if (tooLate) return refusal(tooLate);
   // A lane given on arrival is not named before check-in (lib/lanes.ts): every option is "a lane".
   const options = await rescheduleOptions(booking.code, date);
-  if (!laneHidden(booking)) return NextResponse.json({ options });
+  if (!laneHidden(booking)) return NextResponse.json({ options }, { headers: PRIVATE_ANSWER });
   const locale = await currentLocale();
-  return NextResponse.json({ options: options.map((o) => ({ ...o, courtId: booking.courtId, courtName: customerCourtName(o.courtName, booking, locale) })) });
+  return NextResponse.json(
+    { options: options.map((o) => ({ ...o, courtId: booking.courtId, courtName: customerCourtName(o.courtName, booking, locale) })) },
+    { headers: PRIVATE_ANSWER }
+  );
 }
 
 /**

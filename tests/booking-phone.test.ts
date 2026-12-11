@@ -1,0 +1,205 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+process.env.MYSENAM_DB = ":memory:";
+// As in a server process: the request-error hook runs only there.
+process.env.NEXT_RUNTIME = "nodejs";
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3000" }),
+  cookies: async () => ({ get: () => undefined }),
+}));
+
+import fs from "fs";
+import path from "path";
+import { NextRequest } from "next/server";
+import { onRequestError } from "../src/instrumentation";
+import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
+import { BOOKING_PHONE_HEADER, bookingPhone, withBookingPhone } from "../src/lib/booking-phone";
+import { getDb } from "../src/lib/db";
+import { listErrors } from "../src/lib/error-log";
+import { resetRateLimits } from "../src/lib/rate-limit";
+import { createBooking, createCourt, createVenue } from "../src/lib/store";
+import { addDays, todayISO } from "../src/lib/time";
+import { GET as lookup } from "../src/app/api/bookings/route";
+import { GET as extras } from "../src/app/api/bookings/extras/route";
+import { GET as makeups } from "../src/app/api/bookings/makeups/route";
+import { GET as withdraw } from "../src/app/api/bookings/withdraw/route";
+import { GET as again } from "../src/app/api/bookings/again/route";
+import { GET as renew } from "../src/app/api/bookings/renew/route";
+import { GET as absence } from "../src/app/api/bookings/absence/route";
+import { GET as movePlace } from "../src/app/api/bookings/move-place/route";
+import { GET as reschedule } from "../src/app/api/bookings/reschedule/route";
+
+/**
+ * A booking's phone never in a request's address (B152, decided 11 December 2026;
+ * docs/architecture/security.md#a-bookings-phone-never-in-an-address): every customer read by code and phone takes the phone
+ * in `X-Booking-Phone` and never reads it from the address, with the same proof, link, account, rate limit and private
+ * answer as before; the header is never logged; and no page asks for a booking with the phone in the address.
+ */
+
+let courtId: number;
+let n = 0;
+let ip = 0;
+// Each booking its own hour: twelve a day, from three days ahead, well inside the booking window.
+let slot = 0;
+const phone = () => `0177${String(++n).padStart(6, "0")}`;
+const from = () => `198.18.${++ip % 250}.${ip % 200}`;
+
+/** A GET from its own address, with whatever headers are given. */
+const get = (url: string, headers: Record<string, string> = {}, address = from()) =>
+  new NextRequest(`http://localhost${url}`, { headers: { "x-forwarded-for": address, ...headers } });
+const header = (p: string) => ({ [BOOKING_PHONE_HEADER]: encodeURIComponent(p) });
+
+async function booked(opts: { userId?: number } = {}) {
+  const who = phone();
+  const made = await createBooking({ courtId, date: addDays(todayISO(), 3 + Math.floor(slot / 12)), hours: [8 + (slot++ % 12)], name: "Nurul", phone: who, ...opts });
+  if (!made.ok) throw new Error(made.error);
+  return { code: made.booking.code, phone: who, date: made.booking.date };
+}
+
+/** Each customer read by code, as its page asks for it (`extra` the rest of its address). */
+const READS = [
+  { name: "the lookup", route: lookup, path: "/api/bookings" },
+  { name: "the extras", route: extras, path: "/api/bookings/extras" },
+  { name: "the make-ups", route: makeups, path: "/api/bookings/makeups" },
+  { name: "taking somebody off", route: withdraw, path: "/api/bookings/withdraw" },
+  { name: "booking again", route: again, path: "/api/bookings/again" },
+  { name: "renewing", route: renew, path: "/api/bookings/renew" },
+  { name: "can't come", route: absence, path: "/api/bookings/absence" },
+  { name: "moving a class place", route: movePlace, path: "/api/bookings/move-place" },
+  { name: "changing the time", route: reschedule, path: "/api/bookings/reschedule", extra: true },
+] as const;
+
+beforeAll(async () => {
+  const v = await createVenue({ name: "Header Hall", area: "PJ", address: "1 Jalan", phone: "0312345678" });
+  if (!v.ok) throw new Error(v.error);
+  const c = await createCourt({ venueId: v.venue.id, name: "Court 1", sport: "badminton", offPeakRate: 20, peakRate: 30 });
+  if (!c.ok) throw new Error(c.error);
+  courtId = c.court.id;
+});
+beforeEach(() => resetRateLimits());
+
+describe("the shared helper", () => {
+  it("puts the phone in its header for the page, never cached, and reads it back from the header alone", () => {
+    const init = withBookingPhone("+60 12-345 6789");
+    expect(init.cache).toBe("no-store");
+    const sent = new Headers(init.headers);
+    expect(sent.get(BOOKING_PHONE_HEADER)).toBe(encodeURIComponent("+60 12-345 6789"));
+    expect(bookingPhone({ headers: sent })).toBe("+60 12-345 6789");
+    expect(bookingPhone(new Request("http://x/api/bookings?code=MS-A&phone=0123456789"))).toBeNull();
+    // Sent as typed, unencoded, it is still read.
+    expect(bookingPhone({ headers: new Headers({ [BOOKING_PHONE_HEADER]: "0123456789" }) })).toBe("0123456789");
+  });
+});
+
+describe("a phone in the address is never read", () => {
+  it.each(READS)("by $name: the right number in the address alone is answered as no number", async ({ route, path, ...r }) => {
+    const b = await booked();
+    const tail = "extra" in r ? `&date=${b.date}` : "";
+    const res = await route(get(`${path}?code=${b.code}&phone=${b.phone}${tail}`));
+    // The routes the phone is required by refuse it as missing; booking again, which a signed-in account may ask without
+    // one, finds nothing to prove the booking is theirs.
+    expect(res.status).toBe(path === "/api/bookings/again" ? 404 : 400);
+    expect(JSON.stringify(await res.json())).not.toContain(b.code);
+  });
+});
+
+describe("the phone in its header", () => {
+  it("opens the booking as the number typed did, answered privately; a wrong number finds nothing", async () => {
+    const b = await booked();
+    const res = await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone)));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    const found = await res.json();
+    expect(found.booking).toMatchObject({ code: b.code, phone: b.phone });
+    expect(found.link).not.toContain(b.phone);
+    expect((await lookup(get(`/api/bookings?code=${b.code}`, header("0100000000")))).status).toBe(404);
+    expect((await lookup(get(`/api/bookings?code=${b.code}`))).status).toBe(400);
+  });
+
+  it("is what every other read by code takes: each answers, privately, and a wrong number is not found", async () => {
+    const b = await booked();
+    for (const [route, url] of [
+      [extras, `/api/bookings/extras?code=${b.code}`],
+      [withdraw, `/api/bookings/withdraw?code=${b.code}`],
+      [again, `/api/bookings/again?code=${b.code}`],
+      [reschedule, `/api/bookings/reschedule?code=${b.code}&date=${b.date}`],
+    ] as const) {
+      const res = await route(get(url, header(b.phone)));
+      expect(res.status, url).toBe(200);
+      expect(res.headers.get("Cache-Control"), url).toBe("private, no-store");
+      expect((await route(get(url, header("0100000000")))).status, url).toBe(404);
+    }
+    // A class place's reads find this court booking by its header too, and answer as before for a booking that is no class
+    // place; a wrong number does not find it. (Each is answered for a class place in its own tests, renewing a weekly
+    // booking in tests/series-renewal.test.ts.)
+    for (const [route, url] of [
+      [absence, `/api/bookings/absence?code=${b.code}`],
+      [makeups, `/api/bookings/makeups?code=${b.code}`],
+      [movePlace, `/api/bookings/move-place?code=${b.code}`],
+    ] as const) {
+      expect((await route(get(url, header(b.phone)))).status, url).not.toBe(404);
+      expect((await route(get(url, header("0100000000")))).status, url).toBe(404);
+    }
+  });
+
+  it("still gives way to the booking's link on the lookup, and to the account on booking again", async () => {
+    const b = await booked();
+    const link = (await (await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone)))).json()).link as string;
+    const t = new URL(link, "http://x").searchParams.get("t")!;
+    const byLink = await lookup(get(`/api/bookings?code=${b.code}&t=${t}`));
+    expect(byLink.status).toBe(200);
+    expect(byLink.headers.get("Cache-Control")).toBe("private, no-store");
+
+    const user = await registerUser({ name: "Nurul", email: `nurul${++n}@header.test`, phone: phone(), password: "a long enough password" });
+    if (!user.ok) throw new Error(user.error);
+    const mine = await booked({ userId: user.user.id });
+    const cookie = `${SESSION_COOKIE}=${(await createSession(user.user.id)).token}`;
+    expect((await again(get(`/api/bookings/again?code=${mine.code}`, { cookie }))).status).toBe(200);
+  });
+
+  it("is counted against the same lookup limit, by the client's address, as the number in the address was", async () => {
+    const b = await booked();
+    const address = from();
+    for (let i = 0; i < 20; i++) expect((await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone), address))).status).toBe(200);
+    // The other reads share the bucket, whatever number is sent.
+    expect((await extras(get(`/api/bookings/extras?code=${b.code}`, header(b.phone), address))).status).toBe(429);
+    expect((await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone), address))).status).toBe(429);
+    expect((await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone)))).status).toBe(200);
+  });
+});
+
+describe("nothing keeps the header", () => {
+  it("an error on such a request is filed by its path, without the number its header carried", async () => {
+    const number = "0177999888";
+    const err = new TypeError("Cannot read properties of undefined (reading 'court')");
+    err.stack = `TypeError: ${err.message}\n    at handler (/app/src/app/api/bookings/route.ts:1:1)`;
+    // Next.js hands the hook the request's headers too: none of them is kept.
+    await onRequestError(err, { path: "/api/bookings?code=MS-HDR001", method: "GET", headers: { [BOOKING_PHONE_HEADER.toLowerCase()]: number } } as never);
+    const kept = await listErrors();
+    expect(kept.some((e) => e.path === "/api/bookings")).toBe(true);
+    expect(JSON.stringify(kept)).not.toContain(number);
+    const rows = await getDb().prepare("SELECT * FROM error_events").all();
+    expect(JSON.stringify(rows)).not.toContain(number);
+  });
+});
+
+describe("no page asks with the phone in the address", () => {
+  it("only staff routes, B153's, still take a customer's number there", () => {
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(entry.name))
+          fs.readFileSync(full, "utf8")
+            .split("\n")
+            .forEach((line, i) => {
+              if (/[?&]phone=/.test(line) && !line.includes("/api/admin/") && !full.includes(path.join("app", "api", "admin"))) found.push(`${path.relative(process.cwd(), full)}:${i + 1}`);
+            });
+      }
+    };
+    walk(path.join(process.cwd(), "src"));
+    expect(found).toEqual([]);
+  });
+});

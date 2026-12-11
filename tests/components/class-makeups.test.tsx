@@ -15,7 +15,7 @@ import { shortDate } from "../../src/lib/region";
  * no money; once used, the notice is not offered to be taken back; the account lists its own and its children's.
  */
 
-let calls: { url: string; method: string; body: Record<string, unknown> | null }[];
+let calls: { url: string; method: string; body: Record<string, unknown> | null; phone?: string }[];
 type Route = (url: string, method: string) => unknown;
 let route: Route = () => undefined;
 const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 409, json: async () => body });
@@ -25,9 +25,11 @@ beforeEach(() => {
   route = () => undefined;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: HeadersInit }) => {
       const method = init?.method ?? "GET";
-      calls.push({ url: String(url), method, body: init?.body ? JSON.parse(init.body) : null });
+      // A booking's phone, where a read sends it: in its header, never the address (lib/booking-phone.ts).
+      const phone = new Headers(init?.headers).get("X-Booking-Phone");
+      calls.push({ url: String(url), method, body: init?.body ? JSON.parse(init.body) : null, ...(phone ? { phone } : {}) });
       return route(String(url), method) ?? json({});
     })
   );
@@ -88,15 +90,15 @@ describe("the make-up on the can't-come card", () => {
 
   it("stays after the missed session has begun, by code and number on My Booking, in Malay; an expired one says so", async () => {
     route = (u) => {
-      if (u.startsWith("/api/bookings/absence?code=MS-MISS&phone=0123")) return json({ cantCome: state({ stage: "closed" }) });
-      if (u.startsWith("/api/bookings/makeups?code=MS-MISS&phone=0123")) return json({ makeup: makeup(), sessions: [] });
+      if (u === "/api/bookings/absence?code=MS-MISS") return json({ cantCome: state({ stage: "closed" }) });
+      if (u === "/api/bookings/makeups?code=MS-MISS") return json({ makeup: makeup(), sessions: [] });
       return undefined;
     };
     await show(<CantCome source={{ code: "MS-MISS", phone: "0123" }} />, "ms");
     expect(screen.queryByTestId("cant-come")).toBeNull();
     expect(screen.getByTestId("makeup").textContent).toContain("Kelas ganti tersedia sehingga");
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Pilih sesi" })));
-    expect(calls.at(-1)?.url).toBe("/api/bookings/makeups?code=MS-MISS&phone=0123");
+    expect(calls.at(-1)).toMatchObject({ url: "/api/bookings/makeups?code=MS-MISS", phone: "0123" });
     expect(screen.getByTestId("makeup").textContent).toContain("Tiada sesi kelas ini yang mempunyai tempat kosong");
   });
 

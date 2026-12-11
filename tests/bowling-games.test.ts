@@ -46,6 +46,7 @@ import {
 } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import type { Court } from "../src/lib/types";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * Bowling sold by the game, with a lane given on arrival
@@ -238,7 +239,7 @@ describe("a lane given on arrival", () => {
     expect(booking).toMatchObject({ games: 2, laneOnArrival: true, totalPrice: 48 });
     expect(body.court.name).toBe(laneWords("en"));
     expect(JSON.stringify(body)).not.toContain(lane.name);
-    const looked = await (await bookingsGet(get(`/api/bookings?code=${booking.code}&phone=${encodeURIComponent(who.phone)}`))).json();
+    const looked = await (await bookingsGet(withPhone(get(`/api/bookings?code=${booking.code}`), who.phone))).json();
     expect(looked.court.name).toBe(laneWords("en"));
     expect(JSON.stringify(looked)).not.toContain(lane.name);
     const sent = (await getDb().prepare("SELECT subject, body, calendar FROM messages WHERE booking_id = ?").all(booking.id)) as { subject: string; body: string; calendar: string | null }[];
@@ -285,7 +286,7 @@ describe("a lane given on arrival", () => {
     expect(body.booking.checkedInAt).toBeTruthy();
     expect((await listActivity([venueId], { bookingCode: held.code })).map((a) => a.action)).toContain("booking.moved");
     // Now it is theirs, and named.
-    const looked = await (await bookingsGet(get(`/api/bookings?code=${held.code}&phone=${encodeURIComponent(who.phone)}`))).json();
+    const looked = await (await bookingsGet(withPhone(get(`/api/bookings?code=${held.code}`), who.phone))).json();
     expect(looked.court.name).toBe(free.name);
     // Its own lane checks it in where it is.
     const stay = await checkInOnLane(other.booking.code, taken.id);

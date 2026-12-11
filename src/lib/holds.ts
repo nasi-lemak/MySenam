@@ -145,8 +145,8 @@ export async function holdNewBookings(bookingIds: number[], minutes: number): Pr
  * `releaseExpiredHolds` lets it go in the same tick. Idempotent and safe to run twice or concurrently: one UPDATE
  * that only touches a booking still unpaid with no hold, and a hold that is there is never moved. Only what the
  * booking route holds is swept: made online by a customer, not on an account, not a class place, unpaid with
- * nothing paid towards it, no payment ever started for it, not made for an approval, at a venue whose holds are in
- * force, and made since they were turned on. Returns how many were held.
+ * nothing paid towards it, no payment ever started for it, not made for an approval, not one the demo invented
+ * (`bookings.demo`), at a venue whose holds are in force, and made since they were turned on. Returns how many were held.
  */
 export async function holdStrandedBookings(): Promise<number> {
   const db = getDb();

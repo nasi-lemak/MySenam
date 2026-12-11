@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { refusal } from "@/lib/api";
 import { movePlace, placeMoveOptions } from "@/lib/class-place-moves";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { findBooking } from "@/lib/store";
 
@@ -11,11 +12,12 @@ const notFound = () => NextResponse.json({ error: "Booking not found. Check the 
 
 /**
  * Moving a class place to another session of the same class by the booking's code and phone number, as cancelling is
- * (lib/class-place-moves.ts; docs/features/programmes.md#moving-your-own-place-to-another-session). GET `?code&phone` → `{ sessions }`.
+ * (lib/class-place-moves.ts; docs/features/programmes.md#moving-your-own-place-to-another-session). GET `?code`, the phone in
+ * `X-Booking-Phone` (lib/booking-phone.ts) → `{ sessions }`.
  */
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const phone = req.nextUrl.searchParams.get("phone");
+  const phone = bookingPhone(req);
   if (!code || !phone) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
@@ -23,7 +25,7 @@ export async function GET(req: NextRequest) {
   if (!booking) return notFound();
   const found = await placeMoveOptions(booking.id, { kind: "guest" });
   if (!found.ok) return refusal(found);
-  return NextResponse.json({ sessions: found.sessions }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ sessions: found.sessions }, { headers: PRIVATE_ANSWER });
 }
 
 /** `{ code, phone, classId }`: move the place there, once, before the cutoff; no money moves. The customer and the venue are told. */

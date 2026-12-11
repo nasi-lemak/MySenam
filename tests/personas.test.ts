@@ -11,6 +11,7 @@ import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, authenticateAdmin, createAdminSession, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { authenticate } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
+import { holdStrandedBookings, releaseExpiredHolds } from "../src/lib/holds";
 import { makePersonas, personaState, PERSONA_DOMAIN } from "../src/lib/personas";
 import { POST as personasPost } from "../src/app/api/admin/personas/route";
 
@@ -109,6 +110,27 @@ describe("test accounts for a staging install", () => {
     expect(await count("SELECT COUNT(*)::int AS n FROM open_games")).toBe(before);
     expect(result.coachLink).toMatch(/\/coach\//);
   }, MAKING);
+
+  it("leave their hosts' unpaid courts booked through the stranded-booking sweep and the hold release", async () => {
+    // Hafiz's and Siti's courts are booked as a customer would and stay unpaid (their players' shares go towards them).
+    // Made half an hour ago, at a venue that does not ask for payment online to hold (the starter venue's setting), the
+    // scheduler's sweep holds neither and the release lets neither go: the games keep their courts.
+    const hosted = (await getDb()
+      .prepare(
+        `SELECT b.id FROM bookings b JOIN open_games g ON g.booking_id = b.id JOIN users u ON u.id = g.host_id
+          WHERE u.email LIKE ? AND b.payment_status = 'unpaid' AND b.status = 'confirmed'`
+      )
+      .all(`%@${PERSONA_DOMAIN}`)) as { id: number }[];
+    expect(hosted).toHaveLength(2);
+    const ids = hosted.map((h) => h.id);
+    await getDb().prepare(`UPDATE bookings SET created_at = datetime('now', '-30 minutes') WHERE id IN (${ids.map(() => "?").join(",")})`).run(...ids);
+    await holdStrandedBookings();
+    await releaseExpiredHolds();
+    const after = (await getDb()
+      .prepare(`SELECT status, payment_status, hold_until FROM bookings WHERE id IN (${ids.map(() => "?").join(",")})`)
+      .all(...ids)) as { status: string; payment_status: string; hold_until: string | null }[];
+    expect(after).toEqual(ids.map(() => ({ status: "confirmed", payment_status: "unpaid", hold_until: null })));
+  });
 
   it("pressed on the dashboard, leave a line in the staff activity log without the password", async () => {
     process.env.MYSENAM_SYNTHETIC_DATA = "on";

@@ -94,10 +94,10 @@ export async function clockedServer(dir: string): Promise<ClockedServer> {
 /** This actor's requests go to another server from now on (their own cookies, that server as the origin), its emails read from that server's output. */
 export function rebase(a: Actor, server: ClockedServer): Actor {
   a.serverOutput = server.output;
-  a.api = async (method, p, body) => {
+  a.api = async (method, p, body, headers) => {
     const res = await a.context.request.fetch(`${server.base}${p}`, {
       method,
-      headers: { "content-type": "application/json", origin: server.base },
+      headers: { "content-type": "application/json", origin: server.base, ...headers },
       data: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };

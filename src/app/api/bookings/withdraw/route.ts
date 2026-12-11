@@ -5,6 +5,7 @@ import { currentLocale } from "@/lib/locale";
 import { alertVenueWithdrawn, tickOutbox } from "@/lib/notify";
 import { refundCancelled } from "@/lib/payments";
 import { notifyWithdrawn, readWithdrawWhat, withdrawOptions, withdrawPlace, type WithdrawBy } from "@/lib/place-withdrawals";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { findBooking } from "@/lib/store";
 
@@ -15,13 +16,13 @@ export const dynamic = "force-dynamic";
  * (lib/place-withdrawals.ts; docs/features/booking.md#taking-one-person-off-a-booking),
  * by the booking's code and phone number, as cancelling is.
  *
- * GET `?code&phone` → `{ options }`: each person on it (and the places nobody
+ * GET `?code`, the phone in `X-Booking-Phone` (lib/booking-phone.ts) → `{ options }`: each person on it (and the places nobody
  * is named on), whether they can be taken off now, and what it would do to
  * the money; or why not.
  */
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const phone = req.nextUrl.searchParams.get("phone");
+  const phone = bookingPhone(req);
   if (!code || !phone) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404 });
   const user = await getSessionUser(req);
   const by: WithdrawBy = { kind: "customer", userId: user?.id ?? null, name: user?.name ?? booking.name };
-  return NextResponse.json({ options: await withdrawOptions(booking, by) }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ options: await withdrawOptions(booking, by) }, { headers: PRIVATE_ANSWER });
 }
 
 /**

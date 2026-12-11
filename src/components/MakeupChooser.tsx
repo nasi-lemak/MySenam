@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
@@ -33,10 +34,10 @@ export function MakeupChooser({ makeup, source, who, onDone }: { makeup: Makeup;
     setError(null);
     setSessions(null);
     try {
-      const url = byCode
-        ? `/api/bookings/makeups?code=${encodeURIComponent(source.code)}&phone=${encodeURIComponent(source.phone)}`
-        : `/api/my/makeups?id=${state.id}`;
-      const res = await fetch(url, { cache: "no-store" });
+      // By code, the phone goes in its header, never the address (lib/booking-phone.ts, B152).
+      const res = byCode
+        ? await fetch(`/api/bookings/makeups?code=${encodeURIComponent(source.code)}`, withBookingPhone(source.phone))
+        : await fetch(`/api/my/makeups?id=${state.id}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("mk.failed"));
       if (data.makeup) setState(data.makeup as Makeup);

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { clockTime, money, region, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 
@@ -65,7 +66,8 @@ export function SeriesRenew({
   useEffect(() => {
     let live = true;
     setPlan(null);
-    fetch(`/api/bookings/renew?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`, { cache: "no-store" })
+    // The phone goes in its header, never the address (lib/booking-phone.ts, B152).
+    fetch(`/api/bookings/renew?code=${encodeURIComponent(code)}`, withBookingPhone(phone))
       .then(async (res) => {
         const data = await readJson(res);
         if (!live || !res.ok || !data.renewal) return;
