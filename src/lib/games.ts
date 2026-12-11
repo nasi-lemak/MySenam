@@ -253,6 +253,14 @@ interface GameRow {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+/**
+ * The places a game looks for now, in SQL over `g` (open_games), `b` (its booking) and `c` (the booking's court): as
+ * stored, except on a court priced per player, where never more than the players the booking was priced for beyond the
+ * host (B151, `gameSpotsOn`). A game opened before that rule with more keeps everybody already in it, and takes nobody
+ * beyond the booking's players.
+ */
+const OPEN_SPOTS_SQL = "CASE WHEN c.per_player = 1 AND c.capacity <= 1 THEN LEAST(g.spots, GREATEST(b.players - 1, 0)) ELSE g.spots END";
+
 /** Where GAME_SELECT's columns end and its tables begin: a search adds columns of its own here (`openGamesMatching`). */
 const GAME_FROM_LINE = "\n    FROM open_games g\n";
 
@@ -260,7 +268,7 @@ const GAME_SELECT = `
   SELECT g.id, g.booking_id, b.code AS booking_code, g.host_id, u.name AS host_name, hl.level AS host_level,
          v.id AS venue_id, v.name AS venue_name, v.area, v.lat, v.lng, v.time_zone, COALESCE(wc.name, c.name) AS court_name, b.sport,
          COALESCE(g.was_date, b.date) AS date, COALESCE(g.was_start_min, b.start_min) AS start_min,
-         COALESCE(g.was_end_min, b.end_min) AS end_min, g.level, g.who, g.spots,
+         COALESCE(g.was_end_min, b.end_min) AS end_min, g.level, g.who, ${OPEN_SPOTS_SQL} AS spots,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'accepted') AS joined,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'offered') AS held,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'waitlisted') AS waiting,
@@ -375,16 +383,41 @@ const noteRefusal = (note: string | null | undefined): GameResult | null =>
  * lib/court-activities.ts `gameSpotsOn`): a booking holding only the host's own has none for anybody else.
  */
 export const GAME_ONE_PLACE = "Each player in a game here takes one of your booking's places, and it holds only your own: book more places to host a game.";
-/** Too many players asked for: on a resource with places (`held`, the places the booking holds), said in its terms. */
-function spotsRefusal(most: number, held: number | null): Extract<GameResult, { ok: false }> {
-  return held === null
-    ? { ok: false, error: `Look for 1 to ${most} players.` }
-    : {
-        ok: false,
-        error: `Your booking holds ${held} places: a game here looks for 1 to ${most} players, one for each place beyond your own.`,
-        code: "GAME_PLACES_HELD",
-        vars: { places: held, most },
-      };
+/**
+ * On a court priced per player, a game has at most the players the booking was priced for, the host included (B151,
+ * decided by the owner on 11 December 2026): a booking for the host alone has nobody else to look for. Nothing is
+ * charged again for those who join.
+ */
+export const GAME_ONE_PLAYER = "Your booking is for you alone, and a game here has only the players your booking is for: book for more players to host a game.";
+
+/** How a booking's court counts a game's players: by its places, by the players it was priced for, or neither. */
+type SpotsBasis = { capacity: number; per_player: number; players: number };
+
+/** Nobody beyond the host to look for: said in the terms of the resource with places or the court priced per player. */
+function oneOnlyRefusal(b: SpotsBasis): Extract<GameResult, { ok: false }> {
+  return b.capacity <= 1 && b.per_player === 1
+    ? { ok: false, error: GAME_ONE_PLAYER, code: "GAME_ONE_PLAYER", status: 409 }
+    : { ok: false, error: GAME_ONE_PLACE, code: "GAME_ONE_PLACE", status: 409 };
+}
+
+/** Too many players asked for: on a resource with places, or a court priced per player, said in its terms. */
+function spotsRefusal(most: number, b: SpotsBasis): Extract<GameResult, { ok: false }> {
+  const booked = Number(b.players);
+  if (b.capacity > 1)
+    return {
+      ok: false,
+      error: `Your booking holds ${booked} places: a game here looks for 1 to ${most} players, one for each place beyond your own.`,
+      code: "GAME_PLACES_HELD",
+      vars: { places: booked, most },
+    };
+  if (b.per_player === 1)
+    return {
+      ok: false,
+      error: `Your booking is for ${booked} players, you included: a game here looks for 1 to ${most} players, no more than your booking is for.`,
+      code: "GAME_PLAYERS_BOOKED",
+      vars: { players: booked, most },
+    };
+  return { ok: false, error: `Look for 1 to ${most} players.` };
 }
 
 /**
@@ -434,9 +467,10 @@ function bookingRefusal(booking: HostableRow | undefined, hostId: number): Extra
   // Held only until paid: players' shares could arrive after it was let go.
   if (booking.hold_until && booking.payment_status === "unpaid")
     return { ok: false, error: "Pay for the court first: this venue holds it only until it is paid." };
-  // On a resource with places each player takes one of the booking's own (B114): one that holds only the host's has none to offer.
+  // On a resource with places each player takes one of the booking's own (B114), and on a court priced per player is one
+  // of the players it was priced for (B151): one for the host alone has nobody else to look for.
   if (gameSpotsOn({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport, Number(booking.players)) < 1)
-    return { ok: false, error: GAME_ONE_PLACE, code: "GAME_ONE_PLACE", status: 409 };
+    return oneOnlyRefusal(booking);
   return null;
 }
 
@@ -510,10 +544,11 @@ export async function openGame(
   if (refused) return refused;
   const booking = found!;
   // Ten, or more where the activity's game takes more (futsal, football) or the venue lets one booking here take more;
-  // on a resource with places, the places the booking holds beyond the host's own (B114).
-  const placesSold = booking.capacity > 1;
+  // on a resource with places, the places the booking holds beyond the host's own (B114); on a court priced per player,
+  // the players the booking was priced for beyond the host (B151).
+  const countsBooked = booking.capacity > 1 || booking.per_player === 1;
   const most = gameSpotsOn({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport, Number(booking.players));
-  if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most) return spotsRefusal(most, placesSold ? Number(booking.players) : null);
+  if (!Number.isInteger(input.spots) || input.spots < 1 || input.spots > most) return spotsRefusal(most, booking);
   if (input.level !== null && !LEVELS.includes(input.level)) return { ok: false, error: "Unknown level." };
   {
     const badNote = noteRefusal(input.note);
@@ -545,10 +580,10 @@ export async function openGame(
       | { players: number; payment_status: string }
       | undefined;
     if (!now) return { ok: false, error: "That is not one of your bookings.", status: 404 };
-    if (placesSold) {
+    if (countsBooked) {
       const held = gameSpotsOn({ capacity: booking.capacity, perPlayer: booking.per_player === 1, maxPlayers: booking.max_players }, booking.sport, Number(now.players));
-      if (held < 1) return { ok: false, error: GAME_ONE_PLACE, code: "GAME_ONE_PLACE", status: 409 };
-      if (input.spots > held) return spotsRefusal(held, Number(now.players));
+      if (held < 1) return oneOnlyRefusal({ ...booking, players: Number(now.players) });
+      if (input.spots > held) return spotsRefusal(held, { ...booking, players: Number(now.players) });
     }
     if (now.payment_status === "paid" && input.share > 0) return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
     if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id)) return { ok: false, error: "That booking is already open to other players." };
@@ -638,10 +673,19 @@ export async function pendingMove(gameId: number): Promise<number | null> {
   return row?.id ?? null;
 }
 
-/** A game's row, locked until the transaction ends, with its places counted. */
+/**
+ * A game's row, locked until the transaction ends, with its places counted. `spots` is what it looks for now
+ * (`OPEN_SPOTS_SQL`): on a court priced per player never more than its booking's players beyond the host (B151), so
+ * every way a place is taken (joining, an invitation, the host accepting, a place passed on) stops there.
+ */
 async function lockPlaces(gameId: number): Promise<{ spots: number; taken: number; requested: number; status: GameStatus; autoAccept: boolean; waitlist: boolean } | undefined> {
   const db = getDb();
-  const g = (await db.prepare("SELECT spots, status, auto_accept, waitlist FROM open_games WHERE id = ? FOR UPDATE").get(gameId)) as
+  const g = (await db
+    .prepare(
+      `SELECT (SELECT ${OPEN_SPOTS_SQL} FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = g.booking_id) AS spots, g.status, g.auto_accept, g.waitlist
+         FROM open_games g WHERE g.id = ? FOR UPDATE`
+    )
+    .get(gameId)) as
     | { spots: number; status: GameStatus; auto_accept: number; waitlist: number }
     | undefined;
   if (!g) return undefined;
@@ -653,7 +697,7 @@ async function lockPlaces(gameId: number): Promise<{ spots: number; taken: numbe
          FROM open_game_players WHERE game_id = ?`
     )
     .get(gameId)) as { taken: number; requested: number };
-  return { spots: g.spots, taken: c.taken, requested: c.requested, status: g.status, autoAccept: g.auto_accept === 1, waitlist: g.waitlist === 1 };
+  return { spots: Number(g.spots), taken: c.taken, requested: c.requested, status: g.status, autoAccept: g.auto_accept === 1, waitlist: g.waitlist === 1 };
 }
 
 /** `minutes` from now, or the game's start if that is sooner, as stored. */
@@ -846,11 +890,15 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
     .get(game.id)) as {
     capacity: number; per_player: number; max_players: number | null; total_price: number; sport: Sport; players: number; payment_status: string;
   };
-  const spots = changes.spots ?? game.spots;
-  // On a resource with places, never more than the booking holds beyond the host's own (B114); taking a person off a
-  // booking with a game is refused (lib/place-withdrawals.ts), so what it holds stays as it is while the game is open.
+  // The places as the game looks for them now (`game.spots`, B151) are left as they are when not changed, so a game opened
+  // before B151 with more than its booking's players can still have its share, level or note changed.
+  const sizeChanged = changes.spots !== undefined && changes.spots !== game.spots;
+  const spots = sizeChanged ? changes.spots! : game.spots;
+  // On a resource with places, never more than the booking holds beyond the host's own (B114); on a court priced per
+  // player, never more than the players it was priced for beyond the host (B151). Taking a person off a booking with a
+  // game is refused (lib/place-withdrawals.ts), so what it holds stays as it is while the game is open.
   const most = gameSpotsOn({ capacity: court.capacity, perPlayer: court.per_player === 1, maxPlayers: court.max_players }, court.sport, Number(court.players));
-  if (!Number.isInteger(spots) || spots < 1 || spots > most) return spotsRefusal(most, court.capacity > 1 ? Number(court.players) : null);
+  if (sizeChanged && (!Number.isInteger(spots) || spots < 1 || spots > most)) return spotsRefusal(most, court);
   const level = changes.level === undefined ? game.level : changes.level;
   if (level !== null && !LEVELS.includes(level)) return { ok: false, error: "Unknown level." };
   const share = changes.share === undefined ? game.share : Math.round(changes.share * 100) / 100;
@@ -869,7 +917,7 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
   const refused = await withTransaction(async (): Promise<Omit<Extract<GameResult, { ok: false }>, "ok"> | null> => {
     const places = await lockPlaces(game.id);
     if (!places || places.status === "cancelled") return { error: "That game is already called off." };
-    if (spots < places.taken)
+    if (sizeChanged && spots < places.taken)
       return {
         error: `${places.taken === 1 ? "1 player is" : `${places.taken} players are`} in or ${places.taken === 1 ? "holds" : "hold"} a place already: no fewer places than that.`,
         code: "GAME_EDIT_FEWER",
@@ -887,7 +935,9 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
       if (paying.n > 0)
         return { error: "Somebody has paid their share, or is paying it: the share stays as it is.", code: "GAME_EDIT_PAID" };
     }
-    await db.prepare("UPDATE open_games SET spots = ?, share = ?, level = ?, note = ? WHERE id = ?").run(spots, share, level, note, game.id);
+    await db
+      .prepare("UPDATE open_games SET spots = COALESCE(?, spots), share = ?, level = ?, note = ? WHERE id = ?")
+      .run(sizeChanged ? spots : null, share, level, note, game.id);
     const now = (await gameById(game.id))!;
     if (shareChanged) {
       const told = (await db
@@ -896,7 +946,7 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
       for (const p of told) await tellPlayer(p.user_id, now, "shareChanged", { wasShare: game.share, dedupeKey: `game-share:${p.id}:${share}` });
     }
     // More places: passed to whoever waits, as a freed place would be.
-    if (spots > game.spots && places.status === "open") await fillPlaces(now);
+    if (sizeChanged && spots > game.spots && places.status === "open") await fillPlaces(now);
     return null;
   });
   if (refused) return { ok: false, ...refused };
@@ -1554,7 +1604,7 @@ function openGameClauses(filter: GameFilter): { where: string; params: (string |
     "b.date <= ?",
     notBegun.sql,
     // Full games only where they keep a waiting list.
-    "(g.waitlist = 1 OR (SELECT COUNT(*) FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) < g.spots)",
+    `(g.waitlist = 1 OR (SELECT COUNT(*) FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) < ${OPEN_SPOTS_SQL})`,
   ];
   const params: (string | number)[] = [filter.date ?? today, filter.date ?? addDays(today, 14), ...notBegun.params];
   if (filter.sport) {

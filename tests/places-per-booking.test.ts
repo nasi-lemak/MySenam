@@ -12,7 +12,8 @@ import { createApiKey } from "../src/lib/api-keys";
 import { registerUser } from "../src/lib/auth";
 import { gamePlayersOf, gameSpotsOn, MOST_GAME_PLAYERS, mostPerBookingAllowed, mostSplitParts, mostSpots, placesPerBooking } from "../src/lib/court-activities";
 import { activity, allActivities, setActivities } from "../src/lib/activity-registry";
-import { askToJoin, editGame, gameById, hostableBookings, notHostable, openGame } from "../src/lib/games";
+import { askToJoin, decide, editGame, gameById, hostableBookings, notHostable, openGame, findGames } from "../src/lib/games";
+import { getDb } from "../src/lib/db";
 import { withdrawPlace } from "../src/lib/place-withdrawals";
 import { createActivity } from "../src/lib/activities";
 import { createResources } from "../src/lib/resources";
@@ -147,10 +148,10 @@ describe("places per booking", () => {
     expect(await updateCourt(futsal, { maxPlayers: 51 })).toMatchObject({ ok: false, error: "Up to 2 to 50 in one booking." });
   });
 
-  it("let an open game look for as many players as the booking may take", async () => {
+  it("let an open game look for as many players as the booking may take, on a court priced per player the players it is for", async () => {
     const host = await registerUser({ name: "Hakim Host", email: "host@places.my", phone: "0177999001", password: "a long enough password" });
     if (!host.ok) throw new Error(host.error);
-    const made = await createBooking({ courtId: futsal, ...at(11), name: "Hakim Host", phone: "0177999001", userId: host.user.id, players: 2 });
+    const made = await createBooking({ courtId: futsal, ...at(11), name: "Hakim Host", phone: "0177999001", userId: host.user.id, players: 14 });
     if (!made.ok) throw new Error(made.error);
     const court = (await getCourt(futsal))!;
     expect(mostSpots(court)).toBe(13);
@@ -158,7 +159,8 @@ describe("places per booking", () => {
     expect(mine.mostSpots).toBe(13);
     expect(await openGame(host.user.id, { bookingCode: made.booking.code, spots: 14, level: null, share: 0, autoAccept: true })).toMatchObject({
       ok: false,
-      error: "Look for 1 to 13 players.",
+      code: "GAME_PLAYERS_BOOKED",
+      vars: { players: 14, most: 13 },
     });
     expect(await openGame(host.user.id, { bookingCode: made.booking.code, spots: 13, level: null, share: 0, autoAccept: true })).toMatchObject({ ok: true });
     // A court that takes one booking whole, whoever plays, still looks for up to ten.
@@ -271,5 +273,120 @@ describe("a game on a booking sold by the place (B114)", () => {
     // The game cannot then look for more than the booking holds, and the booking cannot give up places under it.
     expect(await editGame(host.id, opened.game.id, { spots: 4 })).toMatchObject({ ok: false, code: "GAME_PLACES_HELD" });
     expect(await withdrawPlace(made.booking.id, { unnamed: 1 }, { kind: "customer", userId: host.id, name: host.name })).toMatchObject({ ok: false, code: "ENT_WITHDRAW_GAME" });
+  });
+});
+
+describe("a game on a court priced per player (B151)", () => {
+  /** A signed-up player of this file's own. */
+  async function account(name: string) {
+    const made = await registerUser({ name, email: `${name.toLowerCase().replace(/\s+/g, ".")}@places.my`, phone: phone(), password: "a long enough password" });
+    if (!made.ok) throw new Error(made.error);
+    return made.user;
+  }
+  /** A booking of the futsal pitch, priced per player, for `players` (the host included). */
+  async function booked(host: { id: number; name: string; phone: string }, hour: number, players: number) {
+    const made = await createBooking({ courtId: futsal, ...at(hour), name: host.name, phone: host.phone, userId: host.id, players });
+    if (!made.ok) throw new Error(made.error);
+    return made.booking;
+  }
+  const priceOf = async (bookingId: number) =>
+    (await getDb().prepare("SELECT total_price::float AS total, players FROM bookings WHERE id = ?").get(bookingId)) as { total: number; players: number };
+
+  it("looks only for the players the booking was priced for beyond the host; a court booked whole is unchanged", () => {
+    const perHead = { capacity: 1, perPlayer: true, maxPlayers: 14 };
+    expect(gameSpotsOn(perHead, "futsal", 4)).toBe(3);
+    expect(gameSpotsOn(perHead, "futsal", 1)).toBe(0);
+    expect(gameSpotsOn(perHead, "futsal", 14)).toBe(13);
+    expect(gameSpotsOn({ capacity: 1, perPlayer: false, maxPlayers: null }, "futsal", 4)).toBe(13);
+    expect(gameSpotsOn({ capacity: 1, perPlayer: false, maxPlayers: null }, "badminton", 1)).toBe(10);
+  });
+
+  it("takes players up to the booking's number, the host included, refuses the next, and never changes the booking's price", async () => {
+    const host = await account("Per Head Host");
+    const booking = await booked(host, 12, 4);
+    const before = await priceOf(booking.id);
+    expect(before.players).toBe(4);
+    expect((await listUserBookings(host.id)).find((b) => b.code === booking.code)?.mostSpots).toBe(3);
+    expect(await openGame(host.id, { bookingCode: booking.code, spots: 4, level: null, share: 0, autoAccept: true })).toMatchObject({
+      ok: false,
+      code: "GAME_PLAYERS_BOOKED",
+      vars: { players: 4, most: 3 },
+    });
+    const opened = await openGame(host.id, { bookingCode: booking.code, spots: 3, level: null, share: 10, autoAccept: true, waitlist: false });
+    if (!opened.ok) throw new Error(opened.error);
+    const players = await Promise.all(["A", "B", "C", "D"].map((x) => account(`Per Head ${x}`)));
+    for (const p of players.slice(0, 3)) expect(await askToJoin(p, opened.game.id)).toMatchObject({ ok: true });
+    // Four playing, the host and three, as the booking was priced for: the next is refused, with the reason.
+    expect(await askToJoin(players[3], opened.game.id)).toEqual({ ok: false, error: "That game is full." });
+    expect(await gameById(opened.game.id)).toMatchObject({ spots: 3, joined: 3 });
+    // Nobody joining is charged on the booking, nor priced again.
+    expect(await priceOf(booking.id)).toEqual(before);
+  });
+
+  it("gives the last place to one of two asking at once", async () => {
+    const host = await account("Last Place Host");
+    const booking = await booked(host, 13, 3);
+    const opened = await openGame(host.id, { bookingCode: booking.code, spots: 2, level: null, share: 0, autoAccept: true, waitlist: false });
+    if (!opened.ok) throw new Error(opened.error);
+    expect(await askToJoin(await account("Last Place First"), opened.game.id)).toMatchObject({ ok: true });
+    const two = await Promise.all([account("Last Place Second"), account("Last Place Third")]);
+    const answers = await Promise.all(two.map((p) => askToJoin(p, opened.game.id)));
+    expect(answers.filter((a) => a.ok)).toHaveLength(1);
+    expect(answers.filter((a) => !a.ok)).toEqual([expect.objectContaining({ error: "That game is full." })]);
+    expect((await gameById(opened.game.id))?.joined).toBe(2);
+  });
+
+  it("opens no game on a booking for the host alone, says why, and does not offer it for hosting", async () => {
+    const host = await account("Alone Host");
+    const booking = await booked(host, 14, 1);
+    expect(await openGame(host.id, { bookingCode: booking.code, spots: 1, level: null, share: 0, autoAccept: true })).toMatchObject({
+      ok: false,
+      code: "GAME_ONE_PLAYER",
+      status: 409,
+    });
+    expect(await hostableBookings(host.id)).not.toContain(booking.code);
+    expect(await notHostable(host.id)).toEqual([expect.objectContaining({ code: booking.code, errorCode: "GAME_ONE_PLAYER" })]);
+    expect((await listUserBookings(host.id)).find((b) => b.code === booking.code)?.mostSpots).toBe(0);
+  });
+
+  it("refuses a game's size changed above the booking's players, and takes one within them", async () => {
+    const host = await account("Resize Host");
+    const booking = await booked(host, 16, 3);
+    const opened = await openGame(host.id, { bookingCode: booking.code, spots: 1, level: null, share: 0, autoAccept: true });
+    if (!opened.ok) throw new Error(opened.error);
+    expect(await editGame(host.id, opened.game.id, { spots: 3 })).toMatchObject({ ok: false, code: "GAME_PLAYERS_BOOKED", vars: { players: 3, most: 2 } });
+    expect(await editGame(host.id, opened.game.id, { spots: 2 })).toMatchObject({ ok: true, game: { spots: 2 } });
+  });
+
+  it("keeps everybody already in a game opened with more before the rule, and takes nobody more", async () => {
+    const host = await account("Before Rule Host");
+    const booking = await booked(host, 19, 3);
+    const opened = await openGame(host.id, { bookingCode: booking.code, spots: 2, level: null, share: 0, autoAccept: false, waitlist: true });
+    if (!opened.ok) throw new Error(opened.error);
+    const id = opened.game.id;
+    // As a game opened before the rule could be: looking for 13, with four in already.
+    const db = getDb();
+    await db.prepare("UPDATE open_games SET spots = 13 WHERE id = ?").run(id);
+    const inAlready = await Promise.all(["One", "Two", "Three", "Four"].map((x) => account(`Before Rule ${x}`)));
+    for (const p of inAlready) await db.prepare("INSERT INTO open_game_players (game_id, user_id, status) VALUES (?, ?, 'accepted')").run(id, p.id);
+    expect(await gameById(id)).toMatchObject({ spots: 2, joined: 4 });
+    // Asking now waits in line, and the host cannot let them in past the booking's players.
+    const late = await account("Before Rule Late");
+    expect(await askToJoin(late, id)).toMatchObject({ ok: true });
+    const waiting = (await gameById(id))!;
+    expect(waiting.waiting).toBe(1);
+    const row = (await db.prepare("SELECT id FROM open_game_players WHERE game_id = ? AND user_id = ?").get(id, late.id)) as { id: number };
+    expect(await decide(host.id, row.id, "accept")).toEqual({ ok: false, error: "The game is full." });
+    // Nobody already in is taken out, and the host may still change the note, the places left as they are.
+    expect(await editGame(host.id, id, { note: "Bring a white shirt", spots: 2 })).toMatchObject({ ok: true });
+    expect(await editGame(host.id, id, { spots: 5 })).toMatchObject({ ok: false, code: "GAME_PLAYERS_BOOKED" });
+    expect(await gameById(id)).toMatchObject({ spots: 2, joined: 4, note: "Bring a white shirt" });
+    const stored = (await db.prepare("SELECT spots FROM open_games WHERE id = ?").get(id)) as { spots: number };
+    expect(stored.spots).toBe(13);
+    // Listed while it keeps a waiting list; without one, it is full at the booking's players and not listed.
+    expect((await findGames({ sport: "futsal", date })).map((g) => g.id)).toContain(id);
+    await db.prepare("UPDATE open_games SET waitlist = 0 WHERE id = ?").run(id);
+    expect((await findGames({ sport: "futsal", date })).map((g) => g.id)).not.toContain(id);
+    expect(await askToJoin(await account("Before Rule Later"), id)).toEqual({ ok: false, error: "That game is full." });
   });
 });

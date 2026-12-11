@@ -2100,6 +2100,8 @@ const EN = {
   "err.SHARE_COURT_PAID": "The court is paid already, so this game takes no shares: you have nothing to pay for it.",
   "err.GAME_ONE_PLACE": "Each player in a game here takes one of your booking's places, and it holds only your own: book more places to host a game.",
   "err.GAME_PLACES_HELD": "Your booking holds {places} places: a game here looks for 1 to {most} players, one for each place beyond your own.",
+  "err.GAME_ONE_PLAYER": "Your booking is for you alone, and a game here has only the players your booking is for: book for more players to host a game.",
+  "err.GAME_PLAYERS_BOOKED": "Your booking is for {players} players, you included: a game here looks for 1 to {most} players, no more than your booking is for.",
   "err.ROLL_CALL_NOT_SENT": "The roll call has not gone yet.",
   "err.ROLL_CALL_NUDGED": "You have reminded them already: a roll call is reminded once.",
   "err.ROLL_CALL_ALL_ANSWERED": "Everybody has answered the roll call.",
