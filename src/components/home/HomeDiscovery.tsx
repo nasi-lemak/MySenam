@@ -147,7 +147,10 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
               {c.level && <div className="mt-1 text-xs font-semibold text-tile-studio-ink">{c.level === "all" ? t("cdt.level.all") : t(`games.level.${c.level}`)}</div>}
               <div className="mt-auto flex items-center justify-between pt-3 text-sm">
                 <span className="font-medium text-slate-700">{left > 0 ? t.plural("home.left", left) : t("home.classes.full")}</span>
-                <span className="font-bold text-brand-700">{c.price === 0 ? t("price.free") : money(c.price)}</span>
+                {/* The class's own fee, a place for one person at one session: never a court's rate (B141). */}
+                <span className="font-bold text-brand-700" data-testid="class-price">
+                  {c.price === 0 ? t("price.free") : t("classes.perPerson", { price: money(c.price) })}
+                </span>
               </div>
             </Link>
           </li>

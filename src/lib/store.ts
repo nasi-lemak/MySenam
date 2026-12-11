@@ -1,6 +1,5 @@
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
-import { activityPrices, type ActivityPrice } from "./activity-prices";
 import { courtFor, courtOffers, courtOn, groupByHeading, mostPerBookingAllowed, mostSpots, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
 import { eligibilityAt, type EligibilityLine, type Taking } from "./eligibility";
 import { signOffHolds, type SignOffChannel } from "./sign-offs";
@@ -1444,6 +1443,10 @@ export interface SearchResult {
   endMin: number;
   startHour: number;
   endHour: number;
+  /**
+   * That court's price for this time, length and people, priced as the quote prices it for anybody (`priceBooking`, as
+   * `quoteFor`): the search card's price is the lowest of these at the venue (lib/activity-prices.ts `lowestFree`, B141).
+   */
   totalPrice: number;
   /** How many more of the venue's courts are free for the same time. */
   alsoFree: number;
@@ -1470,12 +1473,6 @@ export interface SearchResult {
   laneOnArrival?: true;
   /** The price is for this many people together (`SearchInput.places`), where it is priced by how many. */
   forPeople?: number;
-  /**
-   * The activity's price at this venue in its own unit, worked out over every resource of the venue that takes it, as
-   * the venue's card and page say it (`activityPrices`), not over the resources found free (B141). Absent where none is
-   * priced by the hour.
-   */
-  activityPrice?: ActivityPrice;
 }
 
 /** One heading's kinds at a search result's venue and time (`SearchResult.groups`). */
@@ -1929,26 +1926,6 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
   return inReach;
 }
 
-/**
- * An activity's price at each venue, in its own unit, over all the venue's resources as the venue's card works it out
- * (`listVenuePage`'s courts, `activityPrices`): the same whatever was found free (B141).
- */
-async function activityPriceAt(venueIds: number[], sport: Sport): Promise<Map<number, ActivityPrice>> {
-  const ids = [...new Set(venueIds)];
-  if (ids.length === 0) return new Map();
-  const courts = (
-    (await getDb()
-      .prepare(`SELECT * FROM courts WHERE venue_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`)
-      .all(...ids)) as CourtRow[]
-  ).map(toCourt);
-  const out = new Map<number, ActivityPrice>();
-  for (const id of ids) {
-    const price = activityPrices(courts.filter((c) => c.venueId === id)).find((p) => p.sport === sport);
-    if (price) out.set(id, price);
-  }
-  return out;
-}
-
 export async function searchAvailability(input: SearchInput): Promise<SearchResult[]> {
   // As long as any court may be booked; each court's own policy is applied below.
   const length = Math.min(Math.max(input.minutes ?? minutesOf(input.duration ?? 1), 1), MAX_COURT_HOURS * 60);
@@ -2107,12 +2084,6 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
       const kinds = g.items.map((row) => searchKind(row.id, r.startMin, r.endMin));
       if (kinds.some((k) => k.free)) r.groups.push({ heading: g.heading!, kinds });
     }
-  }
-  // The activity's price at each venue shown, over all its resources as its card says it (B141): one query for the page.
-  const venuePrices = await activityPriceAt(page.map((r) => r.venue.id), input.sport);
-  for (const r of page) {
-    const price = venuePrices.get(r.venue.id);
-    if (price) r.activityPrice = price;
   }
   // Who is taking part, where anything shown asks for a sign-off: one query for the page, none otherwise.
   if (input.taking) {

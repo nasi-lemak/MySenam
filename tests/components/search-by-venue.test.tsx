@@ -10,24 +10,32 @@ import { addDays, todayISO } from "../../src/lib/time";
 
 /**
  * Court search grouped by venue (DSC-15; docs/features/discovery.md#results-by-venue): one card per venue in the
- * server's order, with where it is, the activity's price in its own unit as a venue card says it (the server's, over all
- * the venue's resources: B141), and its free times as chips under it, each straight to booking it; and the wish to host
+ * server's order, with where it is, the lowest price among its free times for the slot asked, in the activity's own unit
+ * (each the server's price for that slot, as the quote prices it: B141), and its free times as chips under it, each
+ * straight to booking it; and the wish to host
  * a game carried through search to the venue (B127).
  */
 
 const DATE = addDays(todayISO(), 1);
-const court = (id: number, venueId: number, rate: number) => ({ id, venueId, name: `Court ${id}`, sport: "badminton", offPeakRate: rate, peakRate: rate + 8, capacity: 1, activities: [] });
+const court = (id: number, venueId: number, rate: number, more: Record<string, unknown> = {}) => ({
+  id,
+  venueId,
+  name: `Court ${id}`,
+  sport: "badminton",
+  offPeakRate: rate,
+  peakRate: rate + 8,
+  capacity: 1,
+  activities: [],
+  noun: null,
+  perPlayer: false,
+  flatRate: false,
+  ...more,
+});
 const venue = (id: number, name: string, area: string) => ({ id, name, area, amenities: [], access: "public" });
 const ARENA = venue(3, "Arena PJ", "Petaling Jaya");
 const HALL = venue(5, "Hall Cheras", "Cheras");
-// The activity's price over all the venue's resources, as the server sends it with each result (B141).
-const PRICES: Record<number, { sport: string; from: number; varies: boolean; unit: string; noun: string; count: number }> = {
-  3: { sport: "badminton", from: 12, varies: true, unit: "whole", noun: "court", count: 4 },
-  5: { sport: "badminton", from: 15, varies: true, unit: "whole", noun: "court", count: 2 },
-};
 const at = (v: ReturnType<typeof venue>, c: ReturnType<typeof court>, startMin: number, totalPrice: number, distanceKm?: number) => ({
   venue: v,
-  activityPrice: PRICES[v.id],
   court: c,
   startMin,
   endMin: startMin + 60,
@@ -80,8 +88,8 @@ describe("search results by venue", () => {
 
     const arena = screen.getByTestId("search-venue-3");
     expect(arena.textContent).toContain("Petaling Jaya · 2.4 km");
-    // The activity's price in its own unit, as the venue card says it: some time costs more, so "from".
-    expect(within(arena).getByTestId("search-venue-price").textContent).toContain("Badminton · from RM12 a court-hour");
+    // The lowest price among its free times, for the slot asked, in the activity's unit: every one is RM12, so no "from".
+    expect(within(arena).getByTestId("search-venue-price").textContent).toContain("Badminton · RM12 a court for 1 h");
     const times = within(arena).getAllByTestId("search-time");
     expect(times.map((l) => l.textContent)).toEqual(["Book 9:00 AM · RM12", "Book 10:00 AM · RM12"]);
     // Each chip straight to booking that time on the venue's grid; big enough for a thumb.
@@ -92,15 +100,37 @@ describe("search results by venue", () => {
 
     const hall = screen.getByTestId("search-venue-5");
     expect(within(hall).getAllByTestId("search-time").map((l) => l.getAttribute("href")!.match(/start=(\d+)/)![1])).toEqual(["540", "660"]);
-    expect(within(hall).getByTestId("search-venue-price").textContent).toContain("from RM15 a court-hour");
+    // RM15 at 9, RM18 at 11: the lowest, from.
+    expect(within(hall).getByTestId("search-venue-price").textContent).toContain("from RM15 a court for 1 h");
   });
 
-  it("says the venue's own price for the activity, over all its resources, not the price of those found free (B141)", async () => {
-    // Only the RM18 court is free at Hall Cheras; its card still says the venue's price, as its venue card does.
+  it("says the lowest price among the times free for what was asked, never a taken court's (B141)", async () => {
+    // Hall Cheras's RM15 court is taken: only its RM18 court is free, at 11. The venue's configured rate is not said.
     results = [at(HALL, court(52, 5, 18), 660, 18)];
     render(<SearchClient sports={["badminton"]} start={{ sport: "badminton", date: DATE }} />);
     await settle();
-    expect(within(screen.getByTestId("search-venue-5")).getByTestId("search-venue-price").textContent).toContain("Badminton · from RM15 a court-hour");
+    const price = within(screen.getByTestId("search-venue-5")).getByTestId("search-venue-price").textContent;
+    expect(price).toContain("Badminton · RM18 a court for 1 h");
+    expect(price).not.toMatch(/RM15|court-hour/);
+  });
+
+  it("keeps the activity's unit and the length asked (B141)", async () => {
+    const gym = (id: number, startMin: number, totalPrice: number, more: Record<string, unknown> = {}) => ({
+      ...at(ARENA, court(id, 3, 8, { sport: "gym", capacity: 30, perPlayer: true }), startMin, totalPrice),
+      endMin: startMin + 90,
+      ...more,
+    });
+    results = [gym(31, 540, 12), gym(31, 600, 12)];
+    render(<SearchClient sports={["gym"]} start={{ sport: "gym", date: DATE, minutes: 90 }} />);
+    await settle();
+    expect(screen.getByTestId("search-venue-price").textContent).toContain("RM12 a player for 1 h 30 min");
+    cleanup();
+    // A lane with places, for three people together: the price is theirs, said as such.
+    const lane = court(41, 5, 4, { sport: "swimming", capacity: 6, noun: "lane" });
+    results = [{ ...at(HALL, lane, 540, 12), forPeople: 3 }];
+    render(<SearchClient sports={["swimming"]} start={{ sport: "swimming", date: DATE, people: 3 }} />);
+    await settle();
+    expect(screen.getByTestId("search-venue-price").textContent).toContain("Swimming · RM12 for 3 people for 1 h");
   });
 
   it("keeps the cards by venue when sorted cheapest, in the server's order", async () => {

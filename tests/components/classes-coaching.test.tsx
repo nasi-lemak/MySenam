@@ -11,8 +11,9 @@ import type { PublicCoach } from "../../src/lib/coach-finder";
 
 /**
  * Classes and coaching (docs/features/programmes.md#finding-coaching, DSC-24): one destination for both. Each class card
- * says what it is by the activity's own name, when (the day in words), where, its price per person and the places left;
- * below the classes, the coaches venues show on their own pages, with the way to book a lesson there. The activity
+ * says what it is by the activity's own name, when (the day in words), where, its own fee per person and the places left;
+ * below the classes, the coaches venues show on their own pages, each with the coach's fee and the court or space said
+ * apart from it (B141), with the way to book a lesson there. The activity
  * chips count classes and coaches together, and the choices go to both lists. More coaches than one page are reached
  * with *Show more coaches* (B142); with no class to come but coaches below, the empty state says so for coaching (B143).
  */
@@ -85,6 +86,7 @@ describe("classes and coaching", () => {
     const card = screen.getByTestId("class-card");
     expect(card.textContent).toContain("Morning Spin");
     expect(card.textContent).toContain("Gym · with Ravi · Arena (Cheras)");
+    // The class's own configured fee, a place for one person at this session: never a court's rate (B141).
     expect(within(card).getByTestId("class-price").textContent).toBe("RM30 a person");
     expect(card.textContent).toContain("6 of 10 left");
     expect(card.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
@@ -98,7 +100,10 @@ describe("classes and coaching", () => {
     expect(within(kumar).getByRole("heading", { name: "Kumar" })).toBeTruthy();
     expect(kumar.textContent).toContain("Tennis");
     expect(kumar.textContent).toContain("Court House (Bangsar)");
-    expect(within(kumar).getByTestId("coach-rate").textContent).toBe("RM80 an hour, plus the court");
+    // The coach's fee, labelled as theirs, and the court or space said apart from it (B141).
+    expect(within(kumar).getByTestId("coach-rate").textContent).toBe("Coach's fee: RM80 an hour");
+    expect(within(kumar).getByTestId("coach-court").textContent).toBe("+ court or space hire, at its own price, shown before you book");
+    expect(within(kumar).getByTestId("coach-rate").textContent).not.toMatch(/court/);
     expect(kumar.textContent).toContain("Twenty years on court.");
     const book = within(kumar).getByRole("link", { name: "Book a lesson · Kumar" });
     expect(book.getAttribute("href")).toMatch(/^\/venue\/2\/coach\/5\?/);
