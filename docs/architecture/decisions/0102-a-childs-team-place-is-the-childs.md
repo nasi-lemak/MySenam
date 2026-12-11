@@ -69,7 +69,10 @@ the guardian's account as before (their names on event records become `(removed)
 teams as before; for a child they enrolled and no longer act for: when they put a child on a team, the team's name as recorded with
 that act, and when they agreed; and when they took a child off. Never the child's name, declared date of birth or gender, what
 happened on the team since, or the team as it is now. Nothing is deleted to achieve this. A guardian who acts for the child now
-gets the child's place in full, whoever enrolled them. Payments and audit records outside teams are unchanged by this decision.
+gets the child's place in full, whoever enrolled them. The same holds for the tournament entries, box-league places and ladder
+places an account made for a child (`competitionEntriesExport` in `src/lib/privacy.ts`, S42): which event, the venue, when it
+entered or joined, when it paid and agreed; never the child's name, declared date of birth, status, box, finish, rank or challenges.
+Payments and audit records are unchanged by this decision.
 
 **6. Captains see the minimum.** A captain sees a child by the name the roster shows the team's captain, whether declared facts
 were given (never the facts), and the flag of point 3: what roster management needs. Captain-facing responses carry no internal
@@ -104,5 +107,5 @@ exists, as the link their history needs.
   decision, as it is a management responsibility).
 - Tests: `tests/team-guardian-succession.test.ts` (several, revoked, paused, replaced guardians; no guardian left; notifications;
   fixtures and results; the former guardian's export; a former guardian who is captain or member; safeguarding over a captain;
-  account deletion), `tests/former-guardian-teams.test.ts` (S41), `tests/teams.test.ts` and `tests/past-competitions.test.ts`
+  account deletion), `tests/former-guardian-teams.test.ts` (S41), `tests/former-guardian-entries-export.test.ts` (S42), `tests/teams.test.ts` and `tests/past-competitions.test.ts`
   (B118).

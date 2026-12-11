@@ -71,7 +71,7 @@ each [suspension](../features/pricing.md#suspending-a-membership) of it with
 its dates and reasons, and memberships bought online as chosen and what
 became of each), places on
 venues' lists linked to it, games (with any no-show mark made about them: its reason, status, scope, the player's own answer and the review's note; [open games](../features/matchmaking.md#no-show-marks)), the playing profile, people blocked, reports made and community
-groups, its bookings listed as looking for an opponent and its requests to play ([below](#finding-an-opponent)), teams, leagues, tournaments, receipts and credit notes, the e-invoices made
+groups, its bookings listed as looking for an opponent and its requests to play ([below](#finding-an-opponent)), teams, leagues, tournaments and ladders (an entry or place it made for a child it no longer acts for is kept as its own act only: which event, the venue, when it entered or joined, when it paid and agreed, never the child's name, declared date of birth, status, box, finish, rank or challenges; nothing is deleted to keep them out), receipts and credit notes, the e-invoices made
 for its receipts with the buyer details given ([below](#e-invoice-records)), each authorisation it gave for a child's full name on public pages
 ([below](#minors-names-on-public-pages)), waiting-list places,
 gift vouchers used, applications to be approved for an activity (answers,

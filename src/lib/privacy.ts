@@ -8,7 +8,7 @@ import { forgetLeaguePlayer } from "./leagues";
 import { removeVenuePhotoFiles } from "./photos";
 import { money } from "./region";
 import { englishOf, said, type StaffText } from "./staff-text";
-import { VERIFIED_BY_ROLE, participantsExport, unusedParticipantsWhere } from "./participants";
+import { ACCOUNT_ACTS_FOR, VERIFIED_BY_ROLE, participantsExport, unusedParticipantsWhere } from "./participants";
 import { ACTIVE_CASE_GROUPS } from "./youth-evidence-sql";
 import { reportRetentionDays as messageReportDays, threadRetentionDays as messageThreadDays, youthThreadRetentionDays as messageYouthDays } from "./message-privacy";
 
@@ -744,6 +744,84 @@ export interface CustomerExport {
   heldAtACounter: string;
 }
 
+
+/**
+ * SQL: competition row `x` (a tournament entry, box-league or ladder place, with `user_id` and `participant_id`) was made by its
+ * account for a child it no longer acts for (S42; as `teamsExport` does for teams, ADR 0102). No parameters.
+ */
+const NO_LONGER_ACTS = (x: string) =>
+  `(${x}.participant_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM participants cp WHERE cp.id = ${x}.participant_id AND ${ACCOUNT_ACTS_FOR("cp", `${x}.user_id`)}))`;
+
+/**
+ * An account's tournament entries, box-league places and ladder places, for its export. Its own, and those it made for a child
+ * it still acts for, in full. One it made for a child it no longer acts for keeps only its own act (which event, when it entered,
+ * what it paid and agreed to), never the child's name, declared dates of birth, the entry's status now or what was played since
+ * (S42; nothing is deleted to keep it out).
+ */
+async function competitionEntriesExport(all: (sql: string, ...args: unknown[]) => Promise<unknown[]>, userId: number) {
+  const RECORD = "you entered a child, and no longer act for them";
+  const strip = (r: Record<string, unknown>) => {
+    const { _gone, _id, ...rest } = r;
+    void _gone;
+    void _id;
+    return rest;
+  };
+  const tournaments = (await all(
+    `SELECT e.id AS _id, ${NO_LONGER_ACTS("e")} AS _gone, t.name AS tournament, t.starts_on, v.name AS venue, e.name AS entered_as, e.status, e.paid_at,
+            e.birth_date AS declared_birth_date, e.partner_birth_date AS declared_partner_birth_date,
+            e.guardian_name, e.guardian_consent_at, e.checked_in_at, e.eligibility_checked_at, e.created_at AS entered_at
+       FROM tournament_entries e JOIN tournaments t ON t.id = e.tournament_id JOIN venues v ON v.id = t.venue_id
+      WHERE e.user_id = ? ORDER BY t.starts_on DESC`,
+    userId
+  )) as Record<string, unknown>[];
+  const leagueRows = (await all(
+    `SELECT p.id AS _id, ${NO_LONGER_ACTS("p")} AS _gone, l.name AS league, v.name AS venue, p.name AS playing_as, p.status, p.joined_at,
+            s.number AS season, s.starts_on, lp.box_no, lp.finish, lp.move, lp.paid_at
+       FROM league_players p
+       JOIN leagues l ON l.id = p.league_id
+       JOIN venues v ON v.id = l.venue_id
+       LEFT JOIN league_places lp ON lp.player_id = p.id
+       LEFT JOIN league_seasons s ON s.id = lp.season_id
+      WHERE p.user_id = ? ORDER BY p.id, s.number`,
+    userId
+  )) as Record<string, unknown>[];
+  const ladders = (await all(
+    `SELECT p.id AS _id, ${NO_LONGER_ACTS("p")} AS _gone, l.name AS ladder, v.name AS venue, p.name AS playing_as, p.status, p.joined_at, r.rank AS rank_now,
+            (SELECT COUNT(*)::int FROM ladder_challenges c WHERE c.challenger = p.id OR c.challenged = p.id) AS challenges
+       FROM ladder_players p
+       JOIN ladders l ON l.id = p.ladder_id
+       JOIN venues v ON v.id = l.venue_id
+       LEFT JOIN ladder_ranks r ON r.player_id = p.id
+      WHERE p.user_id = ? ORDER BY p.id`,
+    userId
+  )) as Record<string, unknown>[];
+  // A box-league place is one row a season; one it made for a child it no longer acts for is one record, with what it paid.
+  const leagues: Record<string, unknown>[] = [];
+  const goneLeague = new Map<unknown, Record<string, unknown>>();
+  for (const r of leagueRows) {
+    if (!r._gone) {
+      leagues.push(strip(r));
+      continue;
+    }
+    let rec = goneLeague.get(r._id);
+    if (!rec) {
+      rec = { record: RECORD, league: r.league, venue: r.venue, joined_at: r.joined_at, paid_at: [] as unknown[] };
+      goneLeague.set(r._id, rec);
+      leagues.push(rec);
+    }
+    if (r.paid_at) (rec.paid_at as unknown[]).push(r.paid_at);
+  }
+  return {
+    tournaments: tournaments.map((r) =>
+      r._gone
+        ? { record: RECORD, tournament: r.tournament, starts_on: r.starts_on, venue: r.venue, entered_at: r.entered_at, paid_at: r.paid_at, guardian_consent_at: r.guardian_consent_at }
+        : strip(r)
+    ),
+    leagues,
+    ladders: ladders.map((r) => (r._gone ? { record: RECORD, ladder: r.ladder, venue: r.venue, joined_at: r.joined_at } : strip(r))),
+  };
+}
+
 /**
  * Everything held about one signed-in customer, in one object.
  *
@@ -864,35 +942,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
       ),
       opponents: await (await import("./opponents")).opponentsExport(userId),
     },
-    tournaments: await all(
-      `SELECT t.name AS tournament, t.starts_on, v.name AS venue, e.name AS entered_as, e.status, e.paid_at,
-              e.birth_date AS declared_birth_date, e.partner_birth_date AS declared_partner_birth_date,
-              e.guardian_name, e.guardian_consent_at, e.checked_in_at, e.eligibility_checked_at
-         FROM tournament_entries e JOIN tournaments t ON t.id = e.tournament_id JOIN venues v ON v.id = t.venue_id
-        WHERE e.user_id = ? ORDER BY t.starts_on DESC`,
-      userId
-    ),
-    leagues: await all(
-      `SELECT l.name AS league, v.name AS venue, p.name AS playing_as, p.status, p.joined_at,
-              s.number AS season, s.starts_on, lp.box_no, lp.finish, lp.move, lp.paid_at
-         FROM league_players p
-         JOIN leagues l ON l.id = p.league_id
-         JOIN venues v ON v.id = l.venue_id
-         LEFT JOIN league_places lp ON lp.player_id = p.id
-         LEFT JOIN league_seasons s ON s.id = lp.season_id
-        WHERE p.user_id = ? ORDER BY p.id, s.number`,
-      userId
-    ),
-    ladders: await all(
-      `SELECT l.name AS ladder, v.name AS venue, p.name AS playing_as, p.status, p.joined_at, r.rank AS rank_now,
-              (SELECT COUNT(*)::int FROM ladder_challenges c WHERE c.challenger = p.id OR c.challenged = p.id) AS challenges
-         FROM ladder_players p
-         JOIN ladders l ON l.id = p.ladder_id
-         JOIN venues v ON v.id = l.venue_id
-         LEFT JOIN ladder_ranks r ON r.player_id = p.id
-        WHERE p.user_id = ? ORDER BY p.id`,
-      userId
-    ),
+    ...(await competitionEntriesExport(all, userId)),
     teams: await (await import("./teams")).teamsExport(userId),
     tournamentPartners: await (await import("./entry-partners")).partnersExport(userId),
     placePartners: await (await import("./place-partners")).placePartnersExport(userId),
