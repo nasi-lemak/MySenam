@@ -7,6 +7,8 @@ import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { LanguageChoice } from "./LanguageChoice";
 import { staffLocales } from "@/lib/staff-locales";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 type Account = Admin & { manageable?: boolean };
 interface Invitation {
@@ -56,6 +58,10 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
   // Giving an account another branch, with its role there (ADR 0092): the owner's and a business manager's.
   const mayBranch = isOwner || isManager;
   const [adding, setAdding] = useState<{ id: number; venueId: string; role: "manager" | "desk" } | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
+  // The reset asks two things in turn: the second in its own dialog, so it opens empty.
+  const [askCodeDialog, askCode] = useAskText();
   const nameOfVenue = (id: number) => venues.find((v) => v.id === id)?.name ?? t("vn.venueN", { id });
 
   const load = useCallback(async () => {
@@ -82,7 +88,9 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("vn.requestFailed")));
-      onNotice(typeof okMessage === "string" ? okMessage : okMessage(data));
+      const said = typeof okMessage === "string" ? okMessage : okMessage(data);
+      onNotice(said);
+      announce(said);
       after?.();
       await load();
     } catch (err) {
@@ -106,6 +114,9 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
 
   return (
     <section>
+      {confirmDialog}
+      {askDialog}
+      {askCodeDialog}
       <h2 className="text-lg font-bold">{t("vn.staffAccounts")}</h2>
       <p className="mt-1 text-sm text-slate-600">
         {isOwner ? t("vn.staffIntroOwner") : isManager ? t("vn.staffIntroManager") : t("r9a.staffIntroBranch")}
@@ -163,8 +174,16 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                               <button
                                 aria-label={t("vn.removeBranch", { name: a.name, branch: nameOfVenue(b.venueId) })}
                                 title={t("vn.removeBranch", { name: a.name, branch: nameOfVenue(b.venueId) })}
-                                onClick={() => {
-                                  if (!window.confirm(t("vn.removeBranchConfirm", { name: a.name, branch: nameOfVenue(b.venueId) }))) return;
+                                onClick={async () => {
+                                  if (
+                                    !(await ask({
+                                      title: t("vn.removeBranchConfirm", { name: a.name, branch: nameOfVenue(b.venueId) }),
+                                      body: t("vn.removeBranchBody"),
+                                      confirmLabel: t("vn.removeBranch", { name: a.name, branch: nameOfVenue(b.venueId) }),
+                                      cancelLabel: t("c.neverMind"),
+                                    }))
+                                  )
+                                    return;
                                   void send(`/api/admin/admins/${a.id}/branches`, "DELETE", { venueId: b.venueId }, t("vn.branchRemoved"));
                                 }}
                                 className="rounded-md px-1 text-xs text-red-600 hover:bg-red-50"
@@ -275,8 +294,8 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                             {t("r9a.correct")}
                           </button>
                           <button
-                            onClick={() => {
-                              if (!window.confirm(t("vn.removeConfirm", { email: a.email }))) return;
+                            onClick={async () => {
+                              if (!(await ask({ title: t("vn.removeConfirm", { email: a.email }), body: t("vn.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
                               void send(`/api/admin/admins/${a.id}`, "DELETE", undefined, (data) => {
                                 // What happened to the API keys and webhook addresses around the account (ADR 0064).
                                 const c = data.credentials as { stopped: number; review: { keys: number; webhooks: number } } | undefined;
@@ -291,11 +310,20 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                           {/* Two-factor resets are the owner's and a business manager's (lib/two-factor-reset.ts). */}
                           {!branchManager && (
                             <button
-                              onClick={() => {
+                              onClick={async () => {
                                 // Only when they have lost both their authenticator and recovery codes (lib/two-factor-reset.ts).
-                                const reason = window.prompt(t("vn.resetPrompt", { email: a.email }));
+                                const title = t("vn.resetPrompt", { email: a.email });
+                                const reason = await askText({
+                                  title,
+                                  body: t("vn.resetBody"),
+                                  label: t("vn.resetHow"),
+                                  required: true,
+                                  multiline: true,
+                                  confirmLabel: t("vn.resetNext"),
+                                  cancelLabel: t("c.cancel"),
+                                });
                                 if (!reason) return;
-                                const code = window.prompt(t("vn.ownCode"));
+                                const code = await askCode({ title, label: t("vn.ownCode"), required: true, confirmLabel: t("vn.resetButton"), cancelLabel: t("c.cancel"), tone: "danger" });
                                 if (!code) return;
                                 void send(`/api/admin/admins/${a.id}/two-factor-reset`, "POST", { reason, code }, t("vn.resetDone"));
                               }}
@@ -338,8 +366,8 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                       {t("r9a.resend")}
                     </button>
                     <button
-                      onClick={() => {
-                        if (!window.confirm(t("r9a.withdrawConfirm", { email: i.email }))) return;
+                      onClick={async () => {
+                        if (!(await ask({ title: t("r9a.withdrawConfirm", { email: i.email }), body: t("r9a.withdrawBody"), confirmLabel: t("r9a.withdraw"), cancelLabel: t("c.neverMind") }))) return;
                         void send(`/api/admin/admins/invitations/${i.id}`, "DELETE", undefined, t("r9a.withdrawn"));
                       }}
                       className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"

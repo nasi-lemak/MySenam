@@ -7,6 +7,8 @@ import { SWISS_TIEBREAKS, defaultSwissTiebreaks, type SwissTiebreak } from "@/li
 import type { TournamentDetail } from "@/lib/tournaments";
 import { ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 type Call = (url: string, body: object) => Promise<{ ok: boolean; data: Record<string, unknown> }>;
 
@@ -25,6 +27,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
   const locked = s !== null;
   const changed = draft.join() !== current.join();
 
@@ -55,13 +58,14 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
   async function save() {
     setError(null);
     if (draft.length === 0) return setError(t("sw3.tb.empty"));
-    if (locked && !window.confirm(t("sw3.tb.confirm"))) return;
+    if (locked && !(await ask({ title: t("sw3.tb.confirm"), body: t("sw3.tb.confirmBody"), confirmLabel: t("sw3.tb.change"), cancelLabel: t("c.neverMind") }))) return;
     setBusy(true);
     const done = await call(base, { action: "swiss_tiebreaks", tiebreaks: draft, ...(locked ? { token: preview?.token ?? "", reason } : {}) });
     setBusy(false);
     if (!done.ok) return setError(String(done.data.error ?? ""));
     setReason("");
     setPreview(null);
+    announce(t("c.saved"));
   }
 
   // The table to show: the proposed order's where there is one, else the event's.
@@ -82,6 +86,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
   return (
     <details className="rounded-lg border border-slate-200 p-3" open={!locked}>
       <summary className="cursor-pointer font-medium">{t("sw3.tb.title")}</summary>
+      {confirmDialog}
       <p className="mt-2 text-xs text-slate-500">{t("sw3.tb.note")}</p>
       {locked && <p className="mt-1 text-xs text-slate-500">{t("sw3.tb.locked")}</p>}
 

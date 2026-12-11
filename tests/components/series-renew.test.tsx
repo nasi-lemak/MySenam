@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { SeriesRenew } from "../../src/components/SeriesRenew";
 import { SeriesEndingPanel } from "../../src/components/admin/SeriesEndingPanel";
+import { answer } from "./site-dialog";
 import { LanguageProvider } from "../../src/components/Language";
 import { money, shortDate } from "../../src/lib/region";
 
@@ -164,10 +165,13 @@ describe("weekly bookings ending, at the counter", () => {
 
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Renew" })));
     await act(async () => void fireEvent.change(screen.getByRole("combobox"), { target: { value: "cash" } }));
-    const asked = vi.spyOn(window, "prompt").mockReturnValue("Regular renewing at the desk");
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Renew for 2 weeks" })));
     await settle();
-    expect(asked).toHaveBeenCalledTimes(1);
+    // Asked why in the page's own dialog, which says what was refused and that it is recorded as the manager's override.
+    const said = await answer("Regular renewing at the desk");
+    expect(said).toContain("A weekly booking needs the customer's own account.");
+    expect(said).toContain("recorded as your override");
+    await settle();
     const posts = calls.filter((c) => c.method === "POST");
     expect(posts[0].body).toEqual({ renews: "SR-MEI001", phone: "0121112222", weeks: 2, paidAtCounter: "cash" });
     expect(posts[1].body).toEqual({

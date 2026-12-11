@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { NoShowMarksPanel } from "../../src/components/admin/NoShowMarksPanel";
 import { PeopleAttention, peopleLineCount } from "../../src/components/admin/PeopleAttention";
+import { answer, keepAsIs } from "./site-dialog";
 import type { PeopleAttention as PeopleData } from "../../src/lib/people-attention";
 
 /**
@@ -52,7 +53,6 @@ describe("the no-show marks panel", () => {
     fetchMock.mockImplementation(async (_u: string, init?: RequestInit) =>
       init?.method === "POST" ? json({ marks: [], hosts: [] }) : json({ marks: [mark(7)], hosts: [] })
     );
-    vi.spyOn(window, "prompt").mockReturnValue("Court staff confirm they were on court.");
     render(<NoShowMarksPanel />);
     await act(async () => {});
     expect(String(fetchMock.mock.calls[0][0])).toBe("/api/admin/no-show-marks?show=review");
@@ -65,6 +65,8 @@ describe("the no-show marks panel", () => {
     await act(async () => {
       fireEvent.click(screen.getByText("Take the mark off"));
     });
+    // Asked in the page's own dialog, which names the decision and the player.
+    expect(await answer("Court staff confirm they were on court.")).toContain("Take Aisyah's mark off?");
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST")!;
     expect(post[0]).toBe("/api/admin/no-show-marks");
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ id: 7, decision: "reverse", note: "Court staff confirm they were on court." });
@@ -74,20 +76,19 @@ describe("the no-show marks panel", () => {
     fetchMock.mockImplementation(async (_u: string, init?: RequestInit) =>
       init?.method === "POST" ? json({ error: "That mark is not waiting for a decision.", code: "NS_STATE" }, false, 409) : json({ marks: [mark(8, { reason: null, may: { reverse: true, uphold: true, platform: true } })], hosts: [] })
     );
-    const prompt = vi.spyOn(window, "prompt").mockReturnValueOnce(null);
     render(<NoShowMarksPanel />);
     await act(async () => {});
     expect(screen.getByText(/Recorded before reasons were kept/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByText("Let it stand"));
     });
+    await keepAsIs();
     expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
     // The owner's third decision asks for a justification, not just a note.
-    prompt.mockReturnValueOnce("Many complaints.");
     await act(async () => {
       fireEvent.click(screen.getByText("Make it count at every venue"));
     });
-    expect(String(prompt.mock.calls[1][0])).toMatch(/justification/);
+    expect(await answer("Many complaints.")).toMatch(/justification/);
     expect(screen.getByText("That mark is not waiting for a decision.")).toBeTruthy();
   });
 });

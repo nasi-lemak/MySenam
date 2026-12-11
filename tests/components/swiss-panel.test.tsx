@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { ReactElement } from "react";
 import { SwissPanel } from "../../src/components/admin/SwissPanel";
+import { goAhead, keepAsIs } from "./site-dialog";
 import { SwissStandings } from "../../src/components/SwissStandings";
 import { StaffMayProvider } from "../../src/components/admin/StaffMay";
 import { staffMay, type StaffRole } from "../../src/lib/roles";
@@ -91,9 +92,8 @@ const names = new Map([[1, "Aina"], [2, "Bala"], [3, "Chong"], [4, "Devi"]]);
 const as = (role: StaffRole, ui: ReactElement) => <StaffMayProvider may={staffMay(role)}>{ui}</StaffMayProvider>;
 
 describe("the organiser's panel", () => {
-  it("shows the table with its tie-breaks and each round's pairings, and closes a round with an answer for every match still to play", () => {
+  it("shows the table with its tie-breaks and each round's pairings, and closes a round with an answer for every match still to play", async () => {
     const call = vi.fn(async () => ({ ok: true, data: {} }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(as("manager", <SwissPanel tn={tn()} names={names} base="/api/admin/tournaments/9" call={call} />));
     expect(screen.getByText("Swiss rounds")).toBeTruthy();
     expect(screen.getByText(/Standings: points, then Buchholz/)).toBeTruthy();
@@ -104,7 +104,12 @@ describe("the organiser's panel", () => {
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("What happens to Chong v Devi"), { target: { value: "none" } });
     expect(submit.disabled).toBe(false);
-    fireEvent.click(submit);
+    // Asked first, saying it cannot be undone; kept, nothing is sent; gone ahead, the same request as before.
+    await act(async () => void fireEvent.click(submit));
+    expect(await keepAsIs()).toContain("a round cannot be reopened");
+    expect(call).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(submit));
+    await goAhead();
     expect(call).toHaveBeenCalledWith("/api/admin/tournaments/9", { action: "swiss_close_round", round: 1, resolutions: [{ matchId: 2, winner: null }] });
   });
 

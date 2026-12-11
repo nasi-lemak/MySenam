@@ -6,6 +6,7 @@ vi.mock("next/navigation", () => ({ useParams: () => ({ id: "9" }) }));
 
 import { StaffMayProvider } from "../../src/components/admin/StaffMay";
 import { TournamentDay } from "../../src/components/admin/TournamentDay";
+import { goAhead, keepAsIs } from "./site-dialog";
 import LiveTournamentPage from "../../src/app/tournaments/[id]/live/page";
 import { staffMay } from "../../src/lib/roles";
 import type { DayBoard, DayFixture, LiveBoard } from "../../src/lib/tournament-day";
@@ -98,8 +99,6 @@ describe("the day board", () => {
       ...base,
       courts: [{ id: 1, name: "Court 1", now: fixture({ state: "called", ready: false, calledAt: "2026-12-05T01:00:00.000Z", dueAt: "2026-12-05T01:10:00.000Z", overdue: true }), next: null, free: false, proposal: null }, base.courts[1]],
     };
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
     render(<TournamentDay tn={tn} />);
     await act(async () => {});
     expect(screen.getByText(/Nobody came in time/)).toBeTruthy();
@@ -110,9 +109,17 @@ describe("the day board", () => {
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "decide", matchId: 1, decision: { action: "swap" } });
     fireEvent.click(screen.getByLabelText("and take them out of the event"));
+    const forfeits = posts.length;
+    // Asked first, saying it is a walkover and that they leave the event; kept, nothing is sent.
     fireEvent.click(screen.getByRole("button", { name: "Aina Lim did not come: give the match to the other side" }));
     await act(async () => {});
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("walkover"));
+    const said = await keepAsIs();
+    expect(said).toContain("walkover");
+    expect(said).toContain("Aina Lim is also taken out of the event");
+    expect(posts).toHaveLength(forfeits);
+    fireEvent.click(screen.getByRole("button", { name: "Aina Lim did not come: give the match to the other side" }));
+    await act(async () => {});
+    await goAhead();
     expect(posts.at(-1)).toEqual({ action: "decide", matchId: 1, decision: { action: "forfeit", absent: 11, outOfEvent: true } });
   });
 

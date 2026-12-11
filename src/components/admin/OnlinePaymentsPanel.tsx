@@ -8,6 +8,8 @@ import type { ManagedVenue } from "./shared";
 import { HoldPolicyEditor } from "./HoldPolicyEditor";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * A venue's own online payment account, and what came through it.
@@ -73,6 +75,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     setError(null);
@@ -124,6 +128,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("opay.requestFailed")));
       setNotice(ok);
+      announce(ok);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("opay.requestFailed"));
@@ -149,6 +154,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   return (
     // Where the set-up checklist's online payments step lands (SetupChecklist.tsx).
     <section id="online-payments">
+      {confirmDialog}
+      {askDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("opay.title")}</h2>
         {venues.length > 1 && (
@@ -275,8 +282,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm(t("opay.removeConfirm")))
+              onClick={async () => {
+                if (await ask({ title: t("opay.removeConfirm"), body: t("opay.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" }))
                   call(`/api/admin/venues/${venueId}/payment-settings`, "DELETE", undefined, t("opay.removed"));
               }}
               className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
@@ -366,8 +373,14 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   </div>
                   <button
                     disabled={busy}
-                    onClick={() => {
-                      const note = prompt(t("hd1.chk.notePrompt"), "");
+                    onClick={async () => {
+                      const note = await askText({
+                        title: t("hd1.chk.askTitle"),
+                        label: t("hd1.chk.notePrompt"),
+                        multiline: true,
+                        confirmLabel: t("hd1.chk.markChecked"),
+                        cancelLabel: t("c.cancel"),
+                      });
                       if (note === null) return;
                       call("/api/admin/online-payments", "POST", { venueId, paymentId: p.id, action: "review", note }, t("hd1.chk.done"));
                     }}
@@ -416,8 +429,18 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   {p.refundsByApi && (
                     <button
                       disabled={busy}
-                      onClick={() => {
-                        if (!confirm(t("opay.refundConfirm", { amount: money(p.refundOwed), name: p.payerName ?? t("opay.thePayer"), gateway: p.providerName }))) return;
+                      onClick={async () => {
+                        const name = p.payerName ?? t("opay.thePayer");
+                        if (
+                          !(await ask({
+                            title: t("opay.refundConfirm", { amount: money(p.refundOwed), name, gateway: p.providerName }),
+                            body: t("opay.refundBody", { name }),
+                            confirmLabel: t("opay.refundButton", { amount: money(p.refundOwed) }),
+                            cancelLabel: t("c.neverMind"),
+                            tone: "danger",
+                          }))
+                        )
+                          return;
                         call(
                           "/api/admin/online-payments",
                           "POST",
@@ -432,8 +455,14 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   )}
                   <button
                     disabled={busy}
-                    onClick={() => {
-                      const note = prompt(t("opay.referencePrompt", { amount: money(p.refundOwed), name: p.payerName ?? t("opay.thePayer") }), "");
+                    onClick={async () => {
+                      const note = await askText({
+                        title: t("opay.referenceTitle", { amount: money(p.refundOwed), name: p.payerName ?? t("opay.thePayer") }),
+                        body: t("opay.referenceBody"),
+                        label: t("opay.referencePrompt"),
+                        confirmLabel: p.refundsByApi ? t("opay.refundedIn", { gateway: p.providerName }) : t("opay.refunded"),
+                        cancelLabel: t("c.cancel"),
+                      });
                       if (note === null) return;
                       call("/api/admin/online-payments", "POST", { venueId, paymentId: p.id, note }, t("opay.markedRefunded"));
                     }}

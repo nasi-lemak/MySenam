@@ -2,7 +2,7 @@ import fs from "fs";
 import net from "net";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { answerOnPage, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { applyFor, archeryRange, confirmedCode, decideApi, family, laneLink, STAFF_PASSWORD, staffApi, staffSignIn, type Child, type Range } from "./families";
 
 /**
@@ -309,8 +309,8 @@ describe("guardians by verified consent", () => {
       const fatherRow = child.locator("li").filter({ hasText: "Father Tester: parent, declared online" });
       await fatherRow.getByText("reported as a mistake by another guardian").waitFor();
       await fatherRow.getByText(/Reported as a mistake by Mother Tester: He is not her guardian/).waitFor();
-      page.once("dialog", (d) => void d.accept("Reported by the mother; paused until the custody question is settled."));
       await fatherRow.getByRole("button", { name: "Pause", exact: true }).click();
+      await answerOnPage(page, "Reported by the mother; paused until the custody question is settled.");
       await fatherRow.getByText("paused", { exact: true }).waitFor();
     });
 

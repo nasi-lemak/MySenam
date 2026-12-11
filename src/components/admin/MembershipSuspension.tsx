@@ -7,6 +7,7 @@ import type { Membership, MembershipSuspensionSummary } from "@/lib/types";
 import type { SuspensionView } from "@/lib/membership-suspensions";
 import { todayLocal } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 
 /** A suspension that still matters today: in force now, or yet to start (not lifted before it began). */
 export function liveSuspension(m: Pick<Membership, "suspensions">, today: string): MembershipSuspensionSummary | null {
@@ -113,10 +114,12 @@ export function MembershipSuspension({ membership, onChanged }: { membership: Me
             <label className="flex flex-col text-slate-500">
               {t("ms7.cr.from")}
               <input type="date" required min={today} max={membership.expiresOn} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={inputClass} />
+              <StaffDateWords value={form.from} />
             </label>
             <label className="flex flex-col text-slate-500">
               {t("ms7.cr.until")}
               <input type="date" min={form.from} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} className={inputClass} />
+              <StaffDateWords value={form.until} />
             </label>
             <label className="flex flex-col text-slate-500">
               {t("ms7.cr.reason")}

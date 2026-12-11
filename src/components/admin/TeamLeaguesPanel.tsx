@@ -12,6 +12,7 @@ import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 import type { StaffT } from "@/lib/staff-i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -240,10 +241,12 @@ function Create({ t, venue, templates, courts, send }: { t: StaffT; venue: Manag
         <label className={label}>
           {t("tl.startsOn")}
           <input type="date" required value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value })} className={input} />
+          <StaffDateWords value={f.startsOn} />
         </label>
         <label className={label}>
           {t("tl.endsOn")}
           <input type="date" required value={f.endsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} className={input} />
+          <StaffDateWords value={f.endsOn} />
         </label>
         <label className={label}>
           {t("tl.slotsPerNight")}
@@ -387,6 +390,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
               {nights.map((n, i) => (
                 <li key={i} className="flex items-center gap-2">
                   <input type="date" aria-label={t("tl.nightDate", { n: i + 1 })} value={n.date} onChange={(e) => setNights(nights.map((x, k) => (k === i ? { ...x, date: e.target.value } : x)))} className={input} />
+                  <StaffDateWords value={n.date} />
                   <input type="time" aria-label={t("tl.nightTime", { n: i + 1 })} value={n.time} onChange={(e) => setNights(nights.map((x, k) => (k === i ? { ...x, time: e.target.value } : x)))} className={input} />
                   <button type="button" className={small} onClick={() => setNights(nights.filter((_, k) => k !== i))}>
                     {t("tl.removeNight")}
@@ -684,6 +688,7 @@ function Fixture({ t, l, f, courts, base, send }: { t: StaffT; l: TeamLeagueDeta
           <label className={label}>
             {t("tl.moveDate")}
             <input type="date" required value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} className={input} />
+            <StaffDateWords value={move.date} />
           </label>
           <label className={label}>
             {t("tl.startTime")}

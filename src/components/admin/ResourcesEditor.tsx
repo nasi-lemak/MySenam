@@ -14,6 +14,9 @@ import { MAX_CAPACITY, MAX_DEPOSIT, type Court } from "@/lib/types";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Resources and the activities they are booked for (ADR 0011), as an
@@ -614,6 +617,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
   // For the number's holder, or a participant on it (a child; lib/participants.ts): theirs alone.
   const [who, setWho] = useState<PickedParticipant | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [askDialog, askText] = useAskText();
   const sports = useMemo(() => [...new Set(courts.flatMap(courtSports))], [courts]);
 
   const load = useCallback(() => {
@@ -653,7 +657,14 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
   }
 
   async function revoke(row: SignOffRow) {
-    const reason = window.prompt(t(row.kind === "certification" ? "res.revokeCert" : "res.revokeSignOff", { name: row.name }));
+    const reason = await askText({
+      title: t(row.kind === "certification" ? "res.revokeCert" : "res.revokeSignOff", { name: row.name }),
+      label: t("res.revokeWhy"),
+      multiline: true,
+      confirmLabel: t("res.takeBack"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
     if (reason === null) return;
     setError(null);
     try {
@@ -661,6 +672,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
         await fetch(`/api/admin/sign-offs?venueId=${venueId}&id=${row.id}&reason=${encodeURIComponent(reason)}`, { method: "DELETE" }),
         t
       );
+      announce(t("res.takenBack", { name: row.name }));
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
@@ -670,6 +682,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
   const certification = form.kind === "certification";
   return (
     <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {askDialog}
       <h3 className="font-semibold">{t("res.soTitle")}</h3>
       <p className="text-sm text-slate-500">
         {withMarks(t("res.soIntro"), {
@@ -718,6 +731,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
             onChange={(e) => setForm({ ...form, expiresOn: e.target.value })}
             className={`mt-1 ${input}`}
           />
+          <StaffDateWords value={form.expiresOn} />
         </label>
         <input placeholder={t("res.note")} aria-label={t("res.note")} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={`w-40 ${input}`} />
         <label className="flex items-center gap-1 text-xs text-slate-600">
@@ -749,7 +763,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
                 {` · ${t("res.byOn", { name: r.adminName ?? t("res.staff"), date: clock.day(r.createdAt, venueId) })}`}
                 {r.note ? ` · ${r.note}` : ""}
               </span>
-              <button type="button" onClick={() => revoke(r)} className="text-xs text-red-600 hover:underline">
+              <button type="button" onClick={() => void revoke(r)} className="text-xs text-red-600 hover:underline">
                 {t("res.takeBack")}
               </button>
             </li>

@@ -9,6 +9,8 @@ import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import type { SeriesEnding } from "@/lib/series-renewal";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 const DAY: Record<number, StaffPhrase> = { 0: "rep.day.0", 1: "rep.day.1", 2: "rep.day.2", 3: "rep.day.3", 4: "rep.day.4", 5: "rep.day.5", 6: "rep.day.6" };
 
@@ -26,6 +28,7 @@ export function SeriesEndingPanel({ onDone }: { onDone?: (notice: string) => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     try {
@@ -63,7 +66,19 @@ export function SeriesEndingPanel({ onDone }: { onDone?: (notice: string) => voi
       const data = await readJson(res);
       // A policy this venue lets its managers go past (a weekly booking without the customer's own account): asked why, sent again.
       if (!res.ok && !override && data.overridable === true && typeof data.policy === "string") {
-        const reason = window.prompt(t("rnw.overridePrompt", { error: t.err(data) }));
+        const reason = await askText({
+          title: t("rnw.overrideTitle"),
+          body: (
+            <>
+              <p>{t.err(data)}</p>
+              <p className="mt-2">{t("rnw.overrideBody")}</p>
+            </>
+          ),
+          label: t("rnw.overrideWhy"),
+          multiline: true,
+          confirmLabel: t("rnw.overrideGo"),
+          cancelLabel: t("c.cancel"),
+        });
         if (reason === null) return;
         return await renew({ policy: data.policy, reason });
       }
@@ -74,6 +89,7 @@ export function SeriesEndingPanel({ onDone }: { onDone?: (notice: string) => voi
         ...(skipped.length > 0 ? [t("rnw.skipped", { dates: skipped.join(", ") })] : []),
       ].join(" ");
       setNotice(said);
+      announce(said);
       setRenewing(null);
       onDone?.(said);
       await load();
@@ -86,6 +102,7 @@ export function SeriesEndingPanel({ onDone }: { onDone?: (notice: string) => voi
 
   return (
     <div className="rounded-xl border border-brand-200 bg-brand-50/50 px-4 py-3 text-sm" data-testid="series-ending">
+      {askDialog}
       <p className="font-semibold text-brand-900">{t("rnw.title")}</p>
       <p className="mt-0.5 text-xs text-slate-600">{t("rnw.help")}</p>
       {notice && <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">{notice}</p>}

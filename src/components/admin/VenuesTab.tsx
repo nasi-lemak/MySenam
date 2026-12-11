@@ -8,6 +8,9 @@ import { MAX_EMERGENCY_INFO } from "@/lib/types";
 import type { VenueClosure } from "@/lib/types";
 import type { Admin } from "@/lib/admin-auth";
 import { todayLocal } from "./shared";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { ClockField } from "@/components/ClockField";
 import { PartlyUnstaffedField, StaffedHoursEditor, staffedMode } from "./StaffedHoursEditor";
 import type { DayHours, WeekHours } from "@/lib/week-hours";
@@ -96,6 +99,7 @@ export function VenuesTab({
       // Hours that would leave bookings outside them name every one (lib/dated-changes.ts).
       if (!res.ok) throw new Error(t.err(data, t("vn.requestFailed")) + strandedText(data, t));
       setNotice(okMessage);
+      announce(okMessage);
       await onChange();
       // The set-up checklist and the go-live banner tick off what was just saved (hours, pin, facilities).
       window.dispatchEvent(new Event("setup:refresh"));
@@ -273,6 +277,7 @@ function ClosuresRow({
   const [closures, setClosures] = useState<VenueClosure[]>([]);
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/venues/${venue.id}/closures`, { cache: "no-store" });
@@ -297,8 +302,19 @@ function ClosuresRow({
       let data = await readJson(res);
       // A day with bookings on it: only with a yes, and then they are told.
       if (res.status === 409 && typeof data.bookings === "number") {
-        if (!window.confirm(t("vn.cancelAffectedConfirm", { error: t.err(data) })))
-          return;
+        const yes = await ask({
+          title: t("vn.cancelAffectedTitle"),
+          body: (
+            <>
+              <p>{t.err(data)}</p>
+              <p className="mt-2">{t("vn.cancelAffectedConfirm")}</p>
+            </>
+          ),
+          confirmLabel: t("vn.cancelAffectedGo"),
+          cancelLabel: t("c.neverMind"),
+          tone: "danger",
+        });
+        if (!yes) return;
         res = await fetch(url, {
           method,
           headers: { "Content-Type": "application/json" },
@@ -308,11 +324,13 @@ function ClosuresRow({
       }
       if (!res.ok) throw new Error(t.err(data, t("vn.requestFailed")));
       const left = (data.left ?? []) as { ref: string }[];
-      if (okMessage)
-        onNotice(
+      if (okMessage) {
+        const said =
           (data.cancelled ? `${okMessage} ${t("vn.cancelledTold", { n: data.cancelled })}` : okMessage) +
-            (left.length > 0 ? ` ${t("cf1.left", { codes: left.map((l) => l.ref).join(", ") })}` : "")
-        );
+          (left.length > 0 ? ` ${t("cf1.left", { codes: left.map((l) => l.ref).join(", ") })}` : "");
+        onNotice(said);
+        announce(said);
+      }
       await load();
     } catch (err) {
       onError(err instanceof Error ? err.message : t("vn.requestFailed"));
@@ -321,6 +339,7 @@ function ClosuresRow({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {confirmDialog}
       <p className="text-sm font-semibold">{venue.name}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {closures.length === 0 && (
@@ -360,6 +379,7 @@ function ClosuresRow({
             onChange={(e) => setDate(e.target.value)}
             className="mt-1 rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
           />
+          <StaffDateWords value={date} />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("vn.reasonOptional")}
@@ -689,6 +709,9 @@ function VenueStanding({
   const [moving, setMoving] = useState(false);
   // A close-down (ADR 0093): the owner's to start and settle; a manager's to read and ask for. Not the front desk's.
   const [closeDown, setCloseDown] = useState(false);
+  const [askDialog, askText] = useAskText();
+  // Giving time asks the date, then why: the second in its own dialog, so it opens empty.
+  const [askWhyDialog, askWhy] = useAskText();
   const [pin, setPin] = useState<MapPoint | null>(venue.lat !== null && venue.lng !== null ? { lat: venue.lat, lng: venue.lng } : null);
   const state =
     venue.publishedAt === null
@@ -711,7 +734,16 @@ function VenueStanding({
   };
 
   async function suspend() {
-    const reason = window.prompt(t("vn.suspendPrompt", { name: venue.name }), "");
+    const reason = await askText({
+      title: t("vn.suspendPrompt", { name: venue.name }),
+      body: t("vn.suspendBody"),
+      label: t("vn.suspendWhy"),
+      required: true,
+      multiline: true,
+      confirmLabel: t("vn.suspend"),
+      cancelLabel: t("c.cancel"),
+      tone: "danger",
+    });
     if (!reason) return;
     await onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "suspend", reason }, t("vn.isSuspended", { name: venue.name }));
   }
@@ -719,15 +751,18 @@ function VenueStanding({
   // A venue held for an unpaid invoice is put back by giving the invoice time (a date and a reason, kept in the activity log): never
   // by marking it paid when it was not.
   async function giveTime() {
-    const until = window.prompt(t("fx11.vn.timeDate", { name: venue.name }), "");
+    const title = t("fx11.vn.timeTitle", { name: venue.name });
+    const until = await askText({ title, body: t("fx11.vn.timeBody", { name: venue.name }), label: t("fx11.vn.timeDate", { name: venue.name }), required: true, confirmLabel: t("fx11.vn.timeNext"), cancelLabel: t("c.cancel") });
     if (!until || !until.trim()) return;
-    const reason = window.prompt(t("fx11.vn.timeReason"), "");
+    const reason = await askWhy({ title, label: t("fx11.vn.timeReason"), required: true, multiline: true, confirmLabel: t("fx11.vn.giveTime"), cancelLabel: t("c.cancel") });
     if (!reason || !reason.trim()) return;
     await onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "lift", graceUntil: until.trim(), reason: reason.trim() }, t("fx11.vn.timeGiven", { name: venue.name }));
   }
 
   return (
     <div className="w-full space-y-2 border-t border-slate-100 pt-2 text-sm">
+      {askDialog}
+      {askWhyDialog}
       <div className="flex flex-wrap items-center gap-3">
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${state.tone}`}>{state.text}</span>
         <span className="text-xs text-slate-500">

@@ -4,6 +4,8 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * The venue's waiver (lib/waivers.ts): the words customers agree to before
@@ -18,6 +20,7 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   function take(data: { waiver: { text: string; createdAt: string } | null; signed: number }) {
     setText(data.waiver?.text ?? "");
@@ -32,7 +35,7 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
   }, [open, venueId]);
 
   async function save() {
-    if (saved.since && !confirm(t("wv.confirm"))) return;
+    if (saved.since && !(await ask({ title: t("wv.confirmTitle"), body: t("wv.confirm"), confirmLabel: t("c.save"), cancelLabel: t("c.neverMind") }))) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -46,10 +49,12 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
     if (!res.ok) return setError(t.err(data, t("vn.couldNotSave")));
     take(data);
     setNotice(data.waiver ? t("wv.saved") : t("wv.none"));
+    announce(data.waiver ? t("wv.saved") : t("wv.none"));
   }
 
   return (
     <div className="mt-3">
+      {confirmDialog}
       <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">
         {open ? t("wv.hide") : t("wv.show")}
       </button>
@@ -69,7 +74,7 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
             placeholder={t("wv.placeholder")}
             className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
           />
-          <button disabled={busy} onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+          <button disabled={busy} onClick={() => void save()} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
             {t("c.save")}
           </button>
           {error && <p className="text-sm font-medium text-red-700">{error}</p>}

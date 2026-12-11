@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { Audience } from "@/lib/marketing";
 import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * News and offers by email to customers who asked for them (lib/marketing.ts):
@@ -21,6 +23,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     if (!venueId) return;
@@ -46,9 +49,12 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
       });
       const d = await readJson(res);
       if (!res.ok) throw new Error(t.err(d, t("mkt.sendFailed")));
-      if (action === "test") setNotice(t("mkt.testSent", { to: d.sentTo }));
-      else {
+      if (action === "test") {
+        setNotice(t("mkt.testSent", { to: d.sentTo }));
+        announce(t("mkt.testSent", { to: d.sentTo }));
+      } else {
         setNotice(t("mkt.sending", { n: d.recipients }));
+        announce(t("mkt.sending", { n: d.recipients }));
         setSubject("");
         setBody("");
       }
@@ -65,6 +71,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <section>
+      {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("mkt.title")}</h2>
         {venues.length > 1 && (
@@ -106,8 +113,16 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
           <button
             type="button"
             disabled={busy || !data || data.subscribed === 0 || data.left === 0}
-            onClick={() => {
-              if (data && window.confirm(t.plural("mkt.sendConfirm", data.subscribed))) void post("send");
+            onClick={async () => {
+              if (!data) return;
+              const yes = await ask({
+                title: t.plural("mkt.sendConfirm", data.subscribed),
+                body: t("mkt.sendBody"),
+                confirmLabel: t("mkt.sendTo", { n: data.subscribed }),
+                cancelLabel: t("c.neverMind"),
+                tone: "danger",
+              });
+              if (yes) void post("send");
             }}
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >

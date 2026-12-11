@@ -8,6 +8,7 @@ import type { PassProduct } from "@/lib/pass-products";
 import { money } from "@/lib/region";
 import { MAX_PASS_ENTRIES, MAX_PASS_MINUTES, type BenefitScope } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /** What one of the venue's passes is, in a few words: "10 entries of 60 min, 90 days". */
 export function productTerms(t: ReturnType<typeof useStaffT>, p: PassProduct): string {
@@ -41,6 +42,7 @@ export function PassProducts({
   const t = useStaffT();
   const [form, setForm] = useState({ name: "", sport: "", coachId: "", kind: "session" as "session" | "time", entries: "10", entryMinutes: "60", maxMinutes: "", scope: "booking" as BenefitScope, price: "", validDays: "90", soldOnline: false, dayPass: false });
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -85,7 +87,7 @@ export function PassProducts({
   }
 
   async function retire(p: PassProduct) {
-    if (!window.confirm(t("p8b.prod.retireConfirm", { name: p.name }))) return;
+    if (!(await ask({ title: t("p8b.prod.retireConfirm", { name: p.name }), body: t("p8b.prod.retireBody"), confirmLabel: t("cr.stopOffering"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     const res = await fetch(`/api/admin/pass-products?venueId=${venueId}&id=${p.id}`, { method: "DELETE" });
     const data = await readJson(res).catch(() => ({}));
@@ -96,6 +98,7 @@ export function PassProducts({
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
     <div id="pass-products" className="mt-4 scroll-mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
+      {confirmDialog}
       <h3 className="font-semibold">{t("p8b.prod.title")}</h3>
       <p className="mt-0.5 text-sm text-slate-600">{t("p8b.prod.intro")}</p>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}

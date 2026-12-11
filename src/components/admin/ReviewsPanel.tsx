@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { StaffReview } from "@/lib/reviews";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * What customers said about the venue (lib/reviews.ts): answer each one
@@ -22,6 +24,7 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
   const [reported, setReported] = useState<(StaffReview & { venueName: string })[] | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     if (!venueId) return;
@@ -85,9 +88,17 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
               <button
                 type="button"
                 className="font-medium text-rose-700 hover:underline"
-                onClick={() => {
-                  const reason = window.prompt(t("rev.reportPrompt"));
-                  if (reason) void act({ action: "report", id: r.id, reason });
+                onClick={async () => {
+                  const reason = await askText({
+                    title: t("rev.reportTitle"),
+                    body: t("rev.reportBody"),
+                    label: t("rev.reportPrompt"),
+                    required: true,
+                    multiline: true,
+                    confirmLabel: t("rev.report"),
+                    cancelLabel: t("c.cancel"),
+                  });
+                  if (reason && (await act({ action: "report", id: r.id, reason }))) announce(t("rev.reportedDone"));
                 }}
               >
                 {t("rev.report")}
@@ -106,9 +117,17 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
             <button
               type="button"
               className="font-medium text-rose-700 hover:underline"
-              onClick={() => {
-                const reason = window.prompt(t("rev.hidePrompt"));
-                if (reason) void act({ action: "hide", id: r.id, reason }, r.venueId);
+              onClick={async () => {
+                const reason = await askText({
+                  title: t("rev.hideTitle"),
+                  body: t("rev.hideBody"),
+                  label: t("rev.hidePrompt"),
+                  required: true,
+                  multiline: true,
+                  confirmLabel: t("rev.hide"),
+                  cancelLabel: t("c.cancel"),
+                });
+                if (reason && (await act({ action: "hide", id: r.id, reason }, r.venueId))) announce(t("rev.hiddenDone"));
               }}
             >
               {t("rev.hide")}
@@ -121,6 +140,7 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
 
   return (
     <section>
+      {askDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("rev.title")}</h2>
         {venues.length > 1 && (

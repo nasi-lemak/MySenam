@@ -54,7 +54,7 @@ export function MembershipCancel({
     return giveBack === "unused" ? t("mcr.cr.previewUnused", vars) : t("mcr.cr.previewAll", vars);
   }
 
-  async function confirm() {
+  async function cancelMembership() {
     setBusy(true);
     setError(null);
     try {
@@ -118,7 +118,7 @@ export function MembershipCancel({
         <button
           type="button"
           disabled={busy || quote === null}
-          onClick={() => void confirm()}
+          onClick={() => void cancelMembership()}
           className="rounded-md border border-red-300 bg-white px-2 py-1 font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
         >
           {t("mcr.cr.confirm")}

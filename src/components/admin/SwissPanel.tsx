@@ -8,6 +8,7 @@ import { useStaffMay, ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import { bakuNote, showPoints } from "@/lib/swiss-columns";
 import { SwissTiebreaks } from "./SwissTiebreaks";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type Call = (url: string, body: object) => Promise<{ ok: boolean; data: Record<string, unknown> }>;
 
@@ -25,6 +26,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
   const [error, setError] = useState<string | null>(null);
   // The next round as it would be paired (ADR 0038): each pairing with its reason, before it is made.
   const [preview, setPreview] = useState<RoundPreview | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   if (!s) return null;
   const latest = s.rounds[s.rounds.length - 1];
   const open = latest ? tn.matches.filter((m) => m.stage === "group" && m.round === latest.round && m.status === "scheduled" && m.a !== null && m.b !== null) : [];
@@ -49,6 +51,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
   const complete = latest?.complete ?? false;
   return (
     <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" aria-label={t("sw.title")}>
+      {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">{t("sw.title")}</h3>
         <span className="text-xs text-slate-500">{t("sw.roundsPaired", { paired: s.rounds.length, total: s.roundsTotal })}</span>
@@ -73,7 +76,11 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
                 {t("sw.pairAgain", { n: (latest?.round ?? 0) + 1 })}
               </button>
               <button
-                onClick={() => window.confirm(t("sw.endConfirm", { n: latest?.round ?? 0 })) && void run({ action: "swiss_end" })}
+                onClick={async () => {
+                  const n = latest?.round ?? 0;
+                  if (await ask({ title: t("sw.endConfirm", { n }), body: t("sw.endConfirmBody"), confirmLabel: t("sw.endEarly", { n }), cancelLabel: t("c.neverMind"), tone: "danger" }))
+                    void run({ action: "swiss_end" });
+                }}
                 className={button}
               >
                 {t("sw.endEarly", { n: latest?.round ?? 0 })}
@@ -183,10 +190,18 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
           </ul>
           <button
             disabled={open.some((m) => !closing[m.id])}
-            onClick={() =>
-              window.confirm(t("sw.closeConfirm", { n: latest.round })) &&
-              void run({ action: "swiss_close_round", round: latest.round, resolutions: open.map((m) => ({ matchId: m.id, winner: closing[m.id] === "none" ? null : Number(closing[m.id]) })) })
-            }
+            onClick={async () => {
+              if (
+                await ask({
+                  title: t("sw.closeConfirm", { n: latest.round }),
+                  body: t("sw.closeConfirmBody"),
+                  confirmLabel: t("sw.closeSubmit", { n: latest.round }),
+                  cancelLabel: t("c.neverMind"),
+                  tone: "danger",
+                })
+              )
+                void run({ action: "swiss_close_round", round: latest.round, resolutions: open.map((m) => ({ matchId: m.id, winner: closing[m.id] === "none" ? null : Number(closing[m.id]) })) });
+            }}
             className="mt-2 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
           >
             {t("sw.closeSubmit", { n: latest.round })}

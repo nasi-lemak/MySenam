@@ -8,6 +8,7 @@ import { region } from "@/lib/region";
 import { todayISO, type PeakRules } from "@/lib/time";
 import { clockOf, parseClock } from "@/lib/interval";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 import { HelpTip } from "./guide/HelpTip";
 import { withMarks } from "./ResourcesEditor";
 
@@ -289,6 +290,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
           onChange={(e) => setDay({ ...day, date: e.target.value })}
           className={input}
         />
+        <StaffDateWords value={day.date} />
         <input
           aria-label={t("pk.holidayName")}
           placeholder={t("pk.holidayExample")}

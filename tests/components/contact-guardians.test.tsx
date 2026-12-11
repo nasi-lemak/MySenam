@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import ManagedPeople from "../../src/components/ManagedPeople";
 import { AttentionPanel } from "../../src/components/admin/AttentionPanel";
 import { ParticipantsPanel } from "../../src/components/admin/ParticipantsPanel";
+import { answer } from "./site-dialog";
 import { LanguageProvider } from "../../src/components/Language";
 
 /**
@@ -113,6 +114,7 @@ describe("the participants panel at the front desk", () => {
     expect(screen.getByText(/no code can be sent/)).toBeTruthy();
     expect(screen.queryByText("Ask Puan Aminah to agree: send a code to their number")).toBeNull();
     await act(async () => void fireEvent.click(screen.getByText("Record Puan Aminah's agreement given in person")));
+    expect(await answer("Mother here in person, no SMS")).toContain("how do you know it is them");
     expect(calls.filter((c) => c.method === "POST").at(-1)!.body).toEqual({
       venueId: 3,
       action: "inPerson",

@@ -7,6 +7,8 @@ import type { Court } from "@/lib/types";
 import type { RepeatBlock } from "@/lib/repeat-blocks";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /** Sunday first, as `getUTCDay()` counts. */
 const DAY_KEYS: StaffPhrase[] = ["rep.day.0", "rep.day.1", "rep.day.2", "rep.day.3", "rep.day.4", "rep.day.5", "rep.day.6"];
@@ -46,6 +48,7 @@ export function RepeatBlockPanel({
   const [weeks, setWeeks] = useState(12);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -74,24 +77,25 @@ export function RepeatBlockPanel({
       .slice(0, 6)
       .map((c) => `${c.courtName} ${c.date} ${formatHour(c.hour, t.locale)}`)
       .join("; ");
-    setNotice(
-      [
-        t.plural("rep.blocked", data.blocked),
-        ...(clashes.length > 0
-          ? [clashes.length > 6 ? t("rep.clashesMore", { list, more: clashes.length - 6 }) : t("rep.clashes", { list })]
-          : []),
-      ].join(" ")
-    );
+    const said = [
+      t.plural("rep.blocked", data.blocked),
+      ...(clashes.length > 0 ? [clashes.length > 6 ? t("rep.clashesMore", { list, more: clashes.length - 6 }) : t("rep.clashes", { list })] : []),
+    ].join(" ");
+    setNotice(said);
+    announce(said);
     await load();
     onDone();
   }
 
   async function end(code: string) {
-    if (!confirm(t("rep.endConfirm"))) return;
+    if (!(await ask({ title: t("rep.endConfirm"), body: t("rep.endBody"), confirmLabel: t("rep.endIt"), cancelLabel: t("c.neverMind") }))) return;
     const res = await fetch(`/api/admin/repeat-blocks?venueId=${venueId}&code=${code}`, { method: "DELETE" });
     const data = await readJson(res);
     if (!res.ok) setError(t.err(data, t("rep.endFailed")));
-    else setNotice(t.plural("rep.freed", data.removed));
+    else {
+      setNotice(t.plural("rep.freed", data.removed));
+      announce(t.plural("rep.freed", data.removed));
+    }
     await load();
     onDone();
   }
@@ -105,6 +109,7 @@ export function RepeatBlockPanel({
     );
   return (
     <section className="basis-full rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      {confirmDialog}
       <h3 className="font-semibold">{t("rep.title")}</h3>
       <p className="mt-1 text-xs text-slate-600">{t("rep.intro", { date })}</p>
       <div className="mt-2 flex flex-wrap gap-3">
@@ -176,7 +181,7 @@ export function RepeatBlockPanel({
                 <strong>{r.reason}</strong> · {r.days.map((d) => DAYS[d]).join(", ")} {formatHour(r.fromHour, t.locale)}–{formatHour(r.untilHour, t.locale)} ·{" "}
                 {r.courts.join(", ")} · {t("rep.nextUntil", { next: r.next, last: r.last })}
               </span>
-              <button onClick={() => end(r.code)} className="font-medium text-red-700 underline">
+              <button onClick={() => void end(r.code)} className="font-medium text-red-700 underline">
                 {t("rep.endIt")}
               </button>
             </li>

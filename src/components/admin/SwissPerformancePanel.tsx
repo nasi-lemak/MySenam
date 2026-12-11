@@ -6,6 +6,7 @@ import type { RegroupPreview } from "@/lib/swiss-performances";
 import type { TournamentDetail } from "@/lib/tournaments";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type Call = (url: string, body: object) => Promise<{ ok: boolean; data: Record<string, unknown> }>;
 
@@ -23,6 +24,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState<Record<number, string>>({});
   const [preview, setPreview] = useState<RegroupPreview | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   if (!s) return null;
   const button = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-brand-500 disabled:opacity-40";
   const name = (id: number | null) => (id === null ? "" : (names.get(id) ?? "?"));
@@ -44,6 +46,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
 
   return (
     <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" aria-label={t("sw3.pf.title")}>
+      {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">{t("sw3.pf.title")}</h3>
         <span className="text-xs text-slate-500">{t("sw3.pf.roundsGrouped", { grouped: s.rounds.length, total: s.roundsTotal })}</span>
@@ -97,10 +100,17 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
                 {preview.cleared.length > 0 && <p className="mt-1">{t("sw3.pf.regroup.cleared", { rounds: preview.cleared.join(", ") })}</p>}
                 <button
                   disabled={why(r.round).length < 3}
-                  onClick={() =>
-                    window.confirm(t("sw3.pf.regroup.confirm", { n: r.round })) &&
-                    void run({ action: "swiss_regroup", round: r.round, token: preview.token, reason: why(r.round) }, () => setPreview(null))
-                  }
+                  onClick={async () => {
+                    if (
+                      await ask({
+                        title: t("sw3.pf.regroup.confirm", { n: r.round }),
+                        body: t("sw3.pf.regroup.confirmBody"),
+                        confirmLabel: t("sw3.pf.regroup.go", { n: r.round }),
+                        cancelLabel: t("c.neverMind"),
+                      })
+                    )
+                      void run({ action: "swiss_regroup", round: r.round, token: preview.token, reason: why(r.round) }, () => setPreview(null));
+                  }}
                   className={`mt-2 ${button}`}
                 >
                   {t("sw3.pf.regroup.go", { n: r.round })}

@@ -200,6 +200,28 @@ afterEach(() => {
 });
 afterAll(() => undefined);
 
+/**
+ * The page's own confirmation or question (`useConfirm`, `useAskText`: a heading and two buttons) answered yes, as the
+ * browser's were: a field given the same words the prompt stub gave.
+ */
+async function answerYes(): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).find((d) => d.querySelector("h2") && d.querySelectorAll("button").length === 2);
+    if (!dialog) return;
+    const field = dialog.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+    const form = dialog.querySelector("form");
+    const buttons = dialog.querySelectorAll("button");
+    await act(async () => {
+      if (field) fireEvent.change(field, { target: { value: "Checked in person at the counter" } });
+    });
+    await act(async () => {
+      if (form) fireEvent.submit(form);
+      else fireEvent.click(buttons[buttons.length - 1]);
+    });
+    await settle();
+  }
+}
+
 /** Use every control on screen, round after round as new ones appear (except those `skip` names). */
 async function useEverything(container: HTMLElement, rounds = 4, skip?: (el: Element) => boolean): Promise<number> {
   const done = new WeakSet<Element>();
@@ -221,6 +243,7 @@ async function useEverything(container: HTMLElement, rounds = 4, skip?: (el: Ele
         } else fireEvent.click(el);
       });
       await settle();
+      await answerYes();
     }
     if (!acted) break;
   }
