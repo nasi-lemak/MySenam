@@ -9,7 +9,7 @@ import { Fragment, Suspense, type ReactNode, lazy, useCallback, useEffect, useMe
 import { Booking, busyness, COUNTER_METHODS, Court, CourtAvailability, hireDeposit, hiredByItem, isHire, isShared, MAX_RECUR_WEEKS, MAX_GROUP_COURTS, Sport, Pass, PublicPolicy, StartOption, VenueClosure, type CounterMethod } from "@/lib/types";
 import { headedRows, placesPerBooking } from "@/lib/court-activities";
 import { concessionWords } from "@/lib/concessions-shared";
-import { concessionOff, priceWithConcession, pricedByQuantity } from "@/lib/pricing";
+import { concessionOff, creditOverWeeks, priceWithConcession, pricedByQuantity } from "@/lib/pricing";
 import { formatMinute, parseClock } from "@/lib/interval";
 import { LAUNCH_REASON_PHRASE } from "@/lib/launch-day";
 import { addDays, isPastSlot, todayISO } from "@/lib/time";
@@ -137,6 +137,8 @@ interface Quote {
     | { ok: false; error: string; code?: string; vars?: Record<string, string | number> };
   /** A members-only session: whether each person taking a place is a member on its date (components/MembershipEligibility.tsx). */
   members?: MemberLine[];
+  /** A weekly booking (`weeks` asked): each week priced on its own date as the booking will charge it, the first this quote's own (B125). */
+  series?: { date: string; total: number; court: number; fees: number; lights?: number; allowed: boolean }[];
 }
 
 interface Confirmation {
@@ -1232,6 +1234,9 @@ function BookingForm({
     const timer = setTimeout(() => {
       fetch(
         `/api/quote?${where}&date=${date}&start=${start}${games !== undefined ? `&games=${games}` : `&end=${end}`}${counted ? `&players=${players}` : ""}${moreKey ? `&also=${moreKey}` : ""}${
+          // A weekly booking: every week priced on its own date (a dated price change, a peak week), as the booking will be.
+          weeks > 1 ? `&weeks=${weeks}` : ""
+        }${
           // Who takes part, so each person's own membership prices their place as the booking will (lib/entitlements.ts).
           peopleKey ? peopleKey : forOthers ? "&forOthers=1" : ""
         }${promoAsked ? `&promoCode=${encodeURIComponent(promoAsked)}` : ""}`,
@@ -1245,7 +1250,7 @@ function BookingForm({
       live = false;
       clearTimeout(timer);
     };
-  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked]);
+  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks]);
   // A concession for one person's place (lib/entitlements.ts): whose, among those taking part; off their place's share alone.
   const onePlace = concession?.scope === "participant";
   const whoCanHave: { id: number | null; name: string }[] = [
@@ -1284,6 +1289,12 @@ function BookingForm({
   const totalPrice = quote
     ? Math.round((priceWithConcession({ court: quote.court, fees: quote.fees, lights: quote.lights ?? 0 }, percentOff) - placeOff + othersPriced - promoOff) * 100) / 100
     : null;
+  /** This court's own price for one week's quote, with the concession and code as above: how one week differs from another. */
+  const courtPriced = (part: { court: number; fees: number; lights?: number }): number => {
+    const off = onePlace && pricedByQuantity(court) ? ((part.court / Math.max(1, players)) * (concession?.percent ?? 0)) / 100 : 0;
+    const code = codeOk ? promoDiscount(codeOk, part.court - concessionOff(part.court, percentOff) - off) : 0;
+    return priceWithConcession({ court: part.court, fees: part.fees, lights: part.lights ?? 0 }, percentOff) - off - code;
+  };
   const optionAt = starts.find((s) => s.minute === start);
   const lengths = optionAt ? startLengths(policy, optionAt) : lengthsUpTo(policy, length);
   // Sold by the game: the games that fit from this start for these players, and the lane held for them follows.
@@ -1377,12 +1388,20 @@ function BookingForm({
     moreChosen.length === 0 && chosenTotals.length > 0 && chosenTotals.every((x) => x.enough && x.pass.expiresOn >= lastDate) ? chosenTotals : null;
   // What is left to pay once the pass pays: nothing; otherwise the total.
   const payable = paidByPass ? 0 : withExtras;
-  // A weekly booking's weeks together, each at this week's price (each is priced on its own date when booked).
-  const seriesTotal = weeks > 1 && withExtras !== null ? Math.round(withExtras * weeks * 100) / 100 : null;
-  // How many of those weeks the credit ticked pays for, a whole week at a time while it lasts; null where no credit is used.
+  // A weekly booking's weeks, each at the price the booking will charge on its own date (B125): this week's total, moved by
+  // what that week's court time, fees and lights come to against this week's (the server's quote for each date, never a
+  // rule of ours). A later week its rules do not take is not booked, so not charged. Null until every week is priced.
+  const weekTotals =
+    weeks > 1 && withExtras !== null && quote?.series?.length === weeks
+      ? quote.series
+          .filter((w, i) => i === 0 || w.allowed)
+          .map((w, i) => (i === 0 ? withExtras : Math.round((withExtras + courtPriced(w) - courtPriced(quote)) * 100) / 100))
+      : null;
+  const seriesTotal = weekTotals ? Math.round(weekTotals.reduce((sum, w) => sum + w, 0) * 100) / 100 : null;
+  // What the credit ticked pays of those weeks: week by week in order, each whole or not at all; null where no credit is used.
   const creditUsed = chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet && balance !== null && balance > 0;
-  const creditWeeks =
-    creditUsed && seriesTotal !== null && withExtras !== null && withExtras > 0 ? Math.min(weeks, Math.floor((balance! + 0.001) / withExtras)) : null;
+  const seriesCredit = creditUsed && weekTotals && withExtras !== null && withExtras > 0 ? creditOverWeeks(weekTotals, balance!) : null;
+  const creditWeeks = seriesCredit?.covered ?? null;
 
   // Prefill contact details: from the account, or from this device's last booking.
   useEffect(() => {
@@ -2116,17 +2135,17 @@ function BookingForm({
       )}
       {/* A weekly booking: what the weeks come to, and what the credit ticked will pay of it. Credit pays a week whole or not
           at all, week by week in order (lib/store.ts payBookingFromWallet), so it may pay for some weeks and not the rest
-          (audit FAM-20). Said, not changed. */}
-      {weeks > 1 && seriesTotal !== null && !paidByPass && (
+          (audit FAM-20), each week at its own price (B125). Said, not changed. */}
+      {weeks > 1 && seriesTotal !== null && weekTotals !== null && !paidByPass && (
         <div className="mt-2 text-xs text-slate-700" data-testid="series-total">
           <p>{t("form.seriesTotal", { weeks, total: money(seriesTotal) })}</p>
           {creditWeeks !== null && (
-            <p className={`mt-0.5 font-medium ${creditWeeks >= weeks ? "text-emerald-800" : "text-amber-800"}`} data-testid="series-credit">
-              {creditWeeks >= weeks
-                ? t("form.creditCovers", { weeks })
+            <p className={`mt-0.5 font-medium ${creditWeeks >= weekTotals.length ? "text-emerald-800" : "text-amber-800"}`} data-testid="series-credit">
+              {creditWeeks >= weekTotals.length
+                ? t("form.creditCovers", { weeks: weekTotals.length })
                 : creditWeeks === 0
-                  ? t("form.creditNone", { balance: money(balance ?? 0), week: money(withExtras ?? 0) })
-                  : t("form.creditPart", { balance: money(balance ?? 0), covered: creditWeeks, weeks, left: money((weeks - creditWeeks) * (withExtras ?? 0)) })}
+                  ? t("form.creditNone", { balance: money(balance ?? 0), week: money(Math.min(...weekTotals)) })
+                  : t("form.creditPart", { balance: money(balance ?? 0), covered: creditWeeks, weeks: weekTotals.length, left: money(seriesCredit?.left ?? 0) })}
             </p>
           )}
         </div>
@@ -2330,8 +2349,9 @@ function BookingForm({
           {/* A weekly booking: the weeks together, not one week's price under "Total" (audit FAM-20). */}
           <div className="text-xs text-slate-500">{seriesTotal !== null && !paidByPass ? t("form.totalWeeks", { weeks }) : t("done.total")}</div>
           <div className="font-semibold text-slate-900">
-            {payable === null
-              ? t("quote.loading")
+            {payable === null || (weeks > 1 && !paidByPass && seriesTotal === null)
+              ? // A weekly booking's weeks still being priced: never one week's price as the total.
+                t("quote.loading")
               : paidByPass
                 ? money(0)
                 : payable === 0

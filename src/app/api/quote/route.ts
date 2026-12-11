@@ -5,8 +5,8 @@ import { getSessionUser } from "@/lib/auth";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
 import { courtsForAnyBooking, getCourt, quotePromo, quoteFor } from "@/lib/store";
-import { MAX_GROUP_COURTS, type Sport } from "@/lib/types";
-import { isValidDateString } from "@/lib/time";
+import { MAX_GROUP_COURTS, MAX_SERIES_WEEKS, type Sport } from "@/lib/types";
+import { addDays, isValidDateString } from "@/lib/time";
 import { MAX_NAMED, selectionForAccount } from "@/lib/participant-bookings";
 import { isRefusal } from "@/lib/participants";
 import { memberCover, renewPath, takesPlaces, type MemberLapse } from "@/lib/entitlements";
@@ -32,7 +32,11 @@ export const dynamic = "force-dynamic";
  * `quotePromo`): `promo` is `{ ok: true, code, kind, value, combinable,
  * discount }` (the discount on this court's time before any concession), or
  * `{ ok: false, error, code? }` with the reason. Advisory: the booking checks
- * it again, with its use limits, when it is made.
+ * it again, with its use limits, when it is made. `weeks=N` (2 to the most a
+ * weekly booking may run) prices the same court and time on each of the N
+ * weekly dates from `date`, as a weekly booking prices each week on its own
+ * date (`series`: each week's `date`, `total`, `court`, `fees`, `lights` and
+ * whether its rules take it, `allowed`); the first is this quote's own.
  */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
@@ -78,18 +82,41 @@ export async function GET(req: NextRequest) {
   const chosen = user && ids.length > 0 ? await selectionForAccount(user.id, ids.slice(0, MAX_NAMED), customerTakesPart) : null;
   if (chosen && isRefusal(chosen)) return NextResponse.json({ error: chosen.error, code: chosen.code }, { status: chosen.status });
   const people = chosen ? { participants: chosen.participants, customerTakesPart: chosen.customerTakesPart } : undefined;
-  const priced = await quoteFor({
-    courtId,
-    date,
-    ...time.when,
-    phone: people ? (user?.phone ?? null) : memberPhone,
-    userId: user?.id ?? null,
-    by: "customer",
-    players,
-    ...(activity ? { sport: activity } : {}),
-    ...(people ? { people } : {}),
-  });
+  // Priced as the booking prices it, on a date: the first, or a later week of a weekly booking (B125).
+  const priceOn = (on: string) =>
+    quoteFor({
+      courtId,
+      date: on,
+      ...time.when,
+      phone: people ? (user?.phone ?? null) : memberPhone,
+      userId: user?.id ?? null,
+      by: "customer",
+      players,
+      ...(activity ? { sport: activity } : {}),
+      ...(people ? { people } : {}),
+    });
+  const priced = await priceOn(date);
   if (!priced.ok) return refusal(priced, 400);
+
+  // A weekly booking: each week on its own date, the same court and time, as the booking will charge it. A week whose
+  // rules do not take it (`allowed: false`) is not booked, so not charged: skipped where the customer said so, or the
+  // whole booking refused; one that cannot be priced at all is said so, at nothing.
+  const weeksAsked = q.get("weeks") !== null ? Number(q.get("weeks")) : 1;
+  if (!Number.isInteger(weeksAsked) || weeksAsked < 1 || weeksAsked > MAX_SERIES_WEEKS)
+    return NextResponse.json({ error: `weeks must be between 1 and ${MAX_SERIES_WEEKS}.` }, { status: 400 });
+  let series: { date: string; total: number; court: number; fees: number; lights: number; allowed: boolean }[] | undefined;
+  if (weeksAsked > 1) {
+    series = [{ date, total: priced.quote.total, court: priced.quote.court, fees: priced.quote.fees, lights: priced.quote.lights, allowed: priced.allowed }];
+    for (let week = 1; week < weeksAsked; week++) {
+      const on = addDays(date, 7 * week);
+      const that = await priceOn(on);
+      series.push(
+        that.ok
+          ? { date: on, total: that.quote.total, court: that.quote.court, fees: that.quote.fees, lights: that.quote.lights, allowed: that.allowed }
+          : { date: on, total: 0, court: 0, fees: 0, lights: 0, allowed: false }
+      );
+    }
+  }
 
   // Other courts at the same venue, for the same time.
   // Each `id`, or `id:places` for that many places on a shared resource (a kind of kit of its own).
@@ -176,5 +203,6 @@ export async function GET(req: NextRequest) {
     allowed: priced.allowed,
     ...(priced.allowed ? {} : { error: priced.refusal.error, code: priced.refusal.code, vars: priced.refusal.vars }),
     others,
+    ...(series ? { series } : {}),
   });
 }
