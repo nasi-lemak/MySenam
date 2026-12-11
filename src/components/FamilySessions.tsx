@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
 import { CantCome } from "@/components/CantCome";
 import { useT } from "@/components/Language";
+import { bookingWhat } from "@/lib/booking-words";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import type { FamilySession } from "@/lib/family-bookings";
@@ -13,7 +14,7 @@ import type { Sport } from "@/lib/types";
 /**
  * A family's sessions on the account page (lib/family-bookings.ts; docs/features/booking.md#a-familys-sessions): what is coming up
  * for the children this account is a live guardian of, whoever booked it, soonest first. Each names only this guardian's own
- * children on it and whether this account booked it; never the booking's code, its price or who else made it. A class place
+ * children on it, what it is (a class, a lesson with its coach, or a court), and whether this account booked it; never the booking's code, its price or who else made it. A class place
  * somebody else booked offers can't come as a notice, and before the cutoff moving it where the class allows (components/CantCome.tsx); the account's own bookings are acted on from
  * their cards above. Nothing is shown to an account that is nobody's guardian, or whose children have nothing coming up.
  */
@@ -49,7 +50,8 @@ export default function FamilySessions() {
           <li key={s.bookingId} id={`family-session-${s.bookingId}`} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" data-testid="family-session">
             <div className="font-semibold">{s.names.join(", ")}</div>
             <div className="mt-1">
-              <ActivityGlyph sport={s.sport as Sport} /> {s.classTitle ? `${s.classTitle} · ${s.where}` : s.where}
+              <ActivityGlyph sport={s.sport as Sport} /> {/* A class and its room, a lesson with its coach and court (B144), or the court. */}
+              {bookingWhat(t, { classTitle: s.classTitle, coachName: s.coachName ?? null, courtName: s.where } as Parameters<typeof bookingWhat>[1])}
             </div>
             <div className="text-slate-600">{s.venueName}</div>
             <div className="text-slate-600">

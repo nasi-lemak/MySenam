@@ -12,13 +12,18 @@ import type { Booking } from "./types";
  * opens (`attemptKey`) and sends it again on every retry. `POST /api/bookings`:
  *
  * 1. `claimAttempt`: the first request with a key claims it, in one insert, so of two arriving together only one books.
+ *    The claim carries a random token: every booking the request makes is counted on the key in its own transaction,
+ *    only while the token is still the request's (lib/attempt-fence.ts, migration 0393).
  * 2. Booked: `keepAnswer` keeps the ids of the bookings made (a weekly series' or a group's every one) and the rest of
  *    the answer, with nothing personal in it; where that cannot be stored, the ids alone, and where not even they can,
  *    the key stays held (never given back once something was booked). Refused: `releaseAttempt` gives the key back, so
  *    trying again tries again.
  * 3. The same key again, from the same caller: `replayAttempt` answers with those bookings as they stand now, in the
  *    first answer's shape. While the first is still at work, the second waits for it (in `claimAttempt`), then answers
- *    the same; a refusal there lets it book itself. Still at work after the wait: `ATTEMPT_BUSY`, booking nothing.
+ *    the same; a refusal there lets it book itself. Still unanswered once the claim is older than the wait
+ *    (`ATTEMPT_STALE_MS`) with nothing made, the first is taken to have died: the retry takes the key over with a token
+ *    of its own and books (B124), and the first, should it still be at work, can book nothing more. With something made
+ *    and unanswered: `ATTEMPT_BUSY`, booking nothing, until the key is deleted.
  *
  * The caller is an account, a member of staff, or a guest's phone number, kept only as a digest. A key from another
  * caller books nothing and returns nothing of theirs. Attempts are kept two days, long past any retry, and deleted by the
@@ -38,19 +43,34 @@ export function callerDigest(who: { staffId?: number | null; userId?: number | n
   return crypto.createHash("sha256").update(plain).digest("hex");
 }
 
+/** How long a retry waits for the first request with its key, and how old an unanswered claim with nothing made must be before a retry takes it over. */
+export const ATTEMPT_STALE_MS = 20_000;
+
 interface AttemptRow {
   caller: string;
   booking_ids: string | null;
   answer: string | null;
+  claim: string | null;
+  made: number;
+  /** Whether the claim is older than `ATTEMPT_STALE_MS`, by the database's clock. */
+  stale: boolean;
 }
 
-async function attemptRow(key: string): Promise<AttemptRow | null> {
-  return ((await getDb().prepare("SELECT caller, booking_ids, answer FROM booking_attempts WHERE key = ?").get(key)) as AttemptRow | undefined) ?? null;
+async function attemptRow(key: string, staleMs: number): Promise<AttemptRow | null> {
+  return (
+    ((await getDb()
+      .prepare(
+        "SELECT caller, booking_ids, answer, claim, made, created_at <= now() - (?::int * interval '1 millisecond') AS stale FROM booking_attempts WHERE key = ?"
+      )
+      .get(staleMs, key)) as AttemptRow | undefined) ?? null
+  );
 }
+
+const newClaim = () => crypto.randomBytes(16).toString("hex");
 
 export type Claim =
-  /** This request is the first: it books, then answers or releases the key. */
-  | { state: "claimed" }
+  /** This request is the first (or took over from a first that died with nothing booked): it books under `claim`, then answers or releases the key. */
+  | { state: "claimed"; claim: string }
   /** Booked already, by this caller: the answer to give again. */
   | { state: "answered"; body: Record<string, unknown> }
   /** Still being booked by the first request after waiting for it. */
@@ -60,20 +80,37 @@ export type Claim =
 
 /**
  * Claim the key for this request, or find what became of it. Waits up to `waitMs` for a first request still at work,
- * checking every `stepMs`.
+ * checking every `stepMs`. A first request's claim older than `staleMs` with nothing made and no answer is taken over
+ * (B124): in one conditional update, so of two retries only one takes it, and never once a booking was made under it.
  */
-export async function claimAttempt(key: string, caller: string, opts: { waitMs?: number; stepMs?: number } = {}): Promise<Claim> {
-  const waitMs = opts.waitMs ?? 20_000;
+export async function claimAttempt(key: string, caller: string, opts: { waitMs?: number; stepMs?: number; staleMs?: number } = {}): Promise<Claim> {
+  const waitMs = opts.waitMs ?? ATTEMPT_STALE_MS;
   const stepMs = opts.stepMs ?? 150;
+  const staleMs = opts.staleMs ?? ATTEMPT_STALE_MS;
   const started = Date.now();
   for (;;) {
-    const put = await getDb().prepare("INSERT INTO booking_attempts (key, caller) VALUES (?, ?) ON CONFLICT (key) DO NOTHING").run(key, caller);
-    if (put.changes === 1) return { state: "claimed" };
-    const row = await attemptRow(key);
+    const claim = newClaim();
+    const put = await getDb()
+      .prepare("INSERT INTO booking_attempts (key, caller, claim) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING")
+      .run(key, caller, claim);
+    if (put.changes === 1) return { state: "claimed", claim };
+    const row = await attemptRow(key, staleMs);
     // Given back between the insert and the read (the first was refused): claim it again.
     if (!row) continue;
     if (row.caller !== caller) return { state: "foreign" };
     if (row.booking_ids !== null) return { state: "answered", body: await replayAttempt(row) };
+    // The first seems to have died with nothing booked: take the key over, only as it was read (the same claim, still
+    // nothing made, still unanswered). Its bookings, should it still be at work, are then refused by the fence.
+    if (row.stale && Number(row.made) === 0) {
+      const took = await getDb()
+        .prepare(
+          `UPDATE booking_attempts SET claim = ?, created_at = now()
+            WHERE key = ? AND caller = ? AND booking_ids IS NULL AND made = 0 AND claim IS NOT DISTINCT FROM ?`
+        )
+        .run(claim, key, caller, row.claim);
+      if (took.changes === 1) return { state: "claimed", claim };
+      continue;
+    }
     if (Date.now() - started >= waitMs) return { state: "busy" };
     await new Promise((r) => setTimeout(r, stepMs));
   }
@@ -118,9 +155,12 @@ export async function keepAnswer(key: string, body: { bookings?: unknown } & Rec
   }
 }
 
-/** Refused, or failed before booking: the key is free again. Never after a booking was made (`keepAnswer`). */
-export async function releaseAttempt(key: string): Promise<void> {
-  await getDb().prepare("DELETE FROM booking_attempts WHERE key = ? AND booking_ids IS NULL").run(key);
+/**
+ * Refused, or failed before booking: the key is free again. Never after a booking was made (`keepAnswer`), and only while
+ * the key is still this request's (`claim`): one taken over by a retry is the retry's to answer or give back.
+ */
+export async function releaseAttempt(key: string, claim: string): Promise<void> {
+  await getDb().prepare("DELETE FROM booking_attempts WHERE key = ? AND booking_ids IS NULL AND claim IS NOT DISTINCT FROM ?").run(key, claim);
 }
 
 /** The first answer again, with its bookings read as they stand now (paid, held, a coach on it), and `replayed` set. */

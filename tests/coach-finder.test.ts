@@ -117,5 +117,25 @@ describe("finding coaching across venues", () => {
   it("refuses what it does not understand", async () => {
     expect((await GET(new NextRequest("http://localhost/api/coaches?sport=quidditch"))).status).toBe(400);
     expect((await GET(new NextRequest("http://localhost/api/coaches?date=tomorrow"))).status).toBe(400);
+    expect((await GET(new NextRequest("http://localhost/api/coaches?from=-1"))).status).toBe(400);
+    expect((await GET(new NextRequest("http://localhost/api/coaches?from=two"))).status).toBe(400);
+  });
+});
+
+describe("more coaches than one page (B142)", () => {
+  it("reaches the 61st coach on the next page, saying how many match", async () => {
+    const ampang = await venue("Ampang Squash", "Ampang", 3.15, 101.76);
+    const ids: number[] = [];
+    for (let i = 1; i <= MOST_COACHES + 1; i++) ids.push(await coach(ampang, `Squash Coach ${String(i).padStart(2, "0")}`, ["squash"], [weekday]));
+    const first = await ask("?sport=squash");
+    expect(first.coaches).toHaveLength(MOST_COACHES);
+    expect(first.total).toBe(MOST_COACHES + 1);
+    expect(first.next).toBe(MOST_COACHES);
+    const second = await ask(`?sport=squash&from=${first.next}`);
+    expect(second.coaches.map((c: { id: number }) => c.id)).toEqual([ids.at(-1)]);
+    expect(second.total).toBe(MOST_COACHES + 1);
+    expect(second.next).toBeNull();
+    // Every one reached once, by venue then name.
+    expect([...first.coaches, ...second.coaches].map((c: { id: number }) => c.id)).toEqual(ids);
   });
 });

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 
+import { activityPrices } from "../src/lib/activity-prices";
 import { savePolicy } from "../src/lib/booking-policy";
 import { headedRows } from "../src/lib/court-activities";
 import { resetTransactionStats, transactionStats } from "../src/lib/db";
@@ -142,5 +143,25 @@ describe("a heading in search", () => {
     } finally {
       for (const id of [singles, doubles, longOnes]) await setCourtHeading(id, "Kayaks");
     }
+  });
+});
+
+describe("the venue's price for the activity in search (B141)", () => {
+  it("is worked out over all the venue's resources, as its card does, not over those found free", async () => {
+    const AREA2 = "Taman Harga";
+    const v = await createVenue({ name: "Dewan Harga", area: AREA2, address: "x", phone: "0388883333" });
+    if (!v.ok) throw new Error("venue");
+    const cheap = await createResources({ venueId: v.venue.id, sport: "badminton", name: "Court A", offPeakRate: 10, peakRate: 10 });
+    const dear = await createResources({ venueId: v.venue.id, sport: "badminton", name: "Court B", offPeakRate: 20, peakRate: 20 });
+    if (!cheap.ok || !dear.ok) throw new Error("courts");
+    // The cheap court is taken at 9: only the dear one is found free then.
+    expect(await createBooking({ courtId: cheap.courts[0].id, date, hours: [9], name: "Taken", phone: phone() })).toMatchObject({ ok: true });
+    const found = await searchAvailability({ sport: "badminton", date, area: AREA2, fromHour: 9, toHour: 9 });
+    expect(found).toHaveLength(1);
+    expect(found[0].court.id).toBe(dear.courts[0].id);
+    // The card's price is the venue card's: activityPrices over the venue's resources.
+    const card = activityPrices([cheap.courts[0], dear.courts[0]]).find((p) => p.sport === "badminton");
+    expect(found[0].activityPrice).toEqual(card);
+    expect(found[0].activityPrice).toMatchObject({ from: 10, varies: true, count: 2 });
   });
 });

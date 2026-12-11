@@ -219,8 +219,10 @@ Court search answers with one card per venue
 ([product redesign audit](../audits/product-redesign-2026-12-10.md), DSC-15), never one row per venue and time: the
 venue's name (and *Members only* where it is), its area and, near
 somewhere, how far; the activity's price in its own unit as the venue cards
-say it ([prices per activity](#prices-per-activity), worked out from the
-resources found free there: *Badminton · from RM12 a court-hour*); what its
+say it ([prices per activity](#prices-per-activity), worked out by the
+server over every resource of the venue that takes the activity, as its card
+on the front page works it out, whatever is free: *Badminton · from RM12 a
+court-hour*, `activityPrice` on each result); what its
 rules ask first; its highlights; and, under *Free for 1 h:*, every start
 free for the length asked as a chip, in time order, each with its own price
 (for the people counted, per game or per player where so sold) and going

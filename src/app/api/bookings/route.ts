@@ -7,6 +7,7 @@ import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
 import { phoneKey } from "@/lib/phone";
 import { callerDigest, claimAttempt, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
+import { AttemptSuperseded, underAttempt } from "@/lib/attempt-fence";
 import { readTime, refusal } from "@/lib/api";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
@@ -94,17 +95,21 @@ export async function POST(req: NextRequest) {
   if (claim.state === "foreign") return refusal(refuse("ATTEMPT_KEY_TAKEN"), 409);
   if (claim.state === "busy") return refusal(refuse("ATTEMPT_BUSY"), 409);
   // Once something is booked the key is never given back, even where its answer cannot be stored (B124): a retry with
-  // it then answers with that booking, or busy, but never books again.
+  // it then answers with that booking, or busy, but never books again. Each booking is counted on the key as it is made,
+  // only while the key is this request's (lib/attempt-fence.ts): one a retry took over books nothing more here.
   let booked = false;
   try {
-    const res = await book(req, body);
+    const res = await underAttempt(attempt.key, claim.claim, () => book(req, body));
     if (res.status !== 201) return res;
     booked = true;
     const data = (await res.json()) as Record<string, unknown>;
     await keepAnswer(attempt.key, data);
     return NextResponse.json(data, { status: 201 });
+  } catch (err) {
+    if (err instanceof AttemptSuperseded) return refusal(refuse("ATTEMPT_BUSY"), 409);
+    throw err;
   } finally {
-    if (!booked) await releaseAttempt(attempt.key);
+    if (!booked) await releaseAttempt(attempt.key, claim.claim);
   }
 }
 

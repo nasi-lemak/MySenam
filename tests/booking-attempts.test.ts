@@ -12,8 +12,9 @@ import { createAdmin } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { pruneOldData } from "../src/lib/privacy";
-import { createCourt, createVenue, getWalletBalance, topUpWallet } from "../src/lib/store";
-import { callerDigest, claimAttempt } from "../src/lib/booking-attempts";
+import { createBooking, createCourt, createVenue, getWalletBalance, topUpWallet } from "../src/lib/store";
+import { callerDigest, claimAttempt, releaseAttempt } from "../src/lib/booking-attempts";
+import { AttemptSuperseded, underAttempt } from "../src/lib/attempt-fence";
 import { phoneKey } from "../src/lib/phone";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as book } from "../src/app/api/bookings/route";
@@ -23,7 +24,8 @@ import { POST as book } from "../src/app/api/bookings/route";
  * `attemptKey` per choice, the same on every retry: the same key again (an answer lost on the way back) answers with the
  * booking already made; another key is another booking; two at once with one key make one booking. Weekly and
  * several-court bookings made by one request come back whole. Paying from credit says what paid (audit FAM-05). Once a
- * booking is made its key is never given back, even where its answer cannot be stored (B124).
+ * booking is made its key is never given back, even where its answer cannot be stored (B124); a key whose request died
+ * with nothing booked is taken over by a retry after the wait, and the first, should it still be at work, books nothing.
  */
 
 let venueId: number;
@@ -213,6 +215,68 @@ describe("an answer that cannot be stored after booking (B124)", () => {
     // The booking stands and is answered.
     expect(first.status).toBe(201);
     // The key is still the first request's: the same caller is told it is busy (without the route's 20-second wait), never given it to book with.
+    expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
+    expect(await countFor(phone)).toBe(1);
+  });
+});
+
+describe("a request that dies after claiming its key (B124)", () => {
+  /** A claim left as a request that died leaves it, made to look `ms` old. */
+  async function deadClaim(attemptKey: string, phone: string, ms = 60_000) {
+    const claim = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });
+    expect(claim.state).toBe("claimed");
+    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - (?::int * interval '1 millisecond') WHERE key = ?").run(ms, attemptKey);
+    return claim as { state: "claimed"; claim: string };
+  }
+
+  it("with nothing booked, lets a retry later than the wait book, once", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    await deadClaim(attemptKey, phone);
+    const body = { courtId: courts[0], sport: "badminton", start: 11 * 60, end: 12 * 60, name: "Dina Test", phone, attemptKey };
+    const retry = await post(body);
+    expect(retry.status).toBe(201);
+    expect(await countFor(phone)).toBe(1);
+    // Another try with the key is answered with that booking, booking nothing more.
+    const again = await post(body);
+    expect(again.status).toBe(201);
+    expect(again.body.replayed).toBe(true);
+    expect(again.body.booking.code).toBe(retry.body.booking.code);
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("still within the wait, is not taken over: the retry is told it is busy", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    await deadClaim(attemptKey, phone, 1_000);
+    expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
+  });
+
+  it("taken over, the first request, still at work after all, books nothing and gives back nothing of the retry's", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const first = await deadClaim(attemptKey, phone);
+    const second = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });
+    expect(second.state).toBe("claimed");
+    const booking = { courtId: courts[1], date, hours: [11], name: "Dina Test", phone };
+    // The first wakes and books: refused by the fence, its booking undone.
+    await expect(underAttempt(attemptKey, first.claim, () => createBooking(booking))).rejects.toBeInstanceOf(AttemptSuperseded);
+    expect(await countFor(phone)).toBe(0);
+    // Its giving the key back leaves the retry's claim alone.
+    await releaseAttempt(attemptKey, first.claim);
+    expect(await getDb().prepare("SELECT 1 FROM booking_attempts WHERE key = ?").get(attemptKey)).toBeTruthy();
+    // The retry books.
+    expect(await underAttempt(attemptKey, (second as { claim: string }).claim, () => createBooking(booking))).toMatchObject({ ok: true });
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("with something booked but no answer kept, is never taken over, however old: a retry books nothing", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const first = await deadClaim(attemptKey, phone, 0);
+    // The first booked, then died before its answer was kept.
+    expect(await underAttempt(attemptKey, first.claim, () => createBooking({ courtId: courts[2], date, hours: [11], name: "Dina Test", phone }))).toMatchObject({ ok: true });
+    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '1 hour' WHERE key = ?").run(attemptKey);
     expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
     expect(await countFor(phone)).toBe(1);
   });

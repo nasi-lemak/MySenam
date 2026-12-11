@@ -98,8 +98,9 @@ describe("who sees a child's sessions", () => {
       ["Junior swim B", ["Aisha Rahman"], false],
     ]);
     expect(forDad[0]).toMatchObject({ venueName: "Family Club", where: cls.room, startMin: H(17) });
-    // Nothing that identifies the booking or its money.
-    expect(Object.keys(forDad[0]).sort()).toEqual(["bookedByYou", "bookingId", "classTitle", "date", "endMin", "names", "participantIds", "sport", "startMin", "venueName", "where", "zone"]);
+    // Nothing that identifies the booking or its money (a lesson's coach, by the name venues show, says what it is: B144).
+    expect(Object.keys(forDad[0]).sort()).toEqual(["bookedByYou", "bookingId", "classTitle", "coachName", "date", "endMin", "names", "participantIds", "sport", "startMin", "venueName", "where", "zone"]);
+    expect(forDad[0].coachName).toBeNull();
     // A stranger sees nothing; a revoked relationship sees nothing; one this guardian archived sees nothing.
     expect(await familySessions((await account("Stranger")).id)).toEqual([]);
     const g = (await getDb().prepare("SELECT id FROM participant_guardians WHERE participant_id = ? AND user_id = ?").get(aisha.id, step.id)) as { id: number };

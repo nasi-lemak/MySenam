@@ -2818,6 +2818,13 @@ venue's time as UTC, the match's own UID so a second download updates it, a remi
 between two entries the account answers for (two children of one guardian) is listed for neither, as it reports
 for neither. Nothing is listed when there is nothing to play and no calendar address to stop.
 
+Which entries, places and teams are the account's, and which of their matches are open, is one answer
+(`src/lib/my-sides.ts`, in a fixed number of reads), the one the [agenda](booking.md#your-agenda) takes too, so the
+two list the same matches (the agenda those with a day and a time to come, and a match between two of the account's
+own entries as well). What waits on each is read from each competition with an open match of the account's, through
+its own detail, so those reads grow with such competitions
+([B145](../roadmap/known-limitations.md#booking-and-availability-b)); a competition with nothing open is not read.
+
 ### A calendar feed of your matches
 
 Below the list, *Subscribe in your calendar* (`src/lib/match-feed.ts`, `GET`/`POST`/`DELETE /api/my/matches/feed`)
@@ -2912,7 +2919,7 @@ nothing at all when there is none
 | A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A league's or ladder's pair's partner with their own account: invited and accepted as above (an adult for themselves), the place's emails, results for the side, a child's league place with an adult partner, ending on leaving, export and erasure | `src/lib/place-partners.ts`, `src/lib/leagues.ts` (`tellPlace`, `sideOf`), `src/lib/ladders.ts` (`tellPlayer`, `partnerPlaces`), `src/lib/my-matches.ts`, `src/components/PartnerInvite.tsx`, `db/migrations/0363_place_partners.sql` | `tests/place-partners.test.ts`, `tests/components/place-partners.test.tsx` |
 | A former partner's history: ending a partnership (either side, withdrawal, the place leaving, a block) ends its rights only; the matches played under it kept, counted once, nameless | `src/lib/entry-partners.ts` (`notePlayedBefore`, `endPartnerships`, `partnerHistory`, `endPartnershipsAcrossBlock`), `src/lib/place-partners.ts`, `src/lib/player-safety.ts`, `src/lib/past-competitions.ts`, `db/migrations/0389_partner_play_kept.sql` | `tests/partner-history.test.ts` |
-| Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx` |
+| Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/lib/my-sides.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx`, `tests/agenda-reads.test.ts` |
 | Past competitions: tournaments, box-league and ladder seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` and `src/app/ladders/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy, where a captain enters one | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/teams/EnterTeam.tsx`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx`, `tests/components/play-community.test.tsx` |

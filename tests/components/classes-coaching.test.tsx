@@ -13,7 +13,8 @@ import type { PublicCoach } from "../../src/lib/coach-finder";
  * Classes and coaching (docs/features/programmes.md#finding-coaching, DSC-24): one destination for both. Each class card
  * says what it is by the activity's own name, when (the day in words), where, its price per person and the places left;
  * below the classes, the coaches venues show on their own pages, with the way to book a lesson there. The activity
- * chips count classes and coaches together, and the choices go to both lists.
+ * chips count classes and coaches together, and the choices go to both lists. More coaches than one page are reached
+ * with *Show more coaches* (B142); with no class to come but coaches below, the empty state says so for coaching (B143).
  */
 
 const t = translator("en");
@@ -25,19 +26,31 @@ const coach = (over: Partial<PublicCoach>): PublicCoach => ({
 });
 
 let coaches: PublicCoach[];
+let classes: unknown[];
+// A second page of coaches (`from=` asked), where there is one (B142).
+let morePage: PublicCoach[] | null;
 let asked: string[];
 beforeEach(() => {
   asked = [];
+  classes = [CLASS];
+  morePage = null;
   coaches = [coach({}), coach({ id: 6, name: "Mei Ling", sports: ["badminton", "tennis"], rate: 60, venueId: 3, venueName: "Shuttle Hall", venueArea: "Cheras", venueAssigns: true, bio: null })];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
       const u = String(url);
       asked.push(u);
+      const later = u.startsWith("/api/coaches") && /[?&]from=/.test(u);
       const body = u.startsWith("/api/coaches")
-        ? { coaches, sports: [{ sport: "tennis", count: 2 }, { sport: "badminton", count: 1 }], areas: [{ area: "Cheras", count: 1 }, { area: "Bangsar", count: 1 }] }
+        ? {
+            coaches: later ? (morePage ?? []) : coaches,
+            total: coaches.length + (morePage?.length ?? 0),
+            next: !later && morePage ? coaches.length : null,
+            sports: [{ sport: "tennis", count: 2 }, { sport: "badminton", count: 1 }],
+            areas: [{ area: "Cheras", count: 1 }, { area: "Bangsar", count: 1 }],
+          }
         : u.startsWith("/api/classes")
-          ? { classes: [CLASS], sports: [{ sport: "gym", count: 1 }, { sport: "tennis", count: 1 }], areas: [{ area: "Cheras", count: 1 }], listYourClasses: true }
+          ? { classes, sports: [{ sport: "gym", count: 1 }, { sport: "tennis", count: 1 }], areas: [{ area: "Cheras", count: 1 }], listYourClasses: true }
           : u.startsWith("/api/auth/me")
             ? { user: null }
             : {};
@@ -119,6 +132,43 @@ describe("classes and coaching", () => {
     } finally {
       window.history.replaceState(null, "", "/");
     }
+  });
+
+  it("offers the next page of coaches under those shown, the jump counting every one that matches (B142)", async () => {
+    morePage = [coach({ id: 61, name: "Zul", venueId: 9, venueName: "Last Court", venueArea: "Ampang" })];
+    await open();
+    expect(screen.getByTestId("coaching-jump").textContent).toContain("3 coaches for one-to-one lessons");
+    expect(screen.getAllByTestId("coach-card")).toHaveLength(2);
+    asked = [];
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Show more coaches" })));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(asked.some((u) => u.startsWith("/api/coaches?") && u.includes("from=2"))).toBe(true);
+    const cards = screen.getAllByTestId("coach-card");
+    expect(cards.map((c) => within(c).getByRole("heading").textContent)).toEqual(["Kumar", "Mei Ling", "Zul"]);
+    // None left: no button.
+    expect(screen.queryByTestId("coach-more")).toBeNull();
+  });
+
+  it("offers no more coaches where every one is shown", async () => {
+    await open();
+    expect(screen.queryByTestId("coach-more")).toBeNull();
+  });
+
+  it("with no class to come but coaches below, says so for coaching, never just that nothing is coming (B143)", async () => {
+    classes = [];
+    await open();
+    const empty = screen.getByTestId("empty-state");
+    expect(empty.textContent).toContain("No classes coming up, but the coaches below give lessons.");
+    expect(empty.textContent).not.toContain("No upcoming classes");
+    expect(within(empty).getByRole("link", { name: "See the coaches" }).getAttribute("href")).toBe("#coaching");
+    expect(screen.getAllByTestId("coach-card")).toHaveLength(2);
+  });
+
+  it("with neither classes nor coaches, still says no classes are coming", async () => {
+    classes = [];
+    coaches = [];
+    await open();
+    expect(screen.getByTestId("empty-state").textContent).toContain("No upcoming classes.");
   });
 
   it("shows no coaching section and no jump where no venue offers coaching publicly", async () => {

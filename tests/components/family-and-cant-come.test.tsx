@@ -162,6 +162,21 @@ describe("the account page", () => {
     expect(calls.filter((c) => c.url.includes("absence"))).toHaveLength(1);
   });
 
+  it("shows a child's lesson the other guardian booked as a lesson, with its coach (B144)", async () => {
+    route = (u) =>
+      u === "/api/my/family"
+        ? json({
+            sessions: [
+              { bookingId: 11, names: ["Aisha Rahman"], participantIds: [41], date: day(4), startMin: 600, endMin: 660, zone: "Asia/Kuala_Lumpur", venueName: "Swim Club", where: "Court 1", classTitle: null, coachName: "Coach Ana", sport: "badminton", bookedByYou: false },
+            ],
+            copies: [],
+          })
+        : undefined;
+    await show(<FamilySessions />);
+    const [lesson] = screen.getAllByTestId("family-session");
+    expect(lesson.textContent).toContain("Lesson with Coach Ana · Court 1");
+  });
+
   it("shows nothing for an account that is nobody's guardian", async () => {
     route = (u) => (u === "/api/my/family" ? json({ sessions: [], copies: [] }) : undefined);
     await show(<FamilySessions />);

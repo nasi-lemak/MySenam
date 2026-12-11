@@ -2401,7 +2401,11 @@ function BookingForm({
               : paidByPass && !atCounter
               ? t("form.bookWithPass")
               : weeks > 1
-              ? t(atCounter ? "fd.form.bookWeeksUnpaid" : "form.bookWeeks", { weeks, amount: withExtras ?? 0 })
+              ? // A weekly booking: what the weeks come to, each at its own date's price (B125), never the first week's
+                // price a week (B140); the weeks alone while they are being priced, or where a pass pays for them.
+                seriesTotal !== null && !paidByPass
+                ? t(atCounter ? "fd.form.bookWeeksUnpaid" : "form.bookWeeks", { weeks, amount: seriesTotal })
+                : t(atCounter ? "fd.form.bookWeeksUnpaidNoPrice" : "form.bookWeeksNoPrice", { weeks })
               : t(atCounter ? "fd.form.bookUnpaid" : "form.book", { amount: withExtras ?? 0 })}
         </button>
       </div>

@@ -2,7 +2,7 @@ import { buildAgenda, bookingEntries, ME, participantPerson, type AgendaEntry, t
 import { getDb } from "./db";
 import { familySessions } from "./family-bookings";
 import type { Locale } from "./i18n";
-import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
+import { myEntries, myLeagueTeams, myPlaces, openChallengesOf, openFixturesOf, tournamentMatchesOf, type MySide } from "./my-sides";
 import { ACCOUNT_BOOKING, type UserBookingRow } from "./store";
 import { addDays, todayISO } from "./time";
 import { venueZoneOf } from "./zones";
@@ -18,19 +18,16 @@ import { venueZoneOf } from "./zones";
  * - open games the account hosts or has a place in (one query), not those on its own bookings, which are already there;
  * - competition matches with a day and a time still to be played: a drawn tournament's scheduled matches, a ladder's
  *   accepted challenges with a booking, a court the venue holds or an agreed time, and a team league's scheduled
- *   fixtures, of the places the account holds, holds for a child it still acts for, or is the accepted partner on
- *   (as lib/my-matches.ts reads them for *Your matches*, but in a few queries rather than through each competition's
- *   detail; the other side is not named here, only the competition).
+ *   fixtures, of the places the account holds, holds for a child it still acts for, or is the accepted partner on:
+ *   which are the account's is lib/my-sides.ts's answer, the one *Your matches* (lib/my-matches.ts) takes too (B145);
+ *   the other side is not named here, only the competition.
  *
  * A child's items come only to an account that acts for the child now (`ACTS_FOR`, or the live guardianship of
  * `familySessions`); nobody else's agenda carries them, and nothing here makes anybody findable. The account's own
  * bookings are passed in, as the account page has already read them (lib/account-summary.ts).
  */
 
-type Place = { person: AgendaPerson };
 type Zoned = { time_zone: string | null; lat: number | null; lng: number | null };
-
-const marks = (n: number) => Array.from({ length: n }, () => "?").join(",");
 
 /** Who takes part in each of the account's bookings still to come: its customer (the account) and the participants on it. */
 async function takingPart(userId: number, since: string): Promise<Map<number, AgendaPerson[]>> {
@@ -86,32 +83,11 @@ async function games(userId: number, since: string, own: Set<number>): Promise<A
     }));
 }
 
-/** A drawn tournament's scheduled group and knockout matches with a day and a time, of the entries the account holds, holds for a child it acts for, or is the partner on. */
+/** A drawn tournament's scheduled group and knockout matches with a day and a time, of the entries the account holds, holds for a child it acts for, or is the partner on (lib/my-sides.ts, as *Your matches* reads them). */
 async function tournamentMatches(userId: number, since: string): Promise<AgendaEntry[]> {
-  const db = getDb();
-  const { partneredEntries } = await import("./entry-partners");
-  const [held, partnered] = await Promise.all([
-    db
-      .prepare(
-        `SELECT e.id, e.participant_id, p.display_name FROM tournament_entries e JOIN tournaments t ON t.id = e.tournament_id LEFT JOIN participants p ON p.id = e.participant_id
-          WHERE t.status = 'drawn' AND e.status <> 'withdrawn' AND e.user_id = ? AND (e.participant_id IS NULL OR ${ACTS_FOR("p")})`
-      )
-      .all(userId, userId, userId) as Promise<{ id: number; participant_id: number | null; display_name: string | null }[]>,
-    partneredEntries(userId),
-  ]);
-  const mine = new Map<number, Place>(held.map((e) => [e.id, { person: e.participant_id !== null ? participantPerson(e.participant_id, e.display_name) : ME }]));
-  for (const p of partnered) if (!mine.has(p.entryId)) mine.set(p.entryId, { person: p.participantId !== null ? participantPerson(p.participantId, p.childName) : ME });
-  if (mine.size === 0) return [];
-  const ids = [...mine.keys()];
-  const rows = (await db
-    .prepare(
-      `SELECT m.id, m.tournament_id, m.entry_a, m.entry_b, m.date, m.start_min, COALESCE(m.minutes, t.match_minutes, 60) AS minutes, c.name AS court,
-              t.name, t.sport, v.name AS venue, v.time_zone, v.lat, v.lng
-         FROM tournament_matches m JOIN tournaments t ON t.id = m.tournament_id JOIN venues v ON v.id = t.venue_id LEFT JOIN courts c ON c.id = m.court_id
-        WHERE t.status = 'drawn' AND m.status = 'scheduled' AND m.stage IN ('group', 'knockout') AND m.date >= ? AND m.start_min IS NOT NULL
-          AND (m.entry_a IN (${marks(ids.length)}) OR m.entry_b IN (${marks(ids.length)}))`
-    )
-    .all(since, ...ids, ...ids)) as ({ id: number; tournament_id: number; entry_a: number | null; entry_b: number | null; date: string; start_min: number; minutes: number; court: string | null; name: string; sport: string; venue: string } & Zoned)[];
+  const entries = await myEntries(userId);
+  const person = (side: MySide): AgendaPerson => (side.participantId !== null ? participantPerson(side.participantId, side.name) : ME);
+  const rows = (await tournamentMatchesOf([...entries.keys()])).filter((r) => r.date !== null && r.date >= since && r.startMin !== null);
   return rows.map((r) => ({
     key: `tournament-${r.id}`,
     kind: "match" as const,
@@ -121,57 +97,39 @@ async function tournamentMatches(userId: number, since: string): Promise<AgendaE
     court: r.court,
     venueName: r.venue,
     sport: r.sport,
-    date: r.date,
-    startMin: r.start_min,
-    endMin: r.start_min + Number(r.minutes),
-    zone: venueZoneOf(r),
+    date: r.date!,
+    startMin: r.startMin!,
+    endMin: r.startMin! + r.minutes,
+    zone: venueZoneOf({ time_zone: r.timeZone, lat: r.lat, lng: r.lng }),
     // Both sides, where the account answers for both (two children of one guardian).
-    people: [r.entry_a, r.entry_b].flatMap((e) => (e !== null && mine.has(e) ? [mine.get(e)!.person] : [])),
-    link: `/tournaments/${r.tournament_id}#match-${r.id}`,
+    people: [r.entryA, r.entryB].flatMap((e) => (e !== null && entries.has(e) ? [person(entries.get(e)!)] : [])),
+    link: `/tournaments/${r.tournamentId}#match-${r.id}`,
     bookingId: null,
     hosting: false,
   }));
 }
 
-/** A ladder's accepted challenges with a time (the booking its players attached, the court the venue holds, or the time they agreed), of the places the account holds, holds for a child, captains, or is the partner on. */
+/** A ladder's accepted challenges with a time (the booking its players attached, the court the venue holds, or the time they agreed), of the places the account holds, holds for a child, captains, or is the partner on (lib/my-sides.ts). */
 async function ladderChallenges(userId: number, since: string, bookingIdOf: Map<string, number>): Promise<AgendaEntry[]> {
-  const db = getDb();
-  const [{ partneredPlaces }, { laddersByIds, liveBookings }, { holdViews }] = await Promise.all([import("./place-partners"), import("./ladders"), import("./ladder-holds")]);
-  const [held, partnered] = await Promise.all([
-    db
-      .prepare(
-        `SELECT lp.id, lp.participant_id, lp.name FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id LEFT JOIN teams tm ON tm.id = lp.team_id
-          WHERE lp.status = 'active'
-            AND ((lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})) OR (lp.team_id IS NOT NULL AND tm.captain_user_id = ? AND tm.status = 'active'))`
-      )
-      .all(userId, userId, userId, userId) as Promise<{ id: number; participant_id: number | null; name: string }[]>,
-    partneredPlaces(userId, "ladder"),
-  ]);
-  const mine = new Map<number, Place>(held.map((p) => [p.id, { person: p.participant_id !== null ? participantPerson(p.participant_id, p.name) : ME }]));
-  for (const p of partnered) if (!mine.has(p.playerId)) mine.set(p.playerId, { person: ME });
-  if (mine.size === 0) return [];
-  const ids = [...mine.keys()];
-  const rows = (await db
-    .prepare(
-      `SELECT c.id, c.ladder_id, c.challenger, c.challenged, c.agreed_on, c.agreed_min, l.name, l.sport, v.name AS venue, v.time_zone, v.lat, v.lng
-         FROM ladder_challenges c JOIN ladders l ON l.id = c.ladder_id JOIN venues v ON v.id = l.venue_id
-        WHERE c.status = 'accepted' AND (c.challenger IN (${marks(ids.length)}) OR c.challenged IN (${marks(ids.length)}))`
-    )
-    .all(...ids, ...ids)) as ({ id: number; ladder_id: number; challenger: number; challenged: number; agreed_on: string | null; agreed_min: number | null; name: string; sport: string; venue: string } & Zoned)[];
+  const [{ laddersByIds, liveBookings }, { holdViews }] = await Promise.all([import("./ladders"), import("./ladder-holds")]);
+  const places = await myPlaces(userId, "ladder");
+  // A pair's place it is the partner on is the account's own to play.
+  const person = (side: MySide): AgendaPerson => (side.participantId !== null && !side.asPartner ? participantPerson(side.participantId, side.name) : ME);
+  const rows = (await openChallengesOf([...places.keys()])).filter((c) => c.status === "accepted");
   if (rows.length === 0) return [];
   const challengeIds = rows.map((r) => r.id);
-  const [ladders, holds, carried] = await Promise.all([laddersByIds(rows.map((r) => r.ladder_id)), holdViews(challengeIds), liveBookings(challengeIds)]);
+  const [ladders, holds, carried] = await Promise.all([laddersByIds(rows.map((r) => r.ladderId)), holdViews(challengeIds), liveBookings(challengeIds)]);
   const out: AgendaEntry[] = [];
   for (const r of rows) {
-    const minutes = ladders.get(r.ladder_id)?.courtTime.matchMinutes ?? 60;
+    const minutes = ladders.get(r.ladderId)?.courtTime.matchMinutes ?? 60;
     const booking = carried.get(r.id);
     const hold = holds.get(r.id);
     const when = booking
       ? { date: booking.date, startMin: booking.startMin, endMin: booking.endMin, court: booking.court as string | null, bookingId: bookingIdOf.get(booking.code) ?? null }
       : hold
         ? { date: hold.date, startMin: hold.startMin, endMin: hold.endMin, court: hold.court || null, bookingId: null }
-        : r.agreed_on && r.agreed_min !== null
-          ? { date: r.agreed_on, startMin: r.agreed_min, endMin: r.agreed_min + minutes, court: null, bookingId: null }
+        : r.agreedOn && r.agreedMin !== null
+          ? { date: r.agreedOn, startMin: r.agreedMin, endMin: r.agreedMin + minutes, court: null, bookingId: null }
           : null;
     if (!when || when.date < since) continue;
     out.push({
@@ -186,9 +144,9 @@ async function ladderChallenges(userId: number, since: string, bookingIdOf: Map<
       date: when.date,
       startMin: when.startMin,
       endMin: when.endMin,
-      zone: venueZoneOf(r),
-      people: [r.challenger, r.challenged].flatMap((p) => (mine.has(p) ? [mine.get(p)!.person] : [])),
-      link: `/ladders/${r.ladder_id}#challenge-${r.id}`,
+      zone: venueZoneOf({ time_zone: r.timeZone, lat: r.lat, lng: r.lng }),
+      people: [r.challenger, r.challenged].flatMap((p) => (places.has(p) ? [person(places.get(p)!)] : [])),
+      link: `/ladders/${r.ladderId}#challenge-${r.id}`,
       bookingId: when.bookingId,
       hosting: false,
     });
@@ -196,33 +154,11 @@ async function ladderChallenges(userId: number, since: string, bookingIdOf: Map<
   return out;
 }
 
-/** A league of teams' scheduled fixtures, of the teams the account is on or has put a child on whom it still acts for. */
+/** A league of teams' scheduled fixtures, of the teams the account is on or has put a child on whom it still acts for (lib/my-sides.ts, S41). */
 async function teamFixtures(userId: number, since: string): Promise<AgendaEntry[]> {
-  const db = getDb();
-  const rows = (await db
-    .prepare(
-      `SELECT x.id AS league_team_id, m.user_id, m.participant_id, p.display_name
-         FROM team_league_teams x JOIN teams t ON t.id = x.team_id JOIN team_leagues l ON l.id = x.league_id
-         JOIN team_members m ON m.team_id = t.id AND m.status = 'member' LEFT JOIN participants p ON p.id = m.participant_id
-        WHERE x.status = 'entered' AND l.status = 'scheduled'
-          AND ${TEAM_MEMBER_FOR("m")}`
-    )
-    .all(...teamMemberArgs(userId))) as { league_team_id: number; user_id: number | null; participant_id: number | null; display_name: string | null }[];
-  const teams = new Map<number, AgendaPerson[]>();
-  for (const r of rows) {
-    const person = r.user_id === userId ? ME : participantPerson(r.participant_id!, r.display_name);
-    const had = teams.get(r.league_team_id) ?? [];
-    if (!had.some((p) => p.key === person.key)) teams.set(r.league_team_id, [...had, person]);
-  }
-  if (teams.size === 0) return [];
-  const ids = [...teams.keys()];
-  const fixtures = (await db
-    .prepare(
-      `SELECT f.id, f.league_id, f.home_team, f.away_team, f.date, f.start_min, f.minutes, c.name AS court, l.name, l.sport, v.name AS venue, v.time_zone, v.lat, v.lng
-         FROM team_fixtures f JOIN team_leagues l ON l.id = f.league_id JOIN venues v ON v.id = l.venue_id LEFT JOIN courts c ON c.id = f.court_id
-        WHERE f.status = 'scheduled' AND f.date >= ? AND (f.home_team IN (${marks(ids.length)}) OR f.away_team IN (${marks(ids.length)}))`
-    )
-    .all(since, ...ids, ...ids)) as ({ id: number; league_id: number; home_team: number; away_team: number; date: string; start_min: number; minutes: number; court: string | null; name: string; sport: string; venue: string } & Zoned)[];
+  const mine = await myLeagueTeams(userId);
+  const teams = new Map([...mine].map(([id, t]) => [id, t.people.map((p): AgendaPerson => (p.participantId === null ? ME : participantPerson(p.participantId, p.name)))]));
+  const fixtures = (await openFixturesOf([...teams.keys()])).filter((f) => f.status === "scheduled" && f.date >= since);
   return fixtures.map((f) => ({
     key: `team_league-${f.id}`,
     kind: "fixture" as const,
@@ -233,11 +169,11 @@ async function teamFixtures(userId: number, since: string): Promise<AgendaEntry[
     venueName: f.venue,
     sport: f.sport,
     date: f.date,
-    startMin: f.start_min,
-    endMin: f.start_min + Number(f.minutes),
-    zone: venueZoneOf(f),
-    people: [...(teams.get(f.home_team) ?? []), ...(teams.get(f.away_team) ?? [])].filter((p, i, all) => all.findIndex((q) => q.key === p.key) === i),
-    link: `/team-leagues/${f.league_id}#fixture-${f.id}`,
+    startMin: f.startMin,
+    endMin: f.startMin + f.minutes,
+    zone: venueZoneOf({ time_zone: f.timeZone, lat: f.lat, lng: f.lng }),
+    people: [...(teams.get(f.home) ?? []), ...(teams.get(f.away) ?? [])].filter((p, i, all) => all.findIndex((q) => q.key === p.key) === i),
+    link: `/team-leagues/${f.leagueId}#fixture-${f.id}`,
     bookingId: null,
     hosting: false,
   }));
@@ -266,10 +202,11 @@ export async function accountAgenda(userId: number, bookings: UserBookingRow[], 
     .filter((s) => !own.has(s.bookingId))
     .map((s) => ({
       key: `booking-${s.bookingId}`,
-      kind: s.classTitle ? "class" : "court",
+      // A lesson the other guardian booked is a lesson, with its coach, as on the booker's own agenda (B144).
+      kind: s.classTitle ? "class" : s.coachName ? "lesson" : "court",
       event: null,
       classTitle: s.classTitle,
-      coachName: null,
+      coachName: s.coachName,
       court: s.where,
       venueName: s.venueName,
       sport: s.sport,
