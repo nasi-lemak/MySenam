@@ -1057,6 +1057,47 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 11 December 2026, commit `455a9bc` (product redesign, phase 3: results announced on every screen that writes, larger touch targets, lighter pages, a booking attempt claimed once, a former guardian's access ended; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`455a9bcef307726013abaff372e3bbef9871c261`, tree clean, source digest `6b1093df3f99893032bb58d7efabfeea353966981f8185788478883c7a0ce4c0` (the same before
+and after the run). Started 10:07 UTC on 11 December (18:07 Malaysian time), 6711 seconds; the disk was 88.7% used at the start. Report:
+`artifacts/verify/455a9bcef307-1796983676596.json` (not committed). It verifies everything since `18cb6b1`, the third phase of the product redesign
+([audit](../audits/product-redesign-2026-12-10.md)), with one new migration, `0393_booking_attempt_claims.sql`: a former guardian loses a child's teams
+and fixtures (S41, `tests/former-guardian-teams.test.ts`); what an action did, or why it was refused, said to a screen reader on every customer screen
+and every staff screen that writes (SYS-A2, `tests/announced-results-customer.test.ts`, `tests/components/announced-results.test.tsx`,
+`tests/announce-staff.test.ts`, `tests/components/staff-announcements.test.tsx`); touch targets of 44 px on customer screens and the map loaded when
+scrolled to (part of B97 and B98, `tests/components/tap-targets.test.tsx`, `tests/site-icon.test.ts`, `tests/components/requests-on-load.test.tsx`); the
+account page and Today holding their height while they load (B137, `tests/components/account-hub.test.tsx`, `tests/components/today-overview.test.tsx`);
+Malay and the staff dictionaries fetched only by a page that reads them, under a script budget per route (B95, B96, `tests/page-weight.test.ts`,
+`tests/components/deferred-language.test.tsx`, `tests/staff-i18n.test.ts`); a booking attempt claimed once across servers, coaches read a page at a time,
+a weekly series priced over its weeks in the button, and the family list naming the coach (the rest of B124, B140 to B144 and part of B145,
+`tests/booking-attempts.test.ts`, `tests/coach-finder.test.ts`, `tests/components/classes-coaching.test.tsx`, `tests/components/booking-sheet-safety.test.tsx`,
+`tests/family-bookings.test.ts`, `tests/components/family-and-cant-come.test.tsx`, `tests/search-groups.test.ts`). New open defects: B146 and B147. Two
+earlier runs failed, each on one test that raced under load, not on the application: on `936c474`, `tests/components/guide-tab.test.tsx` clicked
+before the plan's first read had started (`cec801d` waits for it, as its neighbour already did); on `cec801d`, on PostgreSQL 19,
+`tests/registration.test.ts` read a queued sign-up request after the route's worker had taken it (`455a9bc` checks the table's columns instead). The
+full acceptance run on `088fe51`, by hand before them, passed 111 of 111. Its build: `mysenam-build.tar.gz`, 29,365,328 bytes, SHA-256
+`1f003e755d57c0ef5296c22de15c4b0b09886da4fab64a54e0472eb353e4bb09`, build digest `a93d465db44c118a6b43533e337675ca80c368f2fd419ca7b0738bdffe502d19`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 210 of 210 passed |
+| Suite on PGlite | 8876 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 8891 |
+| Suite on PostgreSQL 19 | 8892 passed, 0 failed, **0 skipped**, of 8892; the server committed 3322 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
+Gaps: S38, S40, B97 (staff controls on a touch tablet), B98 (My Booking drawn on the server), B129, B134, B139 and B145 to B147 are open in
+[known limitations](../roadmap/known-limitations.md); no live integration has passed its check.
+
 #### 11 December 2026, commit `18cb6b1` (product redesign, phase 2: a walk-in from the day list, the customer's agenda, classes and coaching, one setup plan, the site's own dialogs everywhere; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
