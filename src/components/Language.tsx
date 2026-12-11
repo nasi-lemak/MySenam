@@ -131,7 +131,7 @@ export function LanguageToggle({ staff = false }: { staff?: boolean }) {
           aria-current={code === current ? "true" : undefined}
           title={LOCALE_NAMES[code]}
           // 44 pixels tall on a phone and any touch screen (B97), 28 with a mouse on a wider screen.
-          className={`inline-flex min-h-11 sm:min-h-7 pointer-coarse:min-h-11 min-w-10 items-center justify-center rounded-full px-2 text-xs font-semibold uppercase transition ${
+          className={`inline-flex min-h-11 sm:min-h-7 pointer-coarse:min-h-11 min-w-10 pointer-coarse:min-w-11 items-center justify-center rounded-full px-2 text-xs font-semibold uppercase transition ${
             code === current
               ? "bg-slate-900 text-white"
               : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"

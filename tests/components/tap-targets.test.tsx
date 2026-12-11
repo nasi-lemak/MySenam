@@ -284,7 +284,7 @@ describe("the staff dashboard on a touch screen (B97)", () => {
     expect(base).not.toMatch(/any-pointer/);
   });
 
-  it("draws the help tip's circle at 28 px with an invisible 44 px target round it, on any touch-capable screen", () => {
+  it("draws the help tip's circle at 28 px with a mouse and 44 px on a primary touch screen, with an invisible 44 px target for a hybrid's touch screen", () => {
     const css = source("src/app/globals.css");
     const halo = css.match(/@media \(any-pointer: coarse\) \{\s*\.tap-halo::after \{([^}]*)\}/)?.[1] ?? "";
     expect(halo).toMatch(/position: absolute/);
@@ -294,6 +294,18 @@ describe("the staff dashboard on a touch screen (B97)", () => {
     // Left as drawn by the dashboard's rule, which would otherwise grow it.
     expect(css).toMatch(/:where\(:not\(\.tap-halo\)\)/);
     const tip = source("src/components/admin/guide/HelpTip.tsx");
-    expect(tip).toMatch(/className=\{`\$\{TAP_HALO\} inline-flex h-7 w-7/);
+    expect(tip).toMatch(/className=\{`\$\{TAP_HALO\} inline-flex h-7 w-7 pointer-coarse:h-11 pointer-coarse:w-11 /);
+  });
+
+  it("grows what the measurement found under 44 px on touch: a receipt's link in a table, the footer's links, the language buttons, the set-score box", () => {
+    // Found by scripts/measure-staff-targets.mjs on a build (B97): a link alone in a table cell is inline, so the dashboard's
+    // min-height does not reach it; these have heights of their own, which win over the dashboard's rule.
+    for (const f of ["src/components/admin/ReceiptsPanel.tsx", "src/components/admin/CounterSalesPanel.tsx"])
+      expect(source(f)).toMatch(/className=\{`inline-flex items-center text-brand-700 (?:hover:)?underline \$\{STAFF_TAP\}`\}/);
+    const footer = source("src/app/layout.tsx").match(/className="inline-flex min-h-9[^"]*"/g) ?? [];
+    expect(footer.length).toBeGreaterThanOrEqual(6);
+    for (const c of footer) expect(tallOnCoarse(c.slice(11, -1))).toBe(true);
+    expect(source("src/components/Language.tsx")).toMatch(/min-w-10 pointer-coarse:min-w-11/);
+    expect(source("src/components/admin/TournamentsTab.tsx")).toMatch(/<span className="flex items-center gap-1\.5 pointer-coarse:min-h-11">\s*<input\s+type="checkbox"/);
   });
 });

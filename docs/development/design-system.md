@@ -56,8 +56,10 @@ The staff dashboard keeps its density with a mouse (28 to 40 px) and is 44 px to
   needs nothing: on the staff dashboard (`data-staff-surface`, `app/admin/layout.tsx`, its dialogs in the body
   included) the base rule in `app/globals.css` makes it 44 px tall and a button 44 px wide, its words centred. In the
   base layer, so a control's own size classes win; that is why a compact one carries `STAFF_TAP`.
-- **The visible size and the target are two things.** A control drawn small on purpose (the help tip's 28 px "?")
-  keeps its look with `TAP_HALO`: an invisible 44 by 44 area centred on it (`.tap-halo::after`). Only where nothing
+- **The visible size and the target are two things.** A control drawn small on purpose (the help tip's 28 px "?" with
+  a mouse) keeps its look with `TAP_HALO`: an invisible 44 by 44 area centred on it (`.tap-halo::after`). The help
+  tip sits close to fields, so where the primary pointer is coarse its circle itself is drawn 44 px and the halo adds
+  nothing; the halo serves a hybrid's secondary touch screen. Only where nothing
   else a person taps is within 22 px of its centre, so no two targets overlap; where controls sit closer (a row of
   chips, the steppers of *+ Extras*) the box itself grows instead. A box that grows changes the layout and never
   overlaps.
@@ -70,7 +72,10 @@ The staff dashboard keeps its density with a mouse (28 to 40 px) and is 44 px to
 - **Measured** in a browser by `scripts/measure-staff-targets.mjs` on a build: the dashboard's tabs on a phone
   (390 × 844), two tablets (1024 × 768, 820 × 1180) and a desktop with a mouse; it lists every control under 44 px
   on touch, by its target, any two targets that overlap, and the desktop's heights to compare with a run before a
-  change ([testing](testing.md#mobile-speed-and-accessibility) has how to run it).
+  change ([testing](testing.md#mobile-speed-and-accessibility) has how to run it). Measured on 11 December 2026 on a
+  build with synthetic data, twelve tabs and the walk-in sheet: on the phone and both tablets every control a person
+  taps is 44 px or more and no two targets overlap, the one exception being *Skip to content*, which is not drawn until
+  a keyboard focuses it; with a mouse the heights are as before the change (most between 28 and 36 px).
 
 ## Colour, type and space
 

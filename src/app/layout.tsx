@@ -104,14 +104,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link
                 prefetch={false}
                 href="/privacy"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.privacy")}
               </Link>
               <Link
                 prefetch={false}
                 href="/terms"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.terms")}
               </Link>
@@ -119,7 +119,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link
                   prefetch={false}
                   href="/list-your-venue"
-                  className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                  className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
                   {t("footer.listVenue")}
                 </Link>
@@ -128,7 +128,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link
                   prefetch={false}
                   href="/pricing"
-                  className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                  className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
                   {t("pricing.title")}
                 </Link>
@@ -136,14 +136,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link
                 prefetch={false}
                 href="/support"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("sup.footer")}
               </Link>
               <Link
                 prefetch={false}
                 href="/admin"
-                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
               >
                 {t("footer.staff")}
               </Link>

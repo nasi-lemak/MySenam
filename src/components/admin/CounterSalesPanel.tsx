@@ -1,5 +1,6 @@
 "use client";
 
+import { STAFF_TAP } from "../ui/Button";
 import { readJson } from "@/lib/read-response";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
@@ -253,7 +254,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
               <span className="flex items-center gap-3">
                 <span className="tabular-nums">{money(s.total)}</span>
                 {s.receipt && (
-                  <a href={s.receipt.path} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                  <a href={s.receipt.path} target="_blank" rel="noreferrer" className={`inline-flex items-center text-brand-700 hover:underline ${STAFF_TAP}`}>
                     {t("pos.receipt")}
                   </a>
                 )}

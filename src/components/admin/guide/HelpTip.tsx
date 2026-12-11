@@ -177,7 +177,7 @@ export function HelpTip({
           setOpen(true);
           load();
         }}
-        className={`${TAP_HALO} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-brand-400 bg-white text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${className}`}
+        className={`${TAP_HALO} inline-flex h-7 w-7 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-full border border-brand-400 bg-white text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${className}`}
       >
         <span aria-hidden="true">?</span>
       </button>

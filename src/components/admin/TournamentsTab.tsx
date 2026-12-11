@@ -1401,7 +1401,7 @@ function ScoringFields({ rules, onChange, disabled = false }: { rules: Competiti
       </label>
       {sc.kind === "sets" && (
         <label className={label}>
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 pointer-coarse:min-h-11">
             <input
               type="checkbox"
               disabled={disabled}
