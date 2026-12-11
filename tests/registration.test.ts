@@ -114,8 +114,12 @@ describe("starting to sign up", () => {
   it("takes the address only: a name, phone or password sent with it is not kept, and no account is made", async () => {
     const res = await start(req("/api/auth/register", { email: "old-form@signup.my", name: "Old Form", phone: "0129999999", password: "sent-too-early" }));
     expect(res.status).toBe(202);
-    const queued = (await getDb().prepare("SELECT * FROM registration_requests WHERE email = 'old-form@signup.my'").get()) as Record<string, unknown>;
-    expect(Object.keys(queued).sort()).toEqual(["created_at", "email", "id", "locale"]);
+    // A queued request has nowhere to keep them: its table holds the address, its language and when. (Read from the table's
+    // columns, not its row: the worker takes the row once the reply has gone, before a read over PostgreSQL's wire can see it.)
+    const columns = (await getDb()
+      .prepare("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'registration_requests'")
+      .all()) as { column_name: string }[];
+    expect(columns.map((c) => c.column_name).sort()).toEqual(["created_at", "email", "id", "locale"]);
     await settleRegistrationRequests();
     expect(await usersWith("old-form@signup.my")).toBe(0);
     expect(JSON.stringify(await getDb().prepare("SELECT * FROM registration_links WHERE email = 'old-form@signup.my'").all())).not.toContain("Old Form");
