@@ -333,7 +333,7 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | Checking or using a sign-up link | Same budget as signing in |
 | Booking lookup / cancel by code | 20 per 10 min |
 | The booker's split read, who has paid each share (`/api/bookings/split/shares`) | 60 per 10 min (every unpaid booking on the account page asks as it opens); a wrong code or number is answered as a booking not split |
-| Booking creation | 20 per hour |
+| Booking creation (`POST /api/bookings`) | 20 per hour per client address; the venue's own staff booking at their venue (a valid staff session past two-factor that reaches the venue booked) are counted instead per staff account, 300 an hour, and all of the venue's staff together 1,000 an hour, never by the address they share (`src/lib/booking-limit.ts`; `tests/staff-booking-limits.test.ts`). A forged or expired staff cookie, another venue's staff and customers get the per-address limit, which staff bookings do not use up. The two staff numbers are a security setting awaiting the owner's confirmation |
 | Reporting a problem to the platform's operator (`/api/support`; [support cases](../operations/pilot-daily-operations.md#support-cases)) | 5 per hour per client address; and 3 per hour for one email address given, from any address, since each case emails that address. A venue's staff (*Contact MySenam*, `/api/admin/support/contact`) are held to the same 3 an hour for their account's address. A form that fills the hidden `website` field is answered as if it went and nothing is kept. *We got your message* never repeats the message, and is held to the day's limit of 8 messages to one address, so the form cannot be used to send a stranger words of one's own |
 | A venue's door or turnstile on the entry endpoints | 600 per minute per key (the other keys: 120), so a busy gym's doors at opening are not turned away; each answer is still one credential looked up by its hash |
 | The MCP server without a key | 60 per minute ([MCP server](../integrations/mcp.md)); with a key, the public API's 120 per minute per key; signed in from an assistant, 120 per minute per connection |
@@ -341,7 +341,8 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | Exchanging or revoking an assistant's tokens (`/api/oauth/token`, `/api/oauth/revoke`) | 600 per 10 min (every connection of a provider refreshes from few addresses; the tokens cannot be guessed) |
 
 **Many customers behind one network** (a venue's own Wi-Fi, a mobile carrier's shared
-address) count together against every per-address number above: ten people asking for reset
+address) count together against every per-address number above (a venue's staff making
+bookings do not: they are counted per staff account): ten people asking for reset
 links from one lounge are well inside 30 an hour, but a sixth sign-up request in an hour from
 one address is turned away with `429`, and the pages that use a link or a password share the
 sign-in budget of 10 in 10 minutes. The two numbers a venue is likely to meet, sign-up
