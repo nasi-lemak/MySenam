@@ -6,6 +6,7 @@ import { safePath } from "@/lib/safe-path";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { GENDERS, type Gender } from "@/lib/who-shared";
+import { translateError } from "@/lib/i18n";
 
 /**
  * Which games the player plays in, for women-only and men-only games,
@@ -17,6 +18,7 @@ export default function AboutPage() {
   const [loaded, setLoaded] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const next = (() => {
     if (typeof window === "undefined") return "/account";
     const n = new URLSearchParams(window.location.search).get("next");
@@ -54,9 +56,14 @@ export default function AboutPage() {
           e.preventDefault();
           if (!gender) return;
           setBusy(true);
-          const res = await fetch("/api/my/about", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gender }) });
-          if (res.ok) window.location.href = next;
-          else setBusy(false);
+          setError(null);
+          const res = await fetch("/api/my/about", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gender }) }).catch(() => null);
+          if (res?.ok) window.location.href = next;
+          else {
+            // Not saved: said, as an alert, rather than the button simply coming back.
+            setError((res ? translateError(t, await readJson(res).catch(() => null)) : "") || t("auth.failed"));
+            setBusy(false);
+          }
         }}
         className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
       >
@@ -69,6 +76,11 @@ export default function AboutPage() {
             </span>
           </label>
         ))}
+        {error && (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {error}
+          </p>
+        )}
         <button disabled={!gender || busy} className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           {t("about.save")}
         </button>

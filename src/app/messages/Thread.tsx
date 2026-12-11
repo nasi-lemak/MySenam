@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -194,6 +195,8 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
     if (!res.ok) return setError(translateError(t, data));
     setDraft("");
     await load(latest.current, true);
+    // The message is in the thread: said, as the others' are said in the region below (a refusal is an alert).
+    announce(t("ann.done"));
   }
 
   async function post(path: string, body: object, ok: string) {
@@ -221,7 +224,10 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
 
   async function mute(muted: boolean) {
     const res = await fetch(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ muted }) });
-    if (res.ok) setView((v) => (v ? { ...v, muted } : v));
+    if (res.ok) {
+      setView((v) => (v ? { ...v, muted } : v));
+      announce(muted ? t("pmsg.muteNote") : t("ann.done"));
+    }
   }
 
   const when = (at: string) => new Intl.DateTimeFormat(t.locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(`${at.replace(" ", "T")}Z`));

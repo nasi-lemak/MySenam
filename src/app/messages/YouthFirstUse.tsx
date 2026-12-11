@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -32,6 +33,9 @@ export function YouthFirstUse({ onOpen }: { onOpen: (groupId: number) => void })
     const body = await readJson(res).catch(() => null);
     if (!res.ok) return setError(translateError(t, body));
     setData(body);
+    // A refusal is an alert below; what the change did is said as the group now shows it.
+    const now = (body?.groups as { groupId: number; active?: boolean }[] | undefined)?.find((g) => g.groupId === groupId);
+    announce(now?.active ? t("pmy.first.active") : t("ann.done"));
   }
 
   return (

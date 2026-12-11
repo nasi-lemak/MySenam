@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import type { ApprovalQuestion } from "@/lib/approvals";
 import { hasPhrase, sportLabel, translateError, type Phrase, type T } from "@/lib/i18n";
@@ -161,7 +162,9 @@ export function ApprovalForm({ info, onDone, initialFor }: { info: ApplyInfo; on
       if (!res.ok) throw new Error(explainApproval(t, body));
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("apr.failed"));
+      const message = err instanceof Error ? err.message : t("apr.failed");
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }

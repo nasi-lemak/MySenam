@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError, type T } from "@/lib/i18n";
@@ -65,6 +66,12 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
     void load();
   }, [load]);
 
+  // A refusal, shown below the extras and said to a screen reader (docs/development/design-system.md#announcing).
+  const fail = (message: string) => {
+    setError(message);
+    announce(message);
+  };
+
   const body = (extra: Record<string, unknown>) => JSON.stringify({ ...("gameId" in source ? { gameId: source.gameId } : source), ...extra });
 
   async function pay(purchaseId: number) {
@@ -76,7 +83,7 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
       if (!res.ok || typeof data.url !== "string") throw new Error(translateError(t, data) || t("pay.failed"));
       window.location.assign(data.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("pay.failed"));
+      fail(err instanceof Error ? err.message : t("pay.failed"));
       setBusy(null);
       await load();
     }
@@ -100,8 +107,9 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
       // Online where the venue takes payment online: straight to its page; at the counter otherwise.
       if (made && made.status === "owed" && made.amount > 0 && (data.state as unknown as ExtrasStateView | undefined)?.payOnline) return pay(made.id);
       setBusy(null);
+      announce(t("ann.done"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("xa.failed"));
+      fail(err instanceof Error ? err.message : t("xa.failed"));
       setBusy(null);
     }
   }
@@ -114,8 +122,9 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("xa.failed"));
       if (data.state) setState(data.state as unknown as ExtrasStateView);
+      announce(t("ann.done"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("xa.failed"));
+      fail(err instanceof Error ? err.message : t("xa.failed"));
     }
     setBusy(null);
   }

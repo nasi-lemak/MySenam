@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -92,6 +93,8 @@ function AskToPlay({ t, l, onDone }: { t: T; l: OpponentListing; onDone: () => v
     if (!r.ok) return setError(translateError(t, r.data) || t("opp.failed"));
     setOpen(false);
     onDone();
+    // The list shows the request; a refusal is an alert (docs/development/design-system.md#announcing).
+    announce(t("ann.done"));
   }
   if (!open)
     return (
@@ -169,6 +172,7 @@ function MyRequestCard({ t, r, onDone }: { t: T; r: MyOpponentRequest; onDone: (
     const res = await send(`/api/opponents/requests/${r.id}`, "POST", { action: "withdraw" });
     if (!res.ok) return setError(translateError(t, res.data) || t("opp.failed"));
     onDone();
+    announce(t("ann.done"));
   }
   return (
     <li className="space-y-2 rounded-lg bg-white p-3 text-sm shadow-sm" data-testid={`opp-request-${r.id}`}>
@@ -385,12 +389,14 @@ export function OpponentPanel({ code, sport }: { code: string; sport: string }) 
     setBusy(false);
     if (!r.ok) return setError(translateError(t, r.data) || t("opp.failed"));
     setListing((r.data as unknown as { listing: BookerListing }).listing);
+    announce(t("ann.done"));
   }
   async function answer(id: number, action: "accept" | "decline") {
     setError(null);
     const r = await send(`/api/opponents/requests/${id}`, "POST", { action });
     if (!r.ok) return setError(translateError(t, r.data) || t("opp.failed"));
     setListing((r.data as unknown as { listing: BookerListing }).listing);
+    announce(t("ann.done"));
   }
   async function withdraw() {
     if (!live) return;
@@ -399,6 +405,7 @@ export function OpponentPanel({ code, sport }: { code: string; sport: string }) 
     const r = await send(`/api/opponents/${live.id}`, "DELETE");
     if (!r.ok) return setError(translateError(t, r.data) || t("opp.failed"));
     await load();
+    announce(t("ann.done"));
   }
 
   if (!live) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -46,7 +47,9 @@ export function ChangePassword({ endpoint }: { endpoint: string }) {
       setCurrent("");
       setNext("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("auth.failed"));
+      const message = err instanceof Error ? err.message : t("auth.failed");
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { money } from "@/lib/region";
@@ -69,8 +70,12 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
       const data = await readJson(res);
       if (!res.ok) throw new Error(data.error);
       setLink(made(data));
+      // The link to send appears: said, with the message it goes with.
+      announce(t("ann.done"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }
@@ -164,6 +169,7 @@ export function SplitPay({ token }: { token: string }) {
         if (res?.ok && data.url) window.location.href = data.url;
         else {
           setError(data.error ?? t("pay.failed"));
+          announce(data.error ?? t("pay.failed"));
           setBusy(false);
         }
       }}

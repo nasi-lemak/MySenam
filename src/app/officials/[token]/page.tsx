@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -24,8 +25,17 @@ export default function OfficialPage() {
   const { token } = useParams<{ token: string }>();
   const [data, setData] = useState<{ official: Official; link?: { phase: "running" | "finished"; until: string | null }; tournament: TournamentDetail; day?: DayBoard | null; performance?: OfficialPerformanceView } | null>(null);
   const [gone, setGone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, showError] = useState<string | null>(null);
+  const [notice, showNotice] = useState<string | null>(null);
+  // What a call, a result or a correction did, or why not: shown above and said to a screen reader as it appears.
+  const setError = (text: string | null) => {
+    showError(text);
+    if (text) announce(text);
+  };
+  const setNotice = (text: string | null) => {
+    showNotice(text);
+    if (text) announce(text);
+  };
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/officials/${token}`, { cache: "no-store" });
@@ -52,6 +62,8 @@ export default function OfficialPage() {
     const out = await readJson(res);
     if (!res.ok) return setError(translateError(t, out) || out.error);
     setData((d) => (d ? { ...d, day: out.day } : d));
+    // The match shows its new state.
+    announce(t("ann.done"));
   }
   return (
     <div className="space-y-4">
@@ -222,7 +234,7 @@ function ClimbingRounds({
                   {r.status === "declined" && r.decisionNote ? `: ${r.decisionNote}` : ""}
                 </span>
                 {r.status === "open" && (
-                  <button className={small} onClick={() => void send({ action: "correction_withdraw", requestId: r.id })}>
+                  <button className={small} onClick={() => void send({ action: "correction_withdraw", requestId: r.id }).then((ok) => ok && announce(t("ofc1.of.req.withdrawn")))}>
                     {t("ofc1.of.withdraw")}
                   </button>
                 )}
@@ -315,6 +327,7 @@ function CorrectionAsk({
               if (await send({ action: "correction_request", matchId: m.id, reason, performances })) {
                 setOpen(false);
                 setReason("");
+                announce(t("ofc1.of.req.open"));
               }
             }}
           />

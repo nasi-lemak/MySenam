@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -57,7 +58,8 @@ export default function TeamPage() {
     void load();
   }, [load]);
 
-  async function call(method: "POST" | "PATCH", body: object): Promise<Record<string, unknown> | null> {
+  /** One change; a refusal is an alert above, and what worked is said (`said`, or null where the form shows its own status). */
+  async function call(method: "POST" | "PATCH", body: object, said: string | null = t("ann.done")): Promise<Record<string, unknown> | null> {
     setError(null);
     const res = await fetch(`/api/teams/${id}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const out = await readJson(res);
@@ -66,6 +68,7 @@ export default function TeamPage() {
       return null;
     }
     if (out.team) setTeam(out.team);
+    if (said) announce(said);
     return out;
   }
 
@@ -154,7 +157,7 @@ export default function TeamPage() {
         team.roster!
           .filter((m) => mineIds.has(m.id))
           .map((m) => (
-            <MemberDetails key={m.id} t={t} m={m} own={m.mine && !m.participantId} onSave={(birthDate, gender) => call("POST", { action: "details", memberId: m.id, birthDate: birthDate || undefined, gender: gender || undefined })} />
+            <MemberDetails key={m.id} t={t} m={m} own={m.mine && !m.participantId} onSave={(birthDate, gender) => call("POST", { action: "details", memberId: m.id, birthDate: birthDate || undefined, gender: gender || undefined }, null)} />
           ))}
 
       {captain && team.status === "active" && (
@@ -165,7 +168,7 @@ export default function TeamPage() {
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              void call("POST", { action: "inviteEmail", email }).then((out) => {
+              void call("POST", { action: "inviteEmail", email }, null).then((out) => {
                 if (out) {
                   setSent(true);
                   setEmail("");

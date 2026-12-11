@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -44,7 +45,11 @@ export default function ApplyForm({ paymentUnverified = false }: { paymentUnveri
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!pin) return setError(t("apply.needPin"));
+    if (!pin) {
+      setError(t("apply.needPin"));
+      announce(t("apply.needPin"));
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/venue-applications", {
@@ -54,11 +59,15 @@ export default function ApplyForm({ paymentUnverified = false }: { paymentUnveri
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("apply.failed"));
-      setSent({ to: form.email, confirm: data.emailSent !== false });
+      const confirm = data.emailSent !== false;
+      setSent({ to: form.email, confirm });
+      announce(`${t(confirm ? "apply.checkTitle" : "apply.doneTitle")} ${t(confirm ? "apply.checkBody" : "apply.doneBody", { email: form.email })}`);
       setForm(EMPTY);
       setPin(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("apply.failed"));
+      const message = err instanceof Error ? err.message : t("apply.failed");
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }

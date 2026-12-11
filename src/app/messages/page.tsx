@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -62,6 +63,8 @@ export default function MessagesPage() {
     const body = await readJson(res).catch(() => null);
     if (!res.ok) return setError(translateError(t, body));
     await load();
+    // The settings show the change; a refusal is an alert.
+    announce(t("ann.done"));
   }
 
   if (signedOut)

@@ -76,6 +76,19 @@ calls the browser's `confirm()` or `prompt()`, which `tests/no-native-dialogs-cu
 What an action did is said with `announce()` the moment the server confirms it, as well as shown. A failed request
 says what did not happen and keeps what the person typed.
 
+- **The words said are the words shown**, from the same phrase in the reader's language, and only in the announcer
+  (`#site-announcer`, outside `main`): never added to the page a second time. Where a screen shows nothing but the
+  change itself (a button that turns, a row that goes), it says *Done.* (`ann.done`).
+- **Not twice.** A refusal in a `FormError` or another alert, an outcome in a `role="status"` region, and a
+  confirmation dialog that takes the focus are already said; they are not announced as well.
+- **A component that hands its outcome to its caller** (`onDone`) says only its own refusals; the caller, which shows
+  the outcome, says it.
+
+Outside the staff dashboard every client file that writes calls `announce()`, says its outcomes in live regions of its
+own, or renders a component of ours that does; the few exceptions (a write that only reads, a page left on success)
+are listed with why in `tests/announced-results-customer.test.ts`. `tests/components/announced-results.test.tsx`
+checks what is said on booking, cancelling, joining a game, claiming a waiting-list place and account changes.
+
 ## Pages
 
 - **A skip link** (*Skip to content*) is the first thing a keyboard reaches on every page; `main` is its target.

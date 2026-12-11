@@ -7,6 +7,7 @@ import { formatHour } from "@/lib/time";
 import { Booking, Sport } from "@/lib/types";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import { announce } from "@/components/ui/Announcer";
 
 interface Success {
   booking: Booking;
@@ -33,8 +34,11 @@ export default function CheckInPage({ params }: { params: Promise<{ token: strin
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("checkin.failed"));
       setResult(data);
+      announce(`${t("checkin.doneTitle")} ${t("checkin.doneBody", { name: (data as Success).booking.name.split(" ")[0] })}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("checkin.failed"));
+      const message = err instanceof Error ? err.message : t("checkin.failed");
+      setError(message);
+      announce(`${t("checkin.failedTitle")} ${message}`);
     } finally {
       setBusy(false);
     }

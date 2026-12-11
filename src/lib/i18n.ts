@@ -6565,6 +6565,8 @@ const EN = {
   "pmy.sup.mute": "Pause sender",
   "pmy.sup.why": "Why? (kept in the group's record)",
   "pmy.sup.done": "Done.",
+  // Said to a screen reader when an action worked and the screen shows only the change (docs/development/design-system.md#announcing).
+  "ann.done": "Done.",
   "pmy.sup.paused": "Paused: {name}",
   "pmy.sup.pausedReport": "{name} (a report names them; paused until it is reviewed)",
   "pmy.sup.lift": "Lift",
@@ -13458,6 +13460,7 @@ const MS: Record<Phrase, string> = {
   "pmy.sup.mute": "Jeda penghantar",
   "pmy.sup.why": "Kenapa? (disimpan dalam rekod kumpulan)",
   "pmy.sup.done": "Selesai.",
+  "ann.done": "Selesai.",
   "pmy.sup.paused": "Dijeda: {name}",
   "pmy.sup.pausedReport": "{name} (laporan menamakan mereka; dijeda sehingga disemak)",
   "pmy.sup.lift": "Angkat",

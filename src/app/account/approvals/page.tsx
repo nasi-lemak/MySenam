@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApprovalRequest } from "@/lib/approvals";
@@ -31,6 +32,15 @@ export default function ApprovalsPage() {
   const [signedOut, setSignedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What a request, a renewal or an answer did, or why it did not, said as well as shown.
+  const tell = (text: string) => {
+    setNotice(text);
+    announce(text);
+  };
+  const fail = (text: string | null) => {
+    setError(text);
+    if (text) announce(text);
+  };
   const asked = useMemo(() => {
     if (typeof window === "undefined") return null;
     const q = new URLSearchParams(window.location.search);
@@ -84,7 +94,7 @@ export default function ApprovalsPage() {
           info={info}
           initialFor={asked?.forPerson ?? null}
           onDone={() => {
-            setNotice(t("apr.sent"));
+            tell(t("apr.sent"));
             window.history.replaceState(null, "", "/account/approvals");
             setInfo(undefined);
             void load();
@@ -101,10 +111,10 @@ export default function ApprovalsPage() {
             request={r}
             courts={courts[`${r.venueId}:${r.sport}`] ?? []}
             onChange={(msg) => {
-              if (msg) setNotice(msg);
+              if (msg) tell(msg);
               void load();
             }}
-            onError={setError}
+            onError={fail}
           />
         ))}
       </ul>

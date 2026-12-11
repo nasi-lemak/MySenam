@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -118,7 +119,10 @@ export function WithdrawPeople({
       setOptions(null);
       onDone(data.booking, o.who === "unnamed" ? t("ent.who.donePlace", { money: done }) : t("ent.who.done", { name: o.name ?? "", money: done }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("ent.who.failed"));
+      // What was withdrawn is the caller's to say (`onDone`); a refusal is said here, where it is shown.
+      const message = err instanceof Error ? err.message : t("ent.who.failed");
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }

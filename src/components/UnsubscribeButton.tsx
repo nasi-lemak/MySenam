@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { announce } from "@/components/ui/Announcer";
 import { useT } from "@/components/Language";
 
 /** Stop a venue's news; or, with `confirm`, say yes to it from the email that asked, with a way to say no. */
@@ -28,9 +29,17 @@ export function UnsubscribeButton({
       body: JSON.stringify(yes ? { token, confirm: true } : { token }),
     }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) setFailed(true);
-    else if (yes) setConfirmed(true);
-    else setDone(true);
+    // Said as it is shown (docs/development/design-system.md#announcing).
+    if (!res?.ok) {
+      setFailed(true);
+      announce(t("mkt.unsubBad"));
+    } else if (yes) {
+      setConfirmed(true);
+      announce(t("mkt.confirmDone", { venue: venueName }));
+    } else {
+      setDone(true);
+      announce(t("mkt.unsubDone", { venue: venueName }));
+    }
   }
   if (done) return <p>{t("mkt.unsubDone", { venue: venueName })}</p>;
   if (confirmed) return <p>{t("mkt.confirmDone", { venue: venueName })}</p>;
@@ -74,8 +83,13 @@ export function UnsubscribeButton({
             body: JSON.stringify({ token }),
           }).catch(() => null);
           setBusy(false);
-          if (res?.ok) setDone(true);
-          else setFailed(true);
+          if (res?.ok) {
+            setDone(true);
+            announce(t("mkt.unsubDone", { venue: venueName }));
+          } else {
+            setFailed(true);
+            announce(t("mkt.unsubBad"));
+          }
         }}
         className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
       >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { announce } from "@/components/ui/Announcer";
 import { readJson } from "@/lib/read-response";
 import type { Mark, Register, RegisterLine } from "@/lib/attendance";
 import type { RefusalBody } from "@/lib/i18n";
@@ -91,7 +92,8 @@ export function RegisterPanel({
     void refresh();
   }, [refresh]);
 
-  async function act(body: Record<string, unknown>) {
+  /** One change to the register, then the register read again; `said` is what worked, told to a screen reader (a refusal is an alert). */
+  async function act(body: Record<string, unknown>, said?: string) {
     setBusy(true);
     setError(null);
     try {
@@ -99,6 +101,7 @@ export function RegisterPanel({
       const data = await readJson(res);
       if (!res.ok) throw new Error(errorText(data, say("failed")));
       await refresh();
+      if (said) announce(said);
     } catch (err) {
       setError(err instanceof Error ? err.message : say("failed"));
     } finally {
@@ -162,7 +165,7 @@ export function RegisterPanel({
                     aria-pressed={l.mark === m}
                     aria-label={`${l.name}: ${say(m)}`}
                     disabled={busy || !mayWrite || needReason}
-                    onClick={() => void act({ action: "mark", key: l.key, mark: m, note: noteOf(l) })}
+                    onClick={() => void act({ action: "mark", key: l.key, mark: m, note: noteOf(l) }, `${l.name}: ${say(m)}`)}
                     className={`min-h-[36px] min-w-[72px] rounded-md border px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${
                       l.mark === m ? TONE[m] : "border-slate-300 bg-white text-slate-700 hover:border-brand-500"
                     }`}
@@ -227,7 +230,7 @@ export function RegisterPanel({
           onSubmit={(e) => {
             e.preventDefault();
             if (!walkIn.trim()) return;
-            void act({ action: "walkin", name: walkIn.trim() }).then(() => setWalkIn(""));
+            void act({ action: "walkin", name: walkIn.trim() }, `${walkIn.trim()}: ${say("walkInTag")}`).then(() => setWalkIn(""));
           }}
         >
           <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">

@@ -14,6 +14,7 @@ import type { MovePreview } from "@/lib/game-moves";
 import type { DifferenceChoice, MoveMoney } from "@/lib/move-money";
 import { DateWords } from "@/components/DateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /** What a change does to the price, said before it is confirmed (lib/move-money.ts): the price now and at the new time, and where the difference goes. */
 function moneyLines(t: ReturnType<typeof useT>, m: MoveMoney): string[] {
@@ -168,7 +169,10 @@ export function ChangeTime({
         m ? { money: m } : undefined
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change it");
+      // The move's outcome is the caller's to say (`onDone`); a refusal is said here, where it is shown.
+      const message = err instanceof Error ? err.message : "Could not change it";
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }

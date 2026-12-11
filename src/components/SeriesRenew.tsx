@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -103,6 +104,7 @@ export function SeriesRenew({
         link: typeof data.link === "string" ? data.link : null,
       });
       onRenewed?.();
+      announce(t("renew.done", { n: Array.isArray(data.bookings) ? data.bookings.length : 1, total: weeks }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("renew.failed"));
     } finally {

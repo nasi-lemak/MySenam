@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { ActivityGlyph } from "@/components/Glyph";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -70,6 +71,8 @@ export default function TeamLeaguePage() {
     }
     if (out.league) setLeague(out.league);
     else await load();
+    // The page shows the change; a screen reader hears that it worked (a refusal is an alert above).
+    announce(t("ann.done"));
     return true;
   }
 

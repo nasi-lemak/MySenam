@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { translateError, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
@@ -59,8 +60,13 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
     setError(null);
     const res = await fetch(`/api/games/${g.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "link", hours: 72 }) });
     const data = await readJson(res);
-    if (!res.ok) return setError(data.error);
+    if (!res.ok) {
+      setError(data.error);
+      announce(data.error);
+      return;
+    }
     setLink(data);
+    announce(t("ann.done"));
   }
 
   return (

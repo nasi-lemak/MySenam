@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { Booking, ClassSession } from "@/lib/types";
@@ -82,8 +83,17 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
       }
       if (!res.ok) throw new Error(translateError(t, data) || t("claim.failed"));
       setResult(data);
+      // The place is theirs (or held until paid): said as the heading and its first line say it.
+      const won = data as Claimed;
+      announce(
+        [won.holdUntil ? t("hold.title") : t("claim.yoursTitle"), won.session ? t("claim.with", { name: won.session.name, instructor: won.session.instructor }) : won.court?.name]
+          .filter(Boolean)
+          .join(" ")
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("claim.failed"));
+      const message = err instanceof Error ? err.message : t("claim.failed");
+      setError(message);
+      announce(`${t("claim.goneTitle")} ${message}`);
     } finally {
       setBusy(false);
     }

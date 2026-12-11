@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { translateError, type T } from "@/lib/i18n";
 import { money } from "@/lib/region";
@@ -66,9 +67,12 @@ export function SeriesCancel({
       const res = await post({ codes: picked.map((w) => w.code), acceptLate: picked.filter((w) => w.outcome === "late").map((w) => w.code) });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("mine.cancelFailed"));
+      // What was cancelled is the caller's to say (`onDone`); a refusal is said here, where it is shown.
       onDone(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("mine.cancelFailed"));
+      const message = err instanceof Error ? err.message : t("mine.cancelFailed");
+      setError(message);
+      announce(message);
     } finally {
       setBusy(false);
     }
