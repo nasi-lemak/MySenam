@@ -6,6 +6,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { BookingsTab } from "../../src/components/admin/BookingsTab";
 import { CancelPolicyEditor } from "../../src/components/admin/CancelPolicyEditor";
 import { CourtPeakLights } from "../../src/components/admin/CourtPeakLights";
+import { ErrorsPanel } from "../../src/components/admin/ErrorsPanel";
+import { SetupChecklist } from "../../src/components/admin/SetupChecklist";
+import { SystemHealth } from "../../src/components/admin/SystemHealth";
 import { ResourceHeadings } from "../../src/components/admin/ResourceHeadings";
 import { TimeZoneEditor } from "../../src/components/admin/TimeZoneEditor";
 import { useAnnounce } from "../../src/components/admin/useAnnounce";
@@ -237,5 +240,76 @@ describe("a booking cancelled at the counter", () => {
     expect(alert).toBeTruthy();
     await settle();
     expect(said()).not.toContain("This booking has already started.");
+  });
+});
+
+describe("a refusal shown as well as said (B146)", () => {
+  /**
+   * The refusal's words are on the page, where a sighted person looks, and said through the announcer, from the one
+   * message: shown in a line that is not itself a live region, so a screen reader hears it once.
+   */
+  async function shownAndSaid(text: string) {
+    const lines = screen.queryAllByText(text).filter((el) => el.id !== ANNOUNCER_ID);
+    expect(lines, `${text} on the page`).toHaveLength(1);
+    const line = lines[0];
+    expect(line.closest("[aria-hidden='true'], .sr-only, [hidden]"), "shown, not hidden").toBeNull();
+    expect(line.closest("[role='alert'], [role='status'], [aria-live]"), "not a live region of its own, so not said twice").toBeNull();
+    await waitFor(() => expect(said()).toBe(text));
+  }
+
+  it("marking an error fixed: refused, its words under the error and said; then fixed, gone and Saved. said", async () => {
+    const error = { id: 4, source: "server", name: "TypeError", message: "x is undefined", stack: null, path: "/api/x", method: "GET", count: 2, firstAt: "2026-12-01T01:00:00Z", lastAt: "2026-12-10T01:00:00Z", resolvedAt: null };
+    answers["GET /api/admin/errors"] = { ok: true, body: { errors: [error], sentry: false } };
+    answers["POST /api/admin/errors"] = { ok: false, body: { error: "Only the platform owner can do that." } };
+    const { container } = withAnnouncer(<ErrorsPanel />);
+    await settle();
+    container.querySelector("details")!.open = true;
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Fixed" })));
+    expect(sent.at(-1)).toEqual({ method: "POST", url: "/api/admin/errors", body: { id: 4 } });
+    await shownAndSaid("Only the platform owner can do that.");
+
+    // Unreachable: the staff's own words for trying again, shown and said alike.
+    answers["POST /api/admin/errors"] = { ok: false, body: {} };
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Fixed" })));
+    expect(shown("Only the platform owner can do that.")).toBe(false);
+    await shownAndSaid("That did not work. Try again.");
+
+    answers["POST /api/admin/errors"] = { ok: true, body: { errors: [error] } };
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Fixed" })));
+    expect(shown("That did not work. Try again.")).toBe(false);
+    await waitFor(() => expect(said()).toBe("Saved."));
+  });
+
+  it("the setup checklist's details checked and dismiss: refused, its words shown and said", async () => {
+    const setup = { venueId: 7, courts: 1, detailsChecked: false, testBooking: false, onlinePayment: false, photos: false, facilities: false, dismissed: false, complete: false };
+    answers["GET /api/admin/setup"] = { ok: true, body: setup };
+    answers["POST /api/admin/setup"] = { ok: false, body: { error: "Only a manager can do that." } };
+    withAnnouncer(<SetupChecklist venueId={7} refreshKey="today" onGo={() => {}} />);
+    await settle();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "They are right as they are" })));
+    expect(sent.at(-1)).toEqual({ method: "POST", url: "/api/admin/setup", body: { venueId: 7, action: "detailsChecked" } });
+    await shownAndSaid("Only a manager can do that.");
+
+    answers["POST /api/admin/setup"] = { ok: false, body: { error: "Venue not found." } };
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Hide this; I know my way round" })));
+    expect(sent.at(-1)).toEqual({ method: "POST", url: "/api/admin/setup", body: { venueId: 7, action: "dismiss" } });
+    expect(shown("Only a manager can do that.")).toBe(false);
+    await shownAndSaid("Venue not found.");
+  });
+
+  it("clearing a system alert: refused, its words under the alert and said", async () => {
+    const alert = { key: "scheduler", subject: "Reminders failed", subjectPhrase: null, lastDetail: null, detailPhrases: null, count: 3, firstAt: "2026-12-01T01:00:00Z", lastAt: "2026-12-10T01:00:00Z", lastSentAt: null };
+    answers["GET /api/admin/system"] = { ok: true, body: { alerts: [alert], scheduler: { enabled: true, alive: true } } };
+    answers["POST /api/admin/system"] = { ok: false, body: { error: "Only the platform owner can do that." } };
+    withAnnouncer(<SystemHealth />);
+    await settle();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Dealt with" })));
+    expect(sent.at(-1)).toEqual({ method: "POST", url: "/api/admin/system", body: { key: "scheduler" } });
+    await shownAndSaid("Only the platform owner can do that.");
+
+    answers["POST /api/admin/system"] = { ok: true, body: { alerts: [] } };
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Dealt with" })));
+    expect(shown("Only the platform owner can do that.")).toBe(false);
+    await waitFor(() => expect(said()).toBe("Saved."));
   });
 });

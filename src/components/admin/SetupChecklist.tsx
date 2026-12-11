@@ -8,6 +8,7 @@ import { setPlaceParams } from "./place";
 import { revealWhenReady } from "./reveal";
 import { useTabName } from "./TabNames";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 interface VenueSetup {
   venueId: number;
@@ -77,6 +78,9 @@ export function SetupChecklist({
   const [open, setOpen] = useState(startOpen && !compact);
   // Bumped when something is saved under Venue details ("setup:refresh"), which changes no tab or court count.
   const [saved, setSaved] = useState(0);
+  // A refused *details checked* or *dismiss*: shown and said, the same words (docs/development/design-system.md#announcing).
+  const [refused, setRefused] = useState<string | null>(null);
+  useAnnounce(refused);
 
   useEffect(() => {
     const bump = () => setSaved((n) => n + 1);
@@ -92,14 +96,14 @@ export function SetupChecklist({
   }, [venueId, refreshKey, saved]);
 
   async function act(action: "detailsChecked" | "dismiss") {
+    setRefused(null);
     const res = await fetch("/api/admin/setup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ venueId, action }),
     });
     const data = await readJson(res);
-    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
-    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    if (!res.ok) return setRefused(t.err(data, t("c.tryAgain")));
     setSetup(data);
     announce(t("c.saved"));
   }
@@ -241,6 +245,7 @@ export function SetupChecklist({
       >
         {t("set.hide")}
       </button>
+      {refused && <p className="mt-2 text-sm font-medium text-red-700">{refused}</p>}
         </>
       )}
     </section>
