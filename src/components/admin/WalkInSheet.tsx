@@ -79,7 +79,11 @@ export function WalkInSheet({
   const t = useStaffT();
   const ids = useId();
   const errorId = `${ids}-error`;
-  const [venueId, setVenueId] = useState<number>(() => (startVenueId && venues.some((v) => v.id === startVenueId) ? startVenueId : venues[0]?.id ?? 0));
+  const [venueId, setVenueId] = useState<number>(() =>
+    startVenueId && venues.some((v) => v.id === startVenueId)
+      ? startVenueId
+      : (venues[0]?.id ?? 0),
+  );
   const venue = venues.find((v) => v.id === venueId);
 
   // What is free on the day, as the venue's own page reads it for its staff (GET /api/availability).
@@ -90,21 +94,31 @@ export function WalkInSheet({
     let live = true;
     setRows(null);
     setLoadError(null);
-    fetch(`/api/availability?venueId=${venueId}&date=${date}`, { cache: "no-store" })
+    fetch(`/api/availability?venueId=${venueId}&date=${date}`, {
+      cache: "no-store",
+    })
       .then(async (res) => {
         const data = await readJson(res);
         if (!live) return;
-        if (!res.ok || !Array.isArray(data?.availability)) throw new Error(t.err(data, t("wi.loadFailed")));
+        if (!res.ok || !Array.isArray(data?.availability))
+          throw new Error(t.err(data, t("wi.loadFailed")));
         setRows(data.availability as CourtAvailability[]);
         setZone(typeof data.timeZone === "string" ? data.timeZone : undefined);
       })
-      .catch((err) => live && setLoadError(err instanceof Error ? err.message : t("wi.loadFailed")));
+      .catch(
+        (err) =>
+          live &&
+          setLoadError(err instanceof Error ? err.message : t("wi.loadFailed")),
+      );
     return () => {
       live = false;
     };
   }, [venueId, date, t]);
 
-  const offered = useMemo(() => (rows ?? []).filter((a) => bookableHere(a) && a.starts.length > 0), [rows]);
+  const offered = useMemo(
+    () => (rows ?? []).filter((a) => bookableHere(a) && a.starts.length > 0),
+    [rows],
+  );
   const elsewhere = (rows ?? []).some((a) => !bookableHere(a));
   const manySports = new Set(offered.map((a) => a.court.sport)).size > 1;
 
@@ -117,23 +131,32 @@ export function WalkInSheet({
   const lengths = row && option ? startLengths(row.policy, option) : [];
   useEffect(() => {
     if (offered.length === 0) return;
-    if (!offered.some((a) => a.court.id === courtId)) setCourtId(offered[0].court.id);
+    if (!offered.some((a) => a.court.id === courtId))
+      setCourtId(offered[0].court.id);
   }, [offered, courtId]);
   useEffect(() => {
     if (!row) return;
-    if (start === null || !row.starts.some((s) => s.minute === start)) setStart(row.starts[0]?.minute ?? null);
+    if (start === null || !row.starts.some((s) => s.minute === start))
+      setStart(row.starts[0]?.minute ?? null);
   }, [row, start]);
   useEffect(() => {
     if (!row || !option) return;
     const fit = startLengths(row.policy, option);
-    if (length === null || !fit.includes(length)) setLength(fit.includes(row.policy.defaultLength) ? row.policy.defaultLength : (fit[0] ?? null));
+    if (length === null || !fit.includes(length))
+      setLength(
+        fit.includes(row.policy.defaultLength)
+          ? row.policy.defaultLength
+          : (fit[0] ?? null),
+      );
   }, [row, option, length]);
 
   // How many, where the court is priced or filled by the place (as the counter form counts them).
   const most = row ? placesPerBooking(row.court) : 1;
   const counted = most > 1;
   const [players, setPlayers] = useState<number | null>(null);
-  const places = counted ? Math.min(players ?? (row && row.court.capacity > 1 ? 1 : 2), most) : undefined;
+  const places = counted
+    ? Math.min(players ?? (row && row.court.capacity > 1 ? 1 : 2), most)
+    : undefined;
 
   // The price, as the server will charge it (GET /api/quote), with no concession, code or extras.
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -143,9 +166,15 @@ export function WalkInSheet({
     if (!row || start === null || end === null) return;
     let live = true;
     const timer = setTimeout(() => {
-      fetch(`/api/quote?courtId=${row.court.id}&sport=${row.court.sport}&date=${date}&start=${start}&end=${end}${places !== undefined ? `&players=${places}` : ""}`, { cache: "no-store" })
+      fetch(
+        `/api/quote?courtId=${row.court.id}&sport=${row.court.sport}&date=${date}&start=${start}&end=${end}${places !== undefined ? `&players=${places}` : ""}`,
+        { cache: "no-store" },
+      )
         .then((res) => readJson(res))
-        .then((data) => live && typeof data?.total === "number" && setQuote(data as Quote))
+        .then(
+          (data) =>
+            live && typeof data?.total === "number" && setQuote(data as Quote),
+        )
         .catch(() => {});
     }, 200);
     return () => {
@@ -153,8 +182,14 @@ export function WalkInSheet({
       clearTimeout(timer);
     };
   }, [row, date, start, end, places]);
-  const total = quote ? priceWithConcession({ court: quote.court, fees: quote.fees, lights: quote.lights ?? 0 }, 0) : null;
-  const quoteRefused = quote !== null && !quote.allowed ? t.err(quote, t("wi.failed")) : null;
+  const total = quote
+    ? priceWithConcession(
+        { court: quote.court, fees: quote.fees, lights: quote.lights ?? 0 },
+        0,
+      )
+    : null;
+  const quoteRefused =
+    quote !== null && !quote.allowed ? t.err(quote, t("wi.failed")) : null;
 
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
@@ -171,7 +206,10 @@ export function WalkInSheet({
   }, [courtId, start, length, date]);
   // The price the server answered with when it differed from the one shown: pressing again books at it.
   const [acceptedTotal, setAcceptedTotal] = useState<number | null>(null);
-  useEffect(() => setAcceptedTotal(null), [courtId, start, length, date, places]);
+  useEffect(
+    () => setAcceptedTotal(null),
+    [courtId, start, length, date, places],
+  );
 
   const [error, setError] = useState<string | null>(null);
   const [notReached, setNotReached] = useState(false);
@@ -226,8 +264,14 @@ export function WalkInSheet({
         setNotReached(true);
         return;
       }
-      if (!res.ok && data?.code === "ATTEMPT_KEY_TAKEN") attemptKey.current = newAttemptKey();
-      if (!res.ok && data?.code === "PRICE_CHANGED" && typeof data?.vars?.cents === "number") setAcceptedTotal(data.vars.cents);
+      if (!res.ok && data?.code === "ATTEMPT_KEY_TAKEN")
+        attemptKey.current = newAttemptKey();
+      if (
+        !res.ok &&
+        data?.code === "PRICE_CHANGED" &&
+        typeof data?.vars?.cents === "number"
+      )
+        setAcceptedTotal(data.vars.cents);
       if (!res.ok || typeof data?.booking?.code !== "string") {
         setError(t.err(data, t("wi.failed")));
         return;
@@ -243,12 +287,21 @@ export function WalkInSheet({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ code }),
           });
-          if (!inRes.ok) notIn = t.err(await readJson(inRes), t("bk.checkInFailed"));
+          if (!inRes.ok)
+            notIn = t.err(await readJson(inRes), t("bk.checkInFailed"));
         } catch {
           notIn = t("bk.checkInFailed");
         }
       }
-      onBooked({ code, date: typeof data.booking.date === "string" ? data.booking.date : date, court: row.court.name, start, via, checkedIn: askedIn && notIn === null, notIn });
+      onBooked({
+        code,
+        date: typeof data.booking.date === "string" ? data.booking.date : date,
+        court: row.court.name,
+        start,
+        via,
+        checkedIn: askedIn && notIn === null,
+        notIn,
+      });
     } finally {
       setSending(null);
     }
@@ -258,7 +311,8 @@ export function WalkInSheet({
     row && start !== null
       ? `/venue/${venueId}?court=${row.court.id}&date=${date}&start=${start}&sport=${encodeURIComponent(row.court.sport)}&desk=1`
       : `/venue/${venueId}?date=${date}&desk=1`;
-  const field = "mt-1 min-h-8 rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
+  const field =
+    "mt-1 min-h-8 rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
   const label = "flex flex-col text-xs font-medium text-slate-600";
   const blocked = sending !== null || total === null || quoteRefused !== null;
 
@@ -275,14 +329,22 @@ export function WalkInSheet({
     >
       <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-slate-900">
         {t("wi.title")}
-        <span className="text-sm font-normal text-slate-600">{longDate(date, t.locale)}</span>
+        <span className="text-sm font-normal text-slate-600">
+          {longDate(date, t.locale)}
+        </span>
       </h2>
 
       <div className="mt-3 flex flex-wrap items-end gap-3">
         {venues.length > 1 && (
-          <label className={label}>
-            {t("wi.venue")}
-            <select value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={field}>
+          <label className={label} htmlFor={`${ids}-venue`}>
+            <span id={`${ids}-venue-name`}>{t("wi.venue")}</span>
+            <select
+              id={`${ids}-venue`}
+              aria-labelledby={`${ids}-venue-name`}
+              value={venueId}
+              onChange={(e) => setVenueId(Number(e.target.value))}
+              className={field}
+            >
               {venues.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -292,9 +354,11 @@ export function WalkInSheet({
           </label>
         )}
         {offered.length > 0 && (
-          <label className={label}>
-            {t("wi.court")}
+          <label className={label} htmlFor={`${ids}-court`}>
+            <span id={`${ids}-court-name`}>{t("wi.court")}</span>
             <select
+              id={`${ids}-court`}
+              aria-labelledby={`${ids}-court-name`}
               value={courtId ?? ""}
               onChange={(e) => {
                 setCourtId(Number(e.target.value));
@@ -305,16 +369,24 @@ export function WalkInSheet({
             >
               {offered.map((a) => (
                 <option key={a.court.id} value={a.court.id}>
-                  {manySports ? `${a.court.name} · ${sportLabel(t.customer, a.court.sport)}` : a.court.name}
+                  {manySports
+                    ? `${a.court.name} · ${sportLabel(t.customer, a.court.sport)}`
+                    : a.court.name}
                 </option>
               ))}
             </select>
           </label>
         )}
         {lengths.length > 0 && (
-          <label className={label}>
-            {t("wi.length")}
-            <select value={length ?? ""} onChange={(e) => setLength(Number(e.target.value))} className={field}>
+          <label className={label} htmlFor={`${ids}-length`}>
+            <span id={`${ids}-length-name`}>{t("wi.length")}</span>
+            <select
+              id={`${ids}-length`}
+              aria-labelledby={`${ids}-length-name`}
+              value={length ?? ""}
+              onChange={(e) => setLength(Number(e.target.value))}
+              className={field}
+            >
               {lengths.map((l) => (
                 <option key={l} value={l}>
                   {lengthLabel(t.customer, l)}
@@ -324,9 +396,15 @@ export function WalkInSheet({
           </label>
         )}
         {counted && (
-          <label className={label}>
-            {t("wi.players")}
-            <select value={places} onChange={(e) => setPlayers(Number(e.target.value))} className={field}>
+          <label className={label} htmlFor={`${ids}-players`}>
+            <span id={`${ids}-players-name`}>{t("wi.players")}</span>
+            <select
+              id={`${ids}-players`}
+              aria-labelledby={`${ids}-players-name`}
+              value={places}
+              onChange={(e) => setPlayers(Number(e.target.value))}
+              className={field}
+            >
               {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {n}
@@ -337,14 +415,25 @@ export function WalkInSheet({
         )}
       </div>
 
-      {rows === null && !loadError && <p className="mt-3 text-sm text-slate-500">{t("wi.loading")}</p>}
+      {rows === null && !loadError && (
+        <p className="mt-3 text-sm text-slate-500">{t("wi.loading")}</p>
+      )}
       <FormError id={`${ids}-load`} message={loadError} className="mt-3" />
-      {rows !== null && offered.length === 0 && <p className="mt-3 text-sm text-slate-600">{t("wi.nothingFree", { venue: venue?.name ?? "" })}</p>}
+      {rows !== null && offered.length === 0 && (
+        <p className="mt-3 text-sm text-slate-600">
+          {t("wi.nothingFree", { venue: venue?.name ?? "" })}
+        </p>
+      )}
 
       {row && (
         <fieldset className="mt-3">
-          <legend className="text-xs font-medium text-slate-600">{t("wi.times", { court: row.court.name })}</legend>
-          <div className="mt-1 flex flex-wrap gap-1.5" data-testid="walk-in-times">
+          <legend className="text-xs font-medium text-slate-600">
+            {t("wi.times", { court: row.court.name })}
+          </legend>
+          <div
+            className="mt-1 flex flex-wrap gap-1.5"
+            data-testid="walk-in-times"
+          >
             {row.starts.map((s) => (
               <button
                 key={s.minute}
@@ -352,7 +441,9 @@ export function WalkInSheet({
                 aria-pressed={s.minute === start}
                 onClick={() => setStart(s.minute)}
                 className={`min-h-8 rounded-md border px-2.5 text-sm font-medium ${
-                  s.minute === start ? "border-primary bg-primary text-white" : "border-slate-300 bg-white text-slate-800 hover:border-brand-500"
+                  s.minute === start
+                    ? "border-primary bg-primary text-white"
+                    : "border-slate-300 bg-white text-slate-800 hover:border-brand-500"
                 }`}
               >
                 {formatMinute(s.minute, t.locale)}
@@ -364,11 +455,23 @@ export function WalkInSheet({
 
       {row && start !== null && length !== null && (
         <p className="mt-3 text-sm text-slate-800" data-testid="walk-in-choice">
-          {t("wi.choice", { court: row.court.name, from: formatMinute(start, t.locale), to: formatMinute(start + length, t.locale) })}{" "}
-          <span className="font-semibold">{total === null ? t("wi.pricing") : total === 0 ? t("wi.free") : money(total)}</span>
+          {t("wi.choice", {
+            court: row.court.name,
+            from: formatMinute(start, t.locale),
+            to: formatMinute(start + length, t.locale),
+          })}{" "}
+          <span className="font-semibold">
+            {total === null
+              ? t("wi.pricing")
+              : total === 0
+                ? t("wi.free")
+                : money(total)}
+          </span>
         </p>
       )}
-      {quoteRefused && <p className="mt-1 text-sm text-amber-800">{quoteRefused}</p>}
+      {quoteRefused && (
+        <p className="mt-1 text-sm text-amber-800">{quoteRefused}</p>
+      )}
 
       {row && (
         <div className="mt-3 flex flex-wrap items-start gap-3">
@@ -399,22 +502,53 @@ export function WalkInSheet({
           </div>
           <label className={label}>
             {t("wi.name")}
-            <input required minLength={2} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-52`} />
+            <input
+              required
+              minLength={2}
+              autoComplete="off"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={`${field} w-52`}
+            />
           </label>
           <label className={label}>
             {t("wi.email")}
-            <input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={`${field} w-56`} />
+            <input
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={`${field} w-56`}
+            />
           </label>
         </div>
       )}
 
-      {row && venue && <WaiverTick venueId={venueId} venueName={venue.name} checked={agreeWaiver} onChange={setAgreeWaiver} />}
+      {row && venue && (
+        <WaiverTick
+          venueId={venueId}
+          venueName={venue.name}
+          checked={agreeWaiver}
+          onChange={setAgreeWaiver}
+        />
+      )}
 
       <FormError id={errorId} message={error} className="mt-3" />
       {notReached && (
-        <div role="alert" data-testid="walk-in-not-reached" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <div
+          role="alert"
+          data-testid="walk-in-not-reached"
+          className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
           <p>{t("wi.notReached")}</p>
-          <Button variant="secondary" size="sm" className="mt-2" busy={sending !== null} busyLabel={t("wi.booking")} onClick={() => void send(lastVia.current)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            busy={sending !== null}
+            busyLabel={t("wi.booking")}
+            onClick={() => void send(lastVia.current)}
+          >
             {t("wi.retry")}
           </Button>
         </div>
@@ -424,7 +558,12 @@ export function WalkInSheet({
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {isToday && (
             <label className="inline-flex min-h-8 items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" className="h-5 w-5" checked={checkInNow} onChange={(e) => setCheckInNow(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                checked={checkInNow}
+                onChange={(e) => setCheckInNow(e.target.checked)}
+              />
               {t("wi.checkInNow")}
             </label>
           )}
@@ -435,17 +574,33 @@ export function WalkInSheet({
               onPay={(via) => void send(via)}
             />
           )}
-          <Button type="submit" variant="commit" size="sm" disabled={blocked} busy={sending === "unpaid"} busyLabel={t("wi.booking")}>
-            {total === null ? t("wi.book") : total === 0 ? t("wi.book") : t("wi.bookUnpaid", { amount: money(total) })}
+          <Button
+            type="submit"
+            variant="commit"
+            size="sm"
+            disabled={blocked}
+            busy={sending === "unpaid"}
+            busyLabel={t("wi.booking")}
+          >
+            {total === null
+              ? t("wi.book")
+              : total === 0
+                ? t("wi.book")
+                : t("wi.bookUnpaid", { amount: money(total) })}
           </Button>
         </div>
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-        <a href={fullForm} className={buttonClass({ variant: "link", size: "sm" })}>
+        <a
+          href={fullForm}
+          className={buttonClass({ variant: "link", size: "sm" })}
+        >
           {t("wi.fullForm")}
         </a>
-        <span className="min-w-0 flex-1">{t(elsewhere ? "wi.fullFormHelpLanes" : "wi.fullFormHelp")}</span>
+        <span className="min-w-0 flex-1">
+          {t(elsewhere ? "wi.fullFormHelpLanes" : "wi.fullFormHelp")}
+        </span>
         <Button variant="secondary" size="sm" onClick={onClose}>
           {t("c.close")}
         </Button>

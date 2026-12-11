@@ -44,7 +44,7 @@ export function FocusPanel({ label, onClose, testId, children }: { label: string
           close.current();
         }
       }}
-      className="scroll-mt-4 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+      className="scroll-mt-20 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
     >
       {children}
     </div>

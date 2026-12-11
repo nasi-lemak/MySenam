@@ -89,6 +89,17 @@ export async function fitsScreen(page: Page): Promise<number> {
   return page.evaluate((w) => document.documentElement.scrollWidth - (w ?? window.innerWidth), width);
 }
 
+/**
+ * A page whose `getByText` finds what a person sees: the site's live region (`#site-announcer`, components/ui/Announcer.tsx)
+ * repeats a notice already on the screen for screen readers, outside `main` and drawn nowhere, so a scenario looking for
+ * the notice would otherwise find it twice. Scenarios that check the announcement itself read `#site-announcer`.
+ */
+export function sighted(page: Page): Page {
+  const getByText = page.getByText.bind(page);
+  page.getByText = (text, options) => getByText(text, options).and(page.locator(":not(#site-announcer)"));
+  return page;
+}
+
 export class Scenario {
   readonly dir: string;
   readonly actors: Actor[] = [];
@@ -110,7 +121,7 @@ export class Scenario {
       recordVideo: { dir: path.join(this.dir, "video", name.toLowerCase()), size: DEVICES[device].viewport },
     });
     await context.tracing.start({ screenshots: true, snapshots: true, title: `${this.title}: ${name}` });
-    const page = await context.newPage();
+    const page = sighted(await context.newPage());
     emailCounter++;
     const actor: Actor = {
       name,
