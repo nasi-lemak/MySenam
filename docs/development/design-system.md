@@ -18,6 +18,7 @@ styles in use).
 | --- | --- | --- |
 | `Button`, `ButtonLink`, `buttonClass` | `ui/Button.tsx` | Every button and button-looking link: six jobs (below), three sizes, a `busy` state |
 | `ConfirmDialog`, `useConfirm` | `ui/ConfirmDialog.tsx` | In place of the browser's `confirm()`: says the consequence, starts on the safe choice |
+| `AskTextDialog`, `useAskText` | `ui/ConfirmDialog.tsx` | In place of the browser's `prompt()`: a labelled field, an answer required where it must be, `null` when closed |
 | `FormError`, `invalidProps` | `ui/FormError.tsx` | A form's error as an alert, with the fields it concerns marked invalid |
 | `Announcer`, `announce` | `ui/Announcer.tsx` | The one live region: what an action did, said to a screen reader |
 | `Dialog` | `components/Dialog.tsx` | Every overlay: focus moved in, kept in, Escape, given back |
@@ -66,7 +67,8 @@ Labels are visible and stay visible. An error is a `FormError` (an alert), and t
 ## Confirming
 
 Destructive and money-moving actions use `ConfirmDialog`, never `confirm()`. Its body says the consequence in plain
-words: where the money goes, what is released, who is told. The cancel choice has the focus first.
+words: where the money goes, what is released, who is told. The cancel choice has the focus first. A reason or a
+note is asked with `useAskText`, never `prompt()`.
 
 ## Announcing
 

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button, ButtonLink, buttonClass } from "../../src/components/ui/Button";
 import { Announcer, announce, ANNOUNCER_ID } from "../../src/components/ui/Announcer";
 import { FormError, invalidProps } from "../../src/components/ui/FormError";
-import { useConfirm } from "../../src/components/ui/ConfirmDialog";
+import { useAskText, useConfirm } from "../../src/components/ui/ConfirmDialog";
 
 /**
  * The shared component layer (docs/development/design-system.md): one button with jobs and sizes, one way to confirm
@@ -111,5 +111,40 @@ describe("confirming in place of the browser's confirm()", () => {
     fireEvent.click(screen.getByRole("button", { name: /open/ }));
     await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }));
     expect(answers).toEqual([false, true, false]);
+  });
+});
+
+describe("asking for words in place of the browser's prompt()", () => {
+  function Harness({ onAnswer }: { onAnswer: (text: string | null) => void }) {
+    const [dialog, ask] = useAskText();
+    return (
+      <>
+        <button
+          onClick={async () =>
+            onAnswer(await ask({ title: "Refuse this request?", body: "The guardian is told, with your reason.", label: "Reason", required: true, multiline: true, confirmLabel: "Refuse", cancelLabel: "Keep it", tone: "danger" }))
+          }
+        >
+          open
+        </button>
+        {dialog}
+      </>
+    );
+  }
+
+  it("labels its field, starts in it, refuses an empty answer, and answers the words or null", async () => {
+    const answers: (string | null)[] = [];
+    render(<Harness onAnswer={(a) => answers.push(a)} />);
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    const dialog = screen.getByRole("dialog", { name: "Refuse this request?" });
+    expect(dialog.textContent).toContain("The guardian is told, with your reason.");
+    const field = screen.getByRole("textbox", { name: "Reason" });
+    expect(document.activeElement).toBe(field);
+    expect((screen.getByRole("button", { name: "Refuse" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "  Not her guardian  " } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Refuse" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }));
+    expect(answers).toEqual(["Not her guardian", null]);
   });
 });
