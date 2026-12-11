@@ -321,11 +321,11 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | A member's own reason for asking to freeze their membership ([a member asks to freeze](../features/pricing.md#a-member-asks-to-freeze-their-membership)) | 90 days after the request was decided or withdrawn | removed; the dates and how it ended kept with the membership |
 | Attendance at classes and lessons (`attendance_marks`, `attendance_sessions`, `attendance_changes`, migration 0282): who came, a walk-in's name, the instructor's note, who marked it and any correction with its reason, and a register's lock ([attendance registers](../features/programmes.md#attendance-registers)) | 730 days after the session | deleted, with its corrections |
 | A lesson the venue moved: where it was and is, what the new time cost against the price agreed, the member of staff who moved it and the customer's window to cancel (`lesson_moves`, migration 0282) | 730 days after the move | deleted |
-| A member who left a team or was taken off it (their place, what they declared, when) | 365 days after leaving | deleted; what they played stays in the events' records under the name it carried ([teams](#teams)) |
+| What a member who left a team or was taken off it declared for events (a date of birth, woman or man) | 365 days after leaving | cleared; their place (the team, the dates, for a child who enrolled them and when that guardian agreed) is kept while the account or the child's record exists, as the link their history and past competitions need (B118, [teams](#teams)); interim, pending legal review |
 | A team's invitations (keyed hashes of the link and the address) | 2 days after they run out | deleted |
 | An account's calendar feed address of its matches (the token's hash, a sealed copy, made and lapsing; [above](#a-calendar-feed-of-an-accounts-matches)) | until the account stops or replaces it, or is erased; it answers nothing a year after it was made | deleted |
 | An account's personal entry code for venues' doors (the token's hash, a sealed copy, when it was made; [below](#doors-and-turnstiles)) | until the account makes a new one, or is erased | deleted |
-| A participant nobody acts for any more (every account's relationship ended or archived, no linked login), or one a venue added that nobody has used, once no application, sign-off or induction in force, or booking in the last 365 days or to come, rests on them | 365 days after the last relationship ended, or after the venue added them | deleted |
+| A participant nobody acts for any more (every account's relationship ended or archived, no linked login), or one a venue added that nobody has used, once no application, sign-off or induction in force, place on an active team (one there waits, marked *needs a guardian*, for the captain's or staff's review: [teams](#teams)), or booking in the last 365 days or to come, rests on them | 365 days after the last relationship ended, or after the venue added them | deleted |
 | Documents sent with an application to be approved for an activity | the review window (30 days) after a refusal, withdrawal, lapse or the approval ending; at most 90 days after the decision (the install's periods: [below](#applications-to-be-approved-for-an-activity)) | deleted; what was seen stays on the sign-off it wrote |
 | What is left of a document the malware scan refused (the fact; its bytes were wiped at once) or a working scanner could not scan (its quarantined bytes) | 7 days after the scan settled (the install's quarantine period) | deleted; the application's history says a document was refused or could not be checked |
 | Which supporting document was removed, when, and under which rule (retention, quarantine or erasure): numbers and states only | 730 days | deleted |
@@ -930,12 +930,26 @@ members; it holds no court and no money (`teams`, `team_members`,
   checked: their word, never verified, shown to nobody (the roster shows only
   whether it was given). No identity document and no contact detail but the
   account's. A child's name (the family's name for them) is shown to the captain
-  and their own guardian only, else *a junior player*; the public sees at most
-  a published team's name and sport. Their own guardian is the account that put
-  them on the team, only while it still acts for them: once that guardianship is
-  revoked or paused, the account sees none of the child's team (the team, its
-  fixtures, ratings and messages, the child's name in a league) and is not emailed
-  about it (`TEAM_MEMBER_FOR`, `src/lib/participants.ts`).
+  and their own guardians only, else *a junior player*; the public sees at most
+  a published team's name and sport.
+- **A child's place is the child's**
+  ([ADR 0102](decisions/0102-a-childs-team-place-is-the-childs.md)). Their own
+  guardians are every account that acts for them **now** (`ACTS_FOR`), whoever
+  enrolled them: each sees the child's team and is emailed about it. One whose
+  guardianship is revoked or paused sees none of the child's team (the team, its
+  fixtures, ratings and messages, the child's name in a league) and is not
+  emailed about it, from that moment, even the guardian who enrolled them
+  (`TEAM_MEMBER_FOR`, `src/lib/participants.ts`); who enrolled them and when
+  they agreed stay as history (`acting_user_id`, `agreed_at`, the child's
+  `participant_events`). A child nobody acts for stays on the team marked *needs
+  a guardian* to the captain and staff, nothing more, and is neither deleted nor
+  picked for anything new until reviewed.
+- **A captain sees the minimum**: the child's name as the roster shows it to the
+  captain, whether a date of birth or woman or man was declared (never what),
+  and the flag above; no participant's id. A **safeguarding step outranks the
+  captaincy**: a captain whose guardianship of that child is paused for review,
+  or was ended by staff, sees the child as *a junior player* everywhere a captain
+  would see the name (`restrictedFrom`).
 - **Invitations** keep only keyed hashes (of the link and of the address); an
   address is never looked up, so the answer is the same whoever holds it
   ([no account enumeration](security.md#no-account-enumeration)).
@@ -943,17 +957,33 @@ members; it holds no court and no money (`teams`, `team_members`,
   `tournament_entry_members`, `team_league_roster`, `team_fixture_lineups` and a ladder of
   teams' `ladder_challenge_lineups`, with for a young player that they were declared under 18 and when their
   guardian agreed; these are the event's record and follow the event's retention.
-- **Export:** an account's places on teams (and the children it acts for) are in
-  *Download my data* (`teams`), a participant's in their record; nothing about
-  other people on the team.
+- **Export:** an account's places on teams, and the places of the children it
+  acts for now, are in *Download my data* (`teams`), a participant's in their
+  record; nothing about other people on the team. A **former guardian** (one no
+  longer acting for a child they enrolled) gets their own acts only: when they
+  put a child on a team, the team's name recorded with that act, when they
+  agreed, and when they took a child off; never the child's name, date of birth
+  or gender, what happened since or the team as it is now. Nothing is deleted
+  to keep it out.
 - **Erasure:** an account's erasure takes it off every team and off event rosters
   not yet played; a captain's team goes to the longest-standing member with an
   account of their own who is a declared adult, else it is archived and withdrawn
-  from its events; the children the account acted for come off; and its name, and
-  the name of an erased participant, on rosters and lineups kept for events becomes
-  `(removed)` (`forgetTeamsOfUser`, `forgetTeamsOfParticipant`).
-- **Retention:** a member who left or was taken off is deleted after 365 days,
-  an invitation 2 days after it ran out (`teamHousekeeping`, the scheduler).
+  from its events; and its name, and the name of an erased participant, on rosters
+  and lineups kept for events becomes `(removed)` (`forgetTeamsOfUser`,
+  `forgetTeamsOfParticipant`). A child the account enrolled stays on the team:
+  unchanged if another guardian acts for them; marked *needs a guardian*, and kept
+  rather than erased with the account, if nobody does and the team is active
+  (`eraseGuardian`); erased with the account if nobody does and they are on
+  no active team.
+- **Retention:** a year after a member left or was taken off, what they declared
+  is cleared and their place kept (the link their history of the team and past
+  competitions read, B118); an invitation goes 2 days after it ran out
+  (`teamHousekeeping`, the scheduler).
+- **Interim, pending legal and child-safeguarding review:** who sees a child's
+  team place, what a former guardian's export holds, keeping a child with nobody
+  acting for them, and keeping a former member's place without a fixed end are
+  the owner's interim decision of 11 December 2026, not settled law
+  ([roadmap](../roadmap/roadmap.md)).
 - **Nothing leaves the country:** no team data goes anywhere but the install's own
   database and backups ([backups held abroad](#backups-held-abroad)).
 

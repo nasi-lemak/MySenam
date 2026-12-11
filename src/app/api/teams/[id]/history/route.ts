@@ -5,7 +5,7 @@ import { teamHistory } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
 
-/** What the team has entered and how it went: for its members, and the guardian of a child on it. */
+/** What the team has entered and how it went: for its members and the guardians of a child on it; for somebody who was on it, of their time only (B118). */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });

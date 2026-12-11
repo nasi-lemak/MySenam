@@ -1504,14 +1504,29 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   agreement, as guardian), and anybody else's child is put on only by that
   guardian accepting an invitation *for the child* (`participantId`), which
   records the guardian's agreement (`agreed_at`) as the guardian declared it,
-  never verified. The guardian's account acts for the child on the team (leaves
-  for them, declares for them, is emailed with *This is about Aina.*), and sees
-  the team as theirs, while it still acts for the child: once the guardianship
-  is revoked or paused by a manager, it sees and does nothing on the team as the
-  child's (no team, fixtures, ratings, messages or emails of the child's; its own
-  place on the team, if it has one, stays). A
-  child's name is shown to the captain and their own guardian; to other members
-  and to anybody outside the team they are *a junior player*.
+  never verified. **The place is the child's**
+  ([ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md)):
+  every guardian who acts for the child now, whoever enrolled them, acts for the
+  child on the team (leaves for them, declares for them, is emailed with *This is
+  about Aina.*, has a seat in the team's messages) and sees the team as theirs.
+  A guardian whose relationship is revoked or paused by a manager sees and does
+  nothing on the team as the child's from that moment (no team, fixtures,
+  ratings, messages or emails of the child's; its own place on the team, if it
+  has one, stays), even the one who enrolled them; who enrolled the child and
+  when they agreed are kept as history. Nothing is passed to another guardian:
+  a team holds no fee, payment or contract. A child nobody acts for any more
+  **stays on the team, marked *needs a guardian*** to the captain (beside the
+  name the roster shows them) and to staff on a league's roster, and nothing
+  else is shown; they are picked for no new roster or lineup
+  (`TM_MEMBER_NO_GUARDIAN`), what was played stands, and nothing is deleted
+  while they wait for the captain to take them off or for a guardian to be
+  recorded. A child's name is shown to the captain and their own guardians; to
+  other members and to anybody outside the team they are *a junior player*, and
+  so to a captain whose own guardianship of that child is paused for review or
+  was ended by staff (in the team, a league or ladder's roster and lineups, a
+  refusal and an email). A captain who no longer acts for a child sees them as
+  captain only: the name, whether facts were declared, the flag; no
+  participant's id reaches a captain.
 - **What a member declares.** A date of birth and woman or man, only so an
   event's age range and category can be checked; their word (a guardian's for a
   child), never verified, shown to nobody (the roster shows only whether it was
@@ -1535,12 +1550,15 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   while the team is entered in a tournament or league still to be played
   (`TM_ARCHIVE_ENTERED`: withdraw it first), and a captain can bring it back
   while they have room for another.
-- **History.** A member (and the guardian of a child on it) reads what the team
+- **History.** A member (and the guardians of a child on it) reads what the team
   entered and how each match went, tournaments and league fixtures, and nothing
-  about who else was in them but the opposing teams' names.
-  Only a current member: a member who left does not, and the rows that tie a
-  former member to the team are deleted 365 days after they left (B118 in
-  [known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+  about who else was in them but the opposing teams' names. A member who left
+  or was taken off (or a guardian acting for a child who was) reads the same
+  **for the days they were on it**: a tournament that started, and a league
+  fixture played, between joining and leaving; the team's page shows them its
+  name, sport and that history, and nothing current (no roster, messages or
+  management). Their place stays as the link for it, and for the seasons in
+  [past competitions](#past-competitions) (B118, decided 11 December 2026).
 - **Where to enter it.** The teams page (`/teams`) and a team's own page show a
   captain, for each active team they captain, the team leagues still forming and
   the team tournaments open for the team's sport whose entries have not closed,
@@ -1584,17 +1602,28 @@ results and fees are the tournament's own ([tournaments](#tournaments)).
 ### Teams and personal data
 
 The data export lists an account's places on teams (its role, status, dates,
-what it declared, and for a child it acts for whom and when it agreed), nothing
-about others on the team; a participant's own record lists theirs. Erasing an
-account takes it off every team: a captain's team goes to the longest-standing
-member with an account of their own who is a declared adult, or, with nobody to
-hand it to, is archived and withdrawn from the events it is entered in; the
-children the account acted for come off, and their names, and the account's, on
-rosters and lineups kept for events are replaced by `(removed)`. Erasing a
-participant's record does the same for them. A member who left or was taken off
-is forgotten from the team after 365 days, invitations 2 days after they run
-out (the scheduler, `teamHousekeeping`). Nothing leaves the country
-([privacy](../architecture/privacy.md#teams)).
+what it declared), and the places of children it acts for now (whom, what was
+declared for them, when it agreed, whether it enrolled them), nothing about
+others on the team; a participant's own record lists theirs. For a child it
+enrolled and **no longer acts for**, it lists its own acts only: when it put a
+child on a team, the team's name as recorded then, when it agreed, and when it
+took a child off; never the child's name, date of birth or gender, what
+happened since, or the team as it is now
+([ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md)).
+Erasing an account takes it off every team: a captain's team goes to the
+longest-standing member with an account of their own who is a declared adult,
+or, with nobody to hand it to, is archived and withdrawn from the events it is
+entered in; its name on rosters and lineups kept for events is replaced by
+`(removed)`. A child it enrolled stays on the team: unchanged if another
+guardian acts for them, marked *needs a guardian* if nobody does (unless their
+only team was archived for want of a captain, when the child's record goes with
+the guardian's). Erasing a participant's record takes them off and
+anonymises them the same way. A year after a member left or was taken off,
+what they declared is cleared and their place kept for their history; invitations
+go 2 days after they run out (the scheduler, `teamHousekeeping`). Nothing leaves
+the country ([privacy](../architecture/privacy.md#teams)). Who sees what, and
+how long it is kept, is interim pending legal and child-safeguarding review
+([roadmap](../roadmap/roadmap.md)).
 
 ### What teams do not do
 
@@ -2892,8 +2921,8 @@ somebody it still acts for in, once it is over, the latest to end first —
   since keeps the seasons they played, and a former partner those they played in);
 - each ended season of a [club ladder](#club-ladders), of its own place (one it has since left included), those it holds
   for people it acts for, a team's on a ladder of teams (as for a team league), and a pair's place it is or was the partner on;
-- a team league finished or closed, of a team the account was on (a member who has left the team since included) or put
-  a child on.
+- a team league finished or closed, of a team the account was on (a member who has left the team since, or was taken off,
+  included) or a child it acts for now was on, whoever enrolled them.
 
 Each says the competition, the venue, the season, the days, whose it is where the account acts for somebody (the child's
 name, to that account only), how it ended, the matches won, drawn and lost, and links to its results (a box league's to
@@ -2952,6 +2981,8 @@ nothing at all when there is none
 | Past competitions: tournaments, box-league and ladder seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` and `src/app/ladders/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy, where a captain enters one | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/teams/EnterTeam.tsx`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx`, `tests/components/play-community.test.tsx` |
+| A child's place on a team is the child's: every guardian acting now, succession, *needs a guardian*, a former guardian's export, captains' minimum and safeguarding over it, account deletion ([ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md)) | `src/lib/participants.ts` (`TEAM_MEMBER_FOR`, `TEAM_MEMBER_REACHABLE`, `actingAccounts`, `restrictedFrom`, `eraseGuardian`), `src/lib/teams.ts`, `src/lib/team-leagues.ts`, `src/lib/team-ladders.ts`, `src/lib/message-contexts.ts` | `tests/team-guardian-succession.test.ts`, `tests/former-guardian-teams.test.ts` (PGlite and Postgres 19) |
+| A former member's history of their time on a team, and their place kept for it (B118) | `src/lib/teams.ts` (`teamHistory`, `teamView`, `teamHousekeeping`), `src/lib/past-competitions.ts`, `src/app/teams/[id]/page.tsx` | `tests/teams.test.ts` (*B118*), `tests/past-competitions.test.ts` (*B118*) |
 | Entering a tournament as a team, a roster checked per member | `src/lib/teams.ts` (`rosterRefusal`), `src/lib/tournaments.ts` (`enterLocked`), `src/components/TeamEntry.tsx` | `tests/teams.test.ts`, `tests/tournaments.test.ts` (the typed team as before) |
 | Leagues of teams: setting up, entering, results, forfeits, moves, what the public sees | `src/lib/team-leagues.ts`, `src/app/team-leagues`, `src/components/admin/TeamLeaguesPanel.tsx` | `tests/team-leagues.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx` |
 | Forfeits are a manager's; a captain's or staff's forfeit request, its confirmation or decline, expiry, withdrawal and audit | `src/lib/team-forfeits.ts`, `src/lib/roles.ts`, `src/app/api/admin/team-leagues/[id]/fixtures/[fixtureId]/forfeit`, `.../forfeit-requests`, `src/app/api/admin/team-leagues/[id]/forfeit-requests`, `src/components/admin/TeamLeaguesPanel.tsx`, `src/app/team-leagues/[id]/page.tsx` | `tests/team-forfeit-requests.test.ts` (PGlite and Postgres) |

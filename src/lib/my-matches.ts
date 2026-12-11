@@ -12,7 +12,7 @@ import { venueZoneOf } from "./zones";
  * - a box league's unplayed and reported matches in the season being played, of its own place, those it holds for
  *   people it acts for, and a pair's place it is the partner on (lib/place-partners.ts);
  * - a ladder's open challenges, of the same places, and of a team it captains on a ladder of teams;
- * - a team league's fixtures not yet settled, of the teams it is on or has put a child on.
+ * - a team league's fixtures not yet settled, of the teams it is on or a child it acts for now is on.
  *
  * Which sides and which matches are the account's is lib/my-sides.ts's answer, the same the agenda takes. What the list
  * shows of each is read for those matches only, together, never through each competition's whole detail (B145): the
@@ -246,10 +246,10 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
   return out;
 }
 
-/** A league of teams' fixtures not yet settled, of the teams the account is on or has put a child on whom it still acts for (S41): the teams' names and its captaincies read together. */
+/** A league of teams' fixtures not yet settled, of the teams the account is on or a child it acts for now is on (S41, ADR 0102): the teams' names and its captaincies read together. */
 async function teamFixtures(userId: number): Promise<MyMatch[]> {
   const { CONFIRM_DAYS } = await import("./team-leagues");
-  // On a team themself, or only through a child they put on it (then the child's name, to them).
+  // On a team themself, or only through a child they act for now (then the child's name, to them).
   const forOf = new Map<number, string | null>();
   for (const [id, team] of await myLeagueTeams(userId))
     forOf.set(id, team.people.some((p) => p.participantId === null) ? null : team.people.map((p) => p.name ?? "").join(", ") || null);

@@ -20,6 +20,7 @@ import {
   type LadderResult,
 } from "./ladders";
 import { OPEN_TO_CUSTOMERS } from "./listing";
+import { restrictedFrom } from "./participants";
 import { sentences } from "./outbox";
 import { checkRubbers, fixtureOutcome, isWholeFixtureWalkover, lineupRefusal, type CheckedRubber, type LineupPick, type Side } from "./team-leagues";
 import { rosterRefusal, teamForEntry, teamRefusal, tellMemberById, type EventRules, type TeamRefusal } from "./teams";
@@ -108,16 +109,24 @@ interface MemberName {
   id: number;
   name: string;
   junior: boolean;
+  participant_id?: number | null;
 }
 
 async function membersOf(teamId: number): Promise<MemberName[]> {
   return (await getDb()
     .prepare(
-      `SELECT m.id, COALESCE(p.display_name, u.name) AS name, (m.participant_id IS NOT NULL) AS junior
+      `SELECT m.id, COALESCE(p.display_name, u.name) AS name, (m.participant_id IS NOT NULL) AS junior, m.participant_id
          FROM team_members m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN participants p ON p.id = m.participant_id
         WHERE m.team_id = ? AND m.status = 'member' ORDER BY m.id`
     )
     .all(teamId)) as MemberName[];
+}
+
+/** The team's members as its captain sees them: a child a safeguarding step keeps this captain from is not named (ADR 0102). */
+async function rosterForCaptain(teamId: number, captainId: number): Promise<{ id: number; name: string; junior: boolean }[]> {
+  const members = await membersOf(teamId);
+  const kept = await restrictedFrom(captainId, members.map((m) => m.participant_id ?? 0).filter((x) => x > 0));
+  return members.map((m) => ({ id: m.id, name: m.participant_id && kept.has(m.participant_id) ? "" : m.name, junior: m.junior === true }));
 }
 
 /** The place's own team (the place this account acts for), if it still has one. */
@@ -217,8 +226,13 @@ export async function teamViews(ladder: Ladder, challengeIds: number[], viewer: 
     .prepare(`SELECT challenge_id, rubber_no, kind, score, winner, played, walkover FROM ladder_challenge_rubbers WHERE challenge_id IN (${marks}) ORDER BY challenge_id, rubber_no`)
     .all(...challengeIds)) as { challenge_id: number; rubber_no: number; kind: RubberKind; score: string | null; winner: Side | null; played: boolean; walkover: boolean }[];
   const lineups = (await db
-    .prepare(`SELECT challenge_id, rubber_no, side, name, is_junior, team_member_id FROM ladder_challenge_lineups WHERE challenge_id IN (${marks}) ORDER BY challenge_id, rubber_no, id`)
-    .all(...challengeIds)) as { challenge_id: number; rubber_no: number; side: Side; name: string; is_junior: boolean; team_member_id: number | null }[];
+    .prepare(
+      `SELECT l.challenge_id, l.rubber_no, l.side, l.name, l.is_junior, l.team_member_id, m.participant_id FROM ladder_challenge_lineups l
+         LEFT JOIN team_members m ON m.id = l.team_member_id WHERE l.challenge_id IN (${marks}) ORDER BY l.challenge_id, l.rubber_no, l.id`
+    )
+    .all(...challengeIds)) as { challenge_id: number; rubber_no: number; side: Side; name: string; is_junior: boolean; team_member_id: number | null; participant_id: number | null }[];
+  // A captain a safeguarding step keeps from a child on their side does not see the child named (ADR 0102).
+  const kept = "staff" in viewer ? new Set<number>() : await restrictedFrom(viewer.userId, lineups.map((l) => l.participant_id ?? 0).filter((x) => x > 0));
   for (const c of challenges) {
     const staff = "staff" in viewer;
     const mySide: Side | null = staff ? null : c.home_captain === viewer.userId ? "home" : c.away_captain === viewer.userId ? "away" : null;
@@ -226,7 +240,7 @@ export async function teamViews(ladder: Ladder, challengeIds: number[], viewer: 
     const decided = DECIDED.has(c.status);
     const ownTeam = mySide === "home" ? c.home_team : mySide === "away" ? c.away_team : null;
     out.set(c.id, {
-      ...(ownTeam !== null ? { roster: await membersOf(ownTeam) } : {}),
+      ...(ownTeam !== null && !staff ? { roster: await rosterForCaptain(ownTeam, viewer.userId) } : {}),
       kinds: ladder.team.rubbers,
       mySide,
       rubbers: rubbers
@@ -237,7 +251,7 @@ export async function teamViews(ladder: Ladder, challengeIds: number[], viewer: 
         .map((l) => {
           const own = staff || l.side === mySide;
           // A child is named to staff and the captain of their own side; to everybody else a child is not named at all.
-          const name = l.is_junior === true ? (own ? l.name : "") : own ? l.name : firstWord(l.name);
+          const name = l.is_junior === true ? (own && !kept.has(l.participant_id ?? 0) ? l.name : "") : own ? l.name : firstWord(l.name);
           return { rubber: l.rubber_no, side: l.side, name, junior: l.is_junior === true, memberId: own ? l.team_member_id : null };
         }),
     });

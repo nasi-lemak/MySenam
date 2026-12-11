@@ -176,19 +176,60 @@ export const ACCOUNT_ACTS_FOR = (alias: string, who: string) =>
 export const ACTS_FOR = (alias: string) => ACCOUNT_ACTS_FOR(alias, "?");
 
 /**
- * SQL: team member row `m` is account `who` itself, or a child that account put on the team (`acting_user_id`) and still acts for
- * now. A guardian whose guardianship was revoked or suspended is not let through (S41). With `who` left as `?` it takes the
- * account's id four times (`teamMemberArgs`).
+ * SQL: team member row `m` is account `who` itself, or a child on the team whom that account acts for now (`ACCOUNT_ACTS_FOR`: a
+ * live guardianship, not revoked or paused, or the child's own linked login). A child's place on a team is the child's, never the
+ * account that put them on (`acting_user_id` records only who enrolled them): any guardian who acts for the child now sees it and
+ * acts on it, and one whose guardianship was revoked or paused does not, whoever enrolled the child (S41, ADR 0102). With `who` left
+ * as `?` it takes the account's id three times (`teamMemberArgs`).
  */
 export const TEAM_MEMBER_FOR = (m = "m", who = "?") =>
-  `(${m}.user_id = ${who} OR (${m}.acting_user_id = ${who} AND ${m}.participant_id IS NOT NULL AND EXISTS (SELECT 1 FROM participants tmp WHERE tmp.id = ${m}.participant_id AND ${ACCOUNT_ACTS_FOR("tmp", who)})))`;
+  `(${m}.user_id = ${who} OR (${m}.participant_id IS NOT NULL AND EXISTS (SELECT 1 FROM participants tmp WHERE tmp.id = ${m}.participant_id AND ${ACCOUNT_ACTS_FOR("tmp", who)})))`;
 
 /** The parameters `TEAM_MEMBER_FOR` takes for one account. */
-export const teamMemberArgs = (userId: number) => [userId, userId, userId, userId];
+export const teamMemberArgs = (userId: number) => [userId, userId, userId];
 
-/** SQL: the account a team member row `m` reaches, a child's through the account that put them on, still acts for them now. No parameters. */
+/** SQL: some account acts for participant `alias.id` now (its linked login, or a guardian account not revoked or paused). No parameters. */
+export const SOMEBODY_ACTS_FOR = (alias: string) =>
+  `(${alias}.linked_user_id IS NOT NULL OR EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = ${alias}.id AND g.user_id IS NOT NULL AND g.revoked_at IS NULL AND g.suspended_at IS NULL))`;
+
+/**
+ * SQL: team member row `m` has an account behind it now: an adult's own, or for a child some account that acts for them now (any of
+ * their guardians, not only the one who enrolled them). A child with none *needs a guardian*: kept on the team, flagged for the
+ * captain's and staff's review, never deleted (ADR 0102). No parameters.
+ */
 export const TEAM_MEMBER_REACHABLE = (m = "m") =>
-  `(${m}.participant_id IS NULL OR (${m}.acting_user_id IS NOT NULL AND EXISTS (SELECT 1 FROM participants tmp WHERE tmp.id = ${m}.participant_id AND ${ACCOUNT_ACTS_FOR("tmp", `${m}.acting_user_id`)})))`;
+  `(${m}.participant_id IS NULL OR EXISTS (SELECT 1 FROM participants tmp WHERE tmp.id = ${m}.participant_id AND ${SOMEBODY_ACTS_FOR("tmp")}))`;
+
+/** The accounts that act for a participant now (its linked login, then its live guardians' accounts), each once. */
+export async function actingAccounts(participantId: number): Promise<number[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT linked_user_id AS id FROM participants WHERE id = ? AND linked_user_id IS NOT NULL
+       UNION SELECT user_id AS id FROM participant_guardians WHERE participant_id = ? AND user_id IS NOT NULL AND revoked_at IS NULL AND suspended_at IS NULL`
+    )
+    .all(participantId, participantId)) as { id: number }[];
+  return [...new Set(rows.map((r) => Number(r.id)))].sort((a, b) => a - b);
+}
+
+/**
+ * The participants among `participantIds` from whom a safeguarding step keeps this account, whatever other role it holds (a team's
+ * captain, say): it does not act for them now, and its guardianship of them is paused while a manager reviews it, or was ended by
+ * staff rather than by the guardian themself. Such a step takes precedence over what the role would otherwise show: a captain in this
+ * position sees the child as *a junior player*, as any other member does (ADR 0102).
+ */
+export async function restrictedFrom(userId: number, participantIds: number[]): Promise<Set<number>> {
+  const ids = [...new Set(participantIds.filter((x) => Number.isInteger(x)))];
+  if (ids.length === 0) return new Set();
+  const rows = (await getDb()
+    .prepare(
+      `SELECT DISTINCT g.participant_id FROM participant_guardians g JOIN participants p ON p.id = g.participant_id
+        WHERE g.user_id = ? AND g.participant_id IN (${ids.map(() => "?").join(",")})
+          AND ((g.revoked_at IS NULL AND g.suspended_at IS NOT NULL) OR (g.revoked_at IS NOT NULL AND g.revoked_by_user_id IS DISTINCT FROM g.user_id))
+          AND (${ACTS_FOR("p")}) IS NOT TRUE`
+    )
+    .all(userId, ...ids, userId, userId)) as { participant_id: number }[];
+  return new Set(rows.map((r) => Number(r.participant_id)));
+}
 
 export interface Guardianship {
   id: number;
@@ -960,8 +1001,11 @@ export async function assignInduction(input: {
  * A guardian's account is being erased (lib/privacy.ts eraseCustomer),
  * before the account goes: their relationships go with it. A participant who
  * still has another guardian (an account or one a venue recorded) or their
- * own linked login stays, with everything that is theirs; one left with
- * nobody, and no application resting on them, is erased: a sign-off or
+ * own linked login stays, with everything that is theirs. So does one left
+ * with nobody who is still on an active team: their place stays, flagged as
+ * needing a guardian for the captain's and staff's review, never removed by
+ * the guardian's erasure (ADR 0102). One left with nobody, on no active team
+ * and with no application resting on them, is erased: a sign-off or
  * induction in force for them is taken back first, and links from the
  * venue's records (bookings, sign-offs, waivers, inductions) are cleared,
  * those records staying as the venue's, counting for nobody.
@@ -988,7 +1032,8 @@ export async function eraseGuardian(userId: number): Promise<void> {
       .prepare(
         `SELECT 1 FROM participants p WHERE p.id = ? AND (p.linked_user_id IS NOT NULL
             OR EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = p.id AND g.revoked_at IS NULL)
-            OR EXISTS (SELECT 1 FROM approval_requests r WHERE r.managed_person_id = p.id))`
+            OR EXISTS (SELECT 1 FROM approval_requests r WHERE r.managed_person_id = p.id)
+            OR EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.participant_id = p.id AND tm.status = 'member' AND t.status = 'active'))`
       )
       .get(id)) as unknown;
     if (kept) continue;
@@ -1210,7 +1255,9 @@ export async function participantsExport(
  * SQL for the retention rule (lib/privacy.ts): a participant nobody acts for
  * any more and nothing rests on, once a year has passed. No account guardian
  * whose relationship is live or ended less than `days` ago; no linked login;
- * no application; no sign-off or induction in force; no booking in the last
+ * no application; no place on an active team (one there with nobody acting
+ * for them waits for the captain's or staff's review, ADR 0102); no sign-off
+ * or induction in force; no booking in the last
  * `days` or to come; and, for one a venue added, made over `days` ago (the
  * one `?`).
  */
@@ -1220,6 +1267,7 @@ export function unusedParticipantsWhere(days: number): string {
       AND NOT EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = participants.id AND g.user_id IS NOT NULL
                        AND ((g.revoked_at IS NULL AND g.archived_at IS NULL) OR COALESCE(g.revoked_at, g.archived_at) > now() - interval '${days} days'))
       AND NOT EXISTS (SELECT 1 FROM approval_requests r WHERE r.managed_person_id = participants.id)
+      AND NOT EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.participant_id = participants.id AND tm.status = 'member' AND t.status = 'active')
       AND NOT EXISTS (SELECT 1 FROM sign_offs s WHERE s.managed_person_id = participants.id AND s.revoked_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM inductions i WHERE i.participant_id = participants.id AND i.revoked_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM booking_participants bp JOIN bookings b ON b.id = bp.booking_id

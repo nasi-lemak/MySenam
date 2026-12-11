@@ -20,10 +20,11 @@ import { acceptInvitation, createInviteLink, createTeam, leaveTeam, myTeams, set
 import { addDays, todayISO } from "../src/lib/time";
 
 /**
- * S41: a child on a team is reached through the account that put them on (`team_members.acting_user_id`), and only while that account
- * still acts for the child (`TEAM_MEMBER_FOR`, lib/participants.ts). A guardian whose guardianship was revoked, or paused by a manager,
- * sees none of the child's team: not the team, its fixtures on *Your matches* or the calendar feed, its ratings, its messages, or the
- * child's name in the league; is not emailed about it; and can no longer act for the child on it. A guardian who still acts sees all of it.
+ * S41: a child on a team is reached through whoever acts for the child now (`TEAM_MEMBER_FOR`, lib/participants.ts; ADR 0102), never
+ * through having put them on (`team_members.acting_user_id`, kept as history). A guardian whose guardianship was revoked, or paused by a
+ * manager, sees none of the child's team, even having enrolled them: not the team, its fixtures on *Your matches* or the calendar feed,
+ * its ratings, its messages, or the child's name in a league; is not emailed about it; and can no longer act for the child on it. A
+ * guardian who still acts sees all of it (other guardians, succession and the rest: tests/team-guardian-succession.test.ts).
  */
 
 vi.setConfig({ testTimeout: 120_000 });

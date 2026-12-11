@@ -36,6 +36,7 @@ const ms: Record<keyof typeof en, string> = {
   "tl.teams": "Pasukan ({n} daripada {max})",
   "tl.withdrawn": "menarik diri",
   "tl.rosterCount": "{n} dalam senarai pemain",
+  "tl.needsGuardian": "{n} perlukan penjaga",
   "tl.home": "gelanggang tuan rumah {court}",
   "tl.cannotPlay": "tidak boleh bermain {dates}",
   "tl.removeTeam": "Keluarkan pasukan",

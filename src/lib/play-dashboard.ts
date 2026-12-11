@@ -425,7 +425,7 @@ export async function myCompetitions(personId: number): Promise<MyCompetition[]>
           ORDER BY lp.ladder_id, lp.id LIMIT ${PLACES}`
       )
       .all(personId, personId, personId) as Promise<{ id: number; ladder_id: number; name: string; participant_id: number | null }[]>,
-    // A team of theirs in a league of teams, or one they put a child on whom they still act for (then the child's name, to them).
+    // A team of theirs in a league of teams, or one a child they act for now is on (then the child's name, to them).
     db
       .prepare(
         `SELECT x.id AS league_team_id, x.league_id, t.name AS team_name, m.user_id, p.display_name

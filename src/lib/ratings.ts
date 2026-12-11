@@ -1475,7 +1475,7 @@ export async function ratingHistory(
   });
 }
 
-/** May this account see this subject's ratings: its own, a child it acts for, or a team it is on or has put a child on whom it still acts for. */
+/** May this account see this subject's ratings: its own, a child it acts for, or a team it is on or a child it acts for now is on. */
 export async function mayViewSubject(userId: number, subject: { kind: SubjectKind; id: number }): Promise<boolean> {
   if (subject.kind === "user") return subject.id === userId;
   if (subject.kind === "participant") {

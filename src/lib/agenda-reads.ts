@@ -154,7 +154,7 @@ async function ladderChallenges(userId: number, since: string, bookingIdOf: Map<
   return out;
 }
 
-/** A league of teams' scheduled fixtures, of the teams the account is on or has put a child on whom it still acts for (lib/my-sides.ts, S41). */
+/** A league of teams' scheduled fixtures, of the teams the account is on or a child it acts for now is on (lib/my-sides.ts, S41, ADR 0102). */
 async function teamFixtures(userId: number, since: string): Promise<AgendaEntry[]> {
   const mine = await myLeagueTeams(userId);
   const teams = new Map([...mine].map(([id, t]) => [id, t.people.map((p): AgendaPerson => (p.participantId === null ? ME : participantPerson(p.participantId, p.name)))]));

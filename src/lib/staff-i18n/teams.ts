@@ -33,6 +33,7 @@ const en = {
   "tl.teams": "Teams ({n} of {max})",
   "tl.withdrawn": "withdrew",
   "tl.rosterCount": "{n} on the roster",
+  "tl.needsGuardian": "{n} need a guardian",
   "tl.home": "home court {court}",
   "tl.cannotPlay": "cannot play {dates}",
   "tl.removeTeam": "Take the team out",

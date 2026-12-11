@@ -14,7 +14,7 @@ import { createCourt, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { cancelTournament, createTournament, enter, enterAs, makeDraw, recordResult, tournamentDetail, withdraw, type TournamentInput } from "../src/lib/tournaments";
 import { confirmResult, createLeague, endSeason, join as joinLeague, leagueDetail, reportResult, startSeason } from "../src/lib/leagues";
-import { acceptInvitation, createInviteLink, createTeam, teamView } from "../src/lib/teams";
+import { acceptInvitation, createInviteLink, createTeam, leaveTeam, removeMember, teamHistory, teamHousekeeping, teamView } from "../src/lib/teams";
 import { closeTeamLeague, createTeamLeague, enterTeam, generateFixtures } from "../src/lib/team-leagues";
 import { myMatches } from "../src/lib/my-matches";
 import { pastCompetitions } from "../src/lib/past-competitions";
@@ -207,6 +207,60 @@ describe("past competitions", () => {
       expect(mine).toMatchObject([{ event: "Liga Malam", forName: null, outcome: { kind: "place", of: 2 }, link: `/team-leagues/${tl.value.id}` }]);
     }
     expect(await pastCompetitions((await adult("Never On It")).id)).toEqual([]);
+  });
+
+  it("B118: a member who left the team, or was taken off, keeps the season after the year's housekeeping, and reads only what the team played while they were on it", async () => {
+    const sides = [];
+    for (const label of ["Petir", "Ribut"]) {
+      const captain = await adult(`${label} Captain`);
+      const team = await createTeam(captain.id, { name: `${label} Rackets`, sport: "badminton" });
+      if (!team.ok) throw new Error(team.error);
+      const members: User[] = [];
+      for (const who of ["One", "Two"]) {
+        const p = await adult(`${who} ${label}`);
+        const link = await createInviteLink(captain.id, team.value.id);
+        if (!link.ok) throw new Error(link.error);
+        const done = await acceptInvitation(p, new URL(link.value.link).searchParams.get("token"), { birthDate: "1990-01-01" });
+        if (!done.ok) throw new Error(done.error);
+        members.push(p);
+      }
+      sides.push({ captain, team: team.value, members });
+    }
+    const startsOn = addDays(today, 20);
+    const tl = await createTeamLeague({ venueId, name: "Liga Ribut", sport: "badminton", startsOn, endsOn: addDays(startsOn, 100), courtIds: courts }, ownerId);
+    if (!tl.ok) throw new Error(tl.error);
+    for (const s of sides) {
+      const roster = (await teamView(s.team.id, s.captain.id))!.roster!.map((m) => m.id);
+      const done = await enterTeam(s.captain.id, tl.value.id, { teamId: s.team.id, memberIds: roster });
+      if (!done.ok) throw new Error(done.error);
+    }
+    const gen = await generateFixtures(tl.value.id, [0, 1].map((i) => ({ date: addDays(startsOn, i * 7), startMin: 19 * 60 })));
+    if (!gen.ok) throw new Error(gen.error);
+    expect((await closeTeamLeague(tl.value.id)).ok).toBe(true);
+    // One leaves, the other is taken off, and a year passes.
+    const [left, removed] = sides[0].members;
+    expect((await leaveTeam(left.id, sides[0].team.id)).ok).toBe(true);
+    const removedId = (await teamView(sides[0].team.id, sides[0].captain.id))!.roster!.find((m) => m.name === "Two")!.id;
+    expect((await removeMember(sides[0].captain.id, sides[0].team.id, removedId)).ok).toBe(true);
+    // As if the season had been played two years ago, they joined before it and left a little over a year ago.
+    await getDb().prepare("UPDATE team_fixtures SET date = ? WHERE league_id = ?").run(addDays(today, -600), tl.value.id);
+    await getDb()
+      .prepare("UPDATE team_members SET joined_at = ?, left_at = datetime('now', '-400 days') WHERE team_id = ? AND user_id IN (?, ?)")
+      .run(`${addDays(today, -700)} 10:00:00`, sides[0].team.id, left.id, removed.id);
+    expect((await teamHousekeeping()).members).toBeGreaterThanOrEqual(2);
+    // The declarations are gone; the places, and so the season, stay theirs.
+    expect(await getDb().prepare("SELECT status, birth_date FROM team_members WHERE team_id = ? AND user_id IN (?, ?) ORDER BY id").all(sides[0].team.id, left.id, removed.id)).toEqual([
+      { status: "left", birth_date: null },
+      { status: "removed", birth_date: null },
+    ]);
+    for (const who of [left, removed]) {
+      expect((await pastCompetitions(who.id)).filter((c) => c.kind === "team_league")).toMatchObject([{ event: "Liga Ribut", forName: null, link: `/team-leagues/${tl.value.id}` }]);
+      // The team's history, of their time only: no roster, nothing to manage.
+      const h = await teamHistory(who.id, sides[0].team.id);
+      expect(h).toMatchObject({ ok: true, value: { former: true, leagues: [expect.objectContaining({ league: "Liga Ribut" })] } });
+      expect(await teamView(sides[0].team.id, who.id)).toMatchObject({ former: true });
+      expect((await teamView(sides[0].team.id, who.id))!.roster).toBeUndefined();
+    }
   });
 
   it("says how far each side of a group-and-knockout event went, and makes up no place its results page does not give", async () => {

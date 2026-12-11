@@ -278,10 +278,13 @@ describe("Your matches, read together (B145)", () => {
 
   it("names a child in full to the guardian who entered them, and as the public sees them to everybody else", async () => {
     const mums = await myMatches(mum.id);
-    // Aina's own matches carry her name, to the guardian who entered her; her opponent Zara is shortened.
+    // Aina's own matches carry her name, to the guardian who entered her; her opponent Zara is shortened. Her team's fixture is
+    // mum's too though dad put her on the team: a child's team place is the child's, and every guardian acting for her now sees it
+    // (S41, ADR 0102).
     const aina = (list: MyMatch[]) => list.filter((m) => m.forName === "Aina Lee Rahman");
     expect(aina(mums).map((m) => [m.kind, m.opponent]).sort()).toEqual([
       ["ladder", "Bilal L."],
+      ["team_league", "Other Shuttlers"],
       ["tournament", "Zara A."],
     ]);
     // Her ladder challenge against her brother is listed for each of them, the other shortened, as before the reads were batched
