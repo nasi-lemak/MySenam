@@ -45,15 +45,33 @@ describe("a venue card", () => {
   it("prices each activity in its own unit, never one lowest price across them, and counts what it has", () => {
     render(<VenueCard t={t} venue={venue(SPORTS_CENTRE)} href="/venue/7" />);
     // With no date or time asked, each is its lowest configured rate, said as a starting price (B141).
-    expect(rowsOf()).toEqual(["Badminton | from RM12 a court-hour", "Futsal | from RM80 a court-hour", "Swimming | from RM4 a person an hour", "+ Gym"]);
+    expect(rowsOf()).toEqual(["Badminton | From RM12 a court-hour", "Futsal | From RM80 a court-hour", "Swimming | From RM4 a person an hour", "+ Gym"]);
     expect(screen.getByTestId("venue-card-resources").textContent).toBe("3 courts · 1 lane · 1 floor");
     // The lowest of them all (RM4, a person's) is never said as a court's price.
     expect(screen.getByTestId("venue-card-7").textContent).not.toMatch(/RM4 a court/);
   });
 
+  it("with no date or time, always says a starting price, From, in the activity's unit, in every language (B141, the owner's decision)", () => {
+    // Futsal costs RM80 at every time, the pool RM4 a person: each still a starting price, since the time, length and
+    // the venue's pricing rules decide what a booking costs.
+    const courts = [court(1, "futsal", 80), court(2, "swimming", 4, { capacity: 4 })];
+    const prices = () => within(screen.getByTestId("venue-card-prices")).getAllByRole("listitem").map((r) => r.querySelector(":scope > .text-right")?.textContent?.trim());
+    const said = {
+      en: ["From RM80 a court-hour", "From RM4 a person an hour"],
+      ms: ["Dari RM80 sejam bagi setiap gelanggang", "Dari RM4 seorang sejam"],
+      zh: ["每场地每小时 RM80 起", "每人每小时 RM4 起"],
+      ta: ["கோர்ட் ஒன்றுக்கு மணிக்கு RM80 முதல்", "ஒருவருக்கு மணிக்கு RM4 முதல்"],
+    } as const;
+    for (const [locale, expected] of Object.entries(said)) {
+      render(<VenueCard t={translator(locale as keyof typeof said)} venue={venue(courts)} href="/venue/7" />);
+      expect(prices()).toEqual(expected);
+      cleanup();
+    }
+  });
+
   it("with an activity chosen for the page, shows only it, with its count", () => {
     render(<VenueCard t={t} venue={venue(SPORTS_CENTRE)} href="/venue/7?sport=swimming" sport="swimming" />);
-    expect(rowsOf()).toEqual(["Swimming · 1 lane | from RM4 a person an hour"]);
+    expect(rowsOf()).toEqual(["Swimming · 1 lane | From RM4 a person an hour"]);
     expect(screen.queryByTestId("venue-card-resources")).toBeNull();
     expect(screen.getByTestId("venue-card-7").getAttribute("href")).toBe("/venue/7?sport=swimming");
   });
@@ -64,7 +82,7 @@ describe("a venue card", () => {
     cleanup();
     // With all activities: named after the priced ones, never given a price.
     render(<VenueCard t={t} venue={venue([court(1, "badminton", 12), court(2, "yoga", 50, { classesOnly: true })])} href="/venue/7" />);
-    expect(rowsOf()).toEqual(["Badminton | from RM12 a court-hour", "Yoga · Classes"]);
+    expect(rowsOf()).toEqual(["Badminton | From RM12 a court-hour", "Yoga · Classes"]);
   });
 });
 

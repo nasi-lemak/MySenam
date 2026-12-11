@@ -13,6 +13,7 @@ import { currentStorefront, shows } from "@/lib/storefront";
 import { addDays, todayISO } from "@/lib/time";
 import { sportLabel } from "@/lib/i18n";
 import CoachBooking from "@/components/CoachBooking";
+import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
 import { readTag, readVia, sourceQuery } from "@/lib/booking-source";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,8 @@ export default async function CoachPage({
           {coach.sports.map((s) => sportLabel(t, s)).join(", ")} · {t("coach.rate", { amount: money(coach.rate) })}
         </p>
         {coach.bio && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{coach.bio}</p>}
+        {/* What is said of their teaching, qualifications as declared, where anything is (B142): shown, never a condition. */}
+        <CoachTeachingFacts t={t} teaching={coach.teaching} className="mt-2" />
         <CoachBooking
           venueId={id}
           venueName={venue.name}

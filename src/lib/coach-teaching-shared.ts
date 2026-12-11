@@ -4,10 +4,10 @@ import type { Sport } from "./types";
 
 /**
  * What a venue says a coach prefers to teach (B142; docs/features/programmes.md#what-a-coach-teaches): for each activity
- * they coach, the levels, ages and kinds of lesson, their specialities and their qualifications as the venue states them;
+ * they coach, the levels, ages and kinds of lesson, their specialities and their qualifications as declared by the coach or venue;
  * and the languages they teach in. Every part is optional and a preference: shown to customers where the venue said it,
  * never a condition of booking (no lesson is refused by it), and never read as suiting everybody where nothing was said.
- * Qualifications are the venue's word, recorded as declared, never verified. Browser-safe: no database
+ * Qualifications are free text, recorded and shown as declared, never verified and sorted into no kind. Browser-safe: no database
  * (lib/coach-teaching.ts reads and writes them).
  */
 
@@ -31,7 +31,7 @@ export interface ActivityTeaching {
   /** Empty: not said. */
   formats: LessonFormat[];
   specialities: string | null;
-  /** As the venue states them: never checked by MySenam. */
+  /** As declared by the coach or venue: never checked, never graded. */
   qualifications: string | null;
 }
 
@@ -93,6 +93,21 @@ export function readTeaching(raw: unknown, sports: readonly Sport[]): { ok: true
 export function hasTeaching(t: CoachTeaching | null | undefined): t is CoachTeaching {
   return !!t && (t.languages.length > 0 || t.activities.length > 0);
 }
+
+/**
+ * The age groups customers may filter coaches by (B142, the owner's decision of 11 December 2026: practical filters from
+ * the structured information there is), each a span of whole years. A coach is in a group where the ages the venue said
+ * for an activity overlap it ("8+" reaches adults; "up to 12" only children); a coach with no age said is in none.
+ */
+export const TEACHING_AGE_GROUPS = [
+  { key: "children", min: 0, max: 12 },
+  { key: "teens", min: 13, max: 17 },
+  { key: "adults", min: 18, max: TEACHING_AGE_MAX },
+] as const;
+export type TeachingAgeGroup = (typeof TEACHING_AGE_GROUPS)[number]["key"];
+
+export const isTeachingAgeGroup = (v: unknown): v is TeachingAgeGroup => TEACHING_AGE_GROUPS.some((g) => g.key === v);
+export const isTeachingLevel = (v: unknown): v is (typeof TEACHING_LEVELS)[number] => (TEACHING_LEVELS as readonly unknown[]).includes(v);
 
 /** The ages in figures, the same in every language: "8–12", "8+", "up to 12". */
 export function teachingAges(a: Pick<ActivityTeaching, "ageMin" | "ageMax">): string {

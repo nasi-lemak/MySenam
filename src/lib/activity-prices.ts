@@ -117,10 +117,13 @@ export function priceText(t: T, p: Pick<ActivityPrice, "from" | "varies" | "unit
 /**
  * A venue's activity on a general card, with no date or time asked: its lowest configured rate, always said as a starting
  * price ("from RM12 a court-hour"), since the time chosen, its length and the venue's pricing rules decide what a booking
- * costs. "Free" only where no rate is anything (B141).
+ * costs. "Free" only where no rate is anything (B141; the owner's decision of 11 December 2026: "From" pricing on general
+ * venue discovery cards, while searches for a date and time say the prices actually available).
  */
-export function startingPriceText(t: T, p: Pick<ActivityPrice, "from" | "varies" | "unit" | "noun">): string {
-  return priceText(t, { ...p, varies: p.varies || p.from !== 0 });
+export function startingPriceText(t: T, p: Pick<ActivityPrice, "from" | "varies" | "unit" | "noun">, ownLine = false): string {
+  const text = priceText(t, { ...p, varies: p.varies || p.from !== 0 });
+  // On a line of its own (a venue card's price), it starts as a sentence does: "From RM12 a court-hour".
+  return ownLine ? text.charAt(0).toLocaleUpperCase(t.locale) + text.slice(1) : text;
 }
 
 /** A time found free for a search, as the server priced it for that slot (lib/store.ts `SearchResult`). */
