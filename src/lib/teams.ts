@@ -9,7 +9,7 @@ import { invitationAddress } from "./player-invitations";
 import { INVITES_PER_DAY, invitesToday } from "./games";
 import { blockedBetween } from "./player-safety";
 import { declaredAdult } from "./player-profiles";
-import { guardianshipOf, participantEvent } from "./participants";
+import { guardianshipOf, participantEvent, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 import { entrantMembership, entrantVenueRefusal } from "./competition-entrants";
 import { categoryRefusal, categoryRefusalFor, isPartnerGender, type Category } from "./who";
 import { isValidDateString, todayISO } from "./time";
@@ -171,11 +171,13 @@ interface MemberRow {
   joined_at: string;
   user_name: string | null;
   participant_name: string | null;
+  /** Whether the account behind the member is theirs now: their own, or for a child the one that put them on, while it still acts for them. */
+  reachable: boolean;
 }
 
 const MEMBER_SELECT = `
   SELECT m.id, m.team_id, m.user_id, m.participant_id, m.acting_user_id, m.role, m.status, m.birth_date, m.gender, m.agreed_at, m.joined_at,
-         u.name AS user_name, p.display_name AS participant_name
+         u.name AS user_name, p.display_name AS participant_name, ${TEAM_MEMBER_REACHABLE("m")} AS reachable
     FROM team_members m
     LEFT JOIN users u ON u.id = m.user_id
     LEFT JOIN participants p ON p.id = m.participant_id`;
@@ -188,14 +190,15 @@ async function liveMembers(teamId: number): Promise<MemberRow[]> {
   return (await getDb().prepare(`${MEMBER_SELECT} WHERE m.team_id = ? AND m.status = 'member' ORDER BY (m.role = 'captain') DESC, m.id`).all(teamId)) as MemberRow[];
 }
 
-/** Is this account the member, or the guardian acting for the child who is? */
-const actsAs = (m: MemberRow, userId: number) => m.user_id === userId || m.acting_user_id === userId;
-
-/** The members of a team this account is or acts for. */
+/**
+ * The members of a team this account is, or acts for now: a child it put on the team only while it still acts for them, so a guardian
+ * whose guardianship was revoked or suspended sees and does nothing as the child's (S41). Every check of whether an account is on a
+ * team, or which of its members are its own, goes through here.
+ */
 async function myMembers(teamId: number, userId: number): Promise<MemberRow[]> {
   return (await getDb()
-    .prepare(`${MEMBER_SELECT} WHERE m.team_id = ? AND m.status = 'member' AND (m.user_id = ? OR m.acting_user_id = ?) ORDER BY m.id`)
-    .all(teamId, userId, userId)) as MemberRow[];
+    .prepare(`${MEMBER_SELECT} WHERE m.team_id = ? AND m.status = 'member' AND ${TEAM_MEMBER_FOR("m")} ORDER BY m.id`)
+    .all(teamId, ...teamMemberArgs(userId))) as MemberRow[];
 }
 
 // ------------------------------------------------------------ what people see
@@ -216,9 +219,10 @@ export async function teamView(teamId: number, viewerId: number | null): Promise
     return { id: team.id, name: team.name, sport: team.sport, venueId: team.venueId, venueName: team.venueName, groupId: null, groupName: null, description: null, published: true, status: "active", captainName: null, members: 0 };
   }
   const captain = viewerId !== null && captainUserId === viewerId;
+  const ownIds = new Set(mine.map((m) => m.id));
   const roster = (await liveMembers(teamId)).map((m) => {
     const junior = m.participant_id !== null;
-    const own = viewerId !== null && actsAs(m, viewerId);
+    const own = ownIds.has(m.id);
     return {
       id: m.id,
       role: m.role,
@@ -240,14 +244,14 @@ export async function teamView(teamId: number, viewerId: number | null): Promise
   };
 }
 
-/** Every team this account is on, or acts for a child who is: active first, then archived. */
+/** Every team this account is on, or acts for a child who is now: active first, then archived. */
 export async function myTeams(userId: number): Promise<Team[]> {
   const ids = (await getDb()
     .prepare(
       `SELECT DISTINCT t.id, t.status FROM teams t JOIN team_members m ON m.team_id = t.id
-        WHERE m.status = 'member' AND (m.user_id = ? OR m.acting_user_id = ?) ORDER BY t.status, t.id`
+        WHERE m.status = 'member' AND ${TEAM_MEMBER_FOR("m")} ORDER BY t.status, t.id`
     )
-    .all(userId, userId)) as { id: number }[];
+    .all(...teamMemberArgs(userId))) as { id: number }[];
   const out: Team[] = [];
   for (const { id } of ids) {
     const t = await teamView(id, userId);
@@ -375,10 +379,13 @@ export async function updateTeam(userId: number, teamId: number, input: TeamInpu
 
 // ------------------------------------------------------------ telling people
 
-/** An email to the account behind a member: a child's goes to the guardian, saying whose it is. */
+/**
+ * An email to the account behind a member: a child's goes to the guardian who put them on, saying whose it is, and to nobody once
+ * that account no longer acts for the child (S41).
+ */
 async function tellMember(m: MemberRow, venueId: number | null, subject: Written, body: Written, link: string, decision = false): Promise<void> {
   const to = m.participant_id !== null ? m.acting_user_id : m.user_id;
-  if (to === null) return;
+  if (to === null || !m.reachable) return;
   const forName = m.participant_id !== null ? m.participant_name : null;
   await emailPlayer({
     venueId,
@@ -835,7 +842,7 @@ export async function restoreTeam(captainId: number, teamId: number): Promise<Te
 /** A member (or the guardian of a child member) changing what they declared about themself: a date of birth, woman or man. */
 export async function setMemberDetails(userId: number, memberId: unknown, input: MemberDeclaration): Promise<TeamResult<Team>> {
   const m = Number.isInteger(memberId) ? await memberRow(memberId as number) : undefined;
-  if (!m || m.status !== "member" || !actsAs(m, userId)) return teamRefusal("TM_NOT_MEMBER", {}, 404);
+  if (!m || m.status !== "member" || !(await myMembers(m.team_id, userId)).some((x) => x.id === m.id)) return teamRefusal("TM_NOT_MEMBER", {}, 404);
   const said = readDeclaration({ birthDate: input.birthDate ?? "", gender: input.gender ?? "" });
   if ("ok" in said) return said;
   await getDb()

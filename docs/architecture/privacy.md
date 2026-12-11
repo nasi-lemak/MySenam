@@ -931,7 +931,11 @@ members; it holds no court and no money (`teams`, `team_members`,
   whether it was given). No identity document and no contact detail but the
   account's. A child's name (the family's name for them) is shown to the captain
   and their own guardian only, else *a junior player*; the public sees at most
-  a published team's name and sport.
+  a published team's name and sport. Their own guardian is the account that put
+  them on the team, only while it still acts for them: once that guardianship is
+  revoked or paused, the account sees none of the child's team (the team, its
+  fixtures, ratings and messages, the child's name in a league) and is not emailed
+  about it (`TEAM_MEMBER_FOR`, `src/lib/participants.ts`).
 - **Invitations** keep only keyed hashes (of the link and of the address); an
   address is never looked up, so the answer is the same whoever holds it
   ([no account enumeration](security.md#no-account-enumeration)).

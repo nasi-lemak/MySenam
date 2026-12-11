@@ -163,14 +163,32 @@ export async function participantHistory(participantId: number): Promise<Partici
 
 // ------------------------------------------------------------------ who may act
 
+/** SQL: as `ACTS_FOR`, for the account in the column or expression `who` rather than a parameter. No parameters of its own. */
+export const ACCOUNT_ACTS_FOR = (alias: string, who: string) =>
+  `(${alias}.linked_user_id = ${who} OR EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = ${alias}.id AND g.user_id = ${who} AND g.revoked_at IS NULL AND g.suspended_at IS NULL))`;
+
 /**
  * SQL: account `?` may act for participant `alias.id` now (a relationship not
  * revoked, and not paused while a manager reviews it), or is their linked
  * account. A guardian request still waiting (lib/guardian-requests.ts) is no
- * relationship: it grants nothing.
+ * relationship: it grants nothing. Two parameters: the account's id twice.
  */
-export const ACTS_FOR = (alias: string) =>
-  `(${alias}.linked_user_id = ? OR EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = ${alias}.id AND g.user_id = ? AND g.revoked_at IS NULL AND g.suspended_at IS NULL))`;
+export const ACTS_FOR = (alias: string) => ACCOUNT_ACTS_FOR(alias, "?");
+
+/**
+ * SQL: team member row `m` is account `who` itself, or a child that account put on the team (`acting_user_id`) and still acts for
+ * now. A guardian whose guardianship was revoked or suspended is not let through (S41). With `who` left as `?` it takes the
+ * account's id four times (`teamMemberArgs`).
+ */
+export const TEAM_MEMBER_FOR = (m = "m", who = "?") =>
+  `(${m}.user_id = ${who} OR (${m}.acting_user_id = ${who} AND ${m}.participant_id IS NOT NULL AND EXISTS (SELECT 1 FROM participants tmp WHERE tmp.id = ${m}.participant_id AND ${ACCOUNT_ACTS_FOR("tmp", who)})))`;
+
+/** The parameters `TEAM_MEMBER_FOR` takes for one account. */
+export const teamMemberArgs = (userId: number) => [userId, userId, userId, userId];
+
+/** SQL: the account a team member row `m` reaches, a child's through the account that put them on, still acts for them now. No parameters. */
+export const TEAM_MEMBER_REACHABLE = (m = "m") =>
+  `(${m}.participant_id IS NULL OR (${m}.acting_user_id IS NOT NULL AND EXISTS (SELECT 1 FROM participants tmp WHERE tmp.id = ${m}.participant_id AND ${ACCOUNT_ACTS_FOR("tmp", `${m}.acting_user_id`)})))`;
 
 export interface Guardianship {
   id: number;

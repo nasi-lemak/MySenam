@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import type { Phrase } from "./i18n";
 import { hoursOf } from "./interval";
 import { myMatches, type MyMatch } from "./my-matches";
-import { ACTS_FOR } from "./participants";
+import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
 import { addDays, isPastSlot, todayISO, wallClock } from "./time";
 import type { Sport } from "./types";
 import { venueZoneOf } from "./zones";
@@ -432,10 +432,10 @@ export async function myCompetitions(personId: number): Promise<MyCompetition[]>
            FROM team_league_teams x JOIN teams t ON t.id = x.team_id JOIN team_leagues l ON l.id = x.league_id
            JOIN team_members m ON m.team_id = t.id AND m.status = 'member' LEFT JOIN participants p ON p.id = m.participant_id
           WHERE x.status = 'entered' AND l.status IN ('forming', 'scheduled')
-            AND (m.user_id = ? OR (m.acting_user_id = ? AND (m.participant_id IS NULL OR ${ACTS_FOR("p")})))
+            AND ${TEAM_MEMBER_FOR("m")}
           ORDER BY x.league_id, x.id, m.id LIMIT ${PLACES * 4}`
       )
-      .all(personId, personId, personId, personId) as Promise<{ league_team_id: number; league_id: number; team_name: string; user_id: number | null; display_name: string | null }[]>,
+      .all(...teamMemberArgs(personId)) as Promise<{ league_team_id: number; league_id: number; team_name: string; user_id: number | null; display_name: string | null }[]>,
     partneredEntries(personId),
     partneredPlaces(personId, "league"),
     partneredPlaces(personId, "ladder"),

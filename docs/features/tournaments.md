@@ -1505,7 +1505,11 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   guardian accepting an invitation *for the child* (`participantId`), which
   records the guardian's agreement (`agreed_at`) as the guardian declared it,
   never verified. The guardian's account acts for the child on the team (leaves
-  for them, declares for them, is emailed with *This is about Aina.*). A
+  for them, declares for them, is emailed with *This is about Aina.*), and sees
+  the team as theirs, while it still acts for the child: once the guardianship
+  is revoked or paused by a manager, it sees and does nothing on the team as the
+  child's (no team, fixtures, ratings, messages or emails of the child's; its own
+  place on the team, if it has one, stays). A
   child's name is shown to the captain and their own guardian; to other members
   and to anybody outside the team they are *a junior player*.
 - **What a member declares.** A date of birth and woman or man, only so an
