@@ -1036,7 +1036,13 @@ export async function eraseGuardian(userId: number): Promise<void> {
             OR EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.participant_id = p.id AND tm.status = 'member' AND t.status = 'active'))`
       )
       .get(id)) as unknown;
-    if (kept) continue;
+    if (kept) {
+      // Kept with nobody acting for them now (on an active team, waiting for review): when that began goes in their history, for the
+      // review's *since* (lib/teams.ts `childrenWithoutGuardian`). The closed account is not named.
+      if (!(await db.prepare(`SELECT 1 FROM participants p WHERE p.id = ? AND ${SOMEBODY_ACTS_FOR("p")}`).get(id)))
+        await participantEvent(id, "guardian.account_closed", { system: true }, { detail: "A guardian's account was closed" });
+      continue;
+    }
     await eraseParticipant(id, "Account closed");
   }
 }

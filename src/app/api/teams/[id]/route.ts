@@ -4,16 +4,18 @@ import { getSessionUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   addOwnChild,
+  answerCaptainProposal,
   archiveTeam,
   createInviteLink,
   inviteByEmail,
   leaveTeam,
+  proposeCaptain,
   removeMember,
   restoreTeam,
   setMemberDetails,
   teamView,
-  transferCaptain,
   updateTeam,
+  withdrawCaptainProposal,
   withdrawInvitation,
 } from "@/lib/teams";
 
@@ -46,9 +48,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 /**
  * `{ action }`: for the captain, "inviteEmail" (`email`), "inviteLink" (the link comes back once), "withdrawInvitation"
  * (`invitationId`), "addChild" (`participantId`, `birthDate?`, `gender?`: a child you manage yourself), "remove"
- * (`memberId`), "transfer" (`memberId`), "archive", "restore"; for a member, "leave" (`participantId?` for a child you
- * act for) and "details" (`memberId`, `birthDate?`, `gender?`: what you say about yourself or the child, for an event's
- * age range and category).
+ * (`memberId`), "askCaptain" (`memberId`: ask a member to take the team on; they become captain only by accepting),
+ * "withdrawCaptain" (that request), "archive", "restore"; for a member, "leave" (`participantId?` for a child you act
+ * for), "details" (`memberId`, `birthDate?`, `gender?`: what you say about yourself or the child, for an event's age range
+ * and category), and, for the member asked to captain it, "acceptCaptain" or "declineCaptain" (ADR 0102).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -82,8 +85,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const done = await removeMember(user.id, id, body.memberId);
       return done.ok ? NextResponse.json({ team: done.value }) : refusal(done, done.status ?? 409);
     }
-    case "transfer": {
-      const done = await transferCaptain(user.id, id, body.memberId);
+    case "askCaptain": {
+      const done = await proposeCaptain(user.id, id, body.memberId);
+      return done.ok ? NextResponse.json({ team: done.value }) : refusal(done, done.status ?? 409);
+    }
+    case "withdrawCaptain": {
+      const done = await withdrawCaptainProposal(user.id, id);
+      return done.ok ? NextResponse.json({ team: done.value }) : refusal(done, done.status ?? 409);
+    }
+    case "acceptCaptain":
+    case "declineCaptain": {
+      const done = await answerCaptainProposal(user.id, id, body.action === "acceptCaptain");
       return done.ok ? NextResponse.json({ team: done.value }) : refusal(done, done.status ?? 409);
     }
     case "archive":

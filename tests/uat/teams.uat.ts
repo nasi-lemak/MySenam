@@ -9,8 +9,8 @@ import { addChild, adult, clubVenue, emailed, linkIn, makeTeam, rosterIds, staff
  * - **Teams 1**: a captain starts a team and brings people in by a link they share and by an email; somebody who has not said
  *   they are an adult, and somebody across a block, are refused in the same words as any invitation that cannot be used; a
  *   child goes on only through a guardian (the captain's own, or another's by that guardian accepting) and is "a junior
- *   player" to everybody else; the team's name is public only once the captain publishes it; captaincy is handed over and
- *   a member leaves.
+ *   player" to everybody else; the team's name is public only once the captain publishes it; captaincy is handed over by
+ *   asking a member, who becomes captain only by accepting (ADR 0102); and a member leaves.
  * - **Teams 2**: starting a team and inviting by email with the keyboard alone.
  * - **Teams 3**: the captain enters a tournament as the team, picking a roster; a member who fails the event's age range is
  *   refused with the reason, one who has not said a date of birth likewise, and says it for themself; the typed team and
@@ -217,12 +217,28 @@ describe("teams", () => {
       expect(await fitsScreen(visitor.page)).toBeLessThanOrEqual(0);
     });
 
-    await s.step(nadia, "hands the team to Ben: he cannot be a junior, so the button is not on the children", async () => {
+    await s.step(nadia, "hands the team to Ben by asking him: he cannot be a junior, so the button is not on the children, and she is captain until he accepts", async () => {
       await nadia.page.goto(`${url}/teams/${teamId}`);
       const rows = roster(nadia.page).locator("li");
-      expect(await rows.filter({ hasText: "Mei" }).getByRole("button", { name: "Make captain" }).count()).toBe(0);
-      await rows.filter({ hasText: "Ben" }).getByRole("button", { name: "Make captain" }).click();
-      await roster(nadia.page).locator("li").filter({ hasText: "Ben" }).getByText("Captain").waitFor();
+      expect(await rows.filter({ hasText: "Mei" }).getByRole("button", { name: "Ask to captain" }).count()).toBe(0);
+      await rows.filter({ hasText: "Ben" }).getByRole("button", { name: "Ask to captain" }).click();
+      await nadia.page.getByText(/^You asked Ben to captain the team on \d{4}-\d{2}-\d{2}\. You stay captain until they accept\./).waitFor();
+      await roster(nadia.page).locator("li").filter({ hasText: "Ben" }).getByText("asked to captain").waitFor();
+      // Nothing has changed yet: her captain's tools stay, and nobody else can be asked meanwhile.
+      await nadia.page.getByRole("heading", { name: "Invite somebody" }).waitFor();
+      expect(await roster(nadia.page).getByRole("button", { name: "Ask to captain" }).count()).toBe(0);
+    });
+    await s.step(ben, "is asked by email, and accepts on the team's page, on his phone", async () => {
+      await emailed(owner, "platform", ben.email, new RegExp(`^Nadia asks you to captain ${teamName}$`));
+      await ben.page.goto(`${url}/teams/${teamId}`);
+      await ben.page.getByText(/Nadia asks you to captain this team\. You become captain only if you accept/).waitFor();
+      await ben.page.getByRole("button", { name: "Accept the captaincy" }).click();
+      await ben.page.getByRole("heading", { name: "Invite somebody" }).waitFor();
+    });
+    await s.step(nadia, "is an ordinary member once Ben has accepted, is told so by email, and can leave", async () => {
+      await emailed(owner, "platform", nadia.email, new RegExp(`^Ben is now captain of ${teamName}$`));
+      await nadia.page.reload();
+      await roster(nadia.page).locator("li").filter({ hasText: "Ben" }).getByText("Captain", { exact: true }).waitFor();
       await nadia.page.getByRole("heading", { name: "Invite somebody" }).waitFor({ state: "detached" });
       // She is an ordinary member now, and can leave: for herself and, as guardian, for Mei.
       await roster(nadia.page).locator("li").filter({ hasText: "Nadia" }).getByRole("button", { name: "Leave" }).waitFor();

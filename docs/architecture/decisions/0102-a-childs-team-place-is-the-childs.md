@@ -11,6 +11,13 @@
   What people see is in [teams](../../features/tournaments.md#teams) and [privacy](../privacy.md#teams). Also settles B118 (a
   former member's history), decided the same day: a former member keeps their own historical participation and results, without
   any current team-management permission.
+- **Note, 11 December 2026 (owner decisions 5, 6 and 7):** the owner approved this decision's interim protections as the operating
+  rule: keep the children's privacy and guardianship protections; a former guardian keeps their own historical acts and never the
+  child's current private information; a captain sees the minimum identity information roster management needs, subject to the
+  safeguarding restrictions (points 5 to 7). A child nobody acts for is surfaced in the existing *Needs attention* list, with no
+  separate safeguarding subsystem (point 3). A captain's successor must accept the captaincy; nobody is appointed automatically
+  (point 9). These remain **interim**: the legal and child-safeguarding review is still required, and its legal-review requirements
+  are unchanged.
 
 ## Context
 
@@ -56,8 +63,15 @@ neutral *needs a guardian* beside the name the roster already shows them, staff 
 league), and nothing else of the child is shown to either. Such a child is picked for nothing new (`TM_MEMBER_NO_GUARDIAN`: nobody
 could be told or act for them); rosters and lineups already made stand, as do the results. Nothing is deleted: the retention rule
 for participants nobody acts for (`unusedParticipantsWhere`) leaves a child on an active team alone, so the flag waits for review.
-The review is the captain taking the child off, or a guardian being recorded for the child by the existing routes (*the team's*:
-no new review screen).
+The review is the captain taking the child off, or a guardian being recorded for the child by the existing routes. Staff are shown
+the case in the *People* block of the dashboard's *Needs attention* list (`childrenWithoutGuardian` in `src/lib/teams.ts`, through
+`peopleAttention`, [ADR 0072](0072-a-hosts-no-show-mark-is-told-answered-and-reviewed-and-counts-at-its-venue.md); owner decision 6),
+with no new screen and no new role: one line per child, saying the team, its venue and since when nobody has acted for the child
+(the latest of their joining the team, the last guardianship's ending or pause, and the closing of the last guardian's account,
+recorded on the child as `guardian.account_closed`), and nothing of the child (no name, no participant id). Who sees it follows the
+block's other review lines: the owner every team; a manager a team labelled with one of their venues or entered in a live
+tournament, team league or ladder there; never the desk. The line goes when a guardian acts for the child again or the child's place
+ends; nothing is deleted.
 
 **4. Account deletion.** Erasing an account takes the account's own places off teams, as before. A child it enrolled stays: one
 another guardian acts for is unchanged (the enrolment's account link is cleared with the account); one left with nobody, on an
@@ -75,9 +89,15 @@ entered or joined, when it paid and agreed; never the child's name, declared dat
 Payments and audit records are unchanged by this decision.
 
 **6. Captains see the minimum.** A captain sees a child by the name the roster shows the team's captain, whether declared facts
-were given (never the facts), and the flag of point 3: what roster management needs. Captain-facing responses carry no internal
-participant id (*the team's*: not needed, as the roster is managed by the member's id); only a guardian acting for the child gets it,
-for their own actions. Ordinary members and the public never see a child's name.
+were given (never the facts), and the flag of point 3: what roster management needs (owner decision 5). A roster row for a captain
+carries the member's id, name, role, when they joined, that they are a junior, and whether a date of birth or gender was declared;
+never the date of birth, the gender, the guardian's name or contact details, or the internal participant id. The member's id is
+the one identifier kept, because the captain's own actions name it (taking a member off, picking a roster or lineup, asking a
+member to captain). An event's eligibility check tells the captain only what it checks (the age a junior event refuses, as the
+existing refusal says). Refusals that name a member already entered elsewhere, a league roster, a lineup over its limit, and the
+captain's own tournament entry (*Your entries*) name a child as the team's current captain sees them: a former captain, and a captain
+restricted by point 7, are shown *a junior player* (`namesAsSeenBy`, `entryRosterAsSeenBy`). Only a guardian acting for the child
+gets the participant id, for their own actions. Ordinary members and the public never see a child's name.
 
 **7. Safeguarding outranks a role.** An account whose guardianship of a child is **paused while a manager reviews it**, or was
 **ended by staff** (not by the guardian themself), and who does not act for the child now, sees that child as *a junior player*
@@ -93,6 +113,18 @@ off. The housekeeping no longer deletes a former member's row: a year after they
 date of birth, woman or man), and keeps the row (team, member, dates, enrolment) for as long as the account or the child's record
 exists, as the link their history needs.
 
+**9. Captaincy is accepted, never handed over (owner decision 7).** The captain asks one adult member, by account and
+declared adult, to take the team on (`proposeCaptain`); the member is emailed and becomes captain only by accepting
+(`answerCaptainProposal`). Until then the captain stays captain. The captain can withdraw the request, and the member can decline
+it; either way the other is emailed. A request lapses when the member leaves or is taken off, is no longer a declared adult, or the
+team is archived. One request is open at a time; a child is never asked and can never be captain. Accepting checks what creating a
+team checks (the captain's limit of teams, a name not already in use by their active teams). When the captain's account is erased,
+the team has no captain and nobody acts as one: the longest-standing adult member is asked, and on declining, leaving or losing
+eligibility the next is asked in order of joining; if nobody accepts, the team is archived and withdrawn from its events, as it
+was when nobody could take it on, and the members are told (*the team's*: the most conservative reading; no deadline, and the team
+stays entered while it waits). The housekeeping asks again where a request lapsed with no captain. The request is three columns on
+`teams` (migration 0398); nothing else changes in the schema.
+
 ## Consequences
 
 - `TEAM_MEMBER_FOR` takes the account three times (`teamMemberArgs`); `TEAM_MEMBER_REACHABLE` means some account acts for the
@@ -103,9 +135,13 @@ exists, as the link their history needs.
   without a fixed end. Both are for legal and child-safeguarding review, with the rest of this decision.
 - Youth-group conversation restrictions (ADR 0052) and blocks between accounts are not read by teams; only the guardianship states
   above are. Whether other restrictions should outrank a captain's sight is a review item.
-- Erasing a captain still hands the captaincy to the longest-standing adult member without their acceptance (unchanged; an owner
-  decision, as it is a management responsibility).
-- Tests: `tests/team-guardian-succession.test.ts` (several, revoked, paused, replaced guardians; no guardian left; notifications;
+- Erasing a captain no longer hands the captaincy on: a team waits, with no captain, until a member accepts (point 9). Whether a
+  team without a captain should leave its events sooner, or the request lapse after a time, is for the owner.
+- Tests: `tests/team-captaincy-accepted.test.ts` (asking, accepting, declining, withdrawing, lapsing; the emails; a child never
+  asked; a captain's erasure; a former guardian who becomes captain), `tests/team-no-guardian-attention.test.ts` (the needs-attention
+  line appearing for revoked, paused and erased last guardians, not for one of several, going when a guardian is recorded or the
+  place ends, and who sees it), `tests/captain-sees-minimum.test.ts` (a captain's roster row, refusals and entry roster),
+  `tests/team-guardian-succession.test.ts` (several, revoked, paused, replaced guardians; no guardian left; notifications;
   fixtures and results; the former guardian's export; a former guardian who is captain or member; safeguarding over a captain;
   account deletion), `tests/former-guardian-teams.test.ts` (S41), `tests/former-guardian-entries-export.test.ts` (S42), `tests/teams.test.ts` and `tests/past-competitions.test.ts`
   (B118).

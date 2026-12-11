@@ -2,6 +2,7 @@ import type { Admin } from "./admin-auth";
 import { coachesWithoutEmail, type UntoldCoach } from "./coach-schedule";
 import { noShowAttention, type NoShowAttention } from "./no-show-marks";
 import { expiringSoon, lowPasses, strikeLines, type Expiring, type LowPass, type StrikeLine } from "./standing-notices";
+import { childrenWithoutGuardian, type ChildWithoutGuardian } from "./teams";
 
 /**
  * The needs-attention lines about people (ADR 0072), for `/api/admin/attention`:
@@ -10,7 +11,11 @@ import { expiringSoon, lowPasses, strikeLines, type Expiring, type LowPass, type
  *   at every venue and have not been reviewed (the owner's), and hosts whose marks are often reversed (lib/no-show-marks.ts);
  * - `expiring`, `low`, `strikes`: passes with entries left, memberships that will not renew and gift vouchers ending within two weeks; passes
  *   nearly used; numbers with a strike lately or at the venue's limit (lib/standing-notices.ts);
- * - `coaches`: coaches with lessons still to come and no email address, who therefore cannot be told (lib/coach-schedule.ts).
+ * - `coaches`: coaches with lessons still to come and no email address, who therefore cannot be told (lib/coach-schedule.ts);
+ * - `noGuardian` (managers and the owner; null for front desk): children on active teams whom nobody acts for now, by team and since
+ *   when, nothing of the child, for review (lib/teams.ts `childrenWithoutGuardian`, ADR 0102; the owner's decision of 11 December
+ *   2026 to use this interface rather than a separate one). The owner's are every such child; a manager's, those on a team that
+ *   names their venue or is entered in an event still to be played there.
  *
  * Each is scoped to the staff member's own venues, the platform owner's to all.
  */
@@ -20,6 +25,7 @@ export interface PeopleAttention {
   low: LowPass[];
   strikes: StrikeLine[];
   coaches: UntoldCoach[];
+  noGuardian: ChildWithoutGuardian[] | null;
 }
 
 export async function peopleAttention(admin: Admin): Promise<PeopleAttention> {
@@ -29,5 +35,6 @@ export async function peopleAttention(admin: Admin): Promise<PeopleAttention> {
     low: await lowPasses(admin.venueIds),
     strikes: await strikeLines(admin.venueIds),
     coaches: await coachesWithoutEmail(admin.venueIds),
+    noGuardian: await childrenWithoutGuardian(admin),
   };
 }

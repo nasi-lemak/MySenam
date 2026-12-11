@@ -13,7 +13,8 @@ export function peopleLineCount(d: PeopleData | null | undefined): number {
     (d.expiring.length > 0 ? 1 : 0) +
     (d.low.length > 0 ? 1 : 0) +
     (d.strikes.length > 0 ? 1 : 0) +
-    (d.coaches.length > 0 ? 1 : 0)
+    (d.coaches.length > 0 ? 1 : 0) +
+    ((d.noGuardian?.length ?? 0) > 0 ? 1 : 0)
   );
 }
 
@@ -22,7 +23,8 @@ const EXPIRY_DAYS = 14;
 /**
  * What staff should look at about people (lib/people-attention.ts, ADR 0072): players' answers to hosts' no-show marks waiting for a
  * decision (decided in the No-show marks panel, `NoShowMarksPanel`), passes, memberships and vouchers about to end, passes nearly used,
- * strikes and numbers at the limit, and coaches who cannot be told of their lessons.
+ * strikes and numbers at the limit, coaches who cannot be told of their lessons, and (managers and the owner) children on teams whom
+ * nobody acts for now, by team and since when, nothing of the child (ADR 0102).
  */
 export function PeopleAttention({ data }: { data: PeopleData }) {
   const t = useStaffT();
@@ -88,6 +90,19 @@ export function PeopleAttention({ data }: { data: PeopleData }) {
             ))}
           </ul>
           <p className="mt-0.5 text-xs">{t("ppls.coach.help")}</p>
+        </div>
+      )}
+      {data.noGuardian && data.noGuardian.length > 0 && (
+        <div data-testid="people-no-guardian">
+          <p className="font-semibold">{t.plural("ppls.ng.title", data.noGuardian.length)}</p>
+          <ul className="mt-0.5 space-y-0.5 text-xs">
+            {data.noGuardian.slice(0, 20).map((x, i) => (
+              <li key={`${x.teamId}-${i}`}>
+                {x.venueName ? t("ppls.ng.lineVenue", { team: x.team, venue: x.venueName, date: x.since.slice(0, 10) }) : t("ppls.ng.line", { team: x.team, date: x.since.slice(0, 10) })}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-0.5 text-xs">{t("ppls.ng.help")}</p>
         </div>
       )}
     </div>

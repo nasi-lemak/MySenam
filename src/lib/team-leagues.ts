@@ -12,7 +12,7 @@ import { blockSlots, offerSlotPlace, venueHours } from "./store";
 import { restrictedFrom, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 import { parseRules, RANK_KEYS, readRules, type CompetitionRules, type RankKey, type ScoringRules } from "./tournament-rules";
 import { addDays, isValidDateString, todayISO } from "./time";
-import { rosterRefusal, teamForEntry, teamRefusal, tellMemberById, tellRoster, firstName, type EventRules, type TeamRefusal, type TeamResult } from "./teams";
+import { namesAsSeenBy, rosterRefusal, teamForEntry, teamRefusal, tellMemberById, tellRoster, firstName, type EventRules, type TeamRefusal, type TeamResult } from "./teams";
 import type { Category } from "./who";
 import { listLimit } from "./competition-status";
 import { listRule } from "./listing";
@@ -468,19 +468,21 @@ function eventRulesOf(league: TeamLeague): EventRules {
 }
 
 /** The members already on another team's roster in this league, if the roster picked has any of them. */
-async function rosteredElsewhere(leagueId: number, leagueTeamId: number | null, memberIds: number[]): Promise<{ name: string } | null> {
+async function rosteredElsewhere(leagueId: number, leagueTeamId: number | null, memberIds: number[], asSeenBy: { teamId: number; userId: number }): Promise<{ name: string } | null> {
   if (memberIds.length === 0) return null;
   // The same person (an account, or a child) on another team's roster: by who they are, not the team's row for them.
   const row = (await getDb()
     .prepare(
-      `SELECT r.name FROM team_league_roster r
+      `SELECT r.name, m.participant_id FROM team_league_roster r
          JOIN team_league_teams x ON x.id = r.league_team_id
          JOIN team_members m ON m.id = r.team_member_id
          JOIN team_members p ON (m.user_id IS NOT NULL AND p.user_id = m.user_id) OR (m.participant_id IS NOT NULL AND p.participant_id = m.participant_id)
         WHERE x.league_id = ? AND x.status = 'entered' AND x.id <> ? AND p.id IN (${memberIds.map(() => "?").join(",")}) LIMIT 1`
     )
-    .get(leagueId, leagueTeamId ?? 0, ...memberIds)) as { name: string } | undefined;
-  return row ?? null;
+    .get(leagueId, leagueTeamId ?? 0, ...memberIds)) as { name: string; participant_id: number | null } | undefined;
+  if (!row) return null;
+  // Named as the captain asking may be told: a child a safeguarding step keeps them from is "a junior player" (ADR 0102).
+  return { name: (await namesAsSeenBy(asSeenBy.teamId, asSeenBy.userId, [{ participantId: row.participant_id, name: row.name }]))[0] };
 }
 
 export interface EnterTeamInput {
@@ -526,7 +528,7 @@ export async function enterTeam(userId: number, leagueId: number, input: EnterTe
       if (await db.prepare(`${LT_SELECT} WHERE x.league_id = ? AND x.status = 'entered' AND t.captain_user_id = ?`).get(leagueId, userId)) return teamRefusal("TL_CAPTAIN_TWICE");
       const picked = await rosterRefusal(team.value.id, input.memberIds, eventRulesOf(league), today, { min: league.rosterMin, max: league.rosterMax });
       if (!picked.ok) return picked;
-      const elsewhere = await rosteredElsewhere(leagueId, null, picked.value.map((p) => p.memberId));
+      const elsewhere = await rosteredElsewhere(leagueId, null, picked.value.map((p) => p.memberId), { teamId: team.value.id, userId });
       if (elsewhere) return teamRefusal("TL_MEMBER_ELSEWHERE", { name: elsewhere.name });
       let home: number | null = null;
       if (input.homeCourtId !== undefined && input.homeCourtId !== null && input.homeCourtId !== "") {
@@ -563,7 +565,7 @@ export async function setLeagueRoster(userId: number, leagueTeamId: number, memb
     if (league.status === "finished" || league.status === "closed") return teamRefusal("TL_SEASON_OVER");
     const picked = await rosterRefusal(lt.team_id, memberIds, eventRulesOf(league), await zoneToday(league.venueId), { min: league.rosterMin, max: league.rosterMax });
     if (!picked.ok) return picked;
-    const elsewhere = await rosteredElsewhere(lt.league_id, lt.id, picked.value.map((p) => p.memberId));
+    const elsewhere = await rosteredElsewhere(lt.league_id, lt.id, picked.value.map((p) => p.memberId), { teamId: lt.team_id, userId });
     if (elsewhere) return teamRefusal("TL_MEMBER_ELSEWHERE", { name: elsewhere.name });
     const keep = picked.value.map((p) => p.memberId);
     await db.prepare(`DELETE FROM team_league_roster WHERE league_team_id = ? ${keep.length ? `AND team_member_id NOT IN (${keep.map(() => "?").join(",")})` : ""}`).run(lt.id, ...keep);
@@ -1023,9 +1025,12 @@ export async function setLineup(userId: number, fixtureId: number, picks: unknow
     const list = Array.isArray(picks) ? (picks as LineupPick[]) : [];
     const sizes = league.rubbers;
     if (list.length !== sizes.length) return teamRefusal("TL_LINEUP_COUNT", { n: sizes.length }, 400);
-    const roster = new Map(
-      ((await db.prepare("SELECT team_member_id, name FROM team_league_roster WHERE league_team_id = ? AND team_member_id IS NOT NULL").all(lt.id)) as { team_member_id: number; name: string }[]).map((r) => [r.team_member_id, r.name])
-    );
+    const rows = (await db
+      .prepare("SELECT r.team_member_id, r.name, m.participant_id FROM team_league_roster r LEFT JOIN team_members m ON m.id = r.team_member_id WHERE r.league_team_id = ? AND r.team_member_id IS NOT NULL")
+      .all(lt.id)) as { team_member_id: number; name: string; participant_id: number | null }[];
+    // Named in a refusal as this captain may be told: a child a safeguarding step keeps them from is "a junior player" (ADR 0102).
+    const said = await namesAsSeenBy(lt.team_id, userId, rows.map((r) => ({ participantId: r.participant_id, name: r.name })));
+    const roster = new Map(rows.map((r, i) => [r.team_member_id, said[i]]));
     const bad = lineupRefusal(list, sizes, roster, league, lt.name);
     if (bad) return bad;
     // Still eligible, by what each declared: the same check as entering.

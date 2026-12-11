@@ -1482,9 +1482,25 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
 - **Who runs one.** A **captain**, who has to be a declared adult (a player who
   said in their profile that they are 18 or over, the same self-declaration as
   matchmaking: never verified). A captain runs at most five active teams, and a
-  team holds at most 40 people. The captain invites, takes members off, hands
-  the team to another member, enters events, picks lineups, publishes the team,
-  archives it.
+  team holds at most 40 people. The captain invites, takes members off, asks
+  another member to take the team on, enters events, picks lineups, publishes
+  the team, archives it.
+- **Captaincy is accepted, never handed over**
+  ([ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md), point 9).
+  The captain asks one member with an account of their own who has said they are
+  an adult (*Ask to captain*); the member is emailed and sees the request on the
+  team's page, and becomes captain only by accepting it (*Accept the captaincy*;
+  the former captain, now a member, is emailed). Until then the captain stays
+  captain and sees the request, which they can withdraw; the member can decline
+  (each is emailed). A request lapses when the member leaves, is taken off or no
+  longer says they are an adult, or the team is archived. One request at a time
+  (`TM_CAPTAIN_ASKED`); a child is never asked. Accepting is refused where
+  creating the team would be (`TM_TOO_MANY`, `TM_NAME_TAKEN`). When a captain's
+  account is erased the team has **no captain** (members are told so on its
+  page): the longest-standing adult member is asked, then the next in order of
+  joining as each declines, leaves or stops being a declared adult; if nobody
+  accepts, the team is archived and withdrawn from its events, and its members
+  are told. The team stays entered while it waits; no deadline applies.
 - **Joining is agreed on both sides.** Nobody is added. A captain invites by
   **email** (a single-use link, valid 14 days, sent through the
   [outbox](../integrations/messaging.md) in the captain's language; the address
@@ -1526,7 +1542,12 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   was ended by staff (in the team, a league or ladder's roster and lineups, a
   refusal and an email). A captain who no longer acts for a child sees them as
   captain only: the name, whether facts were declared, the flag; no
-  participant's id reaches a captain.
+  participant's id, date of birth, gender or guardian's details reaches a
+  captain (the member's id does, as the captain's actions name it). A former
+  captain sees the child as *a junior player*, in a refusal and in the roster of
+  a tournament entry they made. Staff are shown each child nobody acts for in
+  *Needs attention* ([venue operations](venue-operations.md#people-needing-attention)):
+  the team and since when, not the child.
 - **What a member declares.** A date of birth and woman or man, only so an
   event's age range and category can be checked; their word (a guardian's for a
   child), never verified, shown to nobody (the roster shows only whether it was
@@ -1544,8 +1565,8 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   not yet drawn and of leagues not over and out of lineups still to be played;
   the captain is emailed if a roster is then too short. What was played stays
   in the event's record under the name it carried. The captain does not leave:
-  they hand the team to a member with an account who has said they are an adult
-  (at once; the new captain is told), or archive it.
+  they ask a member to take the team on and can leave once the member accepts,
+  or archive it.
 - **Archiving** deletes nothing: nobody can join or be entered. It is refused
   while the team is entered in a tournament or league still to be played
   (`TM_ARCHIVE_ENTERED`: withdraw it first), and a captain can bring it back
@@ -1611,14 +1632,14 @@ child on a team, the team's name as recorded then, when it agreed, and when it
 took a child off; never the child's name, date of birth or gender, what
 happened since, or the team as it is now
 ([ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md)).
-Erasing an account takes it off every team: a captain's team goes to the
-longest-standing member with an account of their own who is a declared adult,
-or, with nobody to hand it to, is archived and withdrawn from the events it is
-entered in; its name on rosters and lineups kept for events is replaced by
+Erasing an account takes it off every team: a captain's team is left with no
+captain and its adult members are asked in turn to take it on (above), and,
+with nobody to ask or nobody accepting, is archived and withdrawn from the
+events it is entered in; its name on rosters and lineups kept for events is replaced by
 `(removed)`. A child it enrolled stays on the team: unchanged if another
 guardian acts for them, marked *needs a guardian* if nobody does (unless their
-only team was archived for want of a captain, when the child's record goes with
-the guardian's). Erasing a participant's record takes them off and
+only team was archived as nobody was left to ask to captain it, when the child's
+record goes with the guardian's). Erasing a participant's record takes them off and
 anonymises them the same way. A year after a member left or was taken off,
 what they declared is cleared and their place kept for their history; invitations
 go 2 days after they run out (the scheduler, `teamHousekeeping`). Nothing leaves
@@ -2779,7 +2800,7 @@ it is for adults' teams (a ladder of teams is never a junior ladder; a team may 
   team** and **once for the captain** on a ladder (`LAD2_CAPTAIN_TWICE`), the team's name not already on the ladder (`LAD2_NAME_TAKEN`), and **enough of its members still
   eligible** by the ladder's category (women's or men's, by what each declared, never verified; `LAD2_TEAM_SHORT`). A ladder is for teams of the size its settings name
   (*fewest and most on a team*, defaulted from the sport's template as a team league's are). The **captain acts for the place from then on, whoever the captain is
-  now**: handing the team to a new captain (`transferCaptain`) hands the place too. A team **leaves** (the captain, or a manager, with a reason) at any time and can
+  now**: a new captain, once they accept the captaincy, acts for the place too; while a team has no captain, nobody does. A team **leaves** (the captain, or a manager, with a reason) at any time and can
   rejoin at the bottom. The team's name is shown on the ladder: entering publishes the name the captain gave it, as entering a league does.
 - **Challenging.** Captain to captain, within *k* places above, exactly as for players; a member who is not the captain cannot. An accepted challenge's captains
   see each other's number to arrange it (adult accounts: the captains).
@@ -2804,8 +2825,8 @@ it is for adults' teams (a ladder of teams is never a junior ladder; a team may 
 - **Court time.** With the setting on, a team challenge's hold is the template's games added up, **one court** after another, as a team league holds a fixture; if nothing is free for
   all of it the acceptance is refused. (No sport template names games played at once on several courts, so none is held that way.)
 - **A team leaving, dissolving or losing its captain** follows the team-league rules: the captain withdrawing the team ends its open challenges **with no effect** (the other
-  side told, no penalty) and the teams below move up; **a team cannot be archived while it is on an open ladder** (`TM_ARCHIVE_ENTERED`); a captain whose account is erased with nobody
-  adult to hand the team to takes the team off its ladders. A member who leaves the team comes out of lineups still to be played; the name a lineup kept for somebody erased is replaced.
+  side told, no penalty) and the teams below move up; **a team cannot be archived while it is on an open ladder** (`TM_ARCHIVE_ENTERED`); a captain whose account is erased leaves the team with no
+  captain, and a team that nobody accepts is archived and taken off its ladders. A member who leaves the team comes out of lineups still to be played; the name a lineup kept for somebody erased is replaced.
 - **Ratings.** A ladder of teams may be marked rated (the existing switch, until its first result). It reads as the **teams' own results** (the *team* format, as a team league's fixtures
   are), through the same ledger hook (`ratedAfter`): a confirmed match is a played result between the two teams, a forfeit a walkover (it moves nothing), a corrected result replays. Each
   game is **not** a result of the people who played it (a lineup on a ladder does not rate individuals), and a ladder rank is still not a rating.

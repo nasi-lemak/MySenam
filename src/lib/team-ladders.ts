@@ -23,7 +23,7 @@ import { OPEN_TO_CUSTOMERS } from "./listing";
 import { restrictedFrom } from "./participants";
 import { sentences } from "./outbox";
 import { checkRubbers, fixtureOutcome, isWholeFixtureWalkover, lineupRefusal, type CheckedRubber, type LineupPick, type Side } from "./team-leagues";
-import { rosterRefusal, teamForEntry, teamRefusal, tellMemberById, type EventRules, type TeamRefusal } from "./teams";
+import { namesAsSeenBy, rosterRefusal, teamForEntry, teamRefusal, tellMemberById, type EventRules, type TeamRefusal } from "./teams";
 import { baseUrl } from "./outbox";
 
 /**
@@ -158,7 +158,9 @@ export async function setTeamLineup(userId: number, challengeId: number, picks: 
     const sizes = ladder.team.rubbers;
     if (list.length !== sizes.length) return asLadder(teamRefusal("TL_LINEUP_COUNT", { n: sizes.length }, 400));
     const members = await membersOf(mine.teamId);
-    const roster = new Map(members.map((m) => [m.id, m.name]));
+    // Named in a refusal as this captain may be told: a child a safeguarding step keeps them from is "a junior player" (ADR 0102).
+    const said = await namesAsSeenBy(mine.teamId, userId, members.map((m) => ({ participantId: m.participant_id ?? null, name: m.name })));
+    const roster = new Map(members.map((m, i) => [m.id, said[i]]));
     const bad = lineupRefusal(list, sizes, roster, ladder.team, mine.name);
     if (bad) return asLadder(bad);
     const all = [...new Set(list.flatMap((p) => p.memberIds))];

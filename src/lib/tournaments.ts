@@ -1427,14 +1427,15 @@ async function enterLocked(entrant: Entrant, tournamentId: number, input: EntryI
     // The same person (an account, or a child) on another team's roster: by who they are, not the team's row for them.
     const twice = (await db
       .prepare(
-        `SELECT x.name FROM tournament_entry_members x
+        `SELECT x.name, m.participant_id FROM tournament_entry_members x
            JOIN tournament_entries e ON e.id = x.entry_id
            JOIN team_members m ON m.id = x.team_member_id
            JOIN team_members p ON (m.user_id IS NOT NULL AND p.user_id = m.user_id) OR (m.participant_id IS NOT NULL AND p.participant_id = m.participant_id)
           WHERE e.tournament_id = ? AND e.status <> 'withdrawn' AND p.id IN (${picked.value.map(() => "?").join(",") || "NULL"}) LIMIT 1`
       )
-      .get(tournamentId, ...picked.value.map((p) => p.memberId))) as { name: string } | undefined;
-    if (twice) return refuse("TM_MEMBER_ENTERED", { name: twice.name });
+      .get(tournamentId, ...picked.value.map((p) => p.memberId))) as { name: string; participant_id: number | null } | undefined;
+    // Named as this captain may be told: a child a safeguarding step keeps them from is "a junior player" (ADR 0102).
+    if (twice) return refuse("TM_MEMBER_ENTERED", { name: (await teams.namesAsSeenBy(team.value.id, entrant.userId, [{ participantId: twice.participant_id, name: twice.name }]))[0] });
     named = { teamId: team.value.id, teamName: team.value.name, members: picked.value };
   }
   let birthDate: string | null = null;
@@ -1603,7 +1604,12 @@ export async function myEntry(userId: number, tournamentId: number): Promise<Ent
   const r = (await getDb()
     .prepare("SELECT id FROM tournament_entries WHERE tournament_id = ? AND user_id = ? AND participant_id IS NULL AND status <> 'withdrawn' ORDER BY id DESC LIMIT 1")
     .get(tournamentId, userId)) as { id: number } | undefined;
-  return r ? await entryById(r.id) : null;
+  const entry = r ? await entryById(r.id) : null;
+  if (!entry) return null;
+  // An entry naming a team: a child on its roster is named only while this account captains the team (and no safeguarding step keeps
+  // it from the child) or acts for them; to a former captain, "a junior player" (ADR 0102).
+  const roster = await (await import("./teams")).entryRosterAsSeenBy(entry.id, userId);
+  return roster ? { ...entry, roster } : entry;
 }
 
 /** Entries this account made for people it still acts for (a guardian's), not withdrawn. */

@@ -1337,9 +1337,15 @@ for the staff member's own venues (the owner's, all):
   recycled to somebody else brings the earlier owner's strikes (the owner's decision on this, DEC-39, is open; a manager can forgive them).
 - **Coaches with lessons coming and no email address** ([programmes](programmes.md#a-coachs-own-schedule-no-account-needed)):
   nothing can be sent to them; the line says how many lessons and from when, and whether they have a schedule link.
+- **A child on a team with nobody acting for them** (managers and the owner; [teams](tournaments.md#teams),
+  [ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md)): one line per child on an active team whose
+  last guardian was revoked, paused or erased, naming the team, its venue and since when, never the child. A manager sees a team
+  labelled with one of their venues or entered in a live tournament, team league or ladder there. The line goes when a guardian is
+  recorded or the child's place ends (the captain takes them off); nothing is deleted. Interim, pending legal and
+  child-safeguarding review.
 
 Not built: a second reminder close to the end, a voucher email, a campaign. Tests: `tests/standing-notices.test.ts`,
-`tests/coach-untold-and-payouts.test.ts`.
+`tests/coach-untold-and-payouts.test.ts`, `tests/team-no-guardian-attention.test.ts`.
 
 ## Who supervises a session
 
