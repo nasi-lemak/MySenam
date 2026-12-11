@@ -212,6 +212,37 @@ describe("the platform owner's support queue", () => {
     expect(screen.getByText("No cases here.")).toBeTruthy();
   });
 
+  it("shows the tab now open when an earlier tab's answer comes back after it (the UAT Support AR race)", async () => {
+    const slowOpen: { release?: () => void } = {};
+    let reads = 0;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return json({ ok: true });
+      if (url.endsWith("status=waiting")) return json({ status: "waiting", cases: [supportCase({ status: "waiting" })], counts: { open: 0, waiting: 1, closed: 0 }, replyTo: true });
+      reads++;
+      // The first read of Open answers at once; the next one (a reload after a reply) is held back until after the click.
+      if (reads === 1) return json({ status: "open", cases: [supportCase()], counts: { open: 1, waiting: 0, closed: 0 }, replyTo: true });
+      await new Promise<void>((done) => (slowOpen.release = done));
+      return json({ status: "open", cases: [], counts: { open: 0, waiting: 1, closed: 0 }, replyTo: true });
+    });
+    render(<SupportQueue />);
+    await act(async () => {});
+    // A reply is emailed, so Open is read again; the owner opens Waiting before that read answers.
+    fireEvent.change(screen.getByLabelText("Reply or internal note"), { target: { value: "Refunded." } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Email the reply$/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Waiting for them/ }));
+    });
+    expect(screen.getByTestId("support-case-12")).toBeTruthy();
+    await act(async () => {
+      slowOpen.release?.();
+    });
+    // The late answer for Open does not empty the Waiting list.
+    expect(screen.getByTestId("support-case-12")).toBeTruthy();
+    expect(screen.queryByText("No cases here.")).toBeNull();
+  });
+
   it("offers to reopen a closed case, says who a staff case is from, and offers no reply once its account was erased", async () => {
     fetchMock.mockImplementation(async () =>
       json({

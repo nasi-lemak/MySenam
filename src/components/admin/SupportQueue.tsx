@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { SupportCase } from "@/lib/support";
 import { SUPPORT_STATUSES, type SupportStatus } from "@/lib/support-shared";
@@ -26,17 +26,23 @@ export function SupportQueue() {
   const [replyTo, setReplyTo] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the latest read is shown: a slower answer for a tab left since (a reload after a reply, then a click on
+  // another tab) never overwrites the tab now open.
+  const latest = useRef(0);
   const load = useCallback(
     async (which: SupportStatus) => {
+      const asked = ++latest.current;
       setError(null);
       try {
         const res = await fetch(`/api/admin/support?status=${which}`, { cache: "no-store" });
         const data = await readJson(res).catch(() => null);
+        if (asked !== latest.current) return;
         if (!res.ok) throw new Error(t.err(data, t("spt.q.loadFailed")));
         setCases((data?.cases ?? []) as SupportCase[]);
         if (data?.counts) setCounts(data.counts);
         setReplyTo(data?.replyTo !== false);
       } catch (err) {
+        if (asked !== latest.current) return;
         setError(err instanceof Error ? err.message : t("spt.q.loadFailed"));
       }
     },
