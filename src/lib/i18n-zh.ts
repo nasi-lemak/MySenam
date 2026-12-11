@@ -6780,7 +6780,7 @@ export const ZH: Record<Phrase, string> = {
   "cfx.endYes": "结束",
 };
 
-/** Refusals still keyed on their exact English (see CUSTOMER_ERRORS_MS). */
+/** Refusals still keyed on their exact English (see CUSTOMER_ERRORS_MS, lib/i18n-ms.ts). */
 export const CUSTOMER_ERRORS_ZH: Record<string, string> = {
   "Drop a pin on the map where the venue is.": "请在地图上标出场馆的位置。",
   "The pin is outside Malaysia. Move it onto the venue.": "标记位于马来西亚境外。请将其移到场馆位置。",

@@ -45,8 +45,8 @@ export function LanguageProvider({
   if (country) setBrowserCountry(country);
   if (activities) setActivities(activities);
   return (
-    // A page in Chinese or Tamil hydrates once its dictionary is here (lib/i18n-deferred.ts); until then the server's
-    // HTML stays as it is. Nothing waits on the server, or for English and Malay. No Suspense boundary of its own: one
+    // A page in Malay, Chinese or Tamil hydrates once its dictionary is here (lib/i18n-deferred.ts); until then the
+    // server's HTML stays as it is. Nothing waits on the server, or for English. No Suspense boundary of its own: one
     // here let the server send the page's content after its frame, to be put in place by a script, which delayed the
     // first paint of every page by about 300 ms on a slow phone (measured, scripts/mobile-audit.mjs).
     <WithDictionary locale={locale}>

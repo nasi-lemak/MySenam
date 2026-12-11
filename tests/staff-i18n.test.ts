@@ -2,7 +2,8 @@ import fs from "fs";
 import path from "path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { STAFF_AREAS, STAFF_DICTIONARIES, STAFF_REFUSALS, staffRefusal, staffTranslator } from "../src/lib/staff-i18n";
+import { STAFF_DICTIONARIES, staffRefusal, staffTranslator } from "../src/lib/staff-i18n";
+import { STAFF_AREAS, STAFF_REFUSALS } from "../src/lib/staff-i18n/all";
 
 /**
  * The staff dashboard in English, Malay and Chinese (lib/staff-i18n).

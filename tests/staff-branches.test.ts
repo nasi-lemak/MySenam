@@ -39,7 +39,7 @@ import { acceptInvitation } from "../src/lib/staff-accounts";
 import { POST as signOff } from "../src/app/api/admin/sign-offs/route";
 import { setTransport } from "../src/lib/outbox";
 import { managerOnly } from "../src/lib/roles";
-import { STAFF_REFUSALS } from "../src/lib/staff-i18n";
+import { STAFF_REFUSALS } from "../src/lib/staff-i18n/all";
 import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { twoFactorRequired } from "../src/lib/two-factor";

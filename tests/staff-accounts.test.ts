@@ -17,7 +17,7 @@ import {
 import { listActivity } from "../src/lib/activity";
 import { getDb } from "../src/lib/db";
 import { setTransport } from "../src/lib/outbox";
-import { STAFF_REFUSALS } from "../src/lib/staff-i18n";
+import { STAFF_REFUSALS } from "../src/lib/staff-i18n/all";
 import { INVITE_DAYS } from "../src/lib/staff-accounts";
 import { createVenue } from "../src/lib/store";
 import { GET as list, POST as add } from "../src/app/api/admin/admins/route";

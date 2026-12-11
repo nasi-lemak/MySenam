@@ -16,7 +16,7 @@ import { minuteClock } from "./region.ts";
  * show. What people typed, providers' and gateways' errors and raw exception
  * text stay values, never phrases.
  */
-export type ServerPhrase = keyof typeof server.en;
+export type ServerPhrase = keyof typeof server;
 export type StaffValue = string | number | StaffText | StaffClock | (StaffText | StaffClock)[];
 export interface StaffText {
   key: ServerPhrase;
@@ -56,7 +56,7 @@ const fillIn = (text: string, vars: Record<string, string | number>) =>
 
 /** The English, as the server sends it in emails, logs and its English fields. */
 export function englishOf(text: StaffText): string {
-  return sayWith(text, (key, vars) => fillIn(server.en[key] ?? key, vars), "en");
+  return sayWith(text, (key, vars) => fillIn(server[key] ?? key, vars), "en");
 }
 
 /** Values joined pairwise by a two-place phrase ("{a} and {b}", "{a} {b}"): "A and B and C"; nothing for none. */

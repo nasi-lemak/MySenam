@@ -30,7 +30,7 @@ const STATUS: Record<EnquiryStatus, StaffPhrase> = {
  * it (their account's, or the one they asked in), else the staff member's.
  */
 export function replySubject(e: Pick<Enquiry, "replyLocale" | "venueName">, staffSubject: string): string {
-  // In the browser a Chinese or Tamil dictionary comes when asked for (lib/i18n-deferred.ts): until it has, the staff's own.
+  // In the browser a Malay, Chinese or Tamil dictionary comes when asked for (lib/i18n-deferred.ts): until it has, the staff's own.
   return e.replyLocale && dictionaryLoaded(e.replyLocale) ? translator(e.replyLocale)("pre.enquiryReply", { venue: e.venueName }) : staffSubject;
 }
 

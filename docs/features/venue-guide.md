@@ -763,8 +763,9 @@ dictionaries have no Tamil.
 ### Languages and formats
 
 All text is in the staff dictionaries, English, Malay and Chinese
-(`guide-playbook.ts`, prefix `gp.`, one row per phrase with the three side by
-side): English is written first and is authoritative; the Malay and Chinese are
+(`src/lib/staff-i18n/guide-playbook.ts`, and the same keys in
+`src/lib/staff-i18n/ms/guide-playbook.ts` and
+`src/lib/staff-i18n/zh/guide-playbook.ts`, prefix `gp.`): English is written first and is authoritative; the Malay and Chinese are
 machine-assisted and await native review, like the rest of the dashboard's.
 `tests/guide-playbook.test.ts` checks that every phrase is in all three with the
 same values, that none is unused or missing, and that a whole guide in each
@@ -1190,8 +1191,8 @@ or dragging.
 
 English is written first and is authoritative. **Malay, Chinese (Simplified)
 and Tamil are machine-assisted and await native review**, as the rest of the
-app's do: the `fit.` phrases (about 560, in `src/lib/i18n.ts`, `i18n-zh.ts`,
-`i18n-ta.ts`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
+app's do: the `fit.` phrases (about 560, in `src/lib/i18n.ts`, `i18n-ms.ts`,
+`i18n-zh.ts`, `i18n-ta.ts`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
 sales page's `fv.why.*` and `fv.suits*`; in particular the wording of what
 MySenam checks (money, approvals, guardians). The catalogue's own `supportNote` for
 partly supported activities is English only.
@@ -1368,8 +1369,10 @@ the cache off, the median of three cold loads of `/for-venues` in English:
 
 The one image fetched on arrival is the hero's; the walkthrough's ten
 screens (28 to 52 kB each) are fetched only when a step is shown. Most of the
-script is the English and Malay dictionaries every page carries (262 kB, B96 in
-[known limitations](../roadmap/known-limitations.md)), not this page's own.
+script was the English and Malay dictionaries every page then carried (262 kB),
+not this page's own; since 11 December 2026 a page in English no longer carries
+the Malay (B96 in [known limitations](../roadmap/known-limitations.md#fixed-since-the-audit)),
+not measured again.
 
 ### Sharing and search
 
@@ -1484,7 +1487,7 @@ Add a row to `AVAILABLE` or `UNSUPPORTED` in `capabilities.ts` (use the
 `available(...)` and `unsupported(...)` helpers), with the exact `featureRow`;
 add `gcap.<id>.title` and `.blurb` (and `.outcome` with a `theme` for an
 available one, `.alt` for an unsupported one) to the
-four customer dictionaries (`src/lib/i18n.ts` EN and MS, `i18n-zh.ts`,
+four customer dictionaries (`src/lib/i18n.ts`, `i18n-ms.ts`, `i18n-zh.ts`,
 `i18n-ta.ts`); run `tests/guide-capabilities.test.ts`, which names what is
 missing. If there is no row in feature status, it is not available.
 

@@ -593,12 +593,13 @@ describe("a ladder of teams works the same through the captains", () => {
 describe("no wording blames anyone", () => {
   it("the old cooldown sentence and the abandoned-holds wording are gone from every dictionary, and the staff dictionaries say 'released unplayed' and 'no response'", () => {
     const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), "utf8");
-    for (const f of ["src/lib/i18n.ts", "src/lib/i18n-zh.ts", "src/lib/i18n-ta.ts"]) {
+    for (const f of ["src/lib/i18n.ts", "src/lib/i18n-ms.ts", "src/lib/i18n-zh.ts", "src/lib/i18n-ta.ts"]) {
       expect(read(f)).not.toContain("LAD4_COOLDOWN");
       expect(read(f)).toContain("err.LAD5_PAUSED");
     }
     const staffText = read("src/lib/staff-i18n/ladders.ts");
-    expect(staffText).not.toMatch(/lad4\.adv\.abandon|lad4\.act\.holdCooldown|abandoned holds|Abandoned holds/);
+    for (const f of ["src/lib/staff-i18n/ladders.ts", "src/lib/staff-i18n/ms/ladders.ts", "src/lib/staff-i18n/zh/ladders.ts"])
+      expect(read(f)).not.toMatch(/lad4\.adv\.abandon|lad4\.act\.holdCooldown|abandoned holds|Abandoned holds/);
     expect(staffText).toContain("released unplayed");
     expect(staffText).toContain("no response");
     // The pause sentence says it is no penalty, and the lib code has no counters reading the old columns for a limit.

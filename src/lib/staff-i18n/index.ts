@@ -28,8 +28,9 @@ import playerMessages from "./player-messages";
 import money from "./money";
 import people from "./people";
 import support from "./support";
-import { REFUSALS as REFUSALS_1 } from "./refusals-1";
-import { REFUSALS as REFUSALS_2 } from "./refusals-2";
+// Malay and Chinese: in the browser, stand-ins filled when the dashboard is read in one (deferred.ts, load.ts).
+import { MS, REFUSALS_MS } from "./ms";
+import { ZH, REFUSALS_ZH } from "./zh";
 import { sayWith, type StaffText } from "../staff-text";
 
 /**
@@ -39,75 +40,51 @@ import { sayWith, type StaffText } from "../staff-text";
  * (lib/i18n.ts) so customers' pages do not carry the dashboard's thousands of
  * phrases, and split by area so each area's file can be worked on alone.
  *
- * Each area's file gives English and the same keys in Malay and Chinese; the
- * types refuse a missing key, and tests/staff-i18n.test.ts a placeholder that
- * differs or a key used by two areas.
+ * Each area's file (./<area>.ts) gives the English, and ./ms/<area>.ts and
+ * ./zh/<area>.ts the same keys in Malay and Chinese; the types refuse a
+ * missing key, and tests/staff-i18n.test.ts a placeholder that differs or a
+ * key used by two areas. A dashboard read in English carries no Malay or
+ * Chinese: in the browser those come as a chunk of their own when chosen
+ * (deferred.ts, load.ts). Every area at once, by language, is in all.ts, for
+ * the tests.
  */
 export { STAFF_LOCALES, staffLocale, staffLocales, type StaffLocale };
 
-export const STAFF_AREAS = { common, approvals, server, bookings, competitions, teams, ratings, ladders, accounting, rosters, courts, credit, platform, reports, settings, shell, venues, alerts, guide, guideSetup, guidePlaybook, guideHelp, playerMessages, money, people, support };
+/** The English of each area, by area. */
+export const EN_AREAS = { common, approvals, server, bookings, competitions, teams, ratings, ladders, accounting, rosters, courts, credit, platform, reports, settings, shell, venues, alerts, guide, guideSetup, guidePlaybook, guideHelp, playerMessages, money, people, support };
 
 const EN = {
-  ...common.en,
-  ...approvals.en,
-  ...server.en,
-  ...bookings.en,
-  ...competitions.en,
-  ...teams.en,
-  ...ratings.en,
-  ...ladders.en,
-  ...accounting.en,
-  ...rosters.en,
-  ...courts.en,
-  ...credit.en,
-  ...platform.en,
-  ...reports.en,
-  ...settings.en,
-  ...shell.en,
-  ...venues.en,
-  ...alerts.en,
-  ...guide.en,
-  ...guideSetup.en,
-  ...guidePlaybook.en,
-  ...guideHelp.en,
-  ...playerMessages.en,
-  ...money.en,
-  ...people.en,
-  ...support.en,
+  ...common,
+  ...approvals,
+  ...server,
+  ...bookings,
+  ...competitions,
+  ...teams,
+  ...ratings,
+  ...ladders,
+  ...accounting,
+  ...rosters,
+  ...courts,
+  ...credit,
+  ...platform,
+  ...reports,
+  ...settings,
+  ...shell,
+  ...venues,
+  ...alerts,
+  ...guide,
+  ...guideSetup,
+  ...guidePlaybook,
+  ...guideHelp,
+  ...playerMessages,
+  ...money,
+  ...people,
+  ...support,
 };
 
 export type StaffPhrase = keyof typeof EN;
 
-const merged = (l: "ms" | "zh"): Record<StaffPhrase, string> => ({
-  ...common[l],
-  ...approvals[l],
-  ...server[l],
-  ...bookings[l],
-  ...competitions[l],
-  ...teams[l],
-  ...ratings[l],
-  ...ladders[l],
-  ...accounting[l],
-  ...rosters[l],
-  ...courts[l],
-  ...credit[l],
-  ...platform[l],
-  ...reports[l],
-  ...settings[l],
-  ...shell[l],
-  ...venues[l],
-  ...alerts[l],
-  ...guide[l],
-  ...guideSetup[l],
-  ...guidePlaybook[l],
-  ...guideHelp[l],
-  ...playerMessages[l],
-  ...money[l],
-  ...people[l],
-  ...support[l],
-});
-
-export const STAFF_DICTIONARIES: Record<StaffLocale, Record<StaffPhrase, string>> = { en: EN, ms: merged("ms"), zh: merged("zh") };
+export const STAFF_DICTIONARIES: Record<StaffLocale, Record<StaffPhrase, string>> = { en: EN, ms: MS, zh: ZH };
 
 export interface StaffT {
   (phrase: StaffPhrase, vars?: Vars): string;
@@ -124,28 +101,44 @@ export interface StaffT {
   locale: StaffLocale;
 }
 
-/** English refusals as sent, in Malay and Chinese; those with {0}, {1}… as patterns, tried in turn. */
-export const STAFF_REFUSALS: Record<string, { ms: string; zh: string }> = { ...REFUSALS_1, ...REFUSALS_2 };
-const exactRefusals = new Map<string, { ms: string; zh: string }>();
-const patternRefusals: { re: RegExp; said: { ms: string; zh: string } }[] = [];
-for (const [en, said] of Object.entries(STAFF_REFUSALS)) {
-  if (!/\{\d+\}/.test(en)) exactRefusals.set(en, said);
-  else
-    patternRefusals.push({
-      re: new RegExp(`^${en.split(/\{\d+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(.+?)")}$`),
-      said,
-    });
+/** English refusals as sent, by the language they are said in; those with {0}, {1}… as patterns. */
+export const STAFF_REFUSALS_IN: Record<"ms" | "zh", Record<string, string>> = { ms: REFUSALS_MS, zh: REFUSALS_ZH };
+
+interface RefusalLookup {
+  exact: Map<string, string>;
+  patterns: { re: RegExp; said: string }[];
+}
+const lookups = new Map<"ms" | "zh", RefusalLookup>();
+
+/** The refusals in this language, as lookups: built once its dictionary is here (in the browser, once it has arrived). */
+function refusalLookup(locale: "ms" | "zh"): RefusalLookup | null {
+  const known = lookups.get(locale);
+  if (known) return known;
+  if (!("c.save" in STAFF_DICTIONARIES[locale])) return null;
+  const built: RefusalLookup = { exact: new Map(), patterns: [] };
+  for (const [en, said] of Object.entries(STAFF_REFUSALS_IN[locale])) {
+    if (!/\{\d+\}/.test(en)) built.exact.set(en, said);
+    else
+      built.patterns.push({
+        re: new RegExp(`^${en.split(/\{\d+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(.+?)")}$`),
+        said,
+      });
+  }
+  lookups.set(locale, built);
+  return built;
 }
 
 /** A refusal the server sent in English, in Malay or Chinese if it is in the map; null if not. */
 export function staffRefusal(sentence: string, locale: StaffLocale): string | null {
   if (locale === "en" || !sentence) return null;
-  const exact = exactRefusals.get(sentence);
-  if (exact) return exact[locale];
-  for (const { re, said } of patternRefusals) {
+  const lookup = refusalLookup(locale);
+  if (!lookup) return null;
+  const exact = lookup.exact.get(sentence);
+  if (exact) return exact;
+  for (const { re, said } of lookup.patterns) {
     const m = sentence.match(re);
     // What it carried is put back as it was, but for its times, which are said as the language writes them.
-    if (m) return said[locale].replace(/\{(\d+)\}/g, (_, i: string) => retellTimes(m[Number(i) + 1] ?? "", locale));
+    if (m) return said.replace(/\{(\d+)\}/g, (_, i: string) => retellTimes(m[Number(i) + 1] ?? "", locale));
   }
   return null;
 }

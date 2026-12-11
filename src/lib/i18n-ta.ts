@@ -6784,7 +6784,7 @@ export const TA: Record<Phrase, string> = {
   "cfx.endYes": "முடி",
 };
 
-/** The customer-facing refusals in English (see CUSTOMER_ERRORS_MS in lib/i18n.ts), in Tamil. */
+/** The customer-facing refusals in English (see CUSTOMER_ERRORS_MS in lib/i18n-ms.ts), in Tamil. */
 export const CUSTOMER_ERRORS_TA: Record<string, string> = {
   "Drop a pin on the map where the venue is.": "மையம் இருக்கும் இடத்தை வரைபடத்தில் குறியிடுங்கள்.",
   "The pin is outside Malaysia. Move it onto the venue.": "குறி மலேசியாவுக்கு வெளியே உள்ளது. அதை மையத்தின் மீது நகர்த்துங்கள்.",

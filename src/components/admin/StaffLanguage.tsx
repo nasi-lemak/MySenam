@@ -1,19 +1,30 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, use, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { STAFF_LANGUAGE_SETTLED, useT } from "@/components/Language";
 import { LOCALE_COOKIE } from "@/lib/i18n";
 import { momentClock, momentDay, momentText, region } from "@/lib/region";
+import { dictionaryLoaded, loadDictionary } from "@/lib/i18n-deferred";
 import { staffLocale, staffLocales, staffTranslator, type StaffLocale, type StaffT } from "@/lib/staff-i18n";
+import { loadStaffDictionary, staffDictionaryLoaded } from "@/lib/staff-i18n/load";
 
 /**
  * The staff dashboard's lookup, for a client component: the language the site
  * is read in, if staff screens have it (English, Malay, Chinese), else the
  * install's first. The same object until the language changes.
+ *
+ * In the browser, Malay and Chinese come when first needed
+ * (lib/staff-i18n/load.ts), with the customer dictionary in the same language
+ * (`t.customer`; usually the page's own, already here): until both have
+ * arrived the screen waits, showing what the server rendered, rather than
+ * being drawn in English first. On the server every language is here.
  */
 export function useStaffT(): StaffT {
   const t = useT();
-  return staffTranslator(staffLocale(t.locale), t.site);
+  const locale = staffLocale(t.locale);
+  if (!staffDictionaryLoaded(locale)) use(loadStaffDictionary(locale));
+  if (!dictionaryLoaded(locale)) use(loadDictionary(locale));
+  return staffTranslator(locale, t.site);
 }
 
 /**
