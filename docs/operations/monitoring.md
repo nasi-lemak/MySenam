@@ -77,6 +77,16 @@ So the platform owners are told (`src/lib/alerts.ts`) when:
   none copied off-site yet, raise `backup-stale`. A backup part nearing the
   single-upload limit raises `offsite-near-limit`
   ([backups](backups.md#backup-health)).
+- **booking requests stopped part-way** (`booking-attempts-stopped`, each
+  minute from the scheduler, and at once when a customer's retry finds one):
+  a booking request that made its bookings and then stopped before it
+  finished (the process killed, the database gone mid-request) and has been
+  quiet for two minutes. The detail names, for each, the venue, the bookings'
+  codes, how many are paid, and for a weekly booking that made fewer weeks
+  than asked the dates not booked. Nothing more is booked, charged or spent
+  under it, and the customer who sends it again is told which bookings stand
+  ([a booking sent twice](../features/booking.md#a-booking-sent-twice)). What
+  to do: [incident response](incident-response.md#a-booking-request-stopped-part-way).
 - **supporting documents cannot be scanned** (hourly, `document-scanner`):
   the malware scanner does not answer, none is configured while documents
   wait in quarantine, its signatures are over 48 hours old or of unknown age,

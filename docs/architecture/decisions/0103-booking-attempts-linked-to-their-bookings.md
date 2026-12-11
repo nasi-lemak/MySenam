@@ -1,0 +1,54 @@
+# ADR 0103: A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them
+
+- **Status:** current, decided 11 December 2026 by the owner (B124,
+  [known limitations](../../roadmap/known-limitations.md#fixed-since-the-audit)). Builds on the booking attempt
+  (migrations 0391 and 0393). What the customer and the owners see is in
+  [a booking sent twice](../../features/booking.md#a-booking-sent-twice).
+
+## Context
+
+A booking sent twice books once: the form sends a key with every try of one choice, and `POST /api/bookings` answers a
+key it has seen with the bookings it made. Until now the attempt knew what it made only from a count, bumped in each
+booking's transaction, and a list of ids written with the answer after everything else. A request that booked and then
+died, or could not store its answer, left the key answering *busy* for two days, saying nothing true about what stood;
+and once the record was deleted the same key could book again. A request that threw after booking even gave its key
+back. Nothing told anybody that money or a booking might be half done.
+
+## Decision
+
+1. **Each booking is linked to its attempt in the transaction that makes it** (`booking_attempt_bookings`, migration
+   0394), under the existing fence: the attempt's row is updated first (the claim must still be the request's), so the
+   booking, the count and the link commit together or not at all, and a retry taking the key over waits for that
+   transaction and then sees it. The count stays as the fence's row-level check (a takeover is conditional on it); the
+   links are the record of which bookings. Undoing or deleting a booking takes its link.
+2. **The request writes what it means to book before booking** (one date per booking) and **that it finished** once every
+   step after booking is done (coach, extras, discounts, account, payment, hold), before messaging and the answer.
+3. **A retry classifies the attempt** from the row and its links: *completed* (answered, or finished: answered again,
+   rebuilt from the links when the answer was lost), *processing* (heard from within 20 seconds, or two minutes once it
+   has booked), *failed* (nothing stands: taken over, as before), *partial* (stopped with fewer bookings than planned) and
+   *unresolved* (stopped with all made, the steps after not known done). Partial and unresolved are never answered as
+   done and never continued: the customer is told which bookings stand, and a new booking is a new choice. Nothing is
+   booked, charged or spent again; completing a stopped request automatically was rejected, because the steps after
+   booking (a pass, credit, an account, a coach) each move money or commitments a person should see first.
+4. **The owners are alerted** (`booking-attempts-stopped`) for every partial or unresolved attempt, by the scheduler each
+   minute and at once by a retry, so a stopped request is found whether or not the customer comes back.
+5. **A fingerprint of the material choices** is kept with the claim. The same key with other choices is refused
+   (`ATTEMPT_KEY_REUSED`) rather than answered with the first's bookings (which would confirm something other than what
+   was asked) or booked (which could double a booking whose answer was lost). The booker's name and email, consent, the
+   waiver tick, the total shown and how the number is written are not material: correcting them after a lost answer
+   must still find the booking. A key whose request failed with nothing standing may be taken over with other choices.
+6. **Retention:** answered, finished and empty attempts two days, as before; a stopped one, once flagged, until the day
+   after the last date it was for, after which the same choices could not be booked again anyway. Never deleted merely
+   because it is old.
+
+## Consequences
+
+- A lost answer, a killed process, an answer that cannot be stored, several servers at once, a weekly booking or several
+  courts stopped part-way, and payment or a pass already taken each have a defined, tested answer
+  (`tests/booking-attempt-recovery.test.ts`, `tests/booking-attempts.test.ts`), on PGlite and Postgres.
+- A series or a group is still made in one transaction, so a stop while booking leaves all or none; *partial* arises
+  where weeks were skipped as taken (or dropped for want of a coach) and the request then stopped.
+- Settling a stopped request is a person's job, from the alert
+  ([incident response](../../operations/incident-response.md#a-booking-request-stopped-part-way)); the app does not
+  finish it (B150).
+- One more statement per booking (the link) and two per request (the plan, the finish mark).

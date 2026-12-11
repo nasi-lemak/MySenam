@@ -6,8 +6,8 @@ import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
 import { phoneKey } from "@/lib/phone";
-import { callerDigest, claimAttempt, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
-import { AttemptSuperseded, underAttempt } from "@/lib/attempt-fence";
+import { attemptFingerprint, callerDigest, claimAttempt, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
+import { AttemptSuperseded, attemptPlanned, attemptSettled, underAttempt } from "@/lib/attempt-fence";
 import { readTime, refusal } from "@/lib/api";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
@@ -91,13 +91,29 @@ export async function POST(req: NextRequest) {
   const user = asker ? null : await getSessionUser(req);
   const phone = (body as Record<string, unknown> | null)?.phone;
   const caller = callerDigest({ staffId: asker?.id ?? null, userId: user?.id ?? null, phoneKey: typeof phone === "string" ? phoneKey(phone) : null });
-  const claim = await claimAttempt(attempt.key, caller);
+  // What it asks for, so the same key with other choices is refused rather than answered with the first's (ADR 0103).
+  const claim = await claimAttempt(attempt.key, caller, { fingerprint: attemptFingerprint(body) });
   if (claim.state === "answered") return NextResponse.json(claim.body, { status: 201 });
   if (claim.state === "foreign") return refusal(refuse("ATTEMPT_KEY_TAKEN"), 409);
+  if (claim.state === "mismatch") return refusal(refuse("ATTEMPT_KEY_REUSED"), 409);
   if (claim.state === "busy") return refusal(refuse("ATTEMPT_BUSY"), 409);
-  // Once something is booked the key is never given back, even where its answer cannot be stored (B124): a retry with
-  // it then answers with that booking, or busy, but never books again. Each booking is counted on the key as it is made,
-  // only while the key is this request's (lib/attempt-fence.ts): one a retry took over books nothing more here.
+  // Stopped part-way before (B124): which bookings stand, never "done", nothing booked or paid again; the owners are told.
+  if (claim.state === "partial" || claim.state === "unresolved") {
+    const codes = claim.bookings.map((b) => b.code).join(", ");
+    const told =
+      claim.state === "partial"
+        ? refuse("ATTEMPT_PARTIAL", { made: claim.bookings.length, of: claim.of, codes, missing: claim.missing.join(", ") })
+        : refuse("ATTEMPT_UNRESOLVED", { codes });
+    const first = claim.bookings[0] ?? null;
+    return NextResponse.json(
+      { error: told.error, code: told.code, vars: told.vars, bookings: claim.bookings, link: first ? bookingLinkPath(first.code, first.date) : null },
+      { status: 409 }
+    );
+  }
+  // Once something is booked the key is never given back, whatever happens after (B124): a retry with it then answers
+  // with those bookings, or says which stand, but never books again. Each booking is linked to the key in the
+  // transaction that makes it, only while the key is this request's (lib/attempt-fence.ts): one a retry took over books
+  // nothing more here.
   let booked = false;
   try {
     const res = await underAttempt(attempt.key, claim.claim, () => book(req, body));
@@ -463,6 +479,10 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   };
   const forPeople = selection && selection.participants.length > 0 ? { participants: selection.participants, customerTakesPart: selection.customerTakesPart } : {};
 
+  // What this request means to book, one date a booking, written on its attempt before anything is booked (lib/attempt-fence.ts):
+  // a retry can then tell all of it from part of it. Taken over meanwhile by a retry: this request books nothing.
+  await attemptPlanned(datesBooked);
+
   // The guest on the venue's list as the host's, under the host's lock, against the allowance (gone past only by the
   // manager's override already let through), so the booking's own checks find them listed. Taken back if no booking stands.
   let guestReg: GuestRegistration | null = null;
@@ -766,6 +786,8 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
       // Anybody can type an address: only the account's own is taken at its word.
       confirmed: !!user && user.email.trim().toLowerCase() === email.trim().toLowerCase(),
     });
+  // Every step after booking is done: a retry finding the answer lost answers with these bookings (lib/attempt-fence.ts).
+  await attemptSettled();
   if (!holdUntil) await notifyBookingConfirmed(result.bookings, locale, result.seriesCode);
   await tickOutbox();
   return NextResponse.json(

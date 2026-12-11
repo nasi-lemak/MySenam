@@ -2975,8 +2975,8 @@ export async function createBookingSeries(
                 )) as { id: number };
               // A booking whose confirmation is owed (made through the booking route) is found again if the server stops before it is written (lib/notices-owed.ts).
               await noticeOwed(id.id, "booking_confirmed");
-              // Counted on the attempt key this request holds, with the booking or not at all; refused where a retry took the key over (B124).
-              await attemptMade();
+              // Linked to the attempt key this request holds, with the booking or not at all; refused where a retry took the key over (B124).
+              await attemptMade(id.id, weekDate);
               // Who takes part, where that is somebody other than (or as well as) the customer.
               await placeParticipants(id.id, {
                 participants: named,

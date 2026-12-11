@@ -141,6 +141,26 @@ treat them as personal data: they contain names, numbers and emails.
   ([archiving past claims](../architecture/database.md#archiving-past-claims)).
 - **Tell** the customers affected, through the venue.
 
+### A booking request stopped part-way
+
+- **Detected by** the alert `booking-attempts-stopped` (*Booking requests
+  stopped part-way*), raised by the scheduler and by a customer's retry
+  ([monitoring](monitoring.md#being-told-when-something-breaks)).
+- **Contain:** nothing to stop: no more is booked, charged or spent under the
+  request's key, and its customer is told which bookings stand
+  ([a booking sent twice](../features/booking.md#a-booking-sent-twice)).
+  Several at once mean the server is stopping mid-request: see
+  [the app is down](#the-app-is-down).
+- **Recover:** for each booking named, open it in the venue's bookings and
+  check what the request may not have done after booking: payment (credit,
+  a pass, an account, the counter), extras, a coach for a lesson, a discount
+  asked for, the hold where the venue asks payment online. Settle it with
+  the customer: take payment, put the coach or extras on, or cancel it with
+  their agreement. A weekly booking with fewer weeks than asked: the customer
+  books the rest as a new booking. Then press *Dealt with*.
+- **Keep:** the record is kept until the day after its last date, so the same
+  request sent again keeps getting the same answer.
+
 ### Duplicate payments, or refunds that fail
 
 - **Detected by** the integrity check (`refund_unanswered`, `refund_failed`,
