@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
+process.env.MYSENAM_URL = "https://book.example.my";
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "localhost:3000" }),
@@ -12,18 +13,37 @@ import { createAdmin } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { pruneOldData } from "../src/lib/privacy";
-import { createCourt, createVenue, getPass, getWalletBalance, issuePass, topUpWallet } from "../src/lib/store";
-import { attemptFingerprint, attemptState, callerDigest, claimAttempt, flagStoppedAttempts, STOPPED_ATTEMPTS_ALERT } from "../src/lib/booking-attempts";
+import { createCourt, createVenue, getPass, getWalletBalance, issuePass, payBookingFromWallet, topUpWallet } from "../src/lib/store";
+import {
+  ATTEMPT_MAX_RECOVERIES,
+  attemptFingerprint,
+  attemptState,
+  callerDigest,
+  claimAttempt,
+  flagStoppedAttempt,
+  reconcileStoppedAttempts,
+  recoverStoppedAttempt,
+  recoverStoppedAttempts,
+  STOPPED_ATTEMPTS_ALERT,
+} from "../src/lib/booking-attempts";
+import { clearAlert } from "../src/lib/alerts";
+import { setHoldPolicy } from "../src/lib/holds";
+import { savePaymentSettings } from "../src/lib/payments";
+import { addBooker, saveAccount } from "../src/lib/accounts";
 import { phoneKey } from "../src/lib/phone";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as book } from "../src/app/api/bookings/route";
 
 /**
- * Recovering a booking attempt (B124; ADR 0103; lib/booking-attempts.ts, lib/attempt-fence.ts, migration 0394). Each booking
- * a request makes is linked to its key in the transaction that makes it; a retry reads what was really made from those
- * links. Covered here: the answer lost, the process killed after booking, the answer that cannot be stored, several
- * servers at once, a weekly booking and several courts stopped part-way, payment and a pass already taken, a replay,
- * the same key with other choices, the owners' alert, and the clean-up keeping what stopped part-way.
+ * Recovering a booking attempt (B124, B150; ADR 0103; lib/booking-attempts.ts, lib/attempt-fence.ts, migrations 0394 and
+ * 0397). Each booking a request makes is linked to its key in the transaction that makes it; a retry reads what was really
+ * made from those links, and a request that stopped after booking is finished by the app where that is safe, or left to a
+ * person. Covered here: the answer lost, the process killed after booking and at each step after it, the answer that
+ * cannot be stored, several servers at once, two recoveries and a recovery racing a retry or the request itself woken, a
+ * recovery that fails part-way, a weekly booking and several courts stopped part-way, payment by a pass, credit and an
+ * account each written once, the hold of a venue that asks payment online, what is left to a person and why, the owners'
+ * alert and the venue's managers, the same key with other choices, and the clean-up: seven days to replay, a stopped one
+ * kept until reconciled.
  *
  * "The process died" is a statement made to throw where the route would have gone on: everything committed before it
  * stands, nothing after it runs, and the request's own clean-up (`finally`) runs as it would on a crash it survived.
@@ -32,6 +52,8 @@ import { POST as book } from "../src/app/api/bookings/route";
 let venueId: number;
 const courts: number[] = [];
 let managerId: number;
+/** A venue that asks for payment online to hold a booking, for 15 minutes. */
+let holdCourt: number;
 let n = 0;
 let ip = 0;
 const date = addDays(todayISO(), 6);
@@ -45,7 +67,7 @@ async function customer() {
 }
 
 type Answer = Record<string, unknown> & {
-  booking: { code: string; paidVia?: string | null };
+  booking: { id: number; code: string; paidVia?: string | null };
   bookings: { id: number; code: string; date: string; paymentStatus: string; paidVia?: string | null }[];
   code?: string;
   vars?: Record<string, string | number>;
@@ -107,8 +129,53 @@ afterEach(() => {
 
 const attemptRow = async (attemptKey: string) =>
   (await getDb()
-    .prepare("SELECT booking_ids, settled_at, flagged_at, plan, keep_until::text AS keep_until FROM booking_attempts WHERE key = ?")
-    .get(attemptKey)) as { booking_ids: string | null; settled_at: string | null; flagged_at: string | null; plan: string | null; keep_until: string | null } | undefined;
+    .prepare(
+      `SELECT booking_ids, settled_at, flagged_at, plan, keep_until::text AS keep_until, after_booking, priced_at, recoveries, stop_reason, resolved_how
+         FROM booking_attempts WHERE key = ?`
+    )
+    .get(attemptKey)) as
+    | {
+        booking_ids: string | null;
+        settled_at: string | null;
+        flagged_at: string | null;
+        plan: string | null;
+        keep_until: string | null;
+        after_booking: string | null;
+        priced_at: string | null;
+        recoveries: number;
+        stop_reason: string | null;
+        resolved_how: string | null;
+      }
+    | undefined;
+
+/** The ids of the bookings linked to an attempt. */
+const linkedIds = async (attemptKey: string) =>
+  ((await getDb().prepare("SELECT booking_id FROM booking_attempt_bookings WHERE attempt_key = ? ORDER BY booking_id").all(attemptKey)) as { booking_id: number }[]).map((r) =>
+    Number(r.booking_id)
+  );
+
+/** What the ledgers hold for a booking: credit taken (lines), pass entries spent (lines), and how it stands. */
+async function ledger(bookingId: number) {
+  const db = getDb();
+  const credit = ((await db.prepare("SELECT COUNT(*)::int AS n FROM wallet_entries WHERE booking_id = ? AND amount < 0").get(bookingId)) as { n: number }).n;
+  const passes = ((await db.prepare("SELECT COUNT(*)::int AS n FROM pass_entries WHERE booking_id = ? AND delta < 0").get(bookingId)) as { n: number }).n;
+  const b = (await db.prepare("SELECT status, payment_status, paid_via, account_id, hold_until FROM bookings WHERE id = ?").get(bookingId)) as {
+    status: string;
+    payment_status: string;
+    paid_via: string | null;
+    account_id: number | null;
+    hold_until: string | null;
+  };
+  return { credit, passes, ...b };
+}
+
+/** Mail queued for the venue's managers about this attempt. */
+const managerMail = async (attemptKey: string) =>
+  (await getDb().prepare("SELECT recipient, subject, body FROM messages WHERE dedupe_key LIKE ? ORDER BY id").all(`booking-attempt-stopped:${attemptKey}:%`)) as {
+    recipient: string;
+    subject: string;
+    body: string;
+  }[];
 
 const alertDetail = async () =>
   ((await getDb().prepare("SELECT last_detail FROM system_alerts WHERE key = ?").get(STOPPED_ATTEMPTS_ALERT)) as { last_detail: string } | undefined)?.last_detail ?? null;
@@ -125,6 +192,20 @@ beforeAll(async () => {
   const admin = await createAdmin({ name: "Rina", email: "recovery-mgr@attempts.test", password: "a long enough password", venueId, role: "manager" });
   if (!admin.ok) throw new Error(admin.error);
   managerId = admin.admin.id;
+  const h = await createVenue({ name: "Holding Hall", area: "PJ", address: "3 Jalan Cuba", phone: "0333330002" });
+  if (!h.ok) throw new Error("venue");
+  const hc = await createCourt({ venueId: h.venue.id, name: "Court H", sport: "badminton", offPeakRate: 30, peakRate: 30 });
+  if (!hc.ok) throw new Error(hc.error);
+  holdCourt = hc.court.id;
+  const saved = await savePaymentSettings(h.venue.id, { apiKey: "api-key-1234", collectionId: "col123", xSignatureKey: "S-key", sandbox: true, enabled: true });
+  if (!saved.ok) throw new Error(saved.error);
+  const hold = await setHoldPolicy(h.venue.id, { on: true, minutes: 15 });
+  if (!hold.ok) throw new Error(hold.error);
+  const o = await createVenue({ name: "Other Hall", area: "Shah Alam", address: "4 Jalan Cuba", phone: "0333330003" });
+  if (!o.ok) throw new Error("venue");
+  // Another venue's manager, who hears nothing of the first's.
+  const other = await createAdmin({ name: "Osman", email: "other-mgr@attempts.test", password: "a long enough password", venueId: o.venue.id, role: "manager" });
+  if (!other.ok) throw new Error(other.error);
 });
 
 describe("each booking linked to its attempt, in the transaction that makes it", () => {
@@ -166,57 +247,71 @@ describe("each booking linked to its attempt, in the transaction that makes it",
   });
 });
 
-describe("the process killed after booking", () => {
-  it("is still at work at first, then said to have stopped: its booking named, nothing booked again, the owners told", async () => {
+describe("the process killed after booking, finished by the app (B150)", () => {
+  it("is still at work at first; two minutes on the retry finishes it and is answered with its booking, nothing booked again, nobody alerted", async () => {
     const phone = guestPhone();
     const attemptKey = key();
     const body = { courtId: courts[2], sport: "badminton", start: 8 * 60, end: 9 * 60, name: "Lina Test", phone, attemptKey };
     diesAt(AFTER_PAYING);
     await expect(post(body)).rejects.toThrow("process died");
     vi.restoreAllMocks();
-    // The booking committed and stands, linked; the key was kept.
+    // The booking committed and stands, linked; the key was kept; its terms were settled before it died.
     expect(await countFor(phone)).toBe(1);
     expect(await unlinked(phone)).toBe(0);
+    expect((await attemptRow(attemptKey))?.priced_at).not.toBeNull();
+    // What it was to do after booking is on the attempt, without the name or number.
+    const after = JSON.parse((await attemptRow(attemptKey))!.after_booking!) as Record<string, unknown>;
+    expect(after).toEqual({ pay: null, online: true, locale: "en", byHand: [] });
     // A retry at once: still being made, as far as anybody can tell (without the route's 20-second wait).
     expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0, fingerprint: attemptFingerprint({ date, ...body }) })).toEqual({ state: "busy" });
     expect(await attemptState(attemptKey)).toBe("processing");
-    // Three minutes on: unresolved, said as such, never as done.
+    // Three minutes on: finished by the retry, and answered with the booking as a completed attempt is.
     await quiet(attemptKey, THREE_MINUTES);
+    expect(await attemptState(attemptKey)).toBe("unresolved");
     const later = await post(body);
-    expect(later.status).toBe(409);
-    expect(later.body.code).toBe("ATTEMPT_UNRESOLVED");
-    const code = later.body.bookings[0].code;
-    expect(later.body.vars).toEqual({ codes: code });
-    expect(String(later.body.error)).toContain(code);
+    expect(later.status).toBe(201);
+    expect(later.body.replayed).toBe(true);
+    expect(later.body.recovered).toBe(true);
+    const code = later.body.booking.code;
     expect(later.body.link).toMatch(new RegExp(`^/my-booking\\?code=${code}&t=`));
-    expect(later.body.replayed).toBeUndefined();
     expect(await countFor(phone)).toBe(1);
-    // Flagged, and the owners told which booking stands and that none of it is known paid.
-    expect((await attemptRow(attemptKey))?.flagged_at).not.toBeNull();
-    expect(await alertDetail()).toContain(code);
-    expect(await alertDetail()).toContain("Recovery Hall");
+    const row = await attemptRow(attemptKey);
+    expect(row?.resolved_how).toBe("recovered");
+    expect(row?.flagged_at).toBeNull();
+    expect(await attemptState(attemptKey)).toBe("completed");
+    // The language it was made in, which the request did not get to write.
+    expect(((await getDb().prepare("SELECT locale FROM bookings WHERE code = ?").get(code)) as { locale: string }).locale).toBe("en");
+    // Nobody is told of a request the app finished.
+    expect((await alertDetail()) ?? "").not.toContain(code);
+    expect(await managerMail(attemptKey)).toEqual([]);
     // Again: the same, nothing more booked.
     const again = await post(body);
-    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    expect(again.status).toBe(201);
+    expect(again.body.booking.code).toBe(code);
     expect(await countFor(phone)).toBe(1);
   });
 
-  it("is found by the scheduler's look even when the customer never comes back", async () => {
+  it("is finished by the scheduler even when the customer never comes back", async () => {
     const phone = guestPhone();
     const attemptKey = key();
+    const body = { courtId: courts[2], sport: "badminton", start: 9 * 60, end: 10 * 60, name: "Lina Test", phone, attemptKey };
     diesAt(AFTER_PAYING);
-    await expect(post({ courtId: courts[2], sport: "badminton", start: 9 * 60, end: 10 * 60, name: "Lina Test", phone, attemptKey })).rejects.toThrow("process died");
+    await expect(post(body)).rejects.toThrow("process died");
     vi.restoreAllMocks();
     // Not yet: it may still be at work.
-    await flagStoppedAttempts();
-    expect((await attemptRow(attemptKey))?.flagged_at).toBeNull();
+    await recoverStoppedAttempts();
+    expect((await attemptRow(attemptKey))?.settled_at).toBeNull();
+    expect(await attemptState(attemptKey)).toBe("processing");
     await quiet(attemptKey, THREE_MINUTES);
-    expect(await flagStoppedAttempts()).toBeGreaterThanOrEqual(1);
-    expect((await attemptRow(attemptKey))?.flagged_at).not.toBeNull();
-    const code = ((await getDb().prepare("SELECT code FROM bookings WHERE phone_key = phone_key(?)").get(phone)) as { code: string }).code;
-    expect(await alertDetail()).toContain(code);
-    // Flagged once: the next look tells nothing new of it.
-    expect(await flagStoppedAttempts({ key: attemptKey })).toBe(0);
+    expect((await recoverStoppedAttempts()).recovered).toBeGreaterThanOrEqual(1);
+    expect(await attemptState(attemptKey)).toBe("completed");
+    expect((await attemptRow(attemptKey))?.flagged_at).toBeNull();
+    // Looked at again: nothing more to do.
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("not_stopped");
+    const replay = await post(body);
+    expect(replay.status).toBe(201);
+    expect(replay.body.replayed).toBe(true);
+    expect(await countFor(phone)).toBe(1);
   });
 });
 
@@ -261,7 +356,7 @@ describe("an answer that cannot be stored", () => {
     expect((await attemptRow(attemptKey))?.booking_ids).toBe(JSON.stringify([first.body.bookings[0].id]));
   });
 
-  it("where not even its finish could be written, the retry says it is unresolved and names the booking, booking nothing", async () => {
+  it("where not even its finish could be written, the retry two minutes on finishes it and answers with the booking, booking nothing", async () => {
     const phone = guestPhone();
     const attemptKey = key();
     const body = { courtId: courts[3], sport: "badminton", start: 9 * 60, end: 10 * 60, name: "Lina Test", phone, attemptKey };
@@ -272,8 +367,8 @@ describe("an answer that cannot be stored", () => {
     expect(first.status).toBe(201);
     await quiet(attemptKey, THREE_MINUTES);
     const again = await post(body);
-    expect(again.status).toBe(409);
-    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    expect(again.status).toBe(201);
+    expect(again.body.recovered).toBe(true);
     expect(again.body.bookings.map((b) => b.code)).toEqual([first.body.booking.code]);
     expect(await countFor(phone)).toBe(1);
   });
@@ -306,7 +401,7 @@ describe("several servers given the same attempt", () => {
 });
 
 describe("a weekly booking stopped part-way", () => {
-  it("names the weeks made and the week not, never calls it done, and books nothing more under the key", async () => {
+  it("finished by the app: answered with the weeks made and the week skipped as taken named, never as all three, nothing more booked", async () => {
     const who = await customer();
     const phone = who.phone;
     const attemptKey = key();
@@ -322,6 +417,26 @@ describe("a weekly booking stopped part-way", () => {
     await quiet(attemptKey, THREE_MINUTES);
     expect(await attemptState(attemptKey)).toBe("partial");
     const again = await post(body, who.cookie);
+    expect(again.status).toBe(201);
+    expect(again.body.recovered).toBe(true);
+    expect(again.body.bookings.map((b) => b.date)).toEqual([date, addDays(date, 14)]);
+    expect(again.body.skipped).toEqual([{ date: addDays(date, 7), reason: "not booked" }]);
+    expect(await countFor(phone)).toBe(2);
+  });
+
+  it("left to a person: names the weeks made and the week not, never calls it done, and books nothing more under the key", async () => {
+    const who = await customer();
+    const phone = who.phone;
+    const attemptKey = key();
+    expect((await post({ courtId: courts[5], sport: "badminton", date: addDays(date, 7), start: 10 * 60, end: 11 * 60, name: "Other Test", phone: guestPhone() })).status).toBe(201);
+    const body = { courtId: courts[5], sport: "badminton", start: 10 * 60, end: 11 * 60, weeks: 3, skipConflicts: true, name: who.name, phone, attemptKey };
+    diesAt(AFTER_PAYING);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    // As a request with a step the app does not finish itself (a renewal, payment at the counter) records it.
+    await getDb().prepare("UPDATE booking_attempts SET after_booking = jsonb_set(after_booking::jsonb, '{byHand}', '[\"renewal\"]')::text WHERE key = ?").run(attemptKey);
+    await quiet(attemptKey, THREE_MINUTES);
+    const again = await post(body, who.cookie);
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("ATTEMPT_PARTIAL");
     expect(again.body.vars).toMatchObject({ made: 2, of: 3, missing: addDays(date, 7) });
@@ -329,6 +444,7 @@ describe("a weekly booking stopped part-way", () => {
     expect(String(again.body.vars?.codes)).toBe(again.body.bookings.map((b) => b.code).join(", "));
     expect(await countFor(phone)).toBe(2);
     expect(await alertDetail()).toContain("2 of 3 bookings made");
+    expect((await attemptRow(attemptKey))?.stop_reason).toBe("by_hand");
   });
 
   it("finished but its answer lost: answered with the weeks made and the week skipped named, never as all three", async () => {
@@ -370,7 +486,7 @@ describe("several courts booked as one", () => {
     expect(await attemptRow(attemptKey)).toBeUndefined();
   });
 
-  it("stopped after they were made: every court named, none booked again", async () => {
+  it("stopped after they were made: finished, every court answered, none booked again", async () => {
     const phone = guestPhone();
     const attemptKey = key();
     const body = { courtId: courts[0], moreCourts: [courts[1], courts[3]], sport: "badminton", start: 13 * 60, end: 14 * 60, name: "Team Test", phone, attemptKey };
@@ -379,23 +495,23 @@ describe("several courts booked as one", () => {
     vi.restoreAllMocks();
     expect(await countFor(phone)).toBe(3);
     expect(await unlinked(phone)).toBe(0);
+    expect(JSON.parse((await attemptRow(attemptKey))!.after_booking!)).toMatchObject({ group: true });
     await quiet(attemptKey, THREE_MINUTES);
     const again = await post(body);
-    expect(again.status).toBe(409);
-    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    expect(again.status).toBe(201);
     expect(again.body.bookings).toHaveLength(3);
     expect(await countFor(phone)).toBe(3);
   });
 });
 
-describe("payment or a pass already taken", () => {
+describe("money and entitlements, each written once (B150)", () => {
   async function pass(phone: string, holderName = "Lina Test") {
     const sold = await issuePass({ venueId, sport: "badminton", name: "Ten hours", entries: 10, price: 100, holderName, holderPhone: phone, expiresOn: addDays(todayISO(), 90), adminId: managerId });
     if (!sold.ok) throw new Error(sold.error);
     return sold.pass;
   }
 
-  it("a pass that paid every week before the request stopped is spent once, and never again by a retry", async () => {
+  it("a pass that paid every week before the request stopped is spent once, never again by the app or a retry", async () => {
     const who = await customer();
     const phone = who.phone;
     const held = await pass(phone, who.name);
@@ -405,20 +521,24 @@ describe("payment or a pass already taken", () => {
     await expect(post(body, who.cookie)).rejects.toThrow("process died");
     vi.restoreAllMocks();
     expect((await getPass(held.code))!.remaining).toBe(8);
+    // The pass named by its id, never its code.
+    const after = (await attemptRow(attemptKey))!.after_booking!;
+    expect(JSON.parse(after)).toMatchObject({ pay: "pass", passes: [held.id] });
+    expect(after).not.toContain(held.code);
     await quiet(attemptKey, THREE_MINUTES);
     const again = await post(body, who.cookie);
-    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    expect(again.status).toBe(201);
     expect(again.body.bookings.map((b) => [b.paymentStatus, b.paidVia])).toEqual([
       ["paid", "pass"],
       ["paid", "pass"],
     ]);
     await post(body, who.cookie);
     expect((await getPass(held.code))!.remaining).toBe(8);
+    for (const id of await linkedIds(attemptKey)) expect((await ledger(id)).passes).toBe(1);
     expect(await countFor(phone)).toBe(2);
-    expect(await alertDetail()).toContain("2 of 2 paid");
   });
 
-  it("stopped between two weeks' payment: the first paid, the second not, said so to the customer and the owners; the pass spent once", async () => {
+  it("stopped between two weeks' payment: the app pays the second week with the pass, each week's entry written once", async () => {
     const who = await customer();
     const phone = who.phone;
     const held = await pass(phone, who.name);
@@ -431,12 +551,13 @@ describe("payment or a pass already taken", () => {
     expect((await getPass(held.code))!.remaining).toBe(9);
     expect(await unlinked(phone)).toBe(0);
     await quiet(attemptKey, THREE_MINUTES);
+    expect((await recoverStoppedAttempts()).recovered).toBeGreaterThanOrEqual(1);
+    expect((await getPass(held.code))!.remaining).toBe(8);
+    for (const id of await linkedIds(attemptKey)) expect(await ledger(id)).toMatchObject({ passes: 1, credit: 0, payment_status: "paid", paid_via: "pass" });
     const again = await post(body, who.cookie);
-    expect(again.status).toBe(409);
-    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
-    expect(again.body.bookings.map((b) => b.paymentStatus)).toEqual(["paid", "unpaid"]);
-    expect(await alertDetail()).toContain("1 of 2 paid");
-    expect((await getPass(held.code))!.remaining).toBe(9);
+    expect(again.status).toBe(201);
+    expect(again.body.bookings.map((b) => b.paymentStatus)).toEqual(["paid", "paid"]);
+    expect((await getPass(held.code))!.remaining).toBe(8);
     expect(await countFor(phone)).toBe(2);
   });
 
@@ -451,9 +572,73 @@ describe("payment or a pass already taken", () => {
     expect(await getWalletBalance(who.id, venueId)).toBe(30);
     await quiet(attemptKey, THREE_MINUTES);
     const again = await post(body, who.cookie);
-    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    expect(again.status).toBe(201);
     expect(again.body.bookings[0].paidVia).toBe("credit");
     expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(again.body.bookings[0].id)).credit).toBe(1);
+    expect(await countFor(who.phone)).toBe(1);
+  });
+
+  it("credit asked for and not yet taken when the request stopped: the app takes it, once", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[5], sport: "badminton", start: 13 * 60, end: 14 * 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    diesAt(/INSERT INTO wallet_entries/);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    expect(await getWalletBalance(who.id, venueId)).toBe(50);
+    await quiet(attemptKey, THREE_MINUTES);
+    const again = await post(body, who.cookie);
+    expect(again.status).toBe(201);
+    expect(again.body.bookings[0]).toMatchObject({ paymentStatus: "paid", paidVia: "credit" });
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(again.body.bookings[0].id)).credit).toBe(1);
+    // Sent again and looked at again: nothing more taken.
+    await post(body, who.cookie);
+    await recoverStoppedAttempts();
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+  });
+
+  it("credit asked for that does not cover it: left unpaid, as the request itself would have, and finished", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 5, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[5], sport: "badminton", start: 14 * 60, end: 15 * 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    diesAt(/UPDATE booking_attempts SET priced_at/);
+    // The mark that its terms were settled is never fatal: the request goes on, refuses the credit, and answers.
+    const first = await post(body, who.cookie);
+    vi.restoreAllMocks();
+    expect(first.status).toBe(201);
+    expect(first.body.walletErrorCode).toBe("NOT_ENOUGH_CREDIT");
+    expect(await getWalletBalance(who.id, venueId)).toBe(5);
+    const stopped = key();
+    const body2 = { ...body, start: 15 * 60, end: 16 * 60, attemptKey: stopped };
+    diesAt(AFTER_PAYING);
+    await expect(post(body2, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(stopped, THREE_MINUTES);
+    expect(await recoverStoppedAttempt(stopped)).toBe("recovered");
+    expect(await ledger((await linkedIds(stopped))[0])).toMatchObject({ credit: 0, payment_status: "unpaid" });
+    expect(await getWalletBalance(who.id, venueId)).toBe(5);
+  });
+
+  it("on a company account, charged before its terms were settled: finished without paying or holding, on the account once", async () => {
+    const who = await customer();
+    await getDb().prepare("UPDATE users SET verified_phone = phone WHERE id = ?").run(who.id);
+    const acc = await saveAccount(venueId, { name: "Sekolah Cuba", email: "accounts@sekolah.test" });
+    if (!acc.ok) throw new Error(acc.error);
+    const booker = await addBooker(venueId, acc.account.id, { name: who.name, phone: who.phone });
+    if (!booker.ok) throw new Error(booker.error);
+    const attemptKey = key();
+    const body = { courtId: courts[0], sport: "badminton", start: 15 * 60, end: 16 * 60, name: who.name, phone: who.phone, chargeTo: acc.account.id, attemptKey };
+    diesAt(AFTER_PAYING);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, THREE_MINUTES);
+    const again = await post(body, who.cookie);
+    expect(again.status).toBe(201);
+    expect(await ledger(again.body.bookings[0].id)).toMatchObject({ account_id: acc.account.id, payment_status: "unpaid", credit: 0, passes: 0, hold_until: null });
     expect(await countFor(who.phone)).toBe(1);
   });
 
@@ -468,6 +653,257 @@ describe("payment or a pass already taken", () => {
     expect(again.body.replayed).toBe(true);
     expect(again.body.booking.paidVia).toBe("pass");
     expect((await getPass(held.code))!.remaining).toBe(9);
+  });
+});
+
+describe("at a venue that holds bookings for payment online (B150)", () => {
+  it("stopped before its hold: held from when it was made, so a retry within the venue's minutes can still pay", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const body = { courtId: holdCourt, sport: "badminton", start: 8 * 60, end: 9 * 60, name: "Lina Test", phone, attemptKey };
+    diesAt(/SET hold_until = datetime\('now'/);
+    await expect(post(body)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    const [id] = await linkedIds(attemptKey);
+    expect((await ledger(id)).hold_until).toBeNull();
+    await quiet(attemptKey, THREE_MINUTES);
+    const again = await post(body);
+    expect(again.status).toBe(201);
+    const made = (await getDb().prepare("SELECT datetime(created_at, '+15 minutes') AS h FROM bookings WHERE id = ?").get(id)) as { h: string };
+    expect(await ledger(id)).toMatchObject({ status: "confirmed", payment_status: "unpaid", hold_until: made.h });
+    // Looked at again: the hold is not moved.
+    await recoverStoppedAttempts();
+    expect((await ledger(id)).hold_until).toBe(made.h);
+  });
+
+  it("stopped before its hold and found after the hold would have run out: let go, as an unpaid hold is", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const body = { courtId: holdCourt, sport: "badminton", start: 10 * 60, end: 11 * 60, name: "Lina Test", phone, attemptKey };
+    diesAt(/SET hold_until = datetime\('now'/);
+    await expect(post(body)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    const [id] = await linkedIds(attemptKey);
+    await getDb().prepare("UPDATE bookings SET created_at = datetime('now', '-20 minutes') WHERE id = ?").run(id);
+    await quiet(attemptKey, 20 * 60_000);
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("recovered");
+    expect(await ledger(id)).toMatchObject({ status: "cancelled", payment_status: "unpaid" });
+    // The court is free again.
+    expect((await post({ ...body, phone: guestPhone(), attemptKey: key() })).status).toBe(201);
+  });
+
+  it("an online payment started for a booking still unpaid: left to a person, the gateway not guessed at", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const body = { courtId: holdCourt, sport: "badminton", start: 12 * 60, end: 13 * 60, name: "Lina Test", phone, attemptKey };
+    diesAt(/SET hold_until = datetime\('now'/);
+    await expect(post(body)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    const [id] = await linkedIds(attemptKey);
+    const pay = (await getDb()
+      .prepare("INSERT INTO online_payments (provider, bill_id, url, venue_id, amount) VALUES ('billplz', ?, 'https://pay.example/x', (SELECT venue_id FROM courts WHERE id = ?), 30) RETURNING id")
+      .get(`bill-${attemptKey}`, holdCourt)) as { id: number };
+    await getDb().prepare("INSERT INTO online_payment_bookings (payment_id, booking_id) VALUES (?, ?)").run(pay.id, id);
+    await quiet(attemptKey, THREE_MINUTES);
+    const again = await post(body);
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    expect((await attemptRow(attemptKey))?.stop_reason).toBe("online_payment");
+    expect(await ledger(id)).toMatchObject({ status: "confirmed", hold_until: null });
+  });
+});
+
+describe("two at once: never twice (B150)", () => {
+  /** A request asking for credit that died before taking it, quiet three minutes. */
+  async function stoppedBeforeCredit(start: number) {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[1], sport: "badminton", start, end: start + 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    diesAt(/INSERT INTO wallet_entries/);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, THREE_MINUTES);
+    return { who, attemptKey, body, id: (await linkedIds(attemptKey))[0] };
+  }
+
+  it("two recoveries (two servers): one finishes it, the other does nothing; the credit taken once", async () => {
+    const { who, attemptKey, id } = await stoppedBeforeCredit(8 * 60);
+    const outcomes = await Promise.all([recoverStoppedAttempt(attemptKey), recoverStoppedAttempt(attemptKey)]);
+    expect(outcomes.filter((o) => o === "recovered")).toHaveLength(1);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(id)).credit).toBe(1);
+    expect(Number((await attemptRow(attemptKey))?.recoveries)).toBe(1);
+  });
+
+  it("the scheduler on two servers at once: finished once", async () => {
+    const { who, attemptKey, id } = await stoppedBeforeCredit(9 * 60);
+    await Promise.all([recoverStoppedAttempts(), recoverStoppedAttempts()]);
+    expect(await attemptState(attemptKey)).toBe("completed");
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(id)).credit).toBe(1);
+  });
+
+  it("the app finishing it while the customer sends it again: both see one booking, paid once", async () => {
+    const { who, attemptKey, body, id } = await stoppedBeforeCredit(11 * 60);
+    const [, retry] = await Promise.all([recoverStoppedAttempt(attemptKey), post(body, who.cookie)]);
+    expect(retry.status).toBe(201);
+    expect(retry.body.booking.id).toBe(id);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(id)).credit).toBe(1);
+    expect(await countFor(who.phone)).toBe(1);
+  });
+
+  it("two retries at once: one finishes it, both are answered with it, paid once", async () => {
+    const { who, body, id } = await stoppedBeforeCredit(19 * 60);
+    const [a, b] = await Promise.all([post(body, who.cookie), post(body, who.cookie)]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(a.body.booking.id).toBe(id);
+    expect(b.body.booking.id).toBe(id);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(id)).credit).toBe(1);
+  });
+
+  it("the app finishing it while the request itself wakes and pays: the credit taken once", async () => {
+    const { who, attemptKey, id } = await stoppedBeforeCredit(20 * 60);
+    // What the woken request does next is pay the booking from credit (its own transaction, under the booking's lock).
+    const [outcome, woke] = await Promise.all([recoverStoppedAttempt(attemptKey), payBookingFromWallet(id)]);
+    expect(outcome).toBe("recovered");
+    expect(woke.ok === false ? woke.code : "paid").toMatch(/paid|ALREADY_PAID/);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await ledger(id)).credit).toBe(1);
+  });
+});
+
+describe("a recovery that stops part-way (B150)", () => {
+  async function stoppedBeforeCredit(start: number) {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[2], sport: "badminton", start, end: start + 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    diesAt(/INSERT INTO wallet_entries/);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, THREE_MINUTES);
+    return { who, attemptKey, body, id: (await linkedIds(attemptKey))[0] };
+  }
+
+  // Each step of the app's own run: taking the credit, writing the language, marking it finished.
+  it.each([
+    ["taking the credit", /INSERT INTO wallet_entries/, 13 * 60],
+    ["keeping the language", /UPDATE bookings SET locale = \?/, 14 * 60],
+    ["marking it finished", /UPDATE booking_attempts SET settled_at = now\(\), booking_ids/, 15 * 60],
+  ])("stopped while %s: undone whole, and the next run finishes it, the credit taken once", async (_step, at, start) => {
+    const { who, attemptKey, id } = await stoppedBeforeCredit(start);
+    diesAt(at);
+    await expect(recoverStoppedAttempt(attemptKey)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    // Nothing of it stands: no credit taken, not finished; it was taken over, so it is quiet again before the next try.
+    expect(await getWalletBalance(who.id, venueId)).toBe(50);
+    expect(await ledger(id)).toMatchObject({ credit: 0, payment_status: "unpaid" });
+    expect((await attemptRow(attemptKey))?.settled_at).toBeNull();
+    expect(await attemptState(attemptKey)).toBe("processing");
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("busy");
+    await quiet(attemptKey, THREE_MINUTES);
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("recovered");
+    expect(await getWalletBalance(who.id, venueId)).toBe(50 - 20);
+    expect((await ledger(id)).credit).toBe(1);
+    expect(Number((await attemptRow(attemptKey))?.recoveries)).toBe(2);
+  });
+
+  it("a scheduler run in which one fails goes on with the others and then says it failed", async () => {
+    // Whatever earlier cases left, finished first, so the one that fails is this one.
+    await recoverStoppedAttempts();
+    const { attemptKey } = await stoppedBeforeCredit(16 * 60);
+    diesAt(/UPDATE bookings SET locale = \?/);
+    await expect(recoverStoppedAttempts()).rejects.toThrow(/could not be finished/);
+    vi.restoreAllMocks();
+    expect((await attemptRow(attemptKey))?.settled_at).toBeNull();
+  });
+
+  it(`after ${ATTEMPT_MAX_RECOVERIES} tries it is left to a person`, async () => {
+    const { attemptKey, id } = await stoppedBeforeCredit(17 * 60);
+    await getDb().prepare("UPDATE booking_attempts SET recoveries = ? WHERE key = ?").run(ATTEMPT_MAX_RECOVERIES, attemptKey);
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("escalated");
+    expect((await attemptRow(attemptKey))?.stop_reason).toBe("failed");
+    expect((await ledger(id)).credit).toBe(0);
+  });
+});
+
+describe("left to a person (B150, B124)", () => {
+  it("stopped before its terms were settled (putting on a discount): said unresolved, the owners and the venue's managers told why, nothing paid", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[3], sport: "badminton", start: 18 * 60, end: 19 * 60, name: who.name, phone: who.phone, payFromWallet: true, promoCode: "NOSUCHCODE", attemptKey };
+    diesAt(/UPPER\(p\.code\) = UPPER/);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    expect(await countFor(who.phone)).toBe(1);
+    expect((await attemptRow(attemptKey))?.priced_at).toBeNull();
+    await quiet(attemptKey, THREE_MINUTES);
+    const again = await post(body, who.cookie);
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
+    const code = again.body.bookings[0].code;
+    expect((await attemptRow(attemptKey))?.stop_reason).toBe("terms");
+    expect(await getWalletBalance(who.id, venueId)).toBe(50);
+    // The owners: the venue, the code, and why the app left it.
+    expect(await alertDetail()).toContain(code);
+    expect(await alertDetail()).toContain("Recovery Hall");
+    expect(await alertDetail()).toContain("before its coach, extras, discount, price check or account charge");
+    // This venue's managers, once, with its code; the other venue's, nothing.
+    const mail = await managerMail(attemptKey);
+    expect(mail.map((m) => m.recipient)).toEqual(["recovery-mgr@attempts.test"]);
+    expect(mail[0].subject).toContain(code);
+    expect(mail[0].body).toContain(code);
+    expect(mail[0].body).not.toContain(who.phone);
+    // Looked at again, by the scheduler or another retry: not taken up again, not told twice.
+    await recoverStoppedAttempts();
+    expect(await post(body, who.cookie)).toMatchObject({ status: 409 });
+    expect(await managerMail(attemptKey)).toHaveLength(1);
+    expect(await getWalletBalance(who.id, venueId)).toBe(50);
+  });
+
+  it("from before the steps after booking were recorded: left to a person", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    diesAt(AFTER_PAYING);
+    await expect(post({ courtId: courts[4], sport: "badminton", start: 18 * 60, end: 19 * 60, name: "Lina Test", phone, attemptKey })).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await getDb().prepare("UPDATE booking_attempts SET after_booking = NULL, priced_at = NULL WHERE key = ?").run(attemptKey);
+    await quiet(attemptKey, THREE_MINUTES);
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("escalated");
+    expect((await attemptRow(attemptKey))?.stop_reason).toBe("unknown");
+    expect(await managerMail(attemptKey)).toHaveLength(1);
+  });
+
+  it("Dealt with on the owners' alert reconciles every request it named; one flagged after it was raised stays, and the alert is raised again for it", async () => {
+    const stop = async (start: number) => {
+      const attemptKey = key();
+      diesAt(AFTER_PAYING);
+      await expect(post({ courtId: courts[4], sport: "badminton", start, end: start + 60, name: "Lina Test", phone: guestPhone(), attemptKey })).rejects.toThrow("process died");
+      vi.restoreAllMocks();
+      await quiet(attemptKey, THREE_MINUTES);
+      return attemptKey;
+    };
+    const a = await stop(19 * 60);
+    const b = await stop(20 * 60);
+    expect(await flagStoppedAttempt(a, "by_hand")).toBe(true);
+    expect(await flagStoppedAttempt(a, "by_hand")).toBe(false);
+    expect(await flagStoppedAttempt(b, "by_hand")).toBe(true);
+    // The alert was last raised before `b` was flagged, as when it is flagged after the owner read the alert.
+    await getDb().prepare("UPDATE booking_attempts SET flagged_at = now() - interval '2 minutes' WHERE key = ?").run(a);
+    await getDb().prepare("UPDATE system_alerts SET last_at = datetime('now', '-1 minutes') WHERE key = ?").run(STOPPED_ATTEMPTS_ALERT);
+    expect(await reconcileStoppedAttempts()).toBeGreaterThanOrEqual(1);
+    await clearAlert(STOPPED_ATTEMPTS_ALERT);
+    expect((await attemptRow(a))?.resolved_how).toBe("owner");
+    expect((await attemptRow(b))?.resolved_how).toBeNull();
+    // Still answered as it stands: the bookings named, nothing booked.
+    expect(await attemptState(a)).toBe("unresolved");
+    // The scheduler raises the alert again for what is not reconciled.
+    await recoverStoppedAttempts();
+    expect(await alertDetail()).not.toBeNull();
   });
 });
 
@@ -528,41 +964,102 @@ describe("the same key with other choices", () => {
   });
 });
 
-describe("the clean-up", () => {
-  it("keeps an attempt stopped part-way past the two days, until the day after the last date it was for; its bookings stay", async () => {
+describe("the clean-up (B124: seven days to replay, a stopped one kept until reconciled)", () => {
+  /** An attempt's every time moved back `days` days, as if it were that old. */
+  const age = async (attemptKey: string, days: number) =>
+    getDb()
+      .prepare(
+        `UPDATE booking_attempts SET created_at = created_at - (?::int * interval '1 day'), touched_at = touched_at - (?::int * interval '1 day'),
+                answered_at = answered_at - (?::int * interval '1 day'), settled_at = settled_at - (?::int * interval '1 day'),
+                resolved_at = resolved_at - (?::int * interval '1 day')
+          WHERE key = ?`
+      )
+      .run(days, days, days, days, days, attemptKey);
+
+  it("an answered attempt is answered again six days on; once seven days old it is deleted, and the same request sent after that is a new one, refused by its own booking", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const body = { courtId: courts[3], sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Lina Test", phone, attemptKey };
+    const first = await post(body);
+    expect(first.status).toBe(201);
+    await age(attemptKey, 6);
+    await pruneOldData();
+    const within = await post(body);
+    expect(within.status).toBe(201);
+    expect(within.body.replayed).toBe(true);
+    expect(within.body.booking.code).toBe(first.body.booking.code);
+    await age(attemptKey, 2);
+    await pruneOldData();
+    expect(await attemptRow(attemptKey)).toBeUndefined();
+    // Past the window the key means nothing: the request is checked as any new one, and the court is its own booking's.
+    const after = await post(body);
+    expect(after.status).toBe(409);
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("a finished one is kept seven days from when it was finished, however long ago it was made", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    diesAt(AFTER_PAYING);
+    await expect(post({ courtId: courts[3], sport: "badminton", start: 21 * 60, end: 22 * 60, name: "Lina Test", phone, attemptKey })).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, 5 * 24 * 60 * 60_000);
+    expect(await recoverStoppedAttempt(attemptKey)).toBe("recovered");
+    await age(attemptKey, 6);
+    await pruneOldData();
+    expect(await attemptRow(attemptKey)).toBeDefined();
+    await age(attemptKey, 2);
+    await pruneOldData();
+    expect(await attemptRow(attemptKey)).toBeUndefined();
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("an attempt stopped part-way is kept past every window until it is reconciled; then seven days more, and not before the day after its last date", async () => {
     const who = await customer();
     const phone = who.phone;
     const attemptKey = key();
     diesAt(AFTER_PAYING);
     await expect(post({ courtId: courts[3], sport: "badminton", start: 16 * 60, end: 17 * 60, weeks: 2, name: who.name, phone, attemptKey }, who.cookie)).rejects.toThrow("process died");
     vi.restoreAllMocks();
-    // Three days on and never flagged (no scheduler, no retry): kept.
+    // Three days on and never looked at (no scheduler, no retry): kept.
     await quiet(attemptKey, 3 * 24 * 60 * 60_000);
     await pruneOldData();
     expect(await attemptRow(attemptKey)).toBeDefined();
-    // Flagged: still kept while its last date is ahead.
-    await flagStoppedAttempts({ key: attemptKey });
+    // Left to a person: kept, even long past its last date, while nobody has reconciled it.
+    expect(await flagStoppedAttempt(attemptKey, "by_hand")).toBe(true);
     expect((await attemptRow(attemptKey))?.keep_until).toBe(addDays(date, 8));
+    await age(attemptKey, 400);
+    await getDb().prepare("UPDATE booking_attempts SET keep_until = CURRENT_DATE - 1 WHERE key = ?").run(attemptKey);
     await pruneOldData();
     expect(await attemptRow(attemptKey)).toBeDefined();
     expect(await attemptState(attemptKey)).toBe("unresolved");
-    // Past it: deleted, its bookings untouched.
+    // Reconciled by the owner: kept seven days more.
+    await getDb().prepare("UPDATE system_alerts SET last_at = datetime('now') WHERE key = ?").run(STOPPED_ATTEMPTS_ALERT);
+    expect(await reconcileStoppedAttempts()).toBeGreaterThanOrEqual(1);
+    await pruneOldData();
+    expect(await attemptRow(attemptKey)).toBeDefined();
+    await getDb().prepare("UPDATE booking_attempts SET resolved_at = now() - interval '8 days' WHERE key = ?").run(attemptKey);
+    // And not while its last date is ahead.
+    await getDb().prepare("UPDATE booking_attempts SET keep_until = CURRENT_DATE + 1 WHERE key = ?").run(attemptKey);
+    await pruneOldData();
+    expect(await attemptRow(attemptKey)).toBeDefined();
     await getDb().prepare("UPDATE booking_attempts SET keep_until = CURRENT_DATE - 1 WHERE key = ?").run(attemptKey);
     await pruneOldData();
     expect(await attemptRow(attemptKey)).toBeUndefined();
+    // Its bookings untouched.
     expect(await countFor(phone)).toBe(2);
   });
 
-  it("deletes after two days an attempt with nothing standing under it, and an answered one", async () => {
+  it("deletes after two days an attempt with nothing standing under it, and keeps an answered one", async () => {
     const phone = guestPhone();
     const failed = key();
     await claimAttempt(failed, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });
     const answered = key();
     expect((await post({ courtId: courts[3], sport: "badminton", start: 17 * 60, end: 18 * 60, name: "Lina Test", phone, attemptKey: answered })).status).toBe(201);
-    for (const k of [failed, answered]) await quiet(k, 3 * 24 * 60 * 60_000);
+    for (const k of [failed, answered]) await age(k, 3);
     await pruneOldData();
     expect(await attemptRow(failed)).toBeUndefined();
-    expect(await attemptRow(answered)).toBeUndefined();
+    expect(await attemptRow(answered)).toBeDefined();
     expect(await countFor(phone)).toBe(1);
   });
 });

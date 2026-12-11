@@ -8,7 +8,7 @@ import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
 import { phoneKey } from "@/lib/phone";
 import { attemptFingerprint, callerDigest, claimAttempt, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
-import { AttemptSuperseded, attemptPlanned, attemptSettled, underAttempt } from "@/lib/attempt-fence";
+import { AttemptSuperseded, attemptHeld, attemptPlanned, attemptPriced, attemptSettled, underAttempt } from "@/lib/attempt-fence";
 import { readTime, refusal } from "@/lib/api";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
@@ -457,8 +457,36 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   const forPeople = selection && selection.participants.length > 0 ? { participants: selection.participants, customerTakesPart: selection.customerTakesPart } : {};
 
   // What this request means to book, one date a booking, written on its attempt before anything is booked (lib/attempt-fence.ts):
-  // a retry can then tell all of it from part of it. Taken over meanwhile by a retry: this request books nothing.
-  await attemptPlanned(datesBooked);
+  // a retry can then tell all of it from part of it. Taken over meanwhile by a retry: this request books nothing. With it,
+  // what the request does after booking, so the app can finish that should the request stop (B150, `recoverStoppedAttempt`).
+  if (attemptHeld()) {
+    const passIds: number[] = [];
+    for (const c of passCodes) {
+      const found = await getPass(c);
+      if (!found) {
+        passIds.length = 0;
+        break;
+      }
+      passIds.push(found.id);
+    }
+    const byHand = [
+      named.length > 0 && "people",
+      renewsSeries && "renewal",
+      host && "guest",
+      policyOverride && "override",
+      typeof ladderChallengeId === "number" && user && !byStaff && "ladder",
+      payNow && "counter",
+    ].filter((x): x is string => typeof x === "string");
+    await attemptPlanned(datesBooked, {
+      pay: account ? "account" : passCodes.length > 0 ? "pass" : payFromWallet === true && user ? "credit" : null,
+      ...(passCodes.length > 0 ? { passes: passIds } : {}),
+      ...(group ? { group: true } : {}),
+      ...(agreeWaiver === true && customerTakesPart ? { waiver: true } : {}),
+      online: !byStaff,
+      locale: await currentLocale(),
+      byHand,
+    });
+  }
 
   // The guest on the venue's list as the host's, under the host's lock, against the allowance (gone past only by the
   // manager's override already let through), so the booking's own checks find them listed. Taken back if no booking stands.
@@ -603,6 +631,9 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     }
     for (const b of result.bookings) b.accountId = account.id;
   }
+  // The bookings' terms are settled (coach, extras, discounts, price, account): a request that stops from here on is
+  // finished by the app where it safely can (lib/attempt-fence.ts, B150).
+  await attemptPriced();
 
   // A member's or resident's guest registered at the counter: in the activity log against the first booking.
   if (guestReg && host && desk)

@@ -80,13 +80,17 @@ So the platform owners are told (`src/lib/alerts.ts`) when:
 - **booking requests stopped part-way** (`booking-attempts-stopped`, each
   minute from the scheduler, and at once when a customer's retry finds one):
   a booking request that made its bookings and then stopped before it
-  finished (the process killed, the database gone mid-request) and has been
-  quiet for two minutes. The detail names, for each, the venue, the bookings'
-  codes, how many are paid, and for a weekly booking that made fewer weeks
-  than asked the dates not booked. Nothing more is booked, charged or spent
-  under it, and the customer who sends it again is told which bookings stand
-  ([a booking sent twice](../features/booking.md#a-booking-sent-twice)). What
-  to do: [incident response](incident-response.md#a-booking-request-stopped-part-way).
+  finished (the process killed, the database gone mid-request), has been
+  quiet for two minutes, and could not safely be finished by the app
+  ([a request that stopped after booking](../features/booking.md#a-request-that-stopped-after-booking)).
+  The detail lists every one not yet reconciled: the venue, the bookings'
+  codes, how many are paid, for a weekly booking that made fewer weeks than
+  asked the dates not booked, and why it was left to a person; raised again
+  each day while any is, and the venue's managers are emailed each one of
+  theirs. Nothing more is booked, charged or spent under it, and the customer
+  who sends it again is told which bookings stand. *Dealt with* marks every
+  one it named reconciled. What to do:
+  [incident response](incident-response.md#a-booking-request-stopped-part-way).
 - **supporting documents cannot be scanned** (hourly, `document-scanner`):
   the malware scanner does not answer, none is configured while documents
   wait in quarantine, its signatures are over 48 hours old or of unknown age,

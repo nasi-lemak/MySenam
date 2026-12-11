@@ -145,21 +145,35 @@ treat them as personal data: they contain names, numbers and emails.
 
 - **Detected by** the alert `booking-attempts-stopped` (*Booking requests
   stopped part-way*), raised by the scheduler and by a customer's retry
-  ([monitoring](monitoring.md#being-told-when-something-breaks)).
+  ([monitoring](monitoring.md#being-told-when-something-breaks)), and an email
+  to the managers of the venue whose bookings they are. Only requests the app
+  could not safely finish are alerted: one it could (paying from credit or the
+  passes named, the venue's hold, the waiver, the language) was finished by
+  itself, without anybody
+  ([a request that stopped after booking](../features/booking.md#a-request-that-stopped-after-booking)).
 - **Contain:** nothing to stop: no more is booked, charged or spent under the
   request's key, and its customer is told which bookings stand
   ([a booking sent twice](../features/booking.md#a-booking-sent-twice)).
   Several at once mean the server is stopping mid-request: see
-  [the app is down](#the-app-is-down).
-- **Recover:** for each booking named, open it in the venue's bookings and
-  check what the request may not have done after booking: payment (credit,
-  a pass, an account, the counter), extras, a coach for a lesson, a discount
-  asked for, the hold where the venue asks payment online. Settle it with
-  the customer: take payment, put the coach or extras on, or cancel it with
-  their agreement. A weekly booking with fewer weeks than asked: the customer
-  books the rest as a new booking. Then press *Dealt with*.
-- **Keep:** the record is kept until the day after its last date, so the same
-  request sent again keeps getting the same answer.
+  [the app is down](#the-app-is-down). The scheduler's own alert
+  (`scheduler:booking-attempts-failed`) means finishing one failed: it is
+  tried again, and left to a person after three tries.
+- **Recover:** each request is listed with why it was left to a person. For
+  each booking named, open it in the venue's bookings and check what the
+  request may not have done after booking: *before its terms were settled*,
+  the coach, extras, a discount asked for, the price, an account; *a person's
+  step*, payment taken at the counter, the people named, a renewal, a member's
+  guest, a manager's override, a ladder challenge; *an online payment
+  started*, the payment in the venue's gateway (a payment that lands marks the
+  booking paid by itself); *a hold*, whether the number should pay online to
+  keep it. Settle it with the customer: take payment, put the coach or extras
+  on, or cancel it with their agreement. A weekly booking with fewer weeks
+  than asked: the customer books the rest as a new booking. Then press
+  *Dealt with*: every request the alert named is marked reconciled. While any
+  is not, the alert is raised again each day.
+- **Keep:** the record is kept until it is reconciled, then seven days more
+  and until the day after its last date, so the same request sent again keeps
+  getting the same answer.
 
 ### Duplicate payments, or refunds that fail
 
