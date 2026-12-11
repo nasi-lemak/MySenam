@@ -2445,7 +2445,10 @@ where the request proves the page may show it, by a proof that already opens
 it: the booking's own [link](#links-that-open-a-booking), still working; or
 a signed-in account whose booking it is (made with the account, or under the
 address it confirmed, as [its list](#bookings-on-the-account) holds it), with
-the code alone (`/my-booking?code=MS-…`). A guardian of a child on somebody
+the code alone (`/my-booking?code=MS-…`), or with its own link run out. A link
+that is not the booking's own (forged, or another booking's with this code put
+in it) opens nothing, even for the account whose booking the code is: a link
+never shows more than the booking it was made for. A guardian of a child on somebody
 else's booking is not its booker, and is shown none of it here ([a family's
 sessions](#a-familys-sessions)); nor is an account that merely holds the same
 phone number. Anybody else, signed in or not, gets the lookup by code and

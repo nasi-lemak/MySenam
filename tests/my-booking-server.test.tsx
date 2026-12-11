@@ -202,6 +202,20 @@ describe("drawn without it otherwise: the lookup form, as for a code that does n
     }
   });
 
+  it("another booking's link with the account's own code put in it opens nothing, even for that account; its own link run out still opens it", async () => {
+    // The UAT "Links AL" stranger: signed in, holding somebody else's link with her own booking's code in it.
+    const forged = await draw({ code: accountCode, t: bookingLinkToken(code, day(3)) }, owner.session);
+    expect(forged.start.found).toBeNull();
+    expect(forged.start.via).toBeNull();
+    expect(forged.start.refused?.error).toBe("Booking not found. Check the code and phone number.");
+    expect(forged.html).toContain("Booking not found");
+    // Her own booking's link, run out: the account it belongs to is proof enough on its own.
+    const longAgo = Date.now() - (LINK_DAYS_AFTER + 30) * 86_400_000;
+    const ran = await draw({ code: accountCode, t: bookingLinkToken(accountCode, addDays(todayISO(ZONE), -(LINK_DAYS_AFTER + 30)), longAgo) }, owner.session);
+    expect(ran.start.via).toBe("account");
+    expect(JSON.stringify(ran.start.found)).toContain(accountCode);
+  });
+
   it("a link that has run out says so, and shows nothing of the booking", async () => {
     const longAgo = Date.now() - (LINK_DAYS_AFTER + 30) * 86_400_000;
     const t = bookingLinkToken(code, addDays(todayISO(ZONE), -(LINK_DAYS_AFTER + 30)), longAgo);

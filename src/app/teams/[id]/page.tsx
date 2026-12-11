@@ -98,7 +98,7 @@ export default function TeamPage() {
           {member && team.captainName && ` · ${t("tm.ui.captainIs", { name: team.captainName })}`}
         </p>
         {team.description && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{team.description}</p>}
-        {!member && !team.former && <p className="mt-2 text-sm text-slate-500">{t("tm.ui.publicNote")}</p>}
+        {!member && team.published && team.status === "active" && <p className="mt-2 text-sm text-slate-500">{t("tm.ui.publicNote")}</p>}
         {team.former && <p className="mt-2 text-sm text-slate-500">{t("tm.ui.formerNote")}</p>}
         {member && !team.published && <p className="mt-2 text-xs text-slate-500">{t("tm.ui.notPublished")}</p>}
         {member && team.status === "active" && (

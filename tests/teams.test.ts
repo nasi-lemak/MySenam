@@ -276,6 +276,13 @@ describe("a team's life", () => {
     // A former member sees the team's name and sport, to read its history of their time (B118), and nothing current: no roster, no venue.
     expect(await teamView(t.id, a.id)).toMatchObject({ id: t.id, name: t.name, former: true, members: 0, venueId: null, captainName: null });
     expect((await teamView(t.id, a.id))!.roster).toBeUndefined();
+    // Once published, a former member sees no less than anybody does (its public view), and still its history; no roster.
+    expect((await updateTeam(cap.id, t.id, { published: true })).ok).toBe(true);
+    const stranger = await adult({ name: "Passer-by" });
+    const shown = (await teamView(t.id, stranger.id))!;
+    expect(await teamView(t.id, a.id)).toEqual({ ...shown, former: true });
+    expect((await teamView(t.id, a.id))!.roster).toBeUndefined();
+    expect((await updateTeam(cap.id, t.id, { published: false })).ok).toBe(true);
     expect((await mail(cap.email)).some((x) => x.subject.includes("left"))).toBe(true);
     expect(await leaveTeam(a.id, t.id)).toMatchObject({ ok: false, code: "TM_NOT_MEMBER" });
     // Only the captain takes somebody off; they are told.

@@ -223,8 +223,8 @@ async function formerMembers(teamId: number, userId: number): Promise<MemberRow[
  * One team as this person may see it: its members see the roster (a child
  * named only to the captain and their own guardians, and not to a captain a
  * safeguarding step keeps from the child); somebody who was on it and is no
- * longer sees its name and sport, to read its history of their time
- * (`former`, B118); anybody else sees a published, active team by name and
+ * longer sees its name and sport (and what anybody sees, if it is published),
+ * to read its history of their time (`former`, B118); anybody else sees a published, active team by name and
  * sport, and nothing else; a team not published is not found for anybody who
  * is not on it.
  */
@@ -235,9 +235,12 @@ export async function teamView(teamId: number, viewerId: number | null): Promise
   const mine = viewerId === null ? [] : await myMembers(teamId, viewerId);
   if (mine.length === 0) {
     const bare = { id: team.id, name: team.name, sport: team.sport, venueId: null, venueName: null, groupId: null, groupName: null, description: null, captainName: null, members: 0 };
-    if (viewerId !== null && (await formerMembers(teamId, viewerId)).length > 0) return { ...bare, published: team.published, status: team.status, former: true };
-    if (!team.published || team.status !== "active") return null;
-    return { ...bare, venueId: team.venueId, venueName: team.venueName, published: true, status: "active" };
+    // What anybody sees of a published, active team: its name, sport and venue.
+    const shown = team.published && team.status === "active" ? { ...bare, venueId: team.venueId, venueName: team.venueName } : null;
+    // Somebody who was on it sees no less than that, and its history of their time.
+    if (viewerId !== null && (await formerMembers(teamId, viewerId)).length > 0) return { ...(shown ?? bare), published: team.published, status: team.status, former: true };
+    if (!shown) return null;
+    return { ...shown, published: true, status: "active" };
   }
   const captain = viewerId !== null && captainUserId === viewerId;
   const ownIds = new Set(mine.map((m) => m.id));

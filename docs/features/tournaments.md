@@ -1556,7 +1556,8 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   or was taken off (or a guardian acting for a child who was) reads the same
   **for the days they were on it**: a tournament that started, and a league
   fixture played, between joining and leaving; the team's page shows them its
-  name, sport and that history, and nothing current (no roster, messages or
+  name, sport and that history (and, if the team is published, what anybody
+  sees of it, never less), and nothing current (no roster, messages or
   management). Their place stays as the link for it, and for the seasons in
   [past competitions](#past-competitions) (B118, decided 11 December 2026).
 - **Where to enter it.** The teams page (`/teams`) and a team's own page show a

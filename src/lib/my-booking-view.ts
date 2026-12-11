@@ -151,7 +151,9 @@ export async function myBookingStart(input: { user: User | null; code?: string |
     if (booking) return { ...start, found: await myBookingView(booking), via: "link" };
   }
   // One of the signed-in account's own bookings: opened as its list opens it, by its code and the number it was booked with.
-  if (user) {
+  // Not by a link that is not this booking's own (forged, or another booking's with this code put in): that opens nothing,
+  // whoever asks, so a link never shows more than the booking it was made for. Its own link run out is still the account's.
+  if (user && check !== "invalid") {
     const own = (await getDb()
       .prepare(`SELECT b.phone FROM bookings b WHERE UPPER(b.code) = UPPER(?) AND ${ACCOUNT_BOOKING("b")}`)
       .get(code, user.id, user.id)) as { phone: string } | undefined;
