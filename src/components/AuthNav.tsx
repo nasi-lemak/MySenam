@@ -7,6 +7,7 @@ import type { User } from "@/lib/auth";
 import { useT } from "@/components/Language";
 import { safePath } from "@/lib/safe-path";
 import { signedInUser } from "@/components/signed-in";
+import { TAP_NAV } from "@/components/ui/Button";
 
 /** Pages that are signing in, or where it ends anyway: sent to sign in from these, nothing to come back to. */
 const NO_RETURN = ["/login", "/register", "/account", "/forgot-password", "/reset-password"];
@@ -42,13 +43,13 @@ export default function AuthNav() {
       .finally(() => setLoaded(true));
   }, [pathname]);
 
-  if (!loaded) return <span className="inline-block min-h-9 w-16" />;
+  if (!loaded) return <span className={`inline-block ${TAP_NAV} w-16`} />;
 
   if (!user) {
     return (
       <Link
         href={signInHref(pathname, typeof window === "undefined" ? "" : window.location.search)}
-        className="inline-flex min-h-9 items-center rounded-full bg-brand-600 px-3 text-white transition hover:bg-brand-700"
+        className={`inline-flex ${TAP_NAV} items-center rounded-full bg-brand-600 px-3 text-white transition hover:bg-brand-700`}
       >
         {t("nav.signIn")}
       </Link>
@@ -58,7 +59,7 @@ export default function AuthNav() {
   return (
     <Link
       href="/account"
-      className="inline-flex min-h-9 items-center rounded-full bg-brand-50 px-3 font-semibold text-brand-700 transition hover:bg-brand-100"
+      className={`inline-flex ${TAP_NAV} items-center rounded-full bg-brand-50 px-3 font-semibold text-brand-700 transition hover:bg-brand-100`}
     >
       👤 {user.name.split(" ")[0]}
     </Link>

@@ -585,7 +585,10 @@ decide or do it says so. The counts come from the panels
 below as they read themselves (the attention panel, the approvals queue and
 flags, the owed refunds), so *Today* makes no request of its own beyond the
 day list's. Another day shows the day's counts as before, with *Back to
-today*.
+today*. While the day list's script arrives, and while the day is read, its
+place is kept by an empty *Today* of the same parts (its heading, *Book a
+walk-in*'s place and the four figures), so the list below does not move when
+it comes (`TodayPlaceholder`; layout shift not yet measured again, B137).
 
 A live venue's set-up checklist is one line above the list on this tab only
 (its title, the steps left and *Show*), open on request; a draft venue keeps

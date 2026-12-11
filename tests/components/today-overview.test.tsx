@@ -126,6 +126,31 @@ describe("Today", () => {
     expect(screen.getByTestId("today-nothing").textContent).toBe("Nothing needs you right now.");
   });
 
+  it("keeps its place while the day is read, drawn as Today is drawn, so the list below does not move when it comes (B137)", async () => {
+    // A day with nothing waiting: Today is a line and the day's figures, as its place is.
+    day.bookings = [later];
+    held = { key: "GET /api/admin/bookings", release: () => undefined };
+    await show();
+    const place = screen.getByTestId("today-placeholder");
+    expect(place.getAttribute("aria-hidden")).toBe("true");
+    // Checked by its classes and parts, not by measuring: jsdom draws no layout.
+    const shape = (box: HTMLElement) => ({
+      box: box.className,
+      rows: [...box.children].map((c) => c.className),
+      // The heading, and the walk-in button or its place.
+      head: [...box.children[0].children].map((c) => c.tagName === "BUTTON" || c.tagName === "SPAN"),
+      parts: [...box.children[1].children].map((c) => c.className),
+      figures: box.querySelectorAll("dt").length + box.querySelectorAll("dd").length,
+    });
+    const waiting = shape(place);
+    expect(waiting.head).toEqual([false, true]);
+    expect(waiting.figures).toBe(8);
+    await act(async () => held!.release());
+    await act(async () => {});
+    expect(screen.queryByTestId("today-placeholder")).toBeNull();
+    expect(shape(screen.getByTestId("today-overview"))).toEqual(waiting);
+  });
+
   it("is on today's list only, with a way back to today from another day", async () => {
     await show();
     await act(async () => fireEvent.change(screen.getByLabelText("Day to show"), { target: { value: "2026-01-02" } }));

@@ -5,6 +5,24 @@ import { useEffect } from "react";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/venue/1", useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }) }));
 
+// Leaflet does not run in jsdom: a stand-in that counts its loading and the tile layers it is asked for.
+const leaflet = vi.hoisted(() => ({ loaded: 0, tiles: [] as string[] }));
+vi.mock("leaflet", () => {
+  leaflet.loaded++;
+  const map = { setView: () => map, on: () => map, remove: () => {}, fitBounds: () => map };
+  const layer = { addTo: () => layer, remove: () => {}, on: () => layer, setLatLng: () => layer, getLatLng: () => ({ lat: 0, lng: 0 }) };
+  return {
+    default: {
+      map: () => map,
+      tileLayer: (url: string) => (leaflet.tiles.push(url), layer),
+      divIcon: () => ({}),
+      marker: () => layer,
+      circleMarker: () => layer,
+      latLngBounds: () => ({}),
+    },
+  };
+});
+
 import AccountHub from "../../src/app/account/AccountHub";
 import AuthNav from "../../src/components/AuthNav";
 import BookingBoard from "../../src/components/BookingBoard";
@@ -15,6 +33,10 @@ import { LanguageProvider } from "../../src/components/Language";
 import { forgetStaffRole, rememberStaffRole, useStaffRole } from "../../src/components/admin/useStaffRole";
 import { accountSummaryOf } from "../helpers/account-summary";
 import { buildAgenda, ME } from "../../src/lib/agenda";
+import PinMap from "../../src/components/PinMap";
+import MyBookingPage from "../../src/app/my-booking/page";
+import { ApprovalsReview, RevocationFlags } from "../../src/components/admin/ApprovalsPanel";
+import { forgetSignedInUser } from "../../src/components/signed-in";
 
 /** One game tomorrow on the account's agenda, as the summary carries it. */
 const oneItemAgenda = () =>
@@ -32,6 +54,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   forgetStaffRole();
+  forgetSignedInUser();
 });
 
 describe("on loading a page", () => {
@@ -274,5 +297,147 @@ describe("the forms that book, opened under the header (B133)", () => {
     // Signed in with a name and a phone: the form books as the account, which it learned from the header's answer.
     expect(screen.getByTestId("booking-as")).toBeTruthy();
     expect(whoAsks()).toHaveLength(1);
+  });
+});
+
+describe("requests that can wait or go (B98)", () => {
+  /** Each request's address, as asked. */
+  function asked(answer: (url: string) => unknown = () => undefined) {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(String(url));
+        await new Promise((r) => setTimeout(r, 2));
+        const given = answer(String(url)) ?? {};
+        // [status, body] for a refusal.
+        const [status, body] = Array.isArray(given) ? (given as [number, unknown]) : [200, given];
+        return { ok: status < 400, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    return urls;
+  }
+  const settle = (ms = 30) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+
+  it("a venue's map loads Leaflet and its tiles only once it comes near the screen, not on arrival far below the grid", async () => {
+    let watched: { callback: IntersectionObserverCallback; margin?: string } | null = null;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          watched = { callback, margin: options?.rootMargin };
+        }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+        takeRecords() {
+          return [];
+        }
+      }
+    );
+    const before = { loaded: leaflet.loaded, tiles: leaflet.tiles.length };
+    await act(async () => void render(<PinMap pin={{ lat: 3.1, lng: 101.6 }} height={180} />));
+    await settle();
+    expect(leaflet.loaded).toBe(before.loaded);
+    expect(leaflet.tiles).toHaveLength(before.tiles);
+    expect(screen.getByTestId("pin-map").dataset.state).toBe("waiting");
+    // Within a screen of being seen: loaded, with OpenStreetMap's tiles, once.
+    expect(watched!.margin).toMatch(/^\d+px 0px$/);
+    await act(async () => watched!.callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    await settle();
+    expect(leaflet.tiles).toHaveLength(before.tiles + 1);
+    expect(leaflet.tiles.at(-1)).toContain("tile.openstreetmap.org");
+    expect(screen.getByTestId("pin-map").dataset.state).toBe("shown");
+    expect(screen.getByTestId("map-credit").getAttribute("href")).toBe("https://www.openstreetmap.org/copyright");
+  });
+
+  it("My Booking from a link, signed out, does not ask the account's bookings (no 401): the header's answer says nobody is signed in", async () => {
+    window.history.replaceState(null, "", "/my-booking?code=MS-ABC123&t=abc.def");
+    const urls = asked((u) => (u.startsWith("/api/auth/me") ? { user: null } : u.startsWith("/api/bookings?") ? [404, { error: "Booking not found" }] : undefined));
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <MyBookingPage />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
+    expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toEqual([]);
+    // The booking the link names is still looked up.
+    expect(urls.filter((u) => u.startsWith("/api/bookings?code=MS-ABC123"))).toHaveLength(1);
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("My Booking signed in asks the account's bookings once, after the header's one question", async () => {
+    window.history.replaceState(null, "", "/my-booking");
+    const urls = asked((u) => (u.startsWith("/api/auth/me") ? { user: { id: 7, name: "Aina Rahman" } } : u.startsWith("/api/my/bookings") ? { bookings: [], refunds: [] } : undefined));
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <AuthNav />
+          <MyBookingPage />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
+    expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toHaveLength(1);
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("the dashboard asks the venue's waiting applications once for the two panels that show them", async () => {
+    const urls = asked((u) => (u.startsWith("/api/admin/approvals") ? { requests: [], flags: [] } : undefined));
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <ApprovalsReview venueId={4} waitingOnly />
+          <RevocationFlags venueId={4} />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    expect(urls.filter((u) => u === "/api/admin/approvals?venueId=4&waiting=1")).toHaveLength(1);
+  });
+
+  it("a venue's page reads its booking terms once, not again for the next form it opens", async () => {
+    const COURT = { id: 1, venueId: 1, name: "Court 1", sport: "badminton" as const, offPeakRate: 15, peakRate: 25, capacity: 1 };
+    const POLICY = { startEvery: 60, startOffset: 0, startTimes: null, lengthStep: 60, minLength: 60, maxLength: 60, lengths: null, defaultLength: 60, noticeMinutes: 0 };
+    const availability = [
+      { court: COURT, grid: 60, unit: 1, policy: POLICY, starts: [{ minute: 480, maxLength: 60 }], slots: [{ minute: 480, hour: 8, available: true, rate: 15, booked: 0, capacity: 1, blocked: false, className: null }] },
+    ];
+    const terms = { cutoffHours: 24, lateKeep: null, giveBack: false, strikeLimit: null, strikeDays: 90, struckOutPays: false, holdMinutes: null, depositPercent: null, refundsAsCredit: false, version: "v1" };
+    const urls = asked((u) =>
+      u.includes("/api/availability")
+        ? { availability, closure: null, memberRates: false }
+        : u.includes("/api/auth/me")
+          ? { user: null }
+          : u.includes("/api/quote")
+            ? { total: 15, court: 15, fees: 0, billedMinutes: 60, allowed: true, others: [] }
+            : u.includes("/terms")
+              ? { terms, dismissed: null, you: null }
+              : undefined
+    );
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <BookingBoard venueId={1} sports={["badminton"]} dates={[addDays(todayISO(), 1)]} />
+        </LanguageProvider>
+      )
+    );
+    await settle();
+    const open = async () => {
+      await act(async () => void fireEvent.click(within(screen.getByRole("table")).getAllByRole("button")[0], { detail: 1 }));
+      await settle(300);
+    };
+    await open();
+    expect(screen.getByText(/Before you book/)).toBeTruthy();
+    // The form closed, as it closes once a booking is made, and another opened.
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close, and choose another time" })));
+    await settle();
+    await open();
+    expect(screen.getByText(/Before you book/)).toBeTruthy();
+    expect(urls.filter((u) => u.startsWith("/api/venues/1/terms"))).toHaveLength(1);
   });
 });

@@ -35,6 +35,15 @@ const SIZES: Record<ButtonSize, string> = {
   lg: "min-h-11 px-5 text-base",
 };
 
+/**
+ * A control's height on touch (B97): 44 px, the customer size, on a phone and on any touch screen whatever its width
+ * (`pointer-coarse`); with a mouse on a wider screen it keeps its own, denser height. `TAP` gives way from `sm` (640 px),
+ * to the control's natural height; `TAP_NAV` from `lg` (1,024 px), to the header's 36 px. Literal strings, so Tailwind
+ * finds the classes.
+ */
+export const TAP = "min-h-11 sm:min-h-0 pointer-coarse:min-h-11";
+export const TAP_NAV = "min-h-11 lg:min-h-9 pointer-coarse:min-h-11";
+
 /** The classes for a job and size: for the rare element that is not a `<button>` or a link (a `<summary>`, a label). */
 export function buttonClass({ variant = "primary", size = "md", full = false }: { variant?: ButtonVariant; size?: ButtonSize; full?: boolean } = {}): string {
   // A link-styled action keeps its touch height but has no padding of its own, so it sits in a line of text.

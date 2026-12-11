@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => 
 
 import LoginPage from "../../src/app/login/page";
 import MyBookingPage from "../../src/app/my-booking/page";
+import { forgetSignedInUser } from "../../src/components/signed-in";
 import ClaimPage from "../../src/app/waitlist/[token]/page";
 import AccountHub from "../../src/app/account/AccountHub";
 import { accountSummaryOf } from "../helpers/account-summary";
@@ -35,12 +36,21 @@ let route: Route = () => undefined;
 beforeEach(() => {
   push.mockReset();
   route = () => undefined;
-  fetchMock = vi.fn(async (url: string, init?: { method?: string; body?: string }) => route(String(url), init) ?? json({}));
+  fetchMock = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    const answer = route(String(url), init);
+    // Who is signed in, unless a test says: the session the account's bookings would be answered for (one session).
+    if (answer === undefined && String(url).startsWith("/api/auth/me")) {
+      const mine = route("/api/my/bookings") as { ok?: boolean } | undefined;
+      return json({ user: mine?.ok ? { id: 7, name: "Bala" } : null });
+    }
+    return answer ?? json({});
+  });
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
+  forgetSignedInUser();
 });
 
 const at = (path: string) => window.history.replaceState(null, "", path);
@@ -245,6 +255,8 @@ describe("My Booking, signed in", () => {
     route = (u) => (u.startsWith("/api/my/bookings") ? json({ error: "Please sign in." }, false, 401) : undefined);
     await show(<MyBookingPage />);
     expect(screen.queryByTestId("my-bookings")).toBeNull();
+    // Nobody signed in: the account's bookings are not asked, so not refused (B98).
+    expect(called("/api/my/bookings")).toEqual([]);
     expect(screen.getByRole("button", { name: "Find my booking" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/my-booking");
   });

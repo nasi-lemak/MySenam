@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { AdminBookingRow } from "@/lib/store";
 import type { HireRecord } from "@/lib/types";
 import { hireOverdue } from "@/lib/types";
@@ -82,9 +82,9 @@ export function TodayOverview({
   const nothing = decisions.length === 0 && actions.length === 0;
 
   return (
-    <section aria-labelledby="today-heading" data-testid="today-overview" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="today-heading" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-slate-900">
+    <section aria-labelledby="today-heading" data-testid="today-overview" className={BOX}>
+      <div className={HEAD}>
+        <h2 id="today-heading" className={HEADING}>
           {t("sh.area.today")}
           <StaffDateWords value={date} />
         </h2>
@@ -94,7 +94,7 @@ export function TodayOverview({
           </Button>
         )}
       </div>
-      <div className="mt-3 grid gap-4 md:grid-cols-3">
+      <div className={GRID}>
         {nothing ? (
           <p className="text-sm text-slate-600 md:col-span-2" data-testid="today-nothing">
             {t("td.nothing")}
@@ -142,7 +142,7 @@ export function TodayOverview({
           </>
         )}
         <Part title={t("td.numbers")} testId="today-numbers">
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          <dl className={NUMBERS}>
             <dt className="text-slate-500">{t("bk.count")}</dt>
             <dd className="font-semibold">{bookings.length}</dd>
             <dt className="text-slate-500">{t("bk.expected")}</dt>
@@ -155,6 +155,44 @@ export function TodayOverview({
         </Part>
       </div>
     </section>
+  );
+}
+
+const BOX = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm";
+const HEAD = "flex flex-wrap items-center justify-between gap-2";
+const HEADING = "flex flex-wrap items-baseline gap-2 text-base font-semibold text-slate-900";
+const GRID = "mt-3 grid gap-4 md:grid-cols-3";
+const NUMBERS = "grid grid-cols-2 gap-x-3 gap-y-1 text-sm";
+
+/**
+ * *Today*'s place while the day is read (B137): the same box, heading, walk-in button and four lines of figures, with
+ * nothing in them, so the list below does not move when the day arrives, on a phone or a tablet as on a desktop. The
+ * dashboard shows it while the day list's script arrives, and the day list while the day is read. A day with things to
+ * decide or do is taller, by those lines.
+ */
+export function TodayPlaceholder({ walkIn = false }: { walkIn?: boolean }) {
+  const t = useStaffT();
+  const blank = <span className="inline-block h-4 w-12 rounded bg-slate-100 align-middle" />;
+  return (
+    <div className={BOX} aria-hidden="true" data-testid="today-placeholder">
+      <div className={HEAD}>
+        <p className={HEADING}>{t("sh.area.today")}</p>
+        {walkIn && <span className="inline-flex min-h-8 w-24 rounded-lg bg-slate-100" />}
+      </div>
+      <div className={GRID}>
+        <p className="text-sm text-slate-600 md:col-span-2">&nbsp;</p>
+        <Part title={t("td.numbers")} testId="today-placeholder-numbers">
+          <dl className={NUMBERS}>
+            {[0, 1, 2, 3].map((i) => (
+              <Fragment key={i}>
+                <dt>{blank}</dt>
+                <dd>{blank}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </Part>
+      </div>
+    </div>
   );
 }
 

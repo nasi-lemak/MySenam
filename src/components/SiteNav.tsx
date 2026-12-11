@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthNav from "@/components/AuthNav";
 import { LanguageToggle, useT } from "@/components/Language";
+import { TAP_NAV } from "@/components/ui/Button";
 
 /**
- * Every tap target here clears 24×24 CSS pixels (WCAG 2.2 AA, 2.5.8). Text
- * links default to the height of their line, which on a phone is about twenty
- * — fine to read and awkward to hit, which is the kind of thing nobody
- * notices on a mouse.
+ * Every tap target here is 44 pixels tall on a phone and on any touch screen (B97; the booking path's size), 36 with a
+ * mouse on a wide screen. Text links default to the height of their line, which on a phone is about twenty — fine to
+ * read and awkward to hit, which is the kind of thing nobody notices on a mouse.
  */
-const ITEM = "inline-flex min-h-9 items-center rounded-md px-2 transition hover:text-brand-700";
+const ITEM = `inline-flex ${TAP_NAV} items-center rounded-md px-2 transition hover:text-brand-700`;
 /** The section you are in: marked for a screen reader and drawn underlined, not by colour alone. */
 const CURRENT = "text-brand-800 underline decoration-2 underline-offset-4";
 
@@ -90,7 +90,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
         {listVenue && (
           <Link
             href="/list-your-venue"
-            className="ml-1 inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 transition hover:border-brand-600 hover:text-brand-700"
+            className={`ml-1 inline-flex ${TAP_NAV} items-center rounded-full border border-slate-300 px-3 transition hover:border-brand-600 hover:text-brand-700`}
           >
             {t("nav.listVenue")}
           </Link>
@@ -111,7 +111,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
           aria-expanded={open}
           aria-controls="site-menu"
           onClick={() => setOpen((o) => !o)}
-          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md border border-slate-300 px-2"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-300 px-2"
         >
           <span aria-hidden>{open ? "✕" : "☰"}</span>
           <span className="sr-only">{t("nav.menu")}</span>

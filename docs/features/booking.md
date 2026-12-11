@@ -2377,8 +2377,11 @@ its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
 the code and phone as before and says that signing in lists the bookings made
 with the account or with the email address it confirmed (a booking by phone
-alone is never tied to an account)
-(`src/components/MyBookingsList.tsx`; `tests/components/q8a-customer-flows.test.tsx`).
+alone is never tied to an account). Whether anybody is signed in is the
+header's one question for the page (`src/components/signed-in.ts`): the
+account's bookings are asked only of an account
+(`src/components/MyBookingsList.tsx`; `tests/components/q8a-customer-flows.test.tsx`,
+`tests/components/requests-on-load.test.tsx`).
 
 **On a guest's own phone.** Signed out, *Booked on this phone* lists the
 bookings still to come that this device made (a court, a class place) or opened
@@ -2445,7 +2448,9 @@ The account page (`/account`) is the customer's hub, in four parts with a menu o
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
 Money, Family and Settings fetch their own detail only when they come within a screen of being seen, or a link asks for them
-(`/account#money`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill; a link to a
+(`/account#money`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill: kept
+after the detail is drawn, while its parts ask for what they show, until it reaches the space or has stayed still for 1.5
+seconds (B137); a link to a
 place inside one lands on it once it is drawn (`tests/components/account-hub.test.tsx`,
 `tests/components/requests-on-load.test.tsx`, `tests/account-summary.test.ts`).
 
