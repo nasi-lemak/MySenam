@@ -191,7 +191,7 @@ export async function einvoiceSettings(venueId: number): Promise<EInvoiceSetting
   };
 }
 
-/** The refusal (said in the staff language by lib/staff-i18n/refusals-2.ts): the exact English is its key. */
+/** The refusal (listed in lib/staff-i18n/refusals.ts, said in each staff language by its own file): the exact English is its key. */
 export const STORED_VALUE_REFUSAL =
   "This venue has sold stored credit or gift vouchers, and what a consolidated e-invoice does with them is not settled (a question for your tax adviser). Tick that you understand before turning e-invoicing on.";
 

@@ -37,7 +37,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { staleDrafts } from "../src/lib/drafts";
 import * as einvoicing from "../src/app/api/admin/einvoicing/route";
 import ReceiptPage from "../src/app/receipt/[code]/page";
-import { REFUSALS as REFUSALS_2 } from "../src/lib/staff-i18n/refusals-2";
+import { STAFF_REFUSALS as REFUSALS_2 } from "../src/lib/staff-i18n/all";
 import { staffTranslator } from "../src/lib/staff-i18n";
 
 /**

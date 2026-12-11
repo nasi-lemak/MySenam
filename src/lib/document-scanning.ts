@@ -329,7 +329,7 @@ async function markUnscannable(doc: LockedDocument): Promise<void> {
 export type RetryRefusal = { ok: false; code: string; error: string; status: number };
 const refuse = (code: string, error: string, status: number): RetryRefusal => ({ ok: false, code, error, status });
 
-/** The words of each refusal, in English (staff read them in their own language: lib/staff-i18n/refusals-2.ts). */
+/** The words of each refusal, in English (staff read them in their own language: lib/staff-i18n/refusals.ts). */
 export const RETRY_REFUSALS = {
   SCAN_RETRY_OWNER: "Only the platform owner can have a document scanned again.",
   SCAN_RETRY_REASON: "Say why the document should be scanned again.",

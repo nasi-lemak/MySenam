@@ -25,14 +25,14 @@ import playerMessages from "./player-messages";
 import money from "./money";
 import people from "./people";
 import support from "./support";
-import { REFUSALS as REFUSALS_1 } from "../refusals-1";
-import { REFUSALS as REFUSALS_2 } from "../refusals-2";
+import { REFUSALS } from "./refusals";
 
 /**
  * The staff dashboard in Malay: every area's phrases (./*.ts, keyed against
  * the English in ../*.ts) and the server's English refusals said in Malay
- * (../refusals-*.ts, which hold Malay and Chinese side by side, so either
- * language's chunk brings both).
+ * (./refusals.ts, this language's alone: the Malay chunk brings no other
+ * language's refusals, and the English list they are checked against,
+ * ../refusals.ts, is imported only as a type).
  * On the server and in the tests `lib/staff-i18n/index.ts` imports this as
  * written; in the browser `next.config.ts` points that import at
  * `lib/staff-i18n/deferred.ts`, which fetches this module as a chunk of its
@@ -70,4 +70,4 @@ export const MS: Record<StaffPhrase, string> = {
 };
 
 /** English refusals as sent, in Malay; those with {0}, {1}… as patterns. */
-export const REFUSALS_MS: Record<string, string> = Object.fromEntries(Object.entries({ ...REFUSALS_1, ...REFUSALS_2 }).map(([en, said]) => [en, said.ms]));
+export const REFUSALS_MS: Record<string, string> = REFUSALS;

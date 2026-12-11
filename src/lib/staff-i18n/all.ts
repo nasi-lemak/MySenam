@@ -1,8 +1,7 @@
 import { EN_AREAS } from ".";
-import { AREAS as MS_AREAS } from "./ms";
-import { AREAS as ZH_AREAS } from "./zh";
-import { REFUSALS as REFUSALS_1 } from "./refusals-1";
-import { REFUSALS as REFUSALS_2 } from "./refusals-2";
+import { AREAS as MS_AREAS, REFUSALS_MS } from "./ms";
+import { AREAS as ZH_AREAS, REFUSALS_ZH } from "./zh";
+import { REFUSAL_SENTENCES } from "./refusals";
 
 /**
  * Every staff dictionary at once, area by area, in all three languages: for
@@ -18,5 +17,13 @@ export const STAFF_AREAS = Object.fromEntries(
   (Object.keys(EN_AREAS) as (keyof Areas)[]).map((k) => [k, { en: EN_AREAS[k], ms: MS_AREAS[k], zh: ZH_AREAS[k] }])
 ) as { [K in keyof Areas]: Area<K> };
 
-/** English refusals as sent, in Malay and Chinese; those with {0}, {1}… as patterns. */
-export const STAFF_REFUSALS: Record<string, { ms: string; zh: string }> = { ...REFUSALS_1, ...REFUSALS_2 };
+/** The English refusals as sent (refusals.ts), the one list each language's own file is held against. */
+export { REFUSAL_SENTENCES };
+
+/** Each staff language's own refusals (ms/refusals.ts, zh/refusals.ts), by language: what each language's chunk brings. */
+export const STAFF_REFUSALS_BY_LANGUAGE: Record<"ms" | "zh", Record<string, string>> = { ms: REFUSALS_MS, zh: REFUSALS_ZH };
+
+/** English refusals as sent, in Malay and Chinese side by side, for the tests; those with {0}, {1}… as patterns. */
+export const STAFF_REFUSALS: Record<string, { ms: string; zh: string }> = Object.fromEntries(
+  REFUSAL_SENTENCES.map((en) => [en, { ms: REFUSALS_MS[en], zh: REFUSALS_ZH[en] }])
+);

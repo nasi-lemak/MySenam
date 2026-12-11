@@ -191,7 +191,19 @@ describe("the staff dashboard's Malay and Chinese (B95)", () => {
     expect(modules).toContain("src/lib/staff-i18n/deferred.ts");
     expect(modules).toContain("src/lib/staff-i18n/load.ts");
     const staff = modules.filter((m) => m.startsWith("src/lib/staff-i18n/"));
-    expect(staff.filter((m) => /\/(ms|zh)\/|\/all\.ts$|\/refusals-\d\.ts$/.test(m))).toEqual([]);
+    expect(staff.filter((m) => /\/(ms|zh)\/|\/all\.ts$|\/refusals\.ts$/.test(m))).toEqual([]);
+  });
+
+  it("each come as a chunk of that language alone: its phrases and its own refusals, never the other's nor the English list", () => {
+    for (const [locale, other] of [
+      ["ms", "zh"],
+      ["zh", "ms"],
+    ] as const) {
+      // What load.ts's import() of the language reaches.
+      const chunk = [...reached(`src/lib/staff-i18n/${locale}/index.ts`)];
+      expect(chunk).toContain(`src/lib/staff-i18n/${locale}/refusals.ts`);
+      expect(chunk.filter((m) => m.startsWith(`src/lib/staff-i18n/${other}/`) || m === "src/lib/staff-i18n/refusals.ts" || m === "src/lib/staff-i18n/all.ts"), locale).toEqual([]);
+    }
   });
 
   it("are pointed at the stand-in from lib/staff-i18n/index.ts only, so the loader's own fetch, and the tests, reach the real ones", () => {

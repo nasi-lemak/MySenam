@@ -56,7 +56,7 @@ const iso = (d: Date) => d.toISOString();
 const stamp = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString());
 const at = (v: unknown): number => (v === null || v === undefined ? 0 : v instanceof Date ? v.getTime() : new Date(String(v)).getTime());
 
-/** What a refusal says, in English as sent; staff read the translations (lib/staff-i18n/refusals-2.ts). */
+/** What a refusal says, in English as sent; staff read the translations (listed in lib/staff-i18n/refusals.ts). */
 export const REFUSALS = {
   off: "Live accounting is not switched on for this install.",
   notConfigured: "This install has not registered its Xero app yet.",

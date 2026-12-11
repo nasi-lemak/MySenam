@@ -147,7 +147,7 @@ export const MONEY_TAKEN = ["none", "real"] as const;
 export type MoneyTaken = (typeof MONEY_TAKEN)[number];
 export const isMoneyTaken = (v: unknown): v is MoneyTaken => typeof v === "string" && (MONEY_TAKEN as readonly string[]).includes(v);
 
-/** Refusals, in English as sent; staff screens say them in their language (lib/staff-i18n/refusals-2.ts). */
+/** Refusals, in English as sent; staff screens say them in their language (lib/staff-i18n/refusals.ts). */
 export const TEST_REFUSALS = {
   moneyTaken: "Say whether real money was taken on these test bookings: moneyTaken is none or real.",
   moneyTakenValue: "moneyTaken must be none or real.",
@@ -158,11 +158,11 @@ function codesText(codes: string[]): string {
   return codes.length <= 10 ? codes.join(", ") : `${codes.slice(0, 10).join(", ")}, +${codes.length - 10}`;
 }
 
-/** The venue's own refusal to ask to go live with these standing (a pattern in lib/staff-i18n/refusals-2.ts). */
+/** The venue's own refusal to ask to go live with these standing (a pattern in lib/staff-i18n/refusals.ts). */
 export const paidTestsBlockRequest = (codes: string[]): string =>
   `Test bookings with a payment recorded stand at this venue: ${codesText(codes)}. Clear them, or keep them as real, before going live.`;
 
-/** The platform owner's refusal to approve with these standing (a pattern in lib/staff-i18n/refusals-2.ts). */
+/** The platform owner's refusal to approve with these standing (a pattern in lib/staff-i18n/refusals.ts). */
 export const paidTestsBlockApproval = (count: number): string =>
   `Test bookings with a payment recorded stand at this venue (${count}). The venue must clear them or keep them as real before it goes live.`;
 
