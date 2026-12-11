@@ -394,7 +394,7 @@ describe("the provider-reachable check", () => {
 
 describe("the owners' text", () => {
   it("is written in all three staff languages", async () => {
-    const { default: area } = await import("../src/lib/staff-i18n/server");
+    const area = (await import("../src/lib/staff-i18n/all")).STAFF_AREAS.server;
     for (const key of Object.keys(area.en).filter((k) => k.startsWith("srv.email.") || k.startsWith("srv.authmail.") || k === "srv.msgKind.auth_email")) {
       expect(area.ms[key as keyof typeof area.en], key).toBeTruthy();
       expect(area.zh[key as keyof typeof area.en], key).toBeTruthy();

@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { deferDictionaries } from "../src/lib/dictionary-split";
 import { DICTIONARIES, LOCALES } from "../src/lib/i18n";
 import { dictionaryLoaded, installDictionary } from "../src/lib/i18n-deferred";
+import { STAFF_LOCALES } from "../src/lib/staff-locales";
+import { STAFF_DICTIONARIES } from "../src/lib/staff-i18n";
+import { installStaffDictionary, staffDictionaryLoaded } from "../src/lib/staff-i18n/load";
 
 /**
  * What a phone downloads before a page works (mobile audit, 25 November 2026,
@@ -47,13 +50,13 @@ describe("the customer's booking page", () => {
   });
 });
 
-describe("the Chinese and Tamil dictionaries", () => {
+describe("the Malay, Chinese and Tamil dictionaries", () => {
   it("are reached by every page only through lib/i18n.ts, whose imports of them the browser bundle defers", () => {
     for (const entry of ["src/app/layout.tsx", "src/components/BookingBoard.tsx", "src/app/my-booking/page.tsx", "src/app/admin/page.tsx"]) {
       const modules = reached(entry);
       expect(modules.has("src/lib/i18n-zh.ts")).toBe(true);
       // Only lib/i18n.ts imports them statically, and that is the import next.config.ts points elsewhere in the browser.
-      const importers = [...modules].filter((m) => /from\s+["']\.\/i18n-(zh|ta)["']|from\s+["']@\/lib\/i18n-(zh|ta)["']/.test(fs.readFileSync(path.join(ROOT, m), "utf8")));
+      const importers = [...modules].filter((m) => /from\s+["']\.\/i18n-(ms|zh|ta)["']|from\s+["']@\/lib\/i18n-(ms|zh|ta)["']/.test(fs.readFileSync(path.join(ROOT, m), "utf8")));
       expect(importers).toEqual(["src/lib/i18n.ts"]);
     }
   });
@@ -68,7 +71,8 @@ describe("the Chinese and Tamil dictionaries", () => {
     expect(ask("./i18n-zh", i18n)).toBe("./i18n-deferred");
     expect(ask("./i18n-ta", i18n)).toBe("./i18n-deferred");
     expect(ask("./i18n-zh", path.join(ROOT, "src", "lib", "i18n-deferred.ts"))).toBe("./i18n-zh");
-    expect(ask("./i18n-ms", i18n)).toBe("./i18n-ms");
+    expect(ask("./i18n-ms", i18n)).toBe("./i18n-deferred");
+    expect(ask("./i18n-ms", path.join(ROOT, "src", "lib", "i18n-deferred.ts"))).toBe("./i18n-ms");
     expect(ask("./region", i18n)).toBe("./region");
     // And next.config.ts puts it in the browser's build only.
     const config = fs.readFileSync(path.join(ROOT, "next.config.ts"), "utf8");
@@ -92,5 +96,130 @@ describe("a page's footer", () => {
     const links = [...footer.matchAll(/<Link\b([^>]*)>/g)].map((m) => m[1]);
     expect(links.length).toBeGreaterThan(3);
     for (const attrs of links) expect(attrs).toContain("prefetch={false}");
+  });
+});
+
+/**
+ * The modules a route's browser bundle carries before the page works, as the
+ * browser's build resolves them: from the root layout, the route's own
+ * layouts and its page, every module at or below a "use client" boundary
+ * that is reached by a static import, with the dictionaries pointed where
+ * next.config.ts points them in the browser (lib/dictionary-split.ts).
+ * `import()` is not followed: what a page loads when it is used (a tab, a
+ * language) is not part of its first load. Packages (React, Next and the
+ * rest of node_modules) are not followed either: this is the application's
+ * own code.
+ */
+function clientGraph(entries: string[]): string[] {
+  const resolve = (from: string, written: string): string | null => {
+    const asked = { request: written, contextInfo: { issuer: from } };
+    deferDictionaries(asked);
+    const spec = asked.request;
+    const base = spec.startsWith("@/") ? path.join(ROOT, "src", spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
+    if (!base) return null;
+    for (const c of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")])
+      if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+    return null;
+  };
+  const client = new Set<string>();
+  const server = new Set<string>();
+  const queue: [string, boolean][] = entries.map((e) => [path.join(ROOT, e), false]);
+  while (queue.length) {
+    const [file, below] = queue.shift()!;
+    const source = fs.readFileSync(file, "utf8");
+    // The directive comes first, after any comments.
+    const inClient = below || /^\s*["']use client["']/.test(source.replace(/^(\s*\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/)*/, ""));
+    const seen = inClient ? client : server;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const m of source.matchAll(/^\s*(?:import|export)\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gms)) {
+      const next = resolve(file, m[1]);
+      if (next) queue.push([next, inClient]);
+    }
+  }
+  return [...client].map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
+}
+
+/** The source bytes, in thousands, of the application's own modules a route's browser bundle carries on first load. */
+const kilobytes = (modules: string[]) => Math.round(modules.reduce((sum, m) => sum + fs.statSync(path.join(ROOT, m)).size, 0) / 1000);
+
+/**
+ * The script budget of the main routes (SYS-P1, product redesign audit of
+ * 10 December 2026): the most of the application's own source, in thousands
+ * of bytes, that each route's first load may carry, about a tenth above what
+ * it carried when the budget was set (11 December 2026). It is source before
+ * minifying and compressing, so it is not what a phone downloads (which
+ * scripts/mobile-audit.mjs measures from a build); it is what grows when a
+ * page starts carrying more. A route over its budget loads something later
+ * (`import()`, as the dashboard's tabs and the dictionaries are), or the
+ * budget is raised here with the reason in the same change.
+ */
+const ROUTES: { route: string; entries: string[]; budget: number }[] = [
+  { route: "/", entries: ["src/app/page.tsx"], budget: 800 },
+  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1250 },
+  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1025 },
+  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 675 },
+  { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
+  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 950 },
+  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 950 },
+  { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1925 },
+];
+
+describe("each main route's first load", () => {
+  for (const { route, entries, budget } of ROUTES)
+    it(`${route} stays within its script budget of ${budget} kB of the application's own source`, () => {
+      const modules = clientGraph(["src/app/layout.tsx", ...entries]);
+      expect(modules.length).toBeGreaterThan(10);
+      expect(kilobytes(modules), `${route}: ${modules.length} modules`).toBeLessThanOrEqual(budget);
+    });
+
+  it("carries no dictionary but English: every other language is fetched when a page is in it", () => {
+    for (const { route, entries } of ROUTES) {
+      const modules = clientGraph(["src/app/layout.tsx", ...entries]);
+      expect(modules, route).toContain("src/lib/i18n-deferred.ts");
+      const others = modules.filter((m) => /^src\/lib\/i18n-(ms|zh|ta)\.ts$/.test(m) || /^src\/lib\/staff-i18n\/(ms|zh)\//.test(m));
+      expect(others, route).toEqual([]);
+    }
+  });
+});
+
+describe("the staff dashboard's Malay and Chinese (B95)", () => {
+  it("are not in the dashboard's first load: it carries the English and the stand-ins, and the refusals come with a language", () => {
+    const modules = clientGraph(["src/app/layout.tsx", "src/app/admin/layout.tsx", "src/app/admin/page.tsx"]);
+    expect(modules).toContain("src/lib/staff-i18n/index.ts");
+    expect(modules).toContain("src/lib/staff-i18n/bookings.ts");
+    expect(modules).toContain("src/lib/staff-i18n/deferred.ts");
+    expect(modules).toContain("src/lib/staff-i18n/load.ts");
+    const staff = modules.filter((m) => m.startsWith("src/lib/staff-i18n/"));
+    expect(staff.filter((m) => /\/(ms|zh)\/|\/all\.ts$|\/refusals-\d\.ts$/.test(m))).toEqual([]);
+  });
+
+  it("are pointed at the stand-in from lib/staff-i18n/index.ts only, so the loader's own fetch, and the tests, reach the real ones", () => {
+    const staff = (file: string) => path.join(ROOT, "src", "lib", "staff-i18n", file);
+    const ask = (request: string, issuer: string) => {
+      const resource = { request, contextInfo: { issuer } };
+      deferDictionaries(resource);
+      return resource.request;
+    };
+    expect(ask("./ms", staff("index.ts"))).toBe("./deferred");
+    expect(ask("./zh", staff("index.ts"))).toBe("./deferred");
+    expect(ask("./money", staff("index.ts"))).toBe("./money");
+    expect(ask("./ms", staff("load.ts"))).toBe("./ms");
+    expect(ask("./zh", staff("all.ts"))).toBe("./zh");
+    expect(ask("./ms", path.join(ROOT, "src", "lib", "i18n.ts"))).toBe("./ms");
+    // Every client module that names them names them through index.ts, or fetches them with import() (load.ts).
+    const sources = clientGraph(["src/app/layout.tsx", "src/app/admin/layout.tsx", "src/app/admin/page.tsx"]).map((m) => [m, fs.readFileSync(path.join(ROOT, m), "utf8")] as const);
+    const naming = sources.filter(([, text]) => /from\s+["'](\.\/|@\/lib\/staff-i18n\/)(ms|zh)["']/.test(text)).map(([m]) => m);
+    expect(naming).toEqual(["src/lib/staff-i18n/index.ts"]);
+  });
+
+  it("are whole on the server and in the tests, and a stand-in is filled in place when one arrives", () => {
+    for (const locale of STAFF_LOCALES) expect(staffDictionaryLoaded(locale)).toBe(true);
+    expect(STAFF_DICTIONARIES.ms["c.save"]).toBe("Simpan");
+    const phrases: Record<string, string> = {};
+    const refusals: Record<string, string> = {};
+    installStaffDictionary("zh", STAFF_DICTIONARIES.zh, { "Court not found.": "找不到场地。" }, { phrases, refusals });
+    expect(phrases["c.save"]).toBe("保存");
+    expect(refusals["Court not found."]).toBe("找不到场地。");
   });
 });

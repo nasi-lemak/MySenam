@@ -36,7 +36,7 @@ src/
     outbox.ts, notify.ts, transports.ts   # Messages: queue, wording, email/WhatsApp/SMS
     scheduler.ts       #   The once-a-minute tick and its lease
     privacy.ts         #   Export, erasure, retention
-    i18n*.ts           #   en and ms (i18n.ts), zh, ta
+    i18n*.ts           #   en (i18n.ts), ms, zh, ta
 db/migrations/         # The schema: numbered .sql files applied in order, never edited after release
 scripts/               # backup, restore, import-sqlite
 deploy/digitalocean/   # One-server kit: Postgres, the app and Caddy on a Droplet

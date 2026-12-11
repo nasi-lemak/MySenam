@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
       { source: STAFF_CAMERA_SOURCE, headers: staffCameraHeaders() },
     ];
   },
-  // The Chinese and Tamil dictionaries leave the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).
+  // Every dictionary but English leaves the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).
   webpack(config, { isServer, webpack }) {
     if (!isServer) config.plugins.push(new webpack.NormalModuleReplacementPlugin(DEFERRED_DICTIONARY, deferDictionaries));
     return config;

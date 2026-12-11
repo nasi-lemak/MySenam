@@ -718,6 +718,14 @@ counts do not. The [mobile audit of 25 November 2026](../audits/mobile-speed-and
 holds its results before and after the fixes it led to;
 `tests/page-weight.test.ts`, `tests/accessibility-rules.test.ts` and the
 component tests it names hold those fixes without a build.
+`tests/page-weight.test.ts` also holds each main route to a script budget:
+it follows the route's static imports from its layouts and page, keeps the
+modules at or below a `"use client"` boundary, points the dictionaries where
+`next.config.ts` points them in the browser, and adds up their source. That
+is the application's own source before minifying and compressing, without
+React, Next or other packages, so it catches a page that starts carrying
+more, not what a phone downloads; a route over its budget loads something
+with `import()`, or its budget is raised in `ROUTES` with the reason.
 
 ## Documentation checks
 

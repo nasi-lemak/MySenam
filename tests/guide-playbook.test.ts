@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 process.env.MYSENAM_DB = ":memory:";
 
 import { managerOnly, staffMay, STAFF_ACTIONS } from "../src/lib/roles";
-import { STAFF_AREAS, STAFF_DICTIONARIES, staffTranslator, type StaffLocale } from "../src/lib/staff-i18n";
+import { STAFF_DICTIONARIES, staffTranslator, type StaffLocale } from "../src/lib/staff-i18n";
+import { STAFF_AREAS } from "../src/lib/staff-i18n/all";
 import { minuteClock } from "../src/lib/region";
 import { appliedModules, buildPlaybook, buildTopic, MODULES, SECTION_ORDER, TOPIC_IDS } from "../src/lib/guide/playbook";
 import { DESK_TABS, linkAllowed } from "../src/lib/guide/playbook/dsl";

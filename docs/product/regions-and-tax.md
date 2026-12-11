@@ -48,16 +48,18 @@ table in `src/lib/region.ts`:
 - **Languages** are English, Bahasa Malaysia (`ms`), Simplified Chinese
   (`zh`) and Tamil (`ta`), each country offering its own; the switch in the
   header sets a cookie. The Malay, Chinese and Tamil dictionaries
-  (`src/lib/i18n.ts`, `src/lib/i18n-zh.ts`, `src/lib/i18n-ta.ts`) are typed
-  against the English, so a phrase missing from any does not compile, and the
-  tests check each fills the same placeholders. Dates are formatted for
-  `zh-Hans`; WhatsApp templates go to Meta as `zh_CN` and `ta`. In the
-  browser a page carries English and Malay, and the Chinese or Tamil
+  (`src/lib/i18n-ms.ts`, `src/lib/i18n-zh.ts`, `src/lib/i18n-ta.ts`) are typed
+  against the English (`src/lib/i18n.ts`), so a phrase missing from any does
+  not compile, and the tests check each fills the same placeholders. Dates are
+  formatted for `zh-Hans`; WhatsApp templates go to Meta as `zh_CN` and `ta`.
+  In the browser a page carries English, and the Malay, Chinese or Tamil
   dictionary only when it is in that language: `next.config.ts` points
   `src/lib/i18n.ts`'s imports of them at `src/lib/i18n-deferred.ts` in the
-  browser's bundle, which fetches the one a page needs, and the page waits for
-  it before it hydrates (the server's HTML shown meanwhile); on the server and
-  in the tests they are imported as written (`tests/page-weight.test.ts`).
+  browser's bundle (`src/lib/dictionary-split.ts`), which fetches the one a
+  page needs, and the page waits for it before it hydrates (the server's HTML,
+  rendered in the visitor's language, shown meanwhile); on the server and in
+  the tests they are imported as written (`tests/page-weight.test.ts`,
+  `tests/components/deferred-language.test.tsx`).
 - **A link in a message opens in the message's language.** The language is
   a cookie, set only by the switch, so a link opened in a browser that has
   never been to the site would open in the install's first language. Every
@@ -109,10 +111,18 @@ table in `src/lib/region.ts`:
   owner's decision of 24 October 2026): the install's languages less Tamil,
   and the language switch on the dashboard offers only those. Its phrases are
   in their own dictionaries, one file per area of the dashboard
-  (`src/lib/staff-i18n`), apart from the customer dictionaries so customers'
-  pages do not carry them (the booking page loads the counter's staff picker
-  only at the counter, held by `tests/page-weight.test.ts`); the types refuse
-  a missing translation.
+  (`src/lib/staff-i18n/<area>.ts` in English, and `ms/<area>.ts` and
+  `zh/<area>.ts` beside them the same keys in Malay and Chinese), apart from
+  the customer dictionaries so customers' pages do not carry them (the
+  booking page loads the counter's staff picker only at the counter, held by
+  `tests/page-weight.test.ts`); the types refuse a missing translation. In
+  the browser the dashboard carries the English alone: its Malay or Chinese,
+  with the server's refusals said in it, comes as a chunk of its own when the
+  dashboard is read in it (`src/lib/staff-i18n/deferred.ts`,
+  `src/lib/staff-i18n/load.ts`), and a staff screen waits for it, the
+  server's HTML shown meanwhile, rather than being drawn in English first
+  (`tests/page-weight.test.ts`, `tests/components/deferred-language.test.tsx`).
+  The server reads every language as before, for emails, alerts and refusals.
   `tests/staff-i18n.test.ts` checks the placeholders and the simplified
   characters, and parses every staff screen to fail on any text a person
   would read that bypasses the dictionaries. Refusals the server sends are
