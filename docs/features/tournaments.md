@@ -2816,14 +2816,43 @@ or *to play*. Each links to the match on its page (`#match-`, `#challenge-`, `#f
 time has a calendar file (*Add to calendar (.ics)*, `src/lib/match-calendar.ts`, in the style of a booking's: the
 venue's time as UTC, the match's own UID so a second download updates it, a reminder an hour before). A match
 between two entries the account answers for (two children of one guardian) is listed for neither, as it reports
-for neither. Nothing is listed when there is nothing to play and no calendar address to stop.
+for neither; a ladder challenge between two such places is still listed once for each
+([B148+ladder-sides](../roadmap/known-limitations.md#booking-and-availability-b)). Nothing is listed when there is nothing to play and no calendar address to stop.
 
 Which entries, places and teams are the account's, and which of their matches are open, is one answer
 (`src/lib/my-sides.ts`, in a fixed number of reads), the one the [agenda](booking.md#your-agenda) takes too, so the
 two list the same matches (the agenda those with a day and a time to come, and a match between two of the account's
-own entries as well). What waits on each is read from each competition with an open match of the account's, through
-its own detail, so those reads grow with such competitions
-([B145](../roadmap/known-limitations.md#booking-and-availability-b)); a competition with nothing open is not read.
+own entries as well). What the list shows of each is then read for those matches only, all competitions of a kind
+together, never through each competition's whole detail: the other side by the competitions' own naming rules
+(`publicEntryNames`, `publicLeagueNamesOf`, `shownPlayers`; a team by its team name), a report waiting on a tournament
+match, a challenge's booking or court hold, and the day a reported result stands on the venue's clock. *Your matches*,
+Play's competition items and the calendar feed are so read in a fixed number of queries for each kind of competition,
+however many the account plays in, and a competition with nothing open is not read (`tests/my-matches-reads.test.ts`
+checks the answer is the one each competition's own detail gives, for every account of a rich fixture, and counts the
+queries; [B145](../roadmap/known-limitations.md#fixed-since-the-audit)).
+
+### What Your matches reads, measured
+
+A lab measurement, not a production figure: `MY_MATCHES_MEASURE=1 npx vitest run tests/my-matches-reads.test.ts`
+(with `TEST_DATABASE_URL` for PostgreSQL), on 11 December 2026, on a shared 4-CPU Intel Xeon 2.3 GHz machine under a
+load of about 10 from other work, so the milliseconds are noisy and only their shape counts. One account holds one
+open match in each of 1, 10 or 50 competitions of one kind (two in a box league of three). Queries are statements
+prepared; time is the median of five reads. *Before* is the reading this replaced (each competition through its own
+detail, kept as `tests/helpers/my-matches-by-detail.ts`); *Play* is the whole of `playDashboard`, *Agenda*
+`accountAgenda`.
+
+| Engine | Kind | Competitions | Before | Your matches | Play | Agenda |
+| --- | --- | --- | --- | --- | --- | --- |
+| PostgreSQL 19 | tournament | 1 / 10 / 50 | 16 / 88 / 408 q; 9 / 34 / 384 ms | 12 q; 11 / 9 / 23 ms | 28 q; 28 / 17 / 39 ms | 9 q; 15 / 11 / 17 ms |
+| PostgreSQL 19 | box league | 1 / 10 / 50 | 14 / 77 / 357 q; 22 / 101 / 292 ms | 9 q; 14 / 10 / 17 ms | 27 q; 28 / 25 / 35 ms | 8 q; 8 / 11 / 9 ms |
+| PostgreSQL 19 | ladder | 1 / 10 / 50 | 29 / 218 / 1,058 q; 15 / 255 / 787 ms | 15 q; 12 / 11 / 13 ms | 37 q; 18 / 20 / 24 ms | 14 q; 17 / 10 / 20 ms |
+| PostgreSQL 19 | team league | 1 / 10 / 50 | 22 / 148 / 708 q; 25 / 137 / 383 ms | 10 q; 8 / 7 / 7 ms | 29 q; 19 / 16 / 15 ms | 9 q; 9 / 10 / 9 ms |
+| PGlite | tournament | 1 / 10 / 50 | 16 / 88 / 408 q; 49 / 168 / 411 ms | 12 q; 41 / 21 / 28 ms | 28 q; 78 / 83 / 48 ms | 9 q; 43 / 25 / 24 ms |
+| PGlite | box league | 1 / 10 / 50 | 14 / 77 / 357 q; 17 / 71 / 348 ms | 9 q; 11 / 12 / 32 ms | 27 q; 36 / 45 / 50 ms | 8 q; 17 / 18 / 19 ms |
+| PGlite | ladder | 1 / 10 / 50 | 29 / 218 / 1,058 q; 50 / 256 / 1,051 ms | 15 q; 28 / 21 / 23 ms | 37 q; 66 / 46 / 58 ms | 14 q; 32 / 39 / 54 ms |
+| PGlite | team league | 1 / 10 / 50 | 22 / 148 / 708 q; 35 / 105 / 611 ms | 10 q; 11 / 12 / 25 ms | 29 q; 64 / 53 / 88 ms | 9 q; 11 / 20 / 42 ms |
+
+The ordinary run checks the same counts for one and four competitions of each kind.
 
 ### A calendar feed of your matches
 
@@ -2919,7 +2948,7 @@ nothing at all when there is none
 | A partner with their own account: invited without enumeration, accepted by an adult or a guardian, emails, results, public names, ending, erasure | `src/lib/entry-partners.ts`, `src/app/api/partner-invitations/route.ts`, `src/app/partner-invitation/page.tsx`, `src/components/PartnerInvite.tsx`, `db/migrations/0355_entry_partners.sql` | `tests/entry-partners.test.ts`, `tests/components/competition-matches.test.tsx` |
 | A league's or ladder's pair's partner with their own account: invited and accepted as above (an adult for themselves), the place's emails, results for the side, a child's league place with an adult partner, ending on leaving, export and erasure | `src/lib/place-partners.ts`, `src/lib/leagues.ts` (`tellPlace`, `sideOf`), `src/lib/ladders.ts` (`tellPlayer`, `partnerPlaces`), `src/lib/my-matches.ts`, `src/components/PartnerInvite.tsx`, `db/migrations/0363_place_partners.sql` | `tests/place-partners.test.ts`, `tests/components/place-partners.test.tsx` |
 | A former partner's history: ending a partnership (either side, withdrawal, the place leaving, a block) ends its rights only; the matches played under it kept, counted once, nameless | `src/lib/entry-partners.ts` (`notePlayedBefore`, `endPartnerships`, `partnerHistory`, `endPartnershipsAcrossBlock`), `src/lib/place-partners.ts`, `src/lib/player-safety.ts`, `src/lib/past-competitions.ts`, `db/migrations/0389_partner_play_kept.sql` | `tests/partner-history.test.ts` |
-| Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/lib/my-sides.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx`, `tests/agenda-reads.test.ts` |
+| Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/lib/my-sides.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/my-matches-reads.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx`, `tests/agenda-reads.test.ts` |
 | Past competitions: tournaments, box-league and ladder seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` and `src/app/ladders/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy, where a captain enters one | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/teams/EnterTeam.tsx`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx`, `tests/components/play-community.test.tsx` |

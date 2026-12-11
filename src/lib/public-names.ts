@@ -74,37 +74,99 @@ export type EventKind = "tournament" | "league" | "ladder";
  * event's authorisation covers that event only; a venue's every competitive entry at the venue.
  */
 export async function authorisedParticipants(ev: { kind: EventKind; id: number; venueId: number }, participantIds: (number | null | undefined)[]): Promise<Set<number>> {
-  const ids = [...new Set(participantIds.filter((p): p is number => typeof p === "number"))];
-  if (ids.length === 0) return new Set();
+  return (await authorisedParticipantsOf([{ ...ev, participantIds }])).get(eventKey(ev))!;
+}
+
+/** The key of an event in `authorisedParticipantsOf`'s answer. */
+export const eventKey = (ev: { kind: EventKind; id: number }) => `${ev.kind}-${ev.id}`;
+
+/**
+ * `authorisedParticipants` for any number of events at once, by `eventKey`, in two queries however many (the other sides of
+ * *Your matches*, lib/my-matches.ts, in every competition the account plays in): the same rule, read in one statement.
+ */
+export async function authorisedParticipantsOf(events: { kind: EventKind; id: number; venueId: number; participantIds: (number | null | undefined)[] }[]): Promise<Map<string, Set<number>>> {
+  const asked = events.map((ev) => ({ ev, ids: new Set(ev.participantIds.filter((p): p is number => typeof p === "number")) }));
+  const out = new Map(asked.map(({ ev }) => [eventKey(ev), new Set<number>()]));
+  const wanted = asked.filter((a) => a.ids.size > 0);
+  if (wanted.length === 0) return out;
   const db = getDb();
-  const venue = (await db.prepare("SELECT time_zone, lat, lng FROM venues WHERE id = ?").get(ev.venueId)) as { time_zone: string | null; lat: number | null; lng: number | null } | undefined;
-  const live =
+  const ids = [...new Set(wanted.flatMap((a) => [...a.ids]))];
+  const venueIds = [...new Set(wanted.map((a) => a.ev.venueId))];
+  const venues = (await db.prepare(`SELECT id, time_zone, lat, lng FROM venues WHERE id IN (${venueIds.map(() => "?").join(",")})`).all(...venueIds)) as {
+    id: number;
+    time_zone: string | null;
+    lat: number | null;
+    lng: number | null;
+  }[];
+  const zones = new Map(venues.map((v) => [Number(v.id), venueZoneOf(v)]));
+  // Each event's own: its kind and id, and that it is not over (a tournament by the day at its venue).
+  const live = wanted.map(({ ev }) =>
     ev.kind === "tournament"
-      ? { sql: "EXISTS (SELECT 1 FROM tournaments x WHERE x.id = c.event_id AND x.ends_on >= ?)", args: [todayISO(venue ? venueZoneOf(venue) : undefined)] }
+      ? { sql: "(c.event_kind = ? AND c.event_id = ? AND EXISTS (SELECT 1 FROM tournaments x WHERE x.id = c.event_id AND x.ends_on >= ?))", args: [ev.kind, ev.id, todayISO(zones.get(Number(ev.venueId)))] }
       : ev.kind === "league"
-        ? { sql: "EXISTS (SELECT 1 FROM league_seasons s WHERE s.id = c.season_id AND s.status <> 'finished')", args: [] }
-        : { sql: "EXISTS (SELECT 1 FROM ladder_seasons s WHERE s.id = c.season_id AND s.ended_on IS NULL)", args: [] };
+        ? { sql: "(c.event_kind = ? AND c.event_id = ? AND EXISTS (SELECT 1 FROM league_seasons s WHERE s.id = c.season_id AND s.status <> 'finished'))", args: [ev.kind, ev.id] }
+        : { sql: "(c.event_kind = ? AND c.event_id = ? AND EXISTS (SELECT 1 FROM ladder_seasons s WHERE s.id = c.season_id AND s.ended_on IS NULL))", args: [ev.kind, ev.id] }
+  );
   const rows = (await db
     .prepare(
-      `SELECT DISTINCT c.participant_id FROM public_name_consents c
-        WHERE c.participant_id IN (${ids.map(() => "?").join(",")}) AND c.venue_id = ? AND c.revoked_at IS NULL AND c.expires_at > now()
+      `SELECT DISTINCT c.participant_id, c.venue_id, c.scope, c.event_kind, c.event_id FROM public_name_consents c
+        WHERE c.participant_id IN (${ids.map(() => "?").join(",")}) AND c.venue_id IN (${venueIds.map(() => "?").join(",")}) AND c.revoked_at IS NULL AND c.expires_at > now()
           AND EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = c.participant_id AND g.user_id = c.granted_by_user_id
                        AND g.revoked_at IS NULL AND g.suspended_at IS NULL AND g.archived_at IS NULL)
-          AND (c.scope = 'venue' OR (c.scope = 'event' AND c.event_kind = ? AND c.event_id = ? AND ${live.sql}))`
+          AND (c.scope = 'venue' OR (c.scope = 'event' AND (${live.map((l) => l.sql).join(" OR ")})))`
     )
-    .all(...ids, ev.venueId, ev.kind, ev.id, ...live.args)) as { participant_id: number }[];
-  return new Set(rows.map((r) => r.participant_id));
+    .all(...ids, ...venueIds, ...live.flatMap((l) => l.args))) as { participant_id: number; venue_id: number; scope: "venue" | "event"; event_kind: EventKind | null; event_id: number | null }[];
+  for (const { ev, ids: of } of wanted) {
+    const set = out.get(eventKey(ev))!;
+    for (const r of rows)
+      if (of.has(Number(r.participant_id)) && Number(r.venue_id) === Number(ev.venueId) && (r.scope === "venue" || (r.event_kind === ev.kind && Number(r.event_id) === Number(ev.id)))) set.add(Number(r.participant_id));
+  }
+  return out;
 }
 
 /**
  * Whether an entry is on the public record: in, or out after the draw (its matches and results stay part of the event's record,
  * named by the rule). An entry withdrawn before the draw, or still waiting for a place, is nobody's business but the entrant's
- * and the organiser's: the public list leaves it out.
+ * and the organiser's: the public list leaves it out. `drawn`: the entry is in one of the event's matches.
  */
-function onThePublicRecord(e: TournamentDetail["entries"][number], drawn: ReadonlySet<number>): boolean {
+function onThePublicRecord(e: { status: string; outStage: string | null | undefined }, drawn: boolean): boolean {
   if (e.status === "entered") return true;
   if (e.status !== "withdrawn") return false;
-  return e.out?.stage === "groups" || e.out?.stage === "knockout" || drawn.has(e.id);
+  return e.outStage === "groups" || e.outStage === "knockout" || drawn;
+}
+
+/** What is declared about a tournament entry, as stored. */
+interface DeclaredEntry {
+  id: number;
+  tournament_id: number;
+  guardian_name: string | null;
+  participant_id: number | null;
+  birth_date: string | null;
+  partner_birth_date: string | null;
+}
+
+/** The tournament an entry's name is shown in: whose day ages are measured on, whose setting shortens everybody, whose authorisations count. */
+type NamingTournament = Pick<TournamentDetail, "id" | "venueId" | "startsOn" | "liveNames" | "entryKind">;
+
+/**
+ * The one rule for a tournament entry's public name, for entries of one tournament or several: each named in its own
+ * tournament's context, in two queries however many (a pair's child partner, then the guardians' authorisations).
+ */
+async function entryNamer(rows: DeclaredEntry[], tournaments: ReadonlyMap<number, NamingTournament>, opts: { everybody?: boolean }): Promise<(e: { id: number; name: string }, tournamentId: number) => string> {
+  const declared = new Map(rows.map((r) => [r.id, r]));
+  const childPartners = await (await import("./entry-partners")).entriesWithChildPartner(rows.map((r) => r.id));
+  const authorised = await authorisedParticipantsOf(
+    [...tournaments.values()].map((t) => ({ kind: "tournament" as const, id: t.id, venueId: t.venueId, participantIds: rows.filter((r) => r.tournament_id === t.id).map((r) => r.participant_id) }))
+  );
+  return (e, tournamentId) => {
+    const t = tournaments.get(tournamentId)!;
+    const r = declared.get(e.id);
+    const ctx: PublicContext = { on: t.startsOn, everybodyShort: opts.everybody ?? t.liveNames === "short", authorised: authorised.get(eventKey({ kind: "tournament", id: t.id })) };
+    return publicName(
+      { name: e.name, team: t.entryKind === "team", guardian: !!r?.guardian_name, participantId: r?.participant_id ?? null, birthDate: r?.birth_date ?? null, partnerBirthDate: r?.partner_birth_date ?? null, childPartner: childPartners.has(e.id) },
+      ctx
+    );
+  };
 }
 
 /**
@@ -115,24 +177,39 @@ function onThePublicRecord(e: TournamentDetail["entries"][number], drawn: Readon
  */
 export async function namedForThePublic(d: TournamentDetail, opts: { everybody?: boolean } = {}): Promise<TournamentDetail> {
   const rows = (await getDb()
-    .prepare("SELECT id, guardian_name, participant_id, birth_date, partner_birth_date FROM tournament_entries WHERE tournament_id = ?")
-    .all(d.id)) as { id: number; guardian_name: string | null; participant_id: number | null; birth_date: string | null; partner_birth_date: string | null }[];
-  const declared = new Map(rows.map((r) => [r.id, r]));
-  const childPartners = await (await import("./entry-partners")).entriesWithChildPartner(rows.map((r) => r.id));
-  const authorised = await authorisedParticipants({ kind: "tournament", id: d.id, venueId: d.venueId }, rows.map((r) => r.participant_id));
-  const ctx: PublicContext = { on: d.startsOn, everybodyShort: opts.everybody ?? d.liveNames === "short", authorised };
+    .prepare("SELECT id, tournament_id, guardian_name, participant_id, birth_date, partner_birth_date FROM tournament_entries WHERE tournament_id = ?")
+    .all(d.id)) as DeclaredEntry[];
+  const nameOf = await entryNamer(rows, new Map([[d.id, d]]), opts);
   const drawn = new Set(d.matches.flatMap((m) => [m.a, m.b]).filter((id): id is number => id !== null));
   return {
     ...d,
-    entries: d.entries.filter((e) => onThePublicRecord(e, drawn)).map((e) => {
-      const r = declared.get(e.id);
-      const name = publicName(
-        { name: e.name, team: d.entryKind === "team", guardian: !!r?.guardian_name, participantId: r?.participant_id ?? null, birthDate: r?.birth_date ?? null, partnerBirthDate: r?.partner_birth_date ?? null, childPartner: childPartners.has(e.id) },
-        ctx
-      );
-      return name === e.name ? e : { ...e, name };
-    }),
+    entries: d.entries
+      .filter((e) => onThePublicRecord({ status: e.status, outStage: e.out?.stage }, drawn.has(e.id)))
+      .map((e) => {
+        const name = nameOf(e, d.id);
+        return name === e.name ? e : { ...e, name };
+      }),
   };
+}
+
+/**
+ * The names the public sees for these tournament entries, of any number of tournaments, read together (four queries however
+ * many): each as `namedForThePublic` names it in its own tournament, with `everybody` as there, and an entry not on the public
+ * record left out. *Your matches* names the other side of each match with it (lib/my-matches.ts).
+ */
+export async function publicEntryNames(entryIds: number[], tournaments: ReadonlyMap<number, NamingTournament>, opts: { everybody?: boolean } = {}): Promise<Map<number, string>> {
+  const ids = [...new Set(entryIds)];
+  if (ids.length === 0) return new Map();
+  const rows = (await getDb()
+    .prepare(
+      `SELECT e.id, e.tournament_id, e.name, e.status, e.out_stage, e.guardian_name, e.participant_id, e.birth_date, e.partner_birth_date,
+              EXISTS (SELECT 1 FROM tournament_matches m WHERE m.tournament_id = e.tournament_id AND (m.entry_a = e.id OR m.entry_b = e.id)) AS drawn
+         FROM tournament_entries e WHERE e.id IN (${ids.map(() => "?").join(",")})`
+    )
+    .all(...ids)) as (DeclaredEntry & { name: string; status: string; out_stage: string | null; drawn: boolean })[];
+  const shown = rows.filter((r) => tournaments.has(r.tournament_id) && onThePublicRecord({ status: r.status, outStage: r.status === "withdrawn" ? r.out_stage : null }, r.drawn === true));
+  const nameOf = await entryNamer(shown, tournaments, opts);
+  return new Map(shown.map((r) => [r.id, nameOf(r, r.tournament_id)]));
 }
 
 /** A public tournament answer's entry: what the public page reads, never whether or what an entrant paid. */
