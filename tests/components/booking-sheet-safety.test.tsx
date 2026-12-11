@@ -13,7 +13,7 @@ import { addDays, todayISO } from "../../src/lib/time";
  *   the same key and My Booking to check, and never says "Failed to fetch" or that the venue has no courts (DSC-07, DSC-08);
  * - the confirmation says how it was paid: credit and what is left, a pass and what is left, or where to pay (FAM-05);
  * - a weekly booking says what the weeks come to and what the credit ticked pays of it (FAM-20), each week at the price
- *   the server quotes for its own date (B125);
+ *   the server quotes for its own date (B125), and Book says that total, never one week's price a week (B140);
  * - Escape closes the sheet back to the time, and the confirmation closing leaves the focus on the page (SYS-A9, SYS-A5);
  * - the grid says each resource's own noun (DSC-09, COM-05), and the promo code and pass fold behind one toggle (DSC-23).
  */
@@ -246,6 +246,19 @@ describe("a weekly booking with credit", () => {
       "Your credit (RM50) pays for 2 of the 4 weeks, a whole week at a time; about RM50 is still to pay for the rest."
     );
     expect(within(form).getByTestId("booking-footer-total").textContent).toContain("Total, 4 weeksRM80");
+  });
+
+  it("says on Book what the weeks come to, never the first week's price a week (B140)", async () => {
+    // RM15 for the first two weeks, RM25 from the third: no one price a week is true.
+    weekPrices = (w) => (w < 2 ? 15 : 25);
+    await board();
+    const form = await open();
+    await settle();
+    fireEvent.change(within(form).getByLabelText("Repeat"), { target: { value: "4" } });
+    await settle();
+    const book = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    expect(book.textContent).toBe("Book 4 weeks · RM80 in all");
+    expect(book.textContent).not.toContain("/wk");
   });
 });
 

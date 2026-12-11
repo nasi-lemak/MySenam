@@ -1,5 +1,5 @@
 import { getDb } from "./db";
-import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
+import { myEntries, myLeagueTeams, myPlaces as mySidePlaces, openChallengesOf, openFixturesOf, tournamentMatchesOf } from "./my-sides";
 import { localDateOf, todayISO } from "./time";
 import { venueHours } from "./store";
 
@@ -14,8 +14,10 @@ import { venueHours } from "./store";
  * - a ladder's open challenges, of the same places, and of a team it captains on a ladder of teams;
  * - a team league's fixtures not yet settled, of the teams it is on or has put a child on.
  *
- * Read from each competition's own functions, as its pages read them: the other side is named as the public sees them
- * (lib/public-names.ts); the person the account acts for is named to it alone (`forName`). Nothing here changes anything.
+ * Which sides and which matches are the account's is lib/my-sides.ts's answer, in a fixed number of reads, the same the
+ * agenda takes (B145). What is waiting on each is read from each competition's own functions, as its pages read them,
+ * for the competitions with such a match only: the other side is named as the public sees them (lib/public-names.ts);
+ * the person the account acts for is named to it alone (`forName`). Nothing here changes anything.
  */
 
 export type MatchKind = "tournament" | "league" | "ladder" | "team_league";
@@ -72,23 +74,15 @@ async function reportedPlus(sql: string, id: number, days: number, zone: string)
 const plusHours = (at: string, hours: number) => new Date(Date.parse(`${at.replace(" ", "T").slice(0, 19)}Z`) + hours * 3_600_000).toISOString();
 
 async function tournamentMatches(userId: number): Promise<MyMatch[]> {
-  const db = getDb();
   const { tournamentDetail } = await import("./tournaments");
   const { namedForThePublic } = await import("./public-names");
   const { openReports, REPORT_STANDS_HOURS } = await import("./match-reports");
-  const { partneredEntries } = await import("./entry-partners");
-  const held = (await db
-    .prepare(
-      `SELECT e.id, e.tournament_id, e.participant_id, p.display_name FROM tournament_entries e
-         JOIN tournaments t ON t.id = e.tournament_id LEFT JOIN participants p ON p.id = e.participant_id
-        WHERE t.status = 'drawn' AND e.status <> 'withdrawn' AND e.user_id = ? AND (e.participant_id IS NULL OR ${ACTS_FOR("p")})`
-    )
-    .all(userId, userId, userId)) as { id: number; tournament_id: number; participant_id: number | null; display_name: string | null }[];
-  const mine = new Map(held.map((e) => [e.id, { tournamentId: e.tournament_id, forName: e.participant_id !== null ? e.display_name : null, asPartner: false }]));
-  for (const p of await partneredEntries(userId))
-    if (!mine.has(p.entryId)) mine.set(p.entryId, { tournamentId: p.tournamentId, forName: p.childName, asPartner: true });
+  const mine = await myEntries(userId);
+  // A match between two entries this account answers for is the venue's to settle, and is listed for neither.
+  const open = (await tournamentMatchesOf([...mine.keys()])).filter((m) => (m.entryA !== null && mine.has(m.entryA)) !== (m.entryB !== null && mine.has(m.entryB)));
+  const ids = new Set(open.map((m) => m.id));
   const out: MyMatch[] = [];
-  for (const tournamentId of new Set([...mine.values()].map((e) => e.tournamentId))) {
+  for (const tournamentId of new Set(open.map((m) => m.tournamentId))) {
     const d = await tournamentDetail(tournamentId);
     if (!d || d.status !== "drawn") continue;
     const names = new Map((await namedForThePublic(d, { everybody: false })).entries.map((e) => [e.id, e.name]));
@@ -96,11 +90,8 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
     const zone = await zoneOf(d.venueId);
     const today = todayISO(zone);
     for (const m of d.matches) {
-      if (m.status !== "scheduled" || (m.stage !== "group" && m.stage !== "knockout")) continue;
+      if (!ids.has(m.id)) continue;
       const onA = m.a !== null && mine.has(m.a);
-      const onB = m.b !== null && mine.has(m.b);
-      // A match between two entries this account answers for is the venue's to settle, and is listed for neither.
-      if (onA === onB) continue;
       const side = onA ? m.a! : m.b!;
       const other = onA ? m.b : m.a;
       const report = reports.find((r) => r.matchId === m.id);
@@ -123,7 +114,7 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
         event: d.name,
         venueName: d.venueName,
         timeZone: zone,
-        forName: e.forName,
+        forName: e.name,
         asPartner: e.asPartner,
         opponent: other === null ? null : (names.get(other) ?? null),
         date: m.date,
@@ -139,21 +130,11 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
 }
 
 async function leagueMatches(userId: number): Promise<MyMatch[]> {
-  const db = getDb();
   const { leagueDetail, CONFIRM_DAYS } = await import("./leagues");
-  const { partneredPlaces } = await import("./place-partners");
-  const held = (await db
-    .prepare(
-      `SELECT lp.id, lp.league_id, lp.name, lp.participant_id FROM league_players lp LEFT JOIN participants p ON p.id = lp.participant_id
-        WHERE lp.user_id = ? AND lp.status = 'active' AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})`
-    )
-    .all(userId, userId, userId)) as { id: number; league_id: number; name: string; participant_id: number | null; asPartner?: boolean }[];
-  // A pair's place it is the partner on: listed as partner, and the child's place of somebody else never by the child's name.
-  for (const p of await partneredPlaces(userId, "league"))
-    if (!held.some((h) => h.id === p.playerId)) held.push({ id: p.playerId, league_id: p.eventId, name: "", participant_id: null, asPartner: true });
-  const mine = new Map(held.map((p) => [p.id, p]));
+  // Its places, and a pair's place it is the partner on: listed as partner, and the child's place of somebody else never by the child's name.
+  const mine = await mySidePlaces(userId, "league");
   const out: MyMatch[] = [];
-  for (const leagueId of new Set(held.map((p) => p.league_id))) {
+  for (const leagueId of new Set([...mine.values()].map((p) => p.eventId))) {
     const d = await leagueDetail(leagueId);
     if (!d?.viewing || d.viewing.status !== "running") continue;
     const names = new Map(d.people.map((p) => [p.id, p.name]));
@@ -179,8 +160,8 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
         event: d.name,
         venueName: d.venueName,
         timeZone: zone,
-        forName: p.participant_id !== null ? p.name : null,
-        asPartner: p.asPartner === true,
+        forName: p.name,
+        asPartner: p.asPartner,
         opponent: names.get(onA ? m.b : m.a) ?? null,
         date: null,
         startMin: null,
@@ -195,25 +176,18 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
 }
 
 async function ladderChallenges(userId: number): Promise<MyMatch[]> {
-  const db = getDb();
   const { ladderById, myPlaces, partnerPlaces, CONFIRM_DAYS } = await import("./ladders");
-  const { partneredPlaces } = await import("./place-partners");
-  const ids = (await db
-    .prepare(
-      `SELECT DISTINCT lp.ladder_id FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id LEFT JOIN teams tm ON tm.id = lp.team_id
-        WHERE lp.status = 'active'
-          AND ((lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})) OR (lp.team_id IS NOT NULL AND tm.captain_user_id = ? AND tm.status = 'active'))`
-    )
-    .all(userId, userId, userId, userId)) as { ladder_id: number }[];
-  for (const p of await partneredPlaces(userId, "ladder")) if (!ids.some((i) => i.ladder_id === p.eventId)) ids.push({ ladder_id: p.eventId });
+  // The open challenges of its places: only their ladders are read, for what waits on each.
+  const open = await openChallengesOf([...(await mySidePlaces(userId, "ladder")).keys()]);
+  const ids = new Set(open.map((c) => c.id));
   const out: MyMatch[] = [];
-  for (const { ladder_id } of ids) {
+  for (const ladder_id of new Set(open.map((c) => c.ladderId))) {
     const ladder = await ladderById(ladder_id);
     if (!ladder) continue;
     const zone = await zoneOf(ladder.venueId);
     // Its own places and those it acts for, then a pair's place it is the partner on (which answers no challenge, only results).
     for (const place of [...(await myPlaces(userId, ladder_id)), ...(await partnerPlaces(userId, ladder_id))])
-      for (const c of place.open) {
+      for (const c of place.open.filter((x) => ids.has(x.id))) {
         const iChallenged = c.challenger === place.playerId;
         const mine = iChallenged ? "challenger" : "challenged";
         const action: MatchAction =
@@ -254,36 +228,24 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
 
 /** A league of teams' scheduled fixtures, of the teams the account is on or has put a child on whom it still acts for (S41). */
 async function teamFixtures(userId: number): Promise<MyMatch[]> {
-  const db = getDb();
   const { teamLeagueDetail, CONFIRM_DAYS } = await import("./team-leagues");
-  const rows = (await db
-    .prepare(
-      `SELECT DISTINCT x.league_id, x.id AS league_team_id, m.user_id, p.display_name
-         FROM team_league_teams x JOIN teams t ON t.id = x.team_id JOIN team_leagues l ON l.id = x.league_id
-         JOIN team_members m ON m.team_id = t.id AND m.status = 'member' LEFT JOIN participants p ON p.id = m.participant_id
-        WHERE x.status = 'entered' AND l.status = 'scheduled' AND ${TEAM_MEMBER_FOR("m")}`
-    )
-    .all(...teamMemberArgs(userId))) as { league_id: number; league_team_id: number; user_id: number | null; display_name: string | null }[];
   // On a team themself, or only through a child they put on it (then the child's name, to them).
   const forOf = new Map<number, string | null>();
-  for (const r of rows) {
-    const own = r.user_id === userId;
-    const before = forOf.get(r.league_team_id);
-    if (own || before === null) forOf.set(r.league_team_id, null);
-    else forOf.set(r.league_team_id, before ? `${before}, ${r.display_name ?? ""}` : (r.display_name ?? null));
-  }
+  for (const [id, team] of await myLeagueTeams(userId))
+    forOf.set(id, team.people.some((p) => p.participantId === null) ? null : team.people.map((p) => p.name ?? "").join(", ") || null);
+  // A fixture between two of its teams is listed for neither.
+  const open = (await openFixturesOf([...forOf.keys()])).filter((f) => forOf.has(f.home) !== forOf.has(f.away));
+  const ids = new Set(open.map((f) => f.id));
   const out: MyMatch[] = [];
-  for (const leagueId of new Set(rows.map((r) => r.league_id))) {
+  for (const leagueId of new Set(open.map((f) => f.leagueId))) {
     const d = await teamLeagueDetail(leagueId, { viewerId: userId });
     if (!d) continue;
     const zone = await zoneOf(d.venueId);
     const today = todayISO(zone);
     const captained = new Set((d.mine ?? []).filter((m) => m.captain).map((m) => m.leagueTeamId));
     for (const f of d.fixtures) {
-      if (f.status !== "scheduled" && f.status !== "reported" && f.status !== "disputed") continue;
+      if (!ids.has(f.id)) continue;
       const home = forOf.has(f.home.id);
-      const away = forOf.has(f.away.id);
-      if (home === away) continue;
       const side = home ? f.home.id : f.away.id;
       const captain = captained.has(side);
       const action: MatchAction =

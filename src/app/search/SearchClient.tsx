@@ -21,7 +21,7 @@ import { DAY_PARTS, dayPartOf, type DayPart } from "@/lib/day-parts";
 import { Highlights } from "@/components/VenueFacilities";
 import { chipPhrase, FILTER_ICONS, highlights, type AmenityFilter, type CourtFilter } from "@/lib/facilities";
 import { photoAt, type Photo } from "@/lib/photos-shared";
-import { activityPrices, priceText } from "@/lib/activity-prices";
+import { priceText } from "@/lib/activity-prices";
 import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
@@ -690,10 +690,9 @@ function VenueResults({
           const times: SearchResult[] = [];
           for (const r of slots) if (!times.some((x) => x.startMin === r.startMin)) times.push(r);
           times.sort((a, b) => a.startMin - b.startMin);
-          // The activity's price, in its unit, from the resources found free here (as a venue card works it out).
-          const courts = [...new Map(slots.map((r) => [r.court.id, { ...r.court, activities: r.court.activities ?? [] }] as const)).values()];
-          const prices = activityPrices(courts);
-          const price = prices.find((p) => p.sport === sport) ?? prices[0];
+          // The activity's price, in its unit, over all the venue's resources that take it, as its card says it (the
+          // server's, B141): never worked out from the resources that happen to be free.
+          const price = first.activityPrice;
           const cover = covers[first.venue.id];
           const listId = `times-${first.venue.id}`;
           return (

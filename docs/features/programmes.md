@@ -753,15 +753,22 @@ own link, contact details or lessons. Each card's *Book a lesson* opens the
 venue's lesson form for that coach; where the venue assigns the coach
 ([who chooses the coach](#who-chooses-the-coach)), *Book a Badminton lesson*
 opens it for the activity instead. A link at the top of the page says how
-many coaches there are and jumps to them.
+many coaches match and jumps to them. With no class to come but coaches to
+show, the classes' empty state says so for coaching (*No classes coming up,
+but the coaches below give lessons.*, with *See the coaches*); with neither,
+it says no classes are coming.
 
 The page's choices apply to both lists: the activity (each chip counts the
 classes and the coaches together), the area or a place and distance, and a
 day, which keeps the coaches who take lessons on that weekday and are not on
 time off that day. A class's level and age are not a coach's, and leave the
-coaches as they are. Coaches are listed by venue then name, at most 60
-(`GET /api/coaches`, `publicCoaches` in `src/lib/coach-finder.ts`, one
-bounded query; no ranking). Tests: `tests/coach-finder.test.ts`,
+coaches as they are. A coach holds no level or age, so neither is offered
+for coaching. Coaches are listed by venue then name, 60 at a time, *Show more
+coaches* adding the next 60 under them (`GET /api/coaches`, with `total` and
+`next`, the next page asked as `from=`; `publicCoaches` in
+`src/lib/coach-finder.ts`, one bounded query of at most 500 coaches,
+[B146+coaches-read](../roadmap/known-limitations.md#booking-and-availability-b);
+no ranking). Tests: `tests/coach-finder.test.ts`,
 `tests/components/classes-coaching.test.tsx`.
 
 ### Moving a lesson

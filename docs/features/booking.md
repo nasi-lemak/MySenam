@@ -1931,7 +1931,8 @@ Every choice made on the grid or a lesson form carries a key of its own
 (`attemptKey`, a random identifier made in the browser, `lib/attempt-key.ts`),
 made afresh when the court, time, length or day changes and kept across every
 *Try again* of that choice. `POST /api/bookings` records the key against the
-bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`):
+bookings it made (`booking_attempts`, migrations 0391 and 0393,
+`lib/booking-attempts.ts`, `lib/attempt-fence.ts`):
 
 - The same key sent again by the same caller (the signed-in account, the
   member of staff, or for a guest the phone number given) books nothing more:
@@ -1941,6 +1942,13 @@ bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`)
 - One sent while the first is still being made waits for it, up to 20 seconds,
   and is then answered *This booking is still being made* (`ATTEMPT_BUSY`),
   with nothing booked; two sent at once make one booking.
+- A key whose first request has not answered 20 seconds after claiming it,
+  with nothing booked under it, is taken to belong to a request that died: the
+  next try with it takes the key over and books. Each booking is counted on
+  the key in the transaction that makes it, and only while the key is still
+  that request's, so a first request still at work after all books nothing
+  more once the key is taken over (it is answered `ATTEMPT_BUSY`), and a key
+  under which anything was booked is never taken over.
 - A key already used by somebody else is refused (`ATTEMPT_KEY_TAKEN`) and
   the form makes a new one.
 - A refused booking (the time taken, a rule) gives its key back, so the same
@@ -1950,9 +1958,9 @@ bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`)
   (the same key is then answered with those bookings and their link), and
   where not even they can be, the key stays held and unanswered: the same key
   again is answered *still being made*, booking nothing. The booking itself
-  stands and is answered either way. A request that dies after claiming a key
-  and before booking leaves it the same way, *still being made*, until the
-  record is deleted.
+  stands and is answered either way. A request that dies after booking and
+  before its answer is stored leaves the key the same way, *still being
+  made*, until the record is deleted.
 
 A request with no key books as before. The record holds a digest of who sent
 it, the bookings' ids and the answer without the bookings or their signed link (no name, number or
@@ -2488,13 +2496,14 @@ At the top of *Coming up*, *Your agenda* lists in time order everything the acco
 coming that has a time (`src/lib/agenda.ts`, `src/lib/agenda-reads.ts`, `src/app/account/Agenda.tsx`):
 
 - the account's court bookings, class places and lessons still to come, and a family's sessions somebody else booked
-  ([below](#a-familys-sessions));
+  ([below](#a-familys-sessions)), a child's lesson as a lesson with its coach, whichever guardian booked it;
 - open games it hosts or has a place in, at the time their players see (a game whose move waits for answers keeps its
   old time); a game on the account's own booking is that booking's item, saying *you host an open game on it*;
 - competition matches with a day and a time: a drawn tournament's scheduled matches, a ladder's accepted challenges
   with a booking, a court the venue holds or an agreed time, and a team league's scheduled fixtures, for places the
   account holds, holds for somebody it acts for, or is the accepted partner on. The competition is named, not the other
-  side.
+  side. Which matches are the account's is one answer, `src/lib/my-sides.ts`, the one
+  [*Your matches*](tournaments.md#your-matches) takes too, so both list the same matches.
 
 Each item says what it is, when (*Today*, *Tomorrow* or the date in words, from and to, in the venue's time), where, and
 for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page, the game, or
@@ -2518,7 +2527,8 @@ many bookings, children, games or competitions there are. There is no calendar f
 
 Tests: `tests/agenda.test.ts` (order, time zones, items under way and ended, merging, clashes: edge-touching, different
 people, a child's part of a booking, the same booking, past midnight), `tests/agenda-reads.test.ts` (what is read for
-each person, a child's items only to a live guardian, the query count, the summary carries no code or phone) and
+each person, a child's items only to a live guardian, a co-guardian's lesson as a lesson, the query count, the same
+matches as *Your matches*, the summary carries no code or phone) and
 `tests/components/agenda.test.tsx` (the list, its words and links, clash marks, *Show all*, no request of its own,
 Malay).
 
@@ -2528,8 +2538,8 @@ Under the account's own bookings, *Your family's sessions* lists what is coming 
 for each child the account is a guardian of, **whoever booked it**: the account
 itself, the child's other guardian, or the venue's counter (`src/lib/family-bookings.ts`,
 `src/components/FamilySessions.tsx`, `GET /api/my/family`). Soonest first; for each,
-the child, the class (or the court) and room, the venue, when, and whether this
-account booked it.
+the child, what it is (the class and its room, *Lesson with* the coach and the court,
+or the court), the venue, when, and whether this account booked it.
 
 - **Live relationships only.** A guardianship that is revoked, paused for a
   manager's review, or archived by this guardian shows nothing, and an adult whose

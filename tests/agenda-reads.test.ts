@@ -9,14 +9,18 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import * as bookingsRoute from "../src/app/api/bookings/route";
 import { GET as summaryRoute } from "../src/app/api/my/summary/route";
 import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { accountAgenda } from "../src/lib/agenda-reads";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
+import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
+import { familySessions } from "../src/lib/family-bookings";
 import { askToJoin, openGame } from "../src/lib/games";
 import { addManaged } from "../src/lib/managed-people";
 import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
+import { myMatches } from "../src/lib/my-matches";
 import { saveProfile } from "../src/lib/player-profiles";
 import { createBooking, createClassSessions, createCourt, createVenue, enrolPeople, listUserBookings } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
@@ -196,6 +200,32 @@ describe("a person's agenda", () => {
     expect(await agendaOf(step)).toEqual([]);
   });
 
+  it("shows a child's lesson the other guardian booked as a lesson, with its coach, as on the booker's own (B144)", async () => {
+    const mum = await account("Lesson Mum");
+    const dad = await account("Lesson Dad");
+    const amani = await child(mum, "Amani Lesson");
+    await coGuardian(mum, amani.id, dad);
+    const hours = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, from: H(8), until: H(21) }));
+    const coach = await saveCoach(venueId, { name: "Coach Ana", sports: ["badminton"], rate: 40, hours });
+    if (!coach.ok) throw new Error(coach.error);
+    // The father books Amani a lesson with Coach Ana.
+    const res = await bookingsRoute.POST(
+      new NextRequest("http://localhost/api/bookings", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.88.1.1", cookie: dad.cookie },
+        body: JSON.stringify({ name: dad.name, phone: dad.phone, courtId: courts[0], date: day(6), start: H(16), end: H(17), coachId: coach.coach.id, participantIds: [amani.id] }),
+      })
+    );
+    expect(res.status).toBe(201);
+    const { booking } = (await res.json()) as { booking: { id: number } };
+    // On the mother's agenda: a lesson with its coach, for Amani, not a court.
+    const mine = (await agendaOf(mum)).find((i) => i.key === `booking-${booking.id}`);
+    expect(mine).toMatchObject({ kind: "lesson", coachName: "Coach Ana", court: "Court 1", people: [{ key: `p${amani.id}`, name: "Amani Lesson" }] });
+    // The same as on the father's, who booked it.
+    expect((await agendaOf(dad)).find((i) => i.key === `booking-${booking.id}`)).toMatchObject({ kind: "lesson", coachName: "Coach Ana" });
+    expect((await familySessions(mum.id)).find((x) => x.bookingId === booking.id)).toMatchObject({ coachName: "Coach Ana", classTitle: null });
+  });
+
   it("is read in the same few queries however many bookings, children, games and matches there are", async () => {
     const me = await account("Busy");
     const kid = await child(me, "Kid One");
@@ -233,6 +263,42 @@ describe("a person's agenda", () => {
     // 15 here: bookings' people, family, games; three for tournaments, eight for ladders, one for teams (two with a team).
     expect(own.queries).toBeLessThanOrEqual(16);
     expect((await queries(() => accountAgenda(me.id, bookings))).queries).toBe(own.queries);
+    expect(many.queries).toBe(few.queries);
+  });
+});
+
+describe("which matches are mine: one answer for the agenda and Your matches (B145)", () => {
+  it("lists the same matches with a time in both", async () => {
+    const me = await account("Both Lists");
+    const rival = await account("Both Rival");
+    const top = await account("Both Top");
+    const { match } = await tournamentMatch(me, rival, 10);
+    const ladder = await ladderChallenge(me, top, 10, 20);
+    const agenda = (await agendaOf(me)).filter((i) => i.kind === "match" || i.kind === "challenge" || i.kind === "fixture");
+    const matches = (await myMatches(me.id)).filter((m) => m.date !== null && m.startMin !== null);
+    expect(agenda.map((i) => i.key).sort()).toEqual([`ladder-${ladder.challengeId}`, `tournament-${match.id}`]);
+    expect(matches.map((m) => m.key).sort()).toEqual(agenda.map((i) => i.key).sort());
+    // At the same day and time in both.
+    for (const m of matches) {
+      const i = agenda.find((x) => x.key === m.key)!;
+      expect([i.date, i.startMin]).toEqual([m.date, m.startMin]);
+    }
+  });
+
+  it("reads no competition of the account's with nothing open in Your matches", async () => {
+    const me = await account("Many Ladders");
+    const top = await account("Many Top");
+    await ladderChallenge(me, top, 11, 20);
+    const few = await queries(() => myMatches(me.id));
+    expect(few.value.map((m) => m.kind)).toEqual(["ladder"]);
+    // Three more ladders the account plays on, with no challenge open: nothing more is read for them.
+    for (let i = 0; i < 3; i++) {
+      const l = await createLadder({ venueId, name: `Quiet Ladder ${++n}`, sport: "badminton", teamSize: 1, level: null }, ownerId);
+      if (!l.ok) throw new Error(l.error);
+      expect(await joinLadder(me, l.value.id, { adult: true })).toMatchObject({ ok: true });
+    }
+    const many = await queries(() => myMatches(me.id));
+    expect(many.value.map((m) => m.kind)).toEqual(["ladder"]);
     expect(many.queries).toBe(few.queries);
   });
 });

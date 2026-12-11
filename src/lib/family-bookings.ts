@@ -30,6 +30,8 @@ export interface FamilySession {
   where: string;
   /** The class it is a place in, by name; null for a court booking or a lesson. */
   classTitle: string | null;
+  /** A lesson: its coach, by the name the venue shows them by (B144); null for a court booking or a class. */
+  coachName: string | null;
   sport: string;
   /** Made by this account (or under its proved address): its own card is in the account's bookings too. */
   bookedByYou: boolean;
@@ -49,6 +51,7 @@ interface Row {
   lat: number | null;
   lng: number | null;
   class_name: string | null;
+  coach_name: string | null;
   pid: number;
   display_name: string;
   mine: boolean | number;
@@ -64,7 +67,7 @@ export async function familySessions(userId: number, locale: Locale = "en", now 
   const rows = (await getDb()
     .prepare(
       `SELECT b.id, b.date, b.start_min, b.end_min, b.sport, b.lane_on_arrival, ci.checked_in_at,
-              c.name AS court, v.name AS venue, v.time_zone, v.lat, v.lng, cl.name AS class_name,
+              c.name AS court, v.name AS venue, v.time_zone, v.lat, v.lng, cl.name AS class_name, k.name AS coach_name,
               p.id AS pid, p.display_name,
               CASE WHEN ${ACCOUNT_BOOKING("b")} THEN 1 ELSE 0 END AS mine
          FROM booking_participants bp
@@ -73,6 +76,7 @@ export async function familySessions(userId: number, locale: Locale = "en", now 
          JOIN courts c ON c.id = b.court_id
          JOIN venues v ON v.id = c.venue_id
          LEFT JOIN classes cl ON cl.id = b.class_id
+         LEFT JOIN coaches k ON k.id = b.coach_id
          LEFT JOIN check_ins ci ON ci.booking_id = b.id
         WHERE bp.takes_part_as = 'participant' AND b.status = 'confirmed' AND b.demo = 0 AND b.date >= ?
           AND ${LIVE_GUARDIAN("p")}
@@ -102,6 +106,7 @@ export async function familySessions(userId: number, locale: Locale = "en", now 
       venueName: r.venue,
       where: customerCourtName(r.court, { ...(r.lane_on_arrival === true ? { laneOnArrival: true as const } : {}), checkedInAt: r.checked_in_at }, locale),
       classTitle: r.class_name,
+      coachName: r.class_name ? null : (r.coach_name ?? null),
       sport: r.sport,
       bookedByYou: r.mine === true || r.mine === 1,
     });

@@ -6,7 +6,7 @@ import { explainGuard } from "@/components/ManagedPeople";
 import { ActivityGlyph } from "@/components/Glyph";
 import { accountDetour } from "@/lib/phone-detour";
 import WaiverTick from "@/components/WaiverTick";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readListStart } from "@/lib/list-start";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
@@ -74,6 +74,12 @@ export default function ClassesPage() {
   const [coaches, setCoaches] = useState<PublicCoach[]>([]);
   const [coachSports, setCoachSports] = useState<{ sport: Sport; count: number }[]>([]);
   const [coachAreas, setCoachAreas] = useState<{ area: string; count: number }[]>([]);
+  // How many coaches match, and where the next page starts (null: none left), for *Show more coaches* (B142).
+  const [coachTotal, setCoachTotal] = useState(0);
+  const [coachNext, setCoachNext] = useState<number | null>(null);
+  const [coachMore, setCoachMore] = useState(false);
+  // The choices the coaches shown were asked with: a later page is asked with the same, and kept only if they still hold.
+  const coachQuery = useRef("");
   // The address may start the choice — `?sport=yoga&date=2026-11-21`, as court search links here — read once before the first load.
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -114,14 +120,24 @@ export default function ClassesPage() {
     // Coaching by activity, place and day (a day: those taking lessons then); a class's level or age is not a coach's.
     const coachParams = new URLSearchParams([...params].filter(([k]) => k !== "level" && k !== "age"));
     // Both at once, not one after the other: each is a round trip on mobile data. Coaching that cannot be read is left out.
-    void fetch(`/api/coaches${coachParams.size ? `?${coachParams}` : ""}`, { cache: "no-store" })
+    const asked = coachParams.toString();
+    coachQuery.current = asked;
+    void fetch(`/api/coaches${asked ? `?${asked}` : ""}`, { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : null))
       .then((d) => {
-        setCoaches(Array.isArray(d?.coaches) ? d.coaches : []);
+        if (coachQuery.current !== asked) return;
+        const list: PublicCoach[] = Array.isArray(d?.coaches) ? d.coaches : [];
+        setCoaches(list);
+        setCoachTotal(typeof d?.total === "number" ? d.total : list.length);
+        setCoachNext(typeof d?.next === "number" ? d.next : null);
         setCoachSports(Array.isArray(d?.sports) ? d.sports : []);
         setCoachAreas(Array.isArray(d?.areas) ? d.areas : []);
       })
-      .catch(() => setCoaches([]));
+      .catch(() => {
+        setCoaches([]);
+        setCoachTotal(0);
+        setCoachNext(null);
+      });
     try {
       const res = await fetch(`/api/classes${params.size ? `?${params}` : ""}`, {
         cache: "no-store",
@@ -140,6 +156,27 @@ export default function ClassesPage() {
       setClasses(null);
     }
   }, [sport, date, area, near, level, age, t]);
+
+  // The next page of coaches for the same choices, added under those shown (B142).
+  const moreCoaches = async () => {
+    if (coachNext === null) return;
+    const asked = coachQuery.current;
+    const params = new URLSearchParams(asked);
+    params.set("from", String(coachNext));
+    setCoachMore(true);
+    try {
+      const res = await fetch(`/api/coaches?${params}`, { cache: "no-store" });
+      const d = res.ok ? await readJson(res) : null;
+      if (coachQuery.current !== asked || !Array.isArray(d?.coaches)) return;
+      const page = d.coaches as PublicCoach[];
+      setCoaches((shown) => [...shown, ...page.filter((c) => !shown.some((x) => x.id === c.id))]);
+      setCoachNext(typeof d.next === "number" ? d.next : null);
+    } catch {
+      // Left as it is: the button stays to try again.
+    } finally {
+      setCoachMore(false);
+    }
+  };
 
   const filtered = sport !== "" || date !== "" || area !== "" || near !== null || level !== "" || age !== "";
   const showEverything = () => {
@@ -187,7 +224,7 @@ export default function ClassesPage() {
         {/* Coaching is below the classes: one tap to it, saying how many. */}
         {coaches.length > 0 && (
           <a href="#coaching" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2" data-testid="coaching-jump">
-            🎓 {t.plural("classes.coachesJump", coaches.length)}
+            🎓 {t.plural("classes.coachesJump", Math.max(coachTotal, coaches.length))}
           </a>
         )}
       </div>
@@ -258,6 +295,19 @@ export default function ClassesPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("classes.loading")}
         </div>
+      ) : classes.length === 0 && coaches.length > 0 ? (
+        // No class to come, but coaches to show below: said for coaching, not as if nothing were here (B143).
+        <EmptyState
+          title={
+            sport ? t("classes.noneForCoaching", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.noneCoaching")
+          }
+          sport={sport || undefined}
+          glyph="category/studio"
+          actions={[
+            { label: t("classes.seeCoaches"), href: "#coaching" },
+            ...(filtered ? [{ label: t("classes.seeAll"), onClick: showEverything }] : []),
+          ]}
+        />
       ) : classes.length === 0 ? (
         <EmptyState
           title={sport ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.none")}
@@ -353,7 +403,15 @@ export default function ClassesPage() {
         </div>
       )}
 
-      {coaches.length > 0 && <CoachList t={t} coaches={coaches} sport={sport} listed={listYourClasses} />}
+      {coaches.length > 0 && (
+        <CoachList
+          t={t}
+          coaches={coaches}
+          sport={sport}
+          listed={listYourClasses}
+          more={coachNext !== null ? { busy: coachMore, onMore: () => void moreCoaches() } : null}
+        />
+      )}
 
       {enrolling && (
         <EnrolModal
@@ -381,7 +439,20 @@ function dayHeading(t: T, date: string, today: string): string {
  * coach, the venue and how far, their fee for an hour in its own unit (on top of the court), the line about them, and
  * the way to book a lesson there: with them by name, or for the activity where the venue assigns the coach.
  */
-function CoachList({ t, coaches, sport, listed }: { t: T; coaches: PublicCoach[]; sport: Sport | ""; listed: boolean }) {
+function CoachList({
+  t,
+  coaches,
+  sport,
+  listed,
+  more,
+}: {
+  t: T;
+  coaches: PublicCoach[];
+  sport: Sport | "";
+  listed: boolean;
+  /** More coaches than shown match: the next page, added under these (B142). */
+  more: { busy: boolean; onMore: () => void } | null;
+}) {
   const via = listed ? `${sourceQuery("marketplace")}` : "";
   const lessonHref = (c: PublicCoach) => {
     if (!c.venueAssigns) return `/venue/${c.venueId}/coach/${c.id}${via ? `?${via}` : ""}`;
@@ -427,6 +498,17 @@ function CoachList({ t, coaches, sport, listed }: { t: T; coaches: PublicCoach[]
           </li>
         ))}
       </ul>
+      {more && (
+        <button
+          type="button"
+          onClick={more.onMore}
+          disabled={more.busy}
+          className="min-h-11 rounded-lg border border-brand-600 px-5 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+          data-testid="coach-more"
+        >
+          {more.busy ? t("classes.loading") : t("coach.more")}
+        </button>
+      )}
     </section>
   );
 }
