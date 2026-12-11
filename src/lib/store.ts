@@ -783,6 +783,12 @@ export async function listVenuesByIds(ids: number[]): Promise<(Venue & { courts:
   return venues.map((v) => ({ ...v, courts: courts.filter((c) => c.venueId === v.id) }));
 }
 
+/** The courts of these venues, at the rates in force today, in id order: one read for a page of cards (B148). */
+export async function courtsOfVenues(ids: number[]): Promise<Court[]> {
+  if (ids.length === 0) return [];
+  return ((await getDb().prepare("SELECT * FROM courts WHERE venue_id = ANY(?::int[]) ORDER BY id").all(ids)) as CourtRow[]).map(toCourt);
+}
+
 export async function getVenue(id: number): Promise<(Venue & { courts: Court[] }) | null> {
   const db = getDb();
   const row = await db.prepare("SELECT * FROM venues WHERE id = ?").get(id) as VenueRow | undefined;

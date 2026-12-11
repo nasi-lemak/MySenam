@@ -154,6 +154,37 @@ describe("classes and coaching", () => {
     expect(screen.queryByTestId("coach-more")).toBeNull();
   });
 
+  it("says the court's starting price beside the coach's fee where the venue has one, and the court apart where not (B148)", async () => {
+    coaches = [coach({ court: { sport: "tennis", from: 15, varies: true, unit: "whole", noun: "court" } }), coach({ id: 6, name: "Mei Ling", sports: ["badminton"], bio: null })];
+    await open();
+    const [kumar, mei] = screen.getAllByTestId("coach-card");
+    expect(within(kumar).getByTestId("coach-rate").textContent).toBe("Coach's fee: RM80 an hour");
+    expect(within(kumar).getByTestId("coach-court").textContent).toBe("+ court or space: from RM15 a court-hour");
+    expect(within(mei).getByTestId("coach-court").textContent).toBe("+ court or space hire, at its own price, shown before you book");
+  });
+
+  it("shows what the venue says a coach prefers to teach where it said it, and nothing where not (B142)", async () => {
+    coaches = [
+      coach({
+        teaching: {
+          languages: ["en", "ms"],
+          activities: [{ sport: "tennis", levels: ["beginner", "intermediate"], ageMin: 8, ageMax: 12, formats: ["private", "group"], specialities: "footwork", qualifications: "National coaching level 1" }],
+        },
+      }),
+      coach({ id: 6, name: "Mei Ling", sports: ["badminton"], bio: null }),
+    ];
+    await open();
+    const [kumar, mei] = screen.getAllByTestId("coach-card");
+    const said = within(kumar).getByTestId("coach-teaching").textContent;
+    expect(said).toContain("Tennis: Beginner, Intermediate · ages 8–12 · one-to-one, groups · Specialities: footwork");
+    expect(said).toContain("Qualifications, as the venue states them: National coaching level 1");
+    expect(said).toContain("Teaches in English, Bahasa Malaysia");
+    expect(said).toContain("anyone may still book a lesson");
+    // Nothing said, nothing shown: never "all levels".
+    expect(within(mei).queryByTestId("coach-teaching")).toBeNull();
+    expect(mei.textContent).not.toMatch(/levels|Teaches/i);
+  });
+
   it("offers no more coaches where every one is shown", async () => {
     await open();
     expect(screen.queryByTestId("coach-more")).toBeNull();

@@ -32,6 +32,7 @@ import { coverStanding } from "@/lib/membership-purchases";
 import { guardianshipsOf } from "@/lib/participants";
 import { onlineTopUpsAllowed, renewalsFor, renewsByItself, takesPaymentOnline } from "@/lib/payments";
 import { listCoaches } from "@/lib/coaching";
+import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
 import { coachChoice } from "@/lib/lesson-coaches";
 import { sportLabel } from "@/lib/i18n";
 import { intlTag, money, shortDate } from "@/lib/region";
@@ -568,6 +569,8 @@ export default async function VenuePage({
                   <span className="font-medium">{c.name}</span>
                   <span className="text-slate-500"> · {c.sports.map((s) => sportLabel(t, s)).join(", ")} · {t("coach.rate", { amount: money(c.rate) })}</span>
                   {c.bio && <span className="block text-xs text-slate-500">{c.bio}</span>}
+                  {/* What the venue says they prefer to teach, where it said anything (B142): shown, never a condition. */}
+                  <CoachTeachingFacts t={t} teaching={c.teaching} className="mt-0.5" />
                 </span>
                 {!venueAssigns && (
                   <Link

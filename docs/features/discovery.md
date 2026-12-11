@@ -141,11 +141,13 @@ always charged the server's quote for the booking made
   term's price is offered when enrolling ([terms](programmes.md#terms)).
   Never a court's rate.
 - **A coach** says the coach's fee, labelled as theirs (*Coach's fee: RM80 an
-  hour*), and the court or space apart from it (*+ court or space hire, at its
-  own price, shown before you book*); the lesson's form quotes both before it
-  is booked ([finding coaching](programmes.md#finding-coaching)). The card
-  does not yet say what the court costs (B148,
-  [known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+  hour*), and the court or space apart from it, at the venue's lowest
+  configured rate for the activity (the one chosen, else the coach's first),
+  always as a starting price as a venue card says it (*+ court or space: from
+  RM15 a court-hour*, `startingPriceText`; B148). Where the venue books no
+  court or space for that activity, the card says the court is on top at its
+  own price, shown before booking. The lesson's form quotes both before it is
+  booked ([finding coaching](programmes.md#finding-coaching)).
 
 Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
 (*B141*: only free resources, priced for the slot, equal to the quote for it),

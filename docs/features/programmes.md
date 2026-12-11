@@ -689,8 +689,9 @@ Tests: `tests/class-moves.test.ts` (also on Postgres), `tests/class-move-refunds
 ## One-to-one coaching
 
 A venue lists its coaches under *Classes → Coaches* (`lib/coaching.ts`): a name,
-a line about them, the sports they coach, their fee for an hour, and the days
-and hours they take lessons. The venue page shows them under *🎓 Coaching*.
+a line about them, the sports they coach, their fee for an hour, the days
+and hours they take lessons, and, if it wishes, what they prefer to teach
+([what a coach teaches](#what-a-coach-teaches)). The venue page shows them under *🎓 Coaching*.
 *Book a lesson* (`/venue/:id/coach/:coachId`) offers the times that day when
 the coach is working, not already taken, and a court of the sport is free. The
 customer picks a length, gives their name and number (signed in, booked as
@@ -751,9 +752,10 @@ venues show on their own pages, across the venues customers may reach
 venue page does not show: the coach's name, the activities they coach, the
 venue and its area (and how far, near somewhere), their fee for an hour,
 labelled as the coach's (*Coach's fee: RM80 an hour*), with the court or
-space said apart from it (*+ court or space hire, at its own price, shown
-before you book*: the lesson's form quotes both before booking), and the line
-about them, never a coach's
+space said apart from it at its lowest configured rate for the activity, as a
+starting price (*+ court or space: from RM15 a court-hour*, B148; the lesson's
+form quotes both before booking), the line about them and what the venue says
+they prefer to teach ([below](#what-a-coach-teaches)), never a coach's
 own link, contact details or lessons. Each card's *Book a lesson* opens the
 venue's lesson form for that coach; where the venue assigns the coach
 ([who chooses the coach](#who-chooses-the-coach)), *Book a Badminton lesson*
@@ -767,14 +769,75 @@ The page's choices apply to both lists: the activity (each chip counts the
 classes and the coaches together), the area or a place and distance, and a
 day, which keeps the coaches who take lessons on that weekday and are not on
 time off that day. A class's level and age are not a coach's, and leave the
-coaches as they are. A coach holds no level or age, so neither is offered
-for coaching. Coaches are listed by venue then name, 60 at a time, *Show more
-coaches* adding the next 60 under them (`GET /api/coaches`, with `total` and
-`next`, the next page asked as `from=`; `publicCoaches` in
-`src/lib/coach-finder.ts`, one bounded query of at most 500 coaches,
-[B147](../roadmap/known-limitations.md#booking-and-availability-b);
-no ranking). Tests: `tests/coach-finder.test.ts`,
-`tests/components/classes-coaching.test.tsx`.
+coaches as they are. What a venue says a coach prefers to teach is shown on
+the card ([what a coach teaches](#what-a-coach-teaches)) but offered as no
+choice: nothing is matched against it.
+
+Coaches are listed by venue then name (near a place, nearest first, then by
+venue), the coach's id last, 60 at a time, *Show more coaches* adding the next
+60 under them (`GET /api/coaches`, with `total` and `next`, the next page asked
+as `from=`; `findCoaches` in `src/lib/coach-finder.ts`; no ranking). Every
+choice is applied in the database before the page is cut: active coaches, at
+the venues customers may reach, coaching an activity the install knows, within
+the distance as the card shows it, taking lessons on the day, then the activity
+and the area. The total and each chip's count are counted there, over every
+coach that matches, so no coach is left out or miscounted however many come
+before them. One answer is five reads (the page, the counts, what the page's
+coaches teach, and the courts of the page's venues for the court's starting
+price), however many coaches there are. Tests:
+`tests/coach-finder.test.ts` (*B147*: 1,200 coaches, every page, the 1,100th by
+its activity, exact counts, the reads; *B148*: the court's starting price),
+`tests/components/classes-coaching.test.tsx` (*B148*).
+
+### What a coach teaches
+
+On a coach's form under *Classes → Coaches*, the venue's staff may say what the
+coach prefers to teach (*What they prefer to teach (optional)*; migration 0396,
+`src/lib/coach-teaching.ts`, `src/lib/coach-teaching-shared.ts`; the owner's
+decision on B142). For each activity the coach coaches:
+
+- **Levels**: beginner, intermediate, advanced, competitive (the app's playing
+  levels). There is no *all levels*.
+- **Ages**: the youngest and the oldest, in whole years (0 to 99), either or both.
+- **Lessons**: one-to-one, two or three together, groups.
+- **Specialities**: a short line in the venue's words (120 characters).
+- **Qualifications**, as the venue states them (200 characters): recorded as
+  declared, never checked. They are not the roster's
+  [qualifications](venue-operations.md#qualification-levels), which have a last
+  day and decide who may supervise a session; neither reads the other.
+
+And for the coach, the **languages** they teach in: the install's languages,
+each named in its own.
+
+- **Optional, and unknown stays unknown.** No coach has to have any of it. An
+  activity with nothing said keeps nothing, and a coach with nothing said shows
+  nothing: never *all levels*, *all ages* or any other word that would read
+  silence as suiting everybody. Saved blank, it is cleared. A coach saved
+  without it (as the demo's are) keeps what was said; an activity the coach
+  stops coaching loses its own.
+- **Preferences, not eligibility.** These are shown, never enforced: no lesson
+  is refused, priced or moved by them, nothing asks the learner's age or level
+  against them, and where the venue assigns the coach
+  ([who chooses the coach](#who-chooses-the-coach)) the coach is picked as
+  before, by who is free and has the fewest lessons that day. Conditions a
+  lesson can be refused by stay the booking's own (house rules, sign-offs,
+  the activity's requirements). A restriction on a coach's lessons (juniors
+  only, say) cannot be set: none is built.
+- **On the card**, on *Classes and coaching* and on the venue's page, under the
+  line about the coach, only where something is said (`CoachTeachingFacts`):
+  *Tennis: Beginner, Intermediate · ages 8–12 · one-to-one, groups ·
+  Specialities: footwork*, then *Qualifications, as the venue states them: …*,
+  *Teaches in English, Bahasa Malaysia*, and *What the venue says they prefer
+  to teach: anyone may still book a lesson.*, in English, Malay, Chinese and
+  Tamil. `GET /api/coaches` carries it as `teaching` on such a coach only.
+- **No filter.** *Classes and coaching* offers none of it as a choice, and the
+  coaches API takes no level, age, format or language: no matching is built
+  (one would match only what was said, never a coach who said nothing).
+
+Tests: `tests/coach-teaching.test.ts` (saving, unknown values dropped, ages
+checked, nothing said shows nothing, a lesson booked whatever was said, the
+venue's assigning unchanged), `tests/components/classes-coaching.test.tsx`
+(*B142*), `tests/components/coaches-choice.test.tsx` (*B142*).
 
 ### Moving a lesson
 

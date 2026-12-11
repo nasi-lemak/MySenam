@@ -7,6 +7,8 @@ import { type Refusal, type Sport, type StartOption } from "./types";
 import { LATEST_MINUTE, freeWithin, instantOf, minuteOfDay, rangeLiteral, type Span } from "./interval";
 import { isConflict, lockCoach, occupantsOn } from "./claims";
 import { coachSupervising } from "./rosters";
+import { dropTeachingOutside, teachingOf, writeTeaching } from "./coach-teaching";
+import { readTeaching, type CoachTeaching } from "./coach-teaching-shared";
 
 /**
  * One-to-one coaching. A venue lists its coaches, what each coaches, their
@@ -40,6 +42,8 @@ export interface Coach {
   hours: CoachHours[];
   /** Days off, from today on: no lessons booked then. */
   timeOff: CoachTimeOff[];
+  /** What the venue says they prefer to teach, where it said anything (B142, lib/coach-teaching.ts): shown, never enforced. */
+  teaching?: CoachTeaching;
 }
 
 export interface CoachTimeOff {
@@ -75,6 +79,7 @@ async function withHours(rows: CoachRow[]): Promise<Coach[]> {
         WHERE coach_id IN (${rows.map(() => "?").join(",")}) AND until_date >= ? ORDER BY from_date`
     )
     .all(...rows.map((r) => r.id), addDays(todayISO(), -1))) as { id: number; coach_id: number; from_date: string; until_date: string; reason: string | null }[];
+  const teaching = await teachingOf(rows.map((r) => r.id));
   return rows.map((r) => ({
     id: r.id,
     venueId: r.venue_id,
@@ -87,6 +92,7 @@ async function withHours(rows: CoachRow[]): Promise<Coach[]> {
       .filter((h) => h.coach_id === r.id)
       .map((h) => ({ weekday: h.weekday, from: h.from_min, until: h.until_min })),
     timeOff: off.filter((o) => o.coach_id === r.id).map((o) => ({ id: o.id, from: o.from_date, until: o.until_date, reason: o.reason })),
+    ...(teaching.has(r.id) ? { teaching: teaching.get(r.id) } : {}),
   }));
 }
 
@@ -108,6 +114,8 @@ export interface CoachInput {
   sports: unknown;
   rate: unknown;
   hours: unknown;
+  /** What they prefer to teach (`readTeaching`, lib/coach-teaching-shared.ts); left out, what was said stands. */
+  teaching?: unknown;
 }
 
 function readInput(input: CoachInput): { ok: true; value: { name: string; bio: string | null; sports: Sport[]; rate: number; hours: CoachHours[] } } | { ok: false; error: string } {
@@ -189,6 +197,8 @@ export async function saveCoach(venueId: number, input: CoachInput & { id?: unkn
   const read = readInput(input);
   if (!read.ok) return read;
   const { name, bio, sports, rate, hours } = read.value;
+  const teaching = input.teaching === undefined ? null : readTeaching(input.teaching, sports);
+  if (teaching && !teaching.ok) return teaching;
   return withTransaction(async () => {
     const db = getDb();
     let id: number;
@@ -206,6 +216,8 @@ export async function saveCoach(venueId: number, input: CoachInput & { id?: unkn
     }
     for (const h of hours)
       await db.prepare("INSERT INTO coach_hours (coach_id, weekday, from_min, until_min) VALUES (?, ?, ?, ?)").run(id, h.weekday, h.from, h.until);
+    if (teaching) await writeTeaching(id, teaching.value);
+    else await dropTeachingOutside(id, sports);
     return { ok: true as const, coach: (await coachById(id))! };
   });
 }
