@@ -34,6 +34,7 @@ import { listRule, OPEN_TO_CUSTOMERS } from "./listing";
 import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { ACTS_FOR, participantEvent } from "./participants";
 import { venueHours } from "./store";
+import { venueZoneOf } from "./zones";
 import { authorisedParticipants, publicName, shortName } from "./public-names";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { listLimit } from "./competition-status";
@@ -566,6 +567,14 @@ function ladderOf(r: LRow, season: SeasonRow | null, courtIds: number[]): Ladder
 export async function ladderById(id: number): Promise<Ladder | null> {
   const row = (await getDb().prepare(`${L_SELECT} WHERE l.id = ?`).get(id)) as LRow | undefined;
   return row ? toLadder(row) : null;
+}
+
+/** Ladders by their ids, with their current seasons and courts, in three queries however many (lib/play-dashboard.ts); unknown ids are left out. */
+export async function laddersByIds(ids: number[]): Promise<Map<number, Ladder>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Map();
+  const rows = (await getDb().prepare(`${L_SELECT} WHERE l.id IN (${wanted.map(() => "?").join(",")})`).all(...wanted)) as LRow[];
+  return new Map((await toLadders(rows)).map((l) => [l.id, l]));
 }
 
 /** A venue's ladders, for its staff. */
@@ -1392,6 +1401,66 @@ async function lastTogether(seasonId: number): Promise<Map<string, string>> {
   return out;
 }
 
+/** Where a place stands on its ladder now: as `myPlaces` gives its rank, freeze and the players above it it may challenge. */
+export interface PlaceStanding {
+  ladder: Ladder;
+  rank: number | null;
+  frozenUntil: string | null;
+  /** How many above it it may challenge now (`mayChallenge` says nothing against them). */
+  canChallenge: number;
+}
+
+/**
+ * Where each of these places stands on its ladder (a person's places on Play, lib/play-dashboard.ts): its rank of the
+ * ladder's players, a freeze, and how many above it it may challenge now, by the same rules as `myPlaces` (`replay`,
+ * `mayChallenge`), read together: seven queries however many ladders, where `myPlaces` reads each place on its own.
+ * A place on a ladder with no season is left out, as `myPlaces` leaves it.
+ */
+export async function placeStandings(places: { playerId: number; ladderId: number }[]): Promise<Map<number, PlaceStanding>> {
+  const out = new Map<number, PlaceStanding>();
+  const ladders = await laddersByIds(places.map((p) => p.ladderId));
+  const seasons = [...new Set([...ladders.values()].flatMap((l) => (l.season ? [l.season.id] : [])))];
+  if (seasons.length === 0) return out;
+  const db = getDb();
+  const marks = seasons.map(() => "?").join(",");
+  const venues = [...new Set([...ladders.values()].map((l) => l.venueId))];
+  const [events, open, played, zones] = await Promise.all([
+    db
+      .prepare(`SELECT season_id, ord, kind, player_id, other_id, on_date, data FROM ladder_events WHERE season_id IN (${marks}) AND voided_at IS NULL ORDER BY season_id, ord`)
+      .all(...seasons) as Promise<(EventRow & { season_id: number })[]>,
+    db.prepare(`SELECT season_id, challenger, challenged FROM ladder_challenges WHERE season_id IN (${marks}) AND status IN (${OPEN_SQL})`).all(...seasons) as Promise<{ season_id: number; challenger: number; challenged: number }[]>,
+    db
+      .prepare(`SELECT season_id, challenger, challenged, resolved_on FROM ladder_challenges WHERE season_id IN (${marks}) AND status IN ('confirmed', 'walkover') AND resolved_on IS NOT NULL ORDER BY id`)
+      .all(...seasons) as Promise<{ season_id: number; challenger: number; challenged: number; resolved_on: string }[]>,
+    db.prepare(`SELECT id, time_zone, lat, lng FROM venues WHERE id IN (${venues.map(() => "?").join(",")})`).all(...venues) as Promise<{ id: number; time_zone: string | null; lat: number | null; lng: number | null }[]>,
+  ]);
+  const ranks = new Map<number, ReplayRow[]>();
+  const eventsOf = new Map<number, LadderEvent[]>();
+  for (const r of events) eventsOf.set(r.season_id, [...(eventsOf.get(r.season_id) ?? []), { ord: r.ord, kind: r.kind, playerId: r.player_id, otherId: r.other_id, on: r.on_date, data: parseData(r.data) }]);
+  for (const id of seasons) ranks.set(id, replay(eventsOf.get(id) ?? []));
+  const busy = new Map<number, Set<number>>();
+  for (const c of open) busy.set(c.season_id, new Set([...(busy.get(c.season_id) ?? []), c.challenger, c.challenged]));
+  const together = new Map<number, Map<string, string>>();
+  for (const c of played) {
+    const m = together.get(c.season_id) ?? new Map<string, string>();
+    m.set(pairKey(c.challenger, c.challenged), c.resolved_on);
+    together.set(c.season_id, m);
+  }
+  const today = new Map(zones.map((v) => [v.id, todayISO(venueZoneOf(v))]));
+  for (const p of places) {
+    const ladder = ladders.get(p.ladderId);
+    if (!ladder?.season) continue;
+    const all = ranks.get(ladder.season.id) ?? [];
+    const me = all.find((r) => r.playerId === p.playerId) ?? null;
+    const context = { today: today.get(ladder.venueId) ?? todayISO(), busy: busy.get(ladder.season.id) ?? new Set<number>(), lastTogether: together.get(ladder.season.id) ?? new Map<string, string>(), names: new Map<number, string>() };
+    const canChallenge = me
+      ? all.filter((r) => r.rank < me.rank && me.rank - r.rank <= ladder.settings.reach && mayChallenge(all, ladder.settings, p.playerId, r.playerId, context) === null).length
+      : 0;
+    out.set(p.playerId, { ladder, rank: me?.rank ?? null, frozenUntil: me?.frozenUntil ?? null, canChallenge });
+  }
+  return out;
+}
+
 /**
  * Out of the ladder (the player's own, or a manager's with a reason): open challenges are cancelled with no effect and
  * the other side is told; those below move up.
@@ -2205,7 +2274,7 @@ export interface ChallengeBooking {
   endMin: number;
 }
 
-async function liveBookings(challengeIds: number[]): Promise<Map<number, ChallengeBooking>> {
+export async function liveBookings(challengeIds: number[]): Promise<Map<number, ChallengeBooking>> {
   const out = new Map<number, ChallengeBooking>();
   if (challengeIds.length === 0) return out;
   const rows = (await getDb()

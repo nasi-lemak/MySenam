@@ -162,6 +162,10 @@ export function placeWords(t: T, place: CompetitionPlace): string {
         .join(" · ");
     case "on_ladder":
       return t("pcomp.onLadder");
+    case "team_entered":
+      return t("pcomp.teamEntered", { team: place.team, date: day(place.starts) });
+    case "team_playing":
+      return t("pcomp.teamPlaying", { team: place.team, date: day(place.ends) });
   }
 }
 
@@ -169,7 +173,7 @@ export function placeWords(t: T, place: CompetitionPlace): string {
 export function placeChip(t: T, place: CompetitionPlace): string {
   if (place.kind === "ranked") return t("pcomp.chip.ranked", { rank: place.rank });
   if (place.kind === "waitlisted") return t("pcomp.waitlisted");
-  if (place.kind === "entered" || place.kind === "starts") return t("pcomp.chip.entered");
+  if (place.kind === "entered" || place.kind === "starts" || place.kind === "team_entered") return t("pcomp.chip.entered");
   return t("pcomp.chip.in");
 }
 
@@ -219,7 +223,7 @@ export function YourPlay({ t, dashboard, today }: { t: T; dashboard: PlayDashboa
                       {c.name} · {c.venueName}
                     </span>
                     <span className="block text-sm text-fg-muted">
-                      {[placeWords(t, c.place), c.forName ? t("play.yours.for", { name: c.forName }) : null].filter(Boolean).join(" · ")}
+                      {[placeWords(t, c.place), c.forName ? t("play.yours.for", { name: c.forName }) : null, c.asPartner ? t("ym.asPartner") : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                 </Link>

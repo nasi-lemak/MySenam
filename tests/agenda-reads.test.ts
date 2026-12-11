@@ -1,0 +1,253 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+process.env.MYSENAM_DB = ":memory:";
+process.env.MYSENAM_URL = "https://book.example.my";
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3000" }),
+  cookies: async () => ({ get: () => undefined }),
+}));
+
+import { NextRequest } from "next/server";
+import { GET as summaryRoute } from "../src/app/api/my/summary/route";
+import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
+import { accountAgenda } from "../src/lib/agenda-reads";
+import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
+import { getDb } from "../src/lib/db";
+import { askToJoin, openGame } from "../src/lib/games";
+import { addManaged } from "../src/lib/managed-people";
+import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
+import { saveProfile } from "../src/lib/player-profiles";
+import { createBooking, createClassSessions, createCourt, createVenue, enrolPeople, listUserBookings } from "../src/lib/store";
+import { addDays, todayISO } from "../src/lib/time";
+import { createTournament, enter, makeDraw, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
+import { answer, challenge, createLadder, join as joinLadder } from "../src/lib/ladders";
+
+/**
+ * What a person's agenda is read from (lib/agenda-reads.ts; docs/features/booking.md#your-agenda; PLY-13): the account's
+ * own bookings and who takes part in them, a child's sessions somebody else booked (to a live guardian only), open
+ * games they host or play in, and competition matches with a time; clashes for the same person marked; in a fixed number
+ * of queries however much there is; and carried in the account's summary, so the page asks nothing more for it.
+ */
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const ZONE = "Asia/Kuala_Lumpur";
+const H = (h: number) => h * 60;
+const day = (k: number) => addDays(todayISO(ZONE), k);
+let n = 0;
+let venueId: number;
+let ownerId: number;
+const courts: number[] = [];
+
+async function account(name: string): Promise<User & { cookie: string }> {
+  n++;
+  const made = await registerUser({ name: `${name} ${n}`, email: `agenda${n}@agenda.test`, phone: `01688${String(n).padStart(5, "0")}`, password: "a long enough password" });
+  if (!made.ok) throw new Error(made.error);
+  await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now'), phone_verified_at = datetime('now'), verified_phone = phone WHERE id = ?").run(made.user.id);
+  await saveProfile(made.user.id, { adult: true });
+  return { ...made.user, cookie: `${SESSION_COOKIE}=${(await createSession(made.user.id)).token}` };
+}
+
+async function book(who: User, court: number, k: number, hour: number) {
+  const made = await createBooking({ courtId: court, date: day(k), hours: [hour], name: who.name, phone: who.phone, userId: who.id });
+  if (!made.ok) throw new Error(JSON.stringify(made));
+  return made.booking;
+}
+
+async function aClass(k: number, hour: number, name: string) {
+  const room = await createCourt({ venueId, name: `Pool ${++n}`, sport: "gym", offPeakRate: 5, peakRate: 8, capacity: 10 });
+  if (!room.ok) throw new Error("room");
+  const made = await createClassSessions({ courtId: room.court.id, name, instructor: "Coach Lim", date: day(k), start: H(hour), end: H(hour + 1), capacity: 8, price: 15, weeks: 1 });
+  if (!made.ok) throw new Error(made.error);
+  return made.classes[0];
+}
+
+async function child(of: User, name: string) {
+  const made = await addManaged(of.id, { displayName: name, relationship: "parent", authority: true }, of.name);
+  if (!made.ok) throw new Error(made.error);
+  return made.person;
+}
+
+async function coGuardian(of: User, childId: number, who: User) {
+  const { code } = (await createInvite(of, childId, "guardian")) as { code: string };
+  const accepted = await acceptInvite(who, { code, relationship: "parent", authority: true });
+  if (!accepted.ok) throw new Error(JSON.stringify(accepted));
+}
+
+async function hostGame(host: User, k: number, hour: number) {
+  const b = await book(host, courts[1], k, hour);
+  const g = await openGame(host.id, { bookingCode: b.code, spots: 3, level: null, share: 5, autoAccept: true });
+  if (!g.ok) throw new Error(g.error);
+  return { game: g.game, booking: b };
+}
+
+async function tournamentMatch(player: User, rival: User, k: number) {
+  const t = await createTournament(
+    { venueId, name: `Agenda Open ${++n}`, sport: "badminton", format: "knockout", teamSize: 1, level: null, entryFee: 0, maxEntries: 8, startsOn: day(k), endsOn: day(k), startHour: 9, endHour: 21, courtIds: courts } as TournamentInput,
+    ownerId
+  );
+  if (!t.ok) throw new Error(t.error);
+  for (const p of [player, rival]) expect(await enter(p, t.value.id)).toMatchObject({ ok: true });
+  expect(await makeDraw(t.value.id, () => 0.3)).toMatchObject({ ok: true });
+  return { id: t.value.id, match: (await tournamentDetail(t.value.id))!.matches.find((x) => x.a !== null && x.b !== null)! };
+}
+
+/** An accepted ladder challenge at an agreed time, the account the one challenging. */
+async function ladderChallenge(me: User, top: User, k: number, hour: number) {
+  const l = await createLadder({ venueId, name: `Agenda Ladder ${++n}`, sport: "badminton", teamSize: 1, level: null }, ownerId);
+  if (!l.ok) throw new Error(l.error);
+  const a = await joinLadder(top, l.value.id, { adult: true });
+  const b = await joinLadder(me, l.value.id, { adult: true });
+  if (!a.ok || !b.ok) throw new Error("join");
+  const c = await challenge(me.id, l.value.id, b.value.playerId, a.value.playerId, { onDate: day(k), minute: H(hour) });
+  if (!c.ok) throw new Error(c.error);
+  const accepted = await answer(top.id, c.value.id, { accept: true });
+  if (!accepted.ok) throw new Error(accepted.error);
+  return { ladderId: l.value.id, challengeId: c.value.id };
+}
+
+const agendaOf = async (who: User) => accountAgenda(who.id, await listUserBookings(who.id));
+
+async function queries<T>(read: () => Promise<T>): Promise<{ value: T; queries: number }> {
+  const spy = vi.spyOn(getDb(), "prepare");
+  try {
+    const value = await read();
+    return { value, queries: spy.mock.calls.length };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+beforeAll(async () => {
+  await ensureBootstrapAdmin();
+  ownerId = (await listAdmins())[0].id;
+  const made = await createVenue({ name: "Agenda Hall", area: "Bangsar", address: "1 Jalan Masa", phone: "0322220099" });
+  if (!made.ok) throw new Error("venue");
+  venueId = made.venue.id;
+  for (const name of ["Court 1", "Court 2"]) {
+    const c = await createCourt({ venueId, name, sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!c.ok) throw new Error("court");
+    courts.push(c.court.id);
+  }
+});
+
+describe("a person's agenda", () => {
+  it("lists their bookings, a child's class another guardian booked, a game they joined and a tournament match, in time order, each for whom", async () => {
+    const mum = await account("Mum");
+    const dad = await account("Dad");
+    const arjun = await child(mum, "Arjun Kumar");
+    await coGuardian(mum, arjun.id, dad);
+
+    // Day 3: the father puts Arjun in a 17:00 class; the mother books a court at 17:00 and one at 18:00, and joins a 17:00 game.
+    const swim = await aClass(3, 17, "Junior swim");
+    const enrolled = await enrolPeople({ classId: swim.id, name: dad.name, phone: dad.phone, userId: dad.id, people: [{ id: arjun.id, name: arjun.displayName }] });
+    if (!enrolled.ok) throw new Error("enrol");
+    const court5 = await book(mum, courts[0], 3, 17);
+    const court6 = await book(mum, courts[0], 3, 18);
+    const host = await account("Host");
+    const { game } = await hostGame(host, 3, 17);
+    expect(await askToJoin(mum, game.id)).toMatchObject({ ok: true });
+    // Day 5: a tournament match.
+    const rival = await account("Rival");
+    const { id: tId, match } = await tournamentMatch(mum, rival, 5);
+
+    const items = await agendaOf(mum);
+    const familyKey = `booking-${(await getDb().prepare("SELECT booking_id FROM booking_participants WHERE participant_id = ?").get(arjun.id) as { booking_id: number }).booking_id}`;
+    // The two that start and end together are in a fixed order (by key), the rest by time.
+    expect(items.map((i) => i.key)).toEqual([...[`booking-${court5.id}`, familyKey].sort(), `game-${game.id}`, `booking-${court6.id}`, `tournament-${match.id}`]);
+    const byKey = new Map(items.map((i) => [i.key, i]));
+    expect(byKey.get(familyKey)).toMatchObject({ kind: "class", classTitle: "Junior swim", people: [{ key: `p${arjun.id}`, name: "Arjun Kumar" }], link: `/account#family-session-${familyKey.slice(8)}` });
+    expect(byKey.get(`booking-${court5.id}`)).toMatchObject({ kind: "court", court: "Court 1", venueName: "Agenda Hall", people: [{ key: "me", name: null }], link: `/account#booking-${court5.id}` });
+    expect(byKey.get(`game-${game.id}`)).toMatchObject({ kind: "game", hosting: false, court: "Court 2", link: `/games?game=${game.id}`, startMin: H(17), endMin: H(18) });
+    expect(byKey.get(`tournament-${match.id}`)).toMatchObject({ kind: "match", event: expect.stringContaining("Agenda Open"), date: day(5), link: `/tournaments/${tId}#match-${match.id}`, people: [{ key: "me" }] });
+
+    // The mother's court and the game she joined are at the same time: both marked. Arjun's class is his, not a clash for her;
+    // her 18:00 court starts as the others end, and does not clash.
+    expect(byKey.get(`booking-${court5.id}`)!.clashes).toEqual([{ key: `game-${game.id}`, people: [{ key: "me", name: null }] }]);
+    expect(byKey.get(`game-${game.id}`)!.clashes.map((c) => c.key)).toEqual([`booking-${court5.id}`]);
+    expect(byKey.get(familyKey)!.clashes).toEqual([]);
+    expect(byKey.get(`booking-${court6.id}`)!.clashes).toEqual([]);
+
+    // The host's own booking and the game on it are one item, saying he hosts it: never a clash with itself.
+    const hosts = await agendaOf(host);
+    expect(hosts.map((i) => [i.kind, i.hosting, i.clashes.length])).toEqual([["court", true, 0]]);
+
+    // The father booked Arjun's class: on his agenda it is his booking, for Arjun.
+    const dads = await agendaOf(dad);
+    expect(dads.map((i) => [i.key, i.people.map((p) => p.name)])).toEqual([[familyKey, ["Arjun Kumar"]]]);
+  });
+
+  it("gives a child's items to a live guardian only: not to a stranger, the other side of a game, or a guardian whose relationship ended", async () => {
+    const mum = await account("Guardian");
+    const step = await account("Stepdad");
+    const stranger = await account("Stranger");
+    const aisha = await child(mum, "Aisha Rahman");
+    await coGuardian(mum, aisha.id, step);
+    const swim = await aClass(4, 10, "Junior swim B");
+    const enrolled = await enrolPeople({ classId: swim.id, name: mum.name, phone: mum.phone, userId: mum.id, people: [{ id: aisha.id, name: aisha.displayName }] });
+    if (!enrolled.ok) throw new Error("enrol");
+
+    expect((await agendaOf(mum)).map((i) => i.people.map((p) => p.name))).toEqual([["Aisha Rahman"]]);
+    expect((await agendaOf(step)).map((i) => i.people.map((p) => p.name))).toEqual([["Aisha Rahman"]]);
+    expect(JSON.stringify(await agendaOf(stranger))).not.toContain("Aisha");
+    const g = (await getDb().prepare("SELECT id FROM participant_guardians WHERE participant_id = ? AND user_id = ?").get(aisha.id, step.id)) as { id: number };
+    expect(await revokeGuardianship(g.id, { userId: step.id, name: step.name }, "Moved away")).toMatchObject({ ok: true });
+    expect(await agendaOf(step)).toEqual([]);
+  });
+
+  it("is read in the same few queries however many bookings, children, games and matches there are", async () => {
+    const me = await account("Busy");
+    const kid = await child(me, "Kid One");
+    const host = await account("Busy Host");
+    const rival = await account("Busy Rival");
+    const swim = await aClass(6, 9, "Junior swim C");
+    const enrolled = await enrolPeople({ classId: swim.id, name: me.name, phone: me.phone, userId: me.id, people: [{ id: kid.id, name: kid.displayName }] });
+    if (!enrolled.ok) throw new Error("enrol");
+    await book(me, courts[0], 6, 12);
+    const first = await hostGame(host, 6, 14);
+    expect(await askToJoin(me, first.game.id)).toMatchObject({ ok: true });
+    await tournamentMatch(me, rival, 8);
+    const ladder = await ladderChallenge(me, rival, 8, 19);
+    const few = await queries(() => agendaOf(me));
+    expect(few.value).toHaveLength(5);
+    expect(few.value.find((i) => i.kind === "challenge")).toMatchObject({ key: `ladder-${ladder.challengeId}`, date: day(8), startMin: H(19), link: `/ladders/${ladder.ladderId}#challenge-${ladder.challengeId}` });
+
+    // More of everything: three more bookings, a second child with a class, two more games and another tournament.
+    for (const hour of [9, 10, 11]) await book(me, courts[0], 7, hour);
+    const kid2 = await child(me, "Kid Two");
+    const swim2 = await aClass(7, 15, "Junior swim D");
+    const again = await enrolPeople({ classId: swim2.id, name: me.name, phone: me.phone, userId: me.id, people: [{ id: kid2.id, name: kid2.displayName }] });
+    if (!again.ok) throw new Error("enrol");
+    for (const hour of [16, 17]) {
+      const more = await hostGame(host, 7, hour);
+      expect(await askToJoin(me, more.game.id)).toMatchObject({ ok: true });
+    }
+    await tournamentMatch(me, rival, 9);
+    await ladderChallenge(me, rival, 9, 20);
+    const many = await queries(() => agendaOf(me));
+    expect(many.value.length).toBeGreaterThan(few.value.length + 5);
+    // Only the agenda's own reads: listUserBookings is the account page's, read once already.
+    const bookings = await listUserBookings(me.id);
+    const own = await queries(() => accountAgenda(me.id, bookings));
+    // 15 here: bookings' people, family, games; three for tournaments, eight for ladders, one for teams (two with a team).
+    expect(own.queries).toBeLessThanOrEqual(16);
+    expect((await queries(() => accountAgenda(me.id, bookings))).queries).toBe(own.queries);
+    expect(many.queries).toBe(few.queries);
+  });
+});
+
+describe("in the account's summary", () => {
+  it("comes with the summary the page draws from, so the page asks nothing more for it", async () => {
+    const me = await account("Summary Agenda");
+    const b = await book(me, courts[0], 2, 20);
+    const res = await summaryRoute(new NextRequest("http://localhost/api/my/summary", { headers: { cookie: me.cookie } }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.agenda.map((i: { key: string }) => i.key)).toEqual([`booking-${b.id}`]);
+    expect(body.agenda[0]).toMatchObject({ venueName: "Agenda Hall", court: "Court 1", clashes: [] });
+    // Nothing on it that a booking's lookup needs: no code, no phone.
+    expect(JSON.stringify(body.agenda)).not.toContain(b.code);
+    expect(JSON.stringify(body.agenda)).not.toContain(me.phone);
+  });
+});

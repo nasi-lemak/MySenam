@@ -1104,11 +1104,18 @@ when entries close, on the waiting list, when it starts, or being played),
 each box-league place not left in a league still running (the season
 forming, their box and when the season ends, or signed up), and each ladder
 place on an open ladder (their rank of how many and how many above they may
-challenge now, or frozen until a day). Each is read through the
-competition's own functions, as its page reads it, at most six of each kind;
-the places of children the account acts for are listed with the child's
-name, to that account alone; a doubles partner's place is the holder's to
-show, and team leagues are on the team's page. Competitions are read through `myMatches`, as the
+challenge now, or frozen until a day), and each team of theirs entered in a
+league of teams still forming (the team, and when the league starts) or
+being played (to its last day). The places of children the account acts for
+are listed with the child's name, to that account alone (a team with a child
+on it only while the account still acts for the child); a pair's entry or
+place on which the account is the accepted partner is listed too, marked *as
+partner*, without the holder's name, and a partner is never offered a
+challenge, which is the holder's. At most six of each kind, read in a fixed
+number of queries however many places there are: the places of each kind,
+then the competitions together, the boxes in one query, and the ladders'
+standings by the ladders' own rules (B126, fixed; `tests/play-dashboard.test.ts`
+counts them). Matches are read through `myMatches`, as the
 account page reads them (partners and the children an account acts for
 included, the child named to the account alone); games and groups by small
 queries of their own, five rows each, rather than the full `myGames`. Nobody

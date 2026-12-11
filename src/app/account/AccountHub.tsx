@@ -53,6 +53,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { FormError } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
 import { LazySection, SectionNav, useHashTarget, type HubSection } from "./sections";
+import { Agenda } from "./Agenda";
 
 /** Past the free-cancellation cutoff, and what cancelling online does then: the share kept, all of it (giving the court back), or nothing to do online. */
 function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveBack: boolean } {
@@ -65,8 +66,9 @@ function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveB
  * The customer's personal hub (`/account`; the product redesign audit's section 4, "You"): one page answering "what is
  * coming up for us, what do we hold, who do I book for, and my settings", in that order.
  *
- * - **Coming up**: the bookings, classes and lessons of every person on the account, soonest first, each saying who it
- *   is for, what it is and how it is paid; then *Book again* and the places they usually play, the family's sessions,
+ * - **Coming up**: the agenda (./Agenda.tsx: everything with a time for everybody on the account, in time order, with
+ *   clashes for the same person marked); the bookings, classes and lessons of every person on the account, soonest
+ *   first, each saying who it is for, what it is and how it is paid; then *Book again* and the places they usually play, the family's sessions,
  *   make-ups, matches, waiting lists and the entry code; past and cancelled bookings folded below.
  * - **Money**: credit by venue, passes (whose place each pays), memberships (what each gives), freezes, receipts and
  *   refunds.
@@ -245,6 +247,8 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
           {t("hub.comingUp")}
         </h2>
         {notice && noticeOnCard === null && <Notice text={notice.text} />}
+        {/* Everything coming up with a time, for everybody on the account, in time order, clashes marked (PLY-13): from the summary. */}
+        <Agenda t={t} items={summary.agenda ?? []} />
         {seriesOpen && (
           <SeriesCancel
             key={seriesOpen.code}
@@ -734,7 +738,7 @@ function BookingCard({
   // Players are in the open game on it: its time moves through the game, which asks them (PLY-07; lib/game-moves.ts).
   const gameMoves = !!b.openGameId && (b.openGamePlayers ?? 0) > 0;
   return (
-    <div className="rounded-xl border border-line bg-surface p-5 shadow-sm" data-testid={`booking-card-${b.code}`}>
+    <div id={`booking-${b.id}`} className="scroll-mt-4 rounded-xl border border-line bg-surface p-5 shadow-sm" data-testid={`booking-card-${b.code}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {/* Who it is for, where that is somebody the account books for (a child; ADR 0023), then what it is. */}

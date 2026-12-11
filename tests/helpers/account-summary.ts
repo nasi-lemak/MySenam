@@ -15,6 +15,7 @@ export function accountSummaryOf(bookings: unknown[], over: Omit<Partial<Account
     hostable: [],
     money: { credit: [], perVenue: false, passes: 0, memberships: 0, receipts: 0 },
     family: { people: 0, toAnswer: 0 },
+    agenda: [],
     ...rest,
   };
 }

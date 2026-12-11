@@ -12,6 +12,13 @@ import { addDays, todayISO } from "../../src/lib/time";
 import { LanguageProvider } from "../../src/components/Language";
 import { forgetStaffRole, rememberStaffRole, useStaffRole } from "../../src/components/admin/useStaffRole";
 import { accountSummaryOf } from "../helpers/account-summary";
+import { buildAgenda, ME } from "../../src/lib/agenda";
+
+/** One game tomorrow on the account's agenda, as the summary carries it. */
+const oneItemAgenda = () =>
+  buildAgenda([
+    { key: "game-1", kind: "game", event: null, classTitle: null, coachName: null, court: "Court 1", venueName: "Arena", sport: "badminton", date: addDays(todayISO(), 1), startMin: 600, endMin: 660, zone: "Asia/Kuala_Lumpur", people: [ME], link: "/games?game=1", bookingId: 1, hosting: false },
+  ]);
 
 /**
  * Requests a page made on loading that it did not need (mobile audit, 25
@@ -148,15 +155,18 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
       void render(
         <LanguageProvider locale="en">
           <AuthNav />
-          <AccountHub initial={accountSummaryOf([], { user: { id: 7, name: "Aina Rahman" } })} />
+          <AccountHub initial={accountSummaryOf([], { user: { id: 7, name: "Aina Rahman" }, agenda: oneItemAgenda() })} />
         </LanguageProvider>
       )
     );
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+    expect(screen.getByTestId("agenda")).toBeTruthy();
     const paths = log.map((e) => e.path);
     expect(paths.filter((p) => p === "/api/auth/me")).toHaveLength(1);
     expect(paths).not.toContain("/api/my/summary");
     expect(paths).not.toContain("/api/my/bookings");
+    // The agenda comes in the summary (PLY-13): no request of its own.
+    expect(paths.filter((p) => p.includes("agenda"))).toEqual([]);
     // Every part's first request started before any of them had finished: no waterfall.
     const firsts = log.filter((e, i) => log.findIndex((f) => f.path === e.path) === i);
     expect(firsts.length).toBeGreaterThan(3);
