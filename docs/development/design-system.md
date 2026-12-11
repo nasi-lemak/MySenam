@@ -36,13 +36,41 @@ styles in use).
 - **`danger`**: what cannot be undone, always behind a `ConfirmDialog` that says what happens.
 - **`link`**: an action inside a line of text.
 
-Sizes: `lg` 44 px for customers' touch targets, `md` 40 px, `sm` 32 px for staff density. Nothing a person taps is
-under 24 px (WCAG 2.2, 2.5.8). A control that is not a `Button` (a link in a line, a field, a chip) is 44 px tall on a
-phone and on any touch screen with `TAP` (its own height again from 640 px with a mouse) or `TAP_NAV` (the header's,
-36 px from 1,024 px with a mouse), both in `ui/Button.tsx`; a staff control a tablet at the counter is tapped on takes
-`pointer-coarse:min-h-11`. A box to tick is drawn at least 24 px on a touch screen (`app/globals.css`), its label the
-larger target where it is one. While the server has not answered, a button is `busy`: disabled, `aria-busy`, and saying
-so (*Recording…*). Nothing looks done before it is.
+Sizes: `lg` 44 px for customers' touch targets, `md` 40 px, `sm` 32 px for staff density; on a touch screen every
+size is 44 px. Nothing a person taps is under 24 px (WCAG 2.2, 2.5.8). A control that is not a `Button` (a link in a
+line, a field, a chip) is 44 px tall on a phone and on any touch screen with `TAP` (its own height again from 640 px
+with a mouse) or `TAP_NAV` (the header's, 36 px from 1,024 px with a mouse), both in `ui/Button.tsx`. A box to tick is
+drawn at least 24 px on a touch screen (`app/globals.css`), its label the larger target where it is one.
+While the server has not answered, a button is `busy`: disabled, `aria-busy`, and saying so (*Recording…*). Nothing
+looks done before it is.
+
+### Staff controls on a touch screen
+
+The staff dashboard keeps its density with a mouse (28 to 40 px) and is 44 px to a finger (B97):
+
+- **A staff control drawn at a compact height of its own** (`min-h-6` to `min-h-10`, `h-6` to `h-10`) carries
+  `STAFF_TAP` beside it, or `STAFF_TAP_ICON` where it is an icon or one character wide (✕, +, −), which is 44 px wide
+  as well; both in `ui/Button.tsx`. `tests/components/tap-targets.test.tsx` scans the staff source for a compact height
+  without one.
+- **A staff control with no height of its own** (`py-1 text-xs`, a field, a `summary`, a label round a box to tick)
+  needs nothing: on the staff dashboard (`data-staff-surface`, `app/admin/layout.tsx`, its dialogs in the body
+  included) the base rule in `app/globals.css` makes it 44 px tall and a button 44 px wide, its words centred. In the
+  base layer, so a control's own size classes win; that is why a compact one carries `STAFF_TAP`.
+- **The visible size and the target are two things.** A control drawn small on purpose (the help tip's 28 px "?")
+  keeps its look with `TAP_HALO`: an invisible 44 by 44 area centred on it (`.tap-halo::after`). Only where nothing
+  else a person taps is within 22 px of its centre, so no two targets overlap; where controls sit closer (a row of
+  chips, the steppers of *+ Extras*) the box itself grows instead. A box that grows changes the layout and never
+  overlaps.
+- **Which pointer.** `STAFF_TAP` and the dashboard's rule follow the primary pointer (`pointer: coarse`): a phone, a
+  tablet at the counter, a touch screen used by touch. A touch laptop or a tablet with a trackpad, whose primary
+  pointer is fine, keeps the staff density, since growing every control there would undo it for the mouse that is
+  mostly used (and its compact controls are over WCAG 2.2's 24 px). `TAP_HALO` follows any pointer
+  (`any-pointer: coarse`): it changes nothing on screen, so a hybrid's touch screen gets the larger target at no cost.
+- **Not grown:** a link inline in a line of text, whose size is the line's (exempt in WCAG 2.5.8).
+- **Measured** in a browser by `scripts/measure-staff-targets.mjs` on a build: the dashboard's tabs on a phone
+  (390 × 844), two tablets (1024 × 768, 820 × 1180) and a desktop with a mouse; it lists every control under 44 px
+  on touch, by its target, any two targets that overlap, and the desktop's heights to compare with a run before a
+  change ([testing](testing.md#mobile-speed-and-accessibility) has how to run it).
 
 ## Colour, type and space
 
@@ -91,6 +119,10 @@ change itself is all that shows) is said and not shown. On staff screens a shown
   confirmation dialog that takes the focus are already said; they are not announced as well.
 - **A component that hands its outcome to its caller** (`onDone`) says only its own refusals; the caller, which shows
   the outcome, says it.
+- **Shown and said.** A refusal is never said without being shown: the one message (`t.err` of the answer) is both the
+  line on the page, beside what was refused, and what `useAnnounce` says. The line is not a live region of its own, so
+  it is said once. `tests/components/staff-announcements.test.tsx` holds both for marking an error fixed, the setup
+  checklist and clearing a system alert (B146).
 
 Outside the staff dashboard every client file that writes calls `announce()`, says its outcomes in live regions of its
 own, or renders a component of ours that does; the few exceptions (a write that only reads, a page left on success)

@@ -53,7 +53,7 @@ stand, on the day it was written.
 | The staff dashboard's weight on a tablet | Fixed in the code: each tab is loaded when opened, and the staff dictionaries' Malay or Chinese only when the dashboard is read in it (B95, 10 and 11 December 2026); not measured again on a build |
 | Date strip named apart from what it shows; a filter link with `aria-pressed`; grey text under 4.5:1 | Fixed |
 | The grid's cells named by price only; the keyboard left in the grid after choosing a slot; no visible focus on the form's fields | Fixed; taken cells named by their symbol (B99) |
-| Tap targets under 44 px on the phone | Partly: the booking path's are 44 px; the rest is B97 |
+| Tap targets under 44 px on the phone | Partly: the booking path's are 44 px; the staff dashboard's are asked for 44 px on a touch screen since 11 December 2026, not yet measured in a browser (B97, `scripts/measure-staff-targets.mjs`) |
 | Measured only in a lab, never on a real phone or network | Open: [gaps in verification](../roadmap/known-limitations.md#gaps-in-verification-and-documentation) |
 
 ## Business-process audit, 6 November 2026
