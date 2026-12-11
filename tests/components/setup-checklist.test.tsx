@@ -4,6 +4,7 @@ import { act, render, screen } from "@testing-library/react";
 
 import { GoLiveBanner } from "../../src/components/admin/GoLiveBanner";
 import { SetupChecklist } from "../../src/components/admin/SetupChecklist";
+import { setupComplete, setupSteps } from "../../src/lib/setup-steps";
 
 /**
  * A draft venue's checklist and go-live banner tick off what was saved under
@@ -72,5 +73,40 @@ describe("after something is saved under Venue details", () => {
     unmount();
     window.dispatchEvent(new Event("setup:refresh"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the checklist's steps are the guide plan's (COM-04)", () => {
+  const facts = { courts: 1, detailsChecked: true, testBooking: true, onlinePayment: true, photos: false, facilities: false, counterSells: false, onlineMoney: true };
+
+  it("lists the cancellation review where money is taken online, counts it, and opens it in the guide", async () => {
+    const steps = setupSteps({ ...facts, cancellationReviewed: false });
+    fetchMock.mockImplementation(async () => json({ venueId: 7, ...facts, cancellationReviewed: false, dismissed: false, steps, complete: setupComplete(steps) }));
+    const onGo = vi.fn();
+    render(<SetupChecklist venueId={7} refreshKey="venues:1" onGo={onGo} />);
+    await act(async () => {});
+    expect(screen.getByText("1 step to go")).toBeTruthy();
+    expect(screen.getByText("Review your cancellation and refund terms")).toBeTruthy();
+    act(() => screen.getAllByRole("button", { name: /Guide/ }).at(-1)!.click());
+    expect(onGo).toHaveBeenCalledWith("guide");
+    expect(new URLSearchParams(window.location.search).get("step")).toBe("cancellation-terms");
+  });
+
+  it("goes once the review is recorded, as the plan counts the venue set up", async () => {
+    const steps = setupSteps({ ...facts, cancellationReviewed: true });
+    fetchMock.mockImplementation(async () => json({ venueId: 7, ...facts, cancellationReviewed: true, dismissed: false, steps, complete: setupComplete(steps) }));
+    const { container } = render(<SetupChecklist venueId={7} refreshKey="venues:1" onGo={() => {}} />);
+    await act(async () => {});
+    expect(container.textContent).toBe("");
+  });
+
+  it("does not list the review for a venue taking no money online", async () => {
+    const counter = { ...facts, onlinePayment: false, onlineMoney: false, testBooking: false, cancellationReviewed: false };
+    const steps = setupSteps(counter);
+    fetchMock.mockImplementation(async () => json({ venueId: 7, ...counter, dismissed: false, steps, complete: setupComplete(steps) }));
+    render(<SetupChecklist venueId={7} refreshKey="venues:1" onGo={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByText("1 step to go")).toBeTruthy();
+    expect(screen.queryByText("Review your cancellation and refund terms")).toBeNull();
   });
 });

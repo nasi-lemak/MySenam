@@ -195,6 +195,7 @@ const AVAILABLE: Capability[] = [
   available("manager-overrides", "booking", { theme: "accountability", featureRow: "Manager overrides of venue policies", configure: venues, staffAction: "policyOverrides" }),
   available("outages", "booking", { theme: "customers", featureRow: "Courts out of service", configure: courts(), staffAction: "outages" }),
   available("who-venue-is-for", "booking", { theme: "accountability", featureRow: "Who a venue is for, residents' guests", configure: venues, staffAction: "venueAccess" }),
+  available("venue-photos", "booking", { theme: "customers", featureRow: "Venue photos", configure: venues, staffAction: "photos" }),
   available("test-bookings", "booking", { theme: "admin", featureRow: "Test bookings before going live", configure: bookings, staffAction: "testBookings" }),
   available("day-list", "booking", { theme: "admin", featureRow: "The day list and starting a booking", configure: bookings, staffAction: null, requires: [] }),
   // ------------------------------------------------------------ pricing

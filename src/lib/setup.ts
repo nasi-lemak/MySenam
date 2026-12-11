@@ -1,4 +1,6 @@
 import { getDb } from "./db";
+import { readGuide } from "./guide/answers";
+import { setupComplete, setupSteps, takesMoneyOnline, type SetupFacts, type SetupStepState } from "./setup-steps";
 
 /**
  * How far a newly approved venue has got with setting itself up.
@@ -7,26 +9,23 @@ import { getDb } from "./db";
  * its owner's first sight of the dashboard was an empty day list with eight
  * tabs and no word on where to start. The checklist built on this says where:
  * courts and rates, then opening hours, then a booking of their own to see
- * what a customer sees — with taking payment online, photos and facilities,
- * and what the counter sells (passes, membership plans) as optional extras.
+ * what a customer sees, and, where money is taken online, the cancellation
+ * terms reviewed — with taking payment online, photos and facilities, and
+ * what the counter sells (passes, membership plans) as optional extras.
  *
- * Each step is read from what the venue has actually done, not ticked by
- * hand, except the hours: whether they are right is the owner's call, so
- * saving the venue's details, or saying they are right as they are, counts.
+ * This reads the venue's facts; which steps there are, which are needed and
+ * whether each is done is `setupSteps` (lib/setup-steps.ts), the one rule the
+ * venue guide's plan uses too (COM-04). Each step is read from what the venue
+ * has actually done, not ticked by hand, except the hours: whether they are
+ * right is the owner's call, so saving the venue's details, or saying they
+ * are right as they are, counts.
  */
-export interface VenueSetup {
+export interface VenueSetup extends SetupFacts {
   venueId: number;
-  courts: number;
-  detailsChecked: boolean;
-  testBooking: boolean;
-  onlinePayment: boolean;
-  /** Optional, like payment online: a cover photo and some facilities ticked. */
-  photos: boolean;
-  facilities: boolean;
-  /** Optional: something set up to sell at the counter, a pass or a membership plan still offered. */
-  counterSells: boolean;
   dismissed: boolean;
-  /** Everything but the optional step is done. */
+  /** The steps, needed or not and done or not (`setupSteps`), in the checklist's order. */
+  steps: SetupStepState[];
+  /** Every needed step done. */
   complete: boolean;
 }
 
@@ -64,8 +63,12 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
         "SELECT 1 FROM pass_products WHERE venue_id = ? AND retired_at IS NULL UNION ALL SELECT 1 FROM membership_plans WHERE venue_id = ? AND retired_at IS NULL LIMIT 1"
       )
       .get(venueId, venueId)) !== undefined;
-  return {
-    venueId,
+  // Money taken online, by the one rule (`takesMoneyOnline`): the facts the venue profile reads for it, read here the same way.
+  const payToHold = (await db.prepare("SELECT 1 FROM venues WHERE id = ? AND pay_to_hold = 1").get(venueId)) !== undefined;
+  const paidOnline = (await db.prepare("SELECT 1 FROM online_payments WHERE venue_id = ? AND status = 'paid' LIMIT 1").get(venueId)) !== undefined;
+  // The guide's review of the cancellation terms, read as the guide reads it (lib/guide/answers.ts).
+  const cancellationReviewed = (await readGuide(venueId)).acknowledged["cancellation-terms"] !== undefined;
+  const facts: SetupFacts = {
     courts,
     detailsChecked,
     testBooking,
@@ -73,8 +76,16 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
     photos,
     facilities,
     counterSells,
+    onlineMoney: takesMoneyOnline({ accountEnabled: onlinePayment, payToHold, paidOnline }),
+    cancellationReviewed,
+  };
+  const steps = setupSteps(facts);
+  return {
+    venueId,
+    ...facts,
     dismissed: await flag(key("dismissed", venueId)),
-    complete: courts > 0 && detailsChecked && testBooking,
+    steps,
+    complete: setupComplete(steps),
   };
 }
 

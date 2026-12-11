@@ -4,6 +4,7 @@ import { DEFAULT_PEAK } from "../time";
 import type { AnswerKey } from "./answers";
 import type { Say, SetupStep, StepContext, StepState } from "./plan";
 import { hasHistory, hasProgrammes, takesCounterPayments, usesOnlinePayments } from "./profile-types";
+import { setupStep as checklistStep, type SetupFacts, type SetupStepId } from "../setup-steps";
 
 /**
  * The setup steps (docs/features/venue-guide.md#setup-steps).
@@ -13,10 +14,12 @@ import { hasHistory, hasProgrammes, takesCounterPayments, usesOnlinePayments } f
  * it concerns, when it applies and why (from the profile and the answers),
  * how its state is read from the profile (never from a click), and what
  * existing screen it opens or existing editor it runs
- * (`action`; components/admin/guide/setup/actions.tsx). The first three
- * (`details`, `courts`, `test-booking`) are the existing checklist's three,
- * delegating to what `venueSetup` already says (`profile.setup`, never
- * recomputed). To add a step, add it here and its text to the staff
+ * (`action`; components/admin/guide/setup/actions.tsx). The steps the
+ * dashboard's checklist shows too (`details`, `courts`, `test-booking`,
+ * `cancellation-terms`, `online-payment`, `photos`, `memberships`) take whether
+ * they are needed and done from `setupSteps` (lib/setup-steps.ts), the one rule
+ * both read, over the checklist's own answers (`profile.setup`, never
+ * recomputed), so the two cannot disagree (COM-04). To add a step, add it here and its text to the staff
  * dictionaries (`src/lib/staff-i18n/guide-setup.ts`): a title, a why, and
  * `gs.more.<id>` for its longer explanation.
  *
@@ -64,6 +67,25 @@ export function reviewState(ctx: StepContext, id: string): StepState {
 
 const done = (yes: boolean, otherwise: StepState["status"] = "todo"): StepState => ({ status: yes ? "done" : otherwise });
 
+/** The facts the checklist's steps are read from, as this plan has them: the checklist's own answers, and the rest from the profile. */
+export function planFacts(ctx: StepContext): SetupFacts {
+  const p = ctx.profile;
+  return {
+    courts: p.setup.courts,
+    detailsChecked: p.setup.detailsChecked,
+    testBooking: p.setup.testBooking,
+    onlinePayment: p.setup.onlinePayment,
+    photos: p.setup.photos,
+    facilities: p.setup.facilities,
+    counterSells: p.commerce.membershipPlans + p.commerce.passProducts > 0,
+    onlineMoney: usesOnlinePayments(p),
+    cancellationReviewed: ctx.acknowledged["cancellation-terms"] !== undefined,
+  };
+}
+
+/** One of the checklist's steps, needed or not and done or not, by the one rule (lib/setup-steps.ts). */
+const checklist = (ctx: StepContext, id: SetupStepId) => checklistStep(planFacts(ctx), id);
+
 const noCourts = (ctx: StepContext): boolean => ctx.profile.setup.courts === 0;
 
 /** `state` for a step that cannot be done before there is a court: it says what it waits for. */
@@ -95,14 +117,14 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     effect: "open",
     titleKey: "gd.step.details.title",
     whyKey: "gd.step.details.why",
-    required: true,
+    required: (ctx) => checklist(ctx, "details").required,
     configure: { tab: "venues" },
     staffAction: "venueDetails",
     action: "hours",
     consequence: { key: "gs.step.details.consequence" },
     platformRule: { key: "gs.step.details.rule" },
     applies: () => ALWAYS,
-    state: (ctx) => done(ctx.profile.setup.detailsChecked),
+    state: (ctx) => done(checklist(ctx, "details").done),
   },
   {
     id: "copied-branch",
@@ -131,6 +153,21 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     staffAction: "addBranch",
     applies: (ctx) => (ctx.profile.branches.venues > 1 ? becauseFact("gd.because.fact.branches") : ctx.answers.branches === "several" ? becauseAnswer("branches") : null),
     state: (ctx) => (ctx.profile.branches.venues > 1 ? { status: "done" } : { status: "todo" }),
+  },
+  {
+    // The checklist's *Add a cover photo and your facilities*: optional, done with a photo and some facilities ticked.
+    id: "photos",
+    group: "identity",
+    capabilities: ["venue-photos"],
+    kind: "link",
+    effect: "add",
+    titleKey: "gs.step.photos.title",
+    whyKey: "gs.step.photos.why",
+    required: (ctx) => checklist(ctx, "photos").required,
+    configure: { tab: "venues" },
+    staffAction: "photos",
+    applies: () => ALWAYS,
+    state: (ctx) => done(checklist(ctx, "photos").done, "optional"),
   },
 
   // ---------------------------------------------------------------- resources
@@ -161,13 +198,13 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     effect: "add",
     titleKey: "gd.step.courts.title",
     whyKey: "gd.step.courts.why",
-    required: true,
+    required: (ctx) => checklist(ctx, "courts").required,
     configure: { tab: "courts" },
     staffAction: "courts",
     action: "resources",
     platformRule: { key: "gs.step.courts.rule" },
     applies: () => ALWAYS,
-    state: (ctx) => done(ctx.profile.setup.courts > 0),
+    state: (ctx) => done(checklist(ctx, "courts").done),
     recommend: (ctx) => {
       const band = ctx.answers.resources;
       if (!band) return null;
@@ -343,14 +380,15 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     titleKey: "gd.step.cancellation.title",
     whyKey: "gd.step.cancellation.why",
     // Where money is taken online, how it goes back is settled before customers pay; otherwise it is the venue's to look at.
-    required: (ctx) => usesOnlinePayments(ctx.profile),
+    required: (ctx) => checklist(ctx, "cancellation-terms").required,
     configure: { tab: "venues" },
     staffAction: "cancelPolicy",
     action: "cancellation",
     consequence: { key: "gd.step.cancellation.consequence" },
     platformRule: { key: "gs.step.cancellation.rule" },
     applies: () => ALWAYS,
-    state: (ctx) => reviewState(ctx, "cancellation-terms"),
+    // Done by the one rule (a manager's review), shown with when and by whom.
+    state: (ctx) => (checklist(ctx, "cancellation-terms").done ? reviewState(ctx, "cancellation-terms") : { status: "review-needed" }),
   },
   {
     id: "guardians",
@@ -534,8 +572,8 @@ export const SETUP_STEPS: readonly SetupStep[] = [
       return ctx.answers.channels ? becauseAnswer("channels") : ALWAYS;
     },
     state: (ctx) => {
-      // An enabled account is the checklist's own answer (profile.setup); a payment really taken is what verifies it.
-      if (!ctx.profile.setup.onlinePayment) return { status: "optional" };
+      // An enabled account is the checklist's own answer (lib/setup-steps.ts); a payment really taken is what verifies it.
+      if (!checklist(ctx, "online-payment").done) return { status: "optional" };
       const taken = ctx.profile.payments.online.firstPaymentTaken;
       return taken ? { status: "done", verified: true } : { status: "done", verified: false, note: { key: "gd.step.onlinePayment.unverified" } };
     },
@@ -598,7 +636,8 @@ export const SETUP_STEPS: readonly SetupStep[] = [
           : ctx.answers.customersDo?.includes("memberships")
             ? becauseAnswer("customersDo")
             : null,
-    state: (ctx) => done(ctx.profile.commerce.membershipPlans + ctx.profile.commerce.passProducts > 0),
+    // Something for the counter to sell, as the checklist's *What the counter sells* says (lib/setup-steps.ts).
+    state: (ctx) => done(checklist(ctx, "memberships").done),
   },
   {
     id: "tournaments",
@@ -626,14 +665,14 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     effect: "open",
     titleKey: "gd.step.testBooking.title",
     whyKey: "gd.step.testBooking.why",
-    required: true,
+    required: (ctx) => checklist(ctx, "test-booking").required,
     after: ["courts", "details"],
     configure: { tab: "bookings" },
     staffAction: "testBookings",
     action: "try-it",
     platformRule: { key: "gs.step.testBooking.rule" },
     applies: () => ALWAYS,
-    state: (ctx) => done(ctx.profile.setup.testBooking),
+    state: (ctx) => done(checklist(ctx, "test-booking").done),
   },
   {
     id: "launch",

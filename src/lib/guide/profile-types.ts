@@ -1,6 +1,7 @@
 import type { StaffText } from "../staff-text";
 import type { ResourceModel, SupportLevel } from "../activity-catalogue";
 import type { CounterMethod } from "../types";
+import { takesMoneyOnline } from "../setup-steps";
 
 /**
  * The venue profile: what the venue has, as a read model of its REAL saved
@@ -228,7 +229,7 @@ export interface VenueProfile {
     whatsappTransport: boolean;
   };
 
-  /** The existing checklist's own answers (lib/setup.ts), not recomputed. */
+  /** The checklist's own answers (lib/setup.ts `venueSetup`), not recomputed; which steps they make is lib/setup-steps.ts. */
   setup: {
     courts: number;
     detailsChecked: boolean;
@@ -320,8 +321,8 @@ export function hasHistory(p: VenueProfile): boolean {
 
 /** Customers can pay through the venue's own online account, or the venue has said it will. */
 export function usesOnlinePayments(p: VenueProfile): boolean {
-  const o = p.payments.online;
-  return o.accountEnabled || p.policies.payToHold || p.history.onlinePayments > 0;
+  // The one rule, which the checklist's `venueSetup` uses too (lib/setup-steps.ts).
+  return takesMoneyOnline({ accountEnabled: p.payments.online.accountEnabled, payToHold: p.policies.payToHold, paidOnline: p.history.onlinePayments > 0 });
 }
 
 export const takesCounterPayments = (p: VenueProfile): boolean => p.channels.counter || p.payments.counterMethods.length > 0;

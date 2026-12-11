@@ -532,12 +532,18 @@ today*.
 
 A live venue's set-up checklist is one line above the list on this tab only
 (its title, the steps left and *Show*), open on request; a draft venue keeps
-it whole on every tab. Its optional step *What the counter sells* is done once
+it whole on every tab. Its steps, and which are needed and done, are the venue
+guide's setup plan's own ([one list of setup steps](venue-guide.md#the-checklist-and-the-journey)):
+where money is taken online it keeps *Review your cancellation and refund terms*
+among the steps left until a manager records the review in the guide. Its
+optional step *What the counter sells* is done once
 the venue sells a pass or membership; the Customers & sales screen says,
 when there is nothing to sell, that a manager adds it (or, to a manager,
 where). *Your booking link* is on Venue details, not above the day list.
 
-Tests: `tests/components/today-overview.test.tsx`.
+Tests: `tests/components/today-overview.test.tsx`,
+`tests/components/setup-checklist.test.tsx`,
+`tests/setup-plan-agreement.test.ts`.
 
 ### More time on a booking
 
@@ -1753,8 +1759,8 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   it does not run is ignored. The current tab is marked for screen readers
   (`aria-current`) as well as by colour (`components/admin/place.tsx`).
 - **The set-up checklist at the top of the dashboard has a longer form.** Its
-  three steps are the first three of the *Guide → Set up* journey, read from the
-  same answers; the journey adds the questions, the plan and *Try it*
+  steps are the *Guide → Set up* plan's, needed and done by the same rule
+  (`setupSteps`); the journey adds the questions, the rest of the plan and *Try it*
   ([the setup journey](venue-guide.md#the-setup-journey)).
 - **A small "?" beside some controls explains them.** On the screens for booking
   rules, shared and linked courts, peak and dated prices, discounts, passes and

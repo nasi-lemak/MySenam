@@ -109,6 +109,13 @@ const rows = [
     "Dua tempahan tidak boleh bertindih pada ruang yang sama, dan gelanggang berpaut disemak bersama: MySenam menguatkuasakannya apa sahaja yang anda tetapkan.",
     "两个预订永远不会在同一空间重叠，关联的场地会一并检查：无论您如何设置，MySenam 都会执行。",
   ],
+  ["gs.step.photos.title", "Add a cover photo and your facilities", "Tambah foto muka depan dan kemudahan anda", "添加封面照片和您的设施"],
+  [
+    "gs.step.photos.why",
+    "Players choose by these: a photo of your courts, and what you have, such as showers, parking, a surau or air-con.",
+    "Pemain memilih berdasarkan perkara ini: foto gelanggang anda, dan kemudahan yang ada, seperti bilik mandi, tempat letak kereta, surau atau penghawa dingin.",
+    "球员会据此选择：您场地的照片，以及您有哪些设施，例如淋浴间、停车场、祈祷室或冷气。",
+  ],
   ["gs.step.prices.title", "Check your prices", "Semak harga anda", "核对您的价格"],
   ["gs.step.prices.why", "Each court has a price per hour for off-peak and for peak times.", "Setiap gelanggang mempunyai harga sejam untuk waktu luar puncak dan waktu puncak.", "每个场地都有非高峰和高峰时段的每小时价格。"],
   [
@@ -355,6 +362,12 @@ const rows = [
     "Each branch is its own venue with its own courts, staff, prices and bookings. When you add a branch you can start it from an existing one, which copies the set-up but never customers, money or secrets. A business manager adds branches.",
     "Setiap cawangan ialah pusat tersendiri dengan gelanggang, kakitangan, harga dan tempahannya sendiri. Apabila anda menambah cawangan, anda boleh memulakannya daripada yang sedia ada, yang menyalin persediaan tetapi tidak pernah pelanggan, wang atau rahsia. Pengurus perniagaan menambah cawangan.",
     "每家分店都是独立的场馆，有自己的场地、员工、价格和预订。添加分店时可以从现有分店新建，这会复制设置，但绝不复制客户、资金或密钥。分店由企业经理添加。",
+  ],
+  [
+    "gs.more.photos",
+    "Add a cover photo and tick the facilities you have under {place}: both show on your venue's page and in search. It is optional, and done once there is a photo and at least one facility.",
+    "Tambah foto muka depan dan tandakan kemudahan yang ada di bawah {place}: kedua-duanya dipaparkan pada halaman pusat anda dan dalam carian. Ia pilihan, dan selesai apabila ada foto dan sekurang-kurangnya satu kemudahan.",
+    "请在“{place}”中添加封面照片并勾选您拥有的设施：两者都会显示在您的场馆页面和搜索结果中。此项可选，有一张照片和至少一项设施即算完成。",
   ],
   [
     "gs.more.activities",

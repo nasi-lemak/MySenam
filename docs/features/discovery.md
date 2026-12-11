@@ -387,8 +387,8 @@ can compare venues and search by it.
 ## Venue photos
 
 A cover and up to five more, under *Venue details → Photos*. All optional:
-nothing waits on them, going live included, and the setup checklist only
-suggests them.
+nothing waits on them, going live included, and the setup checklist and the
+guide's setup plan only suggest them.
 
 - **Only real pictures.** JPEG, PNG or WebP, up to 15 MB and 50 megapixels,
   checked by what the file is rather than its name, and by the decoder as

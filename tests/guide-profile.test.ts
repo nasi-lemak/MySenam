@@ -271,6 +271,8 @@ describe("the plan and readiness over real venues", () => {
     // The three of the checklist among the steps every venue is shown (the setup journey's own list): no coach, class, branch or tournament step.
     expect(view.plan.items.map((i) => i.id)).toEqual([
       "details",
+      // The checklist's optional photos and facilities, in the plan too (COM-04).
+      "photos",
       "courts",
       "prices",
       "peak-hours",
