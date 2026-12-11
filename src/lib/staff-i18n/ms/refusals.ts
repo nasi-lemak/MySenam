@@ -541,7 +541,7 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "The MSIC code is five digits, like 93119.": "Kod MSIC ialah lima digit, contohnya 93119.",
   "The account could not be created.": "Akaun tidak dapat dicipta.",
   "The colour is a hex code like #1d4ed8.": "Warna ialah kod heks seperti #1d4ed8.",
-  "The court is paid for already: settle your share with the host.": "Gelanggang sudah dibayar: selesaikan bahagian anda dengan hos.",
+  "The court is paid already, so this game takes no shares: you have nothing to pay for it.": "Gelanggang sudah dibayar, jadi permainan ini tidak mengambil sebarang bahagian: anda tidak perlu membayar apa-apa untuknya.",
   "The discount is 5% to 50%.": "Diskaun ialah 5% hingga 50%.",
   "The discount must be a whole number above zero.": "Diskaun mesti nombor bulat melebihi sifar.",
   "The draw is made already, or it is over.": "Undian sudah dibuat, atau ia sudah tamat.",

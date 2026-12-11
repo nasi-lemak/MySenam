@@ -87,9 +87,11 @@ export function GameSummary({
         </dd>
         <dt className={label}>{t("games.sum.cost")}</dt>
         <dd data-testid="game-summary-cost">
-          {g.share > 0
-            ? t(g.payOnline ? "games.sum.payOnline" : "games.sum.payVenue", { amount: g.share.toFixed(2), venue: g.venueName })
-            : t("games.sum.payFree")}{" "}
+          {g.share > 0 && g.courtPaid
+            ? t("games.sum.courtPaid")
+            : g.share > 0
+              ? t(g.payOnline ? "games.sum.payOnline" : "games.sum.payVenue", { amount: g.share.toFixed(2), venue: g.venueName })
+              : t("games.sum.payFree")}{" "}
           {t("games.sum.noHostMoney")}
         </dd>
       </dl>
@@ -110,7 +112,7 @@ export function GameSummary({
           <li>{t("games.sum.leave")}</li>
           <li>{t("games.sum.calledOff")}</li>
           <li>{t("games.sum.notFull")}</li>
-          {g.share > 0 && <li>{t("games.sum.shareChange")}</li>}
+          {g.share > 0 && !g.courtPaid && <li>{t("games.sum.shareChange")}</li>}
         </ul>
       </details>
     </section>

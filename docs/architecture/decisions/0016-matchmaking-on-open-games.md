@@ -44,4 +44,10 @@
   ratings and teams that persist across tournaments were left open here and are
   since decided ([ADR 0031](0031-ratings-from-a-ledger-of-results.md); the
   rules above bind them unchanged); messages between players are left to the
-  [roadmap](../../roadmap/roadmap.md).
+  [roadmap](../../roadmap/roadmap.md). Two cases the rules above did not settle
+  were decided by the owner on 11 December 2026, within them: a court already
+  paid in full takes no shares through the app, rather than leaving one to
+  pass between players (*no new money*); and on a booking sold by the place
+  each player takes one of the places the booking holds, so a game never
+  overruns a resource's places (*capacity under one lock*). Both are in
+  [open games](../../features/matchmaking.md#hosting-and-joining).

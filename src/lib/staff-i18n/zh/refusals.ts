@@ -541,7 +541,7 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "The MSIC code is five digits, like 93119.": "MSIC 代码为五位数字，例如 93119。",
   "The account could not be created.": "无法创建账户。",
   "The colour is a hex code like #1d4ed8.": "颜色须为十六进制代码，例如 #1d4ed8。",
-  "The court is paid for already: settle your share with the host.": "场地费已付清：请与发起人结算您的份额。",
+  "The court is paid already, so this game takes no shares: you have nothing to pay for it.": "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。",
   "The discount is 5% to 50%.": "优惠为 5% 至 50%。",
   "The discount must be a whole number above zero.": "优惠必须是大于零的整数。",
   "The draw is made already, or it is over.": "已经抽签，或比赛已结束。",

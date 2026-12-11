@@ -543,7 +543,7 @@ export const REFUSAL_SENTENCES = [
   "The MSIC code is five digits, like 93119.",
   "The account could not be created.",
   "The colour is a hex code like #1d4ed8.",
-  "The court is paid for already: settle your share with the host.",
+  "The court is paid already, so this game takes no shares: you have nothing to pay for it.",
   "The discount is 5% to 50%.",
   "The discount must be a whole number above zero.",
   "The draw is made already, or it is over.",

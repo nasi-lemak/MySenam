@@ -57,8 +57,10 @@ interface MyBooking {
   sport: Sport;
   /** Set on a weekly booking (from /api/my/bookings). */
   seriesCode?: string | null;
-  /** The most players a game on it can look for: ten, or more where the venue lets one booking take more. */
+  /** The most players a game on it can look for: ten, or more where the venue lets one booking take more; on a resource with places, those it holds beyond the booker's own. */
   mostSpots?: number;
+  /** Paid in full already: a game on it takes no shares (B113). */
+  paymentStatus?: string;
   venueId?: number;
 }
 
@@ -957,6 +959,11 @@ function MyGames({
             {g.mine?.status === "accepted" && g.share > 0 &&
               (g.mine.paid ? (
                 <span className="text-xs font-semibold text-emerald-700">{t("games.paid")}</span>
+              ) : g.courtPaid ? (
+                // The court is paid in full: no share is taken, and nobody is told to pay the host (B113).
+                <span className="text-xs text-slate-600" data-testid={`court-paid-${g.id}`}>
+                  {t("games.courtPaid")}
+                </span>
               ) : g.payOnline ? (
                 <button
                   onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })}
@@ -1070,7 +1077,8 @@ function MyMarks({ t, marks, act, max }: { t: T; marks: MyMark[]; act: (url: str
 function useMyGroups(): { id: number; name: string }[] {
   const [groups, setGroups] = useState<{ id: number; name: string }[]>([]);
   useEffect(() => {
-    fetch("/api/groups", { cache: "no-store" })
+    // Read by the person's own membership, never sifted from the first page of every public group (B119).
+    fetch("/api/groups?mine=1", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : { groups: [] }))
       .then((d) =>
         setGroups(
@@ -1099,6 +1107,8 @@ function Glance({ t, g }: { t: T; g: OpenGame }) {
     <p className="mt-1 text-xs font-medium text-slate-700" data-testid={`glance-${g.id}`}>
       {g.share <= 0
         ? t("games.glance.in", { in: count })
+        : g.courtPaid
+          ? t("games.glance.courtPaid", { in: count, paid })
         : owed > 0
           ? t("games.glance.inPaidOwed", { in: count, paid, owed: owed.toFixed(2) })
           : t("games.glance.inPaid", { in: count, paid })}
@@ -1327,8 +1337,10 @@ function OpenOne({
       slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
   );
   const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? upcoming[0];
+  // A booking already paid in full takes no shares (B113): the game is free to join, and the form says so.
+  const courtPaid = chosen?.paymentStatus === "paid";
   // Split the court evenly among everybody playing, to the 50 sen.
-  const suggested = chosen ? Math.ceil((chosen.totalPrice / (spots + 1)) * 2) / 2 : 0;
+  const suggested = chosen && !courtPaid ? Math.ceil((chosen.totalPrice / (spots + 1)) * 2) / 2 : 0;
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
@@ -1346,7 +1358,7 @@ function OpenOne({
                 bookingCode: chosen!.code,
                 spots,
                 level: level || null,
-                share: share === "" ? suggested : Number(share),
+                share: courtPaid ? 0 : share === "" ? suggested : Number(share),
                 autoAccept,
                 note,
                 who: whoCan,
@@ -1406,7 +1418,8 @@ function OpenOne({
               min={0}
               step={0.5}
               placeholder={String(suggested)}
-              value={share}
+              value={courtPaid ? "0" : share}
+              disabled={courtPaid}
               onChange={(e) => setShare(e.target.value)}
               className={`w-24 ${input}`}
             />
@@ -1471,7 +1484,7 @@ function OpenOne({
             onChange={(e) => setNote(e.target.value)}
             className={`min-w-0 flex-1 ${input}`}
           />
-          {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spots} share={share === "" ? suggested : Number(share)} />}
+          {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spots} share={share === "" ? suggested : Number(share)} courtPaid={courtPaid} />}
           <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("games.openIt")}</button>
         </form>
       )}

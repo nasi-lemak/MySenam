@@ -10,9 +10,10 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { createApiKey } from "../src/lib/api-keys";
 import { registerUser } from "../src/lib/auth";
-import { gamePlayersOf, MOST_GAME_PLAYERS, mostPerBookingAllowed, mostSplitParts, mostSpots, placesPerBooking } from "../src/lib/court-activities";
+import { gamePlayersOf, gameSpotsOn, MOST_GAME_PLAYERS, mostPerBookingAllowed, mostSplitParts, mostSpots, placesPerBooking } from "../src/lib/court-activities";
 import { activity, allActivities, setActivities } from "../src/lib/activity-registry";
-import { openGame } from "../src/lib/games";
+import { askToJoin, editGame, gameById, hostableBookings, notHostable, openGame } from "../src/lib/games";
+import { withdrawPlace } from "../src/lib/place-withdrawals";
 import { createActivity } from "../src/lib/activities";
 import { createResources } from "../src/lib/resources";
 import { createBooking, createCourt, createGroupBooking, getCourt, listUserBookings, listVenues, updateCourt } from "../src/lib/store";
@@ -214,5 +215,61 @@ describe("how many a game looks for, by activity", () => {
       error: "Look for 1 to 21 players.",
     });
     expect(await openGame(host.user.id, { bookingCode: made.booking.code, spots: 21, level: null, share: 0, autoAccept: true })).toMatchObject({ ok: true });
+  });
+});
+
+describe("a game on a booking sold by the place (B114)", () => {
+  /** A signed-up player of this file's own. */
+  async function account(name: string) {
+    const made = await registerUser({ name, email: `${name.toLowerCase().replace(/\s+/g, ".")}@places.my`, phone: phone(), password: "a long enough password" });
+    if (!made.ok) throw new Error(made.error);
+    return made.user;
+  }
+
+  it("looks only for the places the booking holds beyond the host's own, so a booking of one place opens none", () => {
+    const shared = { capacity: 25, perPlayer: false, maxPlayers: null };
+    expect(gameSpotsOn(shared, "kayak", 1)).toBe(0);
+    expect(gameSpotsOn(shared, "kayak", 4)).toBe(3);
+    // A court hired whole is unchanged: ten, or what its activity's game takes.
+    expect(gameSpotsOn({ capacity: 1, perPlayer: false, maxPlayers: null }, "badminton", 1)).toBe(10);
+    expect(gameSpotsOn({ capacity: 1, perPlayer: false, maxPlayers: null }, "futsal", 1)).toBe(13);
+  });
+
+  it("is refused on a booking of one place, with the reason, and not offered for hosting", async () => {
+    const host = await account("Solo Paddler");
+    const made = await createBooking({ courtId: doubles, ...at(17), name: host.name, phone: host.phone, userId: host.id, players: 1 });
+    if (!made.ok) throw new Error(made.error);
+    expect(await openGame(host.id, { bookingCode: made.booking.code, spots: 1, level: null, share: 0, autoAccept: true })).toMatchObject({
+      ok: false,
+      code: "GAME_ONE_PLACE",
+      status: 409,
+    });
+    expect(await hostableBookings(host.id)).not.toContain(made.booking.code);
+    expect(await notHostable(host.id)).toEqual([expect.objectContaining({ code: made.booking.code, errorCode: "GAME_ONE_PLACE" })]);
+    expect((await listUserBookings(host.id)).find((b) => b.code === made.booking.code)?.mostSpots).toBe(0);
+  });
+
+  it("gives each player one of the booking's own places, under the game's lock, and never more", async () => {
+    const host = await account("Group Paddler");
+    const made = await createBooking({ courtId: doubles, ...at(18), name: host.name, phone: host.phone, userId: host.id, players: 4 });
+    if (!made.ok) throw new Error(made.error);
+    const code = made.booking.code;
+    expect((await listUserBookings(host.id)).find((b) => b.code === code)?.mostSpots).toBe(3);
+    expect(await openGame(host.id, { bookingCode: code, spots: 4, level: null, share: 0, autoAccept: true })).toMatchObject({
+      ok: false,
+      code: "GAME_PLACES_HELD",
+      vars: { places: 4, most: 3 },
+    });
+    const opened = await openGame(host.id, { bookingCode: code, spots: 3, level: null, share: 0, autoAccept: true, waitlist: false });
+    if (!opened.ok) throw new Error(opened.error);
+    // Three people, at once, take the three places the booking paid for; a fourth finds it full.
+    const players = await Promise.all(["One", "Two", "Three", "Four"].map((x) => account(`Paddler ${x}`)));
+    const answers = await Promise.all(players.map((p) => askToJoin(p, opened.game.id)));
+    expect(answers.filter((a) => a.ok)).toHaveLength(3);
+    expect(answers.filter((a) => !a.ok)).toEqual([expect.objectContaining({ error: "That game is full." })]);
+    expect((await gameById(opened.game.id))?.joined).toBe(3);
+    // The game cannot then look for more than the booking holds, and the booking cannot give up places under it.
+    expect(await editGame(host.id, opened.game.id, { spots: 4 })).toMatchObject({ ok: false, code: "GAME_PLACES_HELD" });
+    expect(await withdrawPlace(made.booking.id, { unnamed: 1 }, { kind: "customer", userId: host.id, name: host.name })).toMatchObject({ ok: false, code: "ENT_WITHDRAW_GAME" });
   });
 });

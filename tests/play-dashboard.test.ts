@@ -263,6 +263,11 @@ describe("waiting on others", () => {
     expect(translator("en")(owed.label, owed.vars)).toMatch(/^Pay your RM\s?5\.00 share at the venue/);
     // The host owes no share; paid, it is gone.
     expect((await playDashboard(host.id)).waiting).toEqual([]);
+    // The court paid in full, the game takes no more shares, and none is asked for (B113).
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(playing.game.bookingId);
+    expect((await playDashboard(guest.id)).waiting.map((i) => i.kind)).toEqual(["game_asked"]);
+    await getDb().prepare("UPDATE bookings SET payment_status = 'unpaid' WHERE id = ?").run(playing.game.bookingId);
+    expect((await playDashboard(guest.id)).waiting.map((i) => i.kind)).toContain("share_owed");
     await getDb().prepare("UPDATE open_game_players SET paid_at = now() WHERE game_id = ? AND user_id = ?").run(playing.game.id, guest.id);
     expect((await playDashboard(guest.id)).waiting.map((i) => i.kind)).toEqual(["game_asked"]);
   });

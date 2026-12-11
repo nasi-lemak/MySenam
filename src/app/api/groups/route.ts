@@ -1,15 +1,24 @@
 import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { createGroup, listGroups } from "@/lib/groups";
+import { createGroup, listGroups, myGroups } from "@/lib/groups";
 import { rateLimit } from "@/lib/rate-limit";
 import type { Sport } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** Community groups to ask to join, `?sport=&area=&offset=`; signed in, your own too, with where you stand (lib/groups.ts). */
+/**
+ * Community groups to ask to join, `?sport=&area=&offset=`; signed in, your own too, with where you stand (lib/groups.ts).
+ * `?mine=1`: only the open groups you are a member of, the ones you may invite to a game or give its roll call to, read
+ * by your own membership (`myGroups`, B119); signed in only.
+ */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
+  if (q.get("mine") === "1") {
+    const me = await getSessionUser(req);
+    if (!me) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+    return NextResponse.json({ groups: await myGroups(me.id), signedIn: true });
+  }
   const sport = q.get("sport");
   if (sport && !(await isActivity(sport))) return NextResponse.json({ error: "Unknown sport." }, { status: 400 });
   const user = await getSessionUser(req);

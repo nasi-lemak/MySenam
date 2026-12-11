@@ -77,6 +77,6 @@ export async function POST(req: NextRequest) {
     adultsOnly: body.adultsOnly === true,
     rollCallGroupId: body.groupId === undefined || body.groupId === null ? null : (body.groupId as number),
   });
-  if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status ?? 400 });
+  if (!result.ok) return NextResponse.json({ error: result.error, code: result.code, vars: result.vars }, { status: result.status ?? 400 });
   return NextResponse.json({ game: result.game }, { status: 201 });
 }

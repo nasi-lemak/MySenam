@@ -215,14 +215,14 @@ async function gameItems(personId: number): Promise<{ items: PlayItem[]; waiting
     // The next game they host or have a place in, with what they owe the venue for it when they are a player.
     db
       .prepare(
-        `SELECT ${GAME_COLUMNS}, g.host_id, g.share::float AS share, mp.paid_at IS NOT NULL AS paid,
+        `SELECT ${GAME_COLUMNS}, g.host_id, g.share::float AS share, mp.paid_at IS NOT NULL AS paid, (b.payment_status = 'paid') AS court_paid,
                 EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online
            FROM ${GAME_FROM} LEFT JOIN open_game_players mp ON mp.game_id = g.id AND mp.user_id = ? AND mp.status = 'accepted'
           WHERE g.status <> 'cancelled' AND b.status = 'confirmed' AND COALESCE(g.was_date, b.date) >= ?
             AND (g.host_id = ? OR mp.id IS NOT NULL)
           ${order}`
       )
-      .all(personId, since, personId) as Promise<(GameRow & { host_id: number; share: number; paid: boolean; pay_online: boolean })[]>,
+      .all(personId, since, personId) as Promise<(GameRow & { host_id: number; share: number; paid: boolean; court_paid: boolean; pay_online: boolean })[]>,
     // Invited, the invitation still standing.
     db
       .prepare(
@@ -290,8 +290,9 @@ async function gameItems(personId: number): Promise<{ items: PlayItem[]; waiting
 
   const waiting: PlayItem[] = [];
   for (const r of toCome(asked)) waiting.push(gameItem(r.status === "requested" ? "game_asked" : "game_waitlisted", r, false));
-  // The share they owe for the next game they play in (not host), unpaid: online or at the venue's counter.
-  const owed = coming.find((r) => r.host_id !== personId && !r.paid && Number(r.share) > 0);
+  // The share they owe for the next game they play in (not host), unpaid: online or at the venue's counter. None once the
+  // court is paid in full: the game takes no more shares (B113).
+  const owed = coming.find((r) => r.host_id !== personId && !r.paid && !r.court_paid && Number(r.share) > 0);
   if (owed) waiting.push({ ...gameItem("share_owed", owed, false, { amount: Number(owed.share).toFixed(2) }), label: owed.pay_online ? "pdash.shareOwedOnline" : "pdash.shareOwedVenue" });
   return { items, waiting };
 }

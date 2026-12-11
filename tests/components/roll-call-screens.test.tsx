@@ -222,6 +222,28 @@ describe("opening a game with a group", () => {
     expect(posts("/api/games/series")[0].body).toMatchObject({ bookingCode: "MS-WEEK1", groupId: 7 });
   });
 
+  it("offers a member's older group, read by their own membership however many newer public groups there are (B119)", async () => {
+    // The first page of every group: thirty newer public ones, none the player's. Their own groups are asked for apart.
+    routes["GET /api/groups"] = {
+      body: { groups: Array.from({ length: 30 }, (_, i) => ({ id: 100 + i, name: `Newer ${i}`, status: "active", mine: null })) },
+    };
+    routes["GET /api/groups?mine=1"] = { body: { groups: [{ id: 40, name: "Old crowd", status: "active", mine: { memberId: 4, role: "member", status: "member" } }] } };
+    routes["/api/my/bookings"] = { body: { bookings } };
+    mine.hosting = [game({ id: 15, yours: true, players: [] })];
+    render(<GamesPage />);
+    await settle();
+    const select = screen.getByLabelText("Invite a group") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["No group", "Old crowd"]);
+    // A hosted game's *Invite a group* reads the same.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Invite a group" }));
+    });
+    expect(within(screen.getByTestId("my-groups")).getByRole("button", { name: "Old crowd" })).toBeTruthy();
+    const asked = calls.filter((c) => c.url.startsWith("/api/groups")).map((c) => c.url);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked.every((u) => u === "/api/groups?mine=1")).toBe(true);
+  });
+
   it("asks nothing about groups of a player in none", async () => {
     routes["/api/groups"] = { body: { groups: [] } };
     routes["/api/my/bookings"] = { body: { bookings } };

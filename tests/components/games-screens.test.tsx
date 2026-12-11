@@ -267,6 +267,18 @@ describe("the /games page, signed in", () => {
     expect(within(playing).queryByRole("button", { name: /Pay my/ })).toBeNull();
   });
 
+  it("says shares are closed on a game whose court is paid in full, and offers no payment, nor the host to pay (B113)", async () => {
+    mine.playing = [game({ id: 17, courtPaid: true, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
+    mine.hosting = [game({ id: 15, yours: true, courtPaid: true, joined: 2, players: [] })];
+    render(<GamesPage />);
+    await settle();
+    const playing = screen.getByTestId("playing-17");
+    expect(within(playing).getByTestId("court-paid-17").textContent).toBe("Court paid: no share to pay");
+    expect(within(playing).queryByRole("button", { name: /Pay my/ })).toBeNull();
+    expect(playing.textContent).not.toMatch(/pay the host|with the host/i);
+    expect(screen.getByTestId("glance-15").textContent).toBe("2 in · 0 paid · court paid, no more shares");
+  });
+
   it("opens one of the player's upcoming bookings, suggesting a share that splits the court evenly", async () => {
     routes["/api/my/bookings"] = {
       body: {

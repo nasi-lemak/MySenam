@@ -26,7 +26,7 @@ import { isMarketplace, isSyntheticInstall } from "./mode";
 import { baseUrl } from "./outbox";
 import { saveProfile } from "./player-profiles";
 import { region } from "./region";
-import { createBooking, listVenues, setPaymentStatus } from "./store";
+import { createBooking, listVenues } from "./store";
 import { acceptInvitation, createInviteLink, createTeam } from "./teams";
 import { addDays, todayISO } from "./time";
 import { createTournament, enter as enterTournament } from "./tournaments";
@@ -236,14 +236,14 @@ export async function makePersonas(opts: { adminId: number }): Promise<PersonaRe
       );
     }
 
-    // A court booked by its host and opened as a game: the free hour nearest the early evening, when people play.
+    // A court booked by its host and opened as a game: the free hour nearest the early evening, when people play. The
+    // court stays unpaid, so the players' shares go to the venue towards it: a court paid in full takes no shares (B113).
     const hosted = async (host: { id: number; name: string; phone: string; email: string }, date: string, input: { spots: number; autoAccept: boolean; level: "beginner" | "intermediate" | "advanced" | null }) => {
       const hours = Array.from({ length: venue.closeHour - venue.openHour }, (_, k) => venue.openHour + k).sort((a, b) => Math.abs(a - 19.4) - Math.abs(b - 19.4));
       for (const hour of hours) {
         for (const court of courts) {
           const booked = await createBooking({ courtId: court.id, date, hours: [hour], name: host.name, phone: host.phone, email: host.email, userId: host.id });
           if (!booked.ok) continue;
-          await setPaymentStatus(booked.booking.code, true);
           const share = Math.round((Number(booked.booking.totalPrice ?? 0) / (input.spots + 1)) * 100) / 100;
           const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: input.spots, level: input.level, share, autoAccept: input.autoAccept, visibility: "public" });
           return game;
