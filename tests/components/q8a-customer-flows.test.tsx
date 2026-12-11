@@ -60,6 +60,9 @@ const show = async (node: React.ReactNode, locale: "en" | "ms" | "zh" | "ta" = "
   await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 };
 const called = (part: string) => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes(part));
+/** The booking's phone each request to an address sent, in its header (lib/booking-phone.ts): never in the address. */
+const phonesTo = (address: string) =>
+  fetchMock.mock.calls.filter(([u]) => String(u) === address).map(([, init]) => new Headers((init as RequestInit | undefined)?.headers).get("X-Booking-Phone"));
 
 const HOLD_UNTIL = "2030-05-01 10:45:00";
 const heldBooking = {
@@ -226,7 +229,8 @@ describe("My Booking, signed in", () => {
     expect(screen.getByText("Find a booking by its code")).toBeTruthy();
     await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
     // Opened by its own code and the number it was booked with, as a lookup would be.
-    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=MS-SOON01&phone=0199999999");
+    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=MS-SOON01");
+    expect(phonesTo("/api/bookings?code=MS-SOON01")[0]).toBe("0199999999");
     expect(screen.queryByTestId("my-bookings")).toBeNull();
     await act(async () => void screen.getByRole("button", { name: /All my bookings/ }).click());
     expect(screen.getByTestId("my-bookings")).toBeTruthy();
@@ -295,7 +299,8 @@ describe("My Booking, signed in", () => {
     // A code typed loosely still finds it; found, it is remembered by its own link.
     fireEvent.change(screen.getByPlaceholderText("MS-XXXXXX"), { target: { value: "soon01" } });
     await act(async () => void fireEvent.submit(screen.getByRole("button", { name: "Find my booking" }).closest("form")!));
-    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=SOON01&phone=0123000111");
+    expect(called("/api/bookings?")[0]).toBe("/api/bookings?code=SOON01");
+    expect(phonesTo("/api/bookings?code=SOON01")[0]).toBe("0123000111");
     const kept = JSON.parse(window.localStorage.getItem("mysenam.bookings")!) as { code: string; link: string }[];
     expect(kept[0]).toMatchObject({ code: "MS-SOON01", link: "/my-booking?code=MS-SOON01&t=abc.def" });
     window.localStorage.clear();
@@ -404,7 +409,8 @@ describe("the account's bookings (X2-4, X2-11)", () => {
     expect(screen.getByTestId("hold-notice").textContent).toContain("Held until");
     expect(screen.getByRole("button", { name: /Pay RM22 online/ })).toBeTruthy();
     await act(async () => void screen.getByRole("button", { name: "Change date or time" }).click());
-    expect(called("/api/bookings/reschedule?code=MS-HELD01&phone=0123000111").length).toBeGreaterThan(0);
+    expect(called("/api/bookings/reschedule?code=MS-HELD01&date=").length).toBeGreaterThan(0);
+    expect(phonesTo(called("/api/bookings/reschedule?code=MS-HELD01&date=")[0])[0]).toBe("0123000111");
   });
 
   it("past the cutoff, where the venue lets a court be given back, offers that, nothing refunded", async () => {

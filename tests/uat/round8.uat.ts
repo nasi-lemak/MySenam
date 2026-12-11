@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { bookCourt, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { bookCourt, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, withBookingPhoneHeader, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -399,7 +399,7 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
       await p.getByRole("button", { name: "Cancel booking" }).click();
       await confirmOnPage(p);
       await p.getByText("Cancelled", { exact: true }).waitFor();
-      const res = await laptop.api("GET", `/api/bookings?code=${code}&phone=${encodeURIComponent(customer.phone)}`);
+      const res = await laptop.api("GET", `/api/bookings?code=${code}`, undefined, withBookingPhoneHeader(customer.phone));
       expect((res.body.booking as { status: string }).status).toBe("cancelled");
     });
 

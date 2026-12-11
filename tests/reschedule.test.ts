@@ -20,6 +20,7 @@ import { addDays, isPeakMinute, todayISO } from "../src/lib/time";
 import { updatePolicy } from "../src/lib/booking-policy";
 import { POST as customerPost, GET as customerGet } from "../src/app/api/bookings/reschedule/route";
 import { POST as staffPost } from "../src/app/api/admin/bookings/reschedule/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * Changing a booking's day or time, keeping its code and payment: the step
@@ -224,7 +225,7 @@ describe("the endpoints", () => {
     expect((await ok.json()).booking).toMatchObject({ code: b.code, startHour: 12 });
 
     const listed = await customerGet(
-      new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&phone=${who}&date=${date}`)
+      withPhone(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&date=${date}`), who)
     );
     expect((await listed.json()).options.length).toBeGreaterThan(0);
 
@@ -250,7 +251,7 @@ describe("the endpoints", () => {
     const who = phone();
     const b = await book(c1.id, [9], date, who);
     const list = () =>
-      customerGet(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&phone=${who}&date=${date}`));
+      customerGet(withPhone(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&date=${date}`), who));
     expect((await (await list()).json()).options.length).toBeGreaterThan(0);
 
     await getDb().prepare("UPDATE venues SET cancel_cutoff_hours = 72 WHERE id = ?").run(c1.venueId);
@@ -260,7 +261,7 @@ describe("the endpoints", () => {
       expect((await (await list()).json()).options.length).toBeGreaterThan(0);
       const who2 = phone();
       const b2 = await book(c1.id, [11], date, who2);
-      const late = await customerGet(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b2.code}&phone=${who2}&date=${date}`));
+      const late = await customerGet(withPhone(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b2.code}&date=${date}`), who2));
       expect(late.status).toBe(409);
       expect(await late.json()).toMatchObject({ code: "RESCHEDULE_CUTOFF", vars: { n: 72 } });
       // Staff still see where it could go.
@@ -311,9 +312,9 @@ describe("booking again", () => {
     expect(url).toMatch(new RegExp(`^/venue/${c1.venueId}\\?date=${next}&sport=badminton&court=(?!${c1.id}&)\\d+&start=1020&minutes=120$`));
     void c2;
 
-    const res = await GET(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}&phone=${who}`));
+    const res = await GET(withPhone(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}`), who));
     expect((await res.json()).url).toBe(url);
-    expect((await GET(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}&phone=0100000000`))).status).toBe(404);
+    expect((await GET(withPhone(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}`), "0100000000"))).status).toBe(404);
     expect((await GET(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}`))).status).toBe(404);
   });
 });

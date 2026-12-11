@@ -4,6 +4,7 @@ import { makeupForGuest, makeupOptions, takeMakeup } from "@/lib/class-makeups";
 import { refuse } from "@/lib/entitlements";
 import { currentLocale } from "@/lib/locale";
 import { notifyClassEnrolled, rememberLocale, tickOutbox } from "@/lib/notify";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { findBooking } from "@/lib/store";
 
@@ -13,21 +14,22 @@ const notFound = () => NextResponse.json({ error: "Booking not found. Check the 
 
 /**
  * A make-up earned on a class place, by the missed booking's code and phone number, as My Booking reaches it (lib/class-makeups.ts;
- * docs/features/programmes.md#make-ups). GET `?code&phone` → `{ makeup, sessions }` (none: `makeup: null`).
+ * docs/features/programmes.md#make-ups). GET `?code`, the phone in
+ * `X-Booking-Phone` (lib/booking-phone.ts) → `{ makeup, sessions }` (none: `makeup: null`).
  */
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const phone = req.nextUrl.searchParams.get("phone");
+  const phone = bookingPhone(req);
   if (!code || !phone) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return notFound();
   const makeup = await makeupForGuest(booking.id);
-  if (!makeup) return NextResponse.json({ makeup: null, sessions: [] }, { headers: { "Cache-Control": "no-store" } });
+  if (!makeup) return NextResponse.json({ makeup: null, sessions: [] }, { headers: PRIVATE_ANSWER });
   const found = await makeupOptions(makeup.id, { kind: "guest", bookingId: booking.id });
   if (!found.ok) return refusal(found, 404);
-  return NextResponse.json({ makeup: found.makeup, sessions: found.sessions }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ makeup: found.makeup, sessions: found.sessions }, { headers: PRIVATE_ANSWER });
 }
 
 /** `{ code, phone, classId }`: take one place in that session with the booking's make-up, at no price. */

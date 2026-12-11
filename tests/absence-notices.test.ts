@@ -21,6 +21,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { cancelUserBooking, createClassSessions, createCourt, createVenue, enrolInClass, enrolPeople, setPaymentStatus } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/bookings/absence/route";
 import * as guestRoute from "../src/app/api/bookings/absence/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * "Can't come" for a class place (lib/absence-notices.ts; docs/features/programmes.md#cant-come-to-a-class): before the cutoff it is
@@ -248,7 +249,7 @@ describe("the routes", () => {
     const made = await enrolInClass({ classId: cls.id, name: "Guest Parent", phone: guestPhone });
     if (!made.ok) throw new Error(made.error);
     const { code } = made.booking;
-    expect((await guestRoute.GET(req(`http://localhost/api/bookings/absence?code=${code}&phone=0100000000`, "GET", null))).status).toBe(404);
+    expect((await guestRoute.GET(withPhone(req(`http://localhost/api/bookings/absence?code=${code}`, "GET", null), "0100000000"))).status).toBe(404);
     const given = await guestRoute.POST(req("http://localhost/api/bookings/absence", "POST", null, { code, phone: guestPhone }));
     expect(given.status).toBe(200);
     expect(await given.json()).toMatchObject({ cantCome: { stage: "notice", noticeGiven: true, booker: true } });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { cantComeFor, giveNotice, withdrawNotice, type AbsenceActor } from "@/lib/absence-notices";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { findBooking } from "@/lib/store";
 
@@ -11,11 +12,11 @@ const notFound = () => NextResponse.json({ error: "Booking not found. Check the 
 
 /**
  * "Can't come" for a class place by the booking's code and phone number, as cancelling is (lib/absence-notices.ts;
- * docs/features/programmes.md#cant-come-to-a-class). GET `?code&phone` → `{ cantCome }`.
+ * docs/features/programmes.md#cant-come-to-a-class). GET `?code`, the phone in `X-Booking-Phone` (lib/booking-phone.ts) → `{ cantCome }`.
  */
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const phone = req.nextUrl.searchParams.get("phone");
+  const phone = bookingPhone(req);
   if (!code || !phone) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (!booking) return notFound();
   const found = await cantComeFor(booking.id, { kind: "guest", name: booking.name });
   if (!found.ok) return refusal(found);
-  return NextResponse.json({ cantCome: found }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ cantCome: found }, { headers: PRIVATE_ANSWER });
 }
 
 /** `{ code, phone, withdraw?: true }`: tell the venue they can't come (marked excused, nothing refunded), or take that back. */

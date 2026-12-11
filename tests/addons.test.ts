@@ -27,6 +27,7 @@ import { createBooking, createClassSessions, issuePass, listBookingsForDate, lis
 import { getDb } from "../src/lib/db";
 import { addDays, todayISO } from "../src/lib/time";
 import type { Court } from "../src/lib/types";
+import { withPhone } from "./helpers/booking-phone";
 
 /** Rackets to hire and shuttles to buy, added to a booking or a class. */
 
@@ -256,7 +257,7 @@ describe("the routes", () => {
     expect(courtOnly).toBeGreaterThan(0);
 
     // Looked up later, it still says what came with it.
-    const look = await (await mod.GET(req(`/api/bookings?code=${out.booking.code}&phone=0131111111`))).json();
+    const look = await (await mod.GET(withPhone(req(`/api/bookings?code=${out.booking.code}`), "0131111111"))).json();
     expect(look.addons).toHaveLength(1);
     expect(look.booking.totalPrice).toBe(out.booking.totalPrice);
 

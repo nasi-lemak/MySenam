@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { bookCourt, dayAhead, fillContact, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor, type Scenario } from "./harness";
+import { bookCourt, dayAhead, fillContact, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, weekdayDate, withBookingPhoneHeader, type Actor, type Scenario } from "./harness";
 
 /**
  * Changing a booking's time, as customers and a venue's staff meet it: a
@@ -152,7 +152,7 @@ describe("changing a booking's time", () => {
 
     await s.step(customer, "and both bookings are where they were", async () => {
       for (const [code, hour] of [[far.code, 10], [near.code, 12]] as const) {
-        const res = await customer.api("GET", `/api/bookings?code=${code}&phone=${encodeURIComponent(customer.phone)}`);
+        const res = await customer.api("GET", `/api/bookings?code=${code}`, undefined, withBookingPhoneHeader(customer.phone));
         expect((res.body.booking as { startHour: number }).startHour).toBe(hour);
       }
     });

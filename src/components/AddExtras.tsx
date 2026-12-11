@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -27,8 +28,8 @@ export interface ExtrasStateView {
 /** Who is adding: the booking's customer (its code and phone, as My Booking has them), or a player in a game on it. */
 export type ExtrasSource = { code: string; phone: string } | { gameId: number };
 
-const sourceQuery = (s: ExtrasSource) =>
-  "gameId" in s ? `gameId=${s.gameId}` : `code=${encodeURIComponent(s.code)}&phone=${encodeURIComponent(s.phone)}`;
+// The customer's phone goes in its header, never the address (lib/booking-phone.ts, B152).
+const sourceQuery = (s: ExtrasSource) => ("gameId" in s ? `gameId=${s.gameId}` : `code=${encodeURIComponent(s.code)}`);
 
 /** "2 × Racket (to hire), 1 × Shuttle tube". */
 export function extrasLineText(t: T, lines: ExtrasStateView["purchases"][number]["lines"]): string {
@@ -50,10 +51,11 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const query = sourceQuery(source);
+  const phone = "phone" in source ? source.phone : null;
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/bookings/extras?${query}`, { cache: "no-store" });
+      const res = await fetch(`/api/bookings/extras?${query}`, phone === null ? { cache: "no-store" } : withBookingPhone(phone));
       if (!res.ok) return;
       const data = await readJson(res);
       // An answer without the lists (an older server, a proxy's page) shows nothing rather than breaking the booking page.
@@ -61,7 +63,7 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
     } catch {
       // Nothing to show: the rest of the page stands.
     }
-  }, [query]);
+  }, [query, phone]);
   useEffect(() => {
     void load();
   }, [load]);

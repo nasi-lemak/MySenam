@@ -120,6 +120,46 @@ for its own link or the account whose booking it is, and adds no link of its
 own; Next.js writes the page's address into the page it sends, as for any
 address, so the link the address carries is there and nowhere else.
 
+## A booking's phone never in an address
+
+A booking made without an account is reached with its code and the phone it was
+made with. No request a customer's page makes carries that phone in its address
+(B152, decided 11 December 2026): the address is what a browser's history, a
+referrer and anything that logs requests in front of the app (a proxy's access
+log) keep. One small helper does it for every page and route
+(`src/lib/booking-phone.ts`):
+
+- **Reads** by code (`GET /api/bookings`, `/api/bookings/extras`, `/makeups`,
+  `/withdraw`, `/absence`, `/move-place`, `/reschedule`, `/again` and `/renew`)
+  send the phone in the `X-Booking-Phone` header, encoded as an address
+  component so whatever was typed can be sent (`withBookingPhone`). They stay
+  `GET`s: the same routes, answers and limits, and their `POST`s already mean
+  acting on the booking. **Changes** send it in the JSON body, as they always
+  have.
+- The routes read the phone from that header only (`bookingPhone`), never from
+  the address: a request that puts `phone=` there is answered as one that sent
+  no number (`400`, *code and phone are required*; booking again, which an
+  account may ask without one, finds nothing). So no page, old or new, can
+  leak it there and still work.
+- Nothing else about the proof changes: the same code-and-phone match, the
+  booking's [link](#links-that-open-a-booking) (`t`) on the lookup in place
+  of the phone, the signed-in account on booking again, and the same
+  [lookup limit](#rate-limiting) of 20 in 10 minutes, counted per client
+  address in one bucket for all of them.
+- What they answer with a booking is `Cache-Control: private, no-store`, since
+  a cache keyed by address alone would not see the phone that proved it.
+- Nothing logs the header: the error log keeps a request's path without its
+  query and none of its headers (`src/instrumentation.ts`,
+  `src/lib/error-log.ts`), and the deploy kit's proxy keeps no access log.
+
+Checked in `tests/booking-phone.test.ts` (every read: a phone in the address
+not read; the header found, answered privately, a wrong number not found; the
+link and the account still accepted; the limit shared; an error filed without
+the header; no page's request address in `src` carrying `phone=` but staff
+routes'), with each page's request in its component test. Staff routes under
+`/api/admin` still take a customer's phone in their query string (B153,
+[known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+
 ## Private links and who decides approvals
 
 A private link (a coach's schedule, `/coach/<token>`; a tournament official's)

@@ -234,6 +234,24 @@ describe("a booking whose request died before its hold was applied", () => {
     for (const s of [justNow, counter, api, paid, sharesPaid, before]) expect((await bookings(s.who.phone))[0].hold_until).toBeNull();
   });
 
+  it("leaves the demo's invented bookings alone: one unpaid and otherwise stranded is neither held nor let go", async () => {
+    // A booking the demo invented (lib/demo.ts marks every one `demo`), unpaid, made online by a customer half an hour ago
+    // at a venue that has asked for holds since yesterday: everything the sweep looks for but the mark. Beside it, the same
+    // booking unmarked.
+    const demo = await stranded(30, ", demo = 1");
+    const real = await stranded(30);
+    await holdStrandedBookings();
+    expect((await bookings(demo.who.phone))[0].hold_until).toBeNull();
+    expect((await bookings(real.who.phone))[0].hold_until).toBeTruthy();
+    // The next release lets the unmarked one go, its 15 minutes long past, and keeps the demo's as it was.
+    await releaseExpiredHolds();
+    expect((await bookings(demo.who.phone))[0]).toMatchObject({ status: "confirmed", payment_status: "unpaid", hold_until: null });
+    expect((await bookings(real.who.phone))[0].status).toBe("cancelled");
+    // Run again, it still leaves the demo's alone.
+    await holdStrandedBookings();
+    expect((await bookings(demo.who.phone))[0].hold_until).toBeNull();
+  });
+
   it("does nothing at a venue that does not ask for holds", async () => {
     const who = await customer();
     const made = (await (await post(who, {})).json()) as { booking: { id: number } };

@@ -49,6 +49,7 @@ import { keepChallengeOnBooking, settleChallengeBooking, type ChallengeBookingOu
 import { markRenewal, renewalRequest, tellRenewedAtDesk } from "@/lib/series-renewal";
 import { onlineSource } from "@/lib/booking-source";
 import { storefrontForRequest } from "@/lib/storefront";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 
 export const dynamic = "force-dynamic";
 
@@ -813,18 +814,23 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   );
 }
 
+/**
+ * The lookup by code: `?code=` with the booking's phone in `X-Booking-Phone`, or `?code=&t=` with its link → what My Booking
+ * shows of it, and its link; never cached.
+ */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   const code = params.get("code");
-  // The phone, or the signed link a message or this route handed out (lib/booking-access.ts) in its place.
+  // The phone, in its header and never the address (lib/booking-phone.ts, B152), or the signed link a message or this
+  // route handed out (lib/booking-access.ts) in its place.
+  let phone = bookingPhone(req);
   const link = params.get("t");
-  if (!code || (!params.get("phone") && !link))
+  if (!code || (!phone && !link))
     return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
 
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
 
-  let phone = params.get("phone");
   if (!phone && link) {
     const opened = await phoneForLink(code, link);
     if ("refused" in opened)
@@ -842,5 +848,5 @@ export async function GET(req: NextRequest) {
 
   // What My Booking shows, drawn the same on the server (lib/my-booking-view.ts, B98), and this booking's own link: for the
   // address bar and to share with nobody but the booker (lib/booking-access.ts).
-  return NextResponse.json({ ...(await myBookingView(booking)), link: bookingLinkPath(booking.code, booking.date) });
+  return NextResponse.json({ ...(await myBookingView(booking)), link: bookingLinkPath(booking.code, booking.date) }, { headers: PRIVATE_ANSWER });
 }

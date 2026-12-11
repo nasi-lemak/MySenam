@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { answerOnPage, confirmOnPage, dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, weekdayDate, withBookingPhoneHeader, type Actor } from "./harness";
 import { confirmedCode, family, STAFF_PASSWORD, staffApi, staffSignIn, type Child } from "./families";
 import { IDLE_KEEP_MS } from "../e2e/server";
 
@@ -240,7 +240,7 @@ describe("discounts together", () => {
       const who = card.getByRole("region", { name: "Who is taking part" });
       await who.locator("li").filter({ hasText: "Amani" }).getByText("RM4.50 less to pay.").waitFor();
       for (const name of ["Bella", "Chloe"]) await who.locator("li").filter({ hasText: name }).getByText("RM9 less to pay.").waitFor();
-      const options = (await mother.api("GET", `/api/bookings/withdraw?code=${code}&phone=${encodeURIComponent(mother.phone)}`)).body.options as { name: string; price: number }[];
+      const options = (await mother.api("GET", `/api/bookings/withdraw?code=${code}`, undefined, withBookingPhoneHeader(mother.phone))).body.options as { name: string; price: number }[];
       expect(options.map((o) => [o.name, o.price]).sort()).toEqual([
         ["Amani", 4.5],
         ["Bella", 9],
@@ -1007,10 +1007,10 @@ async function phoneCheckingServer(dir: string): Promise<{ base: string; output:
 /** This actor's requests go to another server from now on (their own cookies, that server as the origin), its emails read from that server's output. */
 function rebase(a: Actor, base: string, output?: () => string): Actor {
   if (output) a.serverOutput = output;
-  a.api = async (method, p, body) => {
+  a.api = async (method, p, body, headers) => {
     const res = await a.context.request.fetch(`${base}${p}`, {
       method,
-      headers: { "content-type": "application/json", origin: base },
+      headers: { "content-type": "application/json", origin: base, ...headers },
       data: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };

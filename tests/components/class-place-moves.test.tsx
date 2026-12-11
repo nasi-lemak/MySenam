@@ -14,7 +14,7 @@ import { shortDate } from "../../src/lib/region";
  * manager's setting for the weekly class.
  */
 
-let calls: { url: string; method: string; body: Record<string, unknown> | null }[];
+let calls: { url: string; method: string; body: Record<string, unknown> | null; phone?: string }[];
 type Route = (url: string, method: string) => unknown;
 let route: Route = () => undefined;
 const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 409, json: async () => body });
@@ -24,9 +24,11 @@ beforeEach(() => {
   route = () => undefined;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: HeadersInit }) => {
       const method = init?.method ?? "GET";
-      calls.push({ url: String(url), method, body: init?.body ? JSON.parse(init.body) : null });
+      // A booking's phone, where a read sends it: in its header, never the address (lib/booking-phone.ts).
+      const phone = new Headers(init?.headers).get("X-Booking-Phone");
+      calls.push({ url: String(url), method, body: init?.body ? JSON.parse(init.body) : null, ...(phone ? { phone } : {}) });
       return route(String(url), method) ?? json({});
     })
   );
@@ -84,13 +86,13 @@ describe("moving the place from the can't-come card", () => {
 
   it("by code and number on My Booking, in Malay; none with room says so", async () => {
     route = (u) => {
-      if (u.startsWith("/api/bookings/absence?code=MS-MOVE&phone=0123")) return json({ cantCome: state({}) });
-      if (u === "/api/bookings/move-place?code=MS-MOVE&phone=0123") return json({ sessions: [] });
+      if (u === "/api/bookings/absence?code=MS-MOVE") return json({ cantCome: state({}) });
+      if (u === "/api/bookings/move-place?code=MS-MOVE") return json({ sessions: [] });
       return undefined;
     };
     await show(<CantCome source={{ code: "MS-MOVE", phone: "0123" }} onCancel={() => {}} />, "ms");
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Pindah ke sesi lain" })));
-    expect(calls.at(-1)?.url).toBe("/api/bookings/move-place?code=MS-MOVE&phone=0123");
+    expect(calls.at(-1)).toMatchObject({ url: "/api/bookings/move-place?code=MS-MOVE", phone: "0123" });
     expect(screen.getByTestId("place-move").textContent).toContain("Tiada sesi lain kelas ini pada harga yang sama yang mempunyai tempat kosong.");
   });
 

@@ -811,7 +811,8 @@ function BookingCard({
             <ChangeTime
               booking={b}
               lastDate={b.lastDate}
-              optionsUrl={(date) => `/api/bookings/reschedule?code=${encodeURIComponent(b.code)}&phone=${encodeURIComponent(b.phone)}&date=${date}`}
+              optionsUrl={(date) => `/api/bookings/reschedule?code=${encodeURIComponent(b.code)}&date=${date}`}
+              optionsPhone={b.phone}
               quote={(o, date) =>
                 fetch("/api/bookings/reschedule", {
                   method: "POST",

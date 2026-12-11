@@ -65,9 +65,11 @@ it is let go for somebody else and the customer is charged nothing.
   once). It only touches a booking made online by a customer at a venue whose
   holds are in force, unpaid with nothing paid towards it and no payment ever
   started, not on an account, not a class place, not made for an approval,
-  and made since the venue turned holds on (`venues.pay_to_hold_since`,
+  not one the demo invented (`bookings.demo`, which it neither holds nor lets
+  go), and made since the venue turned holds on (`venues.pay_to_hold_since`,
   migration 0297); it is idempotent and safe to run twice or at once
-  (`holdStrandedBookings`, [ADR 0054](../architecture/decisions/0054-money-paid-never-above-price-and-no-silent-price.md)).
+  (`holdStrandedBookings`, [ADR 0054](../architecture/decisions/0054-money-paid-never-above-price-and-no-silent-price.md);
+  `tests/booking-price-handshake.test.ts`).
 - Every page that shows a held booking says it is held and until when, in the
   reader's language, with the way to pay: the booking form's confirmation,
   My Booking, the account page (*Held*, never *Confirmed (pay at counter)*),

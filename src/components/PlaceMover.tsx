@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
@@ -47,8 +48,10 @@ export function PlaceMover({
     setError(null);
     setSessions(null);
     try {
-      const query = byCode ? `code=${encodeURIComponent(source.code)}&phone=${encodeURIComponent(source.phone)}` : `bookingId=${source.bookingId}`;
-      const res = await fetch(`${url}?${query}`, { cache: "no-store" });
+      // By code, the phone goes in its header, never the address (lib/booking-phone.ts, B152).
+      const res = byCode
+        ? await fetch(`${url}?code=${encodeURIComponent(source.code)}`, withBookingPhone(source.phone))
+        : await fetch(`${url}?bookingId=${source.bookingId}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("pmv.failed"));
       setSessions((data.sessions as PlaceMoveSession[]) ?? []);

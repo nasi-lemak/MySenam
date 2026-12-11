@@ -55,7 +55,9 @@ describe("who is on a booking, and taking one of them off", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Take somebody off" }));
     });
-    expect(calls[0].url).toBe("/api/bookings/withdraw?code=MS-ABC123&phone=0123456789");
+    // The phone in its header, never the address (lib/booking-phone.ts).
+    expect(calls[0].url).toBe("/api/bookings/withdraw?code=MS-ABC123");
+    expect(new Headers(calls[0].init?.headers).get("X-Booking-Phone")).toBe("0123456789");
     expect(screen.getByText("Alya")).toBeTruthy();
     expect(screen.getByText(/less to pay/)).toBeTruthy();
     // Why not, in words.

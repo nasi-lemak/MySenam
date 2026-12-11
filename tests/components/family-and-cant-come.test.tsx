@@ -24,7 +24,7 @@ import { addDays, todayISO } from "../../src/lib/time";
  * register saying an absence was the customer's word, and the account's bookings soonest first with a class named.
  */
 
-let calls: { url: string; method: string; body: Record<string, unknown> | null }[];
+let calls: { url: string; method: string; body: Record<string, unknown> | null; phone?: string }[];
 type Route = (url: string, method: string) => unknown;
 let route: Route = () => undefined;
 const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 409, json: async () => body });
@@ -34,9 +34,11 @@ beforeEach(() => {
   route = () => undefined;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: HeadersInit }) => {
       const method = init?.method ?? "GET";
-      calls.push({ url: String(url), method, body: init?.body ? JSON.parse(init.body) : null });
+      // A booking's phone, where a read sends it: in its header, never the address (lib/booking-phone.ts).
+      const phone = new Headers(init?.headers).get("X-Booking-Phone");
+      calls.push({ url: String(url), method, body: init?.body ? JSON.parse(init.body) : null, ...(phone ? { phone } : {}) });
       return route(String(url), method) ?? json({});
     })
   );
@@ -82,9 +84,10 @@ describe("can't come on a class place", () => {
   });
 
   it("before the cutoff, is the page's own cancel; by code and number on My Booking", async () => {
-    route = (u) => (u.startsWith("/api/bookings/absence?code=MS-ABC&phone=0123") ? json({ cantCome: state({ stage: "cancel" }) }) : undefined);
+    route = (u) => (u === "/api/bookings/absence?code=MS-ABC" ? json({ cantCome: state({ stage: "cancel" }) }) : undefined);
     const cancel = vi.fn();
     await show(<CantCome source={{ code: "MS-ABC", phone: "0123" }} onCancel={cancel} />);
+    expect(calls[0]).toMatchObject({ url: "/api/bookings/absence?code=MS-ABC", phone: "0123" });
     expect(screen.getByTestId("cant-come").textContent).toContain("can't come cancels this place, with the venue's usual refund");
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Can't come" })));
     expect(cancel).toHaveBeenCalledTimes(1);

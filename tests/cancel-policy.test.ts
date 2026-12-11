@@ -31,6 +31,7 @@ import {
 import { addDays, todayISO } from "../src/lib/time";
 import { GET as lookup, POST as book } from "../src/app/api/bookings/route";
 import { POST as cancelRoute } from "../src/app/api/bookings/cancel/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * What a late cancellation or a no-show costs: a venue may let customers
@@ -168,7 +169,7 @@ describe("cancelling late", () => {
   it("is shown on the booking, and its cost comes back from cancelling", async () => {
     const b = await booked();
     await setPaymentStatus(b.code, true, "cash");
-    const res = await lookup(new NextRequest(`http://localhost/api/bookings?code=${b.code}&phone=${PHONE}`));
+    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${b.code}`), PHONE));
     expect((await res.json()).venue).toMatchObject({ cancelCutoffHours: 48, lateCancelKeep: 25 });
     const cancelled = await cancelRoute(
       new NextRequest("http://localhost/api/bookings/cancel", {

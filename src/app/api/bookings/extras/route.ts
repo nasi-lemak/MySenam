@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { addExtras, extrasState, playerPlace, purchaseById, removeAddonPurchase } from "@/lib/addon-purchases";
 import { readChosen } from "@/lib/addons";
 import { startAddonPayment } from "@/lib/payments";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { findBooking } from "@/lib/store";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  * Extras added after booking (lib/addon-purchases.ts), by the booking's customer (`code` and `phone`, as My Booking has
  * them) or by a signed-in player in an open game on it, for themselves (`gameId`).
  *
- * `GET ?code=&phone=` or `?gameId=` → what the venue offers for the booking's hours (rentals with how many are left),
+ * `GET ?code=` with the phone in `X-Booking-Phone` (lib/booking-phone.ts, never the address), or `?gameId=` → what the venue offers for the booking's hours (rentals with how many are left),
  * what this buyer added already (owed or paid, with the receipt), whether more may be added (`open`: until the booking
  * starts) and whether it is paid online (`payOnline`).
  */
@@ -38,11 +39,11 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
-  const who = await whoIs(req, { code: q.get("code") ?? undefined, phone: q.get("phone") ?? undefined, gameId: q.get("gameId") ?? undefined });
+  const who = await whoIs(req, { code: q.get("code") ?? undefined, phone: bookingPhone(req) ?? undefined, gameId: q.get("gameId") ?? undefined });
   if (who instanceof NextResponse) return who;
   const state = await extrasState(who.bookingId, who.whose);
   if (!state) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
-  return NextResponse.json(state);
+  return NextResponse.json(state, { headers: PRIVATE_ANSWER });
 }
 
 /**

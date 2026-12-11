@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
@@ -118,11 +119,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState<string | null>(null);
   const [confirmDialog, ask] = useConfirm();
-  const optionsUrl = useCallback(
-    (date: string) =>
-      `/api/bookings/reschedule?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}&date=${date}`,
-    [code, phone]
-  );
+  // The phone goes with each request in its header, never in the address (lib/booking-phone.ts, B152).
+  const optionsUrl = useCallback((date: string) => `/api/bookings/reschedule?code=${encodeURIComponent(code)}&date=${date}`, [code]);
 
   /**
    * Find the booking by its code and phone, typed or from the account's list
@@ -140,7 +138,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       setRefunded([]);
       setJustCancelled([]);
       try {
-        const res = await fetch(`/api/bookings?code=${encodeURIComponent(by.code)}&phone=${encodeURIComponent(by.phone)}`, { cache: "no-store" });
+        const res = await fetch(`/api/bookings?code=${encodeURIComponent(by.code)}`, withBookingPhone(by.phone));
         const data = await readJson(res);
         if (!res.ok) throw new Error(translateError(t, data) || t("mine.lookupFailed"));
         setResult(data);
@@ -782,6 +780,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                       booking={b}
                       lastDate={result.venue.lastDate}
                       optionsUrl={optionsUrl}
+                      optionsPhone={phone}
                       quote={(o, date) =>
                         fetch("/api/bookings/reschedule", {
                           method: "POST",
@@ -800,10 +799,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                         setChanging(false);
                         setChanged(message);
                         // Read it back whole: the court, the price and the check-in code go with it.
-                        const res = await fetch(
-                          `/api/bookings?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`,
-                          { cache: "no-store" }
-                        );
+                        const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
                         if (res.ok) setResult(await readJson(res));
                       }}
                       onClose={() => setChanging(false)}
@@ -831,7 +827,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   onDone={async (message) => {
                     setChanged(message);
                     // A place moved to another session (components/PlaceMover.tsx): read it back at its new date and time.
-                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`, { cache: "no-store" });
+                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
                     if (res.ok) setResult(await readJson(res));
                   }}
                 />
@@ -842,7 +838,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   source={{ code, phone }}
                   onDone={async (_booking, message) => {
                     setChanged(message);
-                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`, { cache: "no-store" });
+                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
                     if (res.ok) setResult(await readJson(res));
                   }}
                 />

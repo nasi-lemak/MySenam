@@ -24,6 +24,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { cancelClassSession, cancelUserBooking, createClassSessions, createCourt, createVenue, enrolInClass, enrolPeople, setPaymentStatus } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/makeups/route";
 import * as guestRoute from "../src/app/api/bookings/makeups/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * Make-ups for an absence told in advance (lib/class-makeups.ts; docs/features/programmes.md#make-ups): offered per weekly class by a
@@ -383,8 +384,8 @@ describe("the routes", () => {
     const given = await giveNotice(made.booking.id, { kind: "guest", name: "Guest Parent" }, before(sessions[0].date, 2));
     expect(given).toMatchObject({ ok: true, makeup: { status: "available" } });
     const { code } = made.booking;
-    expect((await guestRoute.GET(req(`http://localhost/api/bookings/makeups?code=${code}&phone=0100000000`, "GET", null))).status).toBe(404);
-    const got = await guestRoute.GET(req(`http://localhost/api/bookings/makeups?code=${code}&phone=${guestPhone}`, "GET", null));
+    expect((await guestRoute.GET(withPhone(req(`http://localhost/api/bookings/makeups?code=${code}`, "GET", null), "0100000000"))).status).toBe(404);
+    const got = await guestRoute.GET(withPhone(req(`http://localhost/api/bookings/makeups?code=${code}`, "GET", null), guestPhone));
     expect(await got.json()).toMatchObject({ makeup: { status: "available" }, sessions: [{ classId: sessions[1].id }, { classId: sessions[2].id }] });
     const used = await guestRoute.POST(req("http://localhost/api/bookings/makeups", "POST", null, { code, phone: guestPhone, classId: sessions[2].id }));
     expect(used.status).toBe(201);

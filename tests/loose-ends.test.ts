@@ -18,6 +18,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { pendingVoucher, activateVoucher, sendVoucher } from "../src/lib/vouchers";
 import { GET as lookup, POST as book } from "../src/app/api/bookings/route";
 import { POST as cancelRoute } from "../src/app/api/bookings/cancel/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * The ends tied off after the last round: a forgiven number, search that
@@ -123,7 +124,7 @@ describe("messages", () => {
 describe("moving a booking", () => {
   it("can go as far as the venue's window", async () => {
     const { booking } = await (await post({ courtId, date: addDays(todayISO(), 4), hours: [9] })).json();
-    const res = await lookup(new NextRequest(`http://localhost/api/bookings?code=${booking.code}&phone=${booking.phone}`));
+    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${booking.code}`), booking.phone));
     expect((await res.json()).venue.lastDate).toBe(addDays(todayISO(), 30));
   });
 });

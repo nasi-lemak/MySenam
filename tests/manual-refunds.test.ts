@@ -34,6 +34,7 @@ import { refundStatusLine } from "../src/lib/refund-text";
 import { GET as lookup } from "../src/app/api/bookings/route";
 import { GET as attention } from "../src/app/api/admin/attention/route";
 import { GET as paymentsGet, POST as paymentsPost } from "../src/app/api/admin/online-payments/route";
+import { withPhone } from "./helpers/booking-phone";
 
 /**
  * Refunds a venue makes by hand (Billplz has no refund API): the customer is
@@ -135,7 +136,7 @@ describe("a customer whose refund the venue makes by hand", () => {
     const { booking, refunds, paymentId } = await cancelledAfterPaying();
     expect(refunds).toEqual([{ how: "staff", amount: 20, dueBy: addDays(todayISO(), 3) }]); // The venue's calendar date (Singapore), not UTC's.
 
-    const looked = await (await lookup(new NextRequest(`http://localhost/api/bookings?code=${booking.code}&phone=${booking.phone}`))).json();
+    const looked = await (await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${booking.code}`), booking.phone))).json();
     expect(looked.refunds).toEqual([expect.objectContaining({ state: "owed", paymentId, owed: 20, how: "staff", refundedAt: null, clock: expect.objectContaining({ overdue: false }) })]);
     const t = translator("en");
     expect(refundStatusLine(t, looked.refunds[0])).toEqual({ text: `The venue will refund the S$20 you paid online by ${shortDate(addDays(todayISO(), 3), "en", true)}. It makes this refund itself, and may contact you for your bank details.`, late: false });

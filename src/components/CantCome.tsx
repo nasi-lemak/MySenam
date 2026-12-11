@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
@@ -39,18 +40,20 @@ export function CantCome({
   const [confirmDialog, ask] = useConfirm();
   const byCode = "code" in source;
   const url = byCode ? "/api/bookings/absence" : "/api/my/bookings/absence";
-  const query = byCode ? `code=${encodeURIComponent(source.code)}&phone=${encodeURIComponent(source.phone)}` : `bookingId=${source.bookingId}`;
+  // By code, the phone goes in its header, never the address (lib/booking-phone.ts, B152).
+  const query = byCode ? `code=${encodeURIComponent(source.code)}` : `bookingId=${source.bookingId}`;
+  const phone = byCode ? source.phone : null;
   const name = who || t("abs.you");
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${url}?${query}`, { cache: "no-store" });
+      const res = await fetch(`${url}?${query}`, phone === null ? { cache: "no-store" } : withBookingPhone(phone));
       if (!res.ok) return setState(null);
       setState((await readJson(res)).cantCome as CantComeState);
     } catch {
       setState(null);
     }
-  }, [url, query]);
+  }, [url, query, phone]);
   useEffect(() => {
     void load();
   }, [load]);
