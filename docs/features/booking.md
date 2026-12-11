@@ -2385,10 +2385,10 @@ its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
 the code and phone as before and says that signing in lists the bookings made
 with the account or with the email address it confirmed (a booking by phone
-alone is never tied to an account). Whether anybody is signed in is the
-header's one question for the page (`src/components/signed-in.ts`): the
-account's bookings are asked only of an account
-(`src/components/MyBookingsList.tsx`; `tests/components/q8a-customer-flows.test.tsx`,
+alone is never tied to an account). The account's list comes with the page
+([drawn on the server](#my-booking-drawn-on-the-server)), so the page asks
+nothing of its own as it opens (`src/components/MyBookingsList.tsx`;
+`tests/components/q8a-customer-flows.test.tsx`,
 `tests/components/requests-on-load.test.tsx`).
 
 **On a guest's own phone.** Signed out, *Booked on this phone* lists the
@@ -2400,6 +2400,32 @@ with the booking form's *Not … ? Clear*. A code is found however it is typed:
 any case, with spaces or without the dash, and a single booking's `MS-` left
 off (`7k2pqx`); a weekly booking's `SR-` is typed (`src/lib/booking-code.ts`;
 `tests/booking-code.test.ts`).
+
+### My Booking drawn on the server
+
+*My Booking* is drawn on the server for each request (`src/app/my-booking/page.tsx`,
+`src/lib/my-booking-view.ts`), so it arrives with what it shows rather than
+asking for it once its JavaScript has run. The booking itself is drawn only
+where the request proves the page may show it, by a proof that already opens
+it: the booking's own [link](#links-that-open-a-booking), still working; or
+a signed-in account whose booking it is (made with the account, or under the
+address it confirmed, as [its list](#bookings-on-the-account) holds it), with
+the code alone (`/my-booking?code=MS-…`). A guardian of a child on somebody
+else's booking is not its booker, and is shown none of it here ([a family's
+sessions](#a-familys-sessions)); nor is an account that merely holds the same
+phone number. Anybody else, signed in or not, gets the lookup by code and
+phone as before, the code from the address filled in, drawn the same for a
+booking that exists as for one that does not: nothing of the booking (its
+booker, number, venue, court or price) is in the page or in what it hands the
+browser. A link that has run out says so (`Q8A_LINK_EXPIRED`), and one that
+is not a working link to a booking is answered as the lookup by link answers
+it. What it shows of a booking is what `GET /api/bookings` answers, but the
+link: the page makes no link of its own, the address already carrying the one
+it came by, which is kept on the device as a lookup keeps it. Signed in, the
+account's bookings are drawn with it. The page is never cached
+(`dynamic = "force-dynamic"`, `Cache-Control: private, no-store`) and sends
+no referrer ([security](../architecture/security.md#response-headers))
+(`tests/my-booking-server.test.tsx`).
 
 ### Sharing a booking on WhatsApp
 
@@ -2420,7 +2446,8 @@ claim and a class enrolment links to it directly:
 `/my-booking?code=MS-…&t=…`, the booking's signed link
 (`src/lib/booking-access.ts`;
 [security](../architecture/security.md#links-that-open-a-booking)). My Booking
-opens it without the code and phone being typed, and every action there
+opens with it [drawn on the server](#my-booking-drawn-on-the-server), without
+the code and phone being typed, and every action there
 (pay, change the time, split the cost, cancel) then works as with them typed.
 Looked up by code and phone, the page puts the booking's link in the address,
 so a refresh or the Back button keeps it; the phone is never in the address.

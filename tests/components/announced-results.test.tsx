@@ -5,7 +5,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/" }));
 
 import ClassesPage from "../../src/app/classes/page";
-import MyBookingPage from "../../src/app/my-booking/page";
+import MyBookingClient from "../../src/app/my-booking/MyBookingClient";
+import { myBookingStartOf } from "../helpers/my-booking-start";
 import ClaimPage from "../../src/app/waitlist/[token]/page";
 import GamesPage from "../../src/app/games/GamesClient";
 import PreferencesPage from "../../src/app/games/preferences/page";
@@ -120,7 +121,7 @@ describe("cancelling a booking", () => {
         : u === "/api/bookings/cancel" && init?.method === "POST"
           ? json(JSON.parse(init.body!).preview ? { preview: null } : { booking: { ...paid, status: "cancelled" }, kept: null, refunds: [{ how: "card", amount: 22, status: "pending" }] })
           : undefined;
-    await show(<MyBookingPage />);
+    await show(<MyBookingClient start={myBookingStartOf({ code: "MS-PAID01", found })} />);
     await act(async () => void screen.getByRole("button", { name: /^Cancel/ }).click());
     const dialog = screen.getByRole("dialog");
     const buttons = within(dialog).getAllByRole("button");

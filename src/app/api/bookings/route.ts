@@ -46,6 +46,7 @@ import { bookingCancelTerms, cancelPolicy, cancelPolicyFor, struckOut } from "@/
 import { cutoffFor } from "@/lib/sport-rules";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
+import { bookingRateLimit } from "@/lib/booking-limit";
 import { addDays, isValidDateString, todayISO } from "@/lib/time";
 import { formatLength, formatMinute } from "@/lib/interval";
 import { windowFor } from "@/lib/house-rules";
@@ -219,7 +220,8 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   if (paidAtCounter !== undefined && paidAtCounter !== null && !COUNTER_METHODS.includes(paidAtCounter as CounterMethod))
     return NextResponse.json({ error: `paidAtCounter must be one of ${COUNTER_METHODS.join(", ")}.` }, { status: 400 });
 
-  const limited = await rateLimit(req, "booking");
+  // Per address, but the venue's own staff per staff account and per venue (lib/booking-limit.ts, B139).
+  const limited = await bookingRateLimit(req, anyCourt ? (venueId as number) : (await getCourt(courtId as number))?.venueId);
   if (limited) return limited;
 
   // Staff may book outside a court's booking policy (its starts, lengths,

@@ -112,17 +112,37 @@ describe("starting to sign up", () => {
   });
 
   it("takes the address only: a name, phone or password sent with it is not kept, and no account is made", async () => {
-    const res = await start(req("/api/auth/register", { email: "old-form@signup.my", name: "Old Form", phone: "0129999999", password: "sent-too-early" }));
-    expect(res.status).toBe(202);
-    // A queued request has nowhere to keep them: its table holds the address, its language and when. (Read from the table's
-    // columns, not its row: the worker takes the row once the reply has gone, before a read over PostgreSQL's wire can see it.)
+    const sent = { email: "old-form@signup.my", name: "Old Form", phone: "0129999999", password: "sent-too-early" };
+    // The route's worker starts on the queue once the reply has gone, behind `setImmediate` (lib/registration.ts
+    // `workThroughSoon`). Held here, by faking that one timer, so the request it queued can be read as it was kept.
+    vi.useFakeTimers({ toFake: ["setImmediate"] });
+    let queued: Record<string, unknown>[];
+    try {
+      const res = await start(req("/api/auth/register", sent));
+      expect(res.status).toBe(202);
+      queued = (await getDb().prepare("SELECT * FROM registration_requests WHERE email = ?").all(sent.email)) as Record<string, unknown>[];
+    } finally {
+      // The held worker let go (it is the one that will take the row), then the real timers back.
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+    }
+    // The queued request itself: the address and the language, nothing of the name, phone or password sent with it.
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ email: sent.email, locale: "en" });
+    const kept = JSON.stringify(queued[0]);
+    for (const value of [sent.name, sent.phone, sent.password]) expect(kept).not.toContain(value);
+    // And the table has nowhere to keep them: it holds the address, its language and when.
     const columns = (await getDb()
       .prepare("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'registration_requests'")
       .all()) as { column_name: string }[];
     expect(columns.map((c) => c.column_name).sort()).toEqual(["created_at", "email", "id", "locale"]);
+    // Worked through: no account, and the link row keeps none of them either.
     await settleRegistrationRequests();
-    expect(await usersWith("old-form@signup.my")).toBe(0);
-    expect(JSON.stringify(await getDb().prepare("SELECT * FROM registration_links WHERE email = 'old-form@signup.my'").all())).not.toContain("Old Form");
+    expect(await getDb().prepare("SELECT 1 FROM registration_requests WHERE email = ?").get(sent.email)).toBeUndefined();
+    expect(await usersWith(sent.email)).toBe(0);
+    const links = JSON.stringify(await getDb().prepare("SELECT * FROM registration_links WHERE email = ?").all(sent.email));
+    expect(links).toContain(sent.email);
+    for (const value of [sent.name, sent.phone, sent.password]) expect(links).not.toContain(value);
   });
 
   it("refuses what is not an address, whatever it is", async () => {
