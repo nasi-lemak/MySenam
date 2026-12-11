@@ -12,7 +12,8 @@ import { addDays, todayISO } from "../../src/lib/time";
  * - an answer that never came keeps the sheet and what was typed, says nothing is confirmed yet, offers Try again with
  *   the same key and My Booking to check, and never says "Failed to fetch" or that the venue has no courts (DSC-07, DSC-08);
  * - the confirmation says how it was paid: credit and what is left, a pass and what is left, or where to pay (FAM-05);
- * - a weekly booking says what the weeks come to and what the credit ticked pays of it (FAM-20);
+ * - a weekly booking says what the weeks come to and what the credit ticked pays of it (FAM-20), each week at the price
+ *   the server quotes for its own date (B125);
  * - Escape closes the sheet back to the time, and the confirmation closing leaves the focus on the page (SYS-A9, SYS-A5);
  * - the grid says each resource's own noun (DSC-09, COM-05), and the promo code and pass fold behind one toggle (DSC-23).
  */
@@ -44,6 +45,9 @@ let bookingAnswers: (() => unknown)[];
 let availabilityFails = false;
 let me: unknown = null;
 let wallet = 0;
+// What each week of a weekly booking costs, as the server's quote says for its date (`weeks=` asked); the same every week by default.
+let weekPrices: ((week: number) => number) | null = null;
+const quoted: string[] = [];
 const sent: Record<string, unknown>[] = [];
 
 beforeEach(() => {
@@ -51,6 +55,8 @@ beforeEach(() => {
   availabilityFails = false;
   me = null;
   wallet = 0;
+  weekPrices = null;
+  quoted.length = 0;
   sent.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -61,7 +67,14 @@ beforeEach(() => {
         if (availabilityFails) throw new TypeError("Failed to fetch");
         return answer(200, { availability, nouns: { 1: "lane", 2: "lane" }, closure: null, memberRates: false });
       }
-      if (u.includes("/api/quote")) return answer(200, { total: 15, court: 15, fees: 0, billedMinutes: 60, allowed: true, others: [] });
+      if (u.includes("/api/quote")) {
+        quoted.push(u);
+        const weeks = Number(new URL(u, "http://localhost").searchParams.get("weeks") ?? 1);
+        const price = weekPrices ?? (() => 15);
+        const series =
+          weeks > 1 ? Array.from({ length: weeks }, (_, w) => ({ date: addDays(DAY, 7 * w), total: price(w), court: price(w), fees: 0, lights: 0, allowed: true })) : undefined;
+        return answer(200, { total: price(0), court: price(0), fees: 0, billedMinutes: 60, allowed: true, others: [], ...(series ? { series } : {}) });
+      }
       if (u.includes("/api/auth/me")) return answer(200, { user: me });
       if (u.includes("/api/my/wallet")) return answer(200, { balance: wallet });
       if (u.includes("/api/my/passes")) return answer(200, { passes: [] });
@@ -205,12 +218,34 @@ describe("a weekly booking with credit", () => {
     await settle();
     fireEvent.change(within(form).getByLabelText("Repeat"), { target: { value: "4" } });
     fireEvent.click(within(form).getByLabelText(/Pay from my credit balance/));
-    await settle(0);
+    // The weeks are priced again by the server (each on its own date).
+    await settle();
     expect(within(form).getByTestId("series-total").textContent).toContain("4 weeks: about RM60 in all");
     expect(within(form).getByTestId("series-credit").textContent).toBe(
       "Your credit (RM50) pays for 3 of the 4 weeks, a whole week at a time; about RM15 is still to pay for the rest."
     );
     expect(within(form).getByTestId("booking-footer-total").textContent).toContain("Total, 4 weeksRM60");
+  });
+
+  it("prices each week as the server quotes its date, across a dated price change, and what the credit pays of them (B125)", async () => {
+    me = { id: 3, name: "Siti", phone: "0123456789", email: "siti@example.test" };
+    wallet = 50;
+    // RM15 for the first two weeks, RM25 from the third (a price changed from a date).
+    weekPrices = (w) => (w < 2 ? 15 : 25);
+    await board();
+    const form = await open();
+    await settle();
+    fireEvent.change(within(form).getByLabelText("Repeat"), { target: { value: "4" } });
+    fireEvent.click(within(form).getByLabelText(/Pay from my credit balance/));
+    await settle();
+    // The weeks were asked of the server, not worked out here.
+    expect(quoted.some((u) => u.includes("weeks=4"))).toBe(true);
+    expect(within(form).getByTestId("series-total").textContent).toContain("4 weeks: about RM80 in all");
+    // Week by week: 15 and 15 paid (RM20 left), 25 not, 25 not: two weeks, RM50 to pay.
+    expect(within(form).getByTestId("series-credit").textContent).toBe(
+      "Your credit (RM50) pays for 2 of the 4 weeks, a whole week at a time; about RM50 is still to pay for the rest."
+    );
+    expect(within(form).getByTestId("booking-footer-total").textContent).toContain("Total, 4 weeksRM80");
   });
 });
 

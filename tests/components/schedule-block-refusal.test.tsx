@@ -7,7 +7,7 @@ import { ScheduleTab } from "../../src/components/admin/ScheduleTab";
 /**
  * The court schedule over a booking (OPS-6, OPS-13; docs/features/venue-operations.md#blocking-time-on-the-court-schedule):
  * a block refused because bookings hold the time is said with their codes and the exact-time form stays as typed; a
- * block that went around a booking says so; each cell is named by court, time and state, not by the mark drawn in it.
+ * block that went around a booking says so; classes and courts out of service in the way are named too (B130); each cell is named by court, time and state, not by the mark drawn in it.
  */
 
 const slots = {
@@ -67,6 +67,44 @@ describe("blocking over a booking on the court schedule", () => {
     await act(async () => screen.getByText("Block it").click());
     expect(screen.getByTestId("schedule-notice").textContent).toBe("Blocked around MS-HELD01: the booked time stays booked.");
     expect(screen.queryByText("Block it")).toBeNull();
+  });
+});
+
+describe("blocking over a class or a court out of service (B130)", () => {
+  it("names the class and the outage in the refusal, beside any booking", async () => {
+    blockAnswer = {
+      status: 409,
+      body: {
+        error: "In the way at that time: …",
+        code: "BLOCKED_BY_BOOKINGS",
+        bookings: ["MS-HELD01"],
+        classes: [{ id: 3, name: "Junior squad", start: 1080, end: 1140 }],
+        outages: [{ id: 4, startsOn: "2026-12-20", endsOn: null, reason: "Resurfacing" }],
+      },
+    };
+    await show();
+    await act(async () => screen.getByText("Block an exact time…").click());
+    await act(async () => screen.getByText("Block it").click());
+    expect(screen.getByTestId("schedule-error").textContent).toBe(
+      "Not blocked: MS-HELD01, the class Junior squad (6:00 PM–7:00 PM), the court out of service (Resurfacing) at that time. A block never covers what is booked or scheduled: move or cancel it first."
+    );
+    expect(screen.getByText("Block it")).toBeTruthy();
+  });
+
+  it("names a class alone, where no booking is in the way", async () => {
+    blockAnswer = { status: 409, body: { error: "In the way at that time: …", code: "BLOCKED_IN_THE_WAY", bookings: [], classes: [{ id: 3, name: "Junior squad", start: 1080, end: 1140 }], outages: [] } };
+    await show();
+    await act(async () => screen.getByText("Block an exact time…").click());
+    await act(async () => screen.getByText("Block it").click());
+    expect(screen.getByTestId("schedule-error").textContent).toContain("the class Junior squad (6:00 PM–7:00 PM)");
+  });
+
+  it("says a block went around a class", async () => {
+    blockAnswer = { status: 200, body: { changed: 1, around: [], aroundClasses: [{ id: 3, name: "Junior squad", start: 1080, end: 1140 }], aroundOutages: [] } };
+    await show();
+    await act(async () => screen.getByText("Block an exact time…").click());
+    await act(async () => screen.getByText("Block it").click());
+    expect(screen.getByTestId("schedule-notice").textContent).toBe("Blocked around the class Junior squad (6:00 PM–7:00 PM): that time stays as it is.");
   });
 });
 

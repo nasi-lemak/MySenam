@@ -12,7 +12,8 @@ import { canReadEmails, emailed } from "./uatc-support";
  *   a badminton centre owner in Petaling Jaya finds *List your venue* on a
  *   phone, signs up, sets the venue up from the dashboard's checklist on the
  *   phone (two courts and their rates, round-the-clock hours, online payment
- *   through the stand-in, a test booking), asks to go live; the platform owner
+ *   through the stand-in, a test booking, and, as it now takes money online,
+ *   the cancellation terms reviewed in the guide), asks to go live; the platform owner
  *   approves; the owner clears the test booking and goes through every tab.
  * - **First day BC** (docs/features/discovery.md, docs/features/payments-and-credit.md#paying-online):
  *   the first customer finds it near them on a phone, books the next hour
@@ -200,8 +201,17 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       return code;
     });
 
-    await s.step(bb, "back on the dashboard, the checklist is done and gone; they ask to go live", async () => {
+    await s.step(bb, "back on the dashboard, taking money online, the checklist has one step left: the cancellation terms, opened in the guide and marked reviewed there (COM-04)", async () => {
       // The checklist reads itself when the dashboard opens or its tab changes, not as bookings arrive.
+      await tab(page, "Bookings");
+      await checklist.getByText("1 step to go").waitFor();
+      await checklist.locator("li").filter({ hasText: "Review your cancellation and refund terms" }).getByRole("button", { name: "Guide" }).tap();
+      const card = page.locator('li[data-step="cancellation-terms"]');
+      await card.getByRole("button", { name: "I have reviewed this" }).tap();
+      await page.locator('li[data-step="cancellation-terms"][data-state="done"]').waitFor();
+    });
+
+    await s.step(bb, "back on the dashboard, the checklist is done and gone; they ask to go live", async () => {
       await tab(page, "Bookings");
       await gone(page.getByText("Set up your venue"));
       await page.getByRole("button", { name: "Ask to go live" }).tap();

@@ -34,8 +34,8 @@ playbook view is [the operating playbook](#the-operating-playbook). Its discover
 view is [contextual help and discovery](#contextual-help-and-discovery). The
 checklist at the top of the dashboard has one line that opens the guide, and
 each of its steps lands on its form ([below](#the-checklist-and-the-journey));
-the plan's first three steps are its three steps, read from the same answers
-(`venueSetup`), not recomputed.
+its steps, which of them are needed and which are done, are the plan's own,
+made by one function (`setupSteps`, `src/lib/setup-steps.ts`), not recomputed.
 
 ## The venue profile
 
@@ -252,9 +252,10 @@ Rules the plan keeps, held by `tests/guide-model.test.ts` and
   no online payment step (unless an account already exists); no tournament step
   until a venue has a programme.
 - **Done only from saved state.** A step is `done` from the profile (the
-  checklist's own answers for courts, details and the test booking; an enabled
-  account for online payment, shown *connected, not yet proven* until a real
-  payment has been taken). A `review` step is done only when a manager has
+  checklist's own answers for courts, details, the test booking, photos and
+  facilities, and what the counter sells, through the one rule both use,
+  `setupSteps`; an enabled account for online payment, shown *connected, not
+  yet proven* until a real payment has been taken). A `review` step is done only when a manager has
   acknowledged it, and says when and by whom.
 - **An existing venue is never overwritten.** A step's `effect` is `open`,
   `add`, `review` or `defaults`; there is no reset. For a venue with history,
@@ -271,9 +272,13 @@ Rules the plan keeps, held by `tests/guide-model.test.ts` and
 
 `SETUP_STEPS` (`src/lib/guide/steps.ts`) is the one list of steps; the setup
 journey ([below](#the-setup-journey)) lists each, with when it is shown, what
-it opens and what it runs. The steps marked *needed before going live* are the
-checklist's three (`details`, `courts`, `test-booking`), and
-`cancellation-terms` once money is taken online. They are what the guide
+it opens and what it runs. Which of the checklist's steps are needed, and when
+each is done, is one rule, `setupSteps` (`src/lib/setup-steps.ts`), which both
+the dashboard's checklist (through `venueSetup`) and this plan read
+([below](#the-checklist-and-the-journey)). The steps marked *needed before going
+live* are `details`, `courts` and `test-booking`, and `cancellation-terms` once
+money is taken online (an enabled online account, pay-to-hold, or a payment
+already taken online: `takesMoneyOnline`). They are what the guide
 **recommends** finishing first, and are counted as such ("3 of 3 required steps
 done"); they do not stop a venue going live. Asking to go live needs only what
 the go-live banner lists (a court and the pin; `goLiveStatus`), so a venue can
@@ -371,6 +376,7 @@ first); none is invented, and none is ever saved by the journey.
 | `communications` | policies | always | Review: email, optional WhatsApp, and what MySenam cannot check |
 | `staff` | people | always, unless the venue is unattended | **Runs** `POST /api/admin/admins` (an emailed invitation, or an account with a typed password where this install cannot email) |
 | `coaches`, `coach-hours` | people | coaching | Links to Classes; the hours step waits for a coach |
+| `photos` | venue | always (optional) | Link to the venue's photos; done with a photo and a facility listed, as the checklist's photos step |
 | `bring-customers` | people | a venue with no bookings, payments or receipts yet; optional | Link to Venues & staff, *Bring your customers across* ([below](#bringing-your-customers-across)) |
 | `counter-payments` | payments | counter payments in use or chosen | Review |
 | `online-payment` | payments | online payment chosen, in use, or not yet said | Link to Venue details (credentials are never collected in the journey); *connected, not yet proven* until a payment is taken |
@@ -428,10 +434,26 @@ not an item of its own summary.
 
 ### The checklist and the journey
 
-`SetupChecklist.tsx` links into the journey; its three steps
-are the journey's first three, read from the same answers (`venueSetup`), and
-`tests/guide-setup.test.ts` fails if the checklist and the plan disagree about
-whether a venue is set up at any stage. Each step's button lands **on its form**,
+There is one list of setup steps. `setupSteps` (`src/lib/setup-steps.ts`)
+takes a venue's facts and gives each of the checklist's steps (courts, details,
+the test booking, the cancellation review, online payment, photos and what the
+counter sells) whether it is needed and whether it is done; `venueSetup`
+(`GET /api/admin/setup`) reads the facts from the database for the checklist,
+and the plan's steps of the same ids take theirs from the venue profile through
+the same function. Each view words them its own way: the checklist shows every
+step but leaves out the cancellation review where no money is taken online, and
+opens that review in the guide, where it is recorded with who and when; the plan
+shows online payment and memberships only where they apply. Where the two had
+differed, the stricter condition was kept: the checklist now stays open until
+the cancellation terms are reviewed at a venue taking money online, and the
+plan gained the optional photos step. Neither decides going live, which needs
+only what the go-live banner lists. `tests/setup-plan-agreement.test.ts` holds
+the two agreeing (each shared step needed and done alike, the steps left and
+whether the venue is set up) over venue states built in the database and over
+every combination of the facts; `tests/components/setup-checklist.test.tsx`
+shows the checklist listing and counting the review; and
+`tests/guide-setup.test.ts` fails if they disagree at any stage of a journey.
+`SetupChecklist.tsx` links into the journey. Each step's button lands **on its form**,
 not only on its tab: the tab opens on the checklist's venue, scrolls to the form
 and puts the cursor in its first field (`revealWhenReady` in
 `src/components/admin/reveal.ts`): *Courts & rates* on the form to add courts,
@@ -1513,7 +1535,9 @@ example against `quoteFor`, *Try it* from saved bookings, each action's route
 changing real behaviour and refusing where the application refuses, save and
 resume across two sessions, a stale save, an established venue left unchanged,
 the checklist and the plan agreeing, readiness for counter-only and online
-venues, the words in all three languages); `tests/guide-setup-ui.test.tsx` (the
+venues, the words in all three languages); `tests/setup-plan-agreement.test.ts`
+(the checklist's steps and the plan's agreeing over venue states and every
+combination of the facts); `tests/guide-setup-ui.test.tsx` (the
 questions and the plan on screen, phone structure and focus, and, over the real
 routes and database, the actions run from the cards). The
 playbook: `tests/guide-playbook.test.ts` (fixture venues and which modules each

@@ -299,6 +299,25 @@ export function priceWithConcession(q: Pick<Quote, "court" | "fees" | "lights">,
   return roundMoney(q.court - concessionOff(q.court, percent) + q.fees + q.lights);
 }
 
+/**
+ * What credit pays of a weekly booking's weeks, each at its own price (B125): week by week in order, a week whole or not
+ * at all, one it cannot pay left to pay another way and the next tried (lib/store.ts `payBookingFromWallet`, run for each
+ * week by the booking route). `covered`: the weeks it pays; `left`: what the rest come to.
+ */
+export function creditOverWeeks(weekTotals: number[], balance: number): { covered: number; left: number } {
+  let cents = Math.round(balance * 100);
+  let covered = 0;
+  let left = 0;
+  for (const total of weekTotals) {
+    const price = Math.round(total * 100);
+    if (cents >= price) {
+      cents -= price;
+      covered++;
+    } else left += price;
+  }
+  return { covered, left: left / 100 };
+}
+
 /** Does this court charge members less, at any time? */
 export function hasMemberRate(court: Pick<Court, "memberOffPeakRate" | "memberPeakRate">): boolean {
   return court.memberOffPeakRate !== null || court.memberPeakRate !== null;

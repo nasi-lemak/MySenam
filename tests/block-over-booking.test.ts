@@ -13,7 +13,8 @@ import { listActivity } from "../src/lib/activity";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { getDb } from "../src/lib/db";
 import { createResources } from "../src/lib/resources";
-import { createBooking, createVenue } from "../src/lib/store";
+import { createOutage } from "../src/lib/outages";
+import { createBooking, createClassSessions, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import type { Court } from "../src/lib/types";
 
@@ -22,13 +23,14 @@ import type { Court } from "../src/lib/types";
  * over it. Where nothing could be blocked because a booking holds the time, the route refuses with 409 and the
  * bookings' codes rather than answering 200 `{changed: 0}`; where part could, `around` names what it went around;
  * the activity log has `block.added` only when something was blocked, and `block.removed` only when something was
- * released.
+ * released. A class or a court out of service in the way is named as the bookings are (B130).
  */
 
 let venueId: number;
 let court: Court;
 let cookie: string;
 let code: string;
+let managerId: number;
 const date = addDays(todayISO(), 5);
 const TEN = 10 * 60;
 
@@ -53,6 +55,7 @@ beforeAll(async () => {
   code = booked.booking.code;
   const m = await createAdmin({ name: "Mona Manager", email: "mona@blocks.test", password: "a long enough password", venueId, role: "manager" });
   if (!m.ok) throw new Error("admin");
+  managerId = m.admin.id;
   cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(m.admin.id)).token}`;
 });
 
@@ -96,5 +99,37 @@ describe("blocking a court where it is booked", () => {
     const released = await unblock(req("DELETE", { courtId: court.id, date, start: 15 * 60, end: 16 * 60 }));
     expect((await released.json()).changed).toBeGreaterThan(0);
     expect(await logged("block.removed")).toBe(1);
+  });
+});
+
+describe("blocking a court where a class or an outage is (B130)", () => {
+  it("names the class in its way, with its time, and blocks nothing", async () => {
+    const made = await createResources({ venueId, sport: "badminton", count: 1, offPeakRate: 20, peakRate: 30 });
+    if (!made.ok) throw new Error(made.error);
+    const room = made.courts[0];
+    const cls = await createClassSessions({ courtId: room.id, name: "Junior squad", instructor: "Coach Lim", date, start: 17 * 60, end: 18 * 60, capacity: 1, price: 15 });
+    if (!cls.ok) throw new Error(cls.error);
+    const res = await block(req("POST", { courtId: room.id, date, start: 17 * 60, end: 18 * 60 }));
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body).toMatchObject({ code: "BLOCKED_IN_THE_WAY", bookings: [], classes: [{ id: cls.classes[0].id, name: "Junior squad", start: 17 * 60, end: 18 * 60 }], outages: [] });
+    expect(body.error).toContain("Junior squad");
+    // Partly free: blocked around the class, which is named.
+    const around = await block(req("POST", { courtId: room.id, date, start: 16 * 60, end: 18 * 60 }));
+    expect(around.status).toBe(200);
+    expect(await around.json()).toMatchObject({ around: [], aroundClasses: [{ name: "Junior squad" }], aroundOutages: [] });
+  });
+
+  it("names a court out of service in its way, with the reason staff gave", async () => {
+    const made = await createResources({ venueId, sport: "badminton", count: 1, offPeakRate: 20, peakRate: 30 });
+    if (!made.ok) throw new Error(made.error);
+    const out = made.courts[0];
+    const outage = await createOutage({ courtId: out.id, startsOn: date, endsOn: date, reason: "Resurfacing", adminId: managerId });
+    if (!outage.ok) throw new Error(outage.error);
+    const res = await block(req("POST", { courtId: out.id, date, start: 12 * 60, end: 13 * 60 }));
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body).toMatchObject({ code: "BLOCKED_IN_THE_WAY", bookings: [], classes: [], outages: [{ startsOn: date, endsOn: date, reason: "Resurfacing" }] });
+    expect(body.error).toContain("Resurfacing");
   });
 });

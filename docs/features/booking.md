@@ -1899,14 +1899,20 @@ when nothing is owed. It is read from the booking itself and from what
 `POST /api/bookings` answers (`paidWith`), and changes no payment.
 
 **A weekly booking's total.** With *Repeat* the form shows what the weeks come
-to (*4 weeks: about RM60 in all*, each week priced on its own date, so a week
-priced differently makes it an estimate), and *Total, 4 weeks* at its foot.
-With *Pay from my credit balance* ticked, it says how much of that credit
-covers: every week, *Your credit (RM50) pays for 3 of the 4 weeks, a whole week
-at a time; about RM15 is still to pay for the rest*, or none of them. Credit
-pays whole weeks in order, as it always has
-([stored credit](payments-and-credit.md#stored-credit)); the form only says so beforehand
-(`tests/components/booking-sheet-safety.test.tsx`).
+to (*4 weeks: about RM60 in all*), and *Total, 4 weeks* at its foot. Each week
+is priced on its own date as the booking will charge it: the form asks the
+server's quote for every week (`GET /api/quote?…&weeks=4`, the booking's own
+pricing on each date), so a price changed from a later date, or a week priced
+differently, is in the total; a later week whose rules do not take it is left
+out, as it is not booked. It stays *about*: a week taken meanwhile is skipped,
+and a code's use limits are checked when booked. With *Pay from my credit
+balance* ticked, it says how much of that credit covers, week by week in order:
+every week, *Your credit (RM50) pays for 2 of the 4 weeks, a whole week at a
+time; about RM50 is still to pay for the rest*, or none of them. Credit pays
+whole weeks in order, a week it cannot pay left and the next tried, as it
+always has ([stored credit](payments-and-credit.md#stored-credit)); the form only
+says so beforehand (`tests/components/booking-sheet-safety.test.tsx`,
+`tests/series-quote.test.ts`).
 
 **When the site cannot be reached.** If *Book* gets no answer (no connection,
 or an answer that is not the app's), the form stays open with everything typed
@@ -1939,6 +1945,14 @@ bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`)
   the form makes a new one.
 - A refused booking (the time taken, a rule) gives its key back, so the same
   choice can be tried again once it is put right.
+- A key that booked something is never given back. Where the answer cannot
+  be stored after the booking was made, the bookings' ids are stored alone
+  (the same key is then answered with those bookings and their link), and
+  where not even they can be, the key stays held and unanswered: the same key
+  again is answered *still being made*, booking nothing. The booking itself
+  stands and is answered either way. A request that dies after claiming a key
+  and before booking leaves it the same way, *still being made*, until the
+  record is deleted.
 
 A request with no key books as before. The record holds a digest of who sent
 it, the bookings' ids and the answer without the bookings or their signed link (no name, number or

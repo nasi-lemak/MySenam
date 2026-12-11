@@ -32,6 +32,7 @@ const IN_USE: Record<string, (p: VenueProfile) => boolean> = {
   "booking-rules": (p) => p.policies.bookingRuleLevels > 0,
   "hours-from-date": (p) => p.hours.scheduled.length > 0,
   "who-venue-is-for": (p) => p.identity.visibility !== "public",
+  "venue-photos": (p) => p.setup.photos,
   "test-bookings": (p) => p.history.testBookings > 0,
   "peak-pricing": (p) => p.rates.peakPricing,
   "rates-from-date": (p) => p.rates.scheduled.length > 0,

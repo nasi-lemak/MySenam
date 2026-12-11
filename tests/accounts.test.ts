@@ -150,7 +150,7 @@ describe("booking on the account", () => {
     expect((await listAccounts(venueId))[0].uninvoiced).toBe(60);
     expect((await charge({ bookingId: walkIn.booking.id, accountId: null })).status).toBe(200);
     expect((await listAccounts(venueId))[0].uninvoiced).toBe(40);
-    expect((await charge({ bookingId: away.booking.id, accountId: schoolId })).status).toBe(403);
+    expect((await charge({ bookingId: away.booking.id, accountId: schoolId })).status).toBe(404);
   });
 });
 

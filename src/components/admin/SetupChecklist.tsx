@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { setupComplete, setupSteps, type SetupStepId, type SetupStepState } from "@/lib/setup-steps";
 import { useEffect, useState } from "react";
 import { useStaffT } from "./StaffLanguage";
 import { setPlaceParams } from "./place";
@@ -17,19 +18,33 @@ interface VenueSetup {
   facilities: boolean;
   /** Something set up to sell at the counter (a pass, a membership plan); absent from an older server, read as not yet. */
   counterSells?: boolean;
+  /** Money taken online, and the cancellation terms reviewed; absent from an older server, read as no. */
+  onlineMoney?: boolean;
+  cancellationReviewed?: boolean;
   dismissed: boolean;
+  /** The steps as the server's `setupSteps` made them (lib/setup-steps.ts); made here by the same function from an older server's facts. */
+  steps?: SetupStepState[];
   complete: boolean;
 }
 
 type Tab = "courts" | "venues" | "bookings" | "guide" | "credit";
+
+/** How the checklist words a step, by the plan's id. */
+interface Shown {
+  title: string;
+  body: string;
+  actions: React.ReactNode;
+}
 
 /**
  * Where a newly approved venue starts.
  *
  * Without it, the first thing an owner saw was an empty day list and eight
  * tabs. This says what to do, in order, and ticks itself off from what the
- * venue has actually done. It goes once the three required steps are done, or
- * when the owner says they know their way round.
+ * venue has actually done. Its steps, which are needed and which are done, are
+ * the venue guide's plan's own (`setupSteps`, lib/setup-steps.ts; COM-04): it
+ * only words them. It goes once the needed steps are done, or when the owner
+ * says they know their way round.
  *
  * `compact` (a venue already live, on *Today*): one line, the steps left and a
  * way to open them, rather than the first screen of every tab (OPS-1).
@@ -84,7 +99,17 @@ export function SetupChecklist({
     if (res.ok) setSetup(await readJson(res));
   }
 
-  if (!setup || setup.dismissed || setup.complete) return null;
+  if (!setup || setup.dismissed) return null;
+  // The one list of steps (lib/setup-steps.ts): as the server made it, or made here by the same function from its facts.
+  const states =
+    setup.steps ??
+    setupSteps({
+      ...setup,
+      counterSells: setup.counterSells === true,
+      onlineMoney: setup.onlineMoney === true,
+      cancellationReviewed: setup.cancellationReviewed === true,
+    });
+  if (setupComplete(states)) return null;
 
   /** To the form a step is about: its tab, on this venue, scrolled to the form with its first field ready to type in. */
   const go = (tab: Tab, target: string) => {
@@ -92,16 +117,19 @@ export function SetupChecklist({
     onGo(tab);
     revealWhenReady(target);
   };
+  /** To the guide's setup plan, open at one of its steps (a review is said there, where it is recorded). */
+  const toGuide = (step: SetupStepId) => {
+    setPlaceParams({ venue: String(venueId), view: "setup", stage: "plan", focus: null, step });
+    onGo("guide");
+  };
 
-  const steps: { done: boolean; title: string; body: string; actions: React.ReactNode; optional?: boolean }[] = [
-    {
-      done: setup.courts > 0,
+  const shown: Record<SetupStepId, Shown> = {
+    courts: {
       title: t("set.courts.title"),
       body: t("set.courts.body"),
       actions: <Go onClick={() => go("courts", "add-courts")}>{tabName("courts")}</Go>,
     },
-    {
-      done: setup.detailsChecked,
+    details: {
       title: t("set.hours.title"),
       body: t("set.hours.body", { place }),
       actions: (
@@ -114,8 +142,7 @@ export function SetupChecklist({
         </>
       ),
     },
-    {
-      done: setup.testBooking,
+    "test-booking": {
       title: t("set.test.title"),
       body: t("set.test.body"),
       actions: (
@@ -129,30 +156,35 @@ export function SetupChecklist({
         </a>
       ),
     },
-    {
-      done: setup.onlinePayment,
-      optional: true,
+    // Needed where money is taken online: reviewed in the guide, where the review is recorded with who and when.
+    "cancellation-terms": {
+      title: t("gd.step.cancellation.title"),
+      body: t("gd.step.cancellation.why"),
+      actions: <Go onClick={() => toGuide("cancellation-terms")}>{tabName("guide")}</Go>,
+    },
+    "online-payment": {
       title: t("set.pay.title"),
       body: t("set.pay.body", { place }),
       actions: <Go onClick={() => go("venues", "online-payments")}>{place}</Go>,
     },
-    {
-      done: setup.photos && setup.facilities,
-      optional: true,
+    photos: {
       title: t("set.photos.title"),
       body: t("set.photos.body", { place, courts: tabName("courts") }),
       actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{place}</Go>,
     },
     // What the desk can sell at the counter: until there is a pass or a plan, nothing (OPS-14).
-    {
-      done: setup.counterSells === true,
-      optional: true,
+    memberships: {
       title: t("set.sells.title"),
       body: t("set.sells.body", { place: tabName("credit") }),
       actions: <Go onClick={() => go("credit", "pass-products")}>{tabName("credit")}</Go>,
     },
-  ];
-  const left = steps.filter((s) => !s.done && !s.optional).length;
+  };
+
+  // Every step of the list, but the cancellation review only where it is needed (the guide lists it for every venue).
+  const steps = states
+    .filter((s) => s.required || s.id !== "cancellation-terms")
+    .map((s) => ({ ...shown[s.id], id: s.id, done: s.done, optional: !s.required }));
+  const left = states.filter((s) => s.required && !s.done).length;
 
   return (
     <section className={`rounded-xl border border-brand-200 bg-brand-50/60 ${compact && !open ? "px-4 py-2" : "p-5"}`} data-testid={compact ? "setup-line" : "setup-checklist"}>
@@ -171,7 +203,7 @@ export function SetupChecklist({
         <>
       <ol className="mt-3 space-y-3">
         {steps.map((step, i) => (
-          <li key={step.title} className="flex gap-3">
+          <li key={step.id} className="flex gap-3">
             <span
               aria-hidden
               className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
