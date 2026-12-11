@@ -13,6 +13,7 @@ import type { ManagedVenue } from "./shared";
 import { sportLabel } from "@/lib/i18n";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { LanguageChoice } from "./LanguageChoice";
 import { offeredLocales } from "@/lib/i18n";
 
@@ -47,6 +48,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
   const [fresh, setFresh] = useState<Record<number, NewCoachLink>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   // Who chooses the coach of a new lesson here: the customer (the default), or the venue (lib/lesson-coaches.ts).
   const [choice, setChoice] = useState<"customer" | "venue">("customer");
 
@@ -126,7 +128,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
   }
 
   async function retire(c: Coach) {
-    if (!confirm(t("coach.stopConfirm", { name: c.name }))) return;
+    if (!(await ask({ title: t("coach.stopTitle", { name: c.name }), body: t("coach.stopBody"), confirmLabel: t("coach.stop"), cancelLabel: t("c.neverMind") }))) return;
     const res = await fetch(`/api/admin/coaches?venueId=${venue.id}&id=${c.id}`, { method: "DELETE" });
     if (res.ok) setCoaches((await readJson(res)).coaches);
   }
@@ -198,8 +200,9 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                       <button
                         type="button"
                         className="font-medium text-brand-700 underline"
-                        onClick={() => {
-                          if (confirm(t("coach.newLinkConfirm", { name: c.name }))) void contact(c.id, { action: "link", on: true });
+                        onClick={async () => {
+                          const yes = await ask({ title: t("coach.newLinkTitle", { name: c.name }), body: t("coach.newLinkBody"), confirmLabel: t("coach.newLink"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                          if (yes) void contact(c.id, { action: "link", on: true });
                         }}
                       >
                         {t("coach.newLink")}
@@ -207,8 +210,9 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                       <button
                         type="button"
                         className="font-medium text-red-700 underline"
-                        onClick={() => {
-                          if (confirm(t("coach.withdrawConfirm", { name: c.name }))) void contact(c.id, { action: "link", on: false });
+                        onClick={async () => {
+                          const yes = await ask({ title: t("coach.withdrawTitle", { name: c.name }), body: t("coach.withdrawBody"), confirmLabel: t("coach.withdrawLink"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                          if (yes) void contact(c.id, { action: "link", on: false });
                         }}
                       >
                         {t("coach.withdrawLink")}
@@ -288,6 +292,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
           {t("coach.add")}
         </button>
       )}
+      {confirmDialog}
     </section>
   );
 }

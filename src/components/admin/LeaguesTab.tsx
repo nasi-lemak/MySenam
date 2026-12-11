@@ -12,6 +12,8 @@ import type { CompetitionTemplate } from "@/lib/competition-templates";
 import { money, currencySymbol } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { CounterEntry } from "./CounterEntry";
 import { LoadFailed, useOpenedInAddress } from "./place";
 import { sportLabel } from "@/lib/i18n";
@@ -296,6 +298,7 @@ function Create({ venue, post, templates }: { venue: ManagedVenue; post: (url: s
         <label className={label}>
           {t("lg.firstSeason")}
           <input type="date" required value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value })} className={input} />
+          <StaffDateWords value={f.startsOn} />
         </label>
       </div>
       {chosen && <p className="text-xs text-slate-500">{t.known(`srv.tpl.${chosen.key}.note`) ?? chosen.note} {t("lg.templateCaveat")}</p>}
@@ -320,6 +323,7 @@ function Manage({
   close: () => void;
 }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   // Moving a season's start, starting or ending it now, and stopping the league.
   const runs = useStaffMay()("leagueRun");
   const names = new Map(l.people.map((p) => [p.id, p.name]));
@@ -359,12 +363,13 @@ function Manage({
             {runs && (
               <>
                 <input aria-label={t("q8b.l.startsOn")} type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={input} />
+                <StaffDateWords value={startsOn} />
                 <button onClick={() => void post(base, { action: "plan", startsOn })} className="rounded-md border border-slate-300 px-3 py-1.5">
                   {t("lg.moveStart")}
                 </button>
                 <button
-                  onClick={() => {
-                    if (window.confirm(t("lg.startConfirm"))) void post(base, { action: "start" });
+                  onClick={async () => {
+                    if (await ask({ title: t("lg.startConfirm"), confirmLabel: t("lg.startNow"), cancelLabel: t("c.neverMind") })) void post(base, { action: "start" });
                   }}
                   className="rounded-md bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700"
                 >
@@ -379,14 +384,14 @@ function Manage({
             <span className="flex-1">{withStrong(t, "lg.runningNote", { n: current.number, from: current.startsOn }, "to", current.endsOn)}</span>
             {runs && (
             <button
-              onClick={() => {
+              onClick={async () => {
                 const note = [
                   waiting > 0 ? t.plural("lg.waitingStand", waiting) : "",
                   disputed.length > 0 ? t.plural("lg.disputedVoid", disputed.length) : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
-                if (window.confirm(t("lg.endConfirm", { n: current.number, note }))) void post(base, { action: "end" });
+                if (await ask({ title: t("lg.endTitle", { n: current.number }), body: note || undefined, confirmLabel: t("lg.endNow"), cancelLabel: t("c.neverMind"), tone: "danger" })) void post(base, { action: "end" });
               }}
               className="rounded-md border border-slate-300 px-3 py-1.5"
             >
@@ -397,8 +402,8 @@ function Manage({
         )}
         {runs && l.status === "running" && current?.status !== "running" && (
           <button
-            onClick={() => {
-              if (window.confirm(t("lg.stopConfirm"))) void post(base, { action: "close" });
+            onClick={async () => {
+              if (await ask({ title: t("lg.stopTitle"), body: t("lg.stopBody"), confirmLabel: t("lg.stop"), cancelLabel: t("c.neverMind"), tone: "danger" })) void post(base, { action: "close" });
             }}
             className="text-sm text-red-700 underline"
           >
@@ -533,9 +538,9 @@ function Manage({
                   />
                 </label>
                 <button
-                  onClick={() => {
-                    if (window.confirm(t("lg.removeConfirm", { name: p.name })))
-                      void post(`${base}/players/${p.id}`, { remove: true });
+                  onClick={async () => {
+                    const yes = await ask({ title: t("lg.removeTitle", { name: p.name }), body: t("lg.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                    if (yes) void post(`${base}/players/${p.id}`, { remove: true });
                   }}
                   className="text-xs text-red-700 underline"
                 >
@@ -554,6 +559,7 @@ function Manage({
           />
         )}
       </section>
+      {confirmDialog}
     </div>
   );
 }

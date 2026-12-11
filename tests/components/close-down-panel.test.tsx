@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CloseDownPanel } from "../../src/components/admin/CloseDownPanel";
 import { LanguageProvider } from "../../src/components/Language";
@@ -115,7 +115,6 @@ describe("a venue's close-down", () => {
   });
 
   it("lets the owner call it off while nothing is settled, with a reason, and names the renewals not restarted", async () => {
-    vi.spyOn(window, "prompt").mockReturnValue("Started by mistake");
     route = (u, m) => {
       if (u === "/api/admin/close-down?venueId=4") return json({ ...closing, state: { ...closing.state, mayCallOff: true } });
       if (u === "/api/admin/close-down" && m === "POST") return json({ ok: true, told: 4, renewalsNotRestarted: [{ membershipId: 2, code: "MB-1", holderName: "Wei" }] });
@@ -123,7 +122,19 @@ describe("a venue's close-down", () => {
     };
     await show(<CloseDownPanel venueId={4} venueName="Dewan Tutup" isOwner onChanged={() => undefined} />);
     await act(async () => void fireEvent.click(screen.getByText("Call it off")));
+    // The reason is asked in the page's own dialog; it is required, and cancelling sends nothing.
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Call off the close-down of Dewan Tutup?");
+    expect(dialog.textContent).toContain("customers who were told it was closing are told it is staying open");
+    expect((within(dialog).getByRole("button", { name: "Call it off" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" })));
+    expect(calls.find((c) => c.method === "POST")).toBeUndefined();
+    await act(async () => void fireEvent.click(screen.getByText("Call it off")));
+    dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Started by mistake" } });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Call it off" })));
     await settle();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ venueId: 4, action: "callOff", reason: "Started by mistake" });
     expect(screen.getByText(/Dewan Tutup is staying open; 4 customer\(s\) told\. Renewals stopped at the gateway are not restarted; ask these members to renew: MB-1 \(Wei\)/)).toBeTruthy();
   });

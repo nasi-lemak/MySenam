@@ -41,7 +41,8 @@ import AdminPage from "../../src/app/admin/page";
  * (every request a screen makes is answered by the real route handler, signed
  * in as that account). Then every control on screen is used: each button and
  * summary pressed, each select changed, each form submitted, round after round
- * as new ones appear, with every confirmation answered yes. What the front
+ * as new ones appear, with every confirmation answered yes (the browser's and
+ * the site's own dialogs alike). What the front
  * desk could press must never ask for anything `MANAGER_ONLY`
  * (lib/roles.ts) refuses it, and the server must never answer it
  * "MANAGER_ONLY"; the same tabs as a manager do reach those requests, so the
@@ -188,9 +189,9 @@ beforeEach(() => {
   forgetStaffRole();
   vi.stubGlobal("fetch", vi.fn(serve));
   vi.stubGlobal("confirm", () => true);
-  vi.stubGlobal("prompt", () => "Checked in person at the counter");
+  vi.stubGlobal("prompt", () => ANSWER);
   window.confirm = () => true;
-  window.prompt = () => "Checked in person at the counter";
+  window.prompt = () => ANSWER;
   window.open = (() => null) as typeof window.open;
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => undefined }, configurable: true });
 });
@@ -199,6 +200,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 afterAll(() => undefined);
+
+/** What the site's own text dialogs (`useAskText`) are answered with, as `prompt()` was. */
+const ANSWER = "Checked in person at the counter";
+
+/**
+ * Answers yes to the site's own confirmations (`useConfirm`, `useAskText`), as the native ones were: a dialog named
+ * by its one heading, with a way back and a way on, has its field filled and its last button pressed. A confirmation
+ * may lead to another (a reason asked after a yes), so it answers until none is open.
+ */
+async function answerDialogs(container: HTMLElement): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    const dialog = Array.from(container.querySelectorAll<HTMLElement>('[role="dialog"]')).find((d) => {
+      const title = d.getAttribute("aria-labelledby");
+      return !!title && d.querySelector(`h2[id="${title}"]`) !== null && d.querySelectorAll("button").length === 2;
+    });
+    if (!dialog) return;
+    const field = dialog.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+    if (field && field.value.trim() === "") fireEvent.change(field, { target: { value: ANSWER } });
+    const buttons = dialog.querySelectorAll("button");
+    await act(async () => {
+      fireEvent.click(buttons[buttons.length - 1]);
+    });
+    await settle();
+  }
+}
 
 /** Use every control on screen, round after round as new ones appear (except those `skip` names). */
 async function useEverything(container: HTMLElement, rounds = 4, skip?: (el: Element) => boolean): Promise<number> {
@@ -221,6 +247,7 @@ async function useEverything(container: HTMLElement, rounds = 4, skip?: (el: Ele
         } else fireEvent.click(el);
       });
       await settle();
+      await answerDialogs(container);
     }
     if (!acted) break;
   }

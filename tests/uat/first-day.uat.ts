@@ -223,8 +223,8 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await card.getByText("2 courts").waitFor();
       for (const label of ["The pin is on the venue", "I phoned the venue's number", "The business exists beyond this form", "Any photos show this venue"])
         await card.getByLabel(new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)).check();
-      owner.page.once("dialog", (d) => void d.accept());
       await card.getByRole("button", { name: "Approve" }).click();
+      await confirmOnPage(owner.page);
       await owner.page.getByText(`${venueName} is live.`).waitFor();
     });
 
@@ -235,8 +235,8 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       expect(await page.getByText("Your venue is waiting to go live").count()).toBe(0);
       const tests = page.locator("section").filter({ hasText: /^1 test booking from setting up/ });
       await dayRow(page, testCode).getByText("Test").waitFor();
-      page.once("dialog", (d) => void d.accept());
       await tests.getByRole("button", { name: "Clear all test bookings" }).tap();
+      expect(await confirmOnPage(page)).toContain("Nobody is messaged.");
       // The panel goes with its last test booking; what was done is still said, and the day list reads itself again (B90).
       await page.getByRole("status").filter({ hasText: "1 test booking cleared." }).waitFor();
       await dayRow(page, testCode).getByText("cancelled").waitFor();

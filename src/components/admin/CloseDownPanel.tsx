@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
-import { money } from "@/lib/region";
+import { longDate, money } from "@/lib/region";
 import type { CloseDownView, CloseLine } from "@/lib/venue-closedown";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 const LINE_LABELS: Record<CloseLine, StaffPhrase> = {
   bookings: "vcd.line.bookings",
@@ -42,6 +45,8 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
   const [closedAt, setClosedAt] = useState("");
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/close-down?venueId=${venueId}`, { cache: "no-store" });
@@ -62,7 +67,9 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
       const res = await fetch(url, body === null ? { method: "DELETE" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = (await readJson(res).catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) throw new Error(t.err(data, t("vn.requestFailed")));
-      setNotice(done(data));
+      const said = done(data);
+      setNotice(said);
+      announce(said);
       await load();
       onChanged();
     } catch (err) {
@@ -95,15 +102,23 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
           {isOwner ? (
             <form
               className="flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!window.confirm(t("vcd.startConfirm", { name: venueName, date: closedAt }))) return;
+                const yes = await ask({
+                  title: t("vcd.startTitle", { name: venueName, date: longDate(closedAt, t.locale) }),
+                  body: t("vcd.startBody"),
+                  confirmLabel: t("vcd.start"),
+                  cancelLabel: t("c.neverMind"),
+                  tone: "danger",
+                });
+                if (!yes) return;
                 void act({ action: "start", closedAt, reason }, () => t("vcd.started", { name: venueName, date: closedAt }));
               }}
             >
               <label className="flex flex-col text-xs text-slate-600">
                 {t("vcd.date")}
                 <input type="date" required value={closedAt} onChange={(e) => setClosedAt(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                <StaffDateWords value={closedAt} />
               </label>
               <label className="flex flex-1 flex-col text-xs text-slate-600">
                 {t("vcd.reason")}
@@ -195,8 +210,15 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
                         {!l.done && (
                           <button
                             disabled={busy}
-                            onClick={() => {
-                              const why = window.prompt(t("vcd.markPrompt"), "");
+                            onClick={async () => {
+                              const why = await askText({
+                                title: t("vcd.markTitle"),
+                                label: t("vcd.markLabel"),
+                                required: true,
+                                multiline: true,
+                                confirmLabel: t("vcd.markSettled"),
+                                cancelLabel: t("c.neverMind"),
+                              });
                               if (why && why.trim()) void act({ action: "markSettled", line: l.line, reason: why.trim() }, () => t("vcd.markedNow"));
                             }}
                             className={button}
@@ -226,8 +248,15 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
                       <button
                         disabled={busy || !state.afterClosingDate}
                         title={state.afterClosingDate ? undefined : t("vcd.afterDate")}
-                        onClick={() => {
-                          const how = window.prompt(t("vcd.refundPrompt", { amount: money(h.balance), name: h.name }), "");
+                        onClick={async () => {
+                          const how = await askText({
+                            title: t("vcd.refundTitle", { amount: money(h.balance), name: h.name }),
+                            label: t("vcd.refundLabel"),
+                            required: true,
+                            multiline: true,
+                            confirmLabel: t("vcd.refundHand"),
+                            cancelLabel: t("c.neverMind"),
+                          });
                           if (how && how.trim()) void act({ action: "creditRefunded", userId: h.userId, note: how.trim() }, () => t("vcd.refundedNow", { amount: money(h.balance), name: h.name }));
                         }}
                         className={button}
@@ -245,8 +274,15 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
             <div className="flex flex-wrap items-center gap-2">
               <button
                 disabled={busy || !view.mayClose}
-                onClick={() => {
-                  if (window.confirm(t("vcd.closeConfirm", { name: venueName }))) void act({ action: "close" }, () => t("vcd.isClosed", { name: venueName }));
+                onClick={async () => {
+                  const yes = await ask({
+                    title: t("vcd.closeTitle", { name: venueName }),
+                    body: t("vcd.closeBody"),
+                    confirmLabel: t("vcd.close"),
+                    cancelLabel: t("c.neverMind"),
+                    tone: "danger",
+                  });
+                  if (yes) void act({ action: "close" }, () => t("vcd.isClosed", { name: venueName }));
                 }}
                 className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-40"
               >
@@ -257,8 +293,16 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
                 <button
                   disabled={busy}
                   title={t("vcd.callOffWhen")}
-                  onClick={() => {
-                    const why = window.prompt(t("vcd.callOffPrompt"), "");
+                  onClick={async () => {
+                    const why = await askText({
+                      title: t("vcd.callOffTitle", { name: venueName }),
+                      body: t("vcd.callOffBody"),
+                      label: t("c.reason"),
+                      required: true,
+                      multiline: true,
+                      confirmLabel: t("vcd.callOff"),
+                      cancelLabel: t("c.neverMind"),
+                    });
                     if (!why || !why.trim()) return;
                     void act({ action: "callOff", reason: why.trim() }, (data) => {
                       const stopped = Array.isArray(data.renewalsNotRestarted) ? (data.renewalsNotRestarted as { code: string; holderName: string }[]) : [];
@@ -277,6 +321,8 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
           )}
         </>
       )}
+      {confirmDialog}
+      {askDialog}
     </section>
   );
 }

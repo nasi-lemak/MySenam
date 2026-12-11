@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText } from "@/components/ui/ConfirmDialog";
 import { readTag, TAG_PARAM } from "@/lib/booking-source";
 
 /**
@@ -20,6 +21,7 @@ export function BookingLinkCard({ venueId, venueName }: { venueId: number; venue
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [tagText, setTagText] = useState("");
+  const [askDialog, askText] = useAskText();
 
   useEffect(() => {
     void fetch(`/api/admin/booking-link?venueId=${venueId}`, { cache: "no-store" })
@@ -41,7 +43,8 @@ export function BookingLinkCard({ venueId, venueName }: { venueId: number; venue
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt(t("link.copyPrompt"), link);
+      // The browser would not copy it: the link is shown in a field to copy by hand.
+      await askText({ title: t("link.copyTitle"), label: t("link.copyPrompt"), initial: link, confirmLabel: t("c.close"), cancelLabel: t("c.cancel") });
     }
   }
 
@@ -79,6 +82,7 @@ export function BookingLinkCard({ venueId, venueName }: { venueId: number; venue
           {badTag ? t("link.tagBad") : tag ? `${t("link.tagged", { tag })} · ${t("link.tagHint")}` : t("link.tagHint")}
         </p>
       </div>
+      {askDialog}
     </section>
   );
 }

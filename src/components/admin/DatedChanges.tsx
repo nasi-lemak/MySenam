@@ -9,6 +9,10 @@ import type { DayHours, HoursChange, WeekHours } from "@/lib/week-hours";
 import { ClockField } from "@/components/ClockField";
 import { CourtWeekHours } from "./BookingPolicyEditor";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
+import { longDate } from "@/lib/region";
 import { HelpTip } from "./guide/HelpTip";
 import { todayLocal } from "./shared";
 import { batchRefusal } from "./batch-refusal";
@@ -99,6 +103,7 @@ function useHoursText(): (h: { openMin: number; closeMin: number; weekHours: Wee
 /** The venue's hours from a later date: its own form, and the changes waiting to apply. */
 export function HoursFromDate({ venueId, current }: { venueId: number; current: { openMin: number; closeMin: number; weekHours: WeekHours | null } }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   const days = useDayNames();
   const hoursText = useHoursText();
   const blank = () => ({ id: null as number | null, from: tomorrow(), openMin: current.openMin, closeMin: current.closeMin, weekHours: current.weekHours });
@@ -106,6 +111,10 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
   const [form, setForm] = useState(blank);
   const [refused, setRefused] = useState<{ error: string; stranded: Stranded[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -132,7 +141,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
   }
 
   async function withdraw(c: HoursChange) {
-    if (!window.confirm(t("r9b.withdrawConfirm", { date: c.from }))) return;
+    if (!(await ask({ title: t("r9b.withdrawTitle", { date: longDate(c.from, t.locale) }), body: t("r9b.withdrawBody"), confirmLabel: t("r9b.withdraw"), cancelLabel: t("c.neverMind") }))) return;
     const out = await send(`/api/admin/venues/${venueId}/hours-changes/${c.id}`, "DELETE");
     setRefused(out ? { error: t.err(out.body as never), stranded: out.stranded } : null);
     if (!out) {
@@ -178,6 +187,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
         <label className="flex flex-col font-medium text-slate-500">
           {t("r9b.from")}
           <input type="date" min={tomorrow()} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`mt-1 ${input}`} />
+          <StaffDateWords value={form.from} />
         </label>
         <label className="flex flex-col font-medium text-slate-500">
           {t("vn.opens")}
@@ -227,6 +237,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
           </button>
         )}
       </div>
+      {confirmDialog}
     </details>
   );
 }
@@ -259,6 +270,7 @@ const text = (v: number | null | undefined) => (v === null || v === undefined ? 
 /** A court's rates, or its own hours, from a later date: the form, and every court's changes waiting to apply. */
 export function CourtChangesFromDate({ venueId, courts }: { venueId: number; courts: Court[] }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   const days = useDayNames();
   const formFor = (court: Court, kind: CourtForm["kind"] = "rates"): CourtForm => ({
     id: null,
@@ -277,6 +289,10 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
   const [form, setForm] = useState<CourtForm>(() => formFor(courts[0]));
   const [refused, setRefused] = useState<{ error: string; stranded: Stranded[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   const [busy, setBusy] = useState(false);
   const court = courts.find((c) => c.id === form.courtId) ?? courts[0];
   // The other courts of its sport, for the same rates on all of them at once (all or none).
@@ -320,7 +336,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
   }
 
   async function withdraw(courtId: number, id: number, from: string) {
-    if (!window.confirm(t("r9b.withdrawConfirm", { date: from }))) return;
+    if (!(await ask({ title: t("r9b.withdrawTitle", { date: longDate(from, t.locale) }), body: t("r9b.withdrawBody"), confirmLabel: t("r9b.withdraw"), cancelLabel: t("c.neverMind") }))) return;
     const out = await send(`/api/admin/courts/${courtId}/changes/${id}`, "DELETE");
     setRefused(out ? { error: t.err(out.body as never), stranded: out.stranded } : null);
     if (!out) {
@@ -448,6 +464,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
         <label className="flex flex-col font-medium text-slate-500">
           {t("r9b.from")}
           <input type="date" min={tomorrow()} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`mt-1 ${input}`} />
+          <StaffDateWords value={form.from} />
         </label>
         {form.kind === "rates" && (
           <>
@@ -488,6 +505,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           </button>
         )}
       </div>
+      {confirmDialog}
     </section>
   );
 }

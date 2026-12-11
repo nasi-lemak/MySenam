@@ -8,6 +8,9 @@ import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { PhoneCheckAdvice } from "./PhoneCheckAdvice";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 const modes = (t: StaffT): { value: VenueAccess; label: string; note: string }[] => [
   { value: "public", label: t("acs.public"), note: t("acs.publicNote") },
@@ -44,6 +47,8 @@ export function AccessEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
 
   const take = (data: State) => {
     setS((old) => ({ ...data, phoneChecks: data.phoneChecks ?? old?.phoneChecks ?? false }));
@@ -75,7 +80,9 @@ export function AccessEditor({ venueId }: { venueId: number }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("vn.couldNotSave")));
       take(data);
-      setNotice(typeof data.added === "number" ? t("acs.imported", { added: data.added, updated: data.updated }) : ok);
+      const said = typeof data.added === "number" ? t("acs.imported", { added: data.added, updated: data.updated }) : ok;
+      setNotice(said);
+      announce(said);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t("vn.couldNotSave"));
@@ -221,9 +228,18 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                             {e.invitation === "pending" && (
                               <button
                                 disabled={busy}
-                                onClick={() => {
+                                onClick={async () => {
                                   // Asking why is the confirm step: cancelled or left empty, nothing is sent.
-                                  const reason = window.prompt(t("rv7.reasonPrompt", { name: e.name ?? e.phone }));
+                                  const reason = await askText({
+                                    title: t("rv7.reasonTitle", { name: e.name ?? e.phone }),
+                                    body: t("rv7.reasonBody"),
+                                    label: t("rv7.reasonLabel"),
+                                    required: true,
+                                    multiline: true,
+                                    confirmLabel: t("rv7.withdraw"),
+                                    cancelLabel: t("c.neverMind"),
+                                    tone: "danger",
+                                  });
                                   if (reason && reason.trim() !== "") void post({ action: "withdrawInvitation", id: e.id, reason }, t("rv7.withdrawnOk"));
                                 }}
                                 className="text-brand-700 hover:underline"
@@ -240,7 +256,15 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                                 <span className="block text-slate-500">{e.account.email}</span>
                                 <button
                                   disabled={busy}
-                                  onClick={() => window.confirm(t("acc5.unlinkConfirm", { name: e.name ?? e.phone })) && post({ action: "unlink", id: e.id }, t("acc5.unlinkedOk"))}
+                                  onClick={async () => {
+                                    const yes = await ask({
+                                      title: t("acc5.unlinkTitle", { name: e.name ?? e.phone }),
+                                      body: t("acc5.unlinkBody"),
+                                      confirmLabel: t("acc5.unlink"),
+                                      cancelLabel: t("c.neverMind"),
+                                    });
+                                    if (yes) void post({ action: "unlink", id: e.id }, t("acc5.unlinkedOk"));
+                                  }}
                                   className="text-brand-700 hover:underline"
                                 >
                                   {t("acc5.unlink")}
@@ -253,8 +277,14 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                                 </span>
                                 <button
                                   disabled={busy}
-                                  onClick={() => {
-                                    const account = window.prompt(t("acc5.linkPrompt", { name: e.name ?? e.phone }));
+                                  onClick={async () => {
+                                    const account = await askText({
+                                      title: t("acc5.linkTitle", { name: e.name ?? e.phone }),
+                                      label: t("acc5.linkLabel"),
+                                      required: true,
+                                      confirmLabel: t("acc5.link"),
+                                      cancelLabel: t("c.neverMind"),
+                                    });
                                     if (account && account.trim() !== "") void post({ action: "link", id: e.id, account }, t("acc5.linkedOk"));
                                   }}
                                   className="text-brand-700 hover:underline"
@@ -267,7 +297,15 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                           <td className="px-2 py-1 text-right">
                             <button
                               disabled={busy}
-                              onClick={() => window.confirm(t("acs.removeConfirm", { name: e.name ?? e.phone })) && post({ action: "remove", id: e.id }, t("acs.removed"))}
+                              onClick={async () => {
+                                const yes = await ask({
+                                  title: t("acs.removeConfirm", { name: e.name ?? e.phone }),
+                                  confirmLabel: t("c.remove"),
+                                  cancelLabel: t("c.neverMind"),
+                                  tone: "danger",
+                                });
+                                if (yes) void post({ action: "remove", id: e.id }, t("acs.removed"));
+                              }}
                               className="text-red-600 hover:underline"
                             >
                               {t("c.remove")}
@@ -294,7 +332,8 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                 {person.kind === "guest" && (
                   <label className="text-xs text-slate-600">
                     {t("acs.until")}{" "}
-                    <input type="date" value={person.expiresOn} onChange={(e) => setPerson({ ...person, expiresOn: e.target.value })} className={input} />
+                    <input type="date" value={person.expiresOn} onChange={(e) => setPerson({ ...person, expiresOn: e.target.value })} className={input} />{" "}
+                    <StaffDateWords value={person.expiresOn} />
                   </label>
                 )}
                 <button
@@ -331,6 +370,8 @@ export function AccessEditor({ venueId }: { venueId: number }) {
         </div>
         </ManagerOnly>
       )}
+      {confirmDialog}
+      {askDialog}
     </div>
   );
 }

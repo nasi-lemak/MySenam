@@ -10,6 +10,8 @@ import { addressNames, LoadFailed, useOpenedInAddress } from "./place";
 import type { ManagedVenue } from "./shared";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import type { StaffT } from "@/lib/staff-i18n";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -265,6 +267,7 @@ function Settings({ t, values, onChange }: { t: StaffT; values: Record<string, s
 
 function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDetail; venue: ManagedVenue; send: Send; close: () => void; reload: () => Promise<void> }) {
   const manages = useStaffMay()("ladderRun");
+  const [confirmDialog, ask] = useConfirm();
   const base = `/api/admin/ladders/${l.id}`;
   // Every override has a reason, kept and logged: one box for the next change.
   const [reason, setReason] = useState("");
@@ -310,10 +313,20 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
         <ManagerOnly may="ladderRun">
           {l.status === "open" && (
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => window.confirm(t("lds.endSeasonConfirm")) && void act({ action: "end_season" })} className={small}>
+              <button
+                onClick={async () => {
+                  if (await ask({ title: t("lds.endSeasonTitle"), body: t("lds.endSeasonBody"), confirmLabel: t("lds.endSeason"), cancelLabel: t("c.neverMind"), tone: "danger" })) void act({ action: "end_season" });
+                }}
+                className={small}
+              >
                 {t("lds.endSeason")}
               </button>
-              <button onClick={() => window.confirm(t("lds.closeConfirm")) && void act({ action: "close" })} className={small}>
+              <button
+                onClick={async () => {
+                  if (await ask({ title: t("lds.closeTitle"), body: t("lds.closeBody"), confirmLabel: t("lds.close"), cancelLabel: t("c.neverMind"), tone: "danger" })) void act({ action: "close" });
+                }}
+                className={small}
+              >
                 {t("lds.close")}
               </button>
               <button onClick={() => void act({ action: "rated", rated: !l.rated })} className={small}>
@@ -379,13 +392,17 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
                           onChange={(e) => setUntil({ ...until, [r.playerId]: e.target.value })}
                           className="rounded border border-slate-300 px-1 text-xs"
                         />
+                        <StaffDateWords value={until[r.playerId]} />
                         <button disabled={!until[r.playerId]} onClick={() => void act({ action: "freeze", playerId: r.playerId, until: until[r.playerId] })} className={small}>
                           {t("lds.freeze")}
                         </button>
                       </>
                     )}
                     <button
-                      onClick={() => window.confirm(t("lds.removeConfirm", { name: r.name })) && void act({ action: "remove", playerId: r.playerId, reason })}
+                      onClick={async () => {
+                        const yes = await ask({ title: t("lds.removeTitle", { name: r.name }), body: t("lds.removeBody"), confirmLabel: t("lds.remove"), cancelLabel: t("c.neverMind"), tone: "danger" });
+                        if (yes) void act({ action: "remove", playerId: r.playerId, reason });
+                      }}
                       className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-700"
                     >
                       {t("lds.remove")}
@@ -611,6 +628,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
             .join(", ")}
         </p>
       )}
+      {confirmDialog}
     </div>
   );
 }
@@ -742,6 +760,7 @@ function Challenge({ t, l, c, names, editable, reason, act, reload, send }: { t:
             <label className={label}>
               {t("lad2.hold.day")}
               <input type="date" value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} className={input} />
+              <StaffDateWords value={move.date} />
             </label>
             <label className={label}>
               {t("lad2.hold.time")}

@@ -9,6 +9,8 @@ import { googleMapsLink, streetViewLink } from "@/components/PinMap";
 import { money } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 const PinMap = dynamic(() => import("@/components/PinMap"), { ssr: false });
 
@@ -47,6 +49,8 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
   const [ticked, setTicked] = useState<Record<number, string[]>>({});
   const tick = (id: number, check: string) =>
     setTicked((all) => {
@@ -74,17 +78,23 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
   async function decide(a: VenueApplication, decision: "approve" | "reject") {
     let reason = "";
     if (decision === "reject") {
-      const given = window.prompt(t("app.rejectPrompt", { name: a.businessName }), "");
+      const given = await askText({
+        title: t("app.rejectTitle", { name: a.businessName }),
+        label: t("app.rejectLabel"),
+        multiline: true,
+        confirmLabel: t("app.notYet"),
+        cancelLabel: t("c.neverMind"),
+      });
       if (given === null) return;
       reason = given;
     } else if (
-      !window.confirm(
+      !(await ask(
         a.forBusiness
-          ? t("app.confirmBranch", { name: a.businessName, business: a.forBusiness })
+          ? { title: t("app.confirmBranch", { name: a.businessName, business: a.forBusiness }), confirmLabel: t("app.approve"), cancelLabel: t("c.neverMind") }
           : a.venueId === null
-            ? t("app.confirmApprove", { name: a.businessName, email: a.email })
-            : t("app.confirmLive", { name: a.businessName })
-      )
+            ? { title: t("app.confirmApproveTitle", { name: a.businessName }), body: t("app.confirmApproveBody", { email: a.email }), confirmLabel: t("app.approve"), cancelLabel: t("c.neverMind") }
+            : { title: t("app.confirmLiveTitle", { name: a.businessName }), body: t("app.confirmLiveBody"), confirmLabel: t("app.approve"), cancelLabel: t("c.neverMind") }
+      ))
     ) {
       return;
     }
@@ -102,11 +112,9 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
       const told = data.emailed
         ? t("app.emailed", { email: a.email })
         : t("app.tellThem", { email: a.email, phone: a.venuePhone });
-      setNotice(
-        decision === "approve"
-          ? t("app.isLive", { name: a.businessName, told })
-          : t("app.isNotLive", { name: a.businessName, told })
-      );
+      const said = decision === "approve" ? t("app.isLive", { name: a.businessName, told }) : t("app.isNotLive", { name: a.businessName, told });
+      setNotice(said);
+      announce(said);
       await load();
       if (decision === "approve") onChange();
     } catch (err) {
@@ -242,6 +250,8 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
           ))}
         </ul>
       )}
+      {confirmDialog}
+      {askDialog}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
 import { longDate } from "../../src/lib/region";
-import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -143,16 +143,6 @@ async function venueOf(owner: Actor, label: string, kind: "pool" | "tennis"): Pr
 const slotLink = (venueId: number, sport: string, courtId: number, date: string, hour: number) =>
   `${url}/venue/${venueId}?date=${date}&sport=${sport}&court=${courtId}&start=${hour * 60}&minutes=60`;
 
-/** Dialogs a person answers: confirms accepted, prompts answered with `answer`; each message kept. */
-function answerDialogs(page: Page, answer: string): string[] {
-  const seen: string[] = [];
-  page.on("dialog", (d: Dialog) => {
-    seen.push(d.message());
-    void (d.type() === "prompt" ? d.accept(answer) : d.accept());
-  });
-  return seen;
-}
-
 /** The one confirm or prompt the next action raises: its message, accepted (a prompt with `answer`). */
 function nextDialog(page: Page, answer?: string): () => string {
   let message = "";
@@ -287,12 +277,11 @@ describe.skipIf(!serverLog)("withdrawing a resident's guest invitations", () => 
     const manager = await s.actor("Manager");
     await s.step(manager, "withdraws it from the list, saying why: withdrawn, and the reason is in the activity log", async () => {
       await openList(manager, condo.manager.email);
-      const seen = answerDialogs(manager.page, "Unit B-03-1 asked us to cancel the visit.");
       await listed(manager.page).getByRole("button", { name: "Withdraw invitation" }).click();
+      const said = await answerOnPage(manager.page, "Unit B-03-1 asked us to cancel the visit.");
       await manager.page.getByText("Invitation withdrawn.", { exact: true }).waitFor();
-      expect(seen[0]).toBe(
-        "Withdraw the invitation emailed for Ben Lee? Its link stops working; the guest stays on the list by their number. Say why (kept in the activity log):"
-      );
+      expect(said).toContain("Withdraw the invitation emailed for Ben Lee? Its link stops working; the guest stays on the list by their number.");
+      expect(said).toContain("Why? (kept in the activity log)");
       await listed(manager.page).getByTestId("guest-invitation").getByText("Invitation withdrawn").waitFor();
       expect(await listed(manager.page).getByRole("button", { name: "Withdraw invitation" }).count()).toBe(0);
       const log = await activity(mgrApi, condo.venueId);
@@ -909,10 +898,10 @@ describe("an account's credit paid back by hand", () => {
       await mp.getByRole("button", { name: "Credit & passes", exact: true }).click();
       await card().getByText("credit for the next invoice").waitFor();
       expect(await card().textContent()).toContain("credit for the next invoice RM10");
-      const asked = nextDialog(mp);
       await card().getByRole("button", { name: "Close", exact: true }).click();
+      const asked = await confirmOnPage(mp);
       await card().getByText("closed", { exact: true }).waitFor();
-      expect(asked()).toBe(`Close ${school}'s account? Nobody can book on it after this; what is on it is still invoiced.`);
+      expect(asked).toContain(`Close ${school}'s account? Nobody can book on it after this; what is on it is still invoiced.`);
     });
 
     await s.step(manager, "the closed account is still listed for its credit, with only Paid back by hand left to do", async () => {
@@ -928,12 +917,11 @@ describe("an account's credit paid back by hand", () => {
     expect([refused.status, refused.body.code]).toEqual([403, "MANAGER_ONLY"]);
 
     await s.step(manager, "records the RM10 paid back by hand, writing down the transfer: told it will not come off an invoice, and the account leaves the list", async () => {
-      const asked = nextDialog(mp, "DuitNow transfer ref 8812");
       await card().getByRole("button", { name: "Paid back by hand" }).click();
+      const asked = await answerOnPage(mp, "DuitNow transfer ref 8812");
       await mp.getByText(`Recorded RM10 paid back to ${school} by hand. It will not come off an invoice.`).waitFor();
-      expect(asked()).toBe(
-        `Has the RM10 of credit on ${school} been paid back by hand (a bank transfer, say)? It will then never come off an invoice. Write down how, to find it again:`
-      );
+      expect(asked).toContain(`Has the RM10 of credit on ${school} been paid back by hand? A bank transfer, say. It will then never come off an invoice.`);
+      expect(asked).toContain("How it was paid back, to find it again");
       await gone(card());
       expect(await activity(mgrApi, club.venueId)).toContain("account.credit_settled");
     });

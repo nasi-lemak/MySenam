@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * AI assistants connected by signing in (docs/integrations/mcp.md#revoking):
@@ -33,6 +35,7 @@ export function AssistantsPanel() {
   const clock = useStaffClock();
   const [list, setList] = useState<Assistant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/assistants", { cache: "no-store" });
@@ -46,13 +49,14 @@ export function AssistantsPanel() {
   }, [load, t]);
 
   async function revoke(a: Assistant) {
-    if (!window.confirm(t("oa.revokeConfirm", { client: a.clientName }))) return;
+    if (!(await ask({ title: t("oa.revokeTitle", { client: a.clientName }), body: t("oa.revokeBody"), confirmLabel: t("int.revoke"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     setError(null);
     try {
       const res = await fetch("/api/admin/assistants", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "revoke", id: a.id }) });
       const body = await readJson(res);
       if (!res.ok) return setError(t.err(body, t("c.failed")));
       setList(body.assistants as Assistant[]);
+      announce(t("oa.revoked", { client: a.clientName }));
     } catch {
       setError(t("c.failed"));
     }
@@ -91,6 +95,7 @@ export function AssistantsPanel() {
           </ul>
         )}
       </div>
+      {confirmDialog}
     </details>
   );
 }

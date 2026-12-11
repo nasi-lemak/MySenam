@@ -21,10 +21,13 @@ import { MembershipFreezeQueue } from "./MembershipFreezeQueue";
 import { todayLocal } from "./shared";
 import { clockOf, parseClock } from "@/lib/interval";
 import type { ManagedVenue } from "./shared";
-import { money, region } from "@/lib/region";
+import { longDate, money, region } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { useTabName } from "./TabNames";
 import { HelpTip } from "./guide/HelpTip";
 import type { CounterMethod } from "@/lib/types";
@@ -254,10 +257,16 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
 /** Sell and manage multi-visit passes at the counter. */
 function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
   const [passes, setPasses] = useState<Pass[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   const [form, setForm] = useState({
     name: t("cr.passDefaultName"),
     sport: "",
@@ -377,10 +386,17 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   async function cancel(pass: Pass) {
-    if (!confirm(t("cr.passCancelConfirm", { code: pass.code }))) return;
+    if (!(await ask({ title: t("cr.passCancelTitle", { code: pass.code }), body: t("cr.passCancelBody"), confirmLabel: t("cr.passCancelGo"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     // Not a refund unless staff say so: then the unused part goes back, with a credit note for that much (lib/store.ts voidPass).
     const unused = pass.entries > 0 ? Math.round((pass.price * Math.max(0, Math.min(pass.remaining, pass.entries)) * 100) / pass.entries) / 100 : 0;
-    const refund = unused > 0 && confirm(t("d8b.cr.passRefundConfirm", { code: pass.code, amount: money(unused) }));
+    const refund =
+      unused > 0 &&
+      (await ask({
+        title: t("d8b.cr.passRefundTitle", { code: pass.code, amount: money(unused) }),
+        body: t("d8b.cr.passRefundBody"),
+        confirmLabel: t("d8b.cr.passRefundGo", { amount: money(unused) }),
+        cancelLabel: t("d8b.cr.passRefundKeep"),
+      }));
     setError(null);
     setNotice(null);
     try {
@@ -409,9 +425,10 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
 
   /** A manager lengthens a pass's end, with a reason kept in its history (lib/pass-validity.ts `extendPass`). */
   async function extend(pass: Pass) {
-    const expiresOn = prompt(t("fx8.cr.passExtendDate", { code: pass.code }), pass.expiresOn);
+    const title = t("fx8.cr.passExtendTitle", { code: pass.code });
+    const expiresOn = await askText({ title, label: t("fx8.cr.passExtendDate", { code: pass.code }), initial: pass.expiresOn, required: true, confirmLabel: t("c.next"), cancelLabel: t("c.neverMind") });
     if (!expiresOn) return;
-    const reason = prompt(t("fx8.cr.passExtendReason"));
+    const reason = await askText({ title, label: t("fx8.cr.passExtendReason"), required: true, multiline: true, confirmLabel: t("fx8.cr.passExtend"), cancelLabel: t("c.neverMind") });
     if (!reason) return;
     setError(null);
     setNotice(null);
@@ -644,6 +661,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                 onChange={(e) => setForm({ ...form, expiresOn: e.target.value })}
                 className={`mt-1 ${inputClass}`}
               />
+              <StaffDateWords value={form.expiresOn} />
             </label>
             <label className="flex flex-col text-xs font-medium text-slate-500">
               {t("p8b.price.reason")}
@@ -812,6 +830,8 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
           </tbody>
         </table>
       </div>
+      {confirmDialog}
+      {askDialog}
     </section>
   );
 }
@@ -862,12 +882,17 @@ function promoWindowChip(t: StaffT, p: PromoCode): string {
 /** Create and withdraw the venue's promo codes. */
 export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   // Making, withdrawing and combining promo codes are a manager's (lib/roles.ts).
   const may = useStaffMay();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   const [form, setForm] = useState({
     code: "",
     description: "",
@@ -959,7 +984,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   async function withdraw(promo: PromoCode) {
-    if (!window.confirm(t("cr.promoWithdrawConfirm", { code: promo.code }))) return;
+    if (!(await ask({ title: t("cr.promoWithdrawTitle", { code: promo.code }), body: t("cr.promoWithdrawBody"), confirmLabel: t("cr.withdraw"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     setError(null);
     setNotice(null);
     try {
@@ -1093,6 +1118,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
             className={`mt-1 ${inputClass}`}
           />
+          <StaffDateWords value={form.validFrom} />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("c.until")}
@@ -1104,6 +1130,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             onChange={(e) => setForm({ ...form, validTo: e.target.value })}
             className={`mt-1 ${inputClass}`}
           />
+          <StaffDateWords value={form.validTo} />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("cr.limit")}
@@ -1255,6 +1282,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           </tbody>
         </table>
       </div>
+      {confirmDialog}
     </section>
   );
 }
@@ -1262,10 +1290,15 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
 /** Sell and cancel memberships at the counter. */
 function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
+  const [askDialog, askText] = useAskText();
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
   const [members, setMembers] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   // The membership a manager is cancelling: what goes back is chosen there, with its amount shown first (MembershipCancel).
   const [cancelling, setCancelling] = useState<number | null>(null);
   const [form, setForm] = useState({
@@ -1354,9 +1387,18 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
 
   /** Days given back: an injury, time away, a long closure. */
   async function extend(m: Membership) {
-    const answer = window.prompt(t("cr.extendPrompt", { name: m.holderName, code: m.code, date: m.expiresOn }), "14");
+    const title = t("cr.extendTitle", { name: m.holderName, code: m.code });
+    const answer = await askText({
+      title,
+      body: t("cr.extendBody", { date: longDate(m.expiresOn, t.locale) }),
+      label: t("cr.extendLabel"),
+      initial: "14",
+      confirmLabel: t("c.next"),
+      cancelLabel: t("c.neverMind"),
+    });
     if (answer === null) return;
-    const reason = window.prompt(t("cr.extendReason"), "") ?? "";
+    // The reason is optional: skipped, the days are given without one.
+    const reason = (await askText({ title, label: t("cr.extendReason"), multiline: true, confirmLabel: t("cr.giveDaysBack"), cancelLabel: t("c.skip") })) ?? "";
     setError(null);
     setNotice(null);
     const res = await fetch(`/api/admin/memberships/${m.id}/extend`, {
@@ -1464,6 +1506,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             onChange={(e) => setForm({ ...form, startsOn: e.target.value })}
             className={`mt-1 ${inputClass}`}
           />
+          <StaffDateWords value={form.startsOn} />
         </label>
         {plan && manager && (
           <label className="flex items-center gap-1.5 self-center text-xs font-medium text-slate-600">
@@ -1492,6 +1535,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
                 onChange={(e) => setForm({ ...form, expiresOn: e.target.value })}
                 className={`mt-1 ${inputClass}`}
               />
+              <StaffDateWords value={form.expiresOn} />
             </label>
             <label className="flex flex-col text-xs font-medium text-slate-500">
               {t("cr.fee")}
@@ -1699,6 +1743,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
           </tbody>
         </table>
       </div>
+      {askDialog}
     </section>
   );
 }
@@ -1760,6 +1805,7 @@ function tierBenefits(t: StaffT, p: Pick<Plan, "ratePercent" | "aheadDays">): st
 /** Membership plans customers can join or renew on online, paid to the venue. */
 function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[] }) {
   const t = useStaffT();
+  const [confirmDialog, ask] = useConfirm();
   // The venue's tab by the name on this account's tab bar (B92).
   const tabName = useTabName();
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -1799,7 +1845,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
     let res = await send(false);
     let data = await readJson(res).catch(() => ({}));
     // A price level above a court's member rate: the server's warning, saved only when the manager confirms it.
-    if (res.status === 409 && data.needsConfirm && window.confirm(t.err(data))) {
+    if (res.status === 409 && data.needsConfirm && (await ask({ title: t("cr.planAboveTitle"), body: t.err(data), confirmLabel: t("cr.planAboveGo"), cancelLabel: t("c.neverMind") }))) {
       res = await send(true);
       data = await readJson(res).catch(() => ({}));
     }
@@ -1833,7 +1879,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
     let res = await send(false);
     let data = await readJson(res).catch(() => ({}));
     // A price level above a court's member rate: the server's warning, saved only when the manager confirms it.
-    if (res.status === 409 && data.needsConfirm && window.confirm(t.err(data))) {
+    if (res.status === 409 && data.needsConfirm && (await ask({ title: t("cr.planAboveTitle"), body: t.err(data), confirmLabel: t("cr.planAboveGo"), cancelLabel: t("c.neverMind") }))) {
       res = await send(true);
       data = await readJson(res).catch(() => ({}));
     }
@@ -1842,7 +1888,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
   }
 
   async function retire(plan: Plan) {
-    if (!window.confirm(t("cr.planRetireConfirm", { name: plan.name }))) return;
+    if (!(await ask({ title: t("cr.planRetireTitle", { name: plan.name }), body: t("cr.planRetireBody"), confirmLabel: t("cr.stopOffering"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     const res = await fetch(`/api/admin/membership-plans?venueId=${venueId}&id=${plan.id}`, { method: "DELETE" });
     const data = await readJson(res).catch(() => ({}));
@@ -2022,6 +2068,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
           {t("cr.addPlan")}
         </button>
       </form>
+      {confirmDialog}
     </div>
   );
 }

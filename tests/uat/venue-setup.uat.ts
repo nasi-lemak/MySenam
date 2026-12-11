@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { dayAhead, fillContact, gone, openDashboardTab, scenario, signInOwner, signUp, url } from "./harness";
+import { confirmOnPage, dayAhead, fillContact, gone, openDashboardTab, scenario, signInOwner, signUp, url } from "./harness";
 
 /**
  * A venue's first day on the marketplace, as its operator, the platform's
@@ -141,8 +141,8 @@ describe.skipIf(!marketplace)("a venue's set-up, from sign-up to its first booki
         "Any photos show this venue",
       ])
         await card.getByLabel(new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)).check();
-      owner.page.once("dialog", (d) => void d.accept());
       await card.getByRole("button", { name: "Approve" }).click();
+      await confirmOnPage(owner.page);
       await owner.page.getByText(`${venueName} is live.`).waitFor();
     });
 

@@ -9,6 +9,8 @@ import { CATEGORY_PHRASES, methodText } from "./cash-up-words";
 import { placeParam, setPlaceParams } from "./place";
 import { todayLocal } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import type { Category } from "@/lib/accounting";
 
 /**
@@ -78,6 +80,7 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
   const [draft, setDraft] = useState<Record<Kind, Record<string, string>>>({ account: {}, tax: {}, payment: {} });
   const [startDay, setStartDay] = useState("");
   const [preview, setPreview] = useState<{ from: string; count: number; totalCents: number } | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const [recon, setRecon] = useState<Reconciliation | null>(null);
 
   const asked = useRef(0);
@@ -143,7 +146,7 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
   }
 
   async function disconnect() {
-    if (!window.confirm(t("xr.disconnectConfirm"))) return;
+    if (!(await ask({ title: t("xr.disconnectTitle"), body: t("xr.disconnectBody"), confirmLabel: t("xr.disconnect"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     const out = await post("disconnect", {}, "xr.disconnectFailed");
     if (!out) return;
     setNote(out.revoked ? t("xr.disconnected") : t("xr.disconnectedLocal"));
@@ -436,6 +439,7 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
                   }}
                   className="rounded-md border border-slate-300 px-2 py-1.5"
                 />
+                <StaffDateWords value={startDay} />
               </label>
               <button type="button" className={button} onClick={() => void check()} disabled={!startDay || busy !== null}>
                 {t("xr.start.preview")}
@@ -492,6 +496,7 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
           </div>
         </>
       )}
+      {confirmDialog}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { readJson } from "@/lib/read-response";
 import { StaffDateWords } from "./StaffDateWords";
+import { useAskText } from "@/components/ui/ConfirmDialog";
 import { useStaffMay } from "./StaffMay";
 import { useCallback, useEffect, useState } from "react";
 import type { Addon } from "@/lib/addons";
@@ -38,6 +39,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; path: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
     if (!venueId) return;
@@ -95,7 +97,16 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   }
 
   async function voidSale(id: number) {
-    const reason = window.prompt(t("pos.voidPrompt"));
+    const reason = await askText({
+      title: t("pos.voidTitle"),
+      body: t("pos.voidBody"),
+      label: t("pos.voidLabel"),
+      required: true,
+      multiline: true,
+      confirmLabel: t("pos.void"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
     if (!reason) return;
     setError(null);
     const res = await fetch(`/api/admin/counter-sales/${id}/void`, {
@@ -251,6 +262,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
           ))}
         </ul>
       )}
+      {askDialog}
     </section>
   );
 }

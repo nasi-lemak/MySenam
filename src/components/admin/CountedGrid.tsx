@@ -6,6 +6,7 @@ import type { CountedUnit } from "@/lib/counted-performances";
 import type { Match, PerformanceLine, TournamentDetail } from "@/lib/tournaments";
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /**
  * A counted event's group or final, entered the way a judge stands at a wall (lib/counted-performances.ts): a row for each
@@ -296,7 +297,9 @@ export function CountedGridCore({
 export function CountedHeat({ tn, m, lines, names, call }: { tn: TournamentDetail; m: Match; lines: PerformanceLine[]; names: Map<number, string>; call: Call }) {
   const st = useStaffT();
   const t = (key: GridKey, vars?: Record<string, string | number>) => st(STAFF_KEYS[key], vars);
+  const [confirmDialog, ask] = useConfirm();
   return (
+    <>
     <CountedGridCore
       tn={tn}
       m={m}
@@ -310,10 +313,29 @@ export function CountedHeat({ tn, m, lines, names, call }: { tn: TournamentDetai
         const preview = await call(url, { performances, preview: true });
         if (!preview.ok) return;
         const p = preview.data.preview as { consequential: boolean; token: string; changes: string[]; changePhrases?: StaffText[] };
-        if (p.consequential && !window.confirm(st("tn.cp.confirmField", { changes: p.changes.map((c, i) => st.say(p.changePhrases?.[i], c)).join("\n") }))) return;
+        if (p.consequential) {
+          const yes = await ask({
+            title: st("tn.cp.confirmTitle"),
+            body: (
+              <>
+                <p>{st("tn.cp.confirmBody")}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {p.changes.map((c, i) => (
+                    <li key={i}>{st.say(p.changePhrases?.[i], c)}</li>
+                  ))}
+                </ul>
+              </>
+            ),
+            confirmLabel: st("tn.cp.confirmGo"),
+            cancelLabel: st("c.neverMind"),
+          });
+          if (!yes) return;
+        }
         await call(url, { performances, ...(p.consequential ? { confirm: { token: p.token } } : {}) });
       }}
     />
+    {confirmDialog}
+    </>
   );
 }
 

@@ -46,6 +46,8 @@ import { DeskExtras } from "./DeskExtras";
 import { TodayOverview } from "./TodayOverview";
 import { FocusPanel } from "./FocusPanel";
 import { StaffDateWords } from "./StaffDateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -180,6 +182,12 @@ export function BookingsTab({
   const [searched, setSearched] = useState("");
   const [bookings, setBookings] = useState<AdminBookingRow[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   // The booking being moved, and the courts it could go to.
   const [moving, setMoving] = useState<{ code: string; courts: Court[] } | null>(null);
   // A lane given on arrival: the lane to check the booking in on (lib/lanes.ts), its own first; and how it was paid, for *In & paid*.
@@ -689,7 +697,19 @@ export function BookingsTab({
       });
       const data = await readJson(res);
       if (!res.ok && !override && data.overridable === true && typeof data.policy === "string") {
-        const reason = window.prompt(t("p8a.fix.overridePrompt", { error: t.err(data) }));
+        const reason = await askText({
+          title: t("p8a.fix.overrideTitle"),
+          body: (
+            <>
+              <p>{t.err(data)}</p>
+              <p className="mt-2">{t("p8a.fix.overrideBody")}</p>
+            </>
+          ),
+          label: t("p8a.fix.overrideLabel"),
+          multiline: true,
+          confirmLabel: t("p8a.fix.overrideGo"),
+          cancelLabel: t("c.neverMind"),
+        });
         if (reason === null) return;
         return await submitCorrection({ policy: data.policy, reason });
       }
@@ -724,9 +744,17 @@ export function BookingsTab({
    * the record. The server says why where it cannot be done.
    */
   async function withdrawPerson(b: AdminBookingRow, placeId: number | null, name: string | null) {
-    if (!window.confirm(placeId === null ? t("ent.bk.giveUpConfirm", { code: b.code }) : t("ent.bk.takeOffConfirm", { name: name ?? "?", code: b.code })))
-      return;
-    const reason = window.prompt(t("ent.bk.reason"), "") ?? "";
+    const title = placeId === null ? t("ent.bk.giveUpQuestion", { code: b.code }) : t("ent.bk.takeOffQuestion", { name: name ?? "?", code: b.code });
+    const yes = await ask({
+      title,
+      body: placeId === null ? t("ent.bk.giveUpBody") : t("ent.bk.takeOffBody"),
+      confirmLabel: placeId === null ? t("ent.bk.giveUpGo") : t("ent.bk.takeOffGo"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
+    if (!yes) return;
+    // The reason is optional: skipped, it goes ahead without one.
+    const reason = (await askText({ title, label: t("ent.bk.reason"), multiline: true, confirmLabel: t("c.save"), cancelLabel: t("c.skip") })) ?? "";
     setError(null);
     setNotice(null);
     try {
@@ -814,7 +842,7 @@ export function BookingsTab({
 
   /** The customer signed the venue's waiver on paper at the desk (lib/waivers.ts). */
   async function paperWaiver(b: AdminBookingRow) {
-    if (!window.confirm(t("bk.waiverConfirm", { name: b.name }))) return;
+    if (!(await ask({ title: t("bk.waiverQuestion", { name: b.name }), body: t("bk.waiverBody"), confirmLabel: t("bk.waiverGo"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     const res = await fetch("/api/admin/waiver/sign", {
       method: "POST",
@@ -837,7 +865,15 @@ export function BookingsTab({
     if (!res.ok) {
       // An account with an invoice too long overdue takes no more bookings; staff may go past that with a reason (recorded).
       if (data.code === "ACCOUNT_OVERDUE" && overrideReason === undefined) {
-        const why = window.prompt(t("fx4.acc.overridePrompt", { message: t.err(data, t("bk.accountFailed")) }), "");
+        const why = await askText({
+          title: t("fx4.acc.overrideTitle"),
+          body: t.err(data, t("bk.accountFailed")),
+          label: t("fx4.acc.overrideLabel"),
+          required: true,
+          multiline: true,
+          confirmLabel: t("fx4.acc.overrideGo"),
+          cancelLabel: t("c.neverMind"),
+        });
         if (why && why.trim().length >= 3) return charge(b, accountId, why.trim());
       }
       setError(t.err(data, t("bk.accountFailed")));
@@ -867,7 +903,7 @@ export function BookingsTab({
   async function togglePaid(code: string, paid: boolean, via?: CounterMethod) {
     setError(null);
     setPaying(null);
-    if (!paid && !window.confirm(t("bk.unpaidConfirm", { code }))) return;
+    if (!paid && !(await ask({ title: t("bk.unpaidConfirm", { code }), confirmLabel: t("bk.unpaidGo"), cancelLabel: t("c.neverMind") }))) return;
     try {
       const res = await fetch("/api/admin/payments", {
         method: "POST",
@@ -983,7 +1019,15 @@ export function BookingsTab({
    * evening with bookings nobody plays. Their bookings stay until cancelled.
    */
   async function blockNumber(b: AdminBookingRow) {
-    const reason = window.prompt(t("bk.blockPrompt", { phone: b.phone, venue: b.venueName }));
+    const reason = await askText({
+      title: t("bk.blockQuestion", { phone: b.phone, venue: b.venueName }),
+      body: t("bk.blockBody"),
+      label: t("bk.blockLabel"),
+      multiline: true,
+      confirmLabel: t("bk.blockNumber"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
     if (reason === null) return;
     setError(null);
     try {
@@ -1001,7 +1045,13 @@ export function BookingsTab({
   }
 
   async function forgiveStrikes(b: AdminBookingRow) {
-    if (!confirm(t("bk.forgiveConfirm", { phone: b.phone, count: b.strikes?.count ?? 0, venue: b.venueName }))) return;
+    const forgive = await ask({
+      title: t("bk.forgiveTitle", { phone: b.phone, count: b.strikes?.count ?? 0, venue: b.venueName }),
+      body: t("bk.forgiveBody"),
+      confirmLabel: t("bk.forgiveGo"),
+      cancelLabel: t("c.neverMind"),
+    });
+    if (!forgive) return;
     setError(null);
     try {
       const res = await fetch("/api/admin/strikes", {
@@ -1039,7 +1089,7 @@ export function BookingsTab({
 
   async function toggleNoShow(code: string, noShow: boolean) {
     // A no-show can cost the customer: past the venue's strike limit, they pay online to book.
-    if (noShow && !confirm(t("bk.noShowConfirm", { code }))) return;
+    if (noShow && !(await ask({ title: t("bk.noShowTitle", { code }), body: t("bk.noShowBody"), confirmLabel: t("bk.noShowGo"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     try {
       const res = await fetch("/api/admin/no-show", {
@@ -1968,6 +2018,8 @@ export function BookingsTab({
           </div>
         </div>
       ) : null}
+      {confirmDialog}
+      {askDialog}
     </div>
   );
 }

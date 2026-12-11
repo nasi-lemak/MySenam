@@ -8,6 +8,7 @@ import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText } from "@/components/ui/ConfirmDialog";
 
 const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -170,6 +171,7 @@ interface Business {
  */
 export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; onChange: () => void }) {
   const t = useStaffT();
+  const [askDialog, askText] = useAskText();
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [staff, setStaff] = useState<Admin[]>([]);
   const [name, setName] = useState("");
@@ -201,10 +203,16 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
   async function suspend(b: Business) {
     let reason = "";
     if (!b.suspended) {
-      const given = window.prompt(
-        t("biz.suspendPrompt", { name: b.name, n: b.branches.length }),
-        ""
-      );
+      const given = await askText({
+        title: t("biz.suspendTitle", { name: b.name, n: b.branches.length }),
+        body: t("biz.suspendBody"),
+        label: t("c.reason"),
+        required: true,
+        multiline: true,
+        confirmLabel: t("biz.suspend"),
+        cancelLabel: t("c.neverMind"),
+        tone: "danger",
+      });
       if (!given) return;
       reason = given;
     }
@@ -322,6 +330,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
         </button>
         {error && <p className="text-red-600">{error}</p>}
       </form>
+      {askDialog}
     </section>
   );
 }

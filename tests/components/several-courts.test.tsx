@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CourtChangesFromDate } from "../../src/components/admin/DatedChanges";
 import { OutagesPanel } from "../../src/components/admin/OutagesPanel";
@@ -190,8 +190,23 @@ describe("the rates table", () => {
     expect(buttons).toHaveLength(3);
     // Squash has one court: nothing to share.
     expect(screen.queryByRole("button", { name: /Rates for all 1/ })).toBeNull();
+    // Asked first in the page's own dialog, which says what the prices do; kept, nothing is sent.
     await act(async () => {
       fireEvent.click(buttons[1]);
+    });
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Put this row's off-peak, peak and member rates on all 3 Badminton courts?");
+    expect(dialog.textContent).toContain("bookings already made keep their price. If one court cannot take them, none is changed.");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" }));
+    });
+    expect(sent.find((s) => s.url === "/api/admin/courts")).toBeUndefined();
+    await act(async () => {
+      fireEvent.click(buttons[1]);
+    });
+    dialog = screen.getByRole("dialog");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Rates for all 3 Badminton" }));
     });
     expect(sent.find((s) => s.url === "/api/admin/courts")).toEqual({
       url: "/api/admin/courts",

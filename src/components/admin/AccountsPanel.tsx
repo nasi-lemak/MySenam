@@ -10,6 +10,8 @@ import { money } from "@/lib/region";
 import { LOCALE_NAMES, type Locale } from "@/lib/i18n";
 import { todayLocal } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
 
 const BLANK = { name: "", contact: "", email: "", address: "", taxNo: "", termsDays: "30", creditLimit: "", locale: "" };
@@ -36,6 +38,12 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [blockDays, setBlockDays] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
+  // What an action did is said as well as shown (docs/development/design-system.md#announcing).
+  useEffect(() => {
+    if (notice) announce(notice);
+  }, [notice]);
   // Invoices found by number or account, open, overdue or paid, a page at a time (X1-7).
   const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);
   const [more, setMore] = useState(false);
@@ -141,7 +149,14 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                       type="button"
                       className="text-xs font-medium text-brand-700 underline"
                       onClick={async () => {
-                        const note = window.prompt(t("rg7.acc.settlePrompt", { amount: money(a.credit), name: a.name }), "");
+                        const note = await askText({
+                          title: t("rg7.acc.settleTitle", { amount: money(a.credit), name: a.name }),
+                          body: t("rg7.acc.settleBody"),
+                          label: t("rg7.acc.settleLabel"),
+                          multiline: true,
+                          confirmLabel: t("rg7.acc.settle"),
+                          cancelLabel: t("c.neverMind"),
+                        });
                         if (note === null) return;
                         const done = await send("/api/admin/accounts/credits", "POST", { venueId, accountId: a.id, note });
                         if (done) setNotice(t("rg7.acc.settled", { amount: money(Number(done.amount)), name: a.name }));
@@ -245,9 +260,15 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
               <button
                 type="button"
                 className="text-red-600 underline"
-                onClick={() => {
-                  if (confirm(t("acc.closeConfirm", { name: a.name })))
-                    void send(`/api/admin/accounts?venueId=${venueId}&id=${a.id}`, "DELETE");
+                onClick={async () => {
+                  const yes = await ask({
+                    title: t("acc.closeTitle", { name: a.name }),
+                    body: t("acc.closeBody"),
+                    confirmLabel: t("c.close"),
+                    cancelLabel: t("c.neverMind"),
+                    tone: "danger",
+                  });
+                  if (yes) void send(`/api/admin/accounts?venueId=${venueId}&id=${a.id}`, "DELETE");
                 }}
               >
                 {t("c.close")}
@@ -410,9 +431,14 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                       {may("invoiceWithdraw") && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirm(t("acc.withdrawConfirm", { number: i.number })))
-                            void send(`/api/admin/accounts/invoices/${i.id}`, "DELETE");
+                        onClick={async () => {
+                          const yes = await ask({
+                            title: t("acc.withdrawTitle", { number: i.number }),
+                            body: t("acc.withdrawBody"),
+                            confirmLabel: t("acc.withdraw"),
+                            cancelLabel: t("c.neverMind"),
+                          });
+                          if (yes) void send(`/api/admin/accounts/invoices/${i.id}`, "DELETE");
                         }}
                         className="text-slate-500 underline"
                       >
@@ -427,6 +453,8 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
           </tbody>
         </table>
       )}
+      {confirmDialog}
+      {askDialog}
     </section>
   );
 }

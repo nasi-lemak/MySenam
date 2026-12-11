@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { FeedStatus } from "@/lib/staff-calendar";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type Feed = FeedStatus & { url: string | null };
 
@@ -28,6 +29,7 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
 
   useEffect(() => {
     setFeed(undefined);
@@ -37,8 +39,8 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
   }, [venueId]);
 
   async function set(on: boolean) {
-    if (!on && !confirm(t("cal.offConfirm"))) return;
-    if (on && feed?.on && !feed.lapsed && !confirm(t("cal.newConfirm"))) return;
+    if (!on && !(await ask({ title: t("cal.offTitle"), body: t("cal.offBody"), confirmLabel: t("cal.turnOff"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
+    if (on && feed?.on && !feed.lapsed && !(await ask({ title: t("cal.newTitle"), body: t("cal.newBody"), confirmLabel: t("cal.newAddress"), cancelLabel: t("c.neverMind"), tone: "danger" }))) return;
     setBusy(true);
     setError(null);
     setCopied(false);
@@ -120,6 +122,7 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
         </button>
       )}
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
+      {confirmDialog}
     </div>
   );
 }

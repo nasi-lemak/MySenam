@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type Sport } from "@/lib/types";
 import { CONCESSION_PRESETS, type ConcessionPreset } from "@/lib/concessions-shared";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { HelpTip } from "./guide/HelpTip";
 import { withMarks } from "./ResourcesEditor";
 
@@ -38,6 +39,7 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
   const nameOf = (c: Concession) => (c.preset ? t(`con.preset.${c.preset}`) : c.name);
   const proofOf = (c: Concession) => (c.preset ? t(`con.proof.${c.preset}`) : c.proof);
   const [list, setList] = useState<Concession[] | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const [form, setForm] = useState<{
     name: string;
     percent: string;
@@ -83,7 +85,7 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
   }
 
   async function withdraw(c: Concession) {
-    if (!window.confirm(t("con.withdrawConfirm", { name: nameOf(c) }))) return;
+    if (!(await ask({ title: t("con.withdrawTitle", { name: nameOf(c) }), body: t("con.withdrawBody"), confirmLabel: t("con.withdraw"), cancelLabel: t("c.neverMind") }))) return;
     const res = await fetch(`/api/admin/concessions?venueId=${venueId}&id=${c.id}`, { method: "DELETE" });
     if (!res.ok) setError(t.err(await readJson(res)));
     await load();
@@ -197,6 +199,7 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
         </button>
       </div>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}
+      {confirmDialog}
     </section>
   );
 }

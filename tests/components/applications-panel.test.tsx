@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ApplicationsPanel } from "../../src/components/admin/ApplicationsPanel";
 import { LanguageProvider } from "../../src/components/Language";
@@ -43,7 +43,6 @@ beforeEach(() => {
     init?.method === "POST" ? json({ emailed: true }) : json({ marketplace: true, applications: [APPLICATION] })
   );
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("confirm", () => true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -86,10 +85,27 @@ describe("an application waiting", () => {
     fireEvent.click(boxes[boxes.length - 1]);
     expect(approve.disabled).toBe(false);
 
+    // Asked first in the page's own dialog, which says what approving makes; kept back, nothing is sent.
+    const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     await act(async () => {
       fireEvent.click(approve);
     });
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Approve Smash Hall?");
+    expect(dialog.textContent).toContain("This creates the venue and wl@smashhall.my's account.");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" }));
+    });
+    expect(posts()).toHaveLength(0);
+    await act(async () => {
+      fireEvent.click(approve);
+    });
+    dialog = screen.getByRole("dialog");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+    });
+    expect(posts()).toHaveLength(1);
+    const post = posts()[0];
     expect(JSON.parse(post[1].body)).toMatchObject({
       id: 7,
       decision: "approve",
