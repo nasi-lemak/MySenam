@@ -133,8 +133,10 @@ the page itself stays reachable
 ([ADR 0095](../architecture/decisions/0095-classes-always-offered-on-mysenams-own-site.md)).
 Each day is headed in words (*Today · Fri, 11 Dec*, *Tomorrow · …*, then the
 day), and each class's card says what it is by the activity's own name
-(*Gym · with Ravi · Arena (Cheras)*), its time, its price in its own unit,
-a place for one person (*RM30 a person*, or *Free*), and the places left
+(*Gym · with Ravi · Arena (Cheras)*), its time, its own configured fee in
+its own unit, a place for one person at that session (*RM30 a person*, or
+*Free*), never a court's rate
+([prices on a card](discovery.md#prices-on-a-card)), and the places left
 (`tests/components/classes-coaching.test.tsx`).
 On a phone each class's card puts its time beside the class and its price,
 places left and *Enrol* at its foot, the button at the right; on a wider
@@ -747,8 +749,11 @@ Below the classes, *Classes and coaching* (`/classes`) lists the coaches
 venues show on their own pages, across the venues customers may reach
 (the public listing rule, a storefront's own venues only), and nothing a
 venue page does not show: the coach's name, the activities they coach, the
-venue and its area (and how far, near somewhere), their fee for an hour
-(*RM80 an hour, plus the court*) and the line about them, never a coach's
+venue and its area (and how far, near somewhere), their fee for an hour,
+labelled as the coach's (*Coach's fee: RM80 an hour*), with the court or
+space said apart from it (*+ court or space hire, at its own price, shown
+before you book*: the lesson's form quotes both before booking), and the line
+about them, never a coach's
 own link, contact details or lessons. Each card's *Book a lesson* opens the
 venue's lesson form for that coach; where the venue assigns the coach
 ([who chooses the coach](#who-chooses-the-coach)), *Book a Badminton lesson*

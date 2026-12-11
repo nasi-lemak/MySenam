@@ -1,14 +1,15 @@
 /**
  * One venue in the front page's list (docs/features/discovery.md#the-front-page): its picture, name and area, then
- * what it sells, each activity with its price in its own unit ("Badminton · from RM12 a court-hour", "Swimming · RM4 a
- * person an hour"; lib/activity-prices.ts), and its resources counted in their own nouns ("6 courts · 1 pool"). Never
+ * what it sells, each activity with its starting price in its own unit, the lowest rate configured for it, always said
+ * "from" since no date or time was asked ("Badminton · from RM12 a court-hour", "Swimming · from RM4 a person an hour";
+ * lib/activity-prices.ts `startingPriceText`, B141), and its resources counted in their own nouns ("6 courts · 1 pool"). Never
  * one lowest price across activities (decision D-3). With an activity chosen for the whole page, only that activity:
  * its count and its price, and the link opens the venue on it. A server component: a plain link, no script.
  */
 import Link from "next/link";
 import { ActivityGlyph } from "@/components/Glyph";
 import { Highlights } from "@/components/VenueFacilities";
-import { activityPrices, nounCount, priceText, resourceLine, type ActivityPrice } from "@/lib/activity-prices";
+import { activityPrices, nounCount, resourceLine, startingPriceText, type ActivityPrice } from "@/lib/activity-prices";
 import { courtSports, sportsOf } from "@/lib/court-activities";
 import { highlights } from "@/lib/facilities";
 import { sportLabel, type T } from "@/lib/i18n";
@@ -88,7 +89,7 @@ export function VenueCard({
                   <ActivityGlyph sport={s} /> {sportLabel(t, s)}
                   {sport && <span className="font-normal text-slate-600"> · {nounCount(t, p.noun, p.count)}</span>}
                 </span>
-                <span className="shrink-0 text-right font-semibold text-brand-700">{priceText(t, p)}</span>
+                <span className="shrink-0 text-right font-semibold text-brand-700">{startingPriceText(t, p)}</span>
               </li>
             ) : (
               // Sold here only as classes: no hourly price to give.
