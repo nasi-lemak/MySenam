@@ -118,6 +118,9 @@ describe("the guide tab", () => {
     const row = document.querySelector('[data-step="cancellation-terms"]') as HTMLElement;
     expect(within(row).getByText("To review")).toBeTruthy();
     expect(within(row).getByText(/If customers cancel within the cutoff/)).toBeTruthy();
+    // The plan's first read must be on its way before the click, as in the test below: under load React can start it after the
+    // rows are drawn, and a read started after the save is rightly newer than it, but this stand-in answers it without the review.
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/guide/setup/journey"))).toBe(true));
     await act(async () => within(row).getByRole("button", { name: "I have reviewed this" }).click());
     expect(call).toBeGreaterThan(1);
     // The stored moment is 10:00 UTC; staff read it on the venue's clock, as every other moment on the dashboard (found by the acceptance run, Guide A: it was shown as stored, hours behind).
