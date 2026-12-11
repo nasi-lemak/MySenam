@@ -129,11 +129,15 @@ part other than that person ([booking for somebody else](booking.md#booking-for-
 ### Blocking time on the court schedule
 
 A block (a free cell's *Block*, or *Block an exact time…*) goes around what is
-booked, never over it. Where bookings hold all of the time asked, nothing is
-blocked and the schedule says so with their codes (*Not blocked: MS-… booked at
-that time*), keeping the exact-time form as it was typed; move or cancel the
-booking first. Where part of the time is free, that part is blocked and the
-schedule names the bookings it went around. The activity log has `block.added`
+booked or scheduled, never over it. Where bookings, classes or a court out of
+service hold all of the time asked, nothing is blocked and the schedule says so,
+naming them: the bookings by their codes (*Not blocked: MS-… booked at that
+time*), a class by its name and time, a court out of service with the reason
+staff gave; the exact-time form stays as it was typed. Move or cancel what is
+in the way first. Where part of the time is free, that part is blocked and the
+schedule names the bookings, classes and outages it went around. Other holds
+(a waiting-list offer, a move or an approval being decided, a competition's
+time) are gone around without being named. The activity log has `block.added`
 only when something was blocked, and `block.removed` only when something was
 released (`POST`/`DELETE /api/admin/blocks`, [HTTP routes](../architecture/http-api.md)).
 Each cell is named for a screen reader by court, time and state (*Court 2,

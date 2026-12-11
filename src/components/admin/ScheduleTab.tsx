@@ -102,22 +102,36 @@ export function ScheduleTab({
     load();
   }, [load]);
 
+  /** The classes and courts out of service a block's answer names, in words (B130). */
+  function othersInTheWay(classes: unknown, outages: unknown): string[] {
+    const named: string[] = [];
+    for (const c of Array.isArray(classes) ? (classes as { name: string; start: number; end: number }[]) : [])
+      named.push(t("sch.wayClass", { name: c.name, from: formatMinute(c.start, t.locale), until: formatMinute(c.end, t.locale) }));
+    for (const o of Array.isArray(outages) ? (outages as { reason: string | null }[]) : [])
+      named.push(o.reason ? t("sch.wayOutageWhy", { reason: o.reason }) : t("sch.wayOutage"));
+    return named;
+  }
+
   /**
-   * What a block's answer says, said here: refused over a booking (`BLOCKED_BY_BOOKINGS`) with the bookings' codes, or
-   * done around some. True when something was blocked or released.
+   * What a block's answer says, said here: refused over what holds the time (`BLOCKED_BY_BOOKINGS`, `BLOCKED_IN_THE_WAY`)
+   * naming the bookings' codes, the classes and the courts out of service, or done around some. True when something was
+   * blocked or released.
    */
   async function blockAnswer(res: Response): Promise<boolean> {
     const data = await readJson(res);
     const codes = Array.isArray(data.bookings) ? (data.bookings as string[]) : [];
-    if (res.status === 409 && data.code === "BLOCKED_BY_BOOKINGS" && codes.length > 0) {
+    const others = othersInTheWay(data.classes, data.outages);
+    if (res.status === 409 && (data.code === "BLOCKED_BY_BOOKINGS" || data.code === "BLOCKED_IN_THE_WAY") && codes.length + others.length > 0) {
       // Said where the error is (an alert), with the form left as it was.
-      setError(t("sch.blockRefused", { codes: codes.join(", ") }));
+      setError(others.length === 0 ? t("sch.blockRefused", { codes: codes.join(", ") }) : t("sch.blockRefusedWay", { what: [...codes, ...others].join(", ") }));
       return false;
     }
     if (!res.ok) throw new Error(t.err(data, t("sch.updateFailed")));
     const around = Array.isArray(data.around) ? (data.around as string[]) : [];
-    if (around.length > 0) {
-      const said = t("sch.blockedAround", { codes: around.join(", ") });
+    const aroundOthers = othersInTheWay(data.aroundClasses, data.aroundOutages);
+    if (around.length + aroundOthers.length > 0) {
+      const said =
+        aroundOthers.length === 0 ? t("sch.blockedAround", { codes: around.join(", ") }) : t("sch.blockedAroundWay", { what: [...around, ...aroundOthers].join(", ") });
       setNotice(said);
       announce(said);
     }
