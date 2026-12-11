@@ -1939,6 +1939,14 @@ bookings it made (`booking_attempts`, migration 0391, `lib/booking-attempts.ts`)
   the form makes a new one.
 - A refused booking (the time taken, a rule) gives its key back, so the same
   choice can be tried again once it is put right.
+- A key that booked something is never given back. Where the answer cannot
+  be stored after the booking was made, the bookings' ids are stored alone
+  (the same key is then answered with those bookings and their link), and
+  where not even they can be, the key stays held and unanswered: the same key
+  again is answered *still being made*, booking nothing. The booking itself
+  stands and is answered either way. A request that dies after claiming a key
+  and before booking leaves it the same way, *still being made*, until the
+  record is deleted.
 
 A request with no key books as before. The record holds a digest of who sent
 it, the bookings' ids and the answer without the bookings or their signed link (no name, number or

@@ -13,6 +13,8 @@ import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { pruneOldData } from "../src/lib/privacy";
 import { createCourt, createVenue, getWalletBalance, topUpWallet } from "../src/lib/store";
+import { callerDigest, claimAttempt } from "../src/lib/booking-attempts";
+import { phoneKey } from "../src/lib/phone";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as book } from "../src/app/api/bookings/route";
 
@@ -20,7 +22,8 @@ import { POST as book } from "../src/app/api/bookings/route";
  * A booking sent twice books once (audit DSC-01; lib/booking-attempts.ts, migration 0391). The booking form sends one
  * `attemptKey` per choice, the same on every retry: the same key again (an answer lost on the way back) answers with the
  * booking already made; another key is another booking; two at once with one key make one booking. Weekly and
- * several-court bookings made by one request come back whole. Paying from credit says what paid (audit FAM-05).
+ * several-court bookings made by one request come back whole. Paying from credit says what paid (audit FAM-05). Once a
+ * booking is made its key is never given back, even where its answer cannot be stored (B124).
  */
 
 let venueId: number;
@@ -158,6 +161,60 @@ describe("the same attempt sent again", () => {
   it("refuses a key that is not one", async () => {
     const res = await post({ venueId, sport: "badminton", start: 17 * 60, end: 18 * 60, name: "Dina Test", phone: guestPhone(), attemptKey: "short" });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("an answer that cannot be stored after booking (B124)", () => {
+  /** Make the next `n` statements that store an attempt's answer fail, as a database refusing the write would. */
+  function storesFail(n: number, match = /UPDATE booking_attempts SET booking_ids/) {
+    const db = getDb();
+    const real = db.prepare.bind(db);
+    let left = n;
+    return vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      if (left > 0 && match.test(sql)) {
+        left--;
+        return { get: async () => Promise.reject(new Error("stored answer refused")), all: async () => Promise.reject(new Error("stored answer refused")), run: async () => Promise.reject(new Error("stored answer refused")) } as never;
+      }
+      return real(sql);
+    });
+  }
+
+  it("still answers the booking, and a retry with the key returns that booking rather than booking again", async () => {
+    const phone = guestPhone();
+    const body = { courtId: courts[2], sport: "badminton", start: 16 * 60, end: 17 * 60, name: "Dina Test", phone, attemptKey: key() };
+    const spy = storesFail(1);
+    let first: Awaited<ReturnType<typeof post>>;
+    try {
+      first = await post(body);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(first.status).toBe(201);
+    expect(await countFor(phone)).toBe(1);
+    const again = await post(body);
+    expect(again.status).toBe(201);
+    expect(again.body.replayed).toBe(true);
+    expect(again.body.booking.code).toBe(first.body.booking.code);
+    expect(again.body.link).toMatch(new RegExp(`^/my-booking\\?code=${first.body.booking.code}&t=`));
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("where nothing of it can be stored, keeps the key held: a retry books nothing", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const body = { courtId: courts[3], sport: "badminton", start: 16 * 60, end: 17 * 60, name: "Dina Test", phone, attemptKey };
+    const spy = storesFail(2);
+    let first: Awaited<ReturnType<typeof post>>;
+    try {
+      first = await post(body);
+    } finally {
+      spy.mockRestore();
+    }
+    // The booking stands and is answered.
+    expect(first.status).toBe(201);
+    // The key is still the first request's: the same caller is told it is busy (without the route's 20-second wait), never given it to book with.
+    expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
+    expect(await countFor(phone)).toBe(1);
   });
 });
 

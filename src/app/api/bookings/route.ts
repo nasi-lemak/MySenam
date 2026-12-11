@@ -6,7 +6,7 @@ import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
 import { phoneKey } from "@/lib/phone";
-import { answerAttempt, callerDigest, claimAttempt, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
+import { callerDigest, claimAttempt, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
 import { readTime, refusal } from "@/lib/api";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
@@ -93,16 +93,18 @@ export async function POST(req: NextRequest) {
   if (claim.state === "answered") return NextResponse.json(claim.body, { status: 201 });
   if (claim.state === "foreign") return refusal(refuse("ATTEMPT_KEY_TAKEN"), 409);
   if (claim.state === "busy") return refusal(refuse("ATTEMPT_BUSY"), 409);
-  let answered = false;
+  // Once something is booked the key is never given back, even where its answer cannot be stored (B124): a retry with
+  // it then answers with that booking, or busy, but never books again.
+  let booked = false;
   try {
     const res = await book(req, body);
     if (res.status !== 201) return res;
+    booked = true;
     const data = (await res.json()) as Record<string, unknown>;
-    await answerAttempt(attempt.key, data);
-    answered = true;
+    await keepAnswer(attempt.key, data);
     return NextResponse.json(data, { status: 201 });
   } finally {
-    if (!answered) await releaseAttempt(attempt.key);
+    if (!booked) await releaseAttempt(attempt.key);
   }
 }
 

@@ -12,8 +12,10 @@ import type { Booking } from "./types";
  * opens (`attemptKey`) and sends it again on every retry. `POST /api/bookings`:
  *
  * 1. `claimAttempt`: the first request with a key claims it, in one insert, so of two arriving together only one books.
- * 2. Booked: `answerAttempt` keeps the ids of the bookings made (a weekly series' or a group's every one) and the rest of
- *    the answer, with nothing personal in it. Refused: `releaseAttempt` gives the key back, so trying again tries again.
+ * 2. Booked: `keepAnswer` keeps the ids of the bookings made (a weekly series' or a group's every one) and the rest of
+ *    the answer, with nothing personal in it; where that cannot be stored, the ids alone, and where not even they can,
+ *    the key stays held (never given back once something was booked). Refused: `releaseAttempt` gives the key back, so
+ *    trying again tries again.
  * 3. The same key again, from the same caller: `replayAttempt` answers with those bookings as they stand now, in the
  *    first answer's shape. While the first is still at work, the second waits for it (in `claimAttempt`), then answers
  *    the same; a refusal there lets it book itself. Still at work after the wait: `ATTEMPT_BUSY`, booking nothing.
@@ -90,7 +92,33 @@ export async function answerAttempt(key: string, body: { bookings?: unknown } & 
     .run(JSON.stringify(bookings.map((b) => b.id)), JSON.stringify(rest), key);
 }
 
-/** Refused, or failed before booking: the key is free again. */
+/**
+ * Booked: keep the answer, so the same key again answers with these bookings and books nothing (B124). Should storing the
+ * whole answer fail, the ids of what was booked are stored alone (the retry then answers with the bookings and their
+ * link, without the rest of the first answer's notes); should that fail too, the key is left held, unanswered, so a
+ * retry waits and is answered *busy*, booking nothing, rather than booking again. Never throws: the booking stands
+ * either way, and its answer goes back to the customer. True when the bookings can be given again.
+ */
+export async function keepAnswer(key: string, body: { bookings?: unknown } & Record<string, unknown>): Promise<boolean> {
+  try {
+    await answerAttempt(key, body);
+    return true;
+  } catch (err) {
+    console.error("[mysenam] could not store a booking attempt's answer; keeping its bookings alone:", err instanceof Error ? err.name : "unknown");
+  }
+  try {
+    const bookings = Array.isArray(body.bookings) ? (body.bookings as Booking[]) : [];
+    await getDb()
+      .prepare("UPDATE booking_attempts SET booking_ids = ?, answer = '{}', answered_at = now() WHERE key = ?")
+      .run(JSON.stringify(bookings.map((b) => b.id)), key);
+    return true;
+  } catch (err) {
+    console.error("[mysenam] could not store a booking attempt's bookings; its key stays held:", err instanceof Error ? err.name : "unknown");
+    return false;
+  }
+}
+
+/** Refused, or failed before booking: the key is free again. Never after a booking was made (`keepAnswer`). */
 export async function releaseAttempt(key: string): Promise<void> {
   await getDb().prepare("DELETE FROM booking_attempts WHERE key = ? AND booking_ids IS NULL").run(key);
 }
