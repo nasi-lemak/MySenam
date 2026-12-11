@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
 
@@ -15,9 +16,10 @@ export default function DeclineOffer({ token, disabled = false, onDeclined }: { 
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   async function decline() {
-    if (!window.confirm(t("q8b.wl.declineConfirm"))) return;
+    if (!(await ask({ title: t("q8b.wl.declineTitle"), body: t("q8b.wl.declineConfirm"), confirmLabel: t("q8b.wl.decline"), cancelLabel: t("dlg.notNow"), tone: "danger" }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -51,6 +53,7 @@ export default function DeclineOffer({ token, disabled = false, onDeclined }: { 
           {error}
         </p>
       )}
+      {confirmDialog}
     </>
   );
 }

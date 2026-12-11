@@ -3,6 +3,8 @@
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { announce } from "@/components/ui/Announcer";
 import { translateError } from "@/lib/i18n";
 import type { InviteVenue } from "@/lib/guest-invites";
 import { region } from "@/lib/region";
@@ -19,6 +21,7 @@ export function GuestInvites() {
   // Whether a guest can prove their number here; without, only an emailed invitation they accept lets them book online.
   const [phoneChecks, setPhoneChecks] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -68,9 +71,9 @@ export function GuestInvites() {
     if (res.ok) setVenues((await readJson(res)).venues ?? []);
   }
 
-  /** The emailed invitation for one guest, not yet accepted, withdrawn after a confirm; the guest stays on the list. */
+  /** The emailed invitation for one guest, not yet accepted, withdrawn after a confirm in the page's own dialog; the guest stays on the list. */
   async function withdraw(venueId: number, id: number) {
-    if (!window.confirm(t("rv7.withdrawConfirm"))) return;
+    if (!(await ask({ title: t("rv7.withdrawTitle"), body: t("rv7.withdrawConfirm"), confirmLabel: t("rv7.withdraw"), cancelLabel: t("dlg.notNow"), tone: "danger" }))) return;
     setError(null);
     setErrorAt(null);
     setSent(null);
@@ -84,7 +87,7 @@ export function GuestInvites() {
     if (!res.ok) {
       setError(translateError(t, data) || t("guests.failed"));
       setErrorAt(venueId);
-    }
+    } else announce(t("rv7.withdrawnOk"));
   }
 
   if (venues.length === 0) return null;
@@ -216,6 +219,7 @@ export function GuestInvites() {
           );
         })}
       </div>
+      {confirmDialog}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import type { StoredContact } from "@/lib/emergency-contacts";
 
 const EMPTY = { name: "", phone: "", relationship: "" };
@@ -28,6 +29,7 @@ export default function EmergencyContactPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch(
@@ -137,15 +139,20 @@ export default function EmergencyContactPanel({
                   type="button"
                   disabled={busy}
                   className="text-red-700 underline"
-                  onClick={() =>
-                    window.confirm(
-                      t("emc.removeConfirm", { name: person.displayName }),
-                    ) &&
-                    void send(
-                      { action: "remove", id: person.id },
-                      t("emc.removed"),
-                    )
-                  }
+                  onClick={async () => {
+                    const yes = await ask({
+                      title: t("emc.removeTitle", { name: person.displayName }),
+                      body: t("emc.removeConfirm"),
+                      confirmLabel: t("emc.remove"),
+                      cancelLabel: t("dlg.notNow"),
+                      tone: "danger",
+                    });
+                    if (yes)
+                      void send(
+                        { action: "remove", id: person.id },
+                        t("emc.removed"),
+                      );
+                  }}
                 >
                   {t("emc.remove")}
                 </button>
@@ -228,6 +235,7 @@ export default function EmergencyContactPanel({
           )}
         </div>
       </details>
+      {confirmDialog}
     </div>
   );
 }

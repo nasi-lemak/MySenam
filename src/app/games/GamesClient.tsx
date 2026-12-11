@@ -34,6 +34,7 @@ import { CostExplained } from "@/components/games/CostExplained";
 import { gameFiltersSearch, narrowed, readGameFilters, rememberSport } from "@/components/games/game-filters";
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -718,6 +719,8 @@ function MyGames({
   for (const g of upcoming) if (g.seriesId !== null && g.status !== "cancelled" && !nextOfSeries.has(g.seriesId)) nextOfSeries.set(g.seriesId, g.id);
   const [opened, setOpened] = useState<Set<number>>(() => new Set(focus !== null ? [focus] : []));
   const [showPast, setShowPast] = useState(() => focus !== null && past.some((g) => g.id === focus));
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
   // A game picked out in the address (a roll call shared, a reminder's link) is opened wherever it is.
   useEffect(() => {
     if (focus === null) return;
@@ -790,9 +793,15 @@ function MyGames({
                     <SafetyButtons t={t} userId={p.userId} gameId={g.id} done={say} />
                     {p.status === "accepted" && started(g) && !p.noShow && !p.noShowStatus && (
                       <button
-                        onClick={() => {
-                          // The player is shown the reason, and can answer it (lib/no-show-marks.ts).
-                          const reason = window.prompt(t("ppl.host.reasonPrompt"));
+                        onClick={async () => {
+                          // The player is shown the reason, and can answer it (lib/no-show-marks.ts); one is needed, asked in the page's own dialog.
+                          const reason = await askText({
+                            title: t("ppl.host.noShowTitle", { name: p.name }),
+                            label: t("ppl.host.reasonPrompt"),
+                            required: true,
+                            confirmLabel: t("games.noShow"),
+                            cancelLabel: t("dlg.notNow"),
+                          });
                           if (reason !== null) void act(`/api/games/${g.id}/players/${p.id}`, { action: "no_show", reason });
                         }}
                         className={small}
@@ -822,10 +831,10 @@ function MyGames({
                   <span>{x.withdrawn ? t("rv7.withdrawnEmail") : t("gi7.invitedEmail")}</span>
                   {!x.withdrawn && (
                     <button
-                      onClick={() =>
-                        window.confirm(t("rv7.withdrawConfirm")) &&
-                        void act(`/api/games/${g.id}`, { action: "withdrawInvitation", invitationId: x.id }, t("rv7.withdrawnOk"))
-                      }
+                      onClick={async () => {
+                        if (await ask({ title: t("rv7.withdrawTitle"), body: t("rv7.withdrawConfirm"), confirmLabel: t("rv7.withdraw"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+                          void act(`/api/games/${g.id}`, { action: "withdrawInvitation", invitationId: x.id }, t("rv7.withdrawnOk"));
+                      }}
                       className={small}
                     >
                       {t("rv7.withdraw")}
@@ -980,6 +989,8 @@ function MyGames({
           )}
         </div>
       ))}
+      {confirmDialog}
+      {askDialog}
     </section>
   );
 }

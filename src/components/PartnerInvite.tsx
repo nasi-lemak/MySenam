@@ -4,6 +4,18 @@ import { useState } from "react";
 import type { T } from "@/lib/i18n";
 import type { PartnerState } from "@/lib/entry-partners";
 import { shortDate } from "@/lib/region";
+import { useConfirm, type ConfirmOptions } from "@/components/ui/ConfirmDialog";
+
+/** Ending a partnership, asked in the page's own dialog: what stops, what stays, and that the other side is told (lib/entry-partners.ts, lib/place-partners.ts). */
+export function partnerEndWords(t: T, title: "ptn.ui.removeTitle" | "ptn.ui.leaveTitle", body: "ptn.ui.removeConfirm" | "ptp.ui.removeConfirm" | "ptn.ui.leaveConfirm" | "ptp.ui.leaveConfirm", label: "ptn.ui.remove" | "ptn.ui.leave"): ConfirmOptions {
+  return {
+    title: t(title),
+    body: `${t(body)} ${t("ptn.ui.otherTold")}`,
+    confirmLabel: t(label),
+    cancelLabel: t("dlg.notNow"),
+    tone: "danger",
+  };
+}
 
 /**
  * What the card is about: a tournament pair's entry (lib/entry-partners.ts), a league's or a ladder's pair's place
@@ -18,6 +30,7 @@ export type PartnerWords = "entry" | "place" | "childPlace";
  */
 export function PartnerInvite({ t, state, act, words = "entry" }: { t: T; state: PartnerState; act: (body: object) => Promise<void>; words?: PartnerWords }) {
   const [email, setEmail] = useState("");
+  const [confirmDialog, ask] = useConfirm();
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
   return (
@@ -31,8 +44,8 @@ export function PartnerInvite({ t, state, act, words = "entry" }: { t: T; state:
           <button
             type="button"
             className={plain}
-            onClick={() => {
-              if (window.confirm(t(words === "entry" ? "ptn.ui.removeConfirm" : "ptp.ui.removeConfirm"))) void act({ action: "end_partner" });
+            onClick={async () => {
+              if (await ask(partnerEndWords(t, "ptn.ui.removeTitle", words === "entry" ? "ptn.ui.removeConfirm" : "ptp.ui.removeConfirm", "ptn.ui.remove"))) void act({ action: "end_partner" });
             }}
           >
             {t("ptn.ui.remove")}
@@ -66,6 +79,7 @@ export function PartnerInvite({ t, state, act, words = "entry" }: { t: T; state:
           </form>
         </>
       )}
+      {confirmDialog}
     </section>
   );
 }
@@ -82,6 +96,7 @@ export function PartneredEntries({
   names: Map<number, string>;
   act: (body: object) => Promise<void>;
 }) {
+  const [confirmDialog, ask] = useConfirm();
   if (entries.length === 0) return null;
   return (
     <>
@@ -93,20 +108,22 @@ export function PartneredEntries({
           <button
             type="button"
             className="text-slate-600 underline"
-            onClick={() => {
-              if (window.confirm(t("ptn.ui.leaveConfirm"))) void act({ action: "end_partner", entryId: p.entryId });
+            onClick={async () => {
+              if (await ask(partnerEndWords(t, "ptn.ui.leaveTitle", "ptn.ui.leaveConfirm", "ptn.ui.leave"))) void act({ action: "end_partner", entryId: p.entryId });
             }}
           >
             {t("ptn.ui.leave")}
           </button>
         </section>
       ))}
+      {confirmDialog}
     </>
   );
 }
 
 /** The league or ladder places this account is the partner on, having accepted (lib/place-partners.ts): which, by its public name, and a way to stop. */
 export function PartneredPlaces({ t, places, act }: { t: T; places: { playerId: number; name: string }[]; act: (body: object) => Promise<void> }) {
+  const [confirmDialog, ask] = useConfirm();
   if (places.length === 0) return null;
   return (
     <>
@@ -116,14 +133,15 @@ export function PartneredPlaces({ t, places, act }: { t: T; places: { playerId: 
           <button
             type="button"
             className="text-slate-600 underline"
-            onClick={() => {
-              if (window.confirm(t("ptp.ui.leaveConfirm"))) void act({ action: "end_partner", playerId: p.playerId });
+            onClick={async () => {
+              if (await ask(partnerEndWords(t, "ptn.ui.leaveTitle", "ptp.ui.leaveConfirm", "ptn.ui.leave"))) void act({ action: "end_partner", playerId: p.playerId });
             }}
           >
             {t("ptn.ui.leave")}
           </button>
         </section>
       ))}
+      {confirmDialog}
     </>
   );
 }

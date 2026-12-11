@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { errorText, translateError, type ErrorCode } from "@/lib/i18n";
 import { LIMITS } from "@/lib/message-limits";
 import { contextTitle, senderText } from "@/lib/message-titles";
@@ -142,6 +143,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
   // A supervisor of a youth group's thread acting on a message ("remove" or "mute") or on the thread, with the reason kept in the group's record.
   const [acting, setActing] = useState<{ what: "removeMessage" | "mute"; id: number } | null>(null);
   const [why, setWhy] = useState("");
+  const [confirmDialog, ask] = useConfirm();
   const latest = useRef(0);
   const end = useRef<HTMLDivElement>(null);
   const base = `/api/messages/${kind}/${id}`;
@@ -434,7 +436,13 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                     {t("pmy.sup.pause")}
                   </button>
                 )}
-                <button onClick={() => window.confirm(t("pmy.sup.confirm")) && void supervise({ action: "thread", state: "closed", reason: why })} className="min-h-9 rounded-md border border-red-300 px-3 py-1.5 text-red-700">
+                <button
+                  onClick={async () => {
+                    if (await ask({ title: t("pmy.sup.closeTitle"), body: t("pmy.sup.closeBody"), confirmLabel: t("pmy.sup.close"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+                      void supervise({ action: "thread", state: "closed", reason: why });
+                  }}
+                  className="min-h-9 rounded-md border border-red-300 px-3 py-1.5 text-red-700"
+                >
                   {t("pmy.sup.close")}
                 </button>
               </div>
@@ -442,6 +450,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
           )}
         </>
       )}
+      {confirmDialog}
     </div>
   );
 }

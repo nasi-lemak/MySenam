@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import EmergencyContactPanel from "../../src/components/EmergencyContact";
 import { LanguageProvider } from "../../src/components/Language";
@@ -86,11 +86,15 @@ describe("a guardian's emergency contact for a child", () => {
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toMatchObject({ action: "set", relationship: "Godmother" });
     expect(screen.getByText("Siti Rahman (Godmother), 012-345 6789")).toBeTruthy();
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    // Asked in the page's own dialog, which says it is deleted; closing it removes nothing.
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+    let dialog = screen.getByRole("dialog", { name: "Remove Aina Quillfeather's emergency contact?" });
+    expect(dialog.textContent).toContain("It will be deleted.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove" })));
-    expect(confirm).toHaveBeenCalledWith("Remove Aina Quillfeather's emergency contact? It will be deleted.");
+    dialog = screen.getByRole("dialog", { name: "Remove Aina Quillfeather's emergency contact?" });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Remove" })));
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ action: "remove", id: 41 });
     expect(screen.getByRole("status").textContent).toBe("Removed and deleted.");
     expect(screen.getByLabelText("Their name")).toBeTruthy();

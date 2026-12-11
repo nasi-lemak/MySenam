@@ -2,7 +2,7 @@ import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Dialog, Page } from "playwright-core";
 import { longDate } from "../../src/lib/region";
-import { dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -216,12 +216,11 @@ describe.skipIf(!serverLog)("withdrawing a resident's guest invitations", () => 
     const link = linkIn(await emailed(aisyah.email, subject), /^\/guest-invitation$/);
 
     await s.step(resident, "withdraws it: asked to confirm, told the link stops working; the guest stays on his list, marked invitation withdrawn", async () => {
-      const asked = nextDialog(page);
       await guestRow("Aisyah Rahman").getByRole("button", { name: "Withdraw invitation" }).click();
+      const asked = await confirmOnPage(page);
       await guestRow("Aisyah Rahman").getByText(/Invitation withdrawn/).waitFor();
-      expect(asked()).toBe(
-        "Withdraw this invitation? Its link will stop working. If the email has already gone, the address it went to is told the invitation was withdrawn."
-      );
+      expect(asked).toContain("Withdraw this invitation?");
+      expect(asked).toContain("Its link will stop working. If the email has already gone, the address it went to is told the invitation was withdrawn.");
       expect(await guestRow("Aisyah Rahman").getByText(/invitation sent, not yet accepted/).count()).toBe(0);
       expect(await guestRow("Aisyah Rahman").getByRole("button", { name: "Withdraw invitation" }).count()).toBe(0);
       await card.getByText("1 of 3 guests · up to 3 days each").waitFor();
@@ -340,11 +339,11 @@ describe.skipIf(!serverLog)("withdrawing a game's and a group's emailed invitati
     const gameLink = linkIn(await emailed(friend.email, /^Host invited you to a game: /), /^\/player-invitation$/);
 
     await s.step(host, "withdraws it after a confirm: the row now reads invited by email: withdrawn, with nothing left to withdraw", async () => {
-      const asked = nextDialog(hp);
       await hosted.getByTestId("email-invite").getByRole("button", { name: "Withdraw invitation" }).click();
+      const asked = await confirmOnPage(hp);
       await hp.getByText("Invitation withdrawn.", { exact: true }).waitFor();
       await hosted.getByTestId("email-invite").getByText("Invited by email: withdrawn").waitFor();
-      expect(asked()).toMatch(/^Withdraw this invitation\? Its link will stop working\./);
+      expect(asked).toMatch(/^Withdraw this invitation\? Its link will stop working\./);
       expect(await hosted.getByRole("button", { name: "Withdraw invitation" }).count()).toBe(0);
     });
 
@@ -382,10 +381,10 @@ describe.skipIf(!serverLog)("withdrawing a game's and a group's emailed invitati
     const groupLink = linkIn(await emailed(friend.email, /^Organiser invited you to Thursday doubles /), /^\/player-invitation$/);
 
     await s.step(organiser, "withdraws it after a confirm: the roster reads invited by email: withdrawn", async () => {
-      const asked = nextDialog(gp);
       await roster.getByTestId("email-invite").getByRole("button", { name: "Withdraw invitation" }).click();
+      const asked = await confirmOnPage(gp);
       await roster.getByTestId("email-invite").getByText("Invited by email: withdrawn").waitFor();
-      expect(asked()).toMatch(/^Withdraw this invitation\?/);
+      expect(asked).toMatch(/^Withdraw this invitation\?/);
       expect(await roster.getByRole("button", { name: "Withdraw invitation" }).count()).toBe(0);
     });
 

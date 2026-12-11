@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { errorText, translateError } from "@/lib/i18n";
 import type { ErrorCode, T } from "@/lib/i18n";
 import type { ChallengeView, LadderDetail, MyPlace } from "@/lib/ladders";
@@ -17,7 +18,7 @@ import { AgreeAfterLook } from "@/components/HoldAgreement";
 import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { challengeBookingHref } from "@/lib/booking-address";
-import { PartnerInvite } from "@/components/PartnerInvite";
+import { PartnerInvite, partnerEndWords } from "@/components/PartnerInvite";
 import { DateWords } from "@/components/DateWords";
 import { shortDate } from "@/lib/region";
 
@@ -206,6 +207,7 @@ function summary(t: T, c: ChallengeView, names: Map<number, string>): string {
 function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post: (url: string, body: object) => Promise<boolean> }) {
   const [until, setUntil] = useState("");
   const [proposal, setProposal] = useState<Record<number, { date: string; time: string }>>({});
+  const [confirmDialog, ask] = useConfirm();
   const base = `/api/ladders/${x.id}`;
   const reason = (code: string, vars?: Record<string, string | number>) => errorText(t, code as ErrorCode, vars);
   return (
@@ -310,11 +312,18 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
           <button className={plain} disabled={!until} onClick={() => void post(base, { action: "freeze", playerId: p.playerId, until })}>
             {t("ldp.freeze")}
           </button>
-          <button className={plain} onClick={() => window.confirm(t("ldp.leaveConfirm")) && void post(base, { action: "leave", playerId: p.playerId })}>
+          <button
+            className={plain}
+            onClick={async () => {
+              if (await ask({ title: t("ldp.leaveTitle"), body: t("ldp.leaveConfirm"), confirmLabel: t("ldp.leave"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+                void post(base, { action: "leave", playerId: p.playerId });
+            }}
+          >
             {t("ldp.leave")}
           </button>
         </div>
       )}
+      {confirmDialog}
     </section>
   );
 }
@@ -324,11 +333,17 @@ function PlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post:
  * disputes as the holder does, and a way to stop. Challenging, answering, the court and the messages stay the holder's.
  */
 function PartnerPlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace; post: (url: string, body: object) => Promise<boolean> }) {
+  const [confirmDialog, ask] = useConfirm();
   return (
     <section data-testid="partnered-place" className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/40 p-4" aria-label={p.name}>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <h2 className="flex-1 font-semibold">{t("ptp.ui.partnerOn", { name: p.name })}</h2>
-        <button className="text-slate-600 underline" onClick={() => window.confirm(t("ptp.ui.leaveConfirm")) && void post(`/api/ladders/${x.id}`, { action: "end_partner", playerId: p.playerId })}>
+        <button
+          className="text-slate-600 underline"
+          onClick={async () => {
+            if (await ask(partnerEndWords(t, "ptn.ui.leaveTitle", "ptp.ui.leaveConfirm", "ptn.ui.leave"))) void post(`/api/ladders/${x.id}`, { action: "end_partner", playerId: p.playerId });
+          }}
+        >
           {t("ptn.ui.leave")}
         </button>
       </div>
@@ -339,6 +354,7 @@ function PartnerPlaceCard({ t, x, p, post }: { t: T; x: LadderDetail; p: MyPlace
           ))}
         </ul>
       )}
+      {confirmDialog}
     </section>
   );
 }

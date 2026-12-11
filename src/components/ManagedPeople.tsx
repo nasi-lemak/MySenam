@@ -11,7 +11,7 @@ import EmergencyContactPanel from "@/components/EmergencyContact";
 import FamilyChildLinks from "@/components/FamilyChildLinks";
 import Dialog from "@/components/Dialog";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { FormError } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
 import { intlTag } from "@/lib/region";
@@ -59,6 +59,7 @@ export default function ManagedPeople() {
   // The person whose sheet of further choices is open.
   const [sheetFor, setSheetFor] = useState<ManagedPerson | null>(null);
   const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
   const formRef = useRef<HTMLDetailsElement>(null);
 
   const say = (text: string) => {
@@ -168,14 +169,31 @@ export default function ManagedPeople() {
 
   /** An existing guardian's answer to another adult's request (lib/guardian-requests.ts answerRequest). */
   async function answer(id: number, name: string, agree: boolean) {
-    const reason = agree ? undefined : window.prompt(t("gv.refuseReason"));
+    // A refusal's reason is optional, asked in the page's own dialog (B132); closing it refuses nothing.
+    const reason = agree
+      ? undefined
+      : await askText({
+          title: t("gv.refuseTitle", { name }),
+          label: t("gv.refuseReason"),
+          multiline: true,
+          confirmLabel: t("gv.refuse"),
+          cancelLabel: t("hub.fam.notNow"),
+          tone: "danger",
+        });
     if (reason === null) return;
     await post("/api/my/people/requests", { id, agree, ...(reason ? { reason } : {}) }, agree ? t("gv.agreed", { name }) : t("gv.refused"));
   }
 
   /** Report a change to who acts for somebody as a mistake: flagged for a manager (lib/guardian-requests.ts reportMistake). */
   async function report(participantId: number, guardianshipId: number) {
-    const note = window.prompt(t("gv.change.reportPrompt"));
+    const note = await askText({
+      title: t("gv.change.report"),
+      body: t("gv.change.reportBody"),
+      label: t("gv.change.reportPrompt"),
+      multiline: true,
+      confirmLabel: t("dlg.send"),
+      cancelLabel: t("hub.fam.notNow"),
+    });
     if (note === null) return;
     await post("/api/my/people/report", { id: participantId, guardianshipId, note }, t("gv.change.reportDone"));
   }
@@ -344,6 +362,7 @@ export default function ManagedPeople() {
         />
       )}
       {confirmDialog}
+      {askDialog}
       {/* Adding somebody, or changing one: folded until asked for, open while a person is being changed. */}
       <details
         ref={formRef}

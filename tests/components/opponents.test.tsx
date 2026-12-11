@@ -136,8 +136,35 @@ describe("the Play page's Find an opponent", () => {
     expect(within(card).getByRole("link", { name: /Messages/ }).getAttribute("href")).toBe("/messages?open=opponent-match:3");
     // Never a phone number.
     expect(card.textContent).not.toMatch(/\d{7,}/);
-    vi.stubGlobal("confirm", () => true);
+    // Blocking and reporting the other captain, each asked in the page's own dialog.
+    routes["POST /api/players/blocks"] = { body: { ok: true } };
+    routes["POST /api/players/reports"] = { body: { ok: true } };
+    fireEvent.click(within(card).getByRole("button", { name: "Block" }));
+    await settle();
+    let dialog = screen.getByRole("dialog", { name: "Block this player?" });
+    expect(dialog.textContent).toContain("Neither of you will see or ask the other here.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+    await settle();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(within(card).getByRole("button", { name: "Report" }));
+    await settle();
+    dialog = screen.getByRole("dialog", { name: "Report this player" });
+    fireEvent.change(within(dialog).getByLabelText("What happened? Reports are read by the platform's owners."), { target: { value: "Rough play" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    await settle();
+    expect(calls.filter((c) => c.method === "POST")).toEqual([{ url: "/api/players/reports", method: "POST", body: { userId: 5, reason: "other", note: "Rough play" } }]);
+    calls.length = 0;
+    // Withdrawing from a match says the other team is told and a half paid comes back; closing it sends nothing.
     fireEvent.click(within(card).getByTestId("opp-withdraw-3"));
+    await settle();
+    dialog = screen.getByRole("dialog", { name: "Withdraw from this match?" });
+    expect(dialog.textContent).toContain("The other team is told, and any half you paid is refunded by the venue.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+    await settle();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(within(card).getByTestId("opp-withdraw-3"));
+    await settle();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Withdraw from this match" }));
     await settle();
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/opponents/requests/3", method: "POST", body: { action: "withdraw" } });
   });
@@ -231,12 +258,16 @@ describe("the booker's panel on their booking", () => {
     routes["DELETE /api/opponents/7"] = { body: { ok: true } };
     render(<OpponentPanel code="MS-PITCH1" sport="futsal" />);
     await settle();
-    vi.stubGlobal("confirm", () => false);
     fireEvent.click(screen.getByTestId("opp-withdraw-listing"));
     await settle();
+    const dialog = screen.getByRole("dialog", { name: "Stop looking for an opponent?" });
+    expect(dialog.textContent).toContain("Any team waiting or matched is told, and a half they paid is refunded by the venue. The booking stays yours.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+    await settle();
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    vi.stubGlobal("confirm", () => true);
     fireEvent.click(screen.getByTestId("opp-withdraw-listing"));
+    await settle();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop looking" }));
     await settle();
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/api/opponents/7")).toBe(true);
   });

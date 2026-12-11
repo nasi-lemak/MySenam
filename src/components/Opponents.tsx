@@ -14,6 +14,7 @@ import { formatHour } from "@/lib/time";
 import type { Level } from "@/lib/games";
 import type { BookerListing, MyOpponentRequest, OpponentListing, OpponentMoney } from "@/lib/opponents";
 import { DateWords } from "@/components/DateWords";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 
 /**
  * Finding an opposing team for a booked pitch (docs/features/matchmaking.md#finding-an-opponent; lib/opponents.ts):
@@ -125,13 +126,15 @@ function AskToPlay({ t, l, onDone }: { t: T; l: OpponentListing; onDone: () => v
 /** Blocking or reporting the other captain, through the players' own safety tools (lib/player-safety.ts). */
 function Safety({ t, userId }: { t: T; userId: number }) {
   const [said, setSaid] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
+  const [askDialog, askText] = useAskText();
   async function block() {
-    if (!window.confirm(t("opp.blockSure"))) return;
+    if (!(await ask({ title: t("opp.blockTitle"), body: t("opp.blockSure"), confirmLabel: t("opp.block"), cancelLabel: t("dlg.notNow") }))) return;
     const r = await send("/api/players/blocks", "POST", { userId });
     setSaid(r.ok ? t("opp.blocked") : translateError(t, r.data) || t("opp.failed"));
   }
   async function report() {
-    const note = window.prompt(t("opp.reportWhy"));
+    const note = await askText({ title: t("opp.reportTitle"), label: t("opp.reportWhy"), multiline: true, confirmLabel: t("opp.send"), cancelLabel: t("opp.cancel") });
     if (note === null) return;
     const r = await send("/api/players/reports", "POST", { userId, reason: "other", note });
     setSaid(r.ok ? t("opp.reported") : translateError(t, r.data) || t("opp.failed"));
@@ -145,6 +148,8 @@ function Safety({ t, userId }: { t: T; userId: number }) {
         {t("opp.report")}
       </button>
       {said && <span role="status">{said}</span>}
+      {confirmDialog}
+      {askDialog}
     </span>
   );
 }
@@ -152,8 +157,15 @@ function Safety({ t, userId }: { t: T; userId: number }) {
 /** One of the captain's own requests: where it stands; once accepted, who they play, where to talk, and the half to pay. */
 function MyRequestCard({ t, r, onDone }: { t: T; r: MyOpponentRequest; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   async function withdraw() {
-    if (!window.confirm(t(r.status === "accepted" ? "opp.withdrawMatchSure" : "opp.withdrawSure"))) return;
+    // A match ends with the other team told and any half paid refunded by the venue; a request waiting just goes.
+    const yes = await ask(
+      r.status === "accepted"
+        ? { title: t("opp.withdrawMatchTitle"), body: t("opp.withdrawMatchSure"), confirmLabel: t("opp.withdrawMatch"), cancelLabel: t("dlg.notNow"), tone: "danger" }
+        : { title: t("opp.withdrawSure"), confirmLabel: t("opp.withdraw"), cancelLabel: t("dlg.notNow") }
+    );
+    if (!yes) return;
     const res = await send(`/api/opponents/requests/${r.id}`, "POST", { action: "withdraw" });
     if (!res.ok) return setError(translateError(t, res.data) || t("opp.failed"));
     onDone();
@@ -191,6 +203,7 @@ function MyRequestCard({ t, r, onDone }: { t: T; r: MyOpponentRequest; onDone: (
           {error}
         </p>
       )}
+      {confirmDialog}
     </li>
   );
 }
@@ -350,6 +363,7 @@ export function OpponentPanel({ code, sport }: { code: string; sport: string }) 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/opponents/mine?booking=${encodeURIComponent(code)}`, { cache: "no-store" });
@@ -379,7 +393,9 @@ export function OpponentPanel({ code, sport }: { code: string; sport: string }) 
     setListing((r.data as unknown as { listing: BookerListing }).listing);
   }
   async function withdraw() {
-    if (!live || !window.confirm(t("opp.withdrawListingSure"))) return;
+    if (!live) return;
+    const yes = await ask({ title: t("opp.withdrawListingTitle"), body: t("opp.withdrawListingSure"), confirmLabel: t("opp.withdrawListing"), cancelLabel: t("dlg.notNow"), tone: "danger" });
+    if (!yes) return;
     const r = await send(`/api/opponents/${live.id}`, "DELETE");
     if (!r.ok) return setError(translateError(t, r.data) || t("opp.failed"));
     await load();
@@ -496,6 +512,7 @@ export function OpponentPanel({ code, sport }: { code: string; sport: string }) 
       <button type="button" className={quiet} onClick={withdraw} data-testid="opp-withdraw-listing">
         {t("opp.withdrawListing")}
       </button>
+      {confirmDialog}
     </div>
   );
 }

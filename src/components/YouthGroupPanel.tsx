@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import type { YouthGroupState } from "@/lib/youth-messages";
 
@@ -28,6 +29,7 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [reason, setReason] = useState("");
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/groups/${groupId}/youth`, { cache: "no-store" });
@@ -226,9 +228,10 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
 
             <form
               className="space-y-2"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (window.confirm(t("pmy.group.end"))) void act({ action: "end", reason });
+                const yes = await ask({ title: t("pmy.group.endTitle"), body: t("pmy.group.endBody"), confirmLabel: t("pmy.group.end"), cancelLabel: t("dlg.notNow"), tone: "danger" });
+                if (yes) void act({ action: "end", reason });
               }}
             >
               <label className="block font-medium">
@@ -239,6 +242,7 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
                 {t("pmy.group.end")}
               </button>
             </form>
+            {confirmDialog}
           </>
         )}
       </div>

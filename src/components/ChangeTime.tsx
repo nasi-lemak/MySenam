@@ -13,6 +13,7 @@ import { money } from "@/lib/region";
 import type { MovePreview } from "@/lib/game-moves";
 import type { DifferenceChoice, MoveMoney } from "@/lib/move-money";
 import { DateWords } from "@/components/DateWords";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /** What a change does to the price, said before it is confirmed (lib/move-money.ts): the price now and at the new time, and where the difference goes. */
 function moneyLines(t: ReturnType<typeof useT>, m: MoveMoney): string[] {
@@ -75,6 +76,7 @@ export function ChangeTime({
   const [quoted, setQuoted] = useState<{ option: RescheduleOption; money: MoveMoney } | null>(null);
   // Staff moving a paid booking to a cheaper time: the difference given back (the default offered) or kept.
   const [difference, setDifference] = useState<DifferenceChoice>("refund");
+  const [confirmDialog, ask] = useConfirm();
   const length = booking.endMin - booking.startMin;
   // A customer who has paid may not move to a dearer time; staff may.
   const paidLimit = !staff && booking.paymentStatus === "paid";
@@ -130,7 +132,19 @@ export function ChangeTime({
       }
       return;
     }
-    if (!window.confirm(t("resched.confirm", { code: booking.code, when: when(o) }))) return;
+    // Neither previewed nor quoted: asked in the page's own dialog, with what the court time comes to at the new time.
+    const yes = await ask({
+      title: t("resched.confirm", { code: booking.code, when: when(o) }),
+      body:
+        o.difference > 0
+          ? t("move.dearer", { amount: money(o.difference.toFixed(2)) })
+          : o.difference < 0
+            ? t("move.cheaper", { amount: money(Math.abs(o.difference).toFixed(2)) })
+            : undefined,
+      confirmLabel: t("move.confirm"),
+      cancelLabel: t("dlg.notNow"),
+    });
+    if (!yes) return;
     await commit(o);
   }
 
@@ -309,6 +323,7 @@ export function ChangeTime({
       <button onClick={onClose} className="mt-3 text-xs font-medium text-slate-500 hover:text-slate-700">
         {t("resched.close")}
       </button>
+      {confirmDialog}
     </div>
   );
 }

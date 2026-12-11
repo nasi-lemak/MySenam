@@ -229,6 +229,15 @@ describe("reviewing applications on the dashboard", () => {
       fireEvent.click(screen.getByRole("button", { name }));
     });
   };
+  /** Answers the page's own text dialog (useAskText): types `text` and sends it, or closes it with `null`. */
+  const answer = async (text: string | null) => {
+    const dialog = screen.getByRole("dialog");
+    if (text !== null) fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: text } });
+    const buttons = within(dialog).getAllByRole("button");
+    await act(async () => {
+      fireEvent.click(text === null ? buttons[0] : buttons[buttons.length - 1]);
+    });
+  };
 
   it("shows what the customer answered and declared, age as declared and not verified", async () => {
     await review();
@@ -247,17 +256,21 @@ describe("reviewing applications on the dashboard", () => {
     expect(calls.filter((c) => !c.init?.method)).toHaveLength(2);
   });
 
-  it("asks why before refusing, and refuses nothing without a reason", async () => {
-    const prompt = vi.fn<(message?: string) => string | null>(() => null);
-    vi.stubGlobal("prompt", prompt);
+  it("asks why before refusing, in the page's own dialog, and refuses nothing without a reason", async () => {
     await review();
     await click("Refuse");
-    expect(prompt).toHaveBeenCalledWith("Why is Hafiz Rahman's application refused? They are told.");
-    prompt.mockReturnValue("   ");
+    const dialog = screen.getByRole("dialog", { name: "Refuse" });
+    expect(within(dialog).getByLabelText("Why is Hafiz Rahman's application refused? They are told.")).toBeTruthy();
+    await answer(null);
+    expect(screen.queryByRole("dialog")).toBeNull();
     await click("Refuse");
+    // Nothing but spaces: the dialog will not send it.
+    fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox"), { target: { value: "   " } });
+    expect((within(screen.getByRole("dialog")).getByRole("button", { name: "Refuse" }) as HTMLButtonElement).disabled).toBe(true);
+    await answer(null);
     expect(decisions()).toHaveLength(0);
-    prompt.mockReturnValue("No club experience on record.");
     await click("Refuse");
+    await answer("No club experience on record.");
     expect(decisions()).toEqual([{ venueId: 4, id: 51, action: "reject", reason: "No club experience on record." }]);
   });
 
@@ -278,8 +291,8 @@ describe("reviewing applications on the dashboard", () => {
     requests = [request({ inPersonStep: "a range induction with the officer" })];
     await review();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    vi.stubGlobal("prompt", () => "Induction done on range A");
     await click("Record the in-person step");
+    await answer("Induction done on range A");
     await click("Accept the online part");
     expect(decisions()).toEqual([
       { venueId: 4, id: 51, action: "in_person", reason: "Induction done on range A" },
@@ -300,8 +313,8 @@ describe("reviewing applications on the dashboard", () => {
     await review();
     expect(screen.getByText(/Applied by Nurul Huda \(declared parent\) for Aisyah/).textContent).toContain("declared by the adult, not verified");
     expect(screen.getByText("Approval waits for a reviewer to record that they reviewed the adult's authority.")).toBeTruthy();
-    vi.stubGlobal("prompt", () => "");
     await click("Record authority reviewed");
+    await answer("");
     expect(decisions()).toEqual([{ venueId: 4, id: 51, action: "authority", reason: "" }]);
   });
 
@@ -322,8 +335,8 @@ describe("reviewing applications on the dashboard", () => {
     await review();
     expect(screen.getByText("Approved")).toBeTruthy();
     for (const name of ["Approve", "Refuse", "Ask for more"]) expect(screen.queryByRole("button", { name })).toBeNull();
-    vi.stubGlobal("prompt", () => "Unsafe on the range on 25 October");
     await click("Revoke the approval");
+    await answer("Unsafe on the range on 25 October");
     expect(decisions()).toEqual([{ venueId: 4, id: 51, action: "revoke", reason: "Unsafe on the range on 25 October" }]);
   });
 });
@@ -396,5 +409,21 @@ describe("the customer's approvals page", () => {
     expect(screen.getByText(/Archery at Pusat Memanah/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send application" })).toBeNull();
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeTruthy();
+  });
+
+  it("withdraws an application only once confirmed in the page's own dialog, which says a held slot is let go", async () => {
+    stub((url, init) => (url === "/api/my/reviews" ? json({ requests: [] }) : init?.method === "POST" ? json({ ok: true }) : json({ requests: [request()], courts: {} })));
+    render(<ApprovalsPage />);
+    await act(async () => {});
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Withdraw" })));
+    let dialog = screen.getByRole("dialog", { name: "Withdraw this application?" });
+    expect(dialog.textContent).toContain("Any slot held for it is let go.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(calls.filter((c) => c.init?.method === "POST")).toHaveLength(0);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Withdraw" })));
+    dialog = screen.getByRole("dialog", { name: "Withdraw this application?" });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" })));
+    const sent = calls.filter((c) => c.init?.method === "POST");
+    expect(sent.map((c) => [c.url, JSON.parse(String(c.init!.body))])).toEqual([["/api/my/approvals/51", { action: "withdraw" }]]);
   });
 });

@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import { senderText } from "@/lib/message-titles";
 import type { GuardianChildView } from "@/lib/youth-messages";
@@ -26,6 +27,7 @@ export default function GuardianMessaging() {
   const [hours, setHours] = useState(6);
   // Youth messaging may not be enabled on this install (ADR 0052): said plainly; switching it off stays possible.
   const [enabled, setEnabled] = useState(true);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     // Called when the page opens and nobody waits on it. Nothing shows until the children are known (and for most guardians
@@ -55,6 +57,22 @@ export default function GuardianMessaging() {
     if (!res.ok) return setError(translateError(t, data));
     setChildren(data.children);
     setNotice(t("pmy.guardian.done"));
+  }
+
+  /** Messaging off for one child in every group, asked first in the page's own dialog. */
+  async function allOff(participantId: number, child: string) {
+    const yes = await ask({
+      title: t("pmy.guardian.allOffTitle", { child }),
+      body: (
+        <>
+          <p>{t("pmy.guardian.allOffBody", { child })}</p>
+          <p className="mt-2">{t("pmy.guardian.disagree")}</p>
+        </>
+      ),
+      confirmLabel: t("pmy.guardian.allOff", { child }),
+      cancelLabel: t("dlg.notNow"),
+    });
+    if (yes) await act({ action: "allOff", participantId });
   }
 
   async function read(participantId: number, groupId: number) {
@@ -173,12 +191,13 @@ export default function GuardianMessaging() {
                 </li>
               ))}
             </ul>
-            <button onClick={() => window.confirm(t("pmy.guardian.allOff", { child: c.displayName })) && void act({ action: "allOff", participantId: c.participantId })} className={`${small} text-red-700`}>
+            <button onClick={() => void allOff(c.participantId, c.displayName)} className={`${small} text-red-700`}>
               {t("pmy.guardian.allOff", { child: c.displayName })}
             </button>
           </div>
         ))}
       <p className="text-xs text-slate-500">{t("pmy.guardian.export")}</p>
+      {confirmDialog}
     </section>
   );
 }

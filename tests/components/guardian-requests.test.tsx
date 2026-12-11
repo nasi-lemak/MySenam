@@ -31,6 +31,7 @@ function stub(routes: Record<string, unknown>) {
 }
 
 beforeEach(() => {
+  // The manager's panel still asks with the browser's prompt; the people page never does (B132).
   vi.stubGlobal("prompt", vi.fn(() => "Not somebody we know"));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -62,15 +63,41 @@ describe("the people page", () => {
     expect(screen.getByText(/Started by Dewi Desk at Guardian Centre\./)).toBeTruthy();
     await act(async () => void fireEvent.click(screen.getByText("Agree")));
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/my/people/requests", method: "POST", body: { id: 9, agree: true } });
-    await act(async () => void fireEvent.click(screen.getByText("Refuse")));
+    const posts = () => calls.filter((c) => c.method === "POST").length;
+    // B132: the reason for refusing is asked in the page's own dialog, optional; closing it refuses nothing.
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Refuse" })));
+    let dialog = screen.getByRole("dialog", { name: "Refuse the request to act for Irfan?" });
+    expect(within(dialog).getByLabelText("Why are you refusing? (optional, kept on record)")).toBeTruthy();
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts()).toBe(1);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Refuse" })));
+    dialog = screen.getByRole("dialog", { name: "Refuse the request to act for Irfan?" });
+    fireEvent.change(within(dialog).getByLabelText("Why are you refusing? (optional, kept on record)"), { target: { value: "Not somebody we know" } });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Refuse" })));
     expect(calls.filter((c) => c.method === "POST").at(-1)).toEqual({ url: "/api/my/people/requests", method: "POST", body: { id: 9, agree: false, reason: "Not somebody we know" } });
+    // Refused with nothing typed: no reason is sent, as before.
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Refuse" })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Refuse" })));
+    expect(calls.filter((c) => c.method === "POST").at(-1)).toEqual({ url: "/api/my/people/requests", method: "POST", body: { id: 9, agree: false } });
     expect(screen.getByText(/Another guardian was added on/)).toBeTruthy();
+    // B132: the mistake is described in the page's own dialog too, which says what happens next.
+    const before = posts();
     await act(async () => void fireEvent.click(screen.getByText("Report a mistake")));
+    dialog = screen.getByRole("dialog", { name: "Report a mistake" });
+    expect(dialog.textContent).toContain("A manager will look at it; nothing changes until they do.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts()).toBe(before);
+    await act(async () => void fireEvent.click(screen.getByText("Report a mistake")));
+    dialog = screen.getByRole("dialog", { name: "Report a mistake" });
+    fireEvent.change(within(dialog).getByLabelText("What is wrong? (optional, kept on record)"), { target: { value: "He is not her guardian at the moment." } });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Send" })));
     expect(calls.filter((c) => c.method === "POST").at(-1)).toEqual({
       url: "/api/my/people/report",
       method: "POST",
-      body: { id: 41, guardianshipId: 77, note: "Not somebody we know" },
+      body: { id: 41, guardianshipId: 77, note: "He is not her guardian at the moment." },
     });
+    expect(window.prompt).not.toHaveBeenCalled();
   });
 
   it("tells the adult whose request waits that it is pending, and shows nothing of the child beyond the name", async () => {

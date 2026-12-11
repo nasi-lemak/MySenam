@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CantCome } from "../../src/components/CantCome";
 import { ClassPlaceMoveSetting } from "../../src/components/admin/ClassPlaceMoveSetting";
@@ -65,12 +65,15 @@ describe("moving the place from the can't-come card", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Move to another session" })));
     expect(screen.getByTestId("place-move").textContent).toContain("Studio 1");
     expect(screen.getByTestId("place-move").textContent).toContain("3 left");
-    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
+    // Asked in the page's own dialog: the payment stays, and it is done once; closing it moves nothing.
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Move here" })));
-    expect(asked.mock.calls[0][0]).toBe(`Move this place to the session on ${on}? The payment stays with it as it is, and it can't be moved this way again.`);
+    let dialog = screen.getByRole("dialog", { name: `Move this place to the session on ${on}?` });
+    expect(dialog.textContent).toContain("The payment stays with it as it is, and it can't be moved this way again.");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    asked.mockReturnValue(true);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Move here" })));
+    dialog = screen.getByRole("dialog", { name: `Move this place to the session on ${on}?` });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Move here" })));
     expect(calls.find((c) => c.method === "POST")).toEqual({ url: "/api/my/bookings/move-place", method: "POST", body: { bookingId: 7, classId: 41 } });
     expect(done).toHaveBeenCalledWith(`Moved: the place is now in the session on ${on}. Nothing to pay or refund.`);
     expect(cancel).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { LanguageProvider } from "../../src/components/Language";
 import { RegisterPanel, type RegisterKey } from "../../src/components/RegisterPanel";
 import { MovedLesson } from "../../src/components/MovedLesson";
@@ -147,7 +147,6 @@ describe("a lesson the venue moved", () => {
   it("says where it was and is, that the price stays and until when, and cancels only when the customer presses it", async () => {
     const cancel = vi.fn(async () => ({ ok: true, json: async () => ({ booking: { id: 1, status: "cancelled" }, refunds: [] }) }) as Response);
     const done = vi.fn();
-    vi.stubGlobal("confirm", () => true);
     render(
       <LanguageProvider locale="en">
         <MovedLesson
@@ -165,13 +164,19 @@ describe("a lesson the venue moved", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel for everything back" }));
     });
+    // Asked in the page's own dialog, which says where the money goes and that it is final.
+    const dialog = screen.getByRole("dialog", { name: "Cancel this lesson and get everything back?" });
+    expect(dialog.textContent).toContain("What you paid goes back the way you paid. It cannot be undone.");
+    expect(cancel).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel for everything back" }));
+    });
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(done).toHaveBeenCalled();
   });
 
   it("does nothing when the customer says no to the question", async () => {
     const cancel = vi.fn();
-    vi.stubGlobal("confirm", () => false);
     render(
       <LanguageProvider locale="en">
         <MovedLesson
@@ -185,6 +190,10 @@ describe("a lesson the venue moved", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel for everything back" }));
     });
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Not now" }));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(cancel).not.toHaveBeenCalled();
   });
 });

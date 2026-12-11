@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 const params = { id: "41" };
 vi.mock("next/navigation", () => ({ useParams: () => params }));
@@ -136,5 +136,26 @@ describe("a ladder's page for a player", () => {
     expect(sent.hasAttribute("open")).toBe(false);
     expect(within(sent).getByText(t("ldp.changeReport"))).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  it("leaves the ladder only once confirmed in the page's own dialog, which says who moves up and what is cancelled", async () => {
+    answer = { ladder: ladder(), mine: [place(challenge())], partnered: [], people: [], managed: [], signedIn: true };
+    render(<LadderPage />);
+    await act(async () => {});
+    const fetchMock = vi.mocked(fetch);
+    const posts = () => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST").map(([u, init]) => [u, JSON.parse(String((init as RequestInit).body))]);
+    fireEvent.click(screen.getByRole("button", { name: t("ldp.leave") }));
+    await act(async () => {});
+    let dialog = screen.getByRole("dialog", { name: t("ldp.leaveTitle") });
+    expect(dialog.textContent).toContain("Those below you move up, and your open challenges are cancelled.");
+    fireEvent.click(within(dialog).getByRole("button", { name: t("dlg.notNow") }));
+    await act(async () => {});
+    expect(posts()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: t("ldp.leave") }));
+    await act(async () => {});
+    dialog = screen.getByRole("dialog", { name: t("ldp.leaveTitle") });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("ldp.leave") }));
+    await act(async () => {});
+    expect(posts()).toEqual([["/api/ladders/41", { action: "leave", playerId: 21 }]]);
   });
 });

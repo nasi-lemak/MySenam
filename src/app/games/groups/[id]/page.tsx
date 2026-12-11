@@ -10,6 +10,7 @@ import { sportLabel, translateError } from "@/lib/i18n";
 import type { Group } from "@/lib/groups";
 import { MessagesLink } from "@/components/MessagesLink";
 import { YouthGroupPanel } from "@/components/YouthGroupPanel";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /** One community group: asking to join or answering an invitation; for its organiser, who is in and who is asking. */
 export default function GroupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,6 +22,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/groups/${id}`, { cache: "no-store" });
@@ -162,10 +164,10 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
               <span>{x.withdrawn ? t("rv7.withdrawnEmail") : t("gi7.invitedEmail")}</span>
               {organiser && !x.withdrawn && (
                 <button
-                  onClick={() =>
-                    window.confirm(t("rv7.withdrawConfirm")) &&
-                    void post(`/api/groups/${group.id}`, { action: "withdrawInvitation", invitationId: x.id }, t("rv7.withdrawnOk"))
-                  }
+                  onClick={async () => {
+                    if (await ask({ title: t("rv7.withdrawTitle"), body: t("rv7.withdrawConfirm"), confirmLabel: t("rv7.withdraw"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+                      void post(`/api/groups/${group.id}`, { action: "withdrawInvitation", invitationId: x.id }, t("rv7.withdrawnOk"));
+                  }}
                   className={small}
                 >
                   {t("rv7.withdraw")}
@@ -194,6 +196,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
           <YouthGroupPanel groupId={group.id} />
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

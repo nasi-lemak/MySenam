@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
@@ -23,6 +24,7 @@ export function MakeupChooser({ makeup, source, who, onDone }: { makeup: Makeup;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const byCode = "code" in source;
   const date = (d: string) => shortDate(d, t.locale, true);
 
@@ -46,7 +48,8 @@ export function MakeupChooser({ makeup, source, who, onDone }: { makeup: Makeup;
   }
 
   async function take(s: MakeupSession) {
-    if (!window.confirm(t("mk.confirm", { who, date: date(s.date) }))) return;
+    // Asked in the page's own dialog: what it costs (nothing) and that it uses the make-up.
+    if (!(await ask({ title: t("mk.confirmTitle", { who, date: date(s.date) }), body: t("mk.confirm"), confirmLabel: t("mk.take"), cancelLabel: t("dlg.notNow") }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -115,6 +118,7 @@ export function MakeupChooser({ makeup, source, who, onDone }: { makeup: Makeup;
           {error}
         </p>
       )}
+      {confirmDialog}
     </div>
   );
 }

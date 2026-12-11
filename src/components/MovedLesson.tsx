@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
@@ -30,11 +31,14 @@ export function MovedLesson({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
   const span = (x: { date: string; startMin: number; endMin: number }) => `${shortDate(x.date, t.locale, true)}, ${formatMinute(x.startMin, t.locale)}–${formatMinute(x.endMin, t.locale)}`;
   const until = `${shortDate(localDateOf(offer.until, zone), t.locale)}, ${clockTime(new Date(offer.until), zone, t.locale)}`;
 
   async function go() {
-    if (!window.confirm(t("clsb.moved.confirm"))) return;
+    // Asked in the page's own dialog: where the money goes, and that it is final.
+    const yes = await ask({ title: t("clsb.moved.confirm"), body: t("clsb.moved.confirmBody"), confirmLabel: t("clsb.moved.cancel"), cancelLabel: t("dlg.notNow"), tone: "danger" });
+    if (!yes) return;
     setBusy(true);
     setError(null);
     try {
@@ -63,6 +67,7 @@ export function MovedLesson({
           {error}
         </p>
       )}
+      {confirmDialog}
     </div>
   );
 }
