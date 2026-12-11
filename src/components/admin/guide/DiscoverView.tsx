@@ -10,6 +10,7 @@ import type { GuideLink } from "@/lib/guide/playbook/types";
 import type { DashboardTab } from "@/lib/guide/shell";
 import { useStaffT } from "../StaffLanguage";
 import { TopicStatus, useTopic } from "./HelpTip";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The guide's discover view (docs/features/venue-guide.md#contextual-help-and-discovery):
@@ -86,7 +87,7 @@ export function DiscoverView({
         <div className="space-y-2">
           {groups.map((g) => (
             <details key={g.group} data-group={g.group} className="rounded-xl border border-slate-200 bg-white">
-              <summary className="min-h-10 cursor-pointer px-4 py-2 text-sm">
+              <summary className={`min-h-10 ${STAFF_TAP} cursor-pointer px-4 py-2 text-sm`}>
                 <span className="font-semibold">{t(`gh.group.${g.group}`)}</span>{" "}
                 <span className="text-xs text-slate-500">{t("gh.catalog.counts", g.counts)}</span>
               </summary>
@@ -157,13 +158,13 @@ function Actions({
             e.preventDefault();
             onSetUp(focus);
           }}
-          className="inline-flex min-h-8 items-center rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700"
+          className={`inline-flex min-h-8 ${STAFF_TAP} items-center rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700`}
         >
           {t("gh.disc.setUp")}
         </a>
       ) : (
         screen && (
-          <button type="button" onClick={() => onGo(screen.tab)} className="min-h-8 rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700">
+          <button type="button" onClick={() => onGo(screen.tab)} className={`min-h-8 ${STAFF_TAP} rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700`}>
             {t("gd.openScreen", { screen: t(SCREEN_PHRASE[screen.tab]) })}
           </button>
         )
@@ -180,7 +181,7 @@ function Actions({
               setBusy(false);
             }
           }}
-          className="min-h-8 rounded-md border border-slate-300 px-3 text-xs font-medium hover:border-brand-400 disabled:opacity-50"
+          className={`min-h-8 ${STAFF_TAP} rounded-md border border-slate-300 px-3 text-xs font-medium hover:border-brand-400 disabled:opacity-50`}
         >
           {busy ? t("gh.disc.working") : t("gh.disc.notForUs")}
         </button>
@@ -206,7 +207,7 @@ function How({ capability: cap, topic, venueId, onGo }: { capability: Capability
           setOpen(!open);
           if (!open && topic) load();
         }}
-        className="min-h-8 rounded-md px-2 text-xs font-medium text-brand-700 underline"
+        className={`min-h-8 ${STAFF_TAP} rounded-md px-2 text-xs font-medium text-brand-700 underline`}
       >
         {t("gh.disc.how")}
       </button>

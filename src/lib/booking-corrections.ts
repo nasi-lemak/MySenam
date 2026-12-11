@@ -51,7 +51,7 @@ export type CorrectionResult =
   | { ok: true; codes: string[]; changed: { name: boolean; phone: boolean; email: boolean }; overridden: OverriddenPolicy[]; venueId: number }
   | (Refusal & { policyRefusal?: true; venueId?: number });
 
-/** Refusals, in English as sent; staff screens say them in their language (lib/staff-i18n/refusals-2.ts). */
+/** Refusals, in English as sent; staff screens say them in their language (lib/staff-i18n/refusals.ts). */
 export const CORRECTION_REFUSALS = {
   notFound: "Booking not found.",
   cancelled: "This booking is cancelled: there is nothing to correct.",

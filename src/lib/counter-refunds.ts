@@ -117,7 +117,7 @@ export interface StaffCancelPreview {
   access: AccessGiven;
 }
 
-/** Refusals, in English as sent; staff screens say them in their language (lib/staff-i18n/refusals-2.ts). */
+/** Refusals, in English as sent; staff screens say them in their language (lib/staff-i18n/refusals.ts). */
 export const COUNTER_REFUSALS = {
   notOffered: "That way of settling is not offered for this booking. Look at it again.",
   changed: "What was paid on this booking, or the venue's terms, changed since you looked. Look at it again.",

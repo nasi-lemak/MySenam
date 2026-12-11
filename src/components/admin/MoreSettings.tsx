@@ -5,6 +5,7 @@ import { activity, activityPolicy } from "@/lib/activity-registry";
 import { courtSports } from "@/lib/court-activities";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * Settings a venue like this one does not usually need, folded under "More
@@ -45,7 +46,7 @@ export function MoreSettings({ count, children }: { count: number; children: Rea
         data-testid="more-settings"
         className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
       >
-        <summary className="flex min-h-8 cursor-pointer items-center font-semibold">
+        <summary className={`flex min-h-8 ${STAFF_TAP} cursor-pointer items-center font-semibold`}>
           {t("sh.moreSettings", { n: count })}
           {used.length > 0 && <span className="ml-2 text-sm font-normal text-slate-600">· {t.plural("sh.moreInUse", used.length)}</span>}
         </summary>

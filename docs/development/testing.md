@@ -743,6 +743,27 @@ React, Next or other packages, so it catches a page that starts carrying
 more, not what a phone downloads; a route over its budget loads something
 with `import()`, or its budget is raised in `ROUTES` with the reason.
 
+```bash
+printf %s "$PASSWORD" | node scripts/measure-staff-targets.mjs --url http://127.0.0.1:3000 --email owner@… --password-stdin
+node scripts/measure-staff-targets.mjs --url … --email … --password-stdin --tabs bookings,schedule --profiles phone,desktop --json out.json --strict
+```
+
+`scripts/measure-staff-targets.mjs` (not part of `npm test`; run by hand on a
+build holding synthetic data, such as `mobile-audit.mjs --serve` starts)
+measures the staff dashboard's controls as drawn
+([staff controls on a touch screen](design-system.md#staff-controls-on-a-touch-screen), B97).
+It signs in as the staff account given (the password on standard input, or
+`E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD`; never on the command line, and
+not an account with a second step), opens each main tab (`/admin?tab=…`) and
+the walk-in sheet on a 390 × 844 phone, 1024 × 768 and 820 × 1180 tablets
+(touch) and a 1440 × 900 desktop (mouse), and prints, on touch, every visible
+control under 44 px by its target (any invisible area round it counted) and
+any two targets that overlap, and on the desktop how many controls are at
+each height with the compact ones grouped. It says whether each profile's
+browser matched `(pointer: coarse)`. `--strict` exits 1 when touch finds
+any. `tests/measure-staff-targets.test.ts` holds its reckoning without a
+browser.
+
 ## Documentation checks
 
 `npm run docs:check` runs `tests/docs.test.ts`, which needs no network and

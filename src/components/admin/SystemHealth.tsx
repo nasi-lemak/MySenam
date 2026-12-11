@@ -7,6 +7,7 @@ import type { EmailHealth } from "@/lib/email-health";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /** A length of time since, as a staff member reads it: the largest whole unit. */
 function ago(t: StaffT, seconds: number): string {
@@ -121,6 +122,9 @@ export function SystemHealth() {
     scheduler: { enabled: boolean; alive: boolean; heartbeat?: SchedulerHeartbeat };
     email?: EmailHealth;
   } | null>(null);
+  // A refused *dealt with*: shown under its alert and said, the same words (docs/development/design-system.md#announcing).
+  const [refused, setRefused] = useState<{ key: string; message: string } | null>(null);
+  useAnnounce(refused?.message);
 
   useEffect(() => {
     void fetch("/api/admin/system", { cache: "no-store" })
@@ -135,14 +139,14 @@ export function SystemHealth() {
   const quiet = !!hb && hb.state !== "healthy" && hb.state !== "off";
 
   async function clear(key: string) {
+    setRefused(null);
     const res = await fetch("/api/admin/system", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key }),
     });
     const data = await readJson(res);
-    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
-    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    if (!res.ok) return setRefused({ key, message: t.err(data, t("c.tryAgain")) });
     setState((s) => (s ? { ...s, alerts: data.alerts } : s));
     announce(t("c.saved"));
   }
@@ -192,6 +196,7 @@ export function SystemHealth() {
                 {t("sys.dealtWith")}
               </button>
             </div>
+            {refused?.key === a.key && <p className="mt-1 text-xs font-semibold text-red-800">{refused.message}</p>}
             {/* An error's own text stays as it came; what MySenam wrote, in the staff language. */}
             {a.lastDetail && (
               <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-xs text-red-800">

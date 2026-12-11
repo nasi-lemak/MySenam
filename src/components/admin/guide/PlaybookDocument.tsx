@@ -9,6 +9,7 @@ import type { GuideRole } from "@/lib/guide/shell";
 import { placeParam, setPlaceParams } from "../place";
 import { useStaffT } from "../StaffLanguage";
 import { useTabWords } from "../TabNames";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The operating playbook as a document (docs/features/venue-guide.md, "The
@@ -161,7 +162,7 @@ export function PlaybookDocument({
         {roles && roles.length > 1 && onViewAs && (
           <label className="flex items-center gap-2 text-sm">
             {t("gp.ui.viewAs")}
-            <select value={playbook.role} onChange={(e) => onViewAs(e.target.value as GuideRole)} className="min-h-9 rounded-md border border-slate-300 px-2 py-1 text-sm">
+            <select value={playbook.role} onChange={(e) => onViewAs(e.target.value as GuideRole)} className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 py-1 text-sm`}>
               {roles.map((r) => (
                 <option key={r} value={r}>
                   {t(ROLE_PHRASES[r])}
@@ -177,11 +178,11 @@ export function PlaybookDocument({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="mt-0.5 min-h-9 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+              className={`mt-0.5 min-h-9 ${STAFF_TAP} w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none`}
             />
           </label>
           {searching && (
-            <button type="button" onClick={() => setQuery("")} className="min-h-9 rounded-md border border-slate-300 px-3 text-sm hover:border-brand-400">
+            <button type="button" onClick={() => setQuery("")} className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-3 text-sm hover:border-brand-400`}>
               {t("gp.ui.clear")}
             </button>
           )}
@@ -189,7 +190,7 @@ export function PlaybookDocument({
         <button
           type="button"
           onClick={() => setOpen(Object.fromEntries(playbook.sections.map((s) => [s.id, !allOpen])))}
-          className="min-h-9 rounded-md border border-slate-300 px-3 text-sm hover:border-brand-400"
+          className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-3 text-sm hover:border-brand-400`}
         >
           {allOpen ? t("gp.ui.collapseAll") : t("gp.ui.expandAll")}
         </button>
@@ -226,7 +227,7 @@ export function PlaybookDocument({
                   e.preventDefault();
                   jump(entry.id, `gp-${entry.id}`);
                 }}
-                className="inline-block min-h-6 py-0.5 text-brand-700 underline"
+                className={`inline-block min-h-6 ${STAFF_TAP} py-0.5 text-brand-700 underline`}
               >
                 {say(speaker, entry.title)}
               </a>
@@ -240,7 +241,7 @@ export function PlaybookDocument({
                           e.preventDefault();
                           jump(entry.id, item.id);
                         }}
-                        className="inline-block min-h-6 py-0.5 text-brand-700 underline"
+                        className={`inline-block min-h-6 ${STAFF_TAP} py-0.5 text-brand-700 underline`}
                       >
                         {say(speaker, item.title)}
                       </a>
@@ -266,7 +267,7 @@ export function PlaybookDocument({
                 aria-controls={`gp-body-${section.id}`}
                 title={t("gp.ui.sectionHint")}
                 onClick={() => setOpen((o) => ({ ...o, [section.id]: !isOpen }))}
-                className="flex min-h-10 w-full items-center justify-between gap-2 px-4 py-2 text-left"
+                className={`flex min-h-10 ${STAFF_TAP} w-full items-center justify-between gap-2 px-4 py-2 text-left`}
               >
                 <span>{title}</span>
                 <span aria-hidden="true" className="text-slate-500 print:hidden">
@@ -297,7 +298,7 @@ function LinkButton({ link, speaker, onGo }: { link: GuideLink; speaker: Speaker
       type="button"
       onClick={() => onGo(link)}
       data-link-tab={link.tab}
-      className="playbook-link min-h-8 rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700 print:hidden"
+      className={`playbook-link min-h-8 ${STAFF_TAP} rounded-md bg-brand-600 px-3 text-xs font-medium text-white hover:bg-brand-700 print:hidden`}
     >
       {sayLink(speaker, link)}
     </button>

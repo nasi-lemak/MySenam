@@ -185,7 +185,7 @@ function blockersFor(c: Context, m: Match): Blocker[] {
 
 const isPair = (m: Match): boolean => (m.stage === "group" || m.stage === "knockout") && m.status === "scheduled" && m.a !== null && m.b !== null;
 
-/** The sentence a blocker is refused with (English; the staff patterns in lib/staff-i18n/refusals-2.ts say it in Malay and Chinese). */
+/** The sentence a blocker is refused with (English; a pattern in lib/staff-i18n/refusals.ts, said in Malay and Chinese by their own files). */
 function blockerSentence(c: Context, b: Blocker): { text: string; code: string; vars: Record<string, string | number> } {
   switch (b.code) {
     case "notHere":

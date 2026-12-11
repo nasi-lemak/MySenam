@@ -12,7 +12,8 @@ import type { ComponentProps, ReactNode } from "react";
  * - `danger`: something that cannot be undone, always behind a confirmation that says what happens.
  * - `link`: an action that reads as a link (inline in text).
  *
- * Sizes: `sm` 32 px (staff density; never under 24), `md` 40 px, `lg` 44 px (customer touch targets).
+ * Sizes: `sm` 32 px (staff density; never under 24), `md` 40 px, `lg` 44 px (customer touch targets). On a touch screen
+ * (`pointer-coarse`) every size is 44 px (B97).
  */
 export type ButtonVariant = "commit" | "primary" | "secondary" | "quiet" | "danger" | "link";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -30,8 +31,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: "min-h-8 px-3 text-sm",
-  md: "min-h-10 px-4 text-sm",
+  sm: "min-h-8 px-3 text-sm pointer-coarse:min-h-11",
+  md: "min-h-10 px-4 text-sm pointer-coarse:min-h-11",
   lg: "min-h-11 px-5 text-base",
 };
 
@@ -43,6 +44,26 @@ const SIZES: Record<ButtonSize, string> = {
  */
 export const TAP = "min-h-11 sm:min-h-0 pointer-coarse:min-h-11";
 export const TAP_NAV = "min-h-11 lg:min-h-9 pointer-coarse:min-h-11";
+
+/**
+ * A staff control at the staff density (28 to 40 px with a mouse) that a touch screen taps (B97): 44 px tall where the
+ * primary pointer is coarse (a phone, a tablet at the counter), its own compact height with a mouse, whatever the
+ * screen's width; a touch laptop used with its trackpad stays compact. Beside the control's own `min-h-*`, which it
+ * overrides only on touch. `STAFF_TAP_ICON` is the same for a control that is an icon or one character wide (✕, +, −):
+ * 44 px wide as well. A staff control with no height of its own (`py-1`) is 44 px on touch without either, from the
+ * staff dashboard's rule in `app/globals.css`.
+ */
+export const STAFF_TAP = "pointer-coarse:min-h-11";
+export const STAFF_TAP_ICON = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+
+/**
+ * A control whose drawn size stays small (an icon in a circle) but whose target is 44 by 44 on any touch-capable
+ * device, a hybrid's secondary touch screen included (`any-pointer: coarse`): an invisible area round it, centred, that
+ * changes nothing on screen (`.tap-halo` in `app/globals.css`). Only where nothing else a person taps is within 22 px
+ * of its centre, so no two targets overlap (`scripts/measure-staff-targets.mjs` reports any that do); where they are
+ * closer the box itself grows, with `STAFF_TAP` or `STAFF_TAP_ICON`.
+ */
+export const TAP_HALO = "tap-halo";
 
 /** The classes for a job and size: for the rare element that is not a `<button>` or a link (a `<summary>`, a label). */
 export function buttonClass({ variant = "primary", size = "md", full = false }: { variant?: ButtonVariant; size?: ButtonSize; full?: boolean } = {}): string {

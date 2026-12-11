@@ -23,7 +23,7 @@ import { YouthGroupsPanel } from "@/components/admin/YouthGroupsPanel";
 import { DASHBOARD_AREAS, areaOf, type DashboardArea } from "@/lib/guide/shell";
 import { safePath } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
-import { Button } from "@/components/ui/Button";
+import { Button, STAFF_TAP } from "@/components/ui/Button";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
@@ -371,7 +371,7 @@ export default function AdminPage() {
         <div className="flex flex-col items-end">
           <button
             onClick={signOut}
-            className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-brand-700"
+            className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-brand-700`}
           >
             {t("sh.signOut")}
           </button>
@@ -398,7 +398,7 @@ export default function AdminPage() {
                     <button
                       onClick={() => setTab(id)}
                       aria-current={tab === id ? "page" : undefined}
-                      className={`inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-medium transition ${
+                      className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-full px-3.5 text-sm font-medium transition ${
                         tab === id
                           ? "bg-brand-600 text-white shadow"
                           : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"

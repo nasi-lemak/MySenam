@@ -12,6 +12,7 @@ import { setPlaceParams } from "../place";
 import { useStaffT } from "../StaffLanguage";
 import { useTabWords } from "../TabNames";
 import { BlockView } from "./PlaybookDocument";
+import { STAFF_TAP, TAP_HALO } from "@/components/ui/Button";
 
 /**
  * Contextual help (docs/features/venue-guide.md#contextual-help-and-discovery):
@@ -176,7 +177,7 @@ export function HelpTip({
           setOpen(true);
           load();
         }}
-        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-brand-400 bg-white text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${className}`}
+        className={`${TAP_HALO} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-brand-400 bg-white text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${className}`}
       >
         <span aria-hidden="true">?</span>
       </button>
@@ -191,7 +192,7 @@ export function HelpTip({
                 type="button"
                 data-autofocus
                 onClick={() => setOpen(false)}
-                className="min-h-8 shrink-0 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400"
+                className={`min-h-8 ${STAFF_TAP} shrink-0 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400`}
               >
                 {t("gh.tip.close")}
               </button>
@@ -211,7 +212,7 @@ export function HelpTip({
                     setOpen(false);
                     openInDashboard("guide", { view: "playbook", venue: String(venueId), topic: topicId });
                   }}
-                  className="inline-block min-h-6 py-0.5 font-medium text-brand-700 underline"
+                  className={`inline-block min-h-6 ${STAFF_TAP} py-0.5 font-medium text-brand-700 underline`}
                 >
                   {t("gh.tip.openGuide")}
                 </a>

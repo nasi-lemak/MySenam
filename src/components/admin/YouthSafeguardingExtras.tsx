@@ -8,6 +8,7 @@ import type { CaseOut, EscalationKind } from "@/lib/youth-report-cases";
 import type { AppealItem } from "@/lib/youth-restrictions";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The staff screens of youth messaging's interim safeguards (docs/features/player-messages.md#interim-safeguards-pending-legal-review; ADR 0052): authority
@@ -15,7 +16,7 @@ import { announce } from "@/components/ui/Announcer";
  * is to be reviewed. Every wording says what the software does today as an interim measure and that the legal questions are pending review.
  */
 
-const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+const small = `min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500`;
 const field = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm";
 const ESCALATIONS: EscalationKind[] = ["suspected_abuse", "imminent_danger", "possible_reportable_incident", "other"];
 

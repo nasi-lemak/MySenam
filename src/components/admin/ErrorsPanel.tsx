@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ErrorGroup } from "@/lib/error-log";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Errors by kind, for the platform owner: what failed, how often, where last
@@ -17,6 +18,9 @@ export function ErrorsPanel() {
   const [errors, setErrors] = useState<ErrorGroup[] | null>(null);
   const [sentry, setSentry] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  // A refused *Fixed*: shown under its error and said, the same words (docs/development/design-system.md#announcing).
+  const [refused, setRefused] = useState<{ id: number; message: string } | null>(null);
+  useAnnounce(refused?.message);
 
   useEffect(() => {
     void fetch("/api/admin/errors", { cache: "no-store" })
@@ -29,14 +33,14 @@ export function ErrorsPanel() {
   }, []);
 
   async function fixed(id: number) {
+    setRefused(null);
     const res = await fetch("/api/admin/errors", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
     const data = await readJson(res);
-    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
-    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    if (!res.ok) return setRefused({ id, message: t.err(data, t("c.tryAgain")) });
     setErrors(data.errors);
     announce(t("c.saved"));
   }
@@ -64,6 +68,7 @@ export function ErrorsPanel() {
               {t("errs.countLast", { n: e.count, date: clock.day(e.lastAt), time: clock.time(e.lastAt) })}
               {e.path && ` · ${e.method ? `${e.method} ` : ""}${e.path}`} · {t("errs.first", { date: clock.day(e.firstAt) })}
             </p>
+            {refused?.id === e.id && <p className="mt-1 text-xs font-medium text-red-700">{refused.message}</p>}
             {open === e.id && e.stack && (
               <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-slate-700">{e.stack}</pre>
             )}

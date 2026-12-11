@@ -9,6 +9,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { BRAND } from "@/lib/brand-colours";
 import { useAnnounce } from "./useAnnounce";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 const EMPTY = { hostname: "", name: "", tagline: "", accentColor: "", logoUrl: "", venueIds: [] as number[] };
 
@@ -150,7 +151,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
                   value={editing.accentColor || BRAND.primary}
                   onChange={(e) => setEditing({ ...editing, accentColor: e.target.value })}
                   aria-label={t("sf.pickColour")}
-                  className="h-9 w-12 rounded border border-slate-300"
+                  className={`h-9 ${STAFF_TAP} w-12 rounded border border-slate-300`}
                 />
                 <input
                   value={editing.accentColor}

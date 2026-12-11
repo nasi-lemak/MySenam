@@ -88,7 +88,9 @@ const ALLOWED: Record<string, string[]> = {
   "src/app/login/page.tsx": ["#ffc107", "#ff3d00", "#4caf50", "#1976d2"], // Google's mark
   "src/components/admin/StorefrontsPanel.tsx": ["#1d4ed8"], // an example colour code
   "src/lib/storefront.ts": ["#1d4ed8"], // the same example, in the refusal
-  "src/lib/staff-i18n/refusals-2.ts": ["#1d4ed8"], // and its translations
+  "src/lib/staff-i18n/refusals.ts": ["#1d4ed8"], // as an example in a refusal
+  "src/lib/staff-i18n/ms/refusals.ts": ["#1d4ed8"], // and its translations
+  "src/lib/staff-i18n/zh/refusals.ts": ["#1d4ed8"],
 };
 
 function files(dir: string): string[] {

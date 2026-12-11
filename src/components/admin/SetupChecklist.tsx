@@ -8,6 +8,8 @@ import { setPlaceParams } from "./place";
 import { revealWhenReady } from "./reveal";
 import { useTabName } from "./TabNames";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 interface VenueSetup {
   venueId: number;
@@ -77,6 +79,9 @@ export function SetupChecklist({
   const [open, setOpen] = useState(startOpen && !compact);
   // Bumped when something is saved under Venue details ("setup:refresh"), which changes no tab or court count.
   const [saved, setSaved] = useState(0);
+  // A refused *details checked* or *dismiss*: shown and said, the same words (docs/development/design-system.md#announcing).
+  const [refused, setRefused] = useState<string | null>(null);
+  useAnnounce(refused);
 
   useEffect(() => {
     const bump = () => setSaved((n) => n + 1);
@@ -92,14 +97,14 @@ export function SetupChecklist({
   }, [venueId, refreshKey, saved]);
 
   async function act(action: "detailsChecked" | "dismiss") {
+    setRefused(null);
     const res = await fetch("/api/admin/setup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ venueId, action }),
     });
     const data = await readJson(res);
-    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
-    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    if (!res.ok) return setRefused(t.err(data, t("c.tryAgain")));
     setSetup(data);
     announce(t("c.saved"));
   }
@@ -155,7 +160,7 @@ export function SetupChecklist({
           href={`/venue/${venueId}`}
           target="_blank"
           rel="noopener"
-          className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
+          className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700`}
         >
           {t("set.openPage")}
         </a>
@@ -198,7 +203,7 @@ export function SetupChecklist({
         <span className="text-sm text-brand-800">
           {t.plural("set.stepsLeft", left)}
           {!open && (
-            <button onClick={() => setOpen(true)} className="ml-3 inline-flex min-h-8 items-center font-medium underline">
+            <button onClick={() => setOpen(true)} className={`ml-3 inline-flex min-h-8 ${STAFF_TAP} items-center font-medium underline`}>
               {t("c.show")}
             </button>
           )}
@@ -241,6 +246,7 @@ export function SetupChecklist({
       >
         {t("set.hide")}
       </button>
+      {refused && <p className="mt-2 text-sm font-medium text-red-700">{refused}</p>}
         </>
       )}
     </section>
@@ -251,7 +257,7 @@ function Go({ onClick, children }: { onClick: () => void; children: React.ReactN
   return (
     <button
       onClick={onClick}
-      className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
+      className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700`}
     >
       {children}
     </button>

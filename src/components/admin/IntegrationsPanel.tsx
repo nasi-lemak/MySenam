@@ -11,6 +11,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /** A phrase with `{name}` places filled by elements (code samples), in the phrase's own word order. */
 function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -477,7 +478,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         {ai.on ? t("int.aiDataOn") : t("int.aiDataOff")}
       </p>
       <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("int.aiDataWarning")}</div>
-      <label className="mt-2 flex min-h-6 items-start gap-2 text-sm">
+      <label className={`mt-2 flex min-h-6 ${STAFF_TAP} items-start gap-2 text-sm`}>
         <input
           type="checkbox"
           checked={ai.on}

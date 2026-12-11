@@ -8,6 +8,7 @@ import { money } from "@/lib/region";
 import { useStaffT } from "../StaffLanguage";
 import { friendlyDate } from "./setup/say";
 import { formatMinute } from "@/lib/interval";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * *Try it*: what to try as a customer and as staff before going live
@@ -46,7 +47,7 @@ export function SetupTryIt({ view, onGo }: { view: JourneyView; onGo: (tab: Dash
       title: "gs.try.customer.title",
       body: t("gs.try.customer.body"),
       action: (
-        <a href={tryIt.publicPath} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700">
+        <a href={tryIt.publicPath} target="_blank" rel="noopener" className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700`}>
           {t("set.openPage")}
         </a>
       ),
@@ -57,7 +58,7 @@ export function SetupTryIt({ view, onGo }: { view: JourneyView; onGo: (tab: Dash
     title: "gs.try.schedule.title",
     body: t("gs.try.schedule.body", { n: tryIt.standing }),
     action: (
-      <button type="button" onClick={() => onGo("bookings")} className="min-h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400">
+      <button type="button" onClick={() => onGo("bookings")} className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400`}>
         {t("gd.openScreen", { screen: t("sh.tab.bookings") })}
       </button>
     ),

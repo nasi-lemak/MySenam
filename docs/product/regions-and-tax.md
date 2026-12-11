@@ -126,8 +126,16 @@ table in `src/lib/region.ts`:
   `tests/staff-i18n.test.ts` checks the placeholders and the simplified
   characters, and parses every staff screen to fail on any text a person
   would read that bypasses the dictionaries. Refusals the server sends are
-  shown in the staff language by their code, or by their English sentence
-  (`src/lib/staff-i18n/refusals-*.ts`).
+  shown in the staff language by their code (the customer dictionaries'
+  `err.<CODE>`), or by their English sentence: the sentences are listed once,
+  in English (`src/lib/staff-i18n/refusals.ts`), and each staff language says
+  them in a file of its own (`ms/refusals.ts`, `zh/refusals.ts`), typed
+  against that list so none is missing or extra. A dashboard read in Malay
+  fetches the Malay refusals alone, and in Chinese the Chinese alone; a
+  sentence a language does not say is shown as the server sent it, in
+  English (`tests/staff-refusals-by-language.test.ts`: every sentence in
+  every language with the same `{0}`, `{1}`… values, the fallback, and that
+  loading one language evaluates no other language's refusals).
 - **Text the server composes for staff screens** is said in the staff
   language too (`src/lib/staff-text.ts`): the server sends, beside the
   English it always sent, a phrase of the staff dictionaries' server area

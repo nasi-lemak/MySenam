@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
@@ -10,6 +11,7 @@ import SiteNav from "../../src/components/SiteNav";
 import BookingBoard from "../../src/components/BookingBoard";
 import { SectionHead } from "../../src/components/home/HomeDiscovery";
 import { DeskExtras } from "../../src/components/admin/DeskExtras";
+import { STAFF_TAP, STAFF_TAP_ICON, TAP_HALO, buttonClass } from "../../src/components/ui/Button";
 import { LanguageProvider } from "../../src/components/Language";
 import { forgetSignedInUser } from "../../src/components/signed-in";
 import { addDays, todayISO } from "../../src/lib/time";
@@ -177,5 +179,121 @@ describe("the dashboard on a tablet (a touch screen)", () => {
     const rule = css.match(/@media \(pointer: coarse\) \{\s*:where\(input\[type="checkbox"\], input\[type="radio"\]\) \{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toMatch(/min-width: 1\.5rem/);
     expect(rule).toMatch(/min-height: 1\.5rem/);
+  });
+});
+
+describe("the staff dashboard on a touch screen (B97)", () => {
+  /**
+   * Every staff control is 44 px where the primary pointer is coarse (a phone, a tablet at the counter) and keeps the
+   * staff density with a mouse: one drawn at a compact height of its own carries `STAFF_TAP` (or `STAFF_TAP_ICON`);
+   * one with none takes 44 px from the dashboard's rule in app/globals.css; one drawn small on purpose has an invisible
+   * 44 px target round it (`TAP_HALO`). Measured in a browser by scripts/measure-staff-targets.mjs.
+   */
+  const COMPACT = /(?:^|[\s`"'])(?:min-h|h)-(?:6|7|8|9|10)(?=[\s`"']|$)/;
+  const TOUCH = /pointer-coarse:(?:min-)?h-11|\bSTAFF_TAP(?:_ICON)?\b|\bTAP_HALO\b|tap-halo|\bTAP(?:_NAV)?\b/;
+  /** Elements nobody taps: a compact height on one of them is drawing, not a target. */
+  const PASSIVE = new Set(["span", "div", "p", "li", "ul", "ol", "img", "svg", "h1", "h2", "h3", "h4", "section", "td", "th", "tr", "table", "pre", "code", "strong", "small"]);
+
+  function files(dir: string): string[] {
+    return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(path.join(dir, e.name)) : e.name.endsWith(".tsx") ? [path.join(dir, e.name).split(path.sep).join("/")] : []
+    );
+  }
+
+  /** Class strings with a compact height of their own and nothing for touch, on anything but a passive element. */
+  function compactWithoutTouch(file: string, text = source(file)): string[] {
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const found: string[] = [];
+    const visit = (n: ts.Node) => {
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
+        const raw = n.getText(sf);
+        if (COMPACT.test(raw) && !TOUCH.test(raw)) {
+          let p: ts.Node | undefined = n.parent;
+          let tag: string | null = null;
+          while (p && !ts.isSourceFile(p)) {
+            if (ts.isJsxAttribute(p)) {
+              tag = (p.parent.parent as ts.JsxOpeningLikeElement).tagName.getText(sf);
+              break;
+            }
+            if (ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p)) break;
+            p = p.parent;
+          }
+          if (!(tag && PASSIVE.has(tag))) found.push(`${file}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${raw.slice(0, 90)}`);
+        }
+        return;
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return found;
+  }
+
+  it("asks for 44 px on a touch screen only, and changes nothing for a mouse", () => {
+    // The primary pointer (pointer-coarse), so a touch laptop used with its trackpad keeps the staff density.
+    expect(STAFF_TAP).toBe("pointer-coarse:min-h-11");
+    expect(STAFF_TAP_ICON.split(" ").sort()).toEqual(["pointer-coarse:min-h-11", "pointer-coarse:min-w-11"]);
+    expect(TAP_HALO).toBe("tap-halo");
+    // The shared button: 32 and 40 px with a mouse, 44 on touch.
+    const sm = buttonClass({ size: "sm" }).split(" ");
+    expect(sm).toContain("min-h-8");
+    expect(tallOnCoarse(sm.join(" "))).toBe(true);
+    const md = buttonClass({ size: "md" }).split(" ");
+    expect(md).toContain("min-h-10");
+    expect(tallOnCoarse(md.join(" "))).toBe(true);
+    expect(buttonClass({ size: "lg" }).split(" ")).toContain("min-h-11");
+  });
+
+  it("gives every staff control drawn at a compact height of its own the touch height too (read from the source)", () => {
+    const staff = [...files("src/components/admin"), ...files("src/app/admin"), "src/components/CounterDesk.tsx", "src/components/ChangePassword.tsx"];
+    expect(staff.length).toBeGreaterThan(150);
+    expect(staff.flatMap((f) => compactWithoutTouch(f))).toEqual([]);
+    // It would notice one.
+    expect(compactWithoutTouch("Example.tsx", 'const x = <button className="min-h-8 px-2">Go</button>;')).toHaveLength(1);
+    expect(compactWithoutTouch("Example.tsx", "const x = <button className={`min-h-8 ${STAFF_TAP} px-2`}>Go</button>;")).toEqual([]);
+    expect(compactWithoutTouch("Example.tsx", 'const x = <span className="h-6 w-6" />;')).toEqual([]);
+  });
+
+  it("makes the controls B97 named 44 px on touch: the dashboard's tabs, a booking's actions, the day's chips, the walk-in sheet's", () => {
+    const page = source("src/app/admin/page.tsx");
+    const tabs = page.slice(page.indexOf('data-testid="dashboard-areas"'), page.indexOf("</nav>", page.indexOf('data-testid="dashboard-areas"')));
+    expect(tabs).toMatch(/<button[\s\S]*className=\{`inline-flex min-h-9 \$\{STAFF_TAP\}/);
+    const tab = source("src/components/admin/BookingsTab.tsx");
+    const actions = tab.slice(tab.indexOf("function RowActions("), tab.indexOf("function NewBooking("));
+    // Each action button and the menu's summary, drawn 28 or 32 px with a mouse.
+    const sized = [...actions.matchAll(/className=\{?[`"]([^`"]*)[`"]/g)].map((m) => m[1]).filter((c) => /\bmin-h-/.test(c));
+    expect(sized.length).toBeGreaterThanOrEqual(10);
+    for (const c of sized) expect(c, c).toMatch(/\$\{STAFF_TAP\}|pointer-coarse:min-h-11/);
+    expect(tab).toMatch(/const CHIP = `inline-flex min-h-8 \$\{STAFF_TAP\}/);
+    const sheet = source("src/components/admin/WalkInSheet.tsx");
+    expect(sheet).toMatch(/const field =\s*`mt-1 min-h-8 \$\{STAFF_TAP\}/);
+    // Its buttons are the shared one at the staff size, 44 px on touch.
+    expect(sheet.match(/size="sm"/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("gives every staff control without a height of its own 44 px on a primary touch screen, the dashboard's dialogs included", () => {
+    expect(source("src/app/admin/layout.tsx")).toMatch(/data-staff-surface/);
+    const css = source("src/app/globals.css");
+    const block = css.slice(css.indexOf("Staff controls on a touch screen (B97"));
+    const base = block.match(/@layer base \{\s*@media \(pointer: coarse\) \{([\s\S]*?)\n {2}\}\n\}/)?.[1] ?? "";
+    // On the body that holds the dashboard, so a dialog drawn into the body (a help tip's) counts too.
+    expect(base).toMatch(/:where\(body:has\(\[data-staff-surface\]\)\)/);
+    for (const control of ["button", "a[href]", "summary", "select", '[role="tab"]', 'label:has(> input[type="checkbox"]']) expect(base).toContain(control);
+    expect(base).toMatch(/min-height: 2\.75rem/);
+    expect(base).toMatch(/min-width: 2\.75rem/);
+    // Never the secondary pointer: a touch laptop with a mouse keeps the staff density.
+    expect(base).not.toMatch(/any-pointer/);
+  });
+
+  it("draws the help tip's circle at 28 px with an invisible 44 px target round it, on any touch-capable screen", () => {
+    const css = source("src/app/globals.css");
+    const halo = css.match(/@media \(any-pointer: coarse\) \{\s*\.tap-halo::after \{([^}]*)\}/)?.[1] ?? "";
+    expect(halo).toMatch(/position: absolute/);
+    expect(halo).toMatch(/width: max\(100%, 2\.75rem\)/);
+    expect(halo).toMatch(/height: max\(100%, 2\.75rem\)/);
+    expect(halo).toMatch(/translate\(-50%, -50%\)/);
+    // Left as drawn by the dashboard's rule, which would otherwise grow it.
+    expect(css).toMatch(/:where\(:not\(\.tap-halo\)\)/);
+    const tip = source("src/components/admin/guide/HelpTip.tsx");
+    expect(tip).toMatch(/className=\{`\$\{TAP_HALO\} inline-flex h-7 w-7/);
   });
 });

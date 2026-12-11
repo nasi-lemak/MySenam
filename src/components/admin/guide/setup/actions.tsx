@@ -20,6 +20,7 @@ import { useTabName } from "../../TabNames";
 import { SetupReadiness } from "../SetupReadiness";
 import { SetupTryIt } from "../SetupTryIt";
 import { friendlyDate } from "./say";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The existing editors and routes the setup journey runs inside its steps
@@ -45,9 +46,9 @@ export interface ActionProps {
   onStep: (id: string) => void;
 }
 
-const inputClass = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
-const primary = "min-h-9 rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
-const secondary = "min-h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400 disabled:opacity-50";
+const inputClass = `min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none`;
+const primary = `min-h-9 ${STAFF_TAP} rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50`;
+const secondary = `min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400 disabled:opacity-50`;
 
 /** The checklist at the top of the dashboard and the go-live banner listen for this (VenuesTab sends it too). */
 const refreshDashboard = () => window.dispatchEvent(new Event("setup:refresh"));
@@ -89,7 +90,7 @@ function PriceExample({ view, onRefresh }: { view: JourneyView; onRefresh?: () =
       )}
       <p className="mt-1 text-xs text-slate-500">{t("gs.act.example.note")}</p>
       {onRefresh && (
-        <button type="button" onClick={onRefresh} className="mt-1 min-h-8 text-xs underline hover:text-brand-700">
+        <button type="button" onClick={onRefresh} className={`mt-1 min-h-8 ${STAFF_TAP} text-xs underline hover:text-brand-700`}>
           {t("gs.act.example.refresh")}
         </button>
       )}
@@ -157,13 +158,13 @@ function HoursAction({ venueId, view, onChanged, onGo }: ActionProps) {
       <p className="text-xs text-slate-600">{t("gs.act.hours.today", { from: formatMinute(venue.openMin, t.locale), to: formatMinute(venue.closeMin, t.locale) })}</p>
       {own && <p className="text-xs text-slate-600">{t("gs.act.hours.own", { place })}</p>}
       <p className="text-xs">
-        <button type="button" onClick={() => onGo("venues")} className="min-h-8 underline hover:text-brand-700">
+        <button type="button" onClick={() => onGo("venues")} className={`min-h-8 ${STAFF_TAP} underline hover:text-brand-700`}>
           {t("gs.act.hours.details", { place })}
         </button>
       </p>
       <Message error={error} notice={notice} />
       <details className="rounded-md border border-slate-200 px-3 py-2">
-        <summary className="min-h-8 cursor-pointer text-sm font-medium">{t("gs.act.hours.fromDate")}</summary>
+        <summary className={`min-h-8 ${STAFF_TAP} cursor-pointer text-sm font-medium`}>{t("gs.act.hours.fromDate")}</summary>
         <div className="mt-2">
           <HoursFromDate venueId={venueId} current={{ openMin: venue.openMin, closeMin: venue.closeMin, weekHours: (venue.weekHours ?? null) as WeekHours | null }} />
         </div>
@@ -307,11 +308,11 @@ function PriceDatesAction({ venueId, view }: ActionProps) {
   return (
     <div className="space-y-3">
       <details className="rounded-md border border-slate-200 px-3 py-2" open>
-        <summary className="min-h-8 cursor-pointer text-sm font-medium">{t("gs.act.dates.rates")}</summary>
+        <summary className={`min-h-8 ${STAFF_TAP} cursor-pointer text-sm font-medium`}>{t("gs.act.dates.rates")}</summary>
         <div className="mt-2">{view.extras.courts.length > 0 ? <CourtChangesFromDate venueId={venueId} courts={view.extras.courts} /> : <p className="text-sm text-slate-600">{t("gs.act.dates.noCourts")}</p>}</div>
       </details>
       <details className="rounded-md border border-slate-200 px-3 py-2">
-        <summary className="min-h-8 cursor-pointer text-sm font-medium">{t("gs.act.hours.fromDate")}</summary>
+        <summary className={`min-h-8 ${STAFF_TAP} cursor-pointer text-sm font-medium`}>{t("gs.act.hours.fromDate")}</summary>
         <div className="mt-2">
           <HoursFromDate venueId={venueId} current={{ openMin: venue.openMin, closeMin: venue.closeMin, weekHours: (venue.weekHours ?? null) as WeekHours | null }} />
         </div>
