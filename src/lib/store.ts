@@ -2233,36 +2233,58 @@ export interface DropInOffer {
  * venue closed today still counts. Only resources with places can take entries, so only activities somebody offers
  * on one are looked at. Kept ten minutes per set of venues.
  */
-export async function dropInOffer(opts: { venueIds?: number[]; places?: number } = {}): Promise<DropInOffer> {
-  const key = opts.venueIds ? opts.venueIds.join(",") : "*";
+export async function dropInOffer(opts: { venueIds?: number[]; places?: number; sport?: Sport } = {}): Promise<DropInOffer> {
+  const key = `${opts.venueIds ? opts.venueIds.join(",") : "*"}${opts.sport ? `|${opts.sport}` : ""}`;
   const kept = dropInCache.get(key);
   if (kept && Date.now() - kept.at < DROP_IN_MS) return kept.offer;
+  // One activity (the front page scoped to it, B128): the activities as for all, and that activity's own places,
+  // looked for as for all, rather than those of the top few for every activity that happen to be it.
+  if (opts.sport) {
+    const all = await dropInOffer({ venueIds: opts.venueIds });
+    const places = all.sports.includes(opts.sport) ? ((await dropInPlaces(opts.sport, opts.venueIds, new Set())) ?? []) : [];
+    const offer = { sports: all.sports, places: places.slice(0, opts.places ?? 4) };
+    if (dropInCache.size > 500) dropInCache.clear();
+    dropInCache.set(key, { at: Date.now(), offer });
+    return offer;
+  }
   const candidates = await sportsWithPlaces(opts.venueIds);
   const order = candidates.length > 0 ? await activitiesByPopularity({ venueIds: opts.venueIds }) : [];
   const ranked = [...candidates].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
-  const today = todayISO();
   const sports: Sport[] = [];
   const places: DropInOffer["places"] = [];
   const seenVenue = new Set<number>();
   for (const sport of ranked) {
-    for (const date of [today, addDays(today, 1)]) {
-      const { walkIns } = await searchShape({ sport, date, venueIds: opts.venueIds, limit: 6 });
-      if (walkIns.length === 0) continue;
-      sports.push(sport);
-      for (const w of walkIns) {
-        if (seenVenue.has(w.venue.id)) continue;
-        seenVenue.add(w.venue.id);
-        // How full is left out: it is now's, and this is kept ten minutes.
-        const { level: _now, ...rest } = w;
-        places.push({ ...rest, date });
-      }
-      break;
-    }
+    const found = await dropInPlaces(sport, opts.venueIds, seenVenue);
+    if (found === null) continue;
+    sports.push(sport);
+    places.push(...found);
   }
   const offer = { sports, places: places.sort((a, b) => a.date.localeCompare(b.date)).slice(0, opts.places ?? 4) };
   if (dropInCache.size > 500) dropInCache.clear();
   dropInCache.set(key, { at: Date.now(), offer });
   return offer;
+}
+
+/**
+ * The places letting people in for one activity, today and else tomorrow (`searchShape`, at most six), each venue once
+ * across the calls sharing `seen`, without how full (it is now's, and the offer is kept ten minutes); null where none
+ * lets people in either day.
+ */
+async function dropInPlaces(sport: Sport, venueIds: number[] | undefined, seen: Set<number>): Promise<DropInOffer["places"] | null> {
+  const today = todayISO();
+  for (const date of [today, addDays(today, 1)]) {
+    const { walkIns } = await searchShape({ sport, date, venueIds, limit: 6 });
+    if (walkIns.length === 0) continue;
+    const places: DropInOffer["places"] = [];
+    for (const w of walkIns) {
+      if (seen.has(w.venue.id)) continue;
+      seen.add(w.venue.id);
+      const { level: _now, ...rest } = w;
+      places.push({ ...rest, date });
+    }
+    return places;
+  }
+  return null;
 }
 
 /** The activities offered on a resource with places (capacity above one), not only as classes, at venues listed. */

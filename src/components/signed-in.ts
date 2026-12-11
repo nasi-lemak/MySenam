@@ -1,0 +1,37 @@
+import { readJson } from "@/lib/read-response";
+import type { User } from "@/lib/auth";
+
+/**
+ * Who is signed in, asked of the server once for the page (mobile audit, 25 November 2026; B133): the header's chip
+ * asks it for the page it is on (`AuthNav`, by path), and every form on that page that needs the account (the booking
+ * sheet, the classes page's enrolment, a coach's booking form) takes the same answer rather than asking again. A new
+ * page (another path) asks afresh, which is how signing in or out shows: both leave the page they were done from.
+ * A request that failed is asked again by the next one to want it.
+ */
+let page: { path: string | null; answer: Promise<User | null> } | null = null;
+
+/**
+ * The page's answer. `path` is the header's (it asks again for each page); a form leaves it out and takes whatever
+ * the page has asked, asking itself only where nothing has.
+ */
+export function signedInUser(path?: string | null): Promise<User | null> {
+  if (page && (path === undefined || page.path === path || page.path === null)) {
+    // A form asked before the header knew its path: the header adopts that answer for the page it is on.
+    if (path !== undefined && page.path === null) page.path = path;
+    return page.answer;
+  }
+  const answer = fetch("/api/auth/me", { cache: "no-store" })
+    .then((res) => readJson(res))
+    .then((data) => (data?.user ?? null) as User | null);
+  // A failed ask is not kept: the next one to want it asks again.
+  answer.catch(() => {
+    if (page?.answer === answer) page = null;
+  });
+  page = { path: path ?? null, answer };
+  return answer;
+}
+
+/** Forgets the page's answer (between tests; nothing in the app needs it, as signing in or out moves to another page). */
+export function forgetSignedInUser(): void {
+  page = null;
+}

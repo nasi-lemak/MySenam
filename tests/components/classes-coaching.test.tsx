@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+
+import ClassesPage from "../../src/app/classes/page";
+import { LanguageProvider } from "../../src/components/Language";
+import { translator } from "../../src/lib/i18n";
+import { shortDate } from "../../src/lib/region";
+import { addDays, todayISO } from "../../src/lib/time";
+import type { PublicCoach } from "../../src/lib/coach-finder";
+
+/**
+ * Classes and coaching (docs/features/programmes.md#finding-coaching, DSC-24): one destination for both. Each class card
+ * says what it is by the activity's own name, when (the day in words), where, its price per person and the places left;
+ * below the classes, the coaches venues show on their own pages, with the way to book a lesson there. The activity
+ * chips count classes and coaches together, and the choices go to both lists.
+ */
+
+const t = translator("en");
+const TODAY = todayISO();
+const TOMORROW = addDays(TODAY, 1);
+const CLASS = { id: 77, venueId: 1, venueName: "Arena", venueArea: "Cheras", courtId: 3, name: "Morning Spin", instructor: "Ravi", sport: "gym", date: TOMORROW, startHour: 9, endHour: 10, startMin: 540, endMin: 600, capacity: 10, enrolled: 4, price: 30, who: "anyone", seriesCode: null };
+const coach = (over: Partial<PublicCoach>): PublicCoach => ({
+  id: 5, name: "Kumar", bio: "Twenty years on court.", sports: ["tennis"], rate: 80, venueId: 2, venueName: "Court House", venueArea: "Bangsar", venueAssigns: false, ...over,
+});
+
+let coaches: PublicCoach[];
+let asked: string[];
+beforeEach(() => {
+  asked = [];
+  coaches = [coach({}), coach({ id: 6, name: "Mei Ling", sports: ["badminton", "tennis"], rate: 60, venueId: 3, venueName: "Shuttle Hall", venueArea: "Cheras", venueAssigns: true, bio: null })];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const u = String(url);
+      asked.push(u);
+      const body = u.startsWith("/api/coaches")
+        ? { coaches, sports: [{ sport: "tennis", count: 2 }, { sport: "badminton", count: 1 }], areas: [{ area: "Cheras", count: 1 }, { area: "Bangsar", count: 1 }] }
+        : u.startsWith("/api/classes")
+          ? { classes: [CLASS], sports: [{ sport: "gym", count: 1 }, { sport: "tennis", count: 1 }], areas: [{ area: "Cheras", count: 1 }], listYourClasses: true }
+          : u.startsWith("/api/auth/me")
+            ? { user: null }
+            : {};
+      return { ok: true, status: 200, json: async () => body };
+    })
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const open = async () => {
+  render(
+    <LanguageProvider locale="en">
+      <ClassesPage />
+    </LanguageProvider>
+  );
+  await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+};
+
+describe("classes and coaching", () => {
+  it("is one destination: titled for both, with a jump to the coaches saying how many", async () => {
+    await open();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Classes and coaching");
+    const jump = screen.getByTestId("coaching-jump");
+    expect(jump.getAttribute("href")).toBe("#coaching");
+    expect(jump.textContent).toContain("2 coaches for one-to-one lessons");
+    expect(document.getElementById("coaching")).toBeTruthy();
+  });
+
+  it("says on each class card what, when in words, where, its price per person and the places left", async () => {
+    await open();
+    expect(screen.getByRole("heading", { name: `Tomorrow · ${shortDate(TOMORROW, "en", true)}` })).toBeTruthy();
+    const card = screen.getByTestId("class-card");
+    expect(card.textContent).toContain("Morning Spin");
+    expect(card.textContent).toContain("Gym · with Ravi · Arena (Cheras)");
+    expect(within(card).getByTestId("class-price").textContent).toBe("RM30 a person");
+    expect(card.textContent).toContain("6 of 10 left");
+    expect(card.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  it("lists the coaches with only what venue pages show, and a lesson link that books there", async () => {
+    await open();
+    const cards = within(screen.getByTestId("coach-cards")).getAllByTestId("coach-card");
+    expect(cards).toHaveLength(2);
+    const kumar = cards[0];
+    expect(within(kumar).getByRole("heading", { name: "Kumar" })).toBeTruthy();
+    expect(kumar.textContent).toContain("Tennis");
+    expect(kumar.textContent).toContain("Court House (Bangsar)");
+    expect(within(kumar).getByTestId("coach-rate").textContent).toBe("RM80 an hour, plus the court");
+    expect(kumar.textContent).toContain("Twenty years on court.");
+    const book = within(kumar).getByRole("link", { name: "Book a lesson · Kumar" });
+    expect(book.getAttribute("href")).toMatch(/^\/venue\/2\/coach\/5\?/);
+    expect(book.className).toContain("min-h-11");
+    // A venue that gives whichever coach is free: the lesson for the activity, not the coach by name.
+    const mei = within(cards[1]).getByRole("link", { name: "Book a Badminton lesson · Mei Ling" });
+    expect(mei.getAttribute("href")).toMatch(/^\/venue\/3\/lesson\?sport=badminton/);
+  });
+
+  it("counts each activity for its classes and its coaches together, and sends the choice to both", async () => {
+    await open();
+    const chips = screen.getByRole("group", { name: t("quick.sport") });
+    expect(within(chips).getByRole("button", { name: /Tennis/ }).textContent).toContain("3");
+    asked = [];
+    await act(async () => void fireEvent.click(within(chips).getByRole("button", { name: /Tennis/ })));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(asked.some((u) => u.startsWith("/api/coaches?") && u.includes("sport=tennis"))).toBe(true);
+    expect(asked.some((u) => u.startsWith("/api/classes?") && u.includes("sport=tennis"))).toBe(true);
+    // A chosen activity books the lesson for it at a venue that assigns the coach.
+    const mei = screen.getAllByTestId("coach-card")[1];
+    expect(within(mei).getByRole("link", { name: "Book a Tennis lesson · Mei Ling" }).getAttribute("href")).toMatch(/sport=tennis/);
+  });
+
+  it("asks no coach of a class's level or age, which are not a coach's", async () => {
+    window.history.replaceState(null, "", "/classes?level=beginner&age=9");
+    try {
+      await open();
+      const coaching = asked.find((u) => u.startsWith("/api/coaches"))!;
+      expect(coaching).not.toMatch(/level=|age=/);
+      expect(asked.find((u) => u.startsWith("/api/classes"))).toMatch(/level=beginner/);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("shows no coaching section and no jump where no venue offers coaching publicly", async () => {
+    coaches = [];
+    await open();
+    expect(screen.queryByTestId("coaching-jump")).toBeNull();
+    expect(document.getElementById("coaching")).toBeNull();
+  });
+});

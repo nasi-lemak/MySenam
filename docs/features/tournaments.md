@@ -1223,7 +1223,9 @@ One set of checks for every way in (`src/lib/competition-entrants.ts`;
   from the same page, choosing who is entering: an account acting for others
   has nobody chosen until it picks, and the button names the choice (*Enter
   Aina*, *Enter myself*; a league's *Enter Aina in the league*), so nobody is
-  entered by default (`tests/components/entering-for-someone.test.tsx`); the form then asks about
+  entered by default (`tests/components/entering-for-someone.test.tsx`; a
+  ladder's join form the same, *Who is joining* starting on *Choose who*:
+  `tests/components/ladder-player-page.test.tsx`); the form then asks about
   that person by name (*Aina's date of birth*, *Aina's partner's name*, their
   entry mark), and the fee of an entry or league place held for them says
   whose it is (*Pay Aina's RM10.00 entry*). The participant is the

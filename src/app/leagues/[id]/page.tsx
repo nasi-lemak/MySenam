@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { shortDate } from "@/lib/region";
+import { todayISO } from "@/lib/time";
+import { dateRange } from "@/components/competitions/shared";
 import type { T } from "@/lib/i18n";
 
 import type { LeagueDetail, LeagueMatch, MyLeague } from "@/lib/leagues";
@@ -171,7 +173,7 @@ export default function LeaguePage() {
           <h2 className="text-lg font-semibold">
             {t("leag.season", { n: x.viewing.number })}{" "}
             <span className="text-sm font-normal text-slate-500">
-              {x.viewing.startsOn} – {x.viewing.endsOn}
+              {dateRange(t, x.viewing.startsOn, x.viewing.endsOn, todayISO())}
             </span>
           </h2>
           <div className="grid gap-3 md:grid-cols-2">

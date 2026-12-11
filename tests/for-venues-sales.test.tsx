@@ -86,6 +86,17 @@ describe("the offer, read from what the invoices are worked out from", () => {
     }
   });
 
+  it("writes a fee in one format on every venue sales page, the site's own: RM30, never RM30.00 beside it (B135)", async () => {
+    process.env.MYSENAM_VENUE_FEE = "30";
+    const d = await page();
+    expect(text(d, '[data-testid="fv-from"]')).toContain("From RM30 a month");
+    const pricing = dom(renderToStaticMarkup((await PricingPage()) as never));
+    expect(pricing.body.textContent).toContain("RM30");
+    for (const sales of [d, pricing]) expect(sales.body.textContent).not.toMatch(/RM30\.00/);
+    // The fee estimator, in the page's script, the same.
+    expect(text(dom(renderToStaticMarkup(<FeeEstimator plan={{ tiers: [{ name: "One", upTo: null, monthlyFee: 30 }], extraEach: 0 }} currency="RM" label="Courts" result="{tier}: {price} a month" />)), "output")).toBe("One: RM30 a month");
+  });
+
   it("is in the install's own currency and gateway: no ringgit and no Billplz on a Singapore install", async () => {
     process.env.MYSENAM_COUNTRY = "SG";
     // Under jsdom the region is read from the page, as in a browser.
@@ -93,7 +104,7 @@ describe("the offer, read from what the invoices are worked out from", () => {
     process.env.MYSENAM_VENUE_FEE = "29";
     const d = await page();
     const body = d.body.textContent!;
-    expect(text(d, '[data-testid="fv-from"]')).toContain("From S$29.00 a month");
+    expect(text(d, '[data-testid="fv-from"]')).toContain("From S$29 a month");
     expect(body).not.toMatch(/\bRM\s?\d/);
     expect(body).not.toContain("Billplz");
     expect(body).not.toContain("MyInvois");

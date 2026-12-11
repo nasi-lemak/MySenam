@@ -21,6 +21,7 @@ import { DAY_PARTS, dayPartOf, type DayPart } from "@/lib/day-parts";
 import { Highlights } from "@/components/VenueFacilities";
 import { chipPhrase, FILTER_ICONS, highlights, type AmenityFilter, type CourtFilter } from "@/lib/facilities";
 import { photoAt, type Photo } from "@/lib/photos-shared";
+import { activityPrices, priceText } from "@/lib/activity-prices";
 import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
@@ -42,43 +43,6 @@ function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
 }
 
-interface ResultGroup {
-  key: string;
-  venueId: number;
-  venueName: string;
-  area: string;
-  distanceKm?: number;
-  startMin: number;
-  endMin: number;
-  /** Cheapest first — the Book button targets courts[0]. */
-  courts: SearchResult[];
-}
-
-/** One row per venue + start time, rather than one per identical court. */
-function groupResults(results: SearchResult[]): ResultGroup[] {
-  const groups = new Map<string, ResultGroup>();
-  for (const r of results) {
-    const key = `${r.venue.id}:${r.startMin}`;
-    const group = groups.get(key);
-    if (group) {
-      group.courts.push(r);
-    } else {
-      groups.set(key, {
-        key,
-        venueId: r.venue.id,
-        venueName: r.venue.name,
-        area: r.venue.area,
-        distanceKm: r.distanceKm,
-        startMin: r.startMin,
-        endMin: r.endMin,
-        courts: [r],
-      });
-    }
-  }
-  // results arrive time-then-price ordered, so each group is already cheapest-first
-  return [...groups.values()];
-}
-
 /** Where a search starts: from the address, so the home page can hand one over. */
 export interface SearchStart {
   sport?: Sport;
@@ -96,6 +60,8 @@ export interface SearchStart {
   people?: number;
   /** Walk in or book a time, where chosen. */
   way?: Way;
+  /** Booking to host a game (`host=1`, from *Book a court to host* on /games): carried to the venue, whose confirmation leads on to hosting (B127). */
+  host?: boolean;
 }
 
 /** The facilities anybody may ask for, whatever the activity; the court ones come from the activity. */
@@ -185,6 +151,8 @@ export default function SearchClient({
   const taking = takingParam(chosen);
   // Who is taking part, where chosen, says how many; otherwise the count asked.
   const howMany = taking ? taking.split(",").length : counted ? party : 1;
+  // Booking to host a game: kept in the address and carried to the venue's page (B127).
+  const host = start.host === true;
   const way: Way = walkIns.length > 0 ? (wayChoice ?? (sport && activity(sport).entrySuited ? "walkIn" : "times")) : "times";
 
   const search = useCallback(async () => {
@@ -241,13 +209,13 @@ export default function SearchClient({
   // refresh or a link shared opens this same search (page.tsx reads it back).
   useEffect(() => {
     if (opened.current !== null && window.location.pathname !== opened.current) return;
-    const query = searchQuery({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice });
+    const query = searchQuery({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice, host });
     try {
       if (window.location.search !== `?${query}`) window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
     } catch {
       // An address that cannot be changed: the search works the same.
     }
-  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, counted, party, wayChoice]);
+  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, counted, party, wayChoice, host]);
 
   // Ways on from an empty search, each one tap: the next day, the whole day, further out, or anywhere.
   const nextDay = addDays(date, 1);
@@ -281,7 +249,7 @@ export default function SearchClient({
   const kindHref = (r: SearchResult, courtId: number | null, heading: string | null) =>
     `/venue/${r.venue.id}?date=${date}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
       heading ? `&heading=${encodeURIComponent(heading)}` : ""
-    }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}&${sourceQuery("marketplace")}`;
+    }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}${host ? "&host=1" : ""}&${sourceQuery("marketplace")}`;
 
   const selectClass =
     "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -477,105 +445,11 @@ export default function SearchClient({
         </div>
       ) : way === "walkIn" ? (
         <WalkInList t={t} walkIns={walkIns} covers={covers} date={date} nearQuery={nearQuery} />
-      ) : results && results.length > 0 && sort !== "soonest" ? (
+      ) : results && results.length > 0 ? (
         <div>
           <SortBar t={t} sort={sort} onSort={setSort} near={near !== null} />
-          <VenueResults t={t} results={results} covers={covers} bookHref={bookHref} kindHref={kindHref} people={people} />
+          <VenueResults t={t} sport={sport} date={date} duration={duration} results={results} covers={covers} bookHref={bookHref} kindHref={kindHref} people={people} />
         </div>
-      ) : results && results.length > 0 ? (
-        (() => {
-          const groups = groupResults(results);
-          return (
-            <div>
-              <SortBar t={t} sort={sort} onSort={setSort} near={near !== null} />
-              <p className="mb-3 text-sm text-slate-600">
-                {t.plural("search.count", groups.length)}{" "}
-                <span className="font-medium">{sportLabel(t, sport).toLowerCase()}</span>{" "}
-                {t("search.on")} <span className="font-medium">{dateLabel(t, date)}</span>
-              </p>
-              <ul className="space-y-2">
-                {groups.map((g) => {
-                  const cheapest = g.courts[0];
-                  // The server sends one court per venue and time, and counts the rest;
-                  // kinds listed under their heading below are not counted again.
-                  const listed = (cheapest.groups ?? []).flatMap((x) => x.kinds).filter((k) => k.free && k.courtId !== cheapest.court.id).length;
-                  const others = Math.max((cheapest.alsoFree ?? g.courts.length - 1) - listed, 0);
-                  return (
-                    <li
-                      key={g.key}
-                      className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400"
-                    >
-                      <div className="w-32 shrink-0 font-semibold text-brand-700">
-                        {formatMinute(g.startMin, t.locale)}
-                        <div className="text-xs font-normal text-slate-500">
-                          {t("search.to", { time: formatMinute(g.endMin, t.locale) })}
-                        </div>
-                      </div>
-                      {covers[g.venueId] && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={photoAt(covers[g.venueId], 400)}
-                          alt=""
-                          width={64}
-                          height={48}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-12 w-16 shrink-0 rounded-md object-cover"
-                          style={{ backgroundColor: covers[g.venueId].color }}
-                        />
-                      )}
-                      <div className="min-w-[12rem] flex-1">
-                        <div className="font-medium">
-                          {g.venueName}
-                          {cheapest.venue.access === "members" && (
-                          <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
-                            🎟️ {t("access.membersBadge")}
-                          </span>
-                        )}
-                        </div>
-                        <div className="text-sm text-slate-500">
-                          📍 {g.area}
-                          {g.distanceKm !== undefined && ` · ${t("near.away", { km: g.distanceKm })}`} ·{" "}
-                          <ActivityGlyph sport={cheapest.court.sport} />{" "}
-                          {/* A lane given on arrival is not named: a lane is (lib/lanes.ts). */}
-                          {cheapest.laneOnArrival ? t("bowl.anyLane") : cheapest.court.heading ? `${cheapest.court.heading} · ${cheapest.court.name}` : cheapest.court.name}
-                          {cheapest.needs && <NeedsLabel t={t} needs={cheapest.needs} lines={cheapest.eligibility} people={people} />}
-                          {others > 0 && (
-                            <span className="text-slate-500">
-                              {" "}
-                              {t.plural("search.moreCourts", others)}
-                            </span>
-                          )}
-                        </div>
-                        <Highlights t={t} items={highlights([cheapest.court], cheapest.venue.amenities ?? [])} />
-                        <KindGroups t={t} result={cheapest} href={kindHref} people={people} />
-                      </div>
-                      <div className="text-right">
-                        <div className="font-bold">{money(cheapest.totalPrice)}</div>
-                        {cheapest.forPeople ? (
-                          <div className="text-xs text-slate-500">{t("walkin.forPeople", { n: cheapest.forPeople })}</div>
-                        ) : cheapest.games ? (
-                          <div className="text-xs text-slate-500">{t(cheapest.court.perPlayer ? "bowl.perPlayerGame" : "bowl.perGame")}</div>
-                        ) : (
-                          cheapest.court.perPlayer && <div className="text-xs text-slate-500">{t("search.perPlayer")}</div>
-                        )}
-                        {others > 0 && cheapest.pricesVary && (
-                          <div className="text-xs text-slate-500">{t("search.fromPrice")}</div>
-                        )}
-                      </div>
-                      <Link
-                        href={bookHref(cheapest)}
-                        className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-                      >
-                        {t("search.book")}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })()
       ) : (
         <EmptyState
           title={
@@ -775,11 +649,16 @@ function KindGroups({
 }
 
 /**
- * One row per venue, in the order the server sent its best hour — nearest or
- * cheapest — with every free start time under it, each straight to booking.
+ * One card per venue (DSC-15), in the order the server sent them: by its soonest free time, or nearest or cheapest
+ * first. Each says the venue, where it is and how far, the activity's price in its own unit as a venue card says it
+ * (lib/activity-prices.ts), what its rules ask first, and every free start for the length asked as a chip under it,
+ * each with its own price and straight to booking it on the venue's grid; kinds of kit under a heading follow.
  */
 function VenueResults({
   t,
+  sport,
+  date,
+  duration,
   results,
   covers,
   bookHref,
@@ -787,6 +666,9 @@ function VenueResults({
   people,
 }: {
   t: T;
+  sport: Sport;
+  date: string;
+  duration: number;
   results: SearchResult[];
   covers: Record<string, Photo>;
   bookHref: (r: SearchResult) => string;
@@ -797,16 +679,26 @@ function VenueResults({
   for (const r of results) venues.set(r.venue.id, [...(venues.get(r.venue.id) ?? []), r]);
   return (
     <>
-      <p className="mb-3 text-sm text-slate-600">{t.plural("search.venues", venues.size)}</p>
-      <ul className="space-y-2">
+      <p className="mb-3 text-sm text-slate-600" data-testid="search-count">
+        {t.plural("search.venues", venues.size)}: <span className="font-medium">{sportLabel(t, sport).toLowerCase()}</span> {t("search.on")}{" "}
+        <span className="font-medium">{dateLabel(t, date)}</span>
+      </p>
+      <ul className="space-y-3" data-testid="search-venues">
         {[...venues.values()].map((slots) => {
           const first = slots[0];
-          const times = [...slots].sort((a, b) => a.startMin - b.startMin);
-          const from = Math.min(...slots.map((s) => s.totalPrice));
+          // One chip a start: the server's first for a time is its cheapest free resource then.
+          const times: SearchResult[] = [];
+          for (const r of slots) if (!times.some((x) => x.startMin === r.startMin)) times.push(r);
+          times.sort((a, b) => a.startMin - b.startMin);
+          // The activity's price, in its unit, from the resources found free here (as a venue card works it out).
+          const courts = [...new Map(slots.map((r) => [r.court.id, { ...r.court, activities: r.court.activities ?? [] }] as const)).values()];
+          const prices = activityPrices(courts);
+          const price = prices.find((p) => p.sport === sport) ?? prices[0];
           const cover = covers[first.venue.id];
+          const listId = `times-${first.venue.id}`;
           return (
-            <li key={first.venue.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-center gap-3">
+            <li key={first.venue.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`search-venue-${first.venue.id}`}>
+              <div className="flex flex-wrap items-start gap-3">
                 {cover && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -820,42 +712,57 @@ function VenueResults({
                     style={{ backgroundColor: cover.color }}
                   />
                 )}
-                <div className="min-w-[12rem] flex-1">
-                  <div className="font-medium">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold text-slate-900">
                     {first.venue.name}
                     {first.venue.access === "members" && (
-                          <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
-                            🎟️ {t("access.membersBadge")}
-                          </span>
-                        )}
-                  </div>
-                  <div className="text-sm text-slate-500">
+                      <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">🎟️ {t("access.membersBadge")}</span>
+                    )}
+                  </h2>
+                  <p className="text-sm text-slate-600">
                     📍 {first.venue.area}
                     {first.distanceKm !== undefined && ` · ${t("near.away", { km: first.distanceKm })}`}
-                    {first.needs && <NeedsLabel t={t} needs={first.needs} lines={first.eligibility} people={people} />}
-                  </div>
+                  </p>
+                  {price && (
+                    <p className="text-sm text-slate-700" data-testid="search-venue-price">
+                      <ActivityGlyph sport={price.sport} /> {sportLabel(t, price.sport)} · <span className="font-semibold text-brand-700">{priceText(t, price)}</span>
+                    </p>
+                  )}
+                  {first.needs && (
+                    <p className="text-sm text-slate-600">
+                      <NeedsLabel t={t} needs={first.needs} lines={first.eligibility} people={people} />
+                    </p>
+                  )}
                   <Highlights t={t} items={highlights([first.court], first.venue.amenities ?? [])} />
-                  <KindGroups t={t} result={first} href={kindHref} withTime people={people} />
-                </div>
-                <div className="text-right text-sm">
-                  <span className="text-slate-500">{t("search.fromPrice")}</span> <span className="font-bold">{money(from)}</span>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <p id={listId} className="mt-3 text-xs font-medium text-slate-600">
+                {t("search.freeFor", { length: lengthLabel(t, duration) })}
+              </p>
+              <ul className="mt-1 flex flex-wrap gap-2" aria-labelledby={listId}>
                 {times.map((r) => (
-                  <Link
-                    key={r.startMin}
-                    href={bookHref(r)}
-                    className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-sm font-medium text-brand-800 hover:border-brand-500"
-                  >
-                    {formatMinute(r.startMin, t.locale)}{" "}
-                    <span className="font-normal text-brand-700">
-                      · {money(r.totalPrice)}
-                      {r.court.perPlayer && ` ${t("search.perPlayer")}`}
-                    </span>
-                  </Link>
+                  <li key={r.startMin}>
+                    <Link
+                      href={bookHref(r)}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-800 hover:border-brand-500"
+                      data-testid="search-time"
+                    >
+                      <span className="sr-only">{t("search.book")}</span> {formatMinute(r.startMin, t.locale)}{" "}
+                      <span className="font-normal text-brand-700">
+                        · {money(r.totalPrice)}
+                        {r.forPeople
+                          ? ` ${t("walkin.forPeople", { n: r.forPeople })}`
+                          : r.games
+                            ? ` ${t(r.court.perPlayer ? "bowl.perPlayerGame" : "bowl.perGame")}`
+                            : r.court.perPlayer
+                              ? ` ${t("search.perPlayer")}`
+                              : ""}
+                      </span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <KindGroups t={t} result={first} href={kindHref} withTime people={people} />
             </li>
           );
         })}

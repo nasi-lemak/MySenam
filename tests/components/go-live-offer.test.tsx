@@ -55,9 +55,9 @@ describe("asking to go live on the marketplace", () => {
     );
   });
 
-  it("states one fee for every venue as such", async () => {
+  it("states one fee for every venue as such, in the site's one money format (B135)", async () => {
     await show({ ...base, request: { status: "draft", reason: null }, offer: offer({ pricing: { kind: "flat", fee: 30 }, fromFee: 30, freeMonths: 0 }), approvalByHand: true });
-    expect(screen.getByTestId("golive-offer").textContent).toContain("RM30.00 a month, the same for every venue. Nothing while you set up; once you are live, the rest of that month free.");
+    expect(screen.getByTestId("golive-offer").textContent).toContain("RM30 a month, the same for every venue. Nothing while you set up; once you are live, the rest of that month free.");
   });
 
   it("once sent, says only that a person approves it, with no time promised", async () => {

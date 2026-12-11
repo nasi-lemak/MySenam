@@ -787,14 +787,22 @@ function JoinTeamForm({ t, teams, onJoin }: { t: T; teams: { id: number; name: s
   );
 }
 
+/** Who joins, before anyone is chosen: an account acting for others picks each time, so nobody joins by default (FAM-13). */
+const NOBODY = "?";
+
 function JoinForm({ t, x, choices, onJoin }: { t: T; x: LadderDetail; choices: { id: string; name: string }[]; onJoin: (input: Record<string, unknown>) => Promise<boolean> }) {
-  const [who, setWho] = useState(choices[0]?.id ?? "");
+  const [asked, setWho] = useState(NOBODY);
+  // Only one choice: it is the one. More (an account acting for others): nobody until the customer picks, as a
+  // tournament's and a box league's entry do.
+  const who = choices.length === 1 ? choices[0].id : choices.some((c) => c.id === asked) ? asked : NOBODY;
+  const picked = who !== NOBODY;
   const [adult, setAdult] = useState(false);
   const [partner, setPartner] = useState("");
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!picked) return;
         await onJoin({ ...(who ? { participantId: Number(who) } : {}), ...(x.audience === "adults" ? { adult } : {}), ...(x.teamSize === 2 ? { partnerName: partner } : {}) });
       }}
       className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
@@ -803,9 +811,12 @@ function JoinForm({ t, x, choices, onJoin }: { t: T; x: LadderDetail; choices: {
       {choices.length > 1 && (
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("ldp.joinWho")}
-          <select value={who} onChange={(e) => setWho(e.target.value)} className={input}>
+          <select required value={!picked ? "" : who === "" ? "me" : who} onChange={(e) => setWho(e.target.value === "me" ? "" : e.target.value)} className={input}>
+            <option value="" disabled>
+              {t("lg5.choose")}
+            </option>
             {choices.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id === "" ? "me" : c.id}>
                 {c.name}
               </option>
             ))}

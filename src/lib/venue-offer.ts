@@ -79,5 +79,8 @@ export async function venueOffer(): Promise<VenueOffer> {
   return offerFrom(await planTiers(), defaultFee(), freeMonths(), whatsappConfig() !== null, { price: packPrice(), size: packSize() });
 }
 
-/** A monthly fee as the pricing page prints it, in the install's currency to the cent: RM19.90, S$29.00. */
-export const feeShown = (n: number): string => money(n.toFixed(2));
+/**
+ * A fee as every venue sales page prints it, in the one money format the whole site uses (`money`): a whole amount
+ * with no decimals, any other to the cent: RM30, RM19.90, S$29 (B135).
+ */
+export const feeShown = (n: number): string => money(n);

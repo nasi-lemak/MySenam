@@ -24,6 +24,7 @@ import { downloadIcs, googleCalendarUrl, type BookingShareInfo } from "@/lib/boo
 import Link from "next/link";
 import { ClassSession, Sport } from "@/lib/types";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
+import { signedInUser } from "@/components/signed-in";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -35,15 +36,18 @@ import { agesWords, ClassFacts } from "@/components/ClassFacts";
 import { CLASS_AGE_MAX, hasAgeRange } from "@/lib/class-details-shared";
 import type { Level } from "@/lib/games";
 import { DateWords } from "@/components/DateWords";
+import { ButtonLink } from "@/components/ui/Button";
+import { sourceQuery } from "@/lib/booking-source";
+import type { PublicCoach } from "@/lib/coach-finder";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);
 }
 
 /**
- * Classes to join, the next two weeks across every venue (ADR 0082): by
- * activity, day, area or distance. The choices offered are only those that
- * lead to a class, each with how many, from the same answer as the list.
+ * Classes and coaching (DSC-24): classes to join, the next two weeks across every venue (ADR 0082), and the coaches
+ * venues show on their own pages for one-to-one lessons, by activity, day, area or distance. The choices offered are
+ * only those that lead to a class or a coach, each with how many, from the same answers as the lists.
  */
 export default function ClassesPage() {
   const t = useT();
@@ -65,6 +69,11 @@ export default function ClassesPage() {
   const [classes, setClasses] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState<ClassSession | null>(null);
+  // Coaching across venues, as each venue's page shows it (lib/coach-finder.ts): the same choices, the activities and
+  // areas it has counted beside the classes'.
+  const [coaches, setCoaches] = useState<PublicCoach[]>([]);
+  const [coachSports, setCoachSports] = useState<{ sport: Sport; count: number }[]>([]);
+  const [coachAreas, setCoachAreas] = useState<{ area: string; count: number }[]>([]);
   // The address may start the choice — `?sport=yoga&date=2026-11-21`, as court search links here — read once before the first load.
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -102,6 +111,17 @@ export default function ClassesPage() {
     if (level) params.set("level", level);
     const ageN = age.trim() === "" ? null : Number(age);
     if (ageN !== null && Number.isInteger(ageN) && ageN >= 0 && ageN <= CLASS_AGE_MAX) params.set("age", String(ageN));
+    // Coaching by activity, place and day (a day: those taking lessons then); a class's level or age is not a coach's.
+    const coachParams = new URLSearchParams([...params].filter(([k]) => k !== "level" && k !== "age"));
+    // Both at once, not one after the other: each is a round trip on mobile data. Coaching that cannot be read is left out.
+    void fetch(`/api/coaches${coachParams.size ? `?${coachParams}` : ""}`, { cache: "no-store" })
+      .then((r) => (r.ok ? readJson(r) : null))
+      .then((d) => {
+        setCoaches(Array.isArray(d?.coaches) ? d.coaches : []);
+        setCoachSports(Array.isArray(d?.sports) ? d.sports : []);
+        setCoachAreas(Array.isArray(d?.areas) ? d.areas : []);
+      })
+      .catch(() => setCoaches([]));
     try {
       const res = await fetch(`/api/classes${params.size ? `?${params}` : ""}`, {
         cache: "no-store",
@@ -130,10 +150,18 @@ export default function ClassesPage() {
     setLevel("");
     setAge("");
   };
+  // Each activity and area counted for its classes and its coaches together.
+  const sum = <K extends string>(lists: { key: K; count: number }[][]) => {
+    const n = new Map<K, number>();
+    for (const list of lists) for (const { key, count } of list) n.set(key, (n.get(key) ?? 0) + count);
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  const allSports = sum([sports.map((x) => ({ key: x.sport, count: x.count })), coachSports.map((x) => ({ key: x.sport, count: x.count }))]).map(([sport, count]) => ({ sport, count }));
+  const allAreas = sum([areas.map((x) => ({ key: x.area, count: x.count })), coachAreas.map((x) => ({ key: x.area, count: x.count }))]).map(([area, count]) => ({ area, count }));
   // The level chosen stays on offer to be let go of, even where it has none now.
   const levelChips = level && !levels.some((l) => l.level === level) ? [...levels, { level, count: 0 }] : levels;
   // The sport chosen stays on offer to be let go of, even where it has none now.
-  const sportChips = sport && !sports.some((s) => s.sport === sport) ? [...sports, { sport, count: 0 }] : sports;
+  const sportChips = sport && !allSports.some((s) => s.sport === sport) ? [...allSports, { sport, count: 0 }] : allSports;
   const chip = (on: boolean) =>
     `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
       on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
@@ -156,6 +184,12 @@ export default function ClassesPage() {
         <p className="mt-1 text-sm text-slate-600">
           {t("classes.intro")}
         </p>
+        {/* Coaching is below the classes: one tap to it, saying how many. */}
+        {coaches.length > 0 && (
+          <a href="#coaching" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2" data-testid="coaching-jump">
+            🎓 {t.plural("classes.coachesJump", coaches.length)}
+          </a>
+        )}
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -170,12 +204,12 @@ export default function ClassesPage() {
           ))}
         </div>
         <DateStrip dates={dates} value={date} onChange={setDate} label={t("quick.when")} anyLabel={t("games.anyDay")} counts={days} today={today} />
-        {!near && areas.length > 1 && (
+        {!near && allAreas.length > 1 && (
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setArea("")} aria-pressed={area === ""} className={chip(area === "")}>
               {t("home.allAreas")}
             </button>
-            {areas.map((a) => (
+            {allAreas.map((a) => (
               <button key={a.area} onClick={() => setArea(a.area)} aria-pressed={area === a.area} className={chip(area === a.area)}>
                 {a.area} <span className="opacity-70">{a.count}</span>
               </button>
@@ -248,7 +282,7 @@ export default function ClassesPage() {
           {[...byDate.entries()].map(([date, sessions]) => (
             <section key={date}>
               <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-                {dateLabel(t, date)}
+                {dayHeading(t, date, today)}
               </h2>
               <ul className="mt-2 space-y-2">
                 {sessions.map((session) => {
@@ -278,7 +312,8 @@ export default function ClassesPage() {
                           )}
                         </div>
                         <div className="text-sm text-slate-500">
-                          {t("classes.with", {
+                          {/* What it is, by the activity's own name, then who leads it and where. */}
+                          {sportLabel(t, session.sport)} · {t("classes.with", {
                             instructor: session.instructor,
                             venue: session.venueName,
                             area: session.venueArea,
@@ -290,7 +325,8 @@ export default function ClassesPage() {
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:mt-0 sm:justify-end sm:border-0 sm:pt-0">
                       <div className="text-sm sm:text-right">
-                        <div className="font-bold">{session.price === 0 ? t("price.free") : `${money(session.price)}`}</div>
+                        {/* Its price in its own unit: a place for one person at one session. */}
+                        <div className="font-bold" data-testid="class-price">{session.price === 0 ? t("price.free") : t("classes.perPerson", { price: money(session.price) })}</div>
                         <div className={left === 0 ? "text-xs text-red-600" : "text-xs text-slate-500"}>
                           {left === 0
                             ? t("classes.full")
@@ -317,6 +353,8 @@ export default function ClassesPage() {
         </div>
       )}
 
+      {coaches.length > 0 && <CoachList t={t} coaches={coaches} sport={sport} listed={listYourClasses} />}
+
       {enrolling && (
         <EnrolModal
           t={t}
@@ -329,6 +367,67 @@ export default function ClassesPage() {
         />
       )}
     </div>
+  );
+}
+
+/** A day's heading in words: *Today* and *Tomorrow* said, then the day itself ("Today · Fri, 11 Dec"). */
+function dayHeading(t: T, date: string, today: string): string {
+  const day = dateLabel(t, date);
+  return date === today ? `${t("search.today")} · ${day}` : date === addDays(today, 1) ? `${t("quick.tomorrow")} · ${day}` : day;
+}
+
+/**
+ * The coaches venues show on their own pages (lib/coach-finder.ts), and only what those pages show: name, what they
+ * coach, the venue and how far, their fee for an hour in its own unit (on top of the court), the line about them, and
+ * the way to book a lesson there: with them by name, or for the activity where the venue assigns the coach.
+ */
+function CoachList({ t, coaches, sport, listed }: { t: T; coaches: PublicCoach[]; sport: Sport | ""; listed: boolean }) {
+  const via = listed ? `${sourceQuery("marketplace")}` : "";
+  const lessonHref = (c: PublicCoach) => {
+    if (!c.venueAssigns) return `/venue/${c.venueId}/coach/${c.id}${via ? `?${via}` : ""}`;
+    const s = sport && c.sports.includes(sport) ? sport : c.sports[0];
+    return `/venue/${c.venueId}/lesson?sport=${encodeURIComponent(s)}${via ? `&${via}` : ""}`;
+  };
+  return (
+    <section id="coaching" aria-labelledby="coaching-title" className="scroll-mt-20 space-y-3">
+      <div>
+        <h2 id="coaching-title" className="text-xl font-bold">
+          🎓 {t("coach.title")}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">{t("coach.intro")}</p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2" data-testid="coach-cards">
+        {coaches.map((c) => (
+          <li key={c.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-card">
+            <h3 className="font-semibold">{c.name}</h3>
+            <p className="text-sm text-slate-700">
+              {c.sports.map((s, i) => (
+                <span key={s}>
+                  {i > 0 && ", "}
+                  <ActivityGlyph sport={s} /> {sportLabel(t, s)}
+                </span>
+              ))}
+            </p>
+            <p className="text-sm text-slate-600">
+              📍 {c.venueName}
+              {c.venueArea && ` (${c.venueArea})`}
+              {c.distanceKm !== undefined && ` · ${t("near.away", { km: c.distanceKm })}`}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-brand-700" data-testid="coach-rate">
+              {t("coach.rate", { amount: money(c.rate) })}
+            </p>
+            {c.bio && <p className="mt-1 line-clamp-3 text-sm text-slate-600">{c.bio}</p>}
+            <div className="mt-auto pt-3">
+              <ButtonLink href={lessonHref(c)} variant="primary" size="lg">
+                {c.venueAssigns ? t("co6.bookSport", { sport: sportLabel(t, sport && c.sports.includes(sport) ? sport : c.sports[0]) }) : t("coach.book")}
+{" "}
+                <span className="sr-only">· {c.name}</span>
+              </ButtonLink>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -407,10 +506,9 @@ function EnrolModal({
   }, [session.id, session.seriesCode, isFull]);
 
   useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((res) => readJson(res))
-      .then((data) => {
-        if (!data.user) {
+    signedInUser()
+      .then((user) => {
+        if (!user) {
           setKnown(false);
           const guest = rememberedGuest();
           if (guest) {
@@ -422,10 +520,10 @@ function EnrolModal({
           return;
         }
         setSignedIn(true);
-        setName((v) => v || data.user.name);
-        setPhone((v) => v || data.user.phone);
-        setEmail((v) => v || data.user.email);
-        setKnown(accountGives(data.user));
+        setName((v) => v || user.name);
+        setPhone((v) => v || user.phone);
+        setEmail((v) => v || user.email);
+        setKnown(accountGives(user));
       })
       .catch(() => setKnown(false));
   }, []);

@@ -26,3 +26,10 @@ studio who might run classes on MySenam had no sign that they could.
 
 - A visitor who taps *Classes* during the pilot finds an empty page with a way on: a court, a game, or listing their own classes.
 - The front page and the navigation no longer ask the database about classes on the marketplace; a storefront still asks once per page.
+
+## Changes
+
+- **11 December 2026, building DSC-24 of the product redesign audit:** the classes page is *Classes and coaching*, and lists below the classes
+  the coaches venues show on their own pages ([finding coaching](../../features/programmes.md#finding-coaching)). On a venue's storefront, or an
+  install of one business, *Classes* is offered while a class is coming up in the next fourteen days or one of its venues shows coaching
+  (`hasPublicCoaching` in `src/lib/coach-finder.ts`), so that it leads to something either way. The label in the navigation stays *Classes*.

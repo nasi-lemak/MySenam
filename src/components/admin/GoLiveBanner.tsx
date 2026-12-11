@@ -240,7 +240,8 @@ function GoLiveOffer({ offer, waiting, byHand }: { offer: VenueOffer; waiting: b
   const c = t.customer;
   const n = offer.freeMonths;
   const months = n === 0 ? c("pricing.monthsNone") : n === 1 ? c("pricing.monthsOne") : c("pricing.monthsMany", { n });
-  const fee = (x: number) => money(x.toFixed(2));
+  // One money format on every venue sales page, the site's own (`money`: RM30, RM19.90; B135).
+  const fee = (x: number) => money(x);
   const price =
     offer.pricing.kind === "tiers"
       ? t("live.offer.sized", { fee: fee(offer.fromFee ?? 0), months })

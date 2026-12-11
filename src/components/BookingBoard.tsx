@@ -24,6 +24,7 @@ import { NeedsLabel, PeoplePerCourt, takingParam, useManagedPeople, useStartingW
 import { customerAnywhere, groupRequest, namedOn, splitByCourt, type CourtOf } from "@/lib/people-per-court";
 import type { EligibilityLine } from "@/lib/eligibility";
 import type { PickedParticipant } from "@/components/admin/ParticipantPicker";
+import { signedInUser } from "@/components/signed-in";
 import { useT } from "@/components/Language";
 import { errorText, hasPhrase, translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -277,7 +278,8 @@ function canQueue(slot: CourtAvailability["slots"][number], date: string, zone: 
 }
 
 /**
- * Booked to host a game: "Book a court to host" on /games leads here with `?host=1` (the one place it is read), and the
+ * Booked to host a game: "Book a court to host" on /games leads here with `?host=1`, straight or through court search,
+ * which carries it on (B127; this is the one place it is read), and the
  * confirmation then leads back to the hosting form with this booking chosen, said as such
  * (docs/features/matchmaking.md#hosting-where-it-starts-and-what-it-costs).
  */
@@ -1405,10 +1407,9 @@ function BookingForm({
 
   // Prefill contact details: from the account, or from this device's last booking.
   useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((res) => readJson(res))
-      .then((data) => {
-        if (!data.user) {
+    signedInUser()
+      .then((user) => {
+        if (!user) {
           setSignedOut(true);
           setKnown(false);
           // At the counter the device is the venue's: one customer's details are never offered to the next.
@@ -1423,10 +1424,10 @@ function BookingForm({
           return null;
         }
         setSignedIn(true);
-        setName((v) => v || data.user.name);
-        setPhone((v) => v || data.user.phone);
-        setEmail((v) => v || data.user.email);
-        setKnown(accountGives(data.user));
+        setName((v) => v || user.name);
+        setPhone((v) => v || user.phone);
+        setEmail((v) => v || user.email);
+        setKnown(accountGives(user));
         fetch(`/api/my/accounts?venueId=${court.venueId}`, { cache: "no-store" })
           .then((res) => (res.ok ? readJson(res) : null))
           .then((data) => data && setAccounts(data.accounts))
@@ -2890,10 +2891,9 @@ function SlotWaitlistModal({
   const [known, setKnown] = useState<boolean | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((res) => readJson(res))
-      .then((data) => {
-        if (!data.user) {
+    signedInUser()
+      .then((user) => {
+        if (!user) {
           setKnown(false);
           const guest = atCounter ? null : rememberedGuest();
           if (guest) {
@@ -2904,10 +2904,10 @@ function SlotWaitlistModal({
           return;
         }
         setSignedIn(true);
-        setName((v) => v || data.user.name);
-        setPhone((v) => v || data.user.phone);
-        setEmail((v) => v || data.user.email);
-        setKnown(accountGives(data.user));
+        setName((v) => v || user.name);
+        setPhone((v) => v || user.phone);
+        setEmail((v) => v || user.email);
+        setKnown(accountGives(user));
       })
       .catch(() => setKnown(false));
   }, [atCounter]);

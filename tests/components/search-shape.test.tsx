@@ -85,7 +85,7 @@ describe("walking in or booking a time", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Book a time" })));
     await settle();
     expect(screen.queryByTestId("walk-ins")).toBeNull();
-    expect(screen.getByRole("link", { name: "Book" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Book 10:00 AM/ })).toBeTruthy();
     expect(screen.getByLabelText("For")).toBeTruthy();
     expect(new URLSearchParams(window.location.search).get("way")).toBe("times");
   });
@@ -95,7 +95,7 @@ describe("walking in or booking a time", () => {
     render(<SearchClient sports={["gym"]} start={{ sport: "gym", date: DATE }} />);
     await settle();
     expect(screen.queryByRole("button", { name: "Walk in" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Book" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Book 10:00 AM/ })).toBeTruthy();
   });
 });
 
@@ -111,9 +111,10 @@ describe("how many people", () => {
     await act(async () => fireEvent.click(within(group).getByRole("button", { name: "One more" })));
     await settle();
     expect(asked.at(-1)!.get("people")).toBe("3");
-    expect(screen.getByText("for 3")).toBeTruthy();
-    expect(screen.getByText("RM30")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Book" }).getAttribute("href")).toContain("&places=3");
+    // The time's price is for all of them, said so on its chip.
+    const chip = screen.getByRole("link", { name: /^Book 10:00 AM/ });
+    expect(chip.textContent).toContain("RM30 for 3");
+    expect(chip.getAttribute("href")).toContain("&places=3");
     expect(new URLSearchParams(window.location.search).get("people")).toBe("3");
   });
 

@@ -42,6 +42,8 @@ export interface SearchChoices {
   people: number;
   /** Walk in or book a time, where chosen; null: as the activity usually is. */
   way: Way | null;
+  /** Booking to host a game (`host=1`, B127): carried on to the venue's page. */
+  host?: boolean;
 }
 
 /**
@@ -60,6 +62,7 @@ export function searchQuery(c: SearchChoices): string {
   if (c.sort !== "soonest") q.set("sort", c.sort);
   if (c.people > 1) q.set("people", String(c.people));
   if (c.way) q.set("way", c.way);
+  if (c.host) q.set("host", "1");
   return q.toString();
 }
 
@@ -68,7 +71,7 @@ export function searchQuery(c: SearchChoices): string {
  * anything not understood is left out, and the form starts as it would.
  * Facility filters are checked against the activity by the form itself.
  */
-export function readSearchExtras(q: Record<string, string | undefined>): { minutes?: number; area?: string; has?: string[]; sort?: Sort; people?: number; way?: Way } {
+export function readSearchExtras(q: Record<string, string | undefined>): { minutes?: number; area?: string; has?: string[]; sort?: Sort; people?: number; way?: Way; host?: true } {
   const minutes = Number(q.minutes);
   const people = Number(q.people);
   const area = q.area?.trim().slice(0, 80);
@@ -84,5 +87,6 @@ export function readSearchExtras(q: Record<string, string | undefined>): { minut
     ...((SORTS as readonly string[]).includes(q.sort ?? "") ? { sort: q.sort as Sort } : {}),
     ...(Number.isInteger(people) && people > 1 && people <= MOST_PEOPLE ? { people } : {}),
     ...((WAYS as readonly string[]).includes(q.way ?? "") ? { way: q.way as Way } : {}),
+    ...(q.host === "1" ? { host: true as const } : {}),
   };
 }
