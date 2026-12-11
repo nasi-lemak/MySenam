@@ -26,6 +26,7 @@ import { POST as book } from "../src/app/api/bookings/route";
  * several-court bookings made by one request come back whole. Paying from credit says what paid (audit FAM-05). Once a
  * booking is made its key is never given back, even where its answer cannot be stored (B124); a key whose request died
  * with nothing booked is taken over by a retry after the wait, and the first, should it still be at work, books nothing.
+ * Recovery after a request stops part-way, the fingerprint and the clean-up: tests/booking-attempt-recovery.test.ts.
  */
 
 let venueId: number;
@@ -262,6 +263,7 @@ describe("a request that dies after claiming its key (B124)", () => {
     // The first wakes and books: refused by the fence, its booking undone.
     await expect(underAttempt(attemptKey, first.claim, () => createBooking(booking))).rejects.toBeInstanceOf(AttemptSuperseded);
     expect(await countFor(phone)).toBe(0);
+    expect(await getDb().prepare("SELECT 1 FROM booking_attempt_bookings WHERE attempt_key = ?").get(attemptKey)).toBeUndefined();
     // Its giving the key back leaves the retry's claim alone.
     await releaseAttempt(attemptKey, first.claim);
     expect(await getDb().prepare("SELECT 1 FROM booking_attempts WHERE key = ?").get(attemptKey)).toBeTruthy();
@@ -270,14 +272,24 @@ describe("a request that dies after claiming its key (B124)", () => {
     expect(await countFor(phone)).toBe(1);
   });
 
-  it("with something booked but no answer kept, is never taken over, however old: a retry books nothing", async () => {
+  it("with something booked but no answer kept, is never taken over, however old: a retry books nothing and is told what stands", async () => {
     const phone = guestPhone();
     const attemptKey = key();
     const first = await deadClaim(attemptKey, phone, 0);
     // The first booked, then died before its answer was kept.
-    expect(await underAttempt(attemptKey, first.claim, () => createBooking({ courtId: courts[2], date, hours: [11], name: "Dina Test", phone }))).toMatchObject({ ok: true });
-    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '1 hour' WHERE key = ?").run(attemptKey);
+    const made = await underAttempt(attemptKey, first.claim, () => createBooking({ courtId: courts[2], date, hours: [11], name: "Dina Test", phone }));
+    expect(made).toMatchObject({ ok: true });
+    // Its booking is linked to the key, written with it.
+    expect(await getDb().prepare("SELECT booking_id FROM booking_attempt_bookings WHERE attempt_key = ?").all(attemptKey)).toEqual([
+      { booking_id: (made as { booking: { id: number } }).booking.id },
+    ]);
+    // Just booked: still at work as far as anybody can tell.
     expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
+    await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '1 hour', touched_at = now() - interval '1 hour' WHERE key = ?").run(attemptKey);
+    // Quiet for an hour: stopped part-way, its booking named, nothing booked again.
+    const later = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });
+    expect(later.state).toBe("unresolved");
+    expect((later as { bookings: { code: string }[] }).bookings.map((b) => b.code)).toEqual([(made as { booking: { code: string } }).booking.code]);
     expect(await countFor(phone)).toBe(1);
   });
 });

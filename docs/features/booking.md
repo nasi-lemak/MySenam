@@ -1930,43 +1930,76 @@ browser's own *Failed to fetch*; the lesson form does the same.
 Every choice made on the grid or a lesson form carries a key of its own
 (`attemptKey`, a random identifier made in the browser, `lib/attempt-key.ts`),
 made afresh when the court, time, length or day changes and kept across every
-*Try again* of that choice. `POST /api/bookings` records the key against the
-bookings it made (`booking_attempts`, migrations 0391 and 0393,
-`lib/booking-attempts.ts`, `lib/attempt-fence.ts`):
+*Try again* of that choice. `POST /api/bookings` records the key and links to
+it every booking made under it (`booking_attempts` and
+`booking_attempt_bookings`, migrations 0391, 0393 and 0394,
+`lib/booking-attempts.ts`, `lib/attempt-fence.ts`,
+[ADR 0102](../architecture/decisions/0102-booking-attempts-linked-to-their-bookings.md)):
 
-- The same key sent again by the same caller (the signed-in account, the
-  member of staff, or for a guest the phone number given) books nothing more:
-  it is answered with the bookings that key made (every week of a weekly
-  booking and every court of a booking of several), as they stand now, with
-  the first answer's code and payment, and `replayed: true`.
-- One sent while the first is still being made waits for it, up to 20 seconds,
-  and is then answered *This booking is still being made* (`ATTEMPT_BUSY`),
-  with nothing booked; two sent at once make one booking.
-- A key whose first request has not answered 20 seconds after claiming it,
-  with nothing booked under it, is taken to belong to a request that died: the
-  next try with it takes the key over and books. Each booking is counted on
-  the key in the transaction that makes it, and only while the key is still
-  that request's, so a first request still at work after all books nothing
-  more once the key is taken over (it is answered `ATTEMPT_BUSY`), and a key
-  under which anything was booked is never taken over.
+- The first request with a key claims it; of two sent at once, by one server
+  or several, the database lets one claim it and the other waits for it. The
+  claim carries a random token and a digest of the request's material choices.
+- Before booking, the request writes what it means to book (one date for each
+  booking: each week of a weekly booking, the date once for each court of
+  several booked as one). Each booking is then linked to the key in the
+  transaction that makes it, and only while the key is still that request's:
+  the booking and its link commit together or not at all. A weekly booking
+  and several courts booked as one are each made in one transaction, so a
+  request that stops while booking leaves all of it or none of it; weeks
+  skipped because they were taken are not made, as the customer asked.
+- Once every step after booking is done (the coach, extras, discounts, an
+  account, credit or a pass, the hold) the request marks itself finished, then
+  keeps its answer.
+
+The same key sent again by the same caller (the signed-in account, the member
+of staff, or for a guest the phone number given) books nothing more and is
+answered by what became of the first request:
+
+| What became of it | Answer |
+|---|---|
+| **Completed**: answered, or finished with its answer lost | `201` with the bookings it made (every week and court), as they stand now, the first answer's code and payment, and `replayed: true`; where the answer was never kept, the answer is made again from the linked bookings (`rebuilt: true`), a week not made named in `skipped` |
+| **Processing**: the first request showed it was at work in the last 20 seconds, or, once it has booked, the last two minutes | It waits for it, up to 20 seconds, then *This booking is still being made* (`ATTEMPT_BUSY`), nothing booked |
+| **Failed**: nothing stands under the key and its request has been quiet 20 seconds | The retry takes the key over and books; the first request, should it still be at work, books nothing more (it is answered `ATTEMPT_BUSY`) |
+| **Partial**: the request stopped (quiet two minutes, never finished) having made fewer bookings than it meant to | `409` `ATTEMPT_PARTIAL`: how many of how many were made, their codes, the dates not booked, and that nothing more is booked from it; the bookings and the first one's link come with it. Never answered as done |
+| **Unresolved**: the request stopped having made every booking, before its steps after booking were known to be done | `409` `ATTEMPT_UNRESOLVED`: the bookings stand (their codes), the rest (payment, a pass, extras, a coach) could not be confirmed, do not book again; the bookings and the link come with it |
+
+- A partial or unresolved attempt is flagged and told to the platform owners
+  (*Booking requests stopped part-way*, on the owners' dashboard, by email and
+  the alert webhook, [monitoring](../operations/monitoring.md#being-told-when-something-breaks)), naming the venue,
+  each booking's code and how many are paid, whether or not the customer comes
+  back: the scheduler looks each minute, and a retry that finds one flags it.
+  Nothing is booked, charged or spent again under its key; the bookings that
+  stand are the customer's, as made, for the venue to settle (payment, extras,
+  a coach) with the customer.
+- The same key with other material choices (the day, time, court, weeks,
+  people, extras, a code or concession, how it is paid) is refused
+  (`ATTEMPT_KEY_REUSED`: *already sent with other choices; check My
+  Booking*), never answered with the first request's bookings nor booked
+  again; the form keeps the key, so another booking is a new choice of time.
+  The booker's name and email, news consent, the waiver tick, the total shown
+  and how the phone number is written are not material. A key whose request
+  failed with nothing standing may be taken over with other choices, as a
+  refused one may be used again.
 - A key already used by somebody else is refused (`ATTEMPT_KEY_TAKEN`) and
   the form makes a new one.
 - A refused booking (the time taken, a rule) gives its key back, so the same
-  choice can be tried again once it is put right.
-- A key that booked something is never given back. Where the answer cannot
-  be stored after the booking was made, the bookings' ids are stored alone
-  (the same key is then answered with those bookings and their link), and
-  where not even they can be, the key stays held and unanswered: the same key
-  again is answered *still being made*, booking nothing. The booking itself
-  stands and is answered either way. A request that dies after booking and
-  before its answer is stored leaves the key the same way, *still being
-  made*, until the record is deleted.
+  choice can be tried again once it is put right. A key with a booking linked
+  to it is never given back, whatever went wrong after the booking.
+- Where the answer cannot be stored after booking, the bookings' ids are
+  stored alone; where not even they can be, the linked bookings are the
+  answer (completed where the request marked itself finished, unresolved where
+  it could not).
 
 A request with no key books as before. The record holds a digest of who sent
-it, the bookings' ids and the answer without the bookings or their signed link (no name, number or
-email), and is deleted after two days
+it, a digest of what it asked for, the dates it meant to book, the bookings'
+ids and links, and the answer without the bookings or their signed link (no
+name, number or email). Answered attempts, finished ones and those with
+nothing standing under them are deleted after two days; one stopped part-way
+is kept, flagged, until the day after the last date it was for, so its key
+never books again while that booking could still be made
 ([retention](../architecture/privacy.md#retention)). Tests:
-`tests/booking-attempts.test.ts`, `tests/components/booking-sheet-safety.test.tsx`.
+`tests/booking-attempts.test.ts`, `tests/booking-attempt-recovery.test.ts`,
+`tests/components/booking-sheet-safety.test.tsx`.
 
 ### The grid without sight or a mouse
 
