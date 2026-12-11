@@ -1,3 +1,4 @@
+import { myBookingView } from "@/lib/my-booking-view";
 import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { concessionById } from "@/lib/concessions";
@@ -14,27 +15,9 @@ import { getSessionUser } from "@/lib/auth";
 import { canAccessVenue, getActingStaff, twoFactorRefusal } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { breachMessage } from "@/lib/booking-rules";
-import {
-  createBookingOnAnyCourt,
-  createBookingSeries,
-  createGroupBooking,
-  findBooking,
-  gameUnder,
-  getClass,
-  inductionStillNeeded,
-  getCourt,
-  getPass,
-  getVenue,
-  payBookingFromWallet,
-  payBookingWithPasses,
-  policyForCourt,
-  requestedSpan,
-  setPaymentStatus,
-} from "@/lib/store";
-import { openGameOn } from "@/lib/games";
+import { createBookingOnAnyCourt, createBookingSeries, createGroupBooking, findBooking, inductionStillNeeded, getCourt, getPass, getVenue, payBookingFromWallet, payBookingWithPasses, policyForCourt, requestedSpan, setPaymentStatus } from "@/lib/store";
 import { attachCoach, coachById, coachWorks, discardBooking, type Coach } from "@/lib/coaching";
-import { assignLessonCoach, coachChoice, coachDifferences, lessonRefusal, lessonSports } from "@/lib/lesson-coaches";
-import { openLessonMove } from "@/lib/lesson-venue-moves";
+import { assignLessonCoach, coachChoice, lessonRefusal, lessonSports } from "@/lib/lesson-coaches";
 import { guestSurge, policyCheck } from "@/lib/limits";
 import { overrideRefusal, policyRefusal, readOverride, type PolicyOverrideRecord } from "@/lib/policy-overrides";
 import { guestHostAt, registerGuest, undoGuestRegistration, type GuestHost, type GuestRegistration } from "@/lib/guest-invites";
@@ -42,30 +25,24 @@ import { logOverride, policyRefused, windowOverrideFromBody, windowRefused } fro
 import { isWindowCode } from "@/lib/restriction-strength";
 import { money } from "@/lib/region";
 import { holdNewBookings, holdPolicy, releaseExpiredHolds } from "@/lib/holds";
-import { bookingCancelTerms, cancelPolicy, cancelPolicyFor, struckOut } from "@/lib/cancel-policy";
-import { cutoffFor } from "@/lib/sport-rules";
+import { struckOut } from "@/lib/cancel-policy";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
 import { bookingRateLimit } from "@/lib/booking-limit";
-import { addDays, isValidDateString, todayISO } from "@/lib/time";
+import { addDays, isValidDateString } from "@/lib/time";
 import { formatLength, formatMinute } from "@/lib/interval";
-import { windowFor } from "@/lib/house-rules";
-import { COUNTER_METHODS, doorFor, MAX_SERIES_WEEKS, PAID_VIA_LABELS, Sport, type CounterMethod } from "@/lib/types";
+import { COUNTER_METHODS, MAX_SERIES_WEEKS, PAID_VIA_LABELS, Sport, type CounterMethod } from "@/lib/types";
 import { currentLocale } from "@/lib/locale";
 import { notifyBookingConfirmed, rememberLocale, tickOutbox } from "@/lib/notify";
-import { refundStatusFor, takesPaymentOnline } from "@/lib/payments";
+import { takesPaymentOnline } from "@/lib/payments";
 import { chatNumber } from "@/lib/outbox";
 import { chatOfferedFor } from "@/lib/whatsapp-credit";
-import { addonsFor, attachAddons, priceChoice, readChosen, type BookingAddon } from "@/lib/addons";
-import { rolesOnBookings } from "@/lib/rosters";
-import { receiptPath } from "@/lib/receipts";
-import { reviewable, reviewPath } from "@/lib/reviews";
+import { attachAddons, priceChoice, readChosen, type BookingAddon } from "@/lib/addons";
 import { recordConsent } from "@/lib/marketing";
 import { accountsForUser, chargeToAccount } from "@/lib/accounts";
 import { signWaiver, waiverRefusal } from "@/lib/waivers";
 import { isRefusal, refused, type ParticipantRefusal } from "@/lib/participants";
 import { readSelection, recordBookedFor, selectionAtVenue, selectionForAccount, type Named, type Selection } from "@/lib/participant-bookings";
-import { venueContact } from "@/lib/venue-contact";
 import { owingCustomer } from "@/lib/notices-owed";
 import { customerCourt, customerCourtName, laneHidden } from "@/lib/lanes";
 import { keepChallengeOnBooking, settleChallengeBooking, type ChallengeBookingOutcome } from "@/lib/ladders";
@@ -863,71 +840,7 @@ export async function GET(req: NextRequest) {
       { status: 404 }
     );
 
-  const found = (await getCourt(booking.courtId))!;
-  const venue = (await getVenue(found.venueId))!;
-  // A lane given on arrival is not named before check-in (lib/lanes.ts).
-  const court = laneHidden(booking) ? customerCourt(found, booking, await currentLocale()) : found;
-  // The terms this booking was sold on (ADR 0069); the venue's current ones for a booking made before they were kept.
-  const terms = (await bookingCancelTerms(booking.id)) ?? { ...(await cancelPolicyFor(venue.id, booking.sport)), cutoffHours: await cutoffFor(venue.id, booking.sport, venue.cancelCutoffHours) };
-  return NextResponse.json({
-    booking,
-    court,
-    venue: {
-      id: venue.id,
-      name: venue.name,
-      area: venue.area,
-      address: venue.address,
-      // This sport's own, where the venue gave it rules of its own (lib/sport-rules.ts).
-      cancelCutoffHours: terms.cutoffHours,
-      timeZone: venue.timeZone,
-      lateCancelKeep: terms.lateKeep,
-      // Or, with none, giving the court back late, nothing refunded (lib/cancel-policy.ts).
-      lateGiveBack: terms.giveBack,
-      strikeLimit: (await cancelPolicy(venue.id)).strikeLimit,
-      // As far as it can be moved: the venue's window, a member's where this number is one.
-      lastDate: addDays(todayISO(venue.timeZone), await windowFor(venue.id, [booking.phone])),
-      // Its number, and its WhatsApp where it takes it: for whatever on the page says to call it (lib/venue-contact.ts).
-      contact: venueContact(venue),
-    },
-    payOnline: await takesPaymentOnline(venue.id),
-    // This booking's own link, for the address bar and to share with nobody but the booker (lib/booking-access.ts).
-    link: bookingLinkPath(booking.code, booking.date),
-    // On an unmanned resource: whether the door code or the counter lets them in, by the booking's whole time.
-    door: court.unmanned ? doorFor(venue, Math.round(booking.startHour * 60), Math.round(booking.endHour * 60)) : null,
-    // The run-through at the desk still to be had before the door gives its code (ADR 0058).
-    inductionNeeded: booking.status === "confirmed" ? await inductionStillNeeded(booking) : false,
-    // A deposit to hold it, while it is held and none is paid yet.
-    depositPercent:
-      booking.holdUntil && (booking.depositPaid ?? 0) === 0 && !(await struckOut(venue.id, booking.phone)).out
-        ? (await holdPolicy(venue.id)).depositPercent
-        : null,
-    addons: (await addonsFor([booking.id])).get(booking.id) ?? [],
-    // Who supervises it, where the activity asks for somebody on shift: the role, never the person (lib/rosters.ts).
-    supervisedBy: (await rolesOnBookings([booking.id])).get(booking.id) ?? [],
-    // Its receipt (a tax invoice where the venue charges SST or GST), once paid.
-    receiptUrl: booking.paymentStatus === "paid" && booking.totalPrice > 0 ? receiptPath(booking.code) : null,
-    // Once played: where to rate the visit.
-    reviewUrl: (await reviewable(booking.code)).ok ? reviewPath(booking.code) : null,
-    // Paid online and owed back, or refunded: by when, as the venue promised.
-    refunds: await refundStatusFor([booking.id]),
-    // A dearer coach's difference on a paid lesson: owed (to pay online where the venue takes it, or at the counter),
-    // being paid, or paid and how, with its own receipt (lib/lesson-coaches.ts).
-    coachDifferences: booking.coachId
-      ? (await coachDifferences({ bookingId: booking.id }))
-          .filter((d) => d.state !== "cleared")
-          .map((d) => ({ changeId: d.changeId, amount: d.amount, coach: d.toCoach, state: d.state, via: d.via, receiptUrl: d.receipt ? receiptPath(d.receipt) : null }))
-      : [],
-    // A lesson the venue moved, while its customer may still cancel it with everything back (lib/lesson-venue-moves.ts).
-    movedLesson: booking.coachId && booking.status === "confirmed" ? await openLessonMove(booking.id) : null,
-    // The open game on it, where there is one: its players pay their shares there, so the cost is not split here.
-    openGameId: await openGameOn(booking.id),
-    // Players in it: with any, its time moves through the game's own move, which asks them (lib/game-moves.ts).
-    openGamePlayers: await (async () => {
-      const game = await gameUnder(booking.id);
-      return game && game.status !== "cancelled" ? game.players : 0;
-    })(),
-    // What it is, for the page to say (FAM-10 of the product redesign audit): a class place's class, a lesson's coach.
-    classTitle: booking.classId ? ((await getClass(booking.classId))?.name ?? null) : null,
-    coachName: booking.coachId ? ((await coachById(booking.coachId))?.name ?? null) : null,
-  });
+  // What My Booking shows, drawn the same on the server (lib/my-booking-view.ts, B98), and this booking's own link: for the
+  // address bar and to share with nobody but the booker (lib/booking-access.ts).
+  return NextResponse.json({ ...(await myBookingView(booking)), link: bookingLinkPath(booking.code, booking.date) });
 }

@@ -56,34 +56,51 @@ export async function myBookingView(booking: Booking) {
       name: venue.name,
       area: venue.area,
       address: venue.address,
+      // This sport's own, where the venue gave it rules of its own (lib/sport-rules.ts).
       cancelCutoffHours: terms.cutoffHours,
       timeZone: venue.timeZone,
       lateCancelKeep: terms.lateKeep,
+      // Or, with none, giving the court back late, nothing refunded (lib/cancel-policy.ts).
       lateGiveBack: terms.giveBack,
       strikeLimit: (await cancelPolicy(venue.id)).strikeLimit,
+      // As far as it can be moved: the venue's window, a member's where this number is one.
       lastDate: addDays(todayISO(venue.timeZone), await windowFor(venue.id, [booking.phone])),
+      // Its number, and its WhatsApp where it takes it: for whatever on the page says to call it (lib/venue-contact.ts).
       contact: venueContact(venue),
     },
     payOnline: await takesPaymentOnline(venue.id),
+    // On an unmanned resource: whether the door code or the counter lets them in, by the booking's whole time.
     door: court.unmanned ? doorFor(venue, Math.round(booking.startHour * 60), Math.round(booking.endHour * 60)) : null,
+    // The run-through at the desk still to be had before the door gives its code (ADR 0058).
     inductionNeeded: booking.status === "confirmed" ? await inductionStillNeeded(booking) : false,
+    // A deposit to hold it, while it is held and none is paid yet.
     depositPercent:
       booking.holdUntil && (booking.depositPaid ?? 0) === 0 && !(await struckOut(venue.id, booking.phone)).out
         ? (await holdPolicy(venue.id)).depositPercent
         : null,
     addons: (await addonsFor([booking.id])).get(booking.id) ?? [],
+    // Who supervises it, where the activity asks for somebody on shift: the role, never the person (lib/rosters.ts).
     supervisedBy: (await rolesOnBookings([booking.id])).get(booking.id) ?? [],
+    // Its receipt (a tax invoice where the venue charges SST or GST), once paid.
     receiptUrl: booking.paymentStatus === "paid" && booking.totalPrice > 0 ? receiptPath(booking.code) : null,
+    // Once played: where to rate the visit.
     reviewUrl: (await reviewable(booking.code)).ok ? reviewPath(booking.code) : null,
+    // Paid online and owed back, or refunded: by when, as the venue promised.
     refunds: await refundStatusFor([booking.id]),
+    // A dearer coach's difference on a paid lesson: owed (to pay online where the venue takes it, or at the counter),
+    // being paid, or paid and how, with its own receipt (lib/lesson-coaches.ts).
     coachDifferences: booking.coachId
       ? (await coachDifferences({ bookingId: booking.id }))
           .flatMap((d) => (d.state === "cleared" ? [] : [{ ...d, state: d.state }]))
           .map((d) => ({ changeId: d.changeId, amount: d.amount, coach: d.toCoach, state: d.state, via: d.via, receiptUrl: d.receipt ? receiptPath(d.receipt) : null }))
       : [],
+    // A lesson the venue moved, while its customer may still cancel it with everything back (lib/lesson-venue-moves.ts).
     movedLesson: booking.coachId && booking.status === "confirmed" ? await openLessonMove(booking.id) : null,
+    // The open game on it, where there is one: its players pay their shares there, so the cost is not split here.
     openGameId: await openGameOn(booking.id),
+    // Players in it: with any, its time moves through the game's own move, which asks them (lib/game-moves.ts).
     openGamePlayers: game && game.status !== "cancelled" ? game.players : 0,
+    // What it is, for the page to say (FAM-10 of the product redesign audit): a class place's class, a lesson's coach.
     classTitle: booking.classId ? ((await getClass(booking.classId))?.name ?? null) : null,
     coachName: booking.coachId ? ((await coachById(booking.coachId))?.name ?? null) : null,
   };

@@ -2438,7 +2438,9 @@ off (`7k2pqx`); a weekly booking's `SR-` is typed (`src/lib/booking-code.ts`;
 
 *My Booking* is drawn on the server for each request (`src/app/my-booking/page.tsx`,
 `src/lib/my-booking-view.ts`), so it arrives with what it shows rather than
-asking for it once its JavaScript has run. The booking itself is drawn only
+asking for it once its JavaScript has run. What it shows of a booking is built
+by one function (`myBookingView`), which the lookup (`GET /api/bookings`)
+answers too, with the booking's link added. The booking itself is drawn only
 where the request proves the page may show it, by a proof that already opens
 it: the booking's own [link](#links-that-open-a-booking), still working; or
 a signed-in account whose booking it is (made with the account, or under the

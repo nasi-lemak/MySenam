@@ -2140,8 +2140,8 @@ export async function startSplitPayment(
   if (!split) return { ok: false, error: "That link is not valid.", status: 404 };
   if (split.closed === "cancelled") return { ok: false, error: "That booking was cancelled.", status: 409 };
   if (split.closed === "withdrawn") return { ok: false, error: "That share is no longer asked for.", status: 409 };
-  if (split.closed === "paid") return { ok: false, error: "That booking is paid in full: settle up with the booker.", status: 409 };
-  if (split.closed === "started") return { ok: false, error: "That booking has started: settle up with the booker.", status: 409 };
+  if (split.closed === "paid") return { ok: false, error: "That booking is paid in full: there is nothing left to pay here.", status: 409 };
+  if (split.closed === "started") return { ok: false, error: "That booking has started, so its shares can no longer be paid online.", status: 409 };
   if (split.closed === "full") return { ok: false, error: "Every share is paid already.", status: 409 };
   const name = typeof payer.name === "string" ? payer.name.trim().slice(0, 80) : "";
   const phone = typeof payer.phone === "string" ? payer.phone.trim() : "";

@@ -147,7 +147,7 @@ describe("paying a share by the link", () => {
     expect((await findBooking(booking.code, booking.phone))!.paymentStatus).toBe("paid");
     expect(await post(token, { name: "Friend Seven", phone: "91000007" })).toEqual({
       status: 409,
-      body: { error: "That booking is paid in full: settle up with the booker." },
+      body: { error: "That booking is paid in full: there is nothing left to pay here." },
     });
     expect(gateway.calls).toHaveLength(0);
   });
