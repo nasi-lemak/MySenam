@@ -16,6 +16,8 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { LanguageChoice } from "./LanguageChoice";
 import { offeredLocales } from "@/lib/i18n";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const DAYS: StaffPhrase[] = ["coach.day.0", "coach.day.1", "coach.day.2", "coach.day.3", "coach.day.4", "coach.day.5", "coach.day.6"];
 
@@ -48,6 +50,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
   const [fresh, setFresh] = useState<Record<number, NewCoachLink>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   // Who chooses the coach of a new lesson here: the customer (the default), or the venue (lib/lesson-coaches.ts).
   const [choice, setChoice] = useState<"customer" | "venue">("customer");
@@ -71,6 +74,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("co6.ch.failed")));
     setChoice(data.choice);
+    announce(t("c.saved"));
   }
 
   async function contact(id: number, body: Record<string, unknown>) {
@@ -85,6 +89,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
     setCoaches(data.coaches);
     setContacts(data.contacts ?? {});
     setFresh(data.link ? { ...fresh, [id]: data.link } : Object.fromEntries(Object.entries(fresh).filter(([k]) => Number(k) !== id)));
+    announce(t("c.saved"));
   }
   useEffect(() => {
     void load();
@@ -125,12 +130,16 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
     if (!res.ok) return setError(t.err(data, t("coach.saveFailed")));
     setCoaches(data.coaches);
     setDraft(null);
+    announce(t("c.saved"));
   }
 
   async function retire(c: Coach) {
     if (!(await ask({ title: t("coach.stopTitle", { name: c.name }), body: t("coach.stopBody"), confirmLabel: t("coach.stop"), cancelLabel: t("c.neverMind") }))) return;
     const res = await fetch(`/api/admin/coaches?venueId=${venue.id}&id=${c.id}`, { method: "DELETE" });
-    if (res.ok) setCoaches((await readJson(res)).coaches);
+    const data = await readJson(res);
+    if (!res.ok) return setError(t.err(data, t("coach.saveFailed")));
+    setCoaches(data.coaches);
+    announce(t("c.saved"));
   }
 
   const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";

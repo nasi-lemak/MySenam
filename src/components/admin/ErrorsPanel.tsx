@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { ErrorGroup } from "@/lib/error-log";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Errors by kind, for the platform owner: what failed, how often, where last
@@ -33,7 +34,11 @@ export function ErrorsPanel() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
-    if (res.ok) setErrors((await readJson(res)).errors);
+    const data = await readJson(res);
+    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
+    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    setErrors(data.errors);
+    announce(t("c.saved"));
   }
 
   if (!errors || errors.length === 0) return null;

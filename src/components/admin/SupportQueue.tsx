@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import type { SupportCase } from "@/lib/support";
 import { SUPPORT_STATUSES, type SupportStatus } from "@/lib/support-shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { announce } from "@/components/ui/Announcer";
 
 /** The dashboard's own address for a booking: its venue's day list, the booking picked out (components/admin/BookingsTab.tsx). */
 export function bookingLink(b: { code: string; date: string; venueId: number }): string {
@@ -59,6 +60,7 @@ export function SupportQueue() {
       return false;
     }
     await load(status);
+    announce(t("c.saved"));
     return true;
   }
 

@@ -23,6 +23,8 @@ import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { TeamLeaguesPanel } from "./TeamLeaguesPanel";
 import { LaddersPanel } from "./LaddersPanel";
 import { RatingsPanel } from "./RatingsPanel";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const LEVELS = ["", "beginner", "intermediate", "advanced", "competitive"];
@@ -67,6 +69,7 @@ export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
   const [templates, setTemplates] = useState<CompetitionTemplate[]>([]);
   const [open, setOpen] = useState<LeagueDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   // The list could not be read: said so, with Try again, never "None yet" (audit R8 X2-7).
   const [loadError, setLoadError] = useState<string | null>(null);
   const venue = venues.find((v) => v.id === venueId);
@@ -113,6 +116,7 @@ export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
     }
     if (data.league && "boxes" in data.league) setOpen(data.league);
     await load();
+    announce(t("c.saved"));
     return true;
   }
 

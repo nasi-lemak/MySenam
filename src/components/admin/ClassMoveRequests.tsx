@@ -7,6 +7,8 @@ import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Front desk's class moves that wait for a manager (lib/class-move-requests.ts, ADR 0045), on the classes screen and in Needs attention: what was asked, why it
@@ -30,6 +32,7 @@ export function ClassMoveRequestList({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   async function decide(id: number, body: Record<string, unknown>) {
     setBusy(true);
@@ -43,7 +46,10 @@ export function ClassMoveRequestList({
       }
       setDeclining(null);
       setReason("");
-      onNotice?.(body.approve === true ? t("cls3.req.done.approved", { told: data.told ?? 0 }) : t("cls3.req.done.declined"));
+      const said = body.approve === true ? t("cls3.req.done.approved", { told: data.told ?? 0 }) : t("cls3.req.done.declined");
+      // Where nothing else shows it (the needs-attention list), it is still said.
+      if (onNotice) onNotice(said);
+      else announce(said);
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("cls3.req.failed"));
@@ -171,6 +177,8 @@ export function ClassMoveSettings({ venueId }: { venueId: number }) {
   const [paid, setPaid] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(message);
+  useAnnounce(error);
   useEffect(() => {
     let live = true;
     fetch(`/api/admin/class-move-settings?venueId=${venueId}`, { cache: "no-store" })

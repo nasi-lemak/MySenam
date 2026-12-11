@@ -6,6 +6,7 @@ import type { ImportKind, ImportResult, ImportRow } from "@/lib/customer-import"
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
 
 const KINDS: ImportKind[] = ["customers", "members", "balances", "weekly"];
 
@@ -42,6 +43,7 @@ export function CustomerImport({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   if (!may("customerImport")) return null;
 
   const text = texts[kind];

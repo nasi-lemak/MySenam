@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Kinds of the same thing under one heading (lib/resources.ts
@@ -15,6 +16,8 @@ export function ResourceHeadings({ courts, onSaved }: { courts: Court[]; onSaved
   const t = useStaffT();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
+  useAnnounce(notice);
   const headings = [...new Set(courts.map((c) => c.heading).filter((h): h is string => !!h))].sort();
 
   async function save(court: Court, value: string) {

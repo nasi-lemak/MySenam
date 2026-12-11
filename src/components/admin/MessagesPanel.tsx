@@ -9,6 +9,7 @@ import type { ManagedVenue } from "./shared";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
+import { useAnnounce } from "./useAnnounce";
 
 const STATUS_TONES: Record<string, StatusTone> = {
   sent: "success",
@@ -57,6 +58,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
   const [summary, setSummary] = useState<OutboxSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [fixing, setFixing] = useState<{ id: number; recipient: string } | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [window24, setWindow24] = useState(72);

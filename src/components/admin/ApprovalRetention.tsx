@@ -11,6 +11,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * What a venue says about the documents it asks for and how long its
@@ -104,6 +105,7 @@ export function ApprovalHolds({ venueId }: { venueId: number }) {
   const [form, setForm] = useState({ requestId: "", basis: "legal" as HoldBasis, reason: "", reviewBy: "" });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  useAnnounce(error);
   const [askDialog, askText] = useAskText();
 
   const load = useCallback(() => {

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { HoldPolicy } from "@/lib/holds";
 import { DEPOSIT_PERCENTS } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Ask for payment online to hold a booking: the answer to slots lost to
@@ -19,6 +20,8 @@ export function HoldPolicyEditor({ venueId, canPayOnline }: { venueId: number; c
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   useEffect(() => {
     setPolicy(null);

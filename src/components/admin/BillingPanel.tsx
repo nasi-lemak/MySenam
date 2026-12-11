@@ -11,6 +11,7 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * What a marketplace venue owes the platform, month by month.
@@ -34,6 +35,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const [editing, setEditing] = useState<{ venueId: number; fee: string; start: string } | null>(null);
   const [askDialog, askText] = useAskText();
 

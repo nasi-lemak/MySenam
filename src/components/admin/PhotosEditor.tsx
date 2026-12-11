@@ -8,6 +8,7 @@ import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * A venue's photos: a cover and up to five more, all optional. Uploaded one
@@ -20,6 +21,7 @@ export function PhotosEditor({ venue }: { venue: ManagedVenue }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const base = `/api/admin/venues/${venue.id}/photos`;
 

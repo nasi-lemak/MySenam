@@ -13,6 +13,7 @@ import { useStaffT } from "./StaffLanguage";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
+import { useAnnounce } from "./useAnnounce";
 
 const BLANK = { name: "", contact: "", email: "", address: "", taxNo: "", termsDays: "30", creditLimit: "", locale: "" };
 
@@ -38,6 +39,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [blockDays, setBlockDays] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).

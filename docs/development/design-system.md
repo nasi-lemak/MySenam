@@ -74,7 +74,11 @@ calls the browser's `confirm()` or `prompt()`, which `tests/no-native-dialogs-cu
 ## Announcing
 
 What an action did is said with `announce()` the moment the server confirms it, as well as shown. A failed request
-says what did not happen and keeps what the person typed.
+says what did not happen and keeps what the person typed. Words already in a live region (a `FormError`, `role="alert"`
+or `role="status"`) are read without it and are not said twice; what only a screen reader needs (*Saved.* where the
+change itself is all that shows) is said and not shown. On staff screens a shown notice or error is said with
+`useAnnounce` (`src/components/admin/useAnnounce.ts`); every staff screen that writes says its outcome, which
+`tests/announce-staff.test.ts` checks, naming why each exception is read already.
 
 - **The words said are the words shown**, from the same phrase in the reader's language, and only in the announcer
   (`#site-announcer`, outside `main`): never added to the page a second time. Where a screen shows nothing but the

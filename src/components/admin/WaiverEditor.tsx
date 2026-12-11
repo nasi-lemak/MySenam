@@ -6,6 +6,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * The venue's waiver (lib/waivers.ts): the words customers agree to before
@@ -20,6 +21,7 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   function take(data: { waiver: { text: string; createdAt: string } | null; signed: number }) {

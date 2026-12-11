@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { clockOf, parseClock } from "@/lib/interval";
 import { MAX_CANCEL_CUTOFF_HOURS, type Sport } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 interface SportPeak {
   weekdayFrom: number;
@@ -36,6 +37,8 @@ export function SportRulesEditor({ venueId, sports }: { venueId: number; sports:
   const [rules, setRules] = useState<Rules[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/sport-rules?venueId=${venueId}`, { cache: "no-store" });

@@ -6,6 +6,7 @@ import { formatMinute, parseClock } from "@/lib/interval";
 import { money } from "@/lib/region";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 const clock = (m: number | undefined | null) => (m === undefined || m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 
@@ -62,6 +63,7 @@ function CourtPeakLightsRow({ court, onSaved }: { court: Court; onSaved: (notice
   const [d, setD] = useState<Draft>(draftOf(court));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(court));
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) => setD({ ...d, [k]: e.target.value });
 

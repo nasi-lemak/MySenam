@@ -7,6 +7,7 @@ import type { Membership } from "@/lib/types";
 import type { MembershipGiveBack, MembershipRefundQuote } from "@/lib/membership-refunds";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * A manager cancelling a membership (lib/membership-refunds.ts): what goes
@@ -87,6 +88,7 @@ export function MembershipCancel({
     ["all", t("mcr.cr.all")],
   ];
   const shownError = error ?? (unread !== null ? t.err(unread, t("cr.memberCancelFailed")) : null);
+  useAnnounce(shownError);
   return (
     <div role="dialog" aria-label={t("mcr.cr.title")} className="mt-2 whitespace-normal rounded-md border border-red-200 bg-red-50 p-2 text-left text-xs text-slate-700">
       <p className="font-medium">{t("cr.memberCancelConfirm", { name: membership.holderName, code: membership.code })}</p>

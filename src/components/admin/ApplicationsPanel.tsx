@@ -11,6 +11,7 @@ import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 const PinMap = dynamic(() => import("@/components/PinMap"), { ssr: false });
 
@@ -49,6 +50,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
   const [ticked, setTicked] = useState<Record<number, string[]>>({});

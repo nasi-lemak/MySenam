@@ -13,6 +13,7 @@ import { formatHour } from "@/lib/time";
 import { money } from "@/lib/region";
 import type { VenueOffer } from "@/lib/venue-offer";
 import { bookingsChanged } from "./place";
+import { useAnnounce } from "./useAnnounce";
 
 interface GoLiveStatus {
   state: "draft" | "live" | "unlisted";
@@ -59,6 +60,7 @@ export function GoLiveBanner({
   const [status, setStatus] = useState<GoLiveStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   // Bumped when something is saved under Venue details ("setup:refresh"): a pin put down is no longer missing.
   const [saved, setSaved] = useState(0);
   // Test bookings made before going live (lib/test-bookings.ts), and whether to clear them as it is sent.

@@ -30,6 +30,7 @@ import type { ClassCoachConflict } from "@/lib/class-coaches";
 import { formatMinute } from "@/lib/interval";
 import { AttendanceReport, LessonSettings, RegisterButton } from "./AttendancePanels";
 import { SessionMessagesSection } from "./SessionMessages";
+import { useAnnounce } from "./useAnnounce";
 
 const STATUS: Record<ClassStatus, StaffPhrase> = { scheduled: "cls.status.scheduled", cancelled: "cls.status.cancelled" };
 const ONLY: Record<string, StaffPhrase> = { women: "cls.onlyWomen", men: "cls.onlyMen" };
@@ -65,6 +66,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   const [coachConflicts, setCoachConflicts] = useState<ClassCoachConflict[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
   useEffect(() => {

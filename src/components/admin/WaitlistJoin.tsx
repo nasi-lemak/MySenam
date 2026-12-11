@@ -13,6 +13,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { agesFigure } from "@/lib/class-details-shared";
+import { useAnnounce } from "./useAnnounce";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -69,6 +70,7 @@ export function WaitlistJoin({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const who = "classId" in target ? (target.who ?? "anyone") : "anyone";
   // A class with ages (lib/class-entry.ts): what the customer declares, as staff enter it: their own age, a child's date of birth.
   const ages = "classId" in target ? agesFigure(target) : "";
@@ -239,6 +241,7 @@ export function WaitlistQueue({
   const t = useStaffT();
   const [fetched, setFetched] = useState<WaitlistEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {

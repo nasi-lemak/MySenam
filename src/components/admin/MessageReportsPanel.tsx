@@ -8,6 +8,7 @@ import type { CaseOut } from "@/lib/youth-report-cases";
 import type { AppealItem } from "@/lib/youth-restrictions";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { AppealsSection, CaseRestriction } from "./YouthSafeguardingExtras";
+import { announce } from "@/components/ui/Announcer";
 
 type Show = "open" | "reviewed" | "all";
 type Kind = "game" | "team" | "group" | "tournament-match" | "league-match" | "ladder-challenge" | "team-fixture" | "opponent-match";
@@ -71,6 +72,7 @@ export function MessageReportsPanel() {
     const data = await readJson(res).catch(() => null);
     if (!res.ok) return setError(t.err(data, t("pmg.actionFailed")));
     await load(show);
+    announce(t("c.saved"));
   }
 
   async function openCase(id: number) {
@@ -90,6 +92,7 @@ export function MessageReportsPanel() {
     setTexts((had) => ({ ...had, [`n${id}`]: "", [`t${id}`]: "" }));
     await load(show);
     await openCase(id);
+    announce(t("c.saved"));
   }
 
   const label = (from: SeatLabel | null): string => {

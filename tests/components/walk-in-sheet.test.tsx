@@ -221,6 +221,9 @@ describe("the staff booking sheet", () => {
     const alert = within(sheet()).getByRole("alert");
     expect(alert.textContent).toBe("Court 1 is kept for a tournament at that time.");
     expect(alert.id).toMatch(/-error$/);
+    // Read once, as the alert: not said again through the announcer (tests/announce-staff.test.ts lists why).
+    await act(async () => {});
+    expect(document.getElementById(ANNOUNCER_ID)!.textContent).not.toContain("kept for a tournament");
     expect(screen.getByTestId("walk-in-sheet")).toBeTruthy();
     expect((within(sheet()).getByLabelText("Name") as HTMLInputElement).value).toBe("Walk In");
     expect((within(sheet()).getByLabelText("Phone") as HTMLInputElement).value).toBe("0123456789");

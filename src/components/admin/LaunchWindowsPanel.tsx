@@ -18,6 +18,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { WindowOverridesPanel } from "./WindowOverridesPanel";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Launch and tide windows for water hire (lib/launch-windows.ts, ADR 0037): a
@@ -147,6 +148,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/launch-windows?venueId=${venueId}`, { cache: "no-store" });
@@ -532,6 +534,7 @@ function Preview({
   const [month, setMonth] = useState(today().slice(0, 7));
   const [days, setDays] = useState<PreviewDay[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   if (rules.length === 0) return null;
   const id = ruleId || String(rules[0].id);
 
@@ -618,6 +621,7 @@ function TideTable({
   const [from, setFrom] = useState(today());
   const [one, setOne] = useState({ date: today(), time: "", kind: "high", heightM: "" });
   const [range, setRange] = useState({ from: today(), until: today() });
+  useAnnounce(problem);
 
   const shown = station || stations[0]?.station || "";
   const loadEntries = useCallback(async () => {

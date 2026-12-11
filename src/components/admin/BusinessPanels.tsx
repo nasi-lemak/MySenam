@@ -9,6 +9,8 @@ import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 import { useAskText } from "@/components/ui/ConfirmDialog";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -57,6 +59,8 @@ export function BranchRequestPanel({
   const [pin, setPin] = useState<MapPoint | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/branches", { cache: "no-store" });
@@ -179,6 +183,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
   const [picked, setPicked] = useState<number[]>([]);
   const [managers, setManagers] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const [b, a] = await Promise.all([
@@ -226,6 +231,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
     if (!res.ok) return setError(t.err(data, t("biz.doFailed")));
     await load();
     onChange();
+    announce(t("c.saved"));
   }
 
   async function submit(e: React.FormEvent) {
@@ -249,6 +255,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
     setManagers([]);
     await load();
     onChange();
+    announce(t("c.saved"));
   }
 
   return (

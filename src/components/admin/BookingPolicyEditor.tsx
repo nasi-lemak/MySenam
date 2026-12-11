@@ -14,6 +14,7 @@ import type { StaffT } from "@/lib/staff-i18n";
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * A venue's booking rules (lib/booking-policy.ts): when bookings may start,
@@ -146,6 +147,8 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const sports = useMemo(() => sportsOf(courts), [courts]);
 

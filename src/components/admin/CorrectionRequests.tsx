@@ -7,6 +7,8 @@ import type { TournamentDetail } from "@/lib/tournaments";
 import type { StaffText } from "@/lib/staff-text";
 import { ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -35,6 +37,7 @@ export function CorrectionRequests({
   const [declining, setDeclining] = useState<number | null>(null);
   const [why, setWhy] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const roundName = (matchId: number) => {
     const m = tn.matches.find((x) => x.id === matchId);
     return !m ? "" : m.stage === "final" ? t("tn.perf.final") : t("tn.cp.group", { n: m.position });
@@ -106,6 +109,7 @@ export function CorrectionRequests({
                           setPreviews({});
                           if (out.tournament) onTournament?.(out.tournament as TournamentDetail);
                           await reload();
+                          announce(t("c.saved"));
                         }}
                       >
                         {t("ofs1.cr.apply")}
@@ -122,6 +126,7 @@ export function CorrectionRequests({
                         setDeclining(null);
                         setWhy("");
                         await reload();
+                        announce(t("c.saved"));
                       }}
                     >
                       <label className="flex flex-col text-xs font-medium text-slate-500">

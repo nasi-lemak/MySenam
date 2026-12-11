@@ -7,6 +7,7 @@ import { formatHour } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Hosts' no-show marks in open games, for a manager (their own venues') or the platform owner (all; `/api/admin/no-show-marks`,
@@ -20,6 +21,7 @@ export function NoShowMarksPanel() {
   const [marks, setMarks] = useState<MarkView[] | null>(null);
   const [hosts, setHosts] = useState<FlaggedHost[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [askDialog, askText] = useAskText();
 
   const load = useCallback(

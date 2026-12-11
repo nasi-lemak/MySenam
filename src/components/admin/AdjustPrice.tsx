@@ -7,6 +7,7 @@ import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import type { PriceAdjustment } from "@/lib/price-adjustments";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffRole } from "./useStaffRole";
+import { useAnnounce } from "./useAnnounce";
 
 /** What the adjustment needs to know of a booking on the day list. */
 interface Row {
@@ -35,6 +36,8 @@ export function AdjustPrice({ b, onDone }: { b: Row; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [history, setHistory] = useState<PriceAdjustment[]>([]);
+  useAnnounce(error);
+  useAnnounce(done);
 
   const paid = b.paymentStatus === "paid";
   const atCounter = paid && COUNTER_METHODS.includes(b.paidVia as CounterMethod);

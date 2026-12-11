@@ -6,6 +6,8 @@ import { intlTag, isoOffset, region } from "@/lib/region";
 import type { Locale } from "@/lib/i18n";
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 /* ---------------- First run ---------------- */
 
@@ -50,6 +52,7 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
   const [state, setState] = useState<DemoState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [done, setDone] = useState<{ bookings: number; extras: string[]; extraPhrases?: StaffText[]; failed?: string[]; failedPhrases?: StaffText[] } | null>(null);
   // A reload throws data away. Cheap to confirm, expensive to mis-click.
   const [confirming, setConfirming] = useState(false);
@@ -74,6 +77,7 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
       if (!res.ok) throw new Error(t.err(data, t("fr.couldNotLoad")));
       setDone({ bookings: data.bookings, extras: data.extras, extraPhrases: data.extraPhrases, failed: data.failed, failedPhrases: data.failedPhrases });
       setState(null);
+      announce(t("fr.written", { n: data.bookings }));
       onSeeded();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("fr.couldNotLoad"));

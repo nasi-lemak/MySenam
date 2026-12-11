@@ -6,6 +6,7 @@ import type { SchedulerHeartbeat, SystemAlert } from "@/lib/alerts";
 import type { EmailHealth } from "@/lib/email-health";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { announce } from "@/components/ui/Announcer";
 
 /** A length of time since, as a staff member reads it: the largest whole unit. */
 function ago(t: StaffT, seconds: number): string {
@@ -139,10 +140,11 @@ export function SystemHealth() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key }),
     });
-    if (res.ok) {
-      const data = await readJson(res);
-      setState((s) => (s ? { ...s, alerts: data.alerts } : s));
-    }
+    const data = await readJson(res);
+    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
+    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    setState((s) => (s ? { ...s, alerts: data.alerts } : s));
+    announce(t("c.saved"));
   }
 
   const heartbeatLine = hb && (

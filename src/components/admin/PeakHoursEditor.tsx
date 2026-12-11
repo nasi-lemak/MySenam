@@ -11,6 +11,8 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { HelpTip } from "./guide/HelpTip";
 import { withMarks } from "./ResourcesEditor";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 type Rules = Omit<PeakRules, "holidays">;
 
@@ -31,6 +33,8 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lm, setLm] = useState({ on: false, hours: 3, percent: 20, offPeakOnly: true });
+  useAnnounce(error);
+  useAnnounce(notice);
   // A free hour every so many paid hours played (lib/loyalty.ts): null is off.
   const [loyalty, setLoyalty] = useState<number | null>(null);
 
@@ -111,6 +115,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
     if (!data) return;
     setHolidays(data.holidays as Holiday[]);
     setDay({ date: "", name: "" });
+    announce(t("c.saved"));
   }
 
   async function fill() {
@@ -122,7 +127,9 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
 
   async function removeDay(date: string) {
     const data = await send(`/api/admin/holidays?venueId=${venueId}&date=${date}`, "DELETE");
-    if (data) setHolidays(data.holidays as Holiday[]);
+    if (!data) return;
+    setHolidays(data.holidays as Holiday[]);
+    announce(t("c.saved"));
   }
 
   if (!rules) return null;

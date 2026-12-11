@@ -17,6 +17,7 @@ import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Resources and the activities they are booked for (ADR 0011), as an
@@ -112,6 +113,7 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
   const [form, setForm] = useState({ count: "1", name: "", noun: "court", offPeak: "", peak: "", capacity: "1", deposit: "0", perPlayer: false, maxPlayers: "", setting: "" });
   const [error, setError] = useState<string | null>(null);
   const [ownOpen, setOwnOpen] = useState(false);
+  useAnnounce(error);
 
   // The fields the operator has changed themselves. A template fills only the others: the activities can arrive after the
   // operator has started typing, or be loaded again, and neither may wipe what they entered.
@@ -288,6 +290,7 @@ function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key:
   const t = useStaffT();
   const [form, setForm] = useState({ en: "", ms: "", zh: "", ta: "", category: "specialist", model: "exclusive", noun: "court", icon: "", aliases: "" });
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -375,6 +378,7 @@ function OwnPicture({ venueId, activity, onSaved }: { venueId: number; activity:
   const [open, setOpen] = useState(false);
   const [icon, setIcon] = useState(activity.icon);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   async function save() {
     setError(null);
     try {
@@ -463,6 +467,7 @@ export function CourtActivitiesEditor({ venueId, courts, onSaved }: { venueId: n
   const [rows, setRows] = useState<{ sport: string; offPeak: string; peak: string }[]>([]);
   const [adding, setAdding] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   useEffect(() => {
     if (!court) return;
@@ -617,6 +622,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
   // For the number's holder, or a participant on it (a child; lib/participants.ts): theirs alone.
   const [who, setWho] = useState<PickedParticipant | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [askDialog, askText] = useAskText();
   const sports = useMemo(() => [...new Set(courts.flatMap(courtSports))], [courts]);
 

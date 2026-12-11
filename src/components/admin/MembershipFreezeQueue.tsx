@@ -7,6 +7,7 @@ import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Members' requests to freeze their membership, at this venue (lib/membership-freezes.ts;
@@ -21,6 +22,7 @@ export function MembershipFreezeQueue({ venueId, onDecided }: { venueId: number;
   const [notice, setNotice] = useState<string | null>(null);
   const [declining, setDeclining] = useState<number | null>(null);
   const [why, setWhy] = useState("");
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {

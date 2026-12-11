@@ -9,6 +9,7 @@ import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /** Sunday first, as `getUTCDay()` counts. */
 const DAY_KEYS: StaffPhrase[] = ["rep.day.0", "rep.day.1", "rep.day.2", "rep.day.3", "rep.day.4", "rep.day.5", "rep.day.6"];
@@ -50,6 +51,7 @@ export function RepeatBlockPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDialog, ask] = useConfirm();
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/repeat-blocks?venueId=${venueId}`, { cache: "no-store" });

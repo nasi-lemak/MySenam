@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { useStaffT } from "./StaffLanguage";
+import { announce } from "@/components/ui/Announcer";
 
 interface State {
   offered: boolean;
@@ -44,6 +45,7 @@ export function TestAccounts() {
       else {
         setMade({ sheet: body.sheet, missed: body.missed ?? [] });
         setState({ offered: true, made: true });
+        announce(t("ta.sheet"));
       }
     } catch {
       setError(t("ta.title"));

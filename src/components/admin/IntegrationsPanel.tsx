@@ -10,6 +10,7 @@ import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /** A phrase with `{name}` places filled by elements (code samples), in the phrase's own word order. */
 function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -43,6 +44,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const [shown, setShown] = useState<{ label: string; value: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
+  useAnnounce(error);
   useInUse("integrations", keys.length > 0 || endpoints.length > 0 || google || ai.on);
 
   const load = useCallback(async () => {

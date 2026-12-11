@@ -9,6 +9,8 @@ import type { ManagedVenue } from "./shared";
 import { money } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const BLANK = { name: "", kind: "rental" as "rental" | "sale", price: "", stock: "", sport: "" };
 
@@ -24,6 +26,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [f, setF] = useState(BLANK);
+  useAnnounce(error);
   const sports = sportsOf(venue.courts);
 
   const load = useCallback(async () => {
@@ -47,6 +50,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
       return false;
     }
     setAddons(out.addons);
+    announce(t("c.saved"));
     return true;
   }
 

@@ -8,6 +8,7 @@ import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { BRAND } from "@/lib/brand-colours";
+import { useAnnounce } from "./useAnnounce";
 
 const EMPTY = { hostname: "", name: "", tagline: "", accentColor: "", logoUrl: "", venueIds: [] as number[] };
 
@@ -24,6 +25,7 @@ export function StorefrontsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {

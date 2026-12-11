@@ -7,6 +7,7 @@ import type { EvidenceHold, ReviewDue } from "@/lib/youth-evidence";
 import type { CaseOut, EscalationKind } from "@/lib/youth-report-cases";
 import type { AppealItem } from "@/lib/youth-restrictions";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * The staff screens of youth messaging's interim safeguards (docs/features/player-messages.md#interim-safeguards-pending-legal-review; ADR 0052): authority
@@ -31,6 +32,7 @@ export function AuthorityReviewsSection({ reviews, onChanged }: { reviews: Autho
     const data = await readJson(res).catch(() => null);
     if (!res.ok) return setError(t.err(data, t("ysg.actionFailed")));
     onChanged();
+    announce(t("c.saved"));
   }
 
   if (reviews.length === 0) return null;
@@ -94,6 +96,7 @@ export function HoldsSection({ data, onChanged }: { data: { holds: EvidenceHold[
     const out = await readJson(res).catch(() => null);
     if (!res.ok) return setError(t.err(out, t("ysg.actionFailed")));
     onChanged();
+    announce(t("c.saved"));
   }
 
   if (!data) return null;
@@ -227,6 +230,7 @@ export function AppealsSection({ items, onChanged }: { items: AppealItem[]; onCh
     const data = await readJson(res).catch(() => null);
     if (!res.ok) return setError(t.err(data, t("pmg.actionFailed")));
     onChanged();
+    announce(t("c.saved"));
   }
 
   if (items.length === 0) return null;

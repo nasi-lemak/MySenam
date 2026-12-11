@@ -7,6 +7,7 @@ import { formatMinute } from "@/lib/interval";
 import type { SeriesMoveWeek } from "@/lib/series-moves";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 /** Monday first, as the week a series moves within; values as `getUTCDay()` counts. */
 const DAYS: [number, StaffPhrase][] = [
@@ -54,6 +55,7 @@ export function SeriesMovePanel({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   useEffect(() => {
     let live = true;

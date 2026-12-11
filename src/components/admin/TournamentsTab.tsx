@@ -37,6 +37,7 @@ import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /** A sentence the server wrote: its English, and its phrase for the staff language where it sent one. */
 type Said = { text: string; phrase?: StaffText };
@@ -93,6 +94,7 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   const [catalog, setCatalog] = useState<{ templates: CompetitionTemplate[]; venueTemplates: VenueTemplate[] }>({ templates: [], venueTemplates: [] });
   const [open, setOpen] = useState<TournamentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   // The list could not be read: said so, with Try again, never "None yet" (audit R8 X2-7).
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmDialog, ask] = useConfirm();
@@ -883,6 +885,7 @@ function ResultsByPeople({ tn, onTournament }: { tn: TournamentDetail; onTournam
   const [link, setLink] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const base = `/api/admin/tournaments/${tn.id}`;
   const load = useCallback(async () => {
     const res = await fetch(base, { cache: "no-store" });
@@ -1499,6 +1502,7 @@ function Manage({
   const base = `/api/admin/tournaments/${tn.id}`;
   const [said, setSaid] = useState<Said[]>([]);
   const [editingDetails, setEditingDetails] = useState(false);
+  useAnnounce(said.map((c) => t.say(c.phrase, c.text)).join(" "));
   const [fixing, setFixing] = useState<{ matchId: number; input: ResultInput; preview: CorrectionPreview } | null>(null);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
@@ -1612,7 +1616,6 @@ function Manage({
                   void call(base, { action: "save_template", name }).then((r) => {
                     if (!r.ok) return;
                     setSaid([{ text: t("tn.savedTemplate", { name }) }]);
-                    announce(t("tn.savedTemplate", { name }));
                   });
               }}
               className={small}

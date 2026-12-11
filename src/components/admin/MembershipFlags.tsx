@@ -8,6 +8,7 @@ import { formatMinute } from "@/lib/interval";
 import { reportToday } from "./today-signals";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Bookings to decide after a membership stopped covering somebody on them
@@ -20,6 +21,7 @@ export default function MembershipFlags({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const [flags, setFlags] = useState<MembershipFlag[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [askDialog, askText] = useAskText();
   const load = useCallback(() => {
     fetch(`/api/admin/memberships/flags?venueId=${venueId}`, { cache: "no-store" })

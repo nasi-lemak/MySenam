@@ -4,6 +4,8 @@ import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { PlayerReport } from "@/lib/player-safety";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 type Show = "open" | "reviewed" | "all";
 
@@ -24,6 +26,7 @@ export function PlayerReportsPanel() {
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const load = useCallback(
     async (which: Show, before?: number) => {
@@ -63,6 +66,7 @@ export function PlayerReportsPanel() {
     if (!res.ok) setError(t.err(data, t("ow5.rep.reviewFailed")));
     // Refused as not open (another owner reviewed it first) is open no longer either.
     if (!res.ok && res.status !== 404) return;
+    if (res.ok) announce(t("ow5.rep.statusReviewed"));
     setReports((list) =>
       (list ?? []).flatMap((r) => (r.id !== id ? [r] : show === "open" ? [] : [{ ...r, status: "reviewed" as const }]))
     );

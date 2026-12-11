@@ -13,6 +13,8 @@ import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 import { useTabName } from "./TabNames";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Selling over the counter with no booking (lib/counter-sales.ts): tap items
@@ -37,8 +39,10 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [customer, setCustomer] = useState("");
   const [other, setOther] = useState({ name: "", price: "" });
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [notice, setNotice] = useState<{ text: string; path: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(notice?.text);
   const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {
@@ -116,6 +120,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
     });
     const data = await readJson(res);
     if (!res.ok) setError(t.err(data, t("pos.voidFailed")));
+    else announce(t("c.saved"));
     await load();
   }
 

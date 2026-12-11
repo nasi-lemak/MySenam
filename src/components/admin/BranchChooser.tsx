@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 export interface HeldBranchChoice {
   venueId: number;
@@ -27,6 +28,7 @@ export function BranchChooser({
   const t = useStaffT();
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   async function choose(venueId: number) {
     setBusy(venueId);

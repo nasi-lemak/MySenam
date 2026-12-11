@@ -17,6 +17,8 @@ import { useStaffT } from "./StaffLanguage";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { HelpTip } from "./guide/HelpTip";
 import { DocumentPurposeField, EMPTY_RETENTION, RetentionFields, retentionBody, retentionFormOf } from "./ApprovalRetention";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Online applications to be approved for an activity (lib/approvals.ts):
@@ -96,6 +98,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
   const [kept, setKept] = useState(EMPTY_RETENTION);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  useAnnounce(error);
   const sports = useMemo(() => [...new Set(courts.flatMap(courtSports))], [courts]);
 
   const load = useCallback(() => {
@@ -149,6 +152,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setSaved(true);
+      announce(t("apr.set.saved"));
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
@@ -167,6 +171,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setEmails({ ...emails, [coachId]: "" });
+      announce(t("c.saved"));
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
@@ -404,6 +409,7 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const [flags, setFlags] = useState<FlaggedBooking[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   // The applications waiting (shown above by ApprovalsReview) come in the same answer: counted for *Today* from here.
   const [waiting, setWaiting] = useState(0);
   const [askDialog, askText] = useAskText();
@@ -451,6 +457,7 @@ export function RevocationFlags({ venueId }: { venueId: number }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setFlags(data.flags ?? []);
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
     }
@@ -491,6 +498,7 @@ export function SupervisedAttendance({ venueId }: { venueId: number }) {
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  useAnnounce(message?.text);
 
   async function send(on: boolean) {
     setMessage(null);
