@@ -18,6 +18,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * Resources and the activities they are booked for (ADR 0011), as an
@@ -398,7 +399,7 @@ function OwnPicture({ venueId, activity, onSaved }: { venueId: number; activity:
   }
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="block min-h-6 text-xs font-semibold text-brand-700 hover:underline">
+      <button type="button" onClick={() => setOpen(true)} className={`block min-h-6 ${STAFF_TAP} text-xs font-semibold text-brand-700 hover:underline`}>
         {t("gly.change", { name: nameOf(t, activity) })}
       </button>
     );
@@ -447,7 +448,7 @@ export function GlyphPicker({ value, category, legacy, onChange }: { value: stri
         {GENERIC_GLYPHS.map((g) => option(g, t(`gly.${g.replace("/", ".")}` as never), <GlyphTile name={g} tone={category} size={32} />))}
       </div>
       <details>
-        <summary className="min-h-6 cursor-pointer text-xs font-semibold text-brand-700">{t("gly.activities")}</summary>
+        <summary className={`min-h-6 ${STAFF_TAP} cursor-pointer text-xs font-semibold text-brand-700`}>{t("gly.activities")}</summary>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {BUILTIN_ACTIVITIES.map((a) =>
             option(a.icon, sportLabel(t.customer, a.key), <GlyphTile name={a.icon} tone={category} size={32} />)

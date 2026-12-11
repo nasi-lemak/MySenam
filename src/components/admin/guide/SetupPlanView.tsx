@@ -15,6 +15,7 @@ import { SetupStepCard, STATE_PHRASES } from "./SetupStepCard";
 import { fallbackExtras, loadJourney, writeGuide } from "./setup/api";
 import { GROUP_PHRASES } from "./setup/tabs";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The setup journey (docs/features/venue-guide.md#the-setup-journey; ADR 0028):
@@ -144,7 +145,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
           <p className="mt-0.5 text-sm text-slate-600">{t("gs.intro")}</p>
         </div>
         {stage === "plan" && (
-          <button type="button" onClick={() => setStage("questions")} className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400">
+          <button type="button" onClick={() => setStage("questions")} className={`min-h-10 ${STAFF_TAP} rounded-md border border-slate-300 px-3 text-sm font-medium hover:border-brand-400`}>
             {t("gs.review")}
           </button>
         )}
@@ -174,7 +175,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
           {focus ? (
             <p role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900" data-focus={focus}>
               <span>{t("gs.focus.banner", { what: focusName ?? focus })}</span>
-              <button type="button" onClick={() => startFocus(null)} className="min-h-8 underline">
+              <button type="button" onClick={() => startFocus(null)} className={`min-h-8 ${STAFF_TAP} underline`}>
                 {t("gs.focus.all")}
               </button>
             </p>
@@ -184,7 +185,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("gs.entry.heading")}</p>
                 <div className="flex flex-wrap gap-2">
                   {ENTRY_POINTS.map((e) => (
-                    <button key={e.focus} type="button" onClick={() => startFocus(e.focus)} className="min-h-10 rounded-full border border-slate-300 px-3 text-sm hover:border-brand-400">
+                    <button key={e.focus} type="button" onClick={() => startFocus(e.focus)} className={`min-h-10 ${STAFF_TAP} rounded-full border border-slate-300 px-3 text-sm hover:border-brand-400`}>
                       {t(e.label)}
                     </button>
                   ))}
@@ -196,7 +197,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
           {toAsk > 0 && !focus && (
             <p className="text-sm text-slate-600">
               {t("gs.unanswered", { n: toAsk })}{" "}
-              <button type="button" onClick={() => setStage("questions")} className="min-h-8 underline hover:text-brand-700">
+              <button type="button" onClick={() => setStage("questions")} className={`min-h-8 ${STAFF_TAP} underline hover:text-brand-700`}>
                 {t("gs.answerNow")}
               </button>
             </p>
@@ -211,7 +212,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
 
           <div className="md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-6">
             <nav aria-label={t("gs.nav")} className="mb-4 md:sticky md:top-2 md:mb-0 md:max-h-[90vh] md:self-start md:overflow-y-auto" data-step-list>
-              <button type="button" aria-expanded={navOpen} aria-controls="setup-step-list" onClick={() => setNavOpen(!navOpen)} className="min-h-10 w-full rounded-md border border-slate-300 px-3 text-left text-sm font-medium md:hidden">
+              <button type="button" aria-expanded={navOpen} aria-controls="setup-step-list" onClick={() => setNavOpen(!navOpen)} className={`min-h-10 ${STAFF_TAP} w-full rounded-md border border-slate-300 px-3 text-left text-sm font-medium md:hidden`}>
                 {t("gs.nav.toggle", { n: plan.items.length })}
               </button>
               <ol id="setup-step-list" className={`${navOpen ? "mt-2 block" : "hidden"} space-y-1 md:mt-0 md:block`}>
@@ -221,7 +222,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
                       type="button"
                       onClick={() => goToStep(item.id)}
                       aria-current={here === item.id ? "step" : undefined}
-                      className={`flex min-h-8 w-full items-start gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100 ${here === item.id ? "bg-brand-50 font-semibold" : ""}`}
+                      className={`flex min-h-8 ${STAFF_TAP} w-full items-start gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100 ${here === item.id ? "bg-brand-50 font-semibold" : ""}`}
                     >
                       <span aria-hidden>{item.state.status === "done" ? "✓" : item.state.status === "blocked" ? "⏸" : item.state.status === "review-needed" ? "!" : item.state.status === "optional" ? "◇" : "○"}</span>
                       <span>

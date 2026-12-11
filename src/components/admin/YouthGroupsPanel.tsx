@@ -9,6 +9,7 @@ import type { EvidenceHold, ReviewDue } from "@/lib/youth-evidence";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { AuthorityReviewsSection, HoldsSection } from "./YouthSafeguardingExtras";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * Supervised youth groups that are this staff member's to look after (`/api/admin/youth-groups`; docs/features/player-messages.md
@@ -93,7 +94,7 @@ export function YouthGroupsPanel() {
   const label = (from: SeatLabel | null) => (from ? (from.n ?? from.c ?? "") : t("pmg.former"));
   const who = (list: { name: string; declaredRole: string }[]) =>
     list.length ? list.map((a) => `${a.name} (${t(`ysg.declared.${a.declaredRole}` as "ysg.declared.other")})`).join(", ") : t("ysg.none.list");
-  const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+  const small = `min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500`;
 
   return (
     <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" data-testid="youth-groups-panel">

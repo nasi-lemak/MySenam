@@ -7,6 +7,7 @@ import type { Match, PerformanceLine, TournamentDetail } from "@/lib/tournaments
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
 
 /**
  * A counted event's group or final, entered the way a judge stands at a wall (lib/counted-performances.ts): a row for each
@@ -40,7 +41,7 @@ function rowOf(l: PerformanceLine): Row {
   return { status: l.status === "pending" ? "ok" : l.status, cells };
 }
 
-const button = "inline-flex min-h-9 min-w-9 items-center justify-center rounded-md border px-2 text-sm font-semibold";
+const button = `inline-flex min-h-9 ${STAFF_TAP_ICON} min-w-9 items-center justify-center rounded-md border px-2 text-sm font-semibold`;
 
 /** The words a grid needs, by a short name: the dashboard maps them to its dictionaries, an official's page to the customer dictionary's (`ofc1.cg.*`). */
 export type GridKey =
@@ -286,7 +287,7 @@ export function CountedGridCore({
           </tbody>
         </table>
       </div>
-      <button type="button" disabled={busy} onClick={() => void save()} className="mt-2 min-h-9 rounded-md bg-brand-600 px-4 py-1 text-xs font-semibold text-white disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void save()} className={`mt-2 min-h-9 ${STAFF_TAP} rounded-md bg-brand-600 px-4 py-1 text-xs font-semibold text-white disabled:opacity-60`}>
         {saveLabel ?? t("save")}
       </button>
     </div>

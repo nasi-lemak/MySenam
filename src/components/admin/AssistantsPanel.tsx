@@ -6,6 +6,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * AI assistants connected by signing in (docs/integrations/mcp.md#revoking):
@@ -87,7 +88,7 @@ export function AssistantsPanel() {
                     {a.lastUsedAt ? t("int.lastUsed", { date: clock.when(a.lastUsedAt, a.venueId) }) : t("int.notUsedYet")}
                   </span>
                 </span>
-                <button type="button" onClick={() => void revoke(a)} className="min-h-8 rounded-md border border-red-200 px-3 text-red-700 hover:border-red-400">
+                <button type="button" onClick={() => void revoke(a)} className={`min-h-8 ${STAFF_TAP} rounded-md border border-red-200 px-3 text-red-700 hover:border-red-400`}>
                   {t("int.revoke")}
                 </button>
               </li>

@@ -19,6 +19,7 @@ import { WaitlistJoin, WaitlistQueue } from "./WaitlistJoin";
 import { isDay, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
 import { StaffDateWords } from "./StaffDateWords";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /** A phrase with elements in it: each `{name}` becomes the element given for it. */
 function rich(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -469,7 +470,7 @@ export function ScheduleTab({
                                   ? t("sch.cell.past")
                                   : t("sch.cell.free"),
                         })}
-                        className={`h-9 w-12 rounded-md text-[10px] font-semibold transition ${
+                        className={`h-9 ${STAFF_TAP} w-12 rounded-md text-[10px] font-semibold transition ${
                           // Booked in the brand's pale blue, a block hatched, free plain: amber and red are left for what needs doing.
                           slot.status === "booked"
                             ? "bg-brand-100 text-brand-800 hover:bg-amber-100"

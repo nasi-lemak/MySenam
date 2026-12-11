@@ -9,6 +9,7 @@ import { revealWhenReady } from "./reveal";
 import { useTabName } from "./TabNames";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 interface VenueSetup {
   venueId: number;
@@ -159,7 +160,7 @@ export function SetupChecklist({
           href={`/venue/${venueId}`}
           target="_blank"
           rel="noopener"
-          className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
+          className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700`}
         >
           {t("set.openPage")}
         </a>
@@ -202,7 +203,7 @@ export function SetupChecklist({
         <span className="text-sm text-brand-800">
           {t.plural("set.stepsLeft", left)}
           {!open && (
-            <button onClick={() => setOpen(true)} className="ml-3 inline-flex min-h-8 items-center font-medium underline">
+            <button onClick={() => setOpen(true)} className={`ml-3 inline-flex min-h-8 ${STAFF_TAP} items-center font-medium underline`}>
               {t("c.show")}
             </button>
           )}
@@ -256,7 +257,7 @@ function Go({ onClick, children }: { onClick: () => void; children: React.ReactN
   return (
     <button
       onClick={onClick}
-      className="inline-flex min-h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
+      className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700`}
     >
       {children}
     </button>

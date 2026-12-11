@@ -6,6 +6,7 @@ import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { shortDate } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 import type { KnownCustomer } from "@/lib/counter-lookup";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The front desk's pieces of the booking form, at the counter only
@@ -110,7 +111,7 @@ export function CounterLookup({
                 setUsed(c.phone.replace(/\D/g, ""));
                 onUse({ name: c.name, phone: c.phone, email: c.email ?? "" });
               }}
-              className="ml-auto min-h-8 rounded-md bg-brand-600 px-3 font-semibold text-white hover:bg-brand-700"
+              className={`ml-auto min-h-8 ${STAFF_TAP} rounded-md bg-brand-600 px-3 font-semibold text-white hover:bg-brand-700`}
             >
               {t("fd.form.use")}
             </button>

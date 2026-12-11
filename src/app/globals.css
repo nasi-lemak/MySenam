@@ -192,3 +192,47 @@ body {
     }
   }
 }
+
+/*
+ * Staff controls on a touch screen (B97; docs/development/design-system.md#buttons). On the staff dashboard
+ * (`data-staff-surface`, app/admin/layout.tsx; `:has`, so its dialogs drawn into the body count too) every control a
+ * person taps is 44 px where the primary pointer is coarse: a phone, a tablet at the counter. With a mouse, a touch
+ * laptop's trackpad included, nothing here applies and the staff density stays. In the base layer, so a control's own
+ * size classes win: one drawn at a compact height of its own (`min-h-8`) carries `STAFF_TAP` (ui/Button.tsx) for its
+ * 44 px; one with none (`py-1 text-xs`) takes it from here. Its words stay centred in the taller box. A control drawn
+ * small with an invisible target round it (`.tap-halo`) is left as drawn.
+ */
+@layer base {
+  @media (pointer: coarse) {
+    :where(body:has([data-staff-surface]))
+      :where(button, a[href], summary, select, input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"]), [role="button"], [role="tab"], label:has(> input[type="checkbox"], > input[type="radio"])):where(:not(.tap-halo)) {
+      min-height: 2.75rem;
+      align-content: center;
+    }
+    :where(body:has([data-staff-surface])) :where(button, [role="button"], [role="tab"]):where(:not(.tap-halo)) {
+      min-width: 2.75rem;
+    }
+  }
+}
+
+/*
+ * A control drawn small whose target is 44 by 44 (`TAP_HALO`, ui/Button.tsx): an invisible area centred on it, on any
+ * device with a touch screen (`any-pointer: coarse`), a hybrid's secondary one included, since it changes nothing on
+ * screen. Used only where nothing else a person taps is within 22 px of the control's centre, so no two targets overlap.
+ */
+@layer components {
+  .tap-halo {
+    position: relative;
+  }
+  @media (any-pointer: coarse) {
+    .tap-halo::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}

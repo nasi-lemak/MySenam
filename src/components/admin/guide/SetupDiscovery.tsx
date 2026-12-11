@@ -11,6 +11,7 @@ import { questionFlow, type Question } from "@/lib/guide/setup-questions";
 import { useStaffT } from "../StaffLanguage";
 import { writeGuide } from "./setup/api";
 import { activityName, renderSay } from "./setup/say";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The discovery stage of the setup journey: the owner's questions, one at a
@@ -72,7 +73,7 @@ export function SetupDiscovery({
           {t("gs.disc.heading")}
         </h4>
         <p className="text-sm text-slate-600">{t("gs.disc.nothing")}</p>
-        <button type="button" onClick={onDone} className="min-h-10 rounded-md bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="button" onClick={onDone} className={`min-h-10 ${STAFF_TAP} rounded-md bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700`}>
           {t("gs.disc.toPlan")}
         </button>
       </section>
@@ -154,16 +155,16 @@ export function SetupDiscovery({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || index === 0} onClick={() => void go("back")} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm font-medium hover:border-brand-400 disabled:opacity-40">
+        <button type="button" disabled={busy || index === 0} onClick={() => void go("back")} className={`min-h-10 ${STAFF_TAP} rounded-md border border-slate-300 px-4 text-sm font-medium hover:border-brand-400 disabled:opacity-40`}>
           {t("gs.disc.back")}
         </button>
-        <button type="button" disabled={busy} onClick={() => void go("next")} className="min-h-10 rounded-md bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => void go("next")} className={`min-h-10 ${STAFF_TAP} rounded-md bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50`}>
           {last ? t("gs.disc.finish") : t("gs.disc.next")}
         </button>
-        <button type="button" disabled={busy} onClick={() => void go("skip")} className="min-h-10 rounded-md px-3 text-sm text-slate-600 underline hover:text-brand-700">
+        <button type="button" disabled={busy} onClick={() => void go("skip")} className={`min-h-10 ${STAFF_TAP} rounded-md px-3 text-sm text-slate-600 underline hover:text-brand-700`}>
           {t("gs.disc.skip")}
         </button>
-        <button type="button" onClick={onDone} className="ml-auto min-h-10 px-2 text-sm text-slate-500 underline hover:text-brand-700">
+        <button type="button" onClick={onDone} className={`ml-auto min-h-10 ${STAFF_TAP} px-2 text-sm text-slate-500 underline hover:text-brand-700`}>
           {t("gs.disc.toPlan")}
         </button>
       </div>
@@ -171,7 +172,7 @@ export function SetupDiscovery({
   );
 }
 
-const choiceClass = "flex min-h-10 cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50";
+const choiceClass = `flex min-h-10 ${STAFF_TAP} cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50`;
 
 function QuestionInput({ q, draft, setDraft, answers }: { q: Question; draft: Draft; setDraft: (d: Draft) => void; answers: GuideAnswers }) {
   const t = useStaffT();
@@ -283,7 +284,7 @@ function ActivityPicker({ chosen, setChosen, types }: { chosen: string[]; setCho
         </div>
       )}
       <details open={first.length === 0}>
-        <summary className="min-h-8 cursor-pointer text-sm font-medium text-brand-700">{first.length > 0 ? t("gs.disc.moreActivities") : t("gs.disc.allActivities")}</summary>
+        <summary className={`min-h-8 ${STAFF_TAP} cursor-pointer text-sm font-medium text-brand-700`}>{first.length > 0 ? t("gs.disc.moreActivities") : t("gs.disc.allActivities")}</summary>
         <ul className="mt-2 space-y-2">{rows(rest)}</ul>
       </details>
     </div>

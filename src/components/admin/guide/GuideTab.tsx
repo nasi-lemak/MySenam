@@ -12,6 +12,7 @@ import { DiscoverView } from "./DiscoverView";
 import { PlaybookView } from "./PlaybookView";
 import { SetupPlanView } from "./SetupPlanView";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The venue guide's tab (`?tab=guide&view=setup|playbook|discover`;
@@ -75,7 +76,7 @@ export function GuideTab({
               key={v}
               onClick={() => setView(v)}
               aria-current={view === v ? "page" : undefined}
-              className={`min-h-9 rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
+              className={`min-h-9 ${STAFF_TAP} rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
             >
               {t(VIEW_PHRASES[v])}
             </button>

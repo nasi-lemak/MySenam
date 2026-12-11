@@ -7,6 +7,7 @@ import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * Entry with no set time at the desk (lib/entries.ts;
@@ -133,7 +134,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
   }
 
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
-  const button = "min-h-6 rounded-md border border-brand-300 px-2 py-1 text-xs font-medium text-brand-800 hover:bg-brand-50 disabled:opacity-50";
+  const button = `min-h-6 ${STAFF_TAP} rounded-md border border-brand-300 px-2 py-1 text-xs font-medium text-brand-800 hover:bg-brand-50 disabled:opacity-50`;
 
   return (
     <section className="rounded-xl border border-brand-200 bg-brand-50/40 p-4" aria-labelledby="entry-desk-title">

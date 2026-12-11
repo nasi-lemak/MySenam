@@ -5,6 +5,7 @@ import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * Change the password while signed in — or set one, for an account made with
@@ -65,7 +66,7 @@ export function ChangePassword({ endpoint }: { endpoint: string }) {
             setOpen(true);
             setDone(false);
           }}
-          className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-brand-700"
+          className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-md px-2 text-sm text-slate-500 underline hover:text-brand-700`}
         >
           {t("reset.change")}
         </button>

@@ -14,7 +14,7 @@ import { todayISO } from "@/lib/time";
 import type { CounterMethod, CourtAvailability } from "@/lib/types";
 import { CounterLookup, CounterPayButtons } from "@/components/CounterDesk";
 import WaiverTick from "@/components/WaiverTick";
-import { Button, buttonClass } from "@/components/ui/Button";
+import { Button, buttonClass, STAFF_TAP } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { useStaffT } from "./StaffLanguage";
 import type { DayVenue } from "./BookingsTab";
@@ -312,7 +312,7 @@ export function WalkInSheet({
       ? `/venue/${venueId}?court=${row.court.id}&date=${date}&start=${start}&sport=${encodeURIComponent(row.court.sport)}&desk=1`
       : `/venue/${venueId}?date=${date}&desk=1`;
   const field =
-    "mt-1 min-h-8 rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
+    `mt-1 min-h-8 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none`;
   const label = "flex flex-col text-xs font-medium text-slate-600";
   const blocked = sending !== null || total === null || quoteRefused !== null;
 
@@ -440,7 +440,7 @@ export function WalkInSheet({
                 type="button"
                 aria-pressed={s.minute === start}
                 onClick={() => setStart(s.minute)}
-                className={`min-h-8 rounded-md border px-2.5 text-sm font-medium ${
+                className={`min-h-8 ${STAFF_TAP} rounded-md border px-2.5 text-sm font-medium ${
                   s.minute === start
                     ? "border-primary bg-primary text-white"
                     : "border-slate-300 bg-white text-slate-800 hover:border-brand-500"
@@ -557,7 +557,7 @@ export function WalkInSheet({
       {row && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {isToday && (
-            <label className="inline-flex min-h-8 items-center gap-2 text-sm text-slate-700">
+            <label className={`inline-flex min-h-8 ${STAFF_TAP} items-center gap-2 text-sm text-slate-700`}>
               <input
                 type="checkbox"
                 className="h-5 w-5"

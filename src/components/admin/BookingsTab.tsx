@@ -48,7 +48,7 @@ import { FocusPanel } from "./FocusPanel";
 import { StaffDateWords } from "./StaffDateWords";
 import { WalkInSheet, type WalkInBooked } from "./WalkInSheet";
 import { announce } from "@/components/ui/Announcer";
-import { Button } from "@/components/ui/Button";
+import { Button, STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
 
@@ -1302,16 +1302,16 @@ export function BookingsTab({
             setQuery(e.target.value);
             if (e.target.value === "") setHits(null);
           }}
-          className="min-h-10 w-80 max-w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+          className={`min-h-10 ${STAFF_TAP} w-80 max-w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none`}
         />
-        <button type="submit" className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
+        <button type="submit" className={`min-h-10 ${STAFF_TAP} rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500`}>
           {t("bk.findButton")}
         </button>
         <button
           type="button"
           onClick={() => setScanning(true)}
           title={t("qr.openTitle")}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover"
+          className={`inline-flex min-h-10 ${STAFF_TAP} items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover`}
           data-testid="qr-open"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1362,12 +1362,12 @@ export function BookingsTab({
             aria-label={t("bk.dayToShow")}
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+            className={`min-h-10 ${STAFF_TAP} rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none`}
           />
         </label>
         <StaffDateWords value={date} />
         {!isToday && (
-          <button type="button" onClick={() => setDate(today)} className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
+          <button type="button" onClick={() => setDate(today)} className={`min-h-10 ${STAFF_TAP} rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500`}>
             {t("td.backToday")}
           </button>
         )}
@@ -1420,7 +1420,7 @@ export function BookingsTab({
                 setVenueFilter(e.target.value);
                 setCourtFilter("");
               }}
-              className="min-h-9 rounded-md border border-slate-300 px-2 text-sm"
+              className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm`}
             >
               <option value="">{t("p8a.day.allVenues")}</option>
               {dayVenues.map(([id, name]) => (
@@ -1431,7 +1431,7 @@ export function BookingsTab({
             </select>
           )}
           {dayCourts.length > 1 && (
-            <select aria-label={t("p8a.day.filterCourt")} value={courtFilter} onChange={(e) => setCourtFilter(e.target.value)} className="min-h-9 rounded-md border border-slate-300 px-2 text-sm">
+            <select aria-label={t("p8a.day.filterCourt")} value={courtFilter} onChange={(e) => setCourtFilter(e.target.value)} className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm`}>
               <option value="">{t("p8a.day.allCourts")}</option>
               {dayCourts.map(([id, name]) => (
                 <option key={id} value={id}>
@@ -1441,7 +1441,7 @@ export function BookingsTab({
             </select>
           )}
           {filtered && <span className="text-slate-500">{t("p8a.day.shown", { shown: shown.length, total: bookings.length })}</span>}
-          <button type="button" onClick={() => window.print()} className="ml-auto min-h-9 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500">
+          <button type="button" onClick={() => window.print()} className={`ml-auto min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:border-brand-500`}>
             {t("p8a.day.print")}
           </button>
         </div>
@@ -2253,7 +2253,7 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
   );
 }
 
-const CHIP = "inline-flex min-h-8 items-center rounded-full px-2.5 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-70";
+const CHIP = `inline-flex min-h-8 ${STAFF_TAP} items-center rounded-full px-2.5 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-70`;
 
 function SeriesChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
@@ -2965,7 +2965,7 @@ function PeopleChips({ b, act }: { b: AdminBookingRow; act: Act }) {
                     onClick={() => act.withdrawPerson(b, p.placeId, name)}
                     title={t("ent.bk.takeOffTitle", { name })}
                     aria-label={t("ent.bk.takeOffTitle", { name })}
-                    className="ml-0.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full text-xs text-slate-500 hover:bg-red-50 hover:text-red-600"
+                    className={`ml-0.5 inline-flex min-h-6 ${STAFF_TAP_ICON} min-w-6 items-center justify-center rounded-full text-xs text-slate-500 hover:bg-red-50 hover:text-red-600`}
                   >
                     ✕
                   </button>
@@ -3104,7 +3104,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
       <button
         onClick={() => act.openMove(b.code)}
         title={t("bk.moveTitle")}
-        className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+        className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
       >
         {t("bk.move")}
       </button>
@@ -3112,7 +3112,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.openChange(b)}
           title={t("bk.changeTimeTitle")}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+          className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
         >
           {t("bk.changeTime")}
         </button>
@@ -3122,7 +3122,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.addGame(b.code)}
           title={t("bowl.addTitle")}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+          className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
         >
           {t("bowl.add")}
         </button>
@@ -3132,27 +3132,27 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.openExtend(b)}
           title={t("fd.ext.title")}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+          className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
         >
           {t("fd.ext.action")}
         </button>
       )}
       <button
         onClick={() => act.openCorrect(b)}
-        className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+        className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
       >
         {t("p8a.fix.action")}
       </button>
       <button
         onClick={() => act.cancelBooking(b.code)}
-        className="inline-flex min-h-7 items-center rounded-md border border-red-300 px-2.5 text-xs font-medium text-red-600 hover:bg-red-50"
+        className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-red-300 px-2.5 text-xs font-medium text-red-600 hover:bg-red-50`}
       >
         {t("c.cancel")}
       </button>
       {b.seriesCode && (
         <button
           onClick={() => act.openSeriesCancel(b.seriesCode!)}
-          className="inline-flex min-h-7 items-center rounded-md border border-red-200 px-2.5 text-xs font-medium text-red-600 hover:bg-red-50"
+          className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-red-200 px-2.5 text-xs font-medium text-red-600 hover:bg-red-50`}
         >
           {t("p8a.sx.action")}
         </button>
@@ -3160,7 +3160,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
       {b.seriesCode && b.classId === null && (
         <button
           onClick={() => act.openSeriesMove(b.seriesCode!)}
-          className="inline-flex min-h-7 items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700"
+          className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
         >
           {t("r9e.sm.action")}
         </button>
@@ -3169,7 +3169,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         <button
           onClick={() => act.blockNumber(b)}
           title={t("bk.blockTitle")}
-          className="inline-flex min-h-7 items-center rounded-md px-2 text-xs text-slate-500 hover:text-red-600"
+          className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md px-2 text-xs text-slate-500 hover:text-red-600`}
         >
           {t("bk.blockNumber")}
         </button>
@@ -3187,7 +3187,7 @@ function RowMenu({ b, act }: { b: AdminBookingRow; act: Act }) {
   if (b.status !== "confirmed") return null;
   return (
     <details className="relative inline-block text-left">
-      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500">
+      <summary className={`inline-flex min-h-8 ${STAFF_TAP} cursor-pointer list-none items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500`}>
         {t("p8a.day.actions")} ▾
       </summary>
       <div

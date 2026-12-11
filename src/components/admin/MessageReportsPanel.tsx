@@ -9,6 +9,7 @@ import type { AppealItem } from "@/lib/youth-restrictions";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { AppealsSection, CaseRestriction } from "./YouthSafeguardingExtras";
 import { announce } from "@/components/ui/Announcer";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 type Show = "open" | "reviewed" | "all";
 type Kind = "game" | "team" | "group" | "tournament-match" | "league-match" | "ladder-challenge" | "team-fixture" | "opponent-match";
@@ -110,7 +111,7 @@ export function MessageReportsPanel() {
     ["reviewed", t("pmg.statusReviewed")],
     ["all", t("pmg.showAll")],
   ];
-  const small = "min-h-9 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
+  const small = `min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500`;
 
   return (
     <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
@@ -125,7 +126,7 @@ export function MessageReportsPanel() {
             key={id}
             onClick={() => setShow(id)}
             aria-pressed={show === id}
-            className={`min-h-9 rounded-full px-3 py-1 text-xs font-medium ${show === id ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
+            className={`min-h-9 ${STAFF_TAP} rounded-full px-3 py-1 text-xs font-medium ${show === id ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
           >
             {text}
           </button>
@@ -314,7 +315,7 @@ export function MessageReportsPanel() {
         </ul>
       )}
       {more && reports && (
-        <button onClick={() => void load(show, reports[reports.length - 1]?.id)} className="mt-2 min-h-9 text-xs font-semibold text-brand-700 underline">
+        <button onClick={() => void load(show, reports[reports.length - 1]?.id)} className={`mt-2 min-h-9 ${STAFF_TAP} text-xs font-semibold text-brand-700 underline`}>
           {t("pmg.older")}
         </button>
       )}

@@ -8,6 +8,7 @@ import { useStaffT } from "../StaffLanguage";
 import { useStaffMay } from "../StaffMay";
 import { useTabName } from "../TabNames";
 import { renderSay } from "./setup/say";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * Launch readiness, as the setup journey shows it
@@ -52,12 +53,12 @@ export function SetupReadiness({ view, onGo, onStep }: { view: SetupView; onGo: 
                     {item.why && <p className="text-xs text-slate-600">{renderSay(t, item.why)}</p>}
                     <p className="mt-1 flex flex-wrap items-center gap-3 text-xs">
                       {item.stepId && key !== "configurationComplete" && (
-                        <button type="button" onClick={() => onStep(item.stepId!)} className="min-h-8 rounded-md border border-slate-300 px-2 hover:border-brand-400">
+                        <button type="button" onClick={() => onStep(item.stepId!)} className={`min-h-8 ${STAFF_TAP} rounded-md border border-slate-300 px-2 hover:border-brand-400`}>
                           {t("gs.ready.toStep")}
                         </button>
                       )}
                       {item.configure && (!item.staffAction || may(item.staffAction)) && (
-                        <button type="button" onClick={() => onGo(item.configure!.tab)} className="min-h-8 rounded-md px-2 underline hover:text-brand-700">
+                        <button type="button" onClick={() => onGo(item.configure!.tab)} className={`min-h-8 ${STAFF_TAP} rounded-md px-2 underline hover:text-brand-700`}>
                           {t("gd.openScreen", { screen: tabName(item.configure.tab) })}
                         </button>
                       )}
