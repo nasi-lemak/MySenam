@@ -8,7 +8,7 @@ import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
  *
  * - the sides the account answers for: a tournament entry or box-league or ladder place it holds, holds for somebody it
  *   still acts for (`ACTS_FOR`), captains (a team's ladder place), or is the accepted partner on (lib/entry-partners.ts,
- *   lib/place-partners.ts); a league of teams' team it is on, or has put a child on whom it still acts for
+ *   lib/place-partners.ts); a league of teams' team it is on, or a child it acts for now is on, whoever enrolled them
  *   (`TEAM_MEMBER_FOR`, S41);
  * - the matches of those sides still to be played or settled: a drawn tournament's scheduled group and knockout matches,
  *   a ladder's open challenges (pending, accepted, reported, disputed) in its season under way, a league of teams'
@@ -74,7 +74,7 @@ export async function myPlaces(userId: number, kind: "league" | "ladder"): Promi
   return out;
 }
 
-/** The teams entered in a league of teams being played that the account is on, or has put a child on whom it still acts for (S41), by league team: who of its own is on each. */
+/** The teams entered in a league of teams being played that the account is on, or a child it acts for now is on (S41, ADR 0102), by league team: who of its own is on each. */
 export async function myLeagueTeams(userId: number): Promise<Map<number, { leagueId: number; people: MySide[] }>> {
   const rows = (await getDb()
     .prepare(

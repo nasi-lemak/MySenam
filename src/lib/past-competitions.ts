@@ -12,7 +12,8 @@ import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
  *   that never got in left out;
  * - a box league's finished seasons, each on its own, of its places, those it holds for people it acts for, and a pair's
  *   place it is or was the partner on (lib/place-partners.ts);
- * - a team league finished or closed, of a team the account was on (a member who has since left included) or put a child on;
+ * - a team league finished or closed, of a team the account was on (a member who has since left or was taken off included) or a
+ *   child it acts for now was on;
  * - a ladder's ended seasons, each on its own, of its places (a team's on a ladder of teams, as for a team league), those it
  *   holds for people it acts for, and a pair's place it is the partner on: the rank in the season's archived final order, or
  *   that the place came off the ladder during the season (its log says so).
@@ -283,12 +284,13 @@ async function pastLeagueSeasons(userId: number): Promise<PastCompetition[]> {
 async function pastTeamLeagues(userId: number): Promise<PastCompetition[]> {
   const db = getDb();
   const { teamLeagueDetail } = await import("./team-leagues");
-  // On the team themself (still, or until they left), or only through a child they put on it: then the child's name, to them.
+  // On the team themself (still, or until they left or were taken off: B118), or only through a child they act for now, whoever
+  // enrolled them: then the child's name, to them.
   const rows = (await db
     .prepare(
       `SELECT DISTINCT x.league_id, x.id AS league_team_id, x.status AS team_status, m.user_id, p.display_name
          FROM team_league_teams x JOIN teams t ON t.id = x.team_id JOIN team_leagues l ON l.id = x.league_id
-         JOIN team_members m ON m.team_id = t.id AND m.status IN ('member', 'left') LEFT JOIN participants p ON p.id = m.participant_id
+         JOIN team_members m ON m.team_id = t.id AND m.status IN ('member', 'left', 'removed') LEFT JOIN participants p ON p.id = m.participant_id
         WHERE l.status IN ('finished', 'closed') AND ${TEAM_MEMBER_FOR("m")}`
     )
     .all(...teamMemberArgs(userId))) as { league_id: number; league_team_id: number; team_status: string; user_id: number | null; display_name: string | null }[];
@@ -333,7 +335,7 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
   const { ladderById } = await import("./ladders");
   const { partnerHistory } = await import("./entry-partners");
   // Its own places (left ones too: a season they finished stays theirs), those it holds for people it acts for, a team's it was
-  // on or put a child on (as for a team league), then a pair's place it is the partner on.
+  // on or a child it acts for now was on (as for a team league), then a pair's place it is the partner on.
   const held = (await db
     .prepare(
       `SELECT lp.id, lp.ladder_id, lp.participant_id, p.display_name FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id
@@ -344,7 +346,7 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
   const teamRows = (await db
     .prepare(
       `SELECT DISTINCT lp.id, lp.ladder_id, m.user_id, p.display_name FROM ladder_players lp
-         JOIN team_members m ON m.team_id = lp.team_id AND m.status IN ('member', 'left') LEFT JOIN participants p ON p.id = m.participant_id
+         JOIN team_members m ON m.team_id = lp.team_id AND m.status IN ('member', 'left', 'removed') LEFT JOIN participants p ON p.id = m.participant_id
         WHERE lp.team_id IS NOT NULL AND ${TEAM_MEMBER_FOR("m")}`
     )
     .all(...teamMemberArgs(userId))) as { id: number; ladder_id: number; user_id: number | null; display_name: string | null }[];

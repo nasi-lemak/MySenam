@@ -20,9 +20,10 @@ const small = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-mediu
 const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
 
 /**
- * One team: for its members the roster (a child named only to the captain and their guardian), what each declared for
- * events' age ranges and categories, and the captain's tools (invitations by email or a link, a child they manage,
- * handing over, archiving); for anybody else its name and sport, if published (lib/teams.ts).
+ * One team: for its members the roster (a child named only to the captain and their guardians; to the captain, a child
+ * nobody acts for now marked as needing a guardian), what each declared for events' age ranges and categories, and the
+ * captain's tools (invitations by email or a link, a child they manage, handing over, archiving); for somebody who was on
+ * it, its history of their time (B118); for anybody else its name and sport, if published (lib/teams.ts).
  */
 export default function TeamPage() {
   const t = useT();
@@ -47,9 +48,11 @@ export default function TeamPage() {
     setTeam(data.team);
     setSignedIn(Boolean(data.signedIn));
     setEdit({ name: data.team.name, description: data.team.description ?? "" });
-    if (data.team.roster) {
+    if (data.team.roster || data.team.former) {
       const h = await fetch(`/api/teams/${id}/history`, { cache: "no-store" });
       if (h.ok) setHistory((await readJson(h)).history);
+    }
+    if (data.team.roster) {
       const p = await fetch("/api/my/people", { cache: "no-store" });
       if (p.ok) setPeople(((await readJson(p)).people ?? []).map((x: { id: number; displayName: string }) => ({ id: x.id, displayName: x.displayName })));
     }
@@ -95,7 +98,8 @@ export default function TeamPage() {
           {member && team.captainName && ` · ${t("tm.ui.captainIs", { name: team.captainName })}`}
         </p>
         {team.description && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{team.description}</p>}
-        {!member && <p className="mt-2 text-sm text-slate-500">{t("tm.ui.publicNote")}</p>}
+        {!member && !team.former && <p className="mt-2 text-sm text-slate-500">{t("tm.ui.publicNote")}</p>}
+        {team.former && <p className="mt-2 text-sm text-slate-500">{t("tm.ui.formerNote")}</p>}
         {member && !team.published && <p className="mt-2 text-xs text-slate-500">{t("tm.ui.notPublished")}</p>}
         {member && team.status === "active" && (
           <p className="mt-2">
@@ -127,6 +131,7 @@ export default function TeamPage() {
                   {m.name ?? t("tm.ui.junior")}
                   {m.role === "captain" && <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-800">{t("tm.ui.captain")}</span>}
                   {m.mine && <span className="ml-2 text-xs text-slate-500">{m.participantId ? t("tm.ui.forChild") : t("tm.ui.you")}</span>}
+                  {m.needsGuardian && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">{t("tm.ui.needsGuardian")}</span>}
                 </span>
                 <span className="space-x-1">
                   {captain && m.role !== "captain" && team.status === "active" && (
@@ -317,7 +322,7 @@ export default function TeamPage() {
       {/* Entering the team is its captain's: the events taking it now (lib/teams.ts `teamForEntry` checks it again). */}
       {member && <EnterTeam t={t} teams={[team]} oneTeam />}
 
-      {member && history && (
+      {(member || team.former) && history && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold">{t("tm.ui.history")}</h2>
           {history.tournaments.length === 0 && history.leagues.length === 0 ? (

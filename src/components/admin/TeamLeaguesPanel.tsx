@@ -344,6 +344,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
                 <span className="text-xs text-slate-500">
                   {" "}
                   · {t("tl.rosterCount", { n: e.roster?.length ?? 0 })}
+                  {(e.roster ?? []).some((r) => r.needsGuardian) && ` · ${t("tl.needsGuardian", { n: (e.roster ?? []).filter((r) => r.needsGuardian).length })}`}
                   {e.homeCourtId && ` · ${t("tl.home", { court: l.courts.find((c) => c.id === e.homeCourtId)?.name ?? "" })}`}
                   {(e.blackouts ?? []).length > 0 && ` · ${t("tl.cannotPlay", { dates: e.blackouts!.join(", ") })}`}
                 </span>

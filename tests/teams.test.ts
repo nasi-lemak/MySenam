@@ -273,7 +273,9 @@ describe("a team's life", () => {
     expect(await leaveTeam(cap.id, t.id)).toMatchObject({ ok: false, code: "TM_CAPTAIN_LEAVES" });
     // A member leaves, and the captain is told.
     expect((await leaveTeam(a.id, t.id)).ok).toBe(true);
-    expect((await teamView(t.id, a.id))).toBeNull();
+    // A former member sees the team's name and sport, to read its history of their time (B118), and nothing current: no roster, no venue.
+    expect(await teamView(t.id, a.id)).toMatchObject({ id: t.id, name: t.name, former: true, members: 0, venueId: null, captainName: null });
+    expect((await teamView(t.id, a.id))!.roster).toBeUndefined();
     expect((await mail(cap.email)).some((x) => x.subject.includes("left"))).toBe(true);
     expect(await leaveTeam(a.id, t.id)).toMatchObject({ ok: false, code: "TM_NOT_MEMBER" });
     // Only the captain takes somebody off; they are told.
@@ -594,6 +596,36 @@ describe("entering events as a team", () => {
     // Not for anybody else.
     expect(await teamHistory((await adult()).id, t.id)).toMatchObject({ ok: false, code: "TM_NOT_FOUND" });
   });
+
+  it("B118: a member who left reads what the team played while they were on it, and nothing from after", async () => {
+    const cap = await adult({ name: "Captain" });
+    const t = await team(cap);
+    const a = await adult({ name: "Aina" });
+    const b = await adult({ name: "Bala" });
+    await joinTeam(t, cap, a);
+    await joinTeam(t, cap, b);
+    const before = await tournament();
+    const ids = (await teamView(t.id, cap.id))!.roster!.map((m) => m.id);
+    expect(await enter(cap, before.id, { teamId: t.id, rosterMemberIds: ids })).toMatchObject({ ok: true });
+    expect((await leaveTeam(a.id, t.id)).ok).toBe(true);
+    // The first event was played while Aina was on the team; the second is entered after she left.
+    await getDb().prepare("UPDATE team_members SET joined_at = ?, left_at = ? WHERE team_id = ? AND user_id = ?").run(`${addDays(today, -60)} 09:00:00`, `${addDays(today, -10)} 09:00:00`, t.id, a.id);
+    await getDb().prepare("UPDATE tournaments SET starts_on = ?, ends_on = ? WHERE id = ?").run(addDays(today, -20), addDays(today, -20), before.id);
+    const after = await tournament();
+    const now = (await teamView(t.id, cap.id))!.roster!.map((m) => m.id);
+    expect(await enter(cap, after.id, { teamId: t.id, rosterMemberIds: now })).toMatchObject({ ok: true });
+    const hist = await teamHistory(a.id, t.id);
+    expect(hist).toMatchObject({ ok: true, value: { former: true, tournaments: [expect.objectContaining({ tournament: before.name })] } });
+    expect(JSON.stringify(hist)).not.toContain(after.name);
+    // A current member reads it all.
+    const full = await teamHistory(b.id, t.id);
+    expect(full.ok && full.value.tournaments.map((x) => x.tournament).sort()).toEqual([before.name, after.name].sort());
+    expect(full.ok && full.value.former).toBeUndefined();
+    // Still nothing current or to manage: the roster, the team's messages and its details are not theirs.
+    expect((await teamView(t.id, a.id))!.roster).toBeUndefined();
+    expect(await setMemberDetails(a.id, ids[1], { gender: "woman" })).toMatchObject({ ok: false, code: "TM_NOT_MEMBER" });
+    expect(await createInviteLink(a.id, t.id)).toMatchObject({ ok: false, code: "TM_NOT_FOUND" });
+  });
 });
 
 describe("privacy", () => {
@@ -662,11 +694,11 @@ describe("privacy", () => {
     expect((await getDb().prepare("SELECT name FROM tournament_entry_members WHERE entry_id = ? AND name = 'Dina'").all(entry.value.id)).length).toBe(0);
   });
 
-  it("forgets members who left a year ago and invitations long past their time", async () => {
+  it("clears what members who left a year ago declared, keeping their place for their history (B118), and forgets invitations long past their time", async () => {
     const cap = await adult();
     const t = await team(cap);
     const a = await adult();
-    await joinTeam(t, cap, a);
+    await joinTeam(t, cap, a, { birthDate: "1990-03-03" });
     await leaveTeam(a.id, t.id);
     const b = await adult();
     await joinTeam(t, cap, b);
@@ -677,8 +709,11 @@ describe("privacy", () => {
     const done = await teamHousekeeping();
     expect(done.members).toBeGreaterThanOrEqual(1);
     expect(done.invitations).toBeGreaterThanOrEqual(1);
-    expect(((await getDb().prepare("SELECT COUNT(*)::int AS n FROM team_members WHERE user_id = ?").get(a.id)) as { n: number }).n).toBe(0);
+    // The place stays, as the link their history and Past competitions read; what they declared for events is gone.
+    expect(await getDb().prepare("SELECT status, birth_date, gender FROM team_members WHERE user_id = ?").all(a.id)).toEqual([{ status: "left", birth_date: null, gender: null }]);
     expect(((await getDb().prepare("SELECT COUNT(*)::int AS n FROM team_members WHERE user_id = ?").get(b.id)) as { n: number }).n).toBe(1);
+    // Run again, nothing more to do for them.
+    expect((await teamHousekeeping()).members).toBe(0);
   });
 });
 

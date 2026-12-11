@@ -172,7 +172,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0098 A former doubles partner keeps what they played; ending a partnership ends only what it allowed](architecture/decisions/0098-former-partners-keep-their-history.md) ·
 [0099 The venue sales page says only what the capability registry and the price settings say](architecture/decisions/0099-the-venue-sales-page-says-only-what-the-registry-and-the-price-settings-say.md) ·
 [0100 The venue sales pages count daily totals, with nothing that identifies a visitor](architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md) ·
-[0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md)
+[0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
+[0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 
 ## Integrations
 

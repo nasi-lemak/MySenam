@@ -9,7 +9,7 @@ import { invitationAddress } from "./player-invitations";
 import { INVITES_PER_DAY, invitesToday } from "./games";
 import { blockedBetween } from "./player-safety";
 import { declaredAdult } from "./player-profiles";
-import { guardianshipOf, participantEvent, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
+import { ACTS_FOR, actingAccounts, guardianshipOf, participantEvent, restrictedFrom, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 import { entrantMembership, entrantVenueRefusal } from "./competition-entrants";
 import { categoryRefusal, categoryRefusalFor, isPartnerGender, type Category } from "./who";
 import { isValidDateString, todayISO } from "./time";
@@ -36,9 +36,14 @@ import type { Refusal } from "./types";
  * invited and never has an account here: they are a participant their guardian
  * manages (ADR 0022/0023), put on a team only by the guardian's account (the
  * guardian accepting for them, or a captain adding their own child), whose
- * agreement is recorded as declared, never verified. A child's name is shown
- * to the captain and to their own guardian only; to other members, and to
- * anybody outside the team, the child is "a junior player".
+ * agreement is recorded as declared, never verified. The place is the child's
+ * (ADR 0102): whoever acts for the child now, any of their guardians, sees it
+ * and acts on it; the account that enrolled them (`acting_user_id`) is kept as
+ * history and has no say once it no longer acts for them. A child nobody acts
+ * for stays on the team, flagged as needing a guardian. A child's name is
+ * shown to the captain and to their own guardians only; to other members, and
+ * to anybody outside the team, the child is "a junior player", and so to a
+ * captain whom a safeguarding step keeps from the child (`restrictedFrom`).
  *
  * **Who sees what.** Members see the team and its roster; anybody sees only its
  * name and sport, and only if the captain published it. An event a team is
@@ -49,7 +54,7 @@ import type { Refusal } from "./types";
 export const MAX_TEAMS_PER_CAPTAIN = 5;
 export const TEAM_MAX_MEMBERS = 40;
 export const TEAM_INVITE_DAYS = 14;
-/** Left and removed members are kept this long for the team's own history, then forgotten. */
+/** What a member who left or was taken off declared is kept this long, then cleared; the place itself stays for their history (B118). */
 export const LEFT_MEMBER_KEEP_DAYS = 365;
 
 export type TeamRefusal = Refusal & { status?: number };
@@ -71,7 +76,7 @@ export type MemberRole = "captain" | "member";
 export interface TeamMember {
   id: number;
   role: MemberRole;
-  /** A first name for an adult; for a child, their name only to the captain and their own guardian ("a junior player" otherwise: `name` is null). */
+  /** A first name for an adult; for a child, their name only to the captain and their own guardians ("a junior player" otherwise: `name` is null). */
   name: string | null;
   junior: boolean;
   /** Is this you, or somebody you act for? */
@@ -79,8 +84,10 @@ export interface TeamMember {
   /** Said a date of birth / woman or man, for an event that asks (never shown: only whether). */
   birthDeclared: boolean;
   genderDeclared: boolean;
-  /** For somebody you act for: the participant. */
+  /** For a child you act for now: the participant (never to a captain who does not: the roster is managed by the member's id). */
   participantId?: number;
+  /** To the captain: a child nobody acts for now (their guardian's authority ended), kept on the team for review. Nothing else is said. */
+  needsGuardian?: boolean;
   joinedAt: string;
 }
 
@@ -110,6 +117,8 @@ export interface Team {
   isCaptain?: boolean;
   /** For the captain: invitations out and not yet used. */
   invitations?: TeamInvitationOut[];
+  /** To somebody who was on the team (or a child they act for was) and is no longer: the team's name and sport only, and its history of their time on it (B118). */
+  former?: boolean;
 }
 
 interface TeamRow {
@@ -171,7 +180,7 @@ interface MemberRow {
   joined_at: string;
   user_name: string | null;
   participant_name: string | null;
-  /** Whether the account behind the member is theirs now: their own, or for a child the one that put them on, while it still acts for them. */
+  /** Whether an account is behind the member now: their own, or for a child any account that acts for them now (ADR 0102). */
   reachable: boolean;
 }
 
@@ -191,9 +200,9 @@ async function liveMembers(teamId: number): Promise<MemberRow[]> {
 }
 
 /**
- * The members of a team this account is, or acts for now: a child it put on the team only while it still acts for them, so a guardian
- * whose guardianship was revoked or suspended sees and does nothing as the child's (S41). Every check of whether an account is on a
- * team, or which of its members are its own, goes through here.
+ * The members of a team this account is, or acts for now: a child on the team whom it acts for now, whoever enrolled them, so a
+ * guardian whose guardianship was revoked or suspended sees and does nothing as the child's, and any other guardian of the child does
+ * (S41, ADR 0102). Every check of whether an account is on a team, or which of its members are its own, goes through here.
  */
 async function myMembers(teamId: number, userId: number): Promise<MemberRow[]> {
   return (await getDb()
@@ -203,11 +212,21 @@ async function myMembers(teamId: number, userId: number): Promise<MemberRow[]> {
 
 // ------------------------------------------------------------ what people see
 
+/** Rows this account was, or acts for now, that are no longer on the team (left or taken off): its former places (B118). */
+async function formerMembers(teamId: number, userId: number): Promise<MemberRow[]> {
+  return (await getDb()
+    .prepare(`${MEMBER_SELECT} WHERE m.team_id = ? AND m.status IN ('left', 'removed') AND ${TEAM_MEMBER_FOR("m")} ORDER BY m.id`)
+    .all(teamId, ...teamMemberArgs(userId))) as MemberRow[];
+}
+
 /**
  * One team as this person may see it: its members see the roster (a child
- * named only to the captain and their own guardian); anybody else sees a
- * published, active team by name and sport, and nothing else; a team not
- * published is not found for anybody who is not on it.
+ * named only to the captain and their own guardians, and not to a captain a
+ * safeguarding step keeps from the child); somebody who was on it and is no
+ * longer sees its name and sport, to read its history of their time
+ * (`former`, B118); anybody else sees a published, active team by name and
+ * sport, and nothing else; a team not published is not found for anybody who
+ * is not on it.
  */
 export async function teamView(teamId: number, viewerId: number | null): Promise<Team | null> {
   const base = await teamRow(teamId);
@@ -215,23 +234,30 @@ export async function teamView(teamId: number, viewerId: number | null): Promise
   const { captainUserId, ...team } = base;
   const mine = viewerId === null ? [] : await myMembers(teamId, viewerId);
   if (mine.length === 0) {
+    const bare = { id: team.id, name: team.name, sport: team.sport, venueId: null, venueName: null, groupId: null, groupName: null, description: null, captainName: null, members: 0 };
+    if (viewerId !== null && (await formerMembers(teamId, viewerId)).length > 0) return { ...bare, published: team.published, status: team.status, former: true };
     if (!team.published || team.status !== "active") return null;
-    return { id: team.id, name: team.name, sport: team.sport, venueId: team.venueId, venueName: team.venueName, groupId: null, groupName: null, description: null, published: true, status: "active", captainName: null, members: 0 };
+    return { ...bare, venueId: team.venueId, venueName: team.venueName, published: true, status: "active" };
   }
   const captain = viewerId !== null && captainUserId === viewerId;
   const ownIds = new Set(mine.map((m) => m.id));
-  const roster = (await liveMembers(teamId)).map((m) => {
+  const live = await liveMembers(teamId);
+  // A safeguarding step on the captain's own guardianship of a child outranks the captain's sight of that child (ADR 0102).
+  const kept = captain ? await restrictedFrom(viewerId!, live.filter((m) => m.participant_id !== null && !ownIds.has(m.id)).map((m) => m.participant_id!)) : new Set<number>();
+  const roster = live.map((m) => {
     const junior = m.participant_id !== null;
     const own = ownIds.has(m.id);
+    const named = own || (captain && !kept.has(m.participant_id ?? 0));
     return {
       id: m.id,
       role: m.role,
-      name: junior ? (captain || own ? m.participant_name : null) : m.user_name ? firstName(m.user_name) : null,
+      name: junior ? (named ? m.participant_name : null) : m.user_name ? firstName(m.user_name) : null,
       junior,
       mine: own,
       birthDeclared: m.birth_date !== null,
       genderDeclared: m.gender !== null,
-      ...(junior && (captain || own) ? { participantId: m.participant_id! } : {}),
+      ...(junior && own ? { participantId: m.participant_id! } : {}),
+      ...(junior && captain && !m.reachable ? { needsGuardian: true } : {}),
       joinedAt: m.joined_at,
     } satisfies TeamMember;
   });
@@ -380,21 +406,29 @@ export async function updateTeam(userId: number, teamId: number, input: TeamInpu
 // ------------------------------------------------------------ telling people
 
 /**
- * An email to the account behind a member: a child's goes to the guardian who put them on, saying whose it is, and to nobody once
- * that account no longer acts for the child (S41).
+ * An email to the account behind a member: a child's goes to every account that acts for the child now (any of their guardians,
+ * whoever enrolled them), saying whose it is, and to nobody who no longer does (S41, ADR 0102). A child nobody acts for is told
+ * nothing: the captain sees that they need a guardian.
  */
 async function tellMember(m: MemberRow, venueId: number | null, subject: Written, body: Written, link: string, decision = false): Promise<void> {
-  const to = m.participant_id !== null ? m.acting_user_id : m.user_id;
-  if (to === null || !m.reachable) return;
+  const to = m.participant_id !== null ? await actingAccounts(m.participant_id) : m.user_id !== null ? [m.user_id] : [];
   const forName = m.participant_id !== null ? m.participant_name : null;
-  await emailPlayer({
-    venueId,
-    userId: to,
-    subject,
-    body: (tr) => sentences(tr, forName && tr("tm.mail.for", { name: forName }), body(tr)),
-    link,
-    decision,
-  });
+  for (const userId of to)
+    await emailPlayer({
+      venueId,
+      userId,
+      subject,
+      body: (tr) => sentences(tr, forName && tr("tm.mail.for", { name: forName }), body(tr)),
+      link,
+      decision,
+    });
+}
+
+/** How a child is named to the team's captain: by name, unless a safeguarding step keeps that captain from the child (ADR 0102). */
+async function childNameForCaptain(teamId: number, participantId: number, name: string): Promise<string | null> {
+  const t = await teamRow(teamId);
+  if (t?.captainUserId && (await restrictedFrom(t.captainUserId, [participantId])).has(participantId)) return null;
+  return name;
 }
 
 /** Everybody on the team (a child's guardian for them) is told, but for the one who acted. */
@@ -642,11 +676,11 @@ export async function acceptInvitation(
     return { ok: true, value: { teamId: team.id, name: team.name, memberId: made.id } };
   });
   if (!done.ok) return done;
-  const who = participant ? participant.name : firstName(user.name);
+  const who = participant ? await childNameForCaptain(done.value.teamId, participant.id, participant.name) : firstName(user.name);
   await tellCaptain(
     done.value.teamId,
-    (tr) => tr("tm.mail.joined.s", { team: done.value.name, name: who }),
-    (tr) => tr("tm.mail.joined.b", { team: done.value.name, name: who })
+    (tr) => tr("tm.mail.joined.s", { team: done.value.name, name: who ?? tr("rt.junior") }),
+    (tr) => tr("tm.mail.joined.b", { team: done.value.name, name: who ?? tr("rt.junior") })
   );
   return { ok: true, value: { teamId: done.value.teamId, name: done.value.name } };
 }
@@ -732,11 +766,13 @@ export async function leaveTeam(userId: number, teamId: number, participantId?: 
     await endMembership(m, "left");
   });
   const team = (await teamRow(teamId))!;
-  const who = m.participant_id !== null ? m.participant_name! : firstName(m.user_name ?? "");
+  // In the child's own history: taken off by which guardian (ADR 0102: who acted, whoever enrolled them).
+  if (m.participant_id !== null) await participantEvent(m.participant_id, "team.left", { userId }, { detail: team.name });
+  const who = m.participant_id !== null ? await childNameForCaptain(teamId, m.participant_id, m.participant_name ?? "") : firstName(m.user_name ?? "");
   await tellCaptain(
     teamId,
-    (tr) => tr("tm.mail.left.s", { team: team.name, name: who }),
-    (tr) => tr("tm.mail.left.b", { team: team.name, name: who })
+    (tr) => tr("tm.mail.left.s", { team: team.name, name: who ?? tr("rt.junior") }),
+    (tr) => tr("tm.mail.left.b", { team: team.name, name: who ?? tr("rt.junior") })
   );
   return { ok: true, value: null };
 }
@@ -752,6 +788,7 @@ export async function removeMember(captainId: number, teamId: number, memberId: 
     await getDb().prepare("SELECT id FROM teams WHERE id = ? FOR UPDATE").get(teamId);
     await endMembership(m, "removed");
   });
+  if (m.participant_id !== null) await participantEvent(m.participant_id, "team.removed", { userId: captainId }, { detail: cap.value.name });
   await tellMember(
     m,
     null,
@@ -904,20 +941,26 @@ export async function rosterRefusal(
   const max = opts.max ?? TEAM_MAX_MEMBERS;
   if (ids.length < min || ids.length > max) return teamRefusal("TM_ROSTER_SIZE", { min, max });
   const live = new Map((await liveMembers(teamId)).map((m) => [m.id, m]));
+  // A refusal names the member to the captain who picks: a child a safeguarding step keeps the captain from is not named (ADR 0102).
+  const captainId = (await teamRow(teamId))?.captainUserId ?? null;
+  const kept = captainId === null ? new Set<number>() : await restrictedFrom(captainId, [...live.values()].filter((m) => m.participant_id !== null).map((m) => m.participant_id!));
   const picked: PickedMember[] = [];
   for (const id of ids) {
     const m = live.get(id);
     if (!m) return teamRefusal("TM_PICK_NOT_ON");
     const name = m.participant_id !== null ? m.participant_name ?? "" : m.user_name ?? "";
+    const said = m.participant_id !== null && kept.has(m.participant_id) ? ENGLISH("rt.junior") : name;
+    // A child nobody acts for now is picked for nothing new: nobody could be told, or act for them (ADR 0102). Rosters already made stand.
+    if (m.participant_id !== null && !m.reachable) return teamRefusal("TM_MEMBER_NO_GUARDIAN", { name: said });
     let minor = false;
     if (rules.ageRange) {
-      if (!m.birth_date || m.birth_date >= rules.startsOn) return teamRefusal("TM_MEMBER_BIRTH", { name, range: ageText(rules.ageRange) });
+      if (!m.birth_date || m.birth_date >= rules.startsOn) return teamRefusal("TM_MEMBER_BIRTH", { name: said, range: ageText(rules.ageRange) });
       const age = ageOn(m.birth_date, rules.startsOn);
       if ((rules.ageRange.min !== null && age < rules.ageRange.min) || (rules.ageRange.max !== null && age > rules.ageRange.max))
-        return teamRefusal("TM_MEMBER_AGE", { name, age, date: rules.startsOn, range: ageText(rules.ageRange) });
+        return teamRefusal("TM_MEMBER_AGE", { name: said, age, date: rules.startsOn, range: ageText(rules.ageRange) });
       minor = age < MINOR_AGE;
       // A young player is on a team through a guardian's account: an account that says under 18 is not.
-      if (minor && m.participant_id === null) return teamRefusal("TM_MEMBER_MINOR_ACCOUNT", { name });
+      if (minor && m.participant_id === null) return teamRefusal("TM_MEMBER_MINOR_ACCOUNT", { name: said });
     }
     if (rules.category !== "open") {
       const pair = null;
@@ -925,22 +968,25 @@ export async function rosterRefusal(
         m.participant_id === null
           ? await categoryRefusal(m.user_id!, rules.category, pair)
           : m.gender === null
-            ? teamRefusal("TM_MEMBER_GENDER", { name })
+            ? teamRefusal("TM_MEMBER_GENDER", { name: said })
             : categoryRefusalFor(m.gender, rules.category, pair);
       if (refusal) {
         // Not said (their account's, or what a guardian declared): asked for. Said, and not this event's: does not fit.
         if (refusal.code === "TM_MEMBER_GENDER") return refusal as TeamRefusal;
-        if (refusal.code === "GENDER_NEEDED") return teamRefusal("TM_MEMBER_GENDER", { name });
-        return teamRefusal(rules.category === "women" ? "TM_MEMBER_WOMEN" : "TM_MEMBER_MEN", { name });
+        if (refusal.code === "GENDER_NEEDED") return teamRefusal("TM_MEMBER_GENDER", { name: said });
+        return teamRefusal(rules.category === "women" ? "TM_MEMBER_WOMEN" : "TM_MEMBER_MEN", { name: said });
       }
     }
-    const entrant =
+    // A child is checked through the accounts that act for them now (a private venue's list is a guardian's), never the one that
+    // enrolled them once it no longer does: any one of them on the list will do (ADR 0102).
+    const entrants =
       m.participant_id === null
-        ? ({ kind: "self", userId: m.user_id!, name } as const)
-        : ({ kind: "participant", userId: m.acting_user_id ?? 0, guardianName: "", participantId: m.participant_id, name } as const);
-    if (rules.membersOnly && !(await entrantMembership(rules.venueId, entrant, today))) return teamRefusal("TM_MEMBER_MEMBERS_ONLY", { name });
-    const notHere = await entrantVenueRefusal(rules.venueId, entrant, today);
-    if (notHere) return teamRefusal("TM_MEMBER_VENUE", { name });
+        ? [{ kind: "self", userId: m.user_id!, name } as const]
+        : (await actingAccounts(m.participant_id)).map((userId) => ({ kind: "participant", userId, guardianName: "", participantId: m.participant_id!, name }) as const);
+    if (rules.membersOnly && !(await entrantMembership(rules.venueId, entrants[0], today))) return teamRefusal("TM_MEMBER_MEMBERS_ONLY", { name: said });
+    let here = false;
+    for (const entrant of entrants) if (!(await entrantVenueRefusal(rules.venueId, entrant, today))) here = true;
+    if (!here) return teamRefusal("TM_MEMBER_VENUE", { name: said });
     picked.push({ memberId: m.id, name, declaredMinor: minor, guardianAgreedAt: minor || m.participant_id !== null ? m.agreed_at : null, userId: m.user_id });
   }
   return { ok: true, value: picked };
@@ -981,17 +1027,32 @@ export async function tellMemberById(memberId: number, venueId: number | null, s
 // ------------------------------------------------------------ history
 
 export interface TeamHistory {
+  /** Read by somebody no longer on the team: only what the team played while they were on it (B118). */
+  former?: boolean;
   tournaments: { entryId: number; tournament: string; tournamentId: number; venue: string; startsOn: string; entryStatus: string; tournamentStatus: string; results: { opponent: string; score: string | null; won: boolean | null; round: number | null; stage: string }[] }[];
   leagues: { leagueId: number; league: string; venue: string; status: string; fixtures: { fixtureId: number; date: string; opponent: string; home: boolean; status: string; score: string | null; won: boolean | null }[] }[];
 }
 
+/** The days a member was on the team, from joining to leaving (the date parts of `joined_at` and `left_at`). */
+const periodOf = (m: { joined_at: string; left_at?: string | null }) => ({ from: String(m.joined_at).slice(0, 10), to: m.left_at ? String(m.left_at).slice(0, 10) : "9999-12-31" });
+
 /**
- * What a team has entered and how it went, for its members (a child's guardian
- * included): tournaments entered and each match's result, and league fixtures
- * with theirs. Nothing about who else was in it but the opposing teams' names.
+ * What a team has entered and how it went, for its members (a child's
+ * guardians included): tournaments entered and each match's result, and
+ * league fixtures with theirs. Nothing about who else was in it but the
+ * opposing teams' names. Somebody who was on the team and is no longer (or a
+ * guardian, acting for them now, of a child who was) reads the same for the
+ * days they were on it only: a tournament that started, and a league fixture
+ * played, between their joining and their leaving (B118). A former member
+ * gets results alone: no roster, messages or anything to manage.
  */
 export async function teamHistory(userId: number, teamId: number): Promise<TeamResult<TeamHistory>> {
-  if (!(await myMembers(teamId, userId)).length) return notFound();
+  const current = (await myMembers(teamId, userId)).length > 0;
+  const periods = current ? [] : ((await getDb()
+    .prepare(`SELECT m.joined_at, m.left_at FROM team_members m WHERE m.team_id = ? AND m.status IN ('left', 'removed') AND ${TEAM_MEMBER_FOR("m")}`)
+    .all(teamId, ...teamMemberArgs(userId))) as { joined_at: string; left_at: string | null }[]).map(periodOf);
+  if (!current && periods.length === 0) return notFound();
+  const during = (day: string) => current || periods.some((p) => day >= p.from && day <= p.to);
   const db = getDb();
   const entries = (await db
     .prepare(
@@ -1002,6 +1063,7 @@ export async function teamHistory(userId: number, teamId: number): Promise<TeamR
     .all(teamId)) as { entry_id: number; entry_status: string; tournament_id: number; tournament: string; starts_on: string; tournament_status: string; venue: string }[];
   const tournaments: TeamHistory["tournaments"] = [];
   for (const e of entries) {
+    if (!during(e.starts_on)) continue;
     const matches = (await db
       .prepare(
         `SELECT m.entry_a, m.entry_b, m.winner, m.score, m.round, m.stage, a.name AS name_a, b.name AS name_b
@@ -1027,21 +1089,59 @@ export async function teamHistory(userId: number, teamId: number): Promise<TeamR
     });
   }
   const { teamLeagueHistory } = await import("./team-leagues");
-  return { ok: true, value: { tournaments, leagues: await teamLeagueHistory(teamId) } };
+  const leagues = (await teamLeagueHistory(teamId))
+    .map((l) => ({ ...l, fixtures: l.fixtures.filter((f) => during(f.date)) }))
+    .filter((l) => current || l.fixtures.length > 0);
+  return { ok: true, value: { ...(current ? {} : { former: true }), tournaments, leagues } };
 }
 
 // ------------------------------------------------------------ their own data
 
-/** What the data export holds of an account's teams: its places on them, and the children it acts for. Nothing about others on the team. */
+/**
+ * What the data export holds of an account's teams (ADR 0102), nothing about others on the team:
+ *
+ * - its own places on teams, with what it declared;
+ * - the places of children it acts for now (whoever enrolled them), with what was declared for them and whether it enrolled them;
+ * - for a child it enrolled and no longer acts for (its guardianship revoked or paused), its own act and nothing of the child's: when
+ *   it put a child on a team, the team's name as recorded with that act, and when it agreed; and when it took a child off. Never the
+ *   child's name, date of birth or gender as declared, what happened on the team since, or the team as it is now. Nothing is deleted
+ *   to keep it out: the rows stay the child's (and the team's) record.
+ */
 export async function teamsExport(userId: number): Promise<unknown[]> {
-  return (await getDb()
+  const db = getDb();
+  const own = (await db
     .prepare(
       `SELECT t.name AS team, t.sport, m.role, m.status, m.joined_at, m.left_at, m.birth_date AS declared_birth_date, m.gender AS declared_gender,
-              CASE WHEN m.participant_id IS NULL THEN NULL ELSE p.display_name END AS on_behalf_of, m.agreed_at AS guardian_agreed_at
-         FROM team_members m JOIN teams t ON t.id = m.team_id LEFT JOIN participants p ON p.id = m.participant_id
-        WHERE m.user_id = ? OR m.acting_user_id = ? ORDER BY m.id`
+              NULL AS on_behalf_of, NULL AS guardian_agreed_at
+         FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? ORDER BY m.id`
     )
-    .all(userId, userId)) as unknown[];
+    .all(userId)) as Record<string, unknown>[];
+  const children = (await db
+    .prepare(
+      `SELECT t.name AS team, t.sport, m.role, m.status, m.joined_at, m.left_at, m.birth_date AS declared_birth_date, m.gender AS declared_gender,
+              p.display_name AS on_behalf_of, m.agreed_at AS guardian_agreed_at, (m.acting_user_id IS NOT DISTINCT FROM ?) AS enrolled_by_you
+         FROM team_members m JOIN teams t ON t.id = m.team_id JOIN participants p ON p.id = m.participant_id
+        WHERE ${ACTS_FOR("p")} ORDER BY m.id`
+    )
+    .all(userId, userId, userId)) as Record<string, unknown>[];
+  const enrolled = (await db
+    .prepare(
+      `SELECT 'you put a child on a team, and no longer act for them' AS record, m.joined_at AS enrolled_at, m.agreed_at AS guardian_agreed_at,
+              (SELECT e.detail FROM participant_events e WHERE e.participant_id = m.participant_id AND e.action = 'team.joined' AND e.actor_user_id = ?
+                ORDER BY abs(extract(epoch FROM (e.created_at - (m.joined_at::timestamp AT TIME ZONE 'UTC')))), e.id LIMIT 1) AS team_when_enrolled
+         FROM team_members m JOIN participants p ON p.id = m.participant_id
+        WHERE m.acting_user_id = ? AND (${ACTS_FOR("p")}) IS NOT TRUE ORDER BY m.id`
+    )
+    .all(userId, userId, userId, userId)) as Record<string, unknown>[];
+  const tookOff = (await db
+    .prepare(
+      `SELECT 'you took a child off a team, and no longer act for them' AS record, e.created_at AS at, e.detail AS team_then
+         FROM participant_events e JOIN participants p ON p.id = e.participant_id
+        WHERE e.actor_user_id = ? AND e.action = 'team.left' AND (${ACTS_FOR("p")}) IS NOT TRUE
+          AND EXISTS (SELECT 1 FROM participant_guardians g WHERE g.participant_id = p.id AND g.user_id = ?) ORDER BY e.id`
+    )
+    .all(userId, userId, userId, userId)) as Record<string, unknown>[];
+  return [...own, ...children, ...enrolled, ...tookOff.map((r) => ({ ...r, at: r.at instanceof Date ? r.at.toISOString() : r.at }))];
 }
 
 /** What a participant's own record holds of teams, for their export. */
@@ -1075,12 +1175,15 @@ async function anonymiseHistory(memberIds: number[], anonymous: string): Promise
 
 /**
  * An account erased: off every team, and the captaincy handed to the longest-standing member who has an account of their own and has said
- * they are an adult, else the team archived and withdrawn from what it is entered in; invitations they sent are cancelled; the children
- * they act for come off (only the guardian could have put them on). What they played stays in the events' records, their name anonymised.
+ * they are an adult, else the team archived and withdrawn from what it is entered in; invitations they sent are cancelled. What they
+ * played stays in the events' records, their name anonymised. A child they enrolled is not taken off: the place is the child's (ADR
+ * 0102). One another guardian acts for stays as it was; one nobody is left to act for stays too, flagged as needing a guardian for the
+ * captain's and staff's review, unless the team was archived here for want of a captain, when the child's record goes with the
+ * guardian's as before (lib/participants.ts `eraseGuardian`). The enrolment's account link goes with the account.
  */
 export async function forgetTeamsOfUser(userId: number, anonymous: string): Promise<void> {
   const db = getDb();
-  const live = (await db.prepare("SELECT id, team_id, role FROM team_members WHERE (user_id = ? OR acting_user_id = ?) AND status = 'member'").all(userId, userId)) as {
+  const live = (await db.prepare("SELECT id, team_id, role FROM team_members WHERE user_id = ? AND status = 'member'").all(userId)) as {
     id: number;
     team_id: number;
     role: MemberRole;
@@ -1106,12 +1209,13 @@ export async function forgetTeamsOfUser(userId: number, anonymous: string): Prom
     }
     await dropFromRosters(m.id, "left");
   }
-  const all = (await db.prepare("SELECT id FROM team_members WHERE user_id = ? OR acting_user_id = ?").all(userId, userId)) as { id: number }[];
+  const all = (await db.prepare("SELECT id FROM team_members WHERE user_id = ?").all(userId)) as { id: number }[];
   await anonymiseHistory(
     all.map((r) => r.id),
     anonymous
   );
-  await db.prepare("DELETE FROM team_members WHERE user_id = ? OR acting_user_id = ?").run(userId, userId);
+  await db.prepare("DELETE FROM team_members WHERE user_id = ?").run(userId);
+  await db.prepare("UPDATE team_members SET acting_user_id = NULL WHERE acting_user_id = ?").run(userId);
   await db.prepare("UPDATE team_invitations SET cancelled_at = COALESCE(cancelled_at, datetime('now')) WHERE invited_by = ? AND used_at IS NULL").run(userId);
 }
 
@@ -1128,12 +1232,20 @@ export async function forgetTeamsOfParticipant(participantId: number, anonymous:
 }
 
 /**
- * Retention: left and removed members are forgotten after a year (what they played stays in the events' own records, by the name it
- * carried), and invitations long past their time are deleted. Returns how many of each.
+ * Retention: a year after a member left or was taken off, what they declared for events (a date of birth, woman or man) is cleared,
+ * being of use only for an event to come; the row itself stays, as long as the account or the child's record does, as the link
+ * between them and the team that their history of it (`teamHistory`) and *Past competitions* read (B118): which team, when they
+ * joined and left, and for a child who enrolled them and when that guardian agreed. Invitations long past their time are deleted.
+ * Returns how many of each.
  */
 export async function teamHousekeeping(): Promise<{ members: number; invitations: number }> {
   const db = getDb();
-  const done = await db.prepare(`DELETE FROM team_members WHERE status <> 'member' AND left_at < datetime('now', '-${LEFT_MEMBER_KEEP_DAYS} days')`).run();
+  const done = await db
+    .prepare(
+      `UPDATE team_members SET birth_date = NULL, gender = NULL
+        WHERE status <> 'member' AND left_at < datetime('now', '-${LEFT_MEMBER_KEEP_DAYS} days') AND (birth_date IS NOT NULL OR gender IS NOT NULL)`
+    )
+    .run();
   const inv = await db.prepare("DELETE FROM team_invitations WHERE expires_at < datetime('now', '-2 days')").run();
   return { members: done.changes, invitations: inv.changes };
 }

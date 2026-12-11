@@ -9,7 +9,7 @@ import { formatMinute } from "./interval";
 import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { blockSlots, offerSlotPlace, venueHours } from "./store";
-import { TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
+import { restrictedFrom, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 import { parseRules, RANK_KEYS, readRules, type CompetitionRules, type RankKey, type ScoringRules } from "./tournament-rules";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { rosterRefusal, teamForEntry, teamRefusal, tellMemberById, tellRoster, firstName, type EventRules, type TeamRefusal, type TeamResult } from "./teams";
@@ -1504,7 +1504,17 @@ export interface FixtureView {
 }
 
 export interface TeamLeagueDetail extends TeamLeague {
-  entered: { id: number; name: string; withdrawn: boolean; homeCourtId: number | null; teamId?: number | null; captain?: boolean; blackouts?: string[]; roster?: { memberId: number | null; name: string; junior: boolean }[] }[];
+  entered: {
+    id: number;
+    name: string;
+    withdrawn: boolean;
+    homeCourtId: number | null;
+    teamId?: number | null;
+    captain?: boolean;
+    blackouts?: string[];
+    /** `needsGuardian`, to staff and the team's captain only: a child on it nobody acts for now, kept for review (ADR 0102). */
+    roster?: { memberId: number | null; name: string; junior: boolean; needsGuardian?: boolean }[];
+  }[];
   fixtures: FixtureView[];
   standings: TeamStanding[];
   /** The league teams this viewer captains, or is on (their member ids on the roster). */
@@ -1523,7 +1533,7 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
   const db = getDb();
   const viewer = opts.viewerId ?? null;
   const teams = (await db.prepare(`${LT_SELECT} WHERE x.league_id = ? ORDER BY x.id`).all(id)) as LeagueTeamRow[];
-  // The viewer's teams: on it themself, or through a child they put on it while they still act for the child (S41).
+  // The viewer's teams: on it themself, or through a child on it whom they act for now, whoever enrolled them (S41, ADR 0102).
   const mineRows = viewer === null ? [] : ((await db
     .prepare(
       `SELECT x.id AS league_team_id, (t.captain_user_id = ?) AS captain FROM team_league_teams x JOIN teams t ON t.id = x.team_id
@@ -1540,15 +1550,23 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
   const blackouts = new Map<number, Set<string>>();
   if (opts.forStaff)
     for (const t of teams) blackouts.set(t.id, new Set(((await db.prepare("SELECT date FROM team_league_blackouts WHERE league_team_id = ?").all(t.id)) as { date: string }[]).map((r) => r.date)));
-  // Who may be named in a lineup: a child only to staff, the captain of their own side, and their own guardian while they still act
-  // for the child (`own`: a former guardian sees the public form, as anybody else, S41).
+  // Who may be named in a lineup: a child only to staff, the captain of their own side, and their own guardians while they act for
+  // the child (`own`: a former guardian sees the public form, as anybody else, S41); not to a captain a safeguarding step keeps from
+  // the child (`kept`, ADR 0102).
   const lineups = (await db
     .prepare(
-      `SELECT l.fixture_id, l.rubber_no, l.side, l.name, l.is_junior, l.team_member_id, ${TEAM_MEMBER_FOR("m")} AS own
+      `SELECT l.fixture_id, l.rubber_no, l.side, l.name, l.is_junior, l.team_member_id, m.participant_id, ${TEAM_MEMBER_FOR("m")} AS own
          FROM team_fixture_lineups l LEFT JOIN team_members m ON m.id = l.team_member_id
         WHERE l.fixture_id IN (${fixtures.map((f) => f.id).join(",") || "NULL"}) ORDER BY l.fixture_id, l.rubber_no, l.id`
     )
-    .all(...teamMemberArgs(viewer ?? 0))) as { fixture_id: number; rubber_no: number; side: Side; name: string; is_junior: boolean; team_member_id: number | null; own: boolean | null }[];
+    .all(...teamMemberArgs(viewer ?? 0))) as { fixture_id: number; rubber_no: number; side: Side; name: string; is_junior: boolean; team_member_id: number | null; participant_id: number | null; own: boolean | null }[];
+  const rosterChildren = viewer === null || !mine.some((m) => m.captain) ? [] : ((await db
+    .prepare(
+      `SELECT DISTINCT m.participant_id FROM team_league_roster r JOIN team_members m ON m.id = r.team_member_id
+        WHERE r.league_team_id IN (SELECT id FROM team_league_teams WHERE league_id = ?) AND m.participant_id IS NOT NULL`
+    )
+    .all(id)) as { participant_id: number }[]).map((r) => r.participant_id);
+  const kept = viewer === null ? new Set<number>() : await restrictedFrom(viewer, [...rosterChildren, ...lineups.map((l) => l.participant_id ?? 0).filter((x) => x > 0)]);
   const fixtureViews: FixtureView[] = fixtures.map((f) => {
     const mineSide: FixtureView["mine"] = (() => {
       if (mineIds.has(f.home_team) && mine.find((m) => m.leagueTeamId === f.home_team)?.captain) return { side: "home", leagueTeamId: f.home_team };
@@ -1586,8 +1604,9 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
       view.lineup = rows.map((l) => {
         const ownSideCaptain = mine.some((m) => m.captain && m.leagueTeamId === (l.side === "home" ? f.home_team : f.away_team));
         const ownGuardian = viewer !== null && l.own === true;
-        // A child is named only to staff, their own side's captain and their own guardian; an adult by first name, staff by the full name.
-        const name = l.is_junior ? (opts.forStaff || ownSideCaptain || ownGuardian ? l.name : "") : opts.forStaff ? l.name : firstName(l.name);
+        const captainMay = ownSideCaptain && !kept.has(l.participant_id ?? 0);
+        // A child is named only to staff, their own side's captain and their own guardians; an adult by first name, staff by the full name.
+        const name = l.is_junior ? (opts.forStaff || captainMay || ownGuardian ? l.name : "") : opts.forStaff ? l.name : firstName(l.name);
         return { rubber: l.rubber_no, side: l.side, name, junior: l.is_junior, memberId: l.team_member_id };
       });
     return view;
@@ -1606,15 +1625,26 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
     if (own || opts.forStaff) {
       const roster = (await db
         .prepare(
-          `SELECT r.team_member_id, r.name, (m.participant_id IS NOT NULL) AS junior, ${TEAM_MEMBER_FOR("m")} AS own FROM team_league_roster r
-             LEFT JOIN team_members m ON m.id = r.team_member_id WHERE r.league_team_id = ? ORDER BY r.id`
+          `SELECT r.team_member_id, r.name, (m.participant_id IS NOT NULL) AS junior, m.participant_id, ${TEAM_MEMBER_FOR("m")} AS own,
+                  (m.status = 'member' AND NOT ${TEAM_MEMBER_REACHABLE("m")}) AS needs_guardian
+             FROM team_league_roster r LEFT JOIN team_members m ON m.id = r.team_member_id WHERE r.league_team_id = ? ORDER BY r.id`
         )
-        .all(...teamMemberArgs(viewer ?? 0), t.id)) as { team_member_id: number | null; name: string; junior: boolean | null; own: boolean | null }[];
+        .all(...teamMemberArgs(viewer ?? 0), t.id)) as { team_member_id: number | null; name: string; junior: boolean | null; participant_id: number | null; own: boolean | null; needs_guardian: boolean | null }[];
+      const reviews = opts.forStaff || own?.captain === true;
       row.roster = roster.map((r) => ({
         memberId: r.team_member_id,
         junior: r.junior === true,
-        // A child by name to staff, their team's captain and their own guardian while they still act for the child (S41).
-        name: r.junior === true ? (opts.forStaff || own?.captain || (viewer !== null && r.own === true) ? r.name : "") : opts.forStaff ? r.name : firstName(r.name),
+        // A child by name to staff, their team's captain (unless a safeguarding step keeps them from the child) and their own
+        // guardians while they act for the child (S41, ADR 0102).
+        name:
+          r.junior === true
+            ? opts.forStaff || (own?.captain && !kept.has(r.participant_id ?? 0)) || (viewer !== null && r.own === true)
+              ? r.name
+              : ""
+            : opts.forStaff
+              ? r.name
+              : firstName(r.name),
+        ...(reviews && r.needs_guardian === true ? { needsGuardian: true } : {}),
       }));
       row.teamId = t.team_id;
     }

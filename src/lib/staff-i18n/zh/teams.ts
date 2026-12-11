@@ -36,6 +36,7 @@ const zh: Record<keyof typeof en, string> = {
   "tl.teams": "队伍（{n}/{max}）",
   "tl.withdrawn": "已退出",
   "tl.rosterCount": "名单 {n} 人",
+  "tl.needsGuardian": "{n} 人需要监护人",
   "tl.home": "主场场地 {court}",
   "tl.cannotPlay": "无法在 {dates} 比赛",
   "tl.removeTeam": "移出队伍",

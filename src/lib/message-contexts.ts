@@ -3,7 +3,7 @@ import { slotStartsAt, todayISO, addDays } from "./time";
 import { venueZoneOf } from "./zones";
 import { isDeclaredMinor, shortName } from "./public-names";
 import { lockYouthSeat, youthGroupOf, youthSeats } from "./youth-messages";
-import { TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
+import { actingAccounts, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 
 /**
  * The contexts a message can be written in, and who is in each (docs/features/player-messages.md; ADR 0039).
@@ -151,16 +151,16 @@ async function teamContext(id: number): Promise<Context | null> {
   if (!t) return null;
   const members = (await db
     .prepare(
-      `SELECT m.user_id, m.participant_id, m.acting_user_id, u.name AS user_name, p.display_name AS participant_name
+      `SELECT m.user_id, m.participant_id, u.name AS user_name, p.display_name AS participant_name
          FROM team_members m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN participants p ON p.id = m.participant_id
         WHERE m.team_id = ? AND m.status = 'member' AND ${TEAM_MEMBER_REACHABLE("m")}`
     )
-    .all(id)) as { user_id: number | null; participant_id: number | null; acting_user_id: number | null; user_name: string | null; participant_name: string | null }[];
+    .all(id)) as { user_id: number | null; participant_id: number | null; user_name: string | null; participant_name: string | null }[];
   const parts: { userId: number; from: SeatLabel }[] = [];
-  // A child's seat is the account that put them on, while it still acts for them: a former guardian has none (S41).
+  // A child's seat is every account that acts for them now, whoever enrolled them: a former guardian has none (S41, ADR 0102).
   for (const m of members) {
     if (m.participant_id !== null) {
-      if (m.acting_user_id !== null) parts.push({ userId: m.acting_user_id, from: { g: [shortName(m.participant_name ?? "")] } });
+      for (const userId of await actingAccounts(m.participant_id)) parts.push({ userId, from: { g: [shortName(m.participant_name ?? "")] } });
     } else if (m.user_id !== null) parts.push({ userId: m.user_id, from: { n: firstName(m.user_name ?? "") } });
   }
   return {
@@ -411,7 +411,7 @@ export async function lockSeat(kind: ContextKind, id: number, userId: number): P
     await db.prepare("SELECT 1 FROM open_games WHERE id = ? FOR SHARE").get(id);
     await db.prepare("SELECT 1 FROM open_game_players WHERE game_id = ? AND user_id = ? FOR SHARE").get(id, userId);
   } else if (kind === "team") {
-    await db.prepare("SELECT 1 FROM team_members WHERE team_id = ? AND (user_id = ? OR acting_user_id = ?) AND status = 'member' FOR SHARE").all(id, userId, userId);
+    await db.prepare(`SELECT 1 FROM team_members m WHERE m.team_id = ? AND ${TEAM_MEMBER_FOR("m")} AND m.status = 'member' FOR SHARE`).all(id, ...teamMemberArgs(userId));
   } else if (kind === "opponent_match") {
     // Withdrawing ends a match under this row's lock: a message being written waits for it, or it for the message.
     await db.prepare("SELECT 1 FROM opponent_requests WHERE id = ? FOR SHARE").get(id);
