@@ -3,6 +3,7 @@ import { slotStartsAt, todayISO, addDays } from "./time";
 import { venueZoneOf } from "./zones";
 import { isDeclaredMinor, shortName } from "./public-names";
 import { lockYouthSeat, youthGroupOf, youthSeats } from "./youth-messages";
+import { TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 
 /**
  * The contexts a message can be written in, and who is in each (docs/features/player-messages.md; ADR 0039).
@@ -152,10 +153,11 @@ async function teamContext(id: number): Promise<Context | null> {
     .prepare(
       `SELECT m.user_id, m.participant_id, m.acting_user_id, u.name AS user_name, p.display_name AS participant_name
          FROM team_members m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN participants p ON p.id = m.participant_id
-        WHERE m.team_id = ? AND m.status = 'member'`
+        WHERE m.team_id = ? AND m.status = 'member' AND ${TEAM_MEMBER_REACHABLE("m")}`
     )
     .all(id)) as { user_id: number | null; participant_id: number | null; acting_user_id: number | null; user_name: string | null; participant_name: string | null }[];
   const parts: { userId: number; from: SeatLabel }[] = [];
+  // A child's seat is the account that put them on, while it still acts for them: a former guardian has none (S41).
   for (const m of members) {
     if (m.participant_id !== null) {
       if (m.acting_user_id !== null) parts.push({ userId: m.acting_user_id, from: { g: [shortName(m.participant_name ?? "")] } });
@@ -444,9 +446,9 @@ export async function candidateContexts(userId: number): Promise<{ kind: Context
     await db
       .prepare(
         `SELECT DISTINCT t.id FROM team_members m JOIN teams t ON t.id = m.team_id
-          WHERE (m.user_id = ? OR m.acting_user_id = ?) AND m.status = 'member' AND (t.status = 'active' OR t.archived_at >= ?)`
+          WHERE ${TEAM_MEMBER_FOR("m")} AND m.status = 'member' AND (t.status = 'active' OR t.archived_at >= ?)`
       )
-      .all(userId, userId, stampSince)
+      .all(...teamMemberArgs(userId), stampSince)
   );
   add(
     "group",

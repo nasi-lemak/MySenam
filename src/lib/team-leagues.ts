@@ -9,6 +9,7 @@ import { formatMinute } from "./interval";
 import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { blockSlots, offerSlotPlace, venueHours } from "./store";
+import { TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
 import { parseRules, RANK_KEYS, readRules, type CompetitionRules, type RankKey, type ScoringRules } from "./tournament-rules";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { rosterRefusal, teamForEntry, teamRefusal, tellMemberById, tellRoster, firstName, type EventRules, type TeamRefusal, type TeamResult } from "./teams";
@@ -1522,12 +1523,13 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
   const db = getDb();
   const viewer = opts.viewerId ?? null;
   const teams = (await db.prepare(`${LT_SELECT} WHERE x.league_id = ? ORDER BY x.id`).all(id)) as LeagueTeamRow[];
+  // The viewer's teams: on it themself, or through a child they put on it while they still act for the child (S41).
   const mineRows = viewer === null ? [] : ((await db
     .prepare(
       `SELECT x.id AS league_team_id, (t.captain_user_id = ?) AS captain FROM team_league_teams x JOIN teams t ON t.id = x.team_id
-        WHERE x.league_id = ? AND EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND m.status = 'member' AND (m.user_id = ? OR m.acting_user_id = ?))`
+        WHERE x.league_id = ? AND EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND m.status = 'member' AND ${TEAM_MEMBER_FOR("m")})`
     )
-    .all(viewer, id, viewer, viewer)) as { league_team_id: number; captain: boolean }[]);
+    .all(viewer, id, ...teamMemberArgs(viewer))) as { league_team_id: number; captain: boolean }[]);
   const mine = mineRows.map((r) => ({ leagueTeamId: r.league_team_id, captain: r.captain === true }));
   const mineIds = new Set(mine.map((m) => m.leagueTeamId));
   const fixtures = (await db
@@ -1538,15 +1540,15 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
   const blackouts = new Map<number, Set<string>>();
   if (opts.forStaff)
     for (const t of teams) blackouts.set(t.id, new Set(((await db.prepare("SELECT date FROM team_league_blackouts WHERE league_team_id = ?").all(t.id)) as { date: string }[]).map((r) => r.date)));
-  // Who may be named in a lineup: a child only to staff, the captain of their own side, and their own guardian.
+  // Who may be named in a lineup: a child only to staff, the captain of their own side, and their own guardian while they still act
+  // for the child (`own`: a former guardian sees the public form, as anybody else, S41).
   const lineups = (await db
     .prepare(
-      `SELECT l.fixture_id, l.rubber_no, l.side, l.name, l.is_junior, l.team_member_id,
-              m.acting_user_id, m.user_id
+      `SELECT l.fixture_id, l.rubber_no, l.side, l.name, l.is_junior, l.team_member_id, ${TEAM_MEMBER_FOR("m")} AS own
          FROM team_fixture_lineups l LEFT JOIN team_members m ON m.id = l.team_member_id
         WHERE l.fixture_id IN (${fixtures.map((f) => f.id).join(",") || "NULL"}) ORDER BY l.fixture_id, l.rubber_no, l.id`
     )
-    .all()) as { fixture_id: number; rubber_no: number; side: Side; name: string; is_junior: boolean; team_member_id: number | null; acting_user_id: number | null; user_id: number | null }[];
+    .all(...teamMemberArgs(viewer ?? 0))) as { fixture_id: number; rubber_no: number; side: Side; name: string; is_junior: boolean; team_member_id: number | null; own: boolean | null }[];
   const fixtureViews: FixtureView[] = fixtures.map((f) => {
     const mineSide: FixtureView["mine"] = (() => {
       if (mineIds.has(f.home_team) && mine.find((m) => m.leagueTeamId === f.home_team)?.captain) return { side: "home", leagueTeamId: f.home_team };
@@ -1583,7 +1585,7 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
     if (rows.length > 0)
       view.lineup = rows.map((l) => {
         const ownSideCaptain = mine.some((m) => m.captain && m.leagueTeamId === (l.side === "home" ? f.home_team : f.away_team));
-        const ownGuardian = viewer !== null && l.acting_user_id === viewer;
+        const ownGuardian = viewer !== null && l.own === true;
         // A child is named only to staff, their own side's captain and their own guardian; an adult by first name, staff by the full name.
         const name = l.is_junior ? (opts.forStaff || ownSideCaptain || ownGuardian ? l.name : "") : opts.forStaff ? l.name : firstName(l.name);
         return { rubber: l.rubber_no, side: l.side, name, junior: l.is_junior, memberId: l.team_member_id };
@@ -1604,14 +1606,15 @@ export async function teamLeagueDetail(id: number, opts: { viewerId?: number | n
     if (own || opts.forStaff) {
       const roster = (await db
         .prepare(
-          `SELECT r.team_member_id, r.name, (m.participant_id IS NOT NULL) AS junior, m.acting_user_id FROM team_league_roster r
+          `SELECT r.team_member_id, r.name, (m.participant_id IS NOT NULL) AS junior, ${TEAM_MEMBER_FOR("m")} AS own FROM team_league_roster r
              LEFT JOIN team_members m ON m.id = r.team_member_id WHERE r.league_team_id = ? ORDER BY r.id`
         )
-        .all(t.id)) as { team_member_id: number | null; name: string; junior: boolean | null; acting_user_id: number | null }[];
+        .all(...teamMemberArgs(viewer ?? 0), t.id)) as { team_member_id: number | null; name: string; junior: boolean | null; own: boolean | null }[];
       row.roster = roster.map((r) => ({
         memberId: r.team_member_id,
         junior: r.junior === true,
-        name: r.junior === true ? (opts.forStaff || own?.captain || r.acting_user_id === viewer ? r.name : "") : opts.forStaff ? r.name : firstName(r.name),
+        // A child by name to staff, their team's captain and their own guardian while they still act for the child (S41).
+        name: r.junior === true ? (opts.forStaff || own?.captain || (viewer !== null && r.own === true) ? r.name : "") : opts.forStaff ? r.name : firstName(r.name),
       }));
       row.teamId = t.team_id;
     }

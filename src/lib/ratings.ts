@@ -19,7 +19,7 @@ import {
 } from "./rating-math";
 import { toCsv } from "./export";
 import { DECIDED_STATUS, invalidResult, sqlList } from "./rating-eligibility";
-import { ACTS_FOR } from "./participants";
+import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
 import { todayISO } from "./time";
 import type { Refusal } from "./types";
 
@@ -1330,9 +1330,9 @@ export async function myRatings(userId: number): Promise<MyRatings> {
   const mine = (await getDb()
     .prepare(
       `SELECT DISTINCT t.id, t.name FROM teams t JOIN team_members m ON m.team_id = t.id
-        WHERE m.status = 'member' AND (m.user_id = ? OR m.acting_user_id = ?) ORDER BY t.name, t.id`
+        WHERE m.status = 'member' AND ${TEAM_MEMBER_FOR("m")} ORDER BY t.name, t.id`
     )
-    .all(userId, userId)) as { id: number; name: string }[];
+    .all(...teamMemberArgs(userId))) as { id: number; name: string }[];
   const teams: MyRatings["teams"] = [];
   for (const t of mine) {
     const pools = await poolsOf("team", t.id, rules);
@@ -1475,14 +1475,15 @@ export async function ratingHistory(
   });
 }
 
-/** May this account see this subject's ratings: its own, or a child it acts for. */
+/** May this account see this subject's ratings: its own, a child it acts for, or a team it is on or has put a child on whom it still acts for. */
 export async function mayViewSubject(userId: number, subject: { kind: SubjectKind; id: number }): Promise<boolean> {
   if (subject.kind === "user") return subject.id === userId;
   if (subject.kind === "participant") {
     const row = await getDb().prepare(`SELECT p.id FROM participants p WHERE p.id = ? AND ${ACTS_FOR("p")}`).get(subject.id, userId, userId);
     return !!row;
   }
-  const row = await getDb().prepare("SELECT 1 AS x FROM team_members WHERE team_id = ? AND status = 'member' AND (user_id = ? OR acting_user_id = ?)").get(subject.id, userId, userId);
+  // A team: a member, or a child's guardian while they still act for the child (S41).
+  const row = await getDb().prepare(`SELECT 1 AS x FROM team_members m WHERE m.team_id = ? AND m.status = 'member' AND ${TEAM_MEMBER_FOR("m")}`).get(subject.id, ...teamMemberArgs(userId));
   return !!row;
 }
 

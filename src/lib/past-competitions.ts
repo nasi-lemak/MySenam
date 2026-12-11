@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import type { PartnerHistory } from "./entry-partners";
-import { ACTS_FOR } from "./participants";
+import { ACTS_FOR, TEAM_MEMBER_FOR, teamMemberArgs } from "./participants";
 
 /**
  * "Past competitions" (docs/features/tournaments.md#past-competitions): on the account page, below *Your matches*, every
@@ -289,9 +289,9 @@ async function pastTeamLeagues(userId: number): Promise<PastCompetition[]> {
       `SELECT DISTINCT x.league_id, x.id AS league_team_id, x.status AS team_status, m.user_id, p.display_name
          FROM team_league_teams x JOIN teams t ON t.id = x.team_id JOIN team_leagues l ON l.id = x.league_id
          JOIN team_members m ON m.team_id = t.id AND m.status IN ('member', 'left') LEFT JOIN participants p ON p.id = m.participant_id
-        WHERE l.status IN ('finished', 'closed') AND (m.user_id = ? OR (m.acting_user_id = ? AND (m.participant_id IS NULL OR ${ACTS_FOR("p")})))`
+        WHERE l.status IN ('finished', 'closed') AND ${TEAM_MEMBER_FOR("m")}`
     )
-    .all(userId, userId, userId, userId)) as { league_id: number; league_team_id: number; team_status: string; user_id: number | null; display_name: string | null }[];
+    .all(...teamMemberArgs(userId))) as { league_id: number; league_team_id: number; team_status: string; user_id: number | null; display_name: string | null }[];
   const forOf = new Map<number, string | null>();
   for (const r of rows) {
     const before = forOf.get(r.league_team_id);
@@ -345,9 +345,9 @@ async function pastLadderSeasons(userId: number): Promise<PastCompetition[]> {
     .prepare(
       `SELECT DISTINCT lp.id, lp.ladder_id, m.user_id, p.display_name FROM ladder_players lp
          JOIN team_members m ON m.team_id = lp.team_id AND m.status IN ('member', 'left') LEFT JOIN participants p ON p.id = m.participant_id
-        WHERE lp.team_id IS NOT NULL AND (m.user_id = ? OR (m.acting_user_id = ? AND (m.participant_id IS NULL OR ${ACTS_FOR("p")})))`
+        WHERE lp.team_id IS NOT NULL AND ${TEAM_MEMBER_FOR("m")}`
     )
-    .all(userId, userId, userId, userId)) as { id: number; ladder_id: number; user_id: number | null; display_name: string | null }[];
+    .all(...teamMemberArgs(userId))) as { id: number; ladder_id: number; user_id: number | null; display_name: string | null }[];
   for (const r of teamRows) {
     const before = mine.get(r.id);
     const forName = r.user_id === userId || (before && before.forName === null) ? null : before ? `${before.forName}, ${r.display_name ?? ""}` : (r.display_name ?? null);
