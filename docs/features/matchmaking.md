@@ -1150,7 +1150,9 @@ start), results to confirm, ladder challenges to
 answer, matches to arrange or (for a team's captain) report, people asking to
 join a group they organise and a group's standing invitation; then the next
 game they host or play in, the next competition match and their team's next
-fixture. What needs an answer comes first, soonest first, at most eight in
+fixture. A match between two sides the account answers for (two of its children) is one item, naming each child of
+its own on it and marked *Both sides yours*; one the venue settles counts as a match to play
+([your matches](tournaments.md#your-matches)). What needs an answer comes first, soonest first, at most eight in
 all; each with its words (a phrase in every language), the page where it is
 answered, and when: the day and time it happens (*Today at 8:00 PM*) and,
 where there is a deadline, *Answer by* it; never an ISO date. Answered, an

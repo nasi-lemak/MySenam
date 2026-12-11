@@ -33,6 +33,8 @@ function actionText(t: T, a: MatchAction): string {
       return t("ym.action.report");
     case "disputed":
       return t("ym.action.disputed");
+    case "venue":
+      return t("ym.action.venue");
     default:
       return t("ym.action.play");
   }
@@ -154,6 +156,7 @@ export function MyMatches() {
                     {m.opponent ? t("ym.vs", { name: m.opponent }) : t("ym.tbd")}
                     {m.forName && <span className="ml-2 text-xs font-normal text-slate-600">{t("ym.for", { name: m.forName })}</span>}
                     {m.asPartner && <span className="ml-2 text-xs font-normal text-slate-600">{t("ym.asPartner")}</span>}
+                    {m.alsoFor && <span className="ml-2 text-xs font-normal text-slate-600">{t("ym.bothSides")}</span>}
                   </div>
                   <div className="text-slate-600">
                     {timed

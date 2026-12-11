@@ -10,8 +10,18 @@ import type { MatchAction, MyMatch } from "../../src/lib/my-matches";
  * competition's own detail (`tournamentDetail` and `namedForThePublic`, `leagueDetail`, the ladder's `myPlaces` and
  * `partnerPlaces`, `teamLeagueDetail`), as the competition's pages read it. Kept for the tests only, as the reference the
  * batched reads of lib/my-matches.ts must give the same answer as (tests/my-matches-reads.test.ts): what the pages show
- * is the authority on who the other side is, how they are named and what waits on the match.
+ * is the authority on who the other side is, how they are named and what waits on the match. A match between two sides
+ * the account answers for is listed once (B149), as the pages' own rules on who reports and answers say.
  */
+
+/** The two sides as the account holds them: the side it holds before one it partners, its own before a child's, then the first-named. */
+function order<S extends { participantId: number | null; asPartner: boolean }>(a: number | null, b: number | null, mine: Map<number, S>): { side: number; other: number | null; both: boolean } {
+  const onA = a !== null && mine.has(a);
+  const onB = b !== null && mine.has(b);
+  if (!onA || !onB) return onA ? { side: a!, other: b, both: false } : { side: b!, other: a, both: false };
+  const rank = (s: S) => (s.asPartner ? 2 : 0) + (s.participantId === null ? 0 : 1);
+  return rank(mine.get(b!)!) < rank(mine.get(a!)!) ? { side: b!, other: a!, both: true } : { side: a!, other: b!, both: true };
+}
 
 const zones = new Map<number, string>();
 async function zoneOf(venueId: number): Promise<string> {
@@ -36,8 +46,7 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
   const { namedForThePublic } = await import("../../src/lib/public-names");
   const { openReports, REPORT_STANDS_HOURS } = await import("../../src/lib/match-reports");
   const mine = await myEntries(userId);
-  // A match between two entries this account answers for is the venue's to settle, and is listed for neither.
-  const open = (await tournamentMatchesOf([...mine.keys()])).filter((m) => (m.entryA !== null && mine.has(m.entryA)) !== (m.entryB !== null && mine.has(m.entryB)));
+  const open = await tournamentMatchesOf([...mine.keys()]);
   const ids = new Set(open.map((m) => m.id));
   const out: MyMatch[] = [];
   for (const tournamentId of new Set(open.map((m) => m.tournamentId))) {
@@ -49,21 +58,21 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
     const today = todayISO(zone);
     for (const m of d.matches) {
       if (!ids.has(m.id)) continue;
-      const onA = m.a !== null && mine.has(m.a);
-      const side = onA ? m.a! : m.b!;
-      const other = onA ? m.b : m.a;
+      const { side, other, both } = order(m.a, m.b, mine);
       const report = reports.find((r) => r.matchId === m.id);
       const action: MatchAction =
         d.resultsBy === "players" && other !== null
           ? report?.status === "disputed"
             ? { kind: "disputed" }
-            : report && report.entryId === side
-              ? { kind: "waiting" }
-              : report
-                ? { kind: "confirm", by: plusHours(report.createdAt, REPORT_STANDS_HOURS) }
-                : m.date !== null && m.date <= today
-                  ? { kind: "report" }
-                  : { kind: "play" }
+            : both
+              ? { kind: "venue" }
+              : report && report.entryId === side
+                ? { kind: "waiting" }
+                : report
+                  ? { kind: "confirm", by: plusHours(report.createdAt, REPORT_STANDS_HOURS) }
+                  : m.date !== null && m.date <= today
+                    ? { kind: "report" }
+                    : { kind: "play" }
           : { kind: "play" };
       const e = mine.get(side)!;
       out.push({
@@ -74,7 +83,8 @@ async function tournamentMatches(userId: number): Promise<MyMatch[]> {
         timeZone: zone,
         forName: e.name,
         asPartner: e.asPartner,
-        opponent: other === null ? null : (names.get(other) ?? null),
+        opponent: other === null ? null : ((both ? mine.get(other)!.name : null) ?? names.get(other) ?? null),
+        ...(both ? { alsoFor: { forName: mine.get(other!)!.name, asPartner: mine.get(other!)!.asPartner } } : {}),
         date: m.date,
         startMin: m.minute,
         minutes: m.minutes,
@@ -99,18 +109,18 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
     const zone = await zoneOf(d.venueId);
     for (const m of d.matches) {
       if (m.status !== "unplayed" && m.status !== "reported" && m.status !== "disputed") continue;
-      const onA = mine.has(m.a);
-      const onB = mine.has(m.b);
-      if (onA === onB) continue;
-      const side = onA ? m.a : m.b;
+      if (!mine.has(m.a) && !mine.has(m.b)) continue;
+      const { side, other, both } = order(m.a, m.b, mine);
       const action: MatchAction =
         m.status === "disputed"
           ? { kind: "disputed" }
-          : m.status === "reported"
-            ? m.reportedBy === side
-              ? { kind: "waiting" }
-              : { kind: "confirm", by: m.reportedAt ? standsOn(m.reportedAt, CONFIRM_DAYS, zone) : null }
-            : { kind: "arrange", by: d.viewing.endsOn };
+          : both
+            ? { kind: "venue" }
+            : m.status === "reported"
+              ? m.reportedBy === side
+                ? { kind: "waiting" }
+                : { kind: "confirm", by: m.reportedAt ? standsOn(m.reportedAt, CONFIRM_DAYS, zone) : null }
+              : { kind: "arrange", by: d.viewing.endsOn };
       const p = mine.get(side)!;
       out.push({
         key: `league-${m.id}`,
@@ -120,7 +130,8 @@ async function leagueMatches(userId: number): Promise<MyMatch[]> {
         timeZone: zone,
         forName: p.name,
         asPartner: p.asPartner,
-        opponent: names.get(onA ? m.b : m.a) ?? null,
+        opponent: (both ? mine.get(other!)!.name : null) ?? names.get(other!) ?? null,
+        ...(both ? { alsoFor: { forName: mine.get(other!)!.name, asPartner: mine.get(other!)!.asPartner } } : {}),
         date: null,
         startMin: null,
         minutes: null,
@@ -144,15 +155,26 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
     if (!ladder) continue;
     const zone = await zoneOf(ladder.venueId);
     // Its own places and those it acts for, then a pair's place it is the partner on (which answers no challenge, only results).
-    for (const place of [...(await myPlaces(userId, ladder_id)), ...(await partnerPlaces(userId, ladder_id))])
-      for (const c of place.open.filter((x) => ids.has(x.id))) {
-        const iChallenged = c.challenger === place.playerId;
-        const mine = iChallenged ? "challenger" : "challenged";
-        const action: MatchAction =
-          c.status === "disputed"
-            ? { kind: "disputed" }
+    const held = new Map<number, { participantId: number | null; name: string | null; asPartner: boolean }>();
+    const seen = new Map<number, (Awaited<ReturnType<typeof myPlaces>>[number]["open"])[number]>();
+    for (const place of [...(await myPlaces(userId, ladder_id)), ...(await partnerPlaces(userId, ladder_id))]) {
+      if (!held.has(place.playerId)) held.set(place.playerId, { participantId: place.participantId, name: place.name, asPartner: place.asPartner === true });
+      for (const c of place.open) if (ids.has(c.id) && !seen.has(c.id)) seen.set(c.id, c);
+    }
+    for (const c of seen.values()) {
+      // Listed once where both places are the account's (B149): neither answers a result, nor a challenge between two it holds.
+      const { side: playerId, other, both } = order(c.challenger, c.challenged, held);
+      const place = held.get(playerId)!;
+      const also = both ? held.get(other!)! : null;
+      const iChallenged = c.challenger === playerId;
+      const mine = iChallenged ? "challenger" : "challenged";
+      const action: MatchAction =
+        c.status === "disputed"
+          ? { kind: "disputed" }
+          : both && (c.status !== "pending" || (!place.asPartner && !also!.asPartner))
+            ? { kind: "venue" }
             : c.status === "reported"
-              ? c.reportedBy === place.playerId
+              ? c.reportedBy === playerId
                 ? { kind: "waiting" }
                 : { kind: "confirm", by: await reportedPlus(`SELECT reported_at FROM ladder_challenges WHERE id = ?`, c.id, CONFIRM_DAYS, zone) }
               : c.status === "pending"
@@ -160,26 +182,28 @@ async function ladderChallenges(userId: number): Promise<MyMatch[]> {
                   ? { kind: "respond", by: c.respondBy }
                   : { kind: "waiting" }
                 : { kind: "arrange", by: c.playBy };
-        // When and where, as far as known: the booking attached, the court the venue holds, or the day and time agreed.
-        const when = c.booking
-          ? { date: c.booking.date, startMin: c.booking.startMin, minutes: c.booking.endMin - c.booking.startMin, court: c.booking.court as string | null }
-          : c.hold
-            ? { date: c.hold.date, startMin: c.hold.startMin, minutes: ladder.courtTime.matchMinutes, court: c.hold.court as string | null }
-            : { date: c.agreedOn, startMin: c.agreedMin, minutes: c.agreedMin !== null ? ladder.courtTime.matchMinutes : null, court: null };
-        out.push({
-          key: `ladder-${c.id}`,
-          kind: "ladder",
-          event: ladder.name,
-          venueName: ladder.venueName,
-          timeZone: zone,
-          forName: place.participantId !== null && !place.asPartner ? place.name : null,
-          asPartner: place.asPartner === true,
-          opponent: iChallenged ? c.challengedName : c.challengerName,
-          ...when,
-          action: action.kind === "arrange" && when.date ? { kind: "play" } : action,
-          link: `/ladders/${ladder.id}#challenge-${c.id}`,
-        });
-      }
+      // When and where, as far as known: the booking attached, the court the venue holds, or the day and time agreed.
+      const when = c.booking
+        ? { date: c.booking.date, startMin: c.booking.startMin, minutes: c.booking.endMin - c.booking.startMin, court: c.booking.court as string | null }
+        : c.hold
+          ? { date: c.hold.date, startMin: c.hold.startMin, minutes: ladder.courtTime.matchMinutes, court: c.hold.court as string | null }
+          : { date: c.agreedOn, startMin: c.agreedMin, minutes: c.agreedMin !== null ? ladder.courtTime.matchMinutes : null, court: null };
+      const named = (p: { participantId: number | null; name: string | null; asPartner: boolean }) => (p.participantId !== null && !p.asPartner ? p.name : null);
+      out.push({
+        key: `ladder-${c.id}`,
+        kind: "ladder",
+        event: ladder.name,
+        venueName: ladder.venueName,
+        timeZone: zone,
+        forName: named(place),
+        asPartner: place.asPartner,
+        opponent: (also ? named(also) : null) ?? (iChallenged ? c.challengedName : c.challengerName),
+        ...(also ? { alsoFor: { forName: named(also), asPartner: also.asPartner } } : {}),
+        ...when,
+        action: action.kind === "arrange" && when.date ? { kind: "play" } : action,
+        link: `/ladders/${ladder.id}#challenge-${c.id}`,
+      });
+    }
   }
   return out;
 }
@@ -191,8 +215,7 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
   const forOf = new Map<number, string | null>();
   for (const [id, team] of await myLeagueTeams(userId))
     forOf.set(id, team.people.some((p) => p.participantId === null) ? null : team.people.map((p) => p.name ?? "").join(", ") || null);
-  // A fixture between two of its teams is listed for neither.
-  const open = (await openFixturesOf([...forOf.keys()])).filter((f) => forOf.has(f.home) !== forOf.has(f.away));
+  const open = await openFixturesOf([...forOf.keys()]);
   const ids = new Set(open.map((f) => f.id));
   const out: MyMatch[] = [];
   for (const leagueId of new Set(open.map((f) => f.leagueId))) {
@@ -203,7 +226,9 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
     const captained = new Set((d.mine ?? []).filter((m) => m.captain).map((m) => m.leagueTeamId));
     for (const f of d.fixtures) {
       if (!ids.has(f.id)) continue;
-      const home = forOf.has(f.home.id);
+      const both = forOf.has(f.home.id) && forOf.has(f.away.id);
+      // Where both teams are the account's, for the one it captains (the home team's first), else the home team.
+      const home = both ? captained.has(f.home.id) || !captained.has(f.away.id) : forOf.has(f.home.id);
       const side = home ? f.home.id : f.away.id;
       const captain = captained.has(side);
       const action: MatchAction =
@@ -225,6 +250,7 @@ async function teamFixtures(userId: number): Promise<MyMatch[]> {
         forName: forOf.get(side) ?? null,
         asPartner: false,
         opponent: home ? f.away.name : f.home.name,
+        ...(both ? { alsoFor: { forName: forOf.get(home ? f.away.id : f.home.id) ?? null, asPartner: false } } : {}),
         date: f.date,
         startMin: f.startMin,
         minutes: f.minutes,

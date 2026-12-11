@@ -30,6 +30,8 @@ import { venueZoneOf } from "./zones";
  *   not listed here, as a team's or a doubles partner's is not.
  *
  * Nobody else is named: no opponent, no player asking; a child the account acts for is named to it alone (`forName`).
+ * A match between two sides the account answers for is one item (B149), naming each child of its own there and marked
+ * `bothSides`; one the venue settles is the next match as one to play is.
  * Blocks work as they do on the pages linked: a block already declines what is outstanding between the two
  * (lib/player-safety.ts). Nothing here changes anything; it is served `private, no-store` with the rest of an account.
  */
@@ -74,6 +76,8 @@ export interface PlayItem {
   sport: Sport | null;
   /** The person the account acts for that it is about (their name, to this account only), or null for its own. */
   forName: string | null;
+  /** A match between two sides the account answers for (B149): `forName` names each person it acts for on either. */
+  bothSides?: true;
   /** Needs an answer from them (`true`), or is only what comes next or what they wait on. */
   attention: boolean;
   /** A new time proposed for the game (its day and start), to keep a place at or leave. */
@@ -312,7 +316,9 @@ function matchItem(kind: PlayItemKind, m: MyMatch, attention: boolean): PlayItem
     dueDate: due?.date ?? null,
     dueMin: due?.min ?? null,
     sport: null,
-    forName: m.forName,
+    // Where both sides are the account's, each person it acts for on them, and never the other side's public name.
+    forName: m.alsoFor ? [m.forName, m.alsoFor.forName].filter(Boolean).join(", ") || null : m.forName,
+    ...(m.alsoFor ? { bothSides: true as const } : {}),
     attention,
   };
 }
@@ -334,7 +340,7 @@ async function competitionItems(personId: number): Promise<{ items: PlayItem[]; 
     else if (a === "play" && m.kind === "team_league" && !nextFixture) {
       nextFixture = true;
       items.push(matchItem("next_fixture", m, false));
-    } else if (a === "play" && m.kind !== "team_league" && !nextMatch) {
+    } else if ((a === "play" || a === "venue") && m.kind !== "team_league" && !nextMatch) {
       nextMatch = true;
       items.push(matchItem("next_match", m, false));
     }

@@ -2541,6 +2541,8 @@ export const ZH: Record<Phrase, string> = {
   "ym.action.report": "请报告结果",
   "ym.action.disputed": "有争议：由场馆裁定",
   "ym.action.play": "待进行",
+  "ym.action.venue": "结果由场馆处理",
+  "ym.bothSides": "双方都是您的",
   "ym.open": "打开",
   "pc.title": "过往比赛",
   "pc.intro": "已结束的比赛、分组联赛赛季和团队联赛，最近的在前：包括您自己的以及您所代理的人的。",

@@ -2648,6 +2648,8 @@ export const MS: Record<Phrase, string> = {
   "ym.action.report": "Laporkan keputusan",
   "ym.action.disputed": "Dipertikai: pusat akan memutuskan",
   "ym.action.play": "Belum dimainkan",
+  "ym.action.venue": "Pusat akan menyelesaikan keputusannya",
+  "ym.bothSides": "Kedua-dua pihak milik anda",
   "ym.open": "Buka",
   "pc.title": "Pertandingan lepas",
   "pc.intro": "Kejohanan, musim liga kotak dan liga pasukan yang sudah tamat, yang terkini dahulu: milik anda dan orang yang anda wakili.",

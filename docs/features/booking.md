@@ -2572,8 +2572,9 @@ coming that has a time (`src/lib/agenda.ts`, `src/lib/agenda-reads.ts`, `src/app
 - competition matches with a day and a time: a drawn tournament's scheduled matches, a ladder's accepted challenges
   with a booking, a court the venue holds or an agreed time, and a team league's scheduled fixtures, for places the
   account holds, holds for somebody it acts for, or is the accepted partner on. The competition is named, not the other
-  side. Which matches are the account's is one answer, `src/lib/my-sides.ts`, the one
-  [*Your matches*](tournaments.md#your-matches) takes too, so both list the same matches.
+  side; a match between two of the account's sides (two of its children) is one item for both of them. Which matches
+  are the account's is one answer, `src/lib/my-sides.ts`, the one [*Your matches*](tournaments.md#your-matches) takes
+  too, so both list the same matches.
 
 Each item says what it is, when (*Today*, *Tomorrow* or the date in words, from and to, in the venue's time), where, and
 for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page, the game, or
