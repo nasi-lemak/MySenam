@@ -46,6 +46,9 @@ import { DeskExtras } from "./DeskExtras";
 import { TodayOverview } from "./TodayOverview";
 import { FocusPanel } from "./FocusPanel";
 import { StaffDateWords } from "./StaffDateWords";
+import { WalkInSheet, type WalkInBooked } from "./WalkInSheet";
+import { announce } from "@/components/ui/Announcer";
+import { Button } from "@/components/ui/Button";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -272,6 +275,8 @@ export function BookingsTab({
   const [onlyNotIn, setOnlyNotIn] = useState(false);
   const [courtFilter, setCourtFilter] = useState("");
   const [venueFilter, setVenueFilter] = useState("");
+  // The staff booking sheet (OPS-9): open under *Today* or under the day's toolbar, whichever opened it.
+  const [walkIn, setWalkIn] = useState<"today" | "list" | null>(null);
 
   // The latest day asked for: an answer for a day asked for earlier that arrives later is dropped,
   // so the list never shows one day's bookings under another day's heading.
@@ -1170,6 +1175,34 @@ export function BookingsTab({
     } else setFound(code);
   };
 
+  /** Booked from the sheet: said and shown, and the day read again with the new booking picked out and scrolled to. */
+  const walkInBooked = (b: WalkInBooked) => {
+    setWalkIn(null);
+    setFailure(null);
+    const time = formatMinute(b.start, t.locale);
+    const said = [
+      b.via ? t("wi.bookedPaid", { code: b.code, court: b.court, time, via: t(`c.via.${b.via}`) }) : t("wi.bookedUnpaid", { code: b.code, court: b.court, time }),
+      ...(b.checkedIn ? [t("wi.checkedIn")] : []),
+      ...(b.notIn ? [t("wi.notIn", { reason: b.notIn })] : []),
+    ].join(" ");
+    setNotice(said);
+    announce(said);
+    setFound(b.code);
+    if (b.date !== date) setDate(b.date);
+    else void load();
+  };
+  const walkInSheet = walkIn && (
+    <FocusPanel key={`walk-in-${walkIn}`} label={t("wi.title")} onClose={() => setWalkIn(null)} testId="walk-in-focus">
+      <WalkInSheet
+        venues={venues}
+        date={date}
+        startVenueId={venueFilter ? Number(venueFilter) : undefined}
+        onBooked={walkInBooked}
+        onClose={() => setWalkIn(null)}
+      />
+    </FocusPanel>
+  );
+
   return (
     <div className="space-y-4">
       <style>{PRINT_CSS}</style>
@@ -1185,11 +1218,13 @@ export function BookingsTab({
             collected={collected}
             outstanding={outstanding}
             onOpen={openRow}
+            onWalkIn={venues.length > 0 ? () => setWalkIn("today") : undefined}
           />
         ) : (
           // Its place kept while the day is read, so nothing below moves when it arrives.
           <div className="min-h-32 rounded-xl border border-slate-200 bg-white" aria-hidden="true" data-testid="today-placeholder" />
         ))}
+      {walkIn === "today" && walkInSheet}
       {decisions}
       <AttentionPanel />
       <EnquiriesPanel />
@@ -1286,7 +1321,7 @@ export function BookingsTab({
             {t("td.backToday")}
           </button>
         )}
-        <NewBooking venues={venues} date={date} linkRef={newBookingRef} />
+        <NewBooking venues={venues} buttonRef={newBookingRef} onOpen={() => setWalkIn("list")} />
         <UpdatedNote at={updatedAt} />
         {bookings && !isToday && (
           <>
@@ -1315,6 +1350,7 @@ export function BookingsTab({
           </>
         )}
       </div>
+      {walkIn === "list" && walkInSheet}
 
       {bookings && bookings.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="day-filters">
@@ -3112,45 +3148,25 @@ function RowMenu({ b, act }: { b: AdminBookingRow; act: Act }) {
 }
 
 /**
- * *New booking*: the venue's own booking page, where the counter books, on the day shown (X1-9), in this tab
- * (`desk=1`): booked there, the counter comes back to this list with the new booking picked out (components/CounterDesk.tsx).
+ * *New booking*: the staff booking sheet on this list, on the day shown (OPS-9; components/admin/WalkInSheet.tsx),
+ * which books as the counter does without leaving the dashboard; the venue's own booking page stays one link away
+ * in the sheet for what only the full form does.
  */
-function NewBooking({ venues, date, linkRef }: { venues: DayVenue[]; date: string; linkRef?: { current: HTMLElement | null } }) {
+function NewBooking({ venues, buttonRef, onOpen }: { venues: DayVenue[]; buttonRef?: { current: HTMLElement | null }; onOpen: () => void }) {
   const t = useStaffT();
   if (venues.length === 0) return null;
-  const link = "inline-flex min-h-10 items-center rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700";
-  if (venues.length === 1)
-    return (
-      <a
-        ref={(el) => {
-          if (linkRef) linkRef.current = el;
-        }}
-        href={`/venue/${venues[0].id}?date=${date}&desk=1`}
-        title={`${t("p8a.day.newBookingTitle")} (n)`}
-        className={link}
-      >
-        {t("p8a.day.newBooking")}
-      </a>
-    );
   return (
-    <details className="relative">
-      <summary
-        ref={(el) => {
-          if (linkRef) linkRef.current = el;
-        }}
-        className={`${link} cursor-pointer list-none`}
-        title={`${t("p8a.day.newBookingTitle")} (n)`}
-      >
-        {t("p8a.day.newBooking")} ▾
-      </summary>
-      <div className="absolute z-20 mt-1 flex w-64 flex-col rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-        {venues.map((v) => (
-          <a key={v.id} href={`/venue/${v.id}?date=${date}&desk=1`} className="rounded px-3 py-2 text-sm hover:bg-brand-50">
-            {t("p8a.day.newBookingAt", { venue: v.name })}
-          </a>
-        ))}
-      </div>
-    </details>
+    <Button
+      ref={(el) => {
+        if (buttonRef) buttonRef.current = el;
+      }}
+      variant="primary"
+      size="sm"
+      title={`${t("p8a.day.newBookingTitle")} (n)`}
+      onClick={onOpen}
+    >
+      {t("p8a.day.newBooking")}
+    </Button>
   );
 }
 
