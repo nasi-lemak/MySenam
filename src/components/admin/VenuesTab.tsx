@@ -57,6 +57,7 @@ import { HelpTip } from "./guide/HelpTip";
 import DocumentPolicy from "./DocumentPolicy";
 import { StaffAccounts } from "./StaffAccounts";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
 
 /* ---------------- Venues & staff tab ---------------- */
 
@@ -79,6 +80,7 @@ export function VenuesTab({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newVenue, setNewVenue] = useState({ name: "", area: "", address: "", phone: "" });
+  useAnnounce(error);
 
   async function send(
     url: string,
@@ -879,6 +881,7 @@ function BackupsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     setError(null);
@@ -1089,6 +1092,7 @@ function RetentionPanel() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     setError(null);

@@ -5,6 +5,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { formatHour } from "@/lib/time";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 /** A phrase with elements in it: each `{name}` becomes the element given for it. */
 function rich(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -42,6 +43,8 @@ export function RainOutPanel({
   const [preview, setPreview] = useState<{ bookings: { code: string; name: string; startHour: number }[]; classes: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(notice);
+  useAnnounce(error);
 
   useEffect(() => {
     setChosen(courts.filter((c) => c.setting === "outdoor").map((c) => c.id));

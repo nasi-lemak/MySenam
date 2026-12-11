@@ -6,6 +6,7 @@ import { money } from "@/lib/region";
 import { COUNTER_METHODS, PAID_VIA_LABELS, type CounterMethod, type PaidVia } from "@/lib/types";
 import type { AddonPurchaseView } from "@/lib/addon-purchases";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 const CHIP = "inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold transition";
 
@@ -33,6 +34,7 @@ export function DeskExtras({
   const [taking, setTaking] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const linesText = (p: AddonPurchaseView) =>
     p.lines.map((l) => (l.kind === "rental" ? t("bk.addonHire", { qty: l.quantity, name: l.name }) : `${l.quantity} × ${l.name}`)).join(", ");

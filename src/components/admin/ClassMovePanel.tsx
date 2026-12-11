@@ -10,6 +10,7 @@ import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Move a class (POST /api/admin/classes/:id/move; lib/class-moves.ts): this session, it and the later ones of its weekly series,
@@ -37,6 +38,7 @@ export function ClassMovePanel({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const body = () => ({ date, start, scope, ...(courtId !== "" ? { courtId: Number(courtId) } : {}) });
 

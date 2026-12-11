@@ -10,6 +10,8 @@ import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { HelpTip } from "./guide/HelpTip";
 import { withMarks } from "./ResourcesEditor";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 interface Concession {
   id: number;
@@ -51,6 +53,7 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
   }>({ name: "", percent: "20", proof: "", sport: "", offPeakOnly: false, preset: null, scope: "booking" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/concessions?venueId=${venueId}`, { cache: "no-store" });
@@ -77,6 +80,7 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
       if (!res.ok) throw new Error(t.err(data));
       setForm({ name: "", percent: "20", proof: "", sport: "", offPeakOnly: false, preset: null, scope: "booking" });
       await load();
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
     } finally {
@@ -88,6 +92,7 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
     if (!(await ask({ title: t("con.withdrawTitle", { name: nameOf(c) }), body: t("con.withdrawBody"), confirmLabel: t("con.withdraw"), cancelLabel: t("c.neverMind") }))) return;
     const res = await fetch(`/api/admin/concessions?venueId=${venueId}&id=${c.id}`, { method: "DELETE" });
     if (!res.ok) setError(t.err(await readJson(res)));
+    else announce(t("c.saved"));
     await load();
   }
 

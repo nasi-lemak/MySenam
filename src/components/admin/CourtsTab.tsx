@@ -34,6 +34,7 @@ import { useAddressed } from "./place";
 import { PriceGridPanel } from "./PriceGrid";
 import { batchRefusal } from "./batch-refusal";
 import { MoreSettings, offeringFacts, useInUse } from "./MoreSettings";
+import { useAnnounce } from "./useAnnounce";
 
 /** A surface's name as customers read it, in the same language. */
 const surfaceLabel = (t: T, x: string) => {
@@ -82,6 +83,7 @@ export function CourtsTab({
   const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 1, (v) => venues.some((x) => x.id === v));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
   useEffect(() => {
@@ -950,6 +952,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
   const [checking, setChecking] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   useEffect(() => {
     if (notice) announce(notice);
@@ -1144,6 +1147,7 @@ function WhoseInduction({ induction, venueId, onDone }: { induction: Induction; 
   const [who, setWho] = useState<PickedParticipant | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   async function save() {
     setError(null);
@@ -1195,6 +1199,7 @@ function CourtLinksEditor({ venueId, courts }: { venueId: number; courts: Court[
   const [editing, setEditing] = useState<{ wholeId: number; parts: number[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/court-links?venueId=${venueId}`, { cache: "no-store" });

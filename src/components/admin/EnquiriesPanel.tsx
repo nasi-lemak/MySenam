@@ -8,6 +8,8 @@ import { translator } from "@/lib/i18n";
 import { dictionaryLoaded, loadDictionary } from "@/lib/i18n-deferred";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const KIND: Record<Enquiry["kind"], StaffPhrase> = {
   event: "enq.kind.event",
@@ -44,6 +46,7 @@ export function EnquiriesPanel() {
   const clock = useStaffClock();
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/enquiries", { cache: "no-store" });
@@ -66,6 +69,7 @@ export function EnquiriesPanel() {
       body: JSON.stringify({ venueId: e.venueId, id: e.id, status }),
     });
     if (!res.ok) setError(t.err(await readJson(res), t("enq.saveFailed")));
+    else announce(t("c.saved"));
     await load();
   }
 

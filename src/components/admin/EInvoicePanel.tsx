@@ -10,6 +10,7 @@ import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * LHDN e-invoicing (MyInvois) for a Malaysian venue: its tax details, how
@@ -100,6 +101,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   /** The document whose "LHDN has it" form is open, and what was typed. */
   const [recording, setRecording] = useState<number | null>(null);
   const [ids, setIds] = useState({ submissionUid: "", documentUuid: "" });

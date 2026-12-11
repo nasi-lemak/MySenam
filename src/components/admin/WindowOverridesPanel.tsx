@@ -7,6 +7,7 @@ import type { WindowOverrideRow, WindowOverrideSettings } from "@/lib/window-ove
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -24,6 +25,8 @@ export function WindowOverridesPanel({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/window-overrides?venueId=${venueId}`, { cache: "no-store" });

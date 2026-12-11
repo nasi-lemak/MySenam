@@ -532,6 +532,7 @@ code); scripts need the response's nonce (resolved below).
 | B143 | With no class to come but coaches to show, *Classes and coaching* still says *No upcoming classes* above the coaches | `src/app/classes/page.tsx` | The empty state worded for coaching when coaches are shown | P3 |
 | B144 | A family's session booked by the other guardian carries no coach, so a child's lesson booked that way shows on the agenda as a court | `src/lib/agenda-reads.ts`, `src/components/FamilySessions.tsx` | A lesson booked by the co-guardian shown as a lesson, with its coach | P3 |
 | B145 | *Your matches* and Play still read each competition through its own detail, so their reads grow with the number of competitions, and the agenda answers the same question (which matches are mine) with its own fixed reads, so the two could drift | `src/lib/my-matches.ts`, `src/lib/agenda-reads.ts` | The reads of `myMatches` counted; the same matches in both | P3 |
+| B146+staff-silent-refusals | Three staff actions show nothing on the page when refused: marking an error fixed, the setup checklist's *details checked* and *dismiss*, and clearing a system alert; the refusal is said to a screen reader only ([announcing](../development/design-system.md#announcing)) | `src/components/admin/ErrorsPanel.tsx`, `src/components/admin/SetupChecklist.tsx`, `src/components/admin/SystemHealth.tsx` | A refused request: its words shown on the page as well as said | P3 |
 
 Also, in [tournaments](../features/tournaments.md):
 

@@ -10,6 +10,7 @@ import { ClassMakeupSetting } from "./ClassMakeupSetting";
 import { ClassPlaceMoveSetting } from "./ClassPlaceMoveSetting";
 import { ClassDetailsFields, detailsBody, detailsForm } from "./ClassDetailsFields";
 import { sameDetails } from "@/lib/class-details-shared";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Change a class that has not started (PATCH /api/admin/classes/:id;
@@ -44,6 +45,7 @@ export function ClassEditor({
   const [coaches, setCoaches] = useState<{ id: number; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   // The venue's active coaches who coach this activity (and the one it has, if retired since).
   useEffect(() => {

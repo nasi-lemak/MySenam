@@ -6,6 +6,7 @@ import type { TournamentDetail } from "@/lib/tournaments";
 import { currencySymbol } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * A tournament's details before its draw (PATCH /api/admin/tournaments/:id;
@@ -32,6 +33,7 @@ export function TournamentDetailsEditor({
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();

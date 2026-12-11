@@ -6,6 +6,7 @@ import type { Photo } from "@/lib/photos-shared";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Photos venues have added in the last fortnight, for the platform owner.
@@ -17,6 +18,7 @@ export function RecentPhotosPanel() {
   const t = useStaffT();
   const [photos, setPhotos] = useState<(Photo & { venueName: string })[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/photos", { cache: "no-store" });

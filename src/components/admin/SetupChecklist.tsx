@@ -7,6 +7,7 @@ import { useStaffT } from "./StaffLanguage";
 import { setPlaceParams } from "./place";
 import { revealWhenReady } from "./reveal";
 import { useTabName } from "./TabNames";
+import { announce } from "@/components/ui/Announcer";
 
 interface VenueSetup {
   venueId: number;
@@ -96,7 +97,11 @@ export function SetupChecklist({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ venueId, action }),
     });
-    if (res.ok) setSetup(await readJson(res));
+    const data = await readJson(res);
+    // Said either way; a refusal is shown nowhere else (docs/roadmap/known-limitations.md).
+    if (!res.ok) return announce(t.err(data, t("c.tryAgain")));
+    setSetup(data);
+    announce(t("c.saved"));
   }
 
   if (!setup || setup.dismissed) return null;

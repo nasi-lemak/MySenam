@@ -9,6 +9,7 @@ import { LoadFailed } from "./place";
 import type { ManagedVenue } from "./shared";
 import { useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
@@ -60,6 +61,7 @@ function RatingsBody({ venue }: { venue: ManagedVenue }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [reason, setReason] = useState("");
+  useAnnounce(notice);
   const [seeds, setSeeds] = useState<{ id: number; name: string; proposal: SeedProposal } | null>(null);
   const [rankAfter, setRankAfter] = useState("");
   const savedRankAfter = data?.policy?.rankAfter;

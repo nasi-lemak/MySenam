@@ -11,6 +11,7 @@ import { useStaffT } from "../StaffLanguage";
 import { DiscoverView } from "./DiscoverView";
 import { PlaybookView } from "./PlaybookView";
 import { SetupPlanView } from "./SetupPlanView";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * The venue guide's tab (`?tab=guide&view=setup|playbook|discover`;
@@ -145,6 +146,7 @@ function SetupData({ venueId, render }: { venueId: number; render: (data: SetupV
       // A stale save comes back with the current view: take it, and say so.
       if (answer?.plan) setData(answer);
       if (!res.ok) throw new Error(t.err(answer, t("gd.failed")));
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("gd.failed"));
     }

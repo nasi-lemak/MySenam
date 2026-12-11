@@ -6,6 +6,7 @@ import type { HouseRules } from "@/lib/house-rules";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
 
 const fields = (t: StaffT): { key: keyof HouseRules; label: string; hint: string; max: number; min: number; blank?: string }[] => [
   { key: "upcoming", label: t("hr.upcoming"), hint: t("hr.upcomingHint"), min: 1, max: 50 },
@@ -28,6 +29,8 @@ export function HouseRulesEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const take = (r: HouseRules) =>
     setValues({

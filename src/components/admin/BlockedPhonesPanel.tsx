@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ManagedVenue } from "./shared";
 import { region } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 interface Blocked {
   phone: string;
@@ -50,6 +52,7 @@ function VenueBlocks({ venue }: { venue: ManagedVenue }) {
   const [unblocking, setUnblocking] = useState<string | null>(null);
   const [why, setWhy] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   // Upcoming bookings the number still had when it was refused: left for a decision in the needs-attention list (ADR 0058).
   const [left, setLeft] = useState(0);
   const url = `/api/admin/venues/${venue.id}/blocked-phones`;
@@ -73,11 +76,13 @@ function VenueBlocks({ venue }: { venue: ManagedVenue }) {
       setReason("");
       setLeft(typeof data.flagged === "number" ? data.flagged : 0);
       window.dispatchEvent(new Event("attention:refresh"));
+      announce(typeof data.flagged === "number" && data.flagged > 0 ? t.plural("fx9.blk.left", data.flagged) : t("c.saved"));
     } else {
       setLeft(0);
       window.dispatchEvent(new Event("attention:refresh"));
       setUnblocking(null);
       setWhy("");
+      announce(t("c.saved"));
     }
   }
 

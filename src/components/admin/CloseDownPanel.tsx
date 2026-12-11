@@ -9,6 +9,7 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 const LINE_LABELS: Record<CloseLine, StaffPhrase> = {
   bookings: "vcd.line.bookings",
@@ -45,6 +46,7 @@ export function CloseDownPanel({ venueId, venueName, isOwner, onChanged }: { ven
   const [closedAt, setClosedAt] = useState("");
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
 

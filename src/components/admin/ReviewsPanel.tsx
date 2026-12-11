@@ -7,6 +7,7 @@ import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * What customers said about the venue (lib/reviews.ts): answer each one
@@ -24,6 +25,7 @@ export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOw
   const [reported, setReported] = useState<(StaffReview & { venueName: string })[] | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [askDialog, askText] = useAskText();
 
   const load = useCallback(async () => {

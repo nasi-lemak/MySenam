@@ -9,6 +9,8 @@ import { money } from "@/lib/region";
 import { MAX_PASS_ENTRIES, MAX_PASS_MINUTES, type BenefitScope } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 /** What one of the venue's passes is, in a few words: "10 entries of 60 min, 90 days". */
 export function productTerms(t: ReturnType<typeof useStaffT>, p: PassProduct): string {
@@ -42,6 +44,7 @@ export function PassProducts({
   const t = useStaffT();
   const [form, setForm] = useState({ name: "", sport: "", coachId: "", kind: "session" as "session" | "time", entries: "10", entryMinutes: "60", maxMinutes: "", scope: "booking" as BenefitScope, price: "", validDays: "90", soldOnline: false, dayPass: false });
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   async function add(e: React.FormEvent) {
@@ -71,6 +74,7 @@ export function PassProducts({
     if (!res.ok) return setError(t.err(data, t("p8b.prod.addFailed")));
     setForm({ ...form, name: "", price: "", soldOnline: false, dayPass: false });
     onChanged();
+    announce(t("c.saved"));
   }
 
   /** Offer it on the venue's page to be bought online, or stop (lib/pass-purchases.ts). */
@@ -84,6 +88,7 @@ export function PassProducts({
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("pso.prod.onlineFailed")));
     onChanged();
+    announce(t("c.saved"));
   }
 
   async function retire(p: PassProduct) {
@@ -93,6 +98,7 @@ export function PassProducts({
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("p8b.prod.retireFailed")));
     onChanged();
+    announce(t("c.saved"));
   }
 
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
@@ -238,6 +244,8 @@ function PassRestoreSetting({ venueId }: { venueId: number }) {
   const [state, setState] = useState<{ days: string; recommended: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(message);
+  useAnnounce(error);
   useEffect(() => {
     let live = true;
     fetch(`/api/admin/pass-settings?venueId=${venueId}`, { cache: "no-store" })

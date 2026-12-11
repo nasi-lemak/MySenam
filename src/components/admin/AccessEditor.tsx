@@ -11,6 +11,7 @@ import { PhoneCheckAdvice } from "./PhoneCheckAdvice";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 const modes = (t: StaffT): { value: VenueAccess; label: string; note: string }[] => [
   { value: "public", label: t("acs.public"), note: t("acs.publicNote") },
@@ -47,6 +48,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
 

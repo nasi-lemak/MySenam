@@ -11,6 +11,7 @@ import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
+import { useAnnounce } from "./useAnnounce";
 
 type Listed = Voucher & { printUrl: string };
 
@@ -33,6 +34,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
   const [vouchers, setVouchers] = useState<Listed[]>([]);
   const [form, setForm] = useState({ amount: "50", buyerName: "", buyerEmail: "", recipientName: "", message: "", via: "cash" });
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [notice, setNotice] = useState<{ text: string; printUrl?: string } | null>(null);
   const [confirmDialog, ask] = useConfirm();
   // Found by code, name, email or number, by status, a page at a time (X1-7).

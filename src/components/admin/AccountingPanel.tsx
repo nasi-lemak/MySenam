@@ -12,6 +12,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import type { Category } from "@/lib/accounting";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Reports, Accounting: the venue's live push of its sales to Xero (lib/accounting-push.ts; docs/integrations/xero.md). The
@@ -155,7 +156,9 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
 
   async function readChart() {
     const out = await post("chart", {}, "xr.map.readFailed");
-    if (out) await load();
+    if (!out) return;
+    await load();
+    announce(t("c.saved"));
   }
 
   async function saveMapping() {
@@ -176,7 +179,9 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
 
   async function retry(id: number | null) {
     const out = await post("retry", id === null ? {} : { id }, "xr.q.retryFailed");
-    if (out) await load();
+    if (!out) return;
+    await load();
+    announce(t("c.saved"));
   }
 
   async function check() {

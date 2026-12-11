@@ -8,6 +8,7 @@ import type { AuthorityReview } from "@/lib/youth-authority";
 import type { EvidenceHold, ReviewDue } from "@/lib/youth-evidence";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { AuthorityReviewsSection, HoldsSection } from "./YouthSafeguardingExtras";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Supervised youth groups that are this staff member's to look after (`/api/admin/youth-groups`; docs/features/player-messages.md
@@ -57,6 +58,7 @@ export function YouthGroupsPanel() {
     if (!res.ok) return setError(t.err(data, t("ysg.actionFailed")));
     setReading(null);
     await load();
+    announce(t("c.saved"));
   }
 
   async function openSafeguarding(groupId: number) {
@@ -75,6 +77,7 @@ export function YouthGroupsPanel() {
     if (!res.ok) return setError(t.err(data, t("ysg.actionFailed")));
     setEdits({});
     await openSafeguarding(groupId);
+    announce(t("c.saved"));
   }
 
   async function read(groupId: number) {

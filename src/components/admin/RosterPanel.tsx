@@ -12,6 +12,8 @@ import { ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 interface Overview {
   roles: RosterRole[];
@@ -81,6 +83,8 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/roster?venueId=${venue.id}`, { cache: "no-store" });
@@ -108,6 +112,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
       }
       const left = (out.affected ?? []).length;
       if (left > 0) setNotice(t.plural("rs1.leftUncovered", left));
+      else announce(t("c.saved"));
       await load();
       window.dispatchEvent(new Event("attention:refresh"));
       window.dispatchEvent(new Event("roster:changed"));
@@ -543,6 +548,7 @@ function RoleEdit({ venueId, role, busy, onSave, t }: { venueId: number; role: R
   const [reference, setReference] = useState(role.qualificationReference ?? "");
   const [preview, setPreview] = useState<RoleChangePreview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  useAnnounce(problem);
   const changed = value !== (role.qualification ?? "") || level !== (role.qualificationLevel ?? "venue_required") || (level === "legally_required" && reference !== (role.qualificationReference ?? ""));
   const patch = { qualification: value, qualificationLevel: level, qualificationReference: level === "legally_required" ? reference : null };
 
@@ -606,6 +612,7 @@ export function UncoveredSessions({ venueId }: { venueId: number }) {
   const [advisory, setAdvisory] = useState<AdvisorySession[]>([]);
   const [overview, setOverview] = useState<Pick<Overview, "people" | "roles"> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [draft, setDraft] = useState<Record<string, { person: string; reason: string }>>({});
   const [busy, setBusy] = useState(false);
 
@@ -650,6 +657,7 @@ export function UncoveredSessions({ venueId }: { venueId: number }) {
       if (!res.ok) setError(t.err(out, t("rs1.saveFailed")));
       else {
         setSessions(out.sessions);
+        announce(t("c.saved"));
         window.dispatchEvent(new Event("attention:refresh"));
       }
     } finally {
@@ -746,18 +754,25 @@ function MyCalendar() {
   const t = useStaffT();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   async function make() {
     setError(null);
     const res = await fetch("/api/admin/roster/my-calendar", { method: "POST" });
     const out = await readJson(res);
     if (!res.ok) setError(t.err(out, t("rs1.saveFailed")));
-    else setUrl(out.url);
+    else {
+      setUrl(out.url);
+      announce(t("rs1.myCalShown"));
+    }
   }
   async function stop() {
     setError(null);
     const res = await fetch("/api/admin/roster/my-calendar", { method: "DELETE" });
     if (!res.ok) setError(t.err(await readJson(res), t("rs1.saveFailed")));
-    else setUrl(null);
+    else {
+      setUrl(null);
+      announce(t("c.saved"));
+    }
   }
   return (
     <div>

@@ -7,6 +7,8 @@ import type { Usage } from "@/lib/whatsapp-usage";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 type Mode = "off" | "urgent" | "all";
 
@@ -42,6 +44,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
   const [busy, setBusy] = useState(false);
   const [bookings, setBookings] = useState("");
   const [grant, setGrant] = useState("");
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/whatsapp?venueId=${venueId}`, { cache: "no-store" });
@@ -64,6 +67,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
       if (!res.ok) throw new Error(t.err(out, t("wa.requestFailed")));
       if (typeof out.url === "string") return window.location.assign(out.url);
       setS(out);
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("wa.requestFailed"));
     } finally {

@@ -14,6 +14,7 @@ import { SetupDiscovery } from "./SetupDiscovery";
 import { SetupStepCard, STATE_PHRASES } from "./SetupStepCard";
 import { fallbackExtras, loadJourney, writeGuide } from "./setup/api";
 import { GROUP_PHRASES } from "./setup/tabs";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * The setup journey (docs/features/venue-guide.md#the-setup-journey; ADR 0028):
@@ -120,6 +121,7 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
     // The answer is the unfocused setup view; a targeted journey reads its own plan again.
     if (focus) void reload();
     else onView(saved.view);
+    announce(t("c.saved"));
   }
 
   const plan = view.plan;

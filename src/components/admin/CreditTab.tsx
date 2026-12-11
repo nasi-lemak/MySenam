@@ -37,6 +37,7 @@ import { CashUpPanel } from "./CashUpPanel";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
 import { PassProducts, productTerms } from "./PassProducts";
 import { useStaffRole } from "./useStaffRole";
+import { useAnnounce } from "./useAnnounce";
 
 /* ---------------- Credit tab ---------------- */
 
@@ -61,6 +62,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
   const [via, setVia] = useState<CounterMethod | "">("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
 
   async function lookup(e: React.FormEvent) {
     e.preventDefault();
@@ -263,6 +265,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [passes, setPasses] = useState<Pass[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
   useEffect(() => {
     if (notice) announce(notice);
@@ -889,6 +892,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
   useEffect(() => {
     if (notice) announce(notice);
@@ -1295,6 +1299,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [members, setMembers] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
   useEffect(() => {
     if (notice) announce(notice);
@@ -1812,6 +1817,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
   const [online, setOnline] = useState(true);
   const [form, setForm] = useState({ name: "", months: "12", price: "", ratePercent: "", aheadDays: "" });
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/membership-plans?venueId=${venueId}`, { cache: "no-store" });

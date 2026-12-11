@@ -10,6 +10,7 @@ import { ManagerOnly } from "./StaffMay";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * Put up a notice, for some days: a venue's on its own page and storefront,
@@ -20,6 +21,7 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
   const [open, setOpen] = useState(venueId === "site");
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [f, setF] = useState({ text: "", link: "", startsOn: todayLocal(), endsOn: addDays(todayLocal(), 13) });
   const load = useCallback(async () => {

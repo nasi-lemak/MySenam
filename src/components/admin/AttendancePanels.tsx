@@ -6,6 +6,7 @@ import type { Report } from "@/lib/attendance";
 import Dialog from "@/components/Dialog";
 import { RegisterPanel, type RegisterKey } from "@/components/RegisterPanel";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 
 /** The staff's own words for a register (the `clsb.s.` phrases), for `RegisterPanel`. */
 function useRegisterSay() {
@@ -84,6 +85,7 @@ export function AttendanceReport({ venueId, classId, seriesCode }: { venueId: nu
   const [report, setReport] = useState<Report | null>(null);
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const query = `venueId=${venueId}&${seriesCode ? `seriesCode=${encodeURIComponent(seriesCode)}` : `classId=${classId}`}`;
   useEffect(() => {
     if (!shown) return;
@@ -161,6 +163,8 @@ export function LessonSettings({ venueId }: { venueId: number }) {
   const [values, setValues] = useState<{ refund: string; lock: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(message);
+  useAnnounce(error);
   useEffect(() => {
     let live = true;
     fetch(`/api/admin/lesson-settings?venueId=${venueId}`, { cache: "no-store" })

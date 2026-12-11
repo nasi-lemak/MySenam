@@ -6,6 +6,7 @@ import type { OverridePolicy } from "@/lib/policy-overrides";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useAnnounce } from "./useAnnounce";
 
 const LABELS: Record<OverridePolicy, StaffPhrase> = {
   house_rules: "r9.set.house_rules",
@@ -28,6 +29,8 @@ export function PolicyOverridesEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   useEffect(() => {
     if (!open || on) return;

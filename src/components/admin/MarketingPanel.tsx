@@ -7,6 +7,7 @@ import type { ManagedVenue } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * News and offers by email to customers who asked for them (lib/marketing.ts):
@@ -23,6 +24,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {

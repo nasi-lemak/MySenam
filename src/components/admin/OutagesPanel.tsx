@@ -12,6 +12,7 @@ import { batchRefusal } from "./batch-refusal";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 interface Outage {
   id: number;
@@ -51,6 +52,7 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
   const [affected, setAffected] = useState<Affected[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setShown] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   /** What an action did, shown and said (docs/development/design-system.md#announcing). */
   const setNotice = (said: string | null) => {

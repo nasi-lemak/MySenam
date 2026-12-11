@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import type { FeedStatus } from "@/lib/staff-calendar";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 type Feed = FeedStatus & { url: string | null };
 
@@ -29,6 +31,7 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
   useEffect(() => {
@@ -53,6 +56,7 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("vn.couldNotSave")));
       setFeed(feedOf(data));
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("vn.couldNotSave"));
     } finally {

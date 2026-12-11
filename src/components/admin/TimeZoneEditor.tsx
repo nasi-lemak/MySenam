@@ -4,6 +4,8 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { ZoneSettings } from "@/lib/zones";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Which time zone a venue's courts keep. Worked out from its map pin unless a
@@ -14,6 +16,7 @@ export function TimeZoneEditor({ venueId }: { venueId: number }) {
   const [settings, setSettings] = useState<ZoneSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
 
   useEffect(() => {
     setSettings(null);
@@ -34,6 +37,7 @@ export function TimeZoneEditor({ venueId }: { venueId: number }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("vn.couldNotSave")));
       setSettings(data.settings);
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("vn.couldNotSave"));
     } finally {

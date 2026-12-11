@@ -7,6 +7,8 @@ import type { Membership } from "@/lib/types";
 import type { CoverChangeView, CoverPlaces } from "@/lib/membership-purchases";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const CHANGE_PHRASES = {
   named: "mb6.cr.named",
@@ -34,6 +36,7 @@ export function MembershipCovers({ membership, venueId, onChanged }: { membershi
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  useAnnounce(error);
 
   async function load() {
     const res = await fetch(`/api/admin/memberships/${membership.id}/covers`, { cache: "no-store" });
@@ -55,6 +58,7 @@ export function MembershipCovers({ membership, venueId, onChanged }: { membershi
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("mb6.cr.correctFailed")));
     setDone(true);
+    announce(t("mb6.cr.corrected"));
     setAdd(null);
     setReason("");
     await load();

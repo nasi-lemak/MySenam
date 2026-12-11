@@ -8,6 +8,7 @@ import type { SuspensionView } from "@/lib/membership-suspensions";
 import { todayLocal } from "./shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
+import { useAnnounce } from "./useAnnounce";
 
 /** A suspension that still matters today: in force now, or yet to start (not lifted before it began). */
 export function liveSuspension(m: Pick<Membership, "suspensions">, today: string): MembershipSuspensionSummary | null {
@@ -31,6 +32,8 @@ export function MembershipSuspension({ membership, onChanged }: { membership: Me
   const [liftReason, setLiftReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
+  useAnnounce(notice);
   const live = liveSuspension(membership, today);
 
   async function load() {

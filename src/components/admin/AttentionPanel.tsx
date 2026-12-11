@@ -26,6 +26,8 @@ import type { PeopleAttention as PeopleData } from "@/lib/people-attention";
 import { PeopleAttention, peopleLineCount } from "./PeopleAttention";
 import { reportToday } from "./today-signals";
 import type { CounterOwedSummary } from "@/lib/counter-owed-visibility";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 const REACH_STYLE: Record<UrgentNotice["reach"], string> = {
   unreachable: "bg-red-100 text-red-800",
@@ -127,6 +129,7 @@ export function AttentionPanel() {
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
   const [moved, setMoved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
 
@@ -228,7 +231,10 @@ export function AttentionPanel() {
     });
     const out = await readJson(res);
     if (!res.ok) setError(t.err(out, t("att.saveFailed")));
-    else setData((was) => (was ? { ...was, ...out } : was));
+    else {
+      setData((was) => (was ? { ...was, ...out } : was));
+      announce(t("c.saved"));
+    }
   }
 
   /** Cancel a flagged booking with a refund (the ordinary staff cancellation: what was paid goes back as it was paid). */
@@ -249,7 +255,10 @@ export function AttentionPanel() {
     });
     const out = await readJson(res);
     if (!res.ok) setError(t.err(out, t("att.saveFailed")));
-    else void load();
+    else {
+      announce(t("c.saved"));
+      void load();
+    }
   }
 
   /** A manager leaves a flagged booking as it is, and says why (kept on record). */
@@ -270,7 +279,10 @@ export function AttentionPanel() {
     });
     const out = await readJson(res);
     if (!res.ok) setError(t.err(out, t("att.saveFailed")));
-    else setData((was) => (was ? { ...was, ...out } : was));
+    else {
+      setData((was) => (was ? { ...was, ...out } : was));
+      announce(t("c.saved"));
+    }
   }
 
   const reach = reachLabels(t);
@@ -577,7 +589,10 @@ export function AttentionPanel() {
                   });
                   const out = await readJson(res);
                   if (!res.ok) setError(t.err(out, t("att.saveFailed")));
-                  else setData((was) => ({ ...was, ...out }));
+                  else {
+                    setData((was) => ({ ...was, ...out }));
+                    announce(t("c.saved"));
+                  }
                 }}
                 className="mt-2 rounded-md border border-brand-600 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50"
               >

@@ -3,6 +3,8 @@
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 export interface PickedParticipant {
   id: number;
@@ -60,6 +62,7 @@ export function ParticipantPicker({
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ displayName: "", birthYear: "", relationship: "parent", authority: false });
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const tooShort = phone.replace(/\D/g, "").length < 7;
   // A child the venue knows whose recorded guardian is on another number: the adult here is
   // invited to become a guardian too, by a code for their own account (lib/guardian-requests.ts).
@@ -141,6 +144,7 @@ export function ParticipantPicker({
       const made = { id: data.participant.id, displayName: data.participant.displayName };
       if (many) many.onChange([...many.values, made], many.holderTakesPart);
       else onChange(made);
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
     }

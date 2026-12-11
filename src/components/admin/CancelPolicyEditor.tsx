@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { CancelPolicy } from "@/lib/cancel-policy";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
+import { useAnnounce } from "./useAnnounce";
 
 /**
  * What a late cancellation or a no-show costs here: whether customers may
@@ -17,6 +18,8 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   useEffect(() => {
     setPolicy(null);

@@ -6,6 +6,7 @@ import type { EntryCount, EntryOptions, EntryResource, OpenEntry } from "@/lib/e
 import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { announce } from "@/components/ui/Announcer";
 
 /**
  * Entry with no set time at the desk (lib/entries.ts;
@@ -127,6 +128,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
     });
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) setError(t.err(data, t("nbk.desk.failed")));
+    else announce(t("c.saved"));
     await load();
   }
 
@@ -338,6 +340,7 @@ export function TravelVisits({ venueId }: { venueId: number }) {
       const data = await readJson(res).catch(() => ({}));
       if (!res.ok) throw new Error(t.err(data, t("nbk.desk.failed")));
       setStanding(data);
+      announce(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("nbk.desk.failed"));
     } finally {

@@ -14,6 +14,7 @@ import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import type { StaffT } from "@/lib/staff-i18n";
+import { announce } from "@/components/ui/Announcer";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
@@ -92,6 +93,8 @@ function TeamLeaguesBody({ venue }: { venue: ManagedVenue }) {
     }
     if (data.league && "fixtures" in data.league) setOpen(data.league);
     await load();
+    // The refusal is in the alert above; what was done is said here (docs/development/design-system.md#announcing).
+    announce(t("c.saved"));
     return true;
   }
 

@@ -8,6 +8,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { LanguageChoice } from "./LanguageChoice";
 import { staffLocales } from "@/lib/staff-locales";
+import { useAnnounce } from "./useAnnounce";
 
 /** How far ahead a customer's online cancellation or change is worth a message: a day unless the venue widens it. */
 const WINDOWS: { hours: number | null; phrase: StaffPhrase }[] = [
@@ -25,6 +26,8 @@ export function BookingAlertsEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
+  useAnnounce(notice);
 
   useEffect(() => {
     setAlerts(null);

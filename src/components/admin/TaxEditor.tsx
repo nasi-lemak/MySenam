@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import type { VenueTax } from "@/lib/tax";
 import type { DeductionReason, DeductionReview, DeductionTreatment } from "@/lib/deposit-deductions";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
+import { announce } from "@/components/ui/Announcer";
 
 type History = { kind: "changed" | "approved"; changed: Record<string, boolean | null> | null; reviewer: string | null; adminName: string | null; createdAt: string }[];
 
@@ -24,6 +26,8 @@ export function TaxEditor({ venueId }: { venueId: number }) {
   const [review, setReview] = useState<DeductionReview | null>(null);
   const [history, setHistory] = useState<History>([]);
   const [reviewer, setReviewer] = useState("");
+  useAnnounce(error);
+  useAnnounce(notice);
 
   useEffect(() => {
     setTax(null);
@@ -77,6 +81,7 @@ export function TaxEditor({ venueId }: { venueId: number }) {
     if (!res.ok) setError(t.err(data, t("tax.couldNotSave")));
     else {
       setDeductions(data.deductions);
+      announce(t("c.saved"));
       setReview(data.deductionReview ?? null);
       setHistory(data.deductionHistory ?? []);
     }

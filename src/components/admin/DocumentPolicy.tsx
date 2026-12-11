@@ -7,6 +7,7 @@ import { fileSize } from "@/components/ApprovalDocumentLink";
 import type { Jurisdiction, RetentionPolicy, ScopeKey } from "@/lib/retention-policy";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
+import { useAnnounce } from "./useAnnounce";
 
 // The same lists as lib/retention-policy.ts, which a client component does not import (it reads the database).
 const JURISDICTIONS: Jurisdiction[] = ["MY", "SG"];
@@ -72,6 +73,8 @@ export default function DocumentPolicy() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<Record<number, string>>({});
+  useAnnounce(error);
+  useAnnounce(notice);
 
   const load = useCallback(async () => {
     try {

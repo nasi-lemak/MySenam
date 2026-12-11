@@ -50,6 +50,7 @@ import { WalkInSheet, type WalkInBooked } from "./WalkInSheet";
 import { announce } from "@/components/ui/Announcer";
 import { Button } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { useAnnounce } from "./useAnnounce";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -1889,7 +1890,7 @@ export function BookingsTab({
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -2726,6 +2727,7 @@ function CounterPassPay({ code, act }: { code: string; act: Act }) {
   const [codes, setCodes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(error);
   async function show() {
     setOpen(true);
     setError(null);

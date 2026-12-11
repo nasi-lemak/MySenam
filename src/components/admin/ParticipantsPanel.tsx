@@ -12,6 +12,7 @@ import { startingLanguage } from "./WaitlistJoin";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { useAnnounce } from "./useAnnounce";
 
 type Flag = "counter-shortcut" | "reported" | "exception" | "in-person-agreement";
 const CATEGORIES = ["custody_dispute", "guardian_unavailable", "safeguarding"] as const;
@@ -90,6 +91,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
   const [claimsPossible, setClaimsPossible] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
   // A second question straight after the first (linking a login asks the email, then why): its own dialog, so it opens empty.
