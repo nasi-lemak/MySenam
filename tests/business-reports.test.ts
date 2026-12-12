@@ -215,6 +215,34 @@ describe("the report of all branches", () => {
     expect(columns).toEqual([]);
   });
 
+  it("adds the money by month, month by month, for the all-branches trend", async () => {
+    const reach = await branchesToReport(manager, null);
+    if (!reach.ok) throw new Error(reach.error);
+    const report = await businessReport(reach.business, FROM(), TO());
+    const months = [...new Set(report.branches.flatMap((b) => b.report.byMonth.map((m) => m.month)))].sort();
+    expect(report.total.byMonth.map((m) => m.month)).toEqual(months);
+    for (const line of report.total.byMonth) {
+      const of = report.branches.map((b) => b.report.byMonth.find((m) => m.month === line.month));
+      expect(line.collected).toBeCloseTo(of.reduce((s, m) => s + (m?.collected ?? 0), 0), 2);
+      expect(line.expected).toBeCloseTo(of.reduce((s, m) => s + Number(m?.expected ?? 0), 0), 2);
+      expect(line.hours).toBeCloseTo(of.reduce((s, m) => s + (m?.hours ?? 0), 0), 6);
+    }
+    expect(report.total.byMonth.reduce((s, m) => s + m.expected, 0)).toBeGreaterThan(0);
+
+    // A month only one branch traded in is still its own line, in order, and nothing is averaged.
+    const column = (byMonth: { month: string; expected: number; collected: number; hours: number }[]) =>
+      ({ report: { ...report.branches[0].report, byMonth }, previous: null }) as (typeof report.branches)[number];
+    const added = addBranches([
+      column([{ month: "2026-11", expected: 100.1, collected: 50.05, hours: 4 }, { month: "2026-12", expected: 20, collected: 20, hours: 1 }]),
+      column([{ month: "2026-10", expected: 30, collected: 0, hours: 2 }, { month: "2026-11", expected: 0.2, collected: 0.1, hours: 0.5 }]),
+    ]).byMonth;
+    expect(added).toEqual([
+      { month: "2026-10", expected: 30, collected: 0, hours: 2 },
+      { month: "2026-11", expected: 100.3, collected: 50.15, hours: 4.5 },
+      { month: "2026-12", expected: 20, collected: 20, hours: 1 },
+    ]);
+  });
+
   it("adds nothing of its own: a total of no branches is nothing", () => {
     const empty = addBranches([]);
     expect(empty.revenue.collected).toBe(0);

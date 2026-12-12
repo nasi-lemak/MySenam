@@ -1913,7 +1913,8 @@ a child's least of all, travels with it (`tests/components/teams-ui.test.tsx`).
   marks as rated feeds [ratings](#ratings-and-rankings) across events.
 - Games are recorded with their scores and winners; the only per-player
   statistics across leagues are the [ratings](#ratings-and-rankings) a rated
-  league feeds.
+  league feeds, and a member's own [record](#your-record), which counts the
+  team's matches in each league they were on.
 - A fixture holds one court for all its games in turn (the games' minutes added
   up), not a court per game; a manager moves a fixture's court or time one at
   a time, not a whole night.
@@ -3017,6 +3018,22 @@ Nobody else is named: no opponent, no other entrant. The latest five are shown, 
 nothing at all when there is none
 ([known limitations](../roadmap/known-limitations.md#doubles-partners-your-matches-and-who-you-play-next)).
 
+### Your record
+
+Above the list, **Your record** adds up the account's own past competitions sport by sport (`src/lib/past-record.ts`,
+`recordBySport`), the sport with most first: how many competitions it took part in (one the organiser called off is not
+counted), the matches won, drawn and lost, and its titles, an event won outright (*Winner* on the list: first, not first
+of a box or of a group). Every competition on the list counts, not only the five shown. It is worked out in the browser
+from the list the page already has, so nothing new is read or kept, and nobody but the account sees it.
+
+- **Only the account's own places.** A place it entered for somebody it acts for is that person's and is left out; their
+  competitions stay listed one by one. A pair's place it partnered counts its own share of the matches, as the list does
+  ([a former partner's history](#a-former-partners-history)).
+- **Not a rating.** It is a count of results already decided, read by no competition, ranking or matching rule; ratings
+  are their own ledger ([ratings and rankings](#ratings-and-rankings),
+  [ADR 0031](../architecture/decisions/0031-ratings-from-a-ledger-of-results.md)).
+- **What it does not count:** open games, court bookings and lessons, which record no result.
+
 ## Related capabilities
 
 - **Court time** is held as ordinary blocks, so every booking path treats it
@@ -3055,6 +3072,7 @@ nothing at all when there is none
 | A former partner's history: ending a partnership (either side, withdrawal, the place leaving, a block) ends its rights only; the matches played under it kept, counted once, nameless | `src/lib/entry-partners.ts` (`notePlayedBefore`, `endPartnerships`, `partnerHistory`, `endPartnershipsAcrossBlock`), `src/lib/place-partners.ts`, `src/lib/player-safety.ts`, `src/lib/past-competitions.ts`, `db/migrations/0389_partner_play_kept.sql` | `tests/partner-history.test.ts` |
 | Your matches, with a calendar file per match | `src/lib/my-matches.ts`, `src/lib/my-sides.ts`, `src/app/api/my/matches/route.ts`, `src/components/MyMatches.tsx`, `src/lib/match-calendar.ts` | `tests/my-matches.test.ts`, `tests/my-matches-reads.test.ts`, `tests/score-examples.test.ts`, `tests/components/competition-matches.test.tsx`, `tests/agenda-reads.test.ts` |
 | Past competitions: tournaments, box-league and ladder seasons and team leagues that are over, with the place and record | `src/lib/past-competitions.ts`, `src/app/api/my/competitions/route.ts`, `src/components/PastCompetitions.tsx`, `src/app/leagues/[id]/page.tsx` and `src/app/ladders/[id]/page.tsx` (`?season=`) | `tests/past-competitions.test.ts`, `tests/components/past-competitions.test.tsx` |
+| Your record: the account's own past competitions added up sport by sport | `src/lib/past-record.ts`, `src/components/PastCompetitions.tsx` | `tests/past-record.test.ts`, `tests/components/past-competitions.test.tsx` |
 | Box leagues | `src/lib/leagues.ts`, `src/lib/boxes.ts` | `tests/leagues.test.ts`, `tests/boxes.test.ts`, `tests/league-results-race.test.ts` (also against Postgres) |
 | Teams that persist: invitations, children through a guardian, what a captain and members may do, history, privacy, where a captain enters one | `src/lib/teams.ts`, `db/migrations/0269_teams_and_team_leagues.sql`, `src/app/teams`, `src/app/teams/EnterTeam.tsx`, `src/app/team-invitation` | `tests/teams.test.ts` (PGlite and Postgres), `tests/components/teams-ui.test.tsx`, `tests/components/play-community.test.tsx` |
 | A child's place on a team is the child's: every guardian acting now, succession, *needs a guardian*, a former guardian's export, captains' minimum and safeguarding over it, account deletion ([ADR 0102](../architecture/decisions/0102-a-childs-team-place-is-the-childs.md)) | `src/lib/participants.ts` (`TEAM_MEMBER_FOR`, `TEAM_MEMBER_REACHABLE`, `actingAccounts`, `restrictedFrom`, `eraseGuardian`), `src/lib/teams.ts`, `src/lib/team-leagues.ts`, `src/lib/team-ladders.ts`, `src/lib/message-contexts.ts` | `tests/team-guardian-succession.test.ts`, `tests/former-guardian-teams.test.ts` (PGlite and Postgres 19) |

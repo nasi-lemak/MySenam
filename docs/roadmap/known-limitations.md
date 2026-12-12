@@ -1295,6 +1295,11 @@ but cannot be made from the partnership itself (the holder is never told who acc
 met, or the partnership is ended instead. A guardian who no longer acts for a child no longer sees that entry, which keeps a
 child's record from an account that no longer acts for them. A tournament
 at a venue the account can no longer see is still listed, and its link answers as the page does. Tested on PGlite, with no browser scenario.
+**Your record** ([your record](../features/tournaments.md#your-record)) adds up the account's own places only: a child's
+competitions are not added up for their guardian (they stay listed one by one), and open games, court bookings and lessons,
+which record no result, are not counted; a team league counts the team's matches for each member on it. It is worked out in
+the browser from the list, so it is as complete as the list is. Tested with unit and component tests,
+with no browser scenario; the Malay, Chinese and Tamil wording is machine-assisted.
 
 ### Archiving past claims
 
@@ -1852,8 +1857,9 @@ and a lawyer's approval.
 
 - **What stays per branch** ([all branches at once](../features/reporting.md#all-branches-at-once)):
   the customer report, coach pay, the accounting connection, the activity log, each
-  court's line, the hours of the day and the trend by month are not shown for all
-  branches together; the manager chooses a branch for them (2).
+  court's line and the hours of the day are not shown for all branches together;
+  the manager chooses a branch for them (2). (Money by month is shown for all
+  branches, the branches' months added.)
 - **At most 20 branches** in one report or download: each branch is read on its own,
   one after another; a bigger business is asked to choose a branch (3).
 - **Only branches grouped into a business** are seen together. On a business's own

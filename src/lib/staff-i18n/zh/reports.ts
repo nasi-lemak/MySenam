@@ -199,6 +199,7 @@ const zh: Record<keyof typeof en, string> = {
   "brx.row.cancelledNoShows": "取消与未到场",
   "brx.bySport": "按活动，所有分店",
   "brx.weekGridNote": "所有分店的场地合计，每个小时按该分店的当地时间。",
+  "brx.trendNote": "所有分店的月份相加：每根柱为各分店该月的预订额、已收款和仍欠款之和。",
   "brx.perBranch": "客户、教练报酬、会计、操作记录、各场地及每日各时段按分店显示：请选择一家分店查看。",
   "brx.download": "为所有分店下载（{from} 至 {to}），每类一个文件，带分店列：",
 

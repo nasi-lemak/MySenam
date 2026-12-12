@@ -3,7 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { StaffDateWords } from "./StaffDateWords";
 import { ActivityGlyph } from "@/components/Glyph";
-import type { CreditPosition, HeadlineFigures, SlotFullness } from "@/lib/reports";
+import type { CreditPosition, HeadlineFigures, MonthLine, SlotFullness } from "@/lib/reports";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountingPanel } from "./AccountingPanel";
 import { CoachPayoutsPanel } from "./CoachPayoutsPanel";
@@ -219,7 +219,6 @@ export function ReportsTab({
   const peakHour = report
     ? report.byHour.reduce((best, h) => (h.hours > best.hours ? h : best), report.byHour[0])
     : null;
-  const monthPeak = report ? Math.max(1, ...report.byMonth.map((m) => m.expected)) : 1;
   const hourPeak = report ? Math.max(1, ...report.byHour.map((h) => h.hours)) : 1;
   const perHour = around(t, "rpt.perHour", "amount");
   const sharedFloors = around(t, "rpt.sharedFloors", "pct");
@@ -295,7 +294,7 @@ export function ReportsTab({
       )}
 
       {allOf !== null ? (
-        <AllBranchesReport businessId={allOf} from={range.from} to={range.to} grid={(cells) => <WeekGrid cells={cells} />} />
+        <AllBranchesReport businessId={allOf} from={range.from} to={range.to} grid={(cells) => <WeekGrid cells={cells} />} trend={(months) => <MonthTrend months={months} />} />
       ) : busy && !report ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("rpt.working")}
@@ -422,57 +421,7 @@ export function ReportsTab({
           </div>
 
           {/* Money by month. Only earns a chart once there is more than one. */}
-          {report.byMonth.length > 1 && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">{t("rpt.takenByMonth")}</h3>
-                <div className="flex items-center gap-3 text-xs text-slate-600">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-brand-600" /> {t("rpt.collected")}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-amber-600" /> {t("rpt.stillOwed")}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-end gap-3 overflow-x-auto pb-1">
-                {report.byMonth.map((m, i) => {
-                  const owed = m.expected - m.collected;
-                  const height = (v: number) => Math.round((v / monthPeak) * 132);
-                  return (
-                    <div key={m.month} className="flex w-16 shrink-0 flex-col items-center">
-                      <div className="text-xs font-semibold text-slate-700">
-                        {m.expected > 0 ? ringgit(m.expected) : "—"}
-                      </div>
-                      <div
-                        className="mt-1 flex w-full flex-col justify-end"
-                        style={{ height: 140 }}
-                        title={t("rpt.monthTitle", { month: monthLabel(m.month, t.locale, true), collected: ringgit(m.collected), owed: ringgit(owed), hours: m.hours })}
-                      >
-                        {owed > 0 && (
-                          <div
-                            className="w-full rounded-t bg-amber-600"
-                            style={{ height: Math.max(3, height(owed)) }}
-                          />
-                        )}
-                        {m.collected > 0 && (
-                          <div
-                            className={`w-full bg-brand-600 ${owed > 0 ? "mt-0.5 rounded-b" : "rounded"}`}
-                            style={{ height: Math.max(3, height(m.collected)) }}
-                          />
-                        )}
-                        {m.expected === 0 && (
-                          <div className="w-full rounded-sm bg-slate-100" style={{ height: 3 }} />
-                        )}
-                      </div>
-                      <div className="mt-1.5 text-xs text-slate-500">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {report.byMonth.length > 1 && <MonthTrend months={report.byMonth} />}
 
           <div className="grid gap-4 lg:grid-cols-2">
             {/* When the place is actually busy. One hue; the peak is the point. */}
@@ -716,6 +665,66 @@ export function ReportsTab({
           <ActivityPanel venueId={venueId} from={range.from} to={range.to} />
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Money by month (lib/reports.ts `byMonth`): each month's bar is what was booked, collected below and still owed above,
+ * as figures over the bars and in each bar's title. One branch's months, or every branch's added (AllBranchesReport).
+ */
+export function MonthTrend({ months }: { months: MonthLine[] }) {
+  const t = useStaffT();
+  const monthPeak = Math.max(1, ...months.map((m) => m.expected));
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="month-trend">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t("rpt.takenByMonth")}</h3>
+        <div className="flex items-center gap-3 text-xs text-slate-600">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-brand-600" /> {t("rpt.collected")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-amber-600" /> {t("rpt.stillOwed")}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-end gap-3 overflow-x-auto pb-1">
+        {months.map((m, i) => {
+          const owed = m.expected - m.collected;
+          const height = (v: number) => Math.round((v / monthPeak) * 132);
+          return (
+            <div key={m.month} className="flex w-16 shrink-0 flex-col items-center">
+              <div className="text-xs font-semibold text-slate-700">
+                {m.expected > 0 ? ringgit(m.expected) : "—"}
+              </div>
+              <div
+                className="mt-1 flex w-full flex-col justify-end"
+                style={{ height: 140 }}
+                title={t("rpt.monthTitle", { month: monthLabel(m.month, t.locale, true), collected: ringgit(m.collected), owed: ringgit(owed), hours: m.hours })}
+              >
+                {owed > 0 && (
+                  <div
+                    className="w-full rounded-t bg-amber-600"
+                    style={{ height: Math.max(3, height(owed)) }}
+                  />
+                )}
+                {m.collected > 0 && (
+                  <div
+                    className={`w-full bg-brand-600 ${owed > 0 ? "mt-0.5 rounded-b" : "rounded"}`}
+                    style={{ height: Math.max(3, height(m.collected)) }}
+                  />
+                )}
+                {m.expected === 0 && (
+                  <div className="w-full rounded-sm bg-slate-100" style={{ height: 3 }} />
+                )}
+              </div>
+              <div className="mt-1.5 text-xs text-slate-500">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

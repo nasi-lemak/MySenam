@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
 import type { BusinessReport } from "@/lib/business-reports";
-import type { SlotFullness, VenueReport } from "@/lib/reports";
+import type { MonthLine, SlotFullness, VenueReport } from "@/lib/reports";
 import { PAID_VIA_LABELS } from "@/lib/types";
 import { sportLabel } from "@/lib/i18n";
 import { money, intlTag } from "@/lib/region";
@@ -24,18 +24,21 @@ type Column = Pick<VenueReport, "bookings" | "revenue" | "collectedBy" | "counte
 /**
  * Every branch of a business side by side, with the total beside them (lib/business-reports.ts): the period report's
  * figures as rows, a column for each branch and one for *All branches*. The total is the server's sum of the branches'
- * own figures; nothing is worked out here. `grid` draws the week's grid (ReportsTab's `WeekGrid`), for the total.
+ * own figures; nothing is worked out here. `grid` draws the week's grid (ReportsTab's `WeekGrid`) and `trend` the money by
+ * month (ReportsTab's `MonthTrend`), both for the total.
  */
 export function AllBranchesReport({
   businessId,
   from,
   to,
   grid,
+  trend,
 }: {
   businessId: number;
   from: string;
   to: string;
   grid: (cells: SlotFullness[]) => ReactNode;
+  trend: (months: MonthLine[]) => ReactNode;
 }) {
   const t = useStaffT();
   const [data, setData] = useState<BusinessReport | null>(null);
@@ -218,6 +221,14 @@ export function AllBranchesReport({
               </table>
             </div>
           </div>
+
+          {/* Every branch's months added, month by month (lib/business-reports.ts `addBranches`); a chart once there are two. */}
+          {data.total.byMonth.length > 1 && (
+            <div className="space-y-1">
+              {trend(data.total.byMonth)}
+              <p className="px-1 text-xs text-slate-500">{t("brx.trendNote")}</p>
+            </div>
+          )}
 
           {data.total.byWeekdayHour.length > 0 && (
             <div className="space-y-1">

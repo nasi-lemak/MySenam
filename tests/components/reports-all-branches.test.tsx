@@ -120,6 +120,40 @@ describe("All branches on the Reports tab", () => {
     expect((screen.getByRole("link", { name: "Bookings (CSV)" }) as HTMLAnchorElement).getAttribute("href")).toMatch(/^\/api\/admin\/export\?venueId=2&/);
   });
 
+  it("shows the money by month for all branches, the branches' months added, once there are two", async () => {
+    const months = [
+      { month: "2026-10", expected: 900, collected: 600, hours: 30 },
+      { month: "2026-11", expected: 1200, collected: 1200, hours: 41 },
+    ];
+    const saved = BUSINESS.total.byMonth;
+    BUSINESS.total.byMonth = months as never;
+    try {
+      render(<ReportsTab venues={VENUES} business={{ id: 7, name: "Seri Sports" }} />);
+      await act(async () => {});
+      await act(async () => {
+        fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "all:7" } });
+      });
+      const all = screen.getByTestId("all-branches");
+      const trend = within(all).getByTestId("month-trend");
+      expect(within(trend).getByRole("heading", { name: "Taken by month" })).toBeTruthy();
+      // Each month's booked figure over its bar, as the total the server added.
+      expect(trend.textContent).toContain("RM900");
+      expect(trend.textContent).toContain("RM1,200");
+      expect(within(all).getByText(/Every branch's months added together/)).toBeTruthy();
+    } finally {
+      BUSINESS.total.byMonth = saved;
+    }
+  });
+
+  it("shows no month chart for a period of one month", async () => {
+    render(<ReportsTab venues={VENUES} business={{ id: 7, name: "Seri Sports" }} />);
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "all:7" } });
+    });
+    expect(within(screen.getByTestId("all-branches")).queryByTestId("month-trend")).toBeNull();
+  });
+
   it("is not offered to a branch's own staff", async () => {
     render(<ReportsTab venues={VENUES.slice(0, 1)} />);
     await act(async () => {});

@@ -87,6 +87,35 @@ describe("past competitions on the account page", () => {
     expect(rows.map((r) => r.querySelector("a")!.getAttribute("href"))).toEqual(["/tournaments/1", "/leagues/4?season=2", "/tournaments/2", "/tournaments/3", "/tournaments/5", "/tournaments/5", "/ladders/6?season=3"]);
   });
 
+  it("adds up the player's own record above the list, sport by sport, from every competition and not a child's", async () => {
+    answer = {
+      competitions: [
+        past({ key: "tournament-1-1", outcome: { kind: "place", place: 1, of: 8 }, record: { won: 3, drawn: 0, lost: 0 } }),
+        past({ key: "league-4-2-9", kind: "league", season: 2, outcome: { kind: "place", place: 1, of: 4, box: 3, move: "up" }, record: { won: 2, drawn: 1, lost: 0 } }),
+        past({ key: "tournament-2-5", forName: "Nur Iman", outcome: { kind: "place", place: 1, of: 8 }, record: { won: 5, drawn: 0, lost: 0 } }),
+        past({ key: "tournament-3-6", outcome: { kind: "called_off" }, record: null }),
+        ...Array.from({ length: PAST_SHOWN }, (_, i) => past({ key: `tournament-9${i}-1`, sport: "tennis", outcome: { kind: "place", place: 3, of: 8 }, record: { won: 1, drawn: 0, lost: 1 } })),
+      ],
+    };
+    render(<PastCompetitions />);
+    const box = await screen.findByTestId("your-record");
+    expect(screen.getByRole("heading", { name: "Your record" })).toBeTruthy();
+    // Every competition counts, not only the five shown; the child's and the one called off do not.
+    expect(screen.getAllByTestId("sport-record").map((r) => r.textContent)).toEqual([
+      "Tennis5 competitions · 5 won · 5 lost",
+      "Badminton2 competitions · 5 won · 1 drawn · 0 lost · 1 title",
+    ]);
+    expect(box.textContent).toContain("Only you see this");
+    expect(screen.getAllByTestId("past-competition")).toHaveLength(PAST_SHOWN);
+  });
+
+  it("shows no record when every competition was somebody else's", async () => {
+    answer = { competitions: [past({ forName: "Nur Iman" })] };
+    render(<PastCompetitions />);
+    await screen.findByRole("heading", { name: "Past competitions" });
+    expect(screen.queryByTestId("your-record")).toBeNull();
+  });
+
   it("shows the latest few, and the rest on asking", async () => {
     answer = { competitions: Array.from({ length: PAST_SHOWN + 2 }, (_, i) => past({ key: `tournament-${i}-1`, event: `Cup ${i}`, outcome: { kind: "place", place: 3, of: 8 } })) };
     render(<PastCompetitions />);
