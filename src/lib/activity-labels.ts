@@ -224,6 +224,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "class.changed": "Changed a class",
   "class.makeups": "Offered make-ups on a class, or turned them off",
   "class.place_moves": "Let customers move their own class place, or stopped it",
+  "class.place_released": "A customer gave up a class place for one session, nothing refunded",
+  "class.place_taken_back": "A customer took back a class place they had given up",
   "class.age_override": "Enrolled somebody outside a class's ages at the counter",
   "class.priority_override": "Enrolled somebody during a class's current-students window at the counter",
   "class.cancelled": "Cancelled a class",

@@ -333,6 +333,14 @@ const RULES: Rule[] = [
     where: "to_date < ?",
   },
   {
+    // A class place its customer gave up for one session (lib/class-place-releases.ts): kept as long as that session's register.
+    what: said("clsb.ret.attendance"),
+    days: RETENTION.attendanceDays,
+    action: "deleted",
+    table: "class_place_releases",
+    where: "session_date < ?",
+  },
+  {
     // How a class place met the class's ages, as declared (lib/class-entry.ts): kept as long as the register of its session.
     what: said("clsb.ret.attendance"),
     days: RETENTION.attendanceDays,

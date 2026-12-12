@@ -7,6 +7,7 @@ import { slotStartsAt } from "./time";
 import type { Booking, Refusal } from "./types";
 import { makeupOnBooking, type Makeup } from "./class-makeups";
 import { placeMoveState, type PlaceMoveState } from "./class-place-moves";
+import { placeReleaseState, releasePlace, takeBackPlace, type PlaceReleaseState } from "./class-place-releases";
 
 /**
  * "Can't come" for a class place (docs/features/programmes.md#cant-come-to-a-class): what a customer, or a child's guardian, does
@@ -31,6 +32,11 @@ import { placeMoveState, type PlaceMoveState } from "./class-place-moves";
  *   the booking's customer or a live guardian of the child may move it once to another session of the same class at the same price;
  *   `move` says whether this place can be, or why not.
  *
+ * - **Giving the place up for somebody else** (lib/class-place-releases.ts): a separate act, never what can't come does. After the
+ *   cutoff, where the booking's terms allow no cancelling online, whoever booked a paid place may give it up for that one session,
+ *   nothing refunded, the class's waiting list offered it, and take it back until somebody has been offered it; `release` says
+ *   whether, what it does, or why not.
+ *
  * A notice records what the customer said, never verified, and changes nothing else: no money, pass entry, membership benefit, strike
  * or waiting list.
  */
@@ -53,6 +59,8 @@ export interface CantCome {
   makeup: Makeup | null;
   /** Moving the place to another session instead, where the class lets customers and it is before the cutoff: open, or why not. */
   move: PlaceMoveState;
+  /** Giving the place up for this session, for somebody else (lib/class-place-releases.ts): open with what it does, why not, or given up. */
+  release: PlaceReleaseState;
 }
 
 interface Standing {
@@ -117,7 +125,32 @@ export async function cantComeFor(bookingId: number, actor: AbsenceActor, now = 
     cutoffHours,
     makeup: await makeupOnBooking(bookingId, s.keys, now),
     move: stage === "closed" ? null : await placeMoveState(bookingId, actor.kind === "account" ? { kind: "account", userId: actor.userId } : { kind: "guest" }, now),
+    release: await placeReleaseState(bookingId, actor, now),
   };
+}
+
+/**
+ * Give the place up for this one session (`give-up`), or take it back (`take-back`): lib/class-place-releases.ts, which says when and
+ * on what terms. Answers the card as it stands after, and whether somebody on the waiting list was offered the place.
+ */
+export async function releaseFor(
+  bookingId: number,
+  actor: AbsenceActor,
+  what: "give-up" | "take-back",
+  now = new Date()
+): Promise<({ ok: true; offered: boolean } & CantCome) | Refusal> {
+  let offered = false;
+  if (what === "give-up") {
+    const done = await releasePlace(bookingId, actor, now);
+    if (!done.ok) return done;
+    offered = done.offered;
+  } else {
+    const done = await takeBackPlace(bookingId, actor, now);
+    if (!done.ok) return done;
+  }
+  const card = await cantComeFor(bookingId, actor, now);
+  if (!card.ok) return card;
+  return { ...card, offered };
 }
 
 /** Give the notice: after the cutoff (or as a guardian who did not book it), before the session starts. */
