@@ -70,6 +70,8 @@ import { LeagueCard } from "@/components/competitions/LeagueCard";
 import { TeamLeagueCard } from "@/components/competitions/TeamLeagueCard";
 import { LadderCard } from "@/components/competitions/LadderCard";
 import { VenueShare } from "@/components/VenueShare";
+import { FavouriteButton, FavouriteSignIn } from "@/components/home/FavouriteButton";
+import { favouriteIds } from "@/lib/favourites";
 import { readTag, readVia, sourceQuery, TAG_PARAM, VIA_PARAM } from "@/lib/booking-source";
 
 export const dynamic = "force-dynamic";
@@ -122,6 +124,8 @@ export default async function VenuePage({
   if (venue.closedMarkedAt) return <VenueClosedPage venue={venue.name} />;
   const viewer = await pageViewer();
   const { show, preview, signIn } = await mayShowVenue(venue.id, viewer);
+  // Whether the customer signed in saved it as a favourite: the heart is drawn filled from the first paint.
+  const favourite = viewer.userId !== null && show && !preview ? (await favouriteIds(viewer.userId)).includes(venue.id) : false;
   if (signIn)
     return (
       <div className="mx-auto max-w-md space-y-3 rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -400,7 +404,18 @@ export default async function VenuePage({
           ))}
         </p>
         {loyalty !== null && <p className="mt-1 text-sm font-medium text-brand-700">🎁 {t("loyalty.note", { n: loyalty })}</p>}
-        {!preview && access.access !== "private" && <VenueShare text={shareText} url={shareUrl} />}
+        {!preview && (
+          // Save it as a favourite (lib/favourites.ts; not a venue closing, which sells nothing new), then share it (a private venue never is).
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {!venue.closedAt &&
+              (viewer.userId !== null ? (
+                <FavouriteButton venueId={venue.id} venueName={venue.name} variant="full" initial={favourite} />
+              ) : (
+                <FavouriteSignIn venueId={venue.id} venueName={venue.name} />
+              ))}
+            {access.access !== "private" && <VenueShare text={shareText} url={shareUrl} className="" />}
+          </div>
+        )}
       </div>
       {doHere.length > 0 && (
         <section aria-labelledby="venue-do-title" data-testid="venue-do-here">

@@ -25,6 +25,7 @@ import { YourUsual } from "@/components/YourUsual";
 import { MyMatches } from "@/components/MyMatches";
 import { PastCompetitions } from "@/components/PastCompetitions";
 import { MyVenues } from "@/components/MyVenues";
+import { FavouriteVenues } from "@/components/FavouriteVenues";
 import { GuestInvites } from "@/components/GuestInvites";
 import ManagedPeople from "@/components/ManagedPeople";
 import GuardianMessaging from "@/components/GuardianMessaging";
@@ -318,6 +319,8 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
         )}
         <YourUsual />
         <MyVenues />
+        {/* The venues they saved with a heart, each a tap from booking (components/FavouriteVenues.tsx). */}
+        <FavouriteVenues />
 
         {/* Their personal entry code for a venue's door or turnstile, where one takes it (components/EntryPass.tsx, ADR 0090). */}
         <EntryPass />

@@ -1294,6 +1294,27 @@ The venue sales pages count visits and clicks as daily totals, with no cookie an
 - Only the platform owner sees the totals. **Retention and erasure:** 400 days, then deleted by the daily run; there is
   nobody in them to export or erase.
 
+### Favourite venues
+
+A signed-in customer's [favourite venues](../features/discovery.md#favourite-venues)
+(`favourite_venues`, migration 0402; `src/lib/favourites.ts`):
+
+- **What is held:** the account, the venue and when it was saved; nothing
+  else. Only the customer saves one, by hand: nothing is added from what they
+  book.
+- **Who sees what:** the account alone, signed in. No venue's staff, no other
+  customer and no count or list of who saved a venue is shown anywhere. A
+  saved venue the account may no longer see (a private one it is off the
+  list of, one off the marketplace or closed) is not shown back to it.
+- **Export:** every one saved, with the venue's name and when, in *Download my
+  data* (`favouriteVenues`).
+- **Erasure and retention:** kept until the customer takes it off; the rows go
+  with the account (and with the venue).
+- **Nothing leaves the country:** they are in the install's own database and
+  backups alone ([backups held abroad](#backups-held-abroad)). The public
+  privacy notice (`/privacy`) does not list them, as it lists none of an
+  account's own preferences (levels, playing profile).
+
 ### The Play sport cookie
 
 The sport somebody last chose by hand on Play or Games is remembered in a **first-party preference cookie**, so the

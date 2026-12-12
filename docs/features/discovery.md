@@ -1,6 +1,6 @@
 # Finding venues
 
-Authoritative for how customers find courts: the front page, search, courts near me, facilities and photos, reviews, notices, search engines and installing as an app.
+Authoritative for how customers find courts: the front page, search, favourite venues, courts near me, facilities and photos, reviews, notices, search engines and installing as an app.
 Status: [feature status](../product/feature-status.md#marketplace-and-discovery).
 
 ## The front page
@@ -8,7 +8,8 @@ Status: [feature status](../product/feature-status.md#marketplace-and-discovery)
 One search with up to four ways in
 ([ADR 0096](../architecture/decisions/0096-the-front-page-offers-four-ways-in-from-real-inventory.md);
 `src/app/HomeSearch.tsx`, `src/lib/home-modes.ts`), then, for somebody signed
-in who has played, [Your usual](booking.md#your-usual):
+in who has played, [Your usual](booking.md#your-usual), and for somebody who
+saved one, a few of their [favourite venues](#favourite-venues):
 
 | Way in | Offered | Asks | *Find* opens |
 |---|---|---|---|
@@ -79,6 +80,10 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   chosen they are up to four of that activity's own places, looked for as
   such, not the places of all activities narrowed to it
   (`tests/drop-in-offer.test.ts`).
+- **Your favourite venues** (signed in, with one saved): up to three of
+  their [favourite venues](#favourite-venues) that offer the activity chosen,
+  the latest saved first, as the venue list draws them, with *All your
+  favourites* to the account page when there are more.
 - **Venues**: the venue list, each card with its activities priced
   [per activity](#prices-per-activity), each at its starting price
   ([prices on a card](#prices-on-a-card)) (up to three, the rest named; an
@@ -86,8 +91,9 @@ has something (`src/components/home/HomeDiscovery.tsx`):
   venue running only classes is listed too) and
   its resources counted in their own nouns (*3 courts · 1 lane*); with an
   activity chosen, only that activity, its count and price, and the card
-  opens the venue on it. Then *How MySenam works* in three steps and, on
-  MySenam's own site, *List your venue*.
+  opens the venue on it. Under it, [the next free time](#the-next-free-time-on-a-card);
+  for somebody signed in, the heart that saves it as a favourite. Then *How
+  MySenam works* in three steps and, on MySenam's own site, *List your venue*.
 
 The front page has no dark version ([roadmap](../roadmap/roadmap.md)). Its
 headline is balanced over its lines (`text-wrap: balance`), so a Chinese one
@@ -157,6 +163,44 @@ Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
 `tests/components/search-by-venue.test.tsx` (*B141*),
 `tests/components/home-venues.test.tsx` (*B141*: *From* in all four languages),
 `tests/components/classes-coaching.test.tsx`.
+
+### The next free time on a card
+
+Each card of the front page's venue list, and of the favourites (on the front
+page and the account page), says the next time it can be booked, as the
+venue's own calendar has it: *Next available today 6:30 PM*, *tomorrow 7:00
+AM*, or the weekday within the week (*Saturday 9:00 AM*); never *now*, and
+never a promise: nothing is held, and the booking form checks the time again
+as it checks every booking. A tap opens the venue's booking form with that
+resource, day, time and length picked, keeping the card's own link (its
+activity, the place searched near, where it was found). Where nothing is free
+in the venue's today and the six days after it, the card says *View
+availability*, to the venue's page, never that there is none
+(`src/lib/next-free.ts`, `src/components/home/NextFreeLine.tsx`,
+`GET /api/venues/next-free`).
+
+- **Which time**: the earliest start [court search](#search-defaults-and-empty-results)
+  offers for the activity the page is about, else the first activity the card
+  prices (then named: *Badminton · Next available …*); an activity sold only as
+  classes has none. Its length is the one asked in the front page's *More
+  options*, else an hour; the resource is the cheapest free then. So the
+  venue's hours that day and each resource's own, closures, each resource's
+  rules (lengths, how far ahead and how much notice, launch windows,
+  supervision), buffers, bookings, blocks and holds, and places left are the
+  search's own, as are the starts it offers (an hour's booking on the hour):
+  nothing is worked out twice.
+- **Not offered**: a time that needs a sign-off or a certification (not
+  everybody may book it) is passed over; a venue open to members only, or
+  private, has none (its times are its members' or residents', and the card
+  says *View availability*); a draft, a venue off the marketplace or closing
+  has none.
+- **Bounded**: the cards of a page ask together, in one request (24 cards at
+  most); the server searches once for each activity and day over every venue
+  still without a time, so a page whose venues all have a time today costs one
+  search, the same as three cards, and never more than 14 searches whatever is
+  asked (`NEXT_FREE_MAX_SEARCHES`). The line keeps its height while it asks,
+  so nothing below it moves. Measured on the test database (PGlite): a page of
+  twelve venues, as three (`tests/next-free.test.ts`).
 
 ### Search defaults and empty results
 
@@ -403,6 +447,46 @@ the application or its documents; nothing for an adult whose request
 waits, a stranger or an ended guardian) and
 `tests/components/who-takes-part.test.tsx` (the choice and the badges, the
 grid's label, each language).
+
+## Favourite venues
+
+A signed-in customer saves a venue with the heart: on the venue's page
+(*Save* / *Saved*; a guest is offered *Save* as a link to sign in and come
+back), on each card of the front page's venue list and of court search, and
+on the favourites themselves (`src/components/home/FavouriteButton.tsx`). The
+heart is a toggle button named *Save {venue} as a favourite*, pressed when
+saved; what happened is announced (*… is in your favourites*), and a change
+the server refuses is undone on the page and said so. Every heart for the same
+venue on a page follows it. Nothing is ever saved for them: a venue they book
+often is [Your usual](booking.md#your-usual), worked out, not a favourite.
+
+They are listed, the latest saved first, on the account page (*Favourite
+venues*, `/account#favourites`, with how to add one while there are none) and
+up to three on the front page, each as the front page's venue card: name,
+area, activities with their starting prices, picture, the heart filled and
+[the next free time](#the-next-free-time-on-a-card) a tap from the booking
+form (`src/components/FavouriteVenues.tsx`). Taking one off on the account
+page leaves its card until the page is drawn again, so a slip is one tap to
+undo.
+
+- **Who sees which**: only venues the account may see now, decided each time
+  the list is read by the rules every list follows: live, not off the
+  marketplace, not closing or closed, and a private venue only while the
+  account is on its list ([who a venue is for](booking.md#who-a-venue-is-for-public-members-only-private)).
+  A venue that drops out of sight drops out of the list and its row is kept,
+  so it is back if the venue is; one that cannot be seen cannot be saved. A
+  members-only venue can be (anybody can find and open it). On a storefront,
+  only its venues.
+- **Kept**: one row per account and venue (`favourite_venues`, migration
+  0402), so saving twice is once and taking off twice is once; up to 100 an
+  account. No counts, followers, sharing or suggestions are made from them;
+  staff see nothing of them. They are in the account's *Download my data* and
+  go with the account ([privacy](../architecture/privacy.md#favourite-venues)).
+- **Routes**: `GET /api/my/favourites` (`?detail=1` for the cards),
+  `PUT` and `DELETE /api/my/favourites/{venueId}`
+  ([HTTP API](../architecture/http-api.md)).
+
+Tests: `tests/favourites.test.ts`, `tests/components/favourite-venues.test.tsx`.
 
 ## Courts near me
 

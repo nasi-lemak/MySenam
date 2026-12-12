@@ -2,6 +2,7 @@
 
 import { readJson } from "@/lib/read-response";
 import { activity, activityFilters, activityKeys, findActivities } from "@/lib/activity-registry";
+import { FavouriteButton } from "@/components/home/FavouriteButton";
 import { ActivityGlyph } from "@/components/Glyph";
 import { ACTIVITY_CATEGORIES } from "@/lib/activity-catalogue";
 import Link from "next/link";
@@ -448,7 +449,7 @@ export default function SearchClient({
       ) : results && results.length > 0 ? (
         <div>
           <SortBar t={t} sort={sort} onSort={setSort} near={near !== null} />
-          <VenueResults t={t} sport={sport} date={date} duration={duration} results={results} covers={covers} bookHref={bookHref} kindHref={kindHref} people={people} />
+          <VenueResults t={t} sport={sport} date={date} duration={duration} results={results} covers={covers} bookHref={bookHref} kindHref={kindHref} people={people} signedIn={signedIn} />
         </div>
       ) : (
         <EmptyState
@@ -665,6 +666,7 @@ function VenueResults({
   bookHref,
   kindHref,
   people,
+  signedIn = false,
 }: {
   t: T;
   sport: Sport;
@@ -675,6 +677,7 @@ function VenueResults({
   bookHref: (r: SearchResult) => string;
   kindHref: KindHref;
   people: Person[];
+  signedIn?: boolean;
 }) {
   const venues = new Map<number, SearchResult[]>();
   for (const r of results) venues.set(r.venue.id, [...(venues.get(r.venue.id) ?? []), r]);
@@ -736,6 +739,8 @@ function VenueResults({
                   )}
                   <Highlights t={t} items={highlights([first.court], first.venue.amenities ?? [])} />
                 </div>
+                {/* Save the venue as a favourite (components/home/FavouriteButton.tsx): signed in only. */}
+                {signedIn && <FavouriteButton venueId={first.venue.id} venueName={first.venue.name} className="-mr-1 -mt-1 shrink-0" />}
               </div>
               <p id={listId} className="mt-3 text-xs font-medium text-slate-600">
                 {t("search.freeFor", { length: lengthLabel(t, duration) })}

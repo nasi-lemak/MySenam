@@ -664,6 +664,8 @@ export interface CustomerExport {
   /** Open games they hosted or asked to join, and the levels they gave. */
   games: unknown[];
   levels: unknown[];
+  /** Venues it saved as favourites, and when: every one, whether or not it can still be seen (lib/favourites.ts). */
+  favouriteVenues: unknown[];
   /** How they like to play, who they blocked, reports they made, their community groups, and their bookings looking for an opponent and requests to play (lib/opponents.ts). */
   matchmaking: { profile: unknown; blocks: unknown[]; reportsMade: unknown[]; groups: unknown[]; opponents: { listings: unknown[]; requests: unknown[] } };
   tournaments: unknown[];
@@ -938,6 +940,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
       userId
     ),
     levels: await all("SELECT sport, level, updated_at FROM player_levels WHERE user_id = ?", userId),
+    favouriteVenues: await (await import("./favourites")).favouritesExport(userId),
     matchmaking: {
       profile: (await all("SELECT * FROM player_profiles WHERE user_id = ?", userId))[0] ?? null,
       blocks: await all("SELECT u.name AS blocked, k.created_at FROM player_blocks k JOIN users u ON u.id = k.blocked_id WHERE k.blocker_id = ?", userId),
