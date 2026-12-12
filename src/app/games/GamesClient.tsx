@@ -15,7 +15,7 @@ import { addDays, formatHour, slotStartsAt, todayISO } from "@/lib/time";
 import { type Sport } from "@/lib/types";
 import { useOfferedSports } from "@/components/OfferedSports";
 import type { AgainSettings, GamePlayer, Level, OpenGame } from "@/lib/games";
-import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, type GameFormat, type GameKit } from "@/lib/game-details";
+import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, PAIR_HOLD_HOURS, type GameFormat, type GameKit } from "@/lib/game-details";
 import type { MyMark } from "@/lib/no-show-marks";
 import { momentText, shortDate } from "@/lib/region";
 import type { Intensity } from "@/lib/player-profiles";
@@ -34,7 +34,7 @@ import { GameSummary } from "@/components/games/GameSummary";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { BookAgain } from "@/components/BookAgain";
 import { CostExplained } from "@/components/games/CostExplained";
-import { gameFiltersSearch, narrowed, readGameFilters, rememberSport } from "@/components/games/game-filters";
+import { gameFiltersSearch, moreFiltersOn, narrowed, narrowingParams, PLACES_STEPS, PRICE_STEPS, readGameFilters, rememberSport } from "@/components/games/game-filters";
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
@@ -95,6 +95,12 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
   const [moreOpen, setMoreOpen] = useState(false);
   const [who, setWho] = useState<Who>("anyone");
   const [near, setNear] = useState<NearChoice | null>(null);
+  // Under More filters: one venue, the most joining may cost each player (0: free only), and the fewest places free.
+  const [venue, setVenue] = useState<number | null>(null);
+  const [price, setPrice] = useState<number | null>(null);
+  const [places, setPlaces] = useState<number | null>(null);
+  // The venues with games for the other choices, for the choice of venue (from /api/games).
+  const [venues, setVenues] = useState<{ id: number; name: string; n: number }[]>([]);
   const [games, setGames] = useState<OpenGame[] | null>(null);
   // How many games each day has for the other choices (null: too many to count exactly).
   const [days, setDays] = useState<Record<string, number> | null>(null);
@@ -140,6 +146,11 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       setLevel(f.level);
       setWho(f.who);
       setNear(f.near);
+      setVenue(f.venue);
+      setPrice(f.price);
+      setPlaces(f.places);
+      // A search shared with one of the narrower choices opens with them in view, so they can be seen and undone.
+      if (f.venue !== null || f.price !== null || f.places !== null) setMoreOpen(true);
     };
     fromUrl();
     setReady(true);
@@ -154,12 +165,12 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
   useEffect(() => {
     if (!ready) return;
     const here = new URLSearchParams(window.location.search);
-    const search = gameFiltersSearch({ sport: sport || (sportAll ? PLAY_SPORT_ALL : ""), date, level, who, near }, here);
+    const search = gameFiltersSearch({ sport: sport || (sportAll ? PLAY_SPORT_ALL : ""), date, level, who, near, venue, price, places }, here);
     if (search === window.location.search) return;
     const url = `${window.location.pathname}${search}`;
     if (gameFiltersSearch(readGameFilters(here, 15), here) === search) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
-  }, [ready, sport, sportAll, date, level, who, near]);
+  }, [ready, sport, sportAll, date, level, who, near, venue, price, places]);
 
   /** A sport picked by hand: shown, and remembered for the default on Play and Games (decision D2). */
   function pickSport(s: Sport | "") {
@@ -179,10 +190,12 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`);
       params.set("km", String(near.km));
     }
+    narrowingParams({ venue, price, places }, params);
     const res = await fetch(`/api/games?${params}`, { cache: "no-store" });
     const data = await readJson(res);
     setGames(data.games ?? []);
     setDays(data.days ?? null);
+    setVenues(Array.isArray(data.venues) ? data.venues : []);
     setSignedIn(Boolean(data.signedIn));
     let ownGames: OpenGame[] = [];
     if (data.signedIn) {
@@ -216,7 +229,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       }
     }
     setRefreshKey((k) => k + 1);
-  }, [sport, date, level, who, near, ready]);
+  }, [sport, date, level, who, near, venue, price, places, ready]);
 
   useEffect(() => {
     void load();
@@ -409,16 +422,17 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
         <NearPicker value={near} onChange={setNear} />
         {/* On a phone the level and who may join fold away until asked for, as search's narrower filters do: the games come
             into view sooner. */}
+        {/* The price, the places free and the venue fold away on every screen until asked for (docs/features/matchmaking.md#finding-open-games). */}
         <button
           type="button"
           aria-expanded={moreOpen}
           onClick={() => setMoreOpen(!moreOpen)}
-          className="min-h-9 text-sm font-medium text-brand-700 underline sm:hidden"
+          className="min-h-11 text-sm font-medium text-brand-700 underline sm:min-h-9 pointer-coarse:min-h-11"
         >
           {moreOpen
             ? t("search.fewerFilters")
-            : (level ? 1 : 0) + (who !== "anyone" ? 1 : 0) > 0
-              ? t("search.moreFiltersOn", { n: (level ? 1 : 0) + (who !== "anyone" ? 1 : 0) })
+            : moreFiltersOn({ level, who, venue, price, places }) > 0
+              ? t("search.moreFiltersOn", { n: moreFiltersOn({ level, who, venue, price, places }) })
               : t("search.moreFilters")}
         </button>
         <div className={`${moreOpen ? "block" : "hidden sm:block"} space-y-3`}>
@@ -440,6 +454,9 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
               </button>
             ))}
           </div>
+          {moreOpen && (
+            <Narrower t={t} venues={venues} venue={venue} price={price} places={places} setVenue={setVenue} setPrice={setPrice} setPlaces={setPlaces} />
+          )}
         </div>
         {signedIn && sport && (
           <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
@@ -463,7 +480,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
 
       {games === null ? null : games.length === 0 ? (
         // Nothing at all to join, or nothing for these choices: said differently, with a way on from each (brief §27).
-        narrowed({ sport, date, level, who, near }) ? (
+        narrowed({ sport, date, level, who, near, venue, price, places }) ? (
           <EmptyState
             title={t("games.noneMatch")}
             glyph="feature/games"
@@ -471,6 +488,9 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
               ...(date ? [{ label: t("games.anyDay"), onClick: () => setDate("") }] : []),
               ...(sport ? [{ label: t("games.allSports"), onClick: () => pickSport("") }] : []),
               ...(near ? [{ label: t("games.anywhere"), onClick: () => setNear(null) }] : []),
+              ...(venue !== null ? [{ label: t("cmp.filter.anyVenue"), onClick: () => setVenue(null) }] : []),
+              ...(price !== null ? [{ label: t("games.filter.anyPrice"), onClick: () => setPrice(null) }] : []),
+              ...(places !== null ? [{ label: t("games.filter.anyPlaces"), onClick: () => setPlaces(null) }] : []),
               { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}` },
             ]}
           />
@@ -523,6 +543,114 @@ type JoinProps = {
   myLevel?: Level | null;
 };
 
+/**
+ * Where the friend somebody asked to join with them stands (docs/features/matchmaking.md#joining-with-a-friend), never
+ * who they are; while the invitation is out, it can be withdrawn, and the place kept for the friend is passed on.
+ */
+function FriendLine({ t, g, act, ask }: { t: T; g: OpenGame; act: JoinProps["act"]; ask: ReturnType<typeof useConfirm>[1] }) {
+  const f = g.mine!.friend!;
+  const begun = slotStartsAt(g.date, g.startHour, g.timeZone) <= new Date();
+  const line =
+    f.state === "kept"
+      ? t("games.pair.kept", { time: localTime(f.expiresAt) })
+      : f.state === "asked"
+        ? t("games.pair.keptAsk")
+        : f.state === "confirmed"
+          ? t("games.pair.confirmed")
+          : f.state === "in"
+            ? t("games.pair.in")
+            : t("games.pair.ended");
+  return (
+    <p className="flex basis-full flex-wrap items-center gap-2 text-slate-600" data-testid={`friend-${g.id}`}>
+      <span>{line}</span>
+      {(f.state === "kept" || f.state === "asked") && !begun && (
+        <button
+          onClick={async () => {
+            if (await ask({ title: t("rv7.withdrawTitle"), body: t("games.pair.withdrawConfirm"), confirmLabel: t("rv7.withdraw"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
+              void act(`/api/games/${g.id}`, { action: "withdrawInvitation", invitationId: f.invitationId }, t("rv7.withdrawnOk"));
+          }}
+          className="min-h-11 text-xs font-medium text-brand-700 underline sm:min-h-9 pointer-coarse:min-h-11"
+        >
+          {t("games.pair.withdraw")}
+        </button>
+      )}
+    </p>
+  );
+}
+
+const NARROWER_FIELD =
+  "mt-1 block min-h-11 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-brand-500 focus:outline-none sm:min-h-9 pointer-coarse:min-h-11";
+
+/**
+ * The narrower choices under More filters (components/games/game-filters.ts): the most joining may cost each player
+ * (*Free* apart: a game free to join, or one whose court is paid and takes no shares), the fewest places free, and one
+ * venue of those with games for the other choices. Each is in the address and the query, applied by the server.
+ */
+function Narrower({
+  t,
+  venues,
+  venue,
+  price,
+  places,
+  setVenue,
+  setPrice,
+  setPlaces,
+}: {
+  t: T;
+  venues: { id: number; name: string }[];
+  venue: number | null;
+  price: number | null;
+  places: number | null;
+  setVenue: (v: number | null) => void;
+  setPrice: (v: number | null) => void;
+  setPlaces: (v: number | null) => void;
+}) {
+  // A choice in the address that is not one of the steps (or a venue with nothing now) stays chosen, so it can be undone.
+  const prices = price !== null && !PRICE_STEPS.includes(price) ? [...PRICE_STEPS, price].sort((a, b) => a - b) : PRICE_STEPS;
+  const counts = places !== null && !PLACES_STEPS.includes(places) ? [...PLACES_STEPS, places].sort((a, b) => a - b) : PLACES_STEPS;
+  const shown = venue !== null && !venues.some((v) => v.id === venue) ? [...venues, { id: venue, name: t("games.filter.thisVenue") }] : venues;
+  const read = (v: string) => (v === "" ? null : Number(v));
+  return (
+    <div className="flex flex-wrap items-end gap-3" data-testid="games-narrower">
+      <label className="text-sm font-medium text-slate-700">
+        {t("games.filter.price")}
+        <select value={price ?? ""} onChange={(e) => setPrice(read(e.target.value))} className={NARROWER_FIELD} name="price">
+          <option value="">{t("games.filter.anyPrice")}</option>
+          {prices.map((n) => (
+            <option key={n} value={n}>
+              {n === 0 ? t("games.filter.free") : t("cmp.filter.feeUpTo", { amount: n % 1 === 0 ? String(n) : n.toFixed(2) })}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm font-medium text-slate-700">
+        {t("games.filter.places")}
+        <select value={places ?? ""} onChange={(e) => setPlaces(read(e.target.value))} className={NARROWER_FIELD} name="places">
+          <option value="">{t("games.filter.anyPlaces")}</option>
+          {counts.map((n) => (
+            <option key={n} value={n}>
+              {t("games.filter.atLeast", { n })}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(shown.length > 0 || venue !== null) && (
+        <label className="text-sm font-medium text-slate-700">
+          {t("cmp.filter.venue")}
+          <select value={venue ?? ""} onChange={(e) => setVenue(read(e.target.value))} className={`${NARROWER_FIELD} max-w-[16rem]`} name="venue">
+            <option value="">{t("cmp.filter.anyVenue")}</option>
+            {shown.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
 /** The way to join a game, and what came of the last try, beside it. */
 function JoinButton({ outcome, ...props }: JoinProps & { outcome: Outcome | null }) {
   return (
@@ -547,6 +675,9 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
   const quiet = buttonClass({ variant: "quiet", size: "lg" });
   // A level two or more steps from the game's: said once, before joining, and joining anyway is one tap (DSC-13).
   const [gapAsked, setGapAsked] = useState(false);
+  // Joining with a friend: the short form open, and the friend's address typed.
+  const [pairOpen, setPairOpen] = useState(false);
+  const [friend, setFriend] = useState("");
   if (!signedIn)
     return (
       // Back to this game once signed in: by its link where it came with one, else by its number (a public game opens by it).
@@ -590,6 +721,45 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
   if (way === "view") return <span className="text-sm text-slate-500">{t("games.card.full")}</span>;
   const joinIt = () => void act(`/api/games/${g.id}`, { action: "join", link });
   const gap = levelGap(myLevel, g.level);
+  // Joining with one friend (docs/features/matchmaking.md#joining-with-a-friend): a public game with two places free.
+  const pairable = (way === "join" || way === "ask") && g.visibility === "public" && gamePlaces(g).left >= 2;
+  if (pairOpen)
+    return (
+      <form
+        className="max-w-xs space-y-2 rounded-lg bg-brand-50 p-3 text-sm text-fg"
+        aria-label={t(way === "ask" ? "games.pair.openAsk" : "games.pair.open")}
+        data-testid={`pair-${g.id}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act(`/api/games/${g.id}`, { action: "joinWithFriend", email: friend }, t(way === "ask" ? "games.pair.sentAsk" : "games.pair.sent"));
+        }}
+      >
+        <p className="font-semibold">
+          {t("games.pair.what", {
+            price: g.share > 0 && !g.courtPaid ? t("games.pair.each", { amount: g.share.toFixed(2) }) : t("games.free"),
+          })}
+        </p>
+        <p className="text-fg-muted">{t(way === "ask" ? "games.pair.howAsk" : "games.pair.how", { hours: PAIR_HOLD_HOURS })}</p>
+        <label className="block font-medium">
+          {t("games.pair.email")}
+          <input
+            type="email"
+            required
+            value={friend}
+            onChange={(e) => setFriend(e.target.value)}
+            name="friendEmail"
+            autoComplete="off"
+            className="mt-1 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-sm"
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button className={button}>{t(way === "ask" ? "games.pair.sendAsk" : "games.pair.send")}</button>
+          <button type="button" onClick={() => setPairOpen(false)} className={quiet}>
+            {t("dlg.notNow")}
+          </button>
+        </div>
+      </form>
+    );
   if (gap && gapAsked)
     return (
       <div className="max-w-xs space-y-2 rounded-lg bg-warning-soft p-3 text-sm text-fg" role="group" aria-label={t("games.gap.label")} data-testid={`level-gap-${g.id}`}>
@@ -605,9 +775,16 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
       </div>
     );
   return (
-    <button onClick={() => (gap ? setGapAsked(true) : joinIt())} className={button}>
-      {t(GAME_ACTION_KEY[way])}
-    </button>
+    <span className="flex flex-wrap items-center justify-end gap-2">
+      <button onClick={() => (gap ? setGapAsked(true) : joinIt())} className={button}>
+        {t(GAME_ACTION_KEY[way])}
+      </button>
+      {pairable && (
+        <button onClick={() => setPairOpen(true)} className={quiet} data-testid={`pair-open-${g.id}`}>
+          {t(way === "ask" ? "games.pair.openAsk" : "games.pair.open")}
+        </button>
+      )}
+    </span>
   );
 }
 
@@ -792,7 +969,14 @@ function MyGames({
                   <li key={p.id} className="flex flex-wrap items-center gap-2">
                     <span>
                       {p.name}
-                      {p.level && ` (${t(`games.level.${p.level}`)})`} ·{" "}
+                      {p.level && ` (${t(`games.level.${p.level}`)})`}
+                      {/* Two asking together are one request: accepting or declining either answers both. */}
+                      {p.pairOf != null && ` · ${t("games.pair.with", { name: (g.players ?? []).find((q) => q.id === p.pairOf)?.name ?? "" })}`}
+                      {p.pairOf == null &&
+                        p.status === "requested" &&
+                        ((g.players ?? []).some((q) => q.pairOf === p.id) || (g.emailInvites ?? []).some((x) => x.pairOf === p.id && !x.withdrawn)) &&
+                        ` · ${t("games.pair.plusFriend")}`}{" "}
+                      ·{" "}
                       {p.status === "requested"
                         ? t("games.wantsToJoin")
                         : p.status === "invited" || p.status === "waitlisted" || p.status === "offered"
@@ -859,7 +1043,13 @@ function MyGames({
               {/* Invited by email: nothing about who until they accept; withdrawn on a confirm, until then. */}
               {(g.emailInvites ?? []).map((x) => (
                 <li key={`email-${x.id}`} className="flex flex-wrap items-center gap-2 text-slate-500" data-testid="email-invite">
-                  <span>{x.withdrawn ? t("rv7.withdrawnEmail") : t("gi7.invitedEmail")}</span>
+                  <span>
+                    {x.withdrawn
+                      ? t("rv7.withdrawnEmail")
+                      : x.pairOf !== undefined
+                        ? t("games.pair.hostInvite", { name: (g.players ?? []).find((p) => p.id === x.pairOf)?.name ?? "" })
+                        : t("gi7.invitedEmail")}
+                  </span>
                   {!x.withdrawn && (
                     <button
                       onClick={async () => {
@@ -1013,6 +1203,7 @@ function MyGames({
             )}
           </span>
           {!started(g) && <PlayerMove t={t} g={g} act={act} />}
+          {g.mine?.friend && <FriendLine t={t} g={g} act={act} ask={ask} />}
           {/* Block and report: apart from the answers, under More. */}
           <div className="basis-full">
             <SafetyButtons t={t} userId={g.hostId} gameId={g.id} done={say} />

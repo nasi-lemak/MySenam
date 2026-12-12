@@ -78,6 +78,8 @@ export interface EmailInvitation {
   expiresAt: string;
   /** Withdrawn before it was accepted: shown as such until it would have run out. */
   withdrawn?: true;
+  /** A friend's invitation that goes with this player's row (its id): joining a game with a friend (lib/games.ts). */
+  pairOf?: number;
 }
 
 /** The email invitations out for a game or a group, not yet accepted or run out, and those withdrawn that would not have run out yet. */
@@ -85,11 +87,16 @@ export async function openEmailInvitations(target: { gameId: number } | { groupI
   const [column, id] = "gameId" in target ? ["game_id", target.gameId] : ["group_id", target.groupId];
   const rows = (await getDb()
     .prepare(
-      `SELECT id, expires_at, revoked_at IS NOT NULL AS withdrawn FROM player_invitations
+      `SELECT id, expires_at, revoked_at IS NOT NULL AS withdrawn, pair_player_id FROM player_invitations
         WHERE ${column} = ? AND used_at IS NULL AND (cancelled_at IS NULL OR revoked_at IS NOT NULL) AND expires_at > datetime('now') ORDER BY id`
     )
-    .all(id)) as { id: number; expires_at: string; withdrawn: boolean }[];
-  return rows.map((r) => ({ id: r.id, expiresAt: r.expires_at, ...(r.withdrawn === true ? { withdrawn: true as const } : {}) }));
+    .all(id)) as { id: number; expires_at: string; withdrawn: boolean; pair_player_id: number | null }[];
+  return rows.map((r) => ({
+    id: r.id,
+    expiresAt: r.expires_at,
+    ...(r.withdrawn === true ? { withdrawn: true as const } : {}),
+    ...(r.pair_player_id !== null ? { pairOf: Number(r.pair_player_id) } : {}),
+  }));
 }
 
 /** How many email invitations are out for a game, for its limit on invitations waiting for an answer. */
@@ -119,6 +126,8 @@ export async function issueInvitation(input: {
   subject: Phrase;
   body: Phrase;
   vars: Vars;
+  /** A friend's invitation going with this player's row (joining a game with a friend): it holds a place while that row is in. */
+  pairPlayerId?: number;
 }): Promise<void> {
   const db = getDb();
   const [column, id] = "gameId" in input.target ? ["game_id", input.target.gameId] : ["group_id", input.target.groupId];
@@ -126,8 +135,8 @@ export async function issueInvitation(input: {
     .prepare(`UPDATE player_invitations SET cancelled_at = datetime('now') WHERE ${column} = ? AND email_hash = ? AND used_at IS NULL AND cancelled_at IS NULL`)
     .run(id, emailHash(input.email));
   const made = await db
-    .prepare(`INSERT INTO player_invitations (${column}, invited_by, token_hash, email_hash, expires_at) VALUES (?, ?, ?, ?, ?)`)
-    .run(id, input.invitedBy, tokenHash(input.token), emailHash(input.email), input.expiresAt);
+    .prepare(`INSERT INTO player_invitations (${column}, invited_by, token_hash, email_hash, expires_at, pair_player_id) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(id, input.invitedBy, tokenHash(input.token), emailHash(input.email), input.expiresAt, input.pairPlayerId ?? null);
   const locale = await accountLocale(input.invitedBy);
   // The link opens the invitation in the email's language (lib/link-locale.ts).
   const vars = typeof input.vars.link === "string" ? { ...input.vars, link: linkIn(input.vars.link, locale) } : input.vars;
@@ -152,6 +161,8 @@ export interface InvitationRow {
   gameId: number | null;
   groupId: number | null;
   invitedBy: number;
+  /** A friend's invitation: the inviter's own row in the game it goes with (lib/games.ts, joining with a friend). */
+  pairPlayerId?: number | null;
 }
 
 /**
@@ -163,12 +174,14 @@ export async function usableInvitation(user: { id: number; email: string }, toke
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const row = (await getDb()
     .prepare(
-      `SELECT id, game_id, group_id, invited_by, email_hash FROM player_invitations
+      `SELECT id, game_id, group_id, invited_by, email_hash, pair_player_id FROM player_invitations
         WHERE token_hash = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')`
     )
-    .get(tokenHash(token))) as { id: number; game_id: number | null; group_id: number | null; invited_by: number; email_hash: string } | undefined;
+    .get(tokenHash(token))) as
+    | { id: number; game_id: number | null; group_id: number | null; invited_by: number; email_hash: string; pair_player_id: number | null }
+    | undefined;
   if (!row || row.email_hash !== emailHash(user.email) || row.invited_by === user.id) return null;
-  return { id: row.id, gameId: row.game_id, groupId: row.group_id, invitedBy: row.invited_by };
+  return { id: row.id, gameId: row.game_id, groupId: row.group_id, invitedBy: row.invited_by, pairPlayerId: row.pair_player_id };
 }
 
 /**
@@ -206,6 +219,17 @@ export async function acceptPlayerInvitation(user: { id: number; email: string; 
   if (!invitation) return invitationInvalid();
   if (invitation.gameId !== null) return (await import("./games")).acceptGameInvitation(user, invitation);
   return (await import("./groups")).acceptGroupInvitation(user, invitation);
+}
+
+/**
+ * Turn down an emailed invitation to a game, signed in with the address it was sent to: it can no longer be accepted,
+ * and a friend's place it kept is passed on (lib/games.ts declineGameInvitation). Anything that cannot be used, a
+ * group's invitation included, gets the one answer.
+ */
+export async function declinePlayerInvitation(user: { id: number; email: string }, token: unknown): Promise<{ ok: true } | (Refusal & { status?: number })> {
+  const invitation = await usableInvitation(user, token);
+  if (!invitation || invitation.gameId === null) return invitationInvalid();
+  return (await import("./games")).declineGameInvitation(invitation);
 }
 
 /** The outbox key of the email that carried an invitation, to find it again if the invitation is withdrawn. */
@@ -259,6 +283,8 @@ export async function withdrawPlayerInvitation(input: {
   by: number;
   lock: () => Promise<unknown>;
   notice: { subject: Phrase; body: Phrase; vars: Vars };
+  /** Run in the same transaction once it is withdrawn: a friend's held place passed on (lib/games.ts). */
+  released?: () => Promise<void>;
 }): Promise<WithdrawResult> {
   const db = getDb();
   const [column, targetId] = "gameId" in input.target ? ["game_id", input.target.gameId] : ["group_id", input.target.groupId];
@@ -281,6 +307,7 @@ export async function withdrawPlayerInvitation(input: {
       )
       .run(input.by, input.id);
     await tellInvitationWithdrawn(invitationMailKey("player", input.id), input.notice);
+    await input.released?.();
     return { ok: true, changed: true };
   });
   if (outcome.ok && outcome.changed) void drainOutbox().catch(() => null);

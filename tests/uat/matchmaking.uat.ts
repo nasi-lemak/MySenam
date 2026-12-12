@@ -72,7 +72,7 @@ describe("matchmaking", () => {
     });
 
     await s.step(player, "asks to join from the suggestion", async () => {
-      await player.page.getByTestId(`suggested-${gameId}`).getByRole("button", { name: "Ask to join" }).click();
+      await player.page.getByTestId(`suggested-${gameId}`).getByRole("button", { name: "Ask to join", exact: true }).click();
       await player.page.getByTestId(`playing-${gameId}`).getByText(/Asked: waiting for Host/).waitFor();
     });
   });
@@ -83,7 +83,7 @@ describe("matchmaking", () => {
 
     await s.step(player, "asks to join from the list", async () => {
       await games(player);
-      await player.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Ask to join" }).click();
+      await player.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Ask to join", exact: true }).click();
       await player.page.getByTestId(`game-${gameId}`).getByText(/Asked: waiting for/).waitFor();
     });
     await s.step(host, "sees the request in their games and accepts it", async () => {
@@ -107,7 +107,7 @@ describe("matchmaking", () => {
 
     await s.step(first, "joins the one place", async () => {
       await games(first);
-      await first.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Join" }).click();
+      await first.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Join", exact: true }).click();
       await first.page.getByTestId(`playing-${gameId}`).getByText("You're in").waitFor();
     });
     await s.step(second, "finds it full and joins the waiting list", async () => {
@@ -181,7 +181,7 @@ describe("matchmaking", () => {
       await games(outsider);
       await gone(outsider.page.getByTestId(`game-${gameId}`));
       await outsider.page.goto(link);
-      await outsider.page.getByTestId("shared-game").getByRole("button", { name: "Ask to join" }).waitFor();
+      await outsider.page.getByTestId("shared-game").getByRole("button", { name: "Ask to join", exact: true }).waitFor();
     });
     await s.step(host, "withdraws every link", async () => {
       await host.page.getByTestId(`host-tools-${gameId}`).getByRole("button", { name: "Withdraw links" }).click();
@@ -221,7 +221,7 @@ describe("matchmaking", () => {
     const [week1, week2] = series[0].games.map((g) => g.id);
     await s.step(regular, "plays the first week", async () => {
       await games(regular);
-      await regular.page.getByTestId(`game-${week1}`).getByRole("button", { name: "Join" }).click();
+      await regular.page.getByTestId(`game-${week1}`).getByRole("button", { name: "Join", exact: true }).click();
       await regular.page.getByTestId(`playing-${week1}`).getByText("You're in").waitFor();
     });
     await s.step(host, "invites last week's players to the second week", async () => {
@@ -265,7 +265,7 @@ describe("matchmaking", () => {
     });
     await s.step(pest, "asks to join the public game", async () => {
       await games(pest);
-      await pest.page.getByTestId(`game-${pub.id}`).getByRole("button", { name: "Ask to join" }).click();
+      await pest.page.getByTestId(`game-${pub.id}`).getByRole("button", { name: "Ask to join", exact: true }).click();
       await pest.page.getByTestId(`playing-${pub.id}`).waitFor();
     });
     await s.step(priv.host, "blocks them from the roster", async () => {
@@ -299,7 +299,7 @@ describe("matchmaking", () => {
       await player.page.getByTestId(`game-${gameId}`).getByText(/RM\s?6\.00 each/).waitFor();
     });
     await s.step(player, "joins, and is told to pay the share at the venue, which takes no payment online here", async () => {
-      await player.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Join" }).click();
+      await player.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Join", exact: true }).click();
       const row = player.page.getByTestId(`playing-${gameId}`);
       await row.getByText(/Pay your RM\s?6\.00 share at the venue/).waitFor();
       await gone(row.getByRole("button", { name: /Pay my/ }));

@@ -85,3 +85,9 @@ export function cleanTitle(raw: unknown): string | null {
 }
 
 export type GameDetails = { title: string | null; format: GameFormat | null; equipment: GameKit[] };
+
+/**
+ * How long a friend's place is kept for them when somebody joins a game with them (lib/games.ts `joinWithFriend`): a
+ * day, or until the game starts. Here, browser-safe, so the page says the number the server keeps to.
+ */
+export const PAIR_HOLD_HOURS = 24;
