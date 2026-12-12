@@ -116,6 +116,7 @@ export const TA: Record<Phrase, string> = {
   "pdash.shareOwedVenue": "உங்கள் {cur}{amount} பங்கை மையத்தில் செலுத்துங்கள்: {venue}",
   "pdash.shareOwedOnline": "உங்கள் {cur}{amount} பங்கை இணையத்தில் செலுத்துங்கள்: {venue}",
   "nav.menu": "மெனு",
+  "nav.sections": "முக்கியப் பகுதிகள்",
   "nav.games": "ஆட்டங்கள்",
   "nav.tournaments": "போட்டிகள்",
   "tour.title": "போட்டிகள்",

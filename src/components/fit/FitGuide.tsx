@@ -425,7 +425,7 @@ export default function FitGuide({ view, t, price }: { view: FitView; t: T; pric
       {/* On a phone the way on stays in reach: held at the foot of the screen while the explanation is read, and at
           rest after it, so it never covers the page's footer. A choice has been made, or this page would not show. */}
       {!view.empty && (
-        <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 py-3 shadow-[0_-2px_8px_rgba(15,23,42,0.08)] sm:hidden" data-testid="fit-sticky">
+        <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 py-3 shadow-[0_-2px_8px_rgba(15,23,42,0.08)] sm:hidden" data-testid="fit-sticky" data-bottom-action>
           <Link href={applyAddress(view.selection)} data-count={ctaCount("result-apply")} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
             {t("fit.cta.button")}
           </Link>

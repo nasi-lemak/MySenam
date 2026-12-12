@@ -117,6 +117,7 @@ export const MS: Record<Phrase, string> = {
   "pdash.shareOwedVenue": "Bayar bahagian {cur}{amount} anda di pusat: {venue}",
   "pdash.shareOwedOnline": "Bayar bahagian {cur}{amount} anda dalam talian: {venue}",
   "nav.menu": "Menu",
+  "nav.sections": "Bahagian utama",
   "nav.games": "Permainan",
   "nav.tournaments": "Kejohanan",
   "tour.title": "Kejohanan",

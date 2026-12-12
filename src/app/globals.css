@@ -236,3 +236,30 @@ body {
     }
   }
 }
+
+/*
+ * The customer's bottom bar on a phone (components/BottomNav.tsx; docs/development/design-system.md#the-bottom-bar-on-a-phone).
+ * Off while a page shows a sheet or an action bar of its own at the foot of the screen (`data-bottom-action`: the
+ * booking sheet and its footer, the venue guide's way on), so it never covers one; off while a field is typed into on a
+ * touch screen, where some browsers lift it over the keyboard (its copy in the page's flow stays, so nothing jumps);
+ * off on a screen too short for it (a phone on its side). A control given the focus scrolls clear of it (WCAG 2.4.11).
+ * Unlayered, so these hold over the bar's own utilities.
+ */
+body:has([data-bottom-action]) [data-bottom-nav] {
+  display: none;
+}
+@media (pointer: coarse) {
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"], [type="hidden"]), textarea, [contenteditable="true"]):focus) [data-bottom-nav="bar"] {
+    display: none;
+  }
+}
+@media (height <= 30rem) {
+  [data-bottom-nav] {
+    display: none;
+  }
+}
+@media (width < 64rem) and (height > 30rem) {
+  html:has([data-bottom-nav="bar"]):not(:has([data-bottom-action])) {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}

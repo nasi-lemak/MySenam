@@ -182,6 +182,7 @@ const EN = {
   "pdash.shareOwedVenue": "Pay your {cur}{amount} share at the venue: {venue}",
   "pdash.shareOwedOnline": "Pay your {cur}{amount} share online: {venue}",
   "nav.menu": "Menu",
+  "nav.sections": "Main sections",
   "nav.games": "Games",
   "nav.tournaments": "Tournaments",
   "tour.title": "Tournaments",

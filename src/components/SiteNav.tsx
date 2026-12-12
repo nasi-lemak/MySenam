@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import AuthNav from "@/components/AuthNav";
 import { LanguageToggle, useT } from "@/components/Language";
 import { TAP_NAV } from "@/components/ui/Button";
+import type { T } from "@/lib/i18n";
 
 /**
  * Every tap target here is 44 pixels tall on a phone and on any touch screen (B97; the booking path's size), 36 with a
@@ -31,6 +32,20 @@ export function currentNav(pathname: string): "/search" | "/classes" | "/play" |
 }
 
 /**
+ * The four destinations (Book, Classes, Play, My Booking): the header's on a wide screen and in the phone's menu, and the
+ * bottom bar's on a phone (components/BottomNav.tsx), so the two never differ. Classes always on MySenam's own site; on
+ * a storefront or an install of one business only while there is one to find (ADR 0095): the page itself stays.
+ */
+export function navLinks(t: T, classes: boolean): { href: "/search" | "/classes" | "/play" | "/my-booking"; label: string }[] {
+  return [
+    { href: "/search", label: t("nav.find") },
+    ...(classes ? [{ href: "/classes" as const, label: t("nav.classes") }] : []),
+    { href: "/play", label: t("nav.play") },
+    { href: "/my-booking", label: t("nav.myBooking") },
+  ];
+}
+
+/**
  * The customer's navigation.
  *
  * Hidden on the dashboard: a member of staff working the counter has no use
@@ -40,9 +55,10 @@ export function currentNav(pathname: string): "/search" | "/classes" | "/play" |
  * staff is in the footer, not here: "Admin" in a customer's header means
  * nothing to them.
  *
- * On a phone it is one row — the name, booking, signing in — with the
- * rest behind a menu (two rows at a large text size, never off the screen), rather than three wrapped rows covering a sixth of the
- * screen on every page.
+ * On a phone it is one row — the name, signing in, a menu — the four
+ * destinations being on the bottom bar (components/BottomNav.tsx) and in the menu, with the rest (the venue's pages,
+ * the language) in the menu (two rows at a large text size, never off the screen), rather than three wrapped rows
+ * covering a sixth of the screen on every page.
  */
 export default function SiteNav({ listVenue = false, classes = true }: { listVenue?: boolean; classes?: boolean }) {
   const t = useT();
@@ -63,15 +79,8 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
   // Four, not seven: booking, classes, playing with others (games,
   // tournaments, leagues, ladders, groups, teams — under /play), and your
   // booking. The logo is home. The one for the page shown says so (`currentNav`).
-  // Classes always on MySenam's own site; on a storefront or an install of one business only while there is one to find
-  // (ADR 0095): the page itself stays.
   const current = currentNav(pathname);
-  const links = [
-    { href: "/search", label: t("nav.find") },
-    ...(classes ? [{ href: "/classes", label: t("nav.classes") }] : []),
-    { href: "/play", label: t("nav.play") },
-    { href: "/my-booking", label: t("nav.myBooking") },
-  ];
+  const links = navLinks(t, classes);
 
   return (
     <nav className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm font-medium text-slate-600">
@@ -99,12 +108,9 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
         <LanguageToggle />
       </div>
 
-      {/* Phones and narrower screens: the one thing most people came for, signing in, and a menu. */}
+      {/* Phones and narrower screens: signing in, and a menu; the four destinations are on the bottom bar as well. */}
       {/* Wraps at a large text size rather than pushing signing in and the menu off the screen (WCAG 1.4.4, 1.4.10). */}
       <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-1 lg:hidden">
-        <Link href="/search" className={current === "/search" ? `${ITEM} ${CURRENT}` : ITEM} aria-current={current === "/search" ? "page" : undefined}>
-          {t("nav.find")}
-        </Link>
         <AuthNav />
         <button
           type="button"

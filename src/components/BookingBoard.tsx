@@ -1749,6 +1749,8 @@ function BookingForm({
       }}
       aria-label={t("q8b.form.label")}
       data-testid="booking-form"
+      // Keeps the customer's bottom bar off while it is open (components/BottomNav.tsx, app/globals.css).
+      data-bottom-action
       // A bottom sheet on a phone, scrolling inside and no taller than 60% of the screen, so the grid stays in
       // reach above it (audit R8 X2-6); on a wider screen it sits under the grid. Above the grid's sticky court
       // names either way, which would otherwise draw over it.
@@ -2422,6 +2424,7 @@ function BookingForm({
           On a phone a footer kept at the foot of the sheet, with the total, so Book is in reach without scrolling the form. */}
       <div
         data-testid="booking-footer"
+        data-bottom-action
         className="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-4 pb-6 pt-3 sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:p-0"
       >
         <div className="min-w-0 sm:hidden" data-testid="booking-footer-total">
