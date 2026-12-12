@@ -25,6 +25,7 @@ const ALLOWED: Record<string, string> = {
   "src/components/CantCome.tsx": "what it did goes to the caller's `onDone`, which shows and says it; a refusal is an alert here",
   "src/components/MakeupChooser.tsx": "what it did goes to the caller's `onDone`, which shows and says it; a refusal is an alert here",
   "src/components/PlaceMover.tsx": "what it did goes to the caller's `onDone`, which shows and says it; a refusal is an alert here",
+  "src/components/PlaceRelease.tsx": "what it did goes to the caller's `onDone`, which shows and says it; a refusal is an alert here",
   "src/components/DeclineOffer.tsx": "declined, the claim page says so in a status region (`onDeclined`); a refusal is an alert here",
   // Success leaves for another page, which the screen reader reads as it loads; a refusal is an alert.
   "src/app/games/groups/page.tsx": "a group made opens its own page; a refusal is an alert",
