@@ -1,12 +1,14 @@
 import type { CoachTeaching } from "@/lib/coach-teaching-shared";
-import { teachingAges } from "@/lib/coach-teaching-shared";
-import { LOCALE_NAMES, sportLabel, type T } from "@/lib/i18n";
+import { teachingAges, teachingLanguageName } from "@/lib/coach-teaching-shared";
+import { sportLabel, type T } from "@/lib/i18n";
 
 /**
  * What a venue says a coach prefers to teach, on the coach's public card (B142; docs/features/programmes.md#what-a-coach-teaches):
  * for each activity something is said of, its levels, ages, kinds of lesson and specialities, then its qualifications as
- * declared by the coach or venue, said to be unverified (none where none were declared); the languages they teach in; and that these are preferences, not rules. Nothing at all where nothing
- * is said, never "all levels". Server and client alike: no hooks; spans, so it sits inside a line of text too.
+ * declared by the venue (its staff enter them; nothing is entered at the coach's own link), said to be unverified (none
+ * where none were declared); the languages they teach in, named in the reader's language; and that these are
+ * preferences, not rules. Nothing at all where nothing is said, never "all levels". Server and client alike: no hooks;
+ * spans, so it sits inside a line of text too.
  */
 export function CoachTeachingFacts({ t, teaching, className = "" }: { t: T; teaching: CoachTeaching | undefined; className?: string }) {
   if (!teaching || (teaching.languages.length === 0 && teaching.activities.length === 0)) return null;
@@ -28,7 +30,7 @@ export function CoachTeachingFacts({ t, teaching, className = "" }: { t: T; teac
           </span>
         );
       })}
-      {teaching.languages.length > 0 && <span className="block">{t("coach.t.speaks", { list: teaching.languages.map((l) => LOCALE_NAMES[l]).join(", ") })}</span>}
+      {teaching.languages.length > 0 && <span className="block">{t("coach.t.speaks", { list: teaching.languages.map((l) => teachingLanguageName(l, t.locale)).join(", ") })}</span>}
       <span className="block text-slate-500">{t("coach.t.note")}</span>
     </span>
   );

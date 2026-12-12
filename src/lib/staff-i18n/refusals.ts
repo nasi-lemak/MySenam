@@ -1534,6 +1534,7 @@ export const REFUSAL_SENTENCES = [
   "Together the amounts cannot be more than the credit note.",
   "Part of the credit note is not handed back: say why, in the reason for what is left.",
   "A day this record concerns already has a till count. Read the preview, then confirm you have seen it.",
+  "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];

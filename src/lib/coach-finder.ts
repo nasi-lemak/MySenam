@@ -1,9 +1,18 @@
 import { allActivities } from "./activity-registry";
 import { teachingOf, type CoachTeaching } from "./coach-teaching";
-import { hasTeaching, TEACHING_AGE_GROUPS, TEACHING_AGE_MAX, TEACHING_LEVELS, type TeachingAgeGroup } from "./coach-teaching-shared";
+import {
+  hasTeaching,
+  LESSON_FORMATS,
+  TEACHING_AGE_GROUPS,
+  TEACHING_AGE_MAX,
+  TEACHING_LANGUAGES,
+  TEACHING_LEVELS,
+  type LessonFormat,
+  type TeachingAgeGroup,
+  type TeachingLanguage,
+} from "./coach-teaching-shared";
 import { getDb } from "./db";
 import type { Level } from "./games";
-import { LOCALES, type Locale } from "./i18n";
 import { activityPrices, type ActivityPrice } from "./activity-prices";
 import { listRule } from "./listing";
 import { courtsOfVenues } from "./store";
@@ -19,9 +28,9 @@ import type { Sport } from "./types";
  *
  * Every choice is applied in the database before a page is taken (B147): which coaches are in reach (active, at a
  * venue customers may find, near a place within the distance, taking lessons on the day), then the activity and the
- * area, then what the venue says the coach teaches where asked (a language, a level, an age group; B142, a coach with
- * nothing said never matching); the page is cut from what matches, in a fixed order with the coach's id last, so paging
- * never skips or repeats one. How many match, and how many each value of each choice has, are counted there too, in one
+ * area, then what the venue says the coach teaches where asked (a language, a level, an age group, a kind of lesson; B142,
+ * a coach with nothing said never matching, and what is asked of an activity all said of one activity); the page is
+ * cut from what matches, in a fixed order with the coach's id last, so paging never skips or repeats one. How many match, and how many each value of each choice has, are counted there too, in one
  * read. Five reads (the page, the counts, what the page's coaches teach, lib/coach-teaching.ts, and the page's venues'
  * courts, for the court's starting price), however many coaches.
  */
@@ -63,12 +72,15 @@ export interface CoachFilter {
   area?: string | null;
   /**
    * What the venue says the coach teaches (B142, lib/coach-teaching.ts), as said and nothing more: a coach with nothing
-   * said never matches. The language they teach in; a level and an age group they teach in one activity (the one chosen,
-   * else any they coach), both in the same one where both are asked.
+   * said never matches. The language they teach in; a level, an age group and a kind of lesson they teach in one
+   * activity (the one chosen, else any they coach), every one asked said of that same activity: a coach of beginners in
+   * badminton and of advanced players in tennis is no coach of advanced badminton, nor of advanced group lessons where
+   * their groups are in badminton.
    */
-  language?: Locale | null;
+  language?: TeachingLanguage | null;
   level?: Level | null;
   ages?: TeachingAgeGroup | null;
+  format?: LessonFormat | null;
 }
 
 export interface CoachPage {
@@ -82,11 +94,13 @@ export interface CoachPage {
   /** Each area, with how many coaches it has with the other choices applied; none near a place. */
   areas: { area: string; count: number }[];
   /** Each language some coach is said to teach in, with how many, the other choices applied (B142). */
-  languages: { language: Locale; count: number }[];
+  languages: { language: TeachingLanguage; count: number }[];
   /** Each level some coach is said to teach, with how many, the other choices applied (B142). */
   levels: { level: Level; count: number }[];
   /** Each age group some coach's said ages reach, with how many, the other choices applied (B142). */
   ageGroups: { ages: TeachingAgeGroup; count: number }[];
+  /** Each kind of lesson some coach is said to give, with how many, the other choices applied (B142). */
+  formats: { format: LessonFormat; count: number }[];
 }
 
 interface Row {
@@ -168,17 +182,26 @@ const TRUE: Frag = { sql: "TRUE", params: [] };
 const sql = (text: string, ...params: unknown[]): Frag => ({ sql: text, params });
 const all = (...frags: Frag[]): Frag => ({ sql: frags.map((f) => `(${f.sql})`).join(" AND "), params: frags.flatMap((f) => f.params) });
 
+/** What is asked of one activity a coach teaches (B142): each a value, or the SQL of one, or null where not asked. */
+interface Asked {
+  level: Frag | null;
+  ages: { lo: Frag; hi: Frag } | null;
+  format: Frag | null;
+}
+
 /**
- * Whether the coach (a row of `found`) is said to teach the level and ages asked in one of the activities they coach
- * (the one given, else any): both in the same activity, as the venue said it (B142). A coach with nothing said for it
- * never matches, never read as teaching everybody: no level said matches no level, no age said matches no age group,
- * and an age range matches a group it overlaps ("8+" reaches adults). TRUE where neither is asked.
+ * Whether the coach (a row of `found`) is said to teach everything asked of an activity in one of the activities they
+ * coach (the one given, else any): the level, the ages and the kind of lesson all said of that same activity, as the
+ * venue said it (B142), never put together from two. A coach with nothing said for it never matches, never read as
+ * teaching everybody: no level said matches no level, no age said matches no age group, no kind of lesson said matches
+ * none; an age range matches a group it overlaps ("8+" reaches adults). TRUE where none is asked.
  */
-function taught(sport: Frag | null, level: Frag | null, ages: { lo: Frag; hi: Frag } | null): Frag {
-  if (!level && !ages) return TRUE;
+function taught(sport: Frag | null, { level, ages, format }: Asked): Frag {
+  if (!level && !ages && !format) return TRUE;
   const parts = [sql("ct.coach_id = found.id AND ct.sport = ANY(found.sports)")];
   if (sport) parts.push(sql(`ct.sport = ${sport.sql}`, ...sport.params));
   if (level) parts.push(sql(`${level.sql} = ANY(ct.levels)`, ...level.params));
+  if (format) parts.push(sql(`${format.sql} = ANY(ct.formats)`, ...format.params));
   if (ages)
     parts.push(
       sql("ct.age_min IS NOT NULL OR ct.age_max IS NOT NULL"),
@@ -192,11 +215,11 @@ function taught(sport: Frag | null, level: Frag | null, ages: { lo: Frag; hi: Fr
 /**
  * One page of the coaches customers may find (a storefront's own, `venueIds`) for the choices given, from `from` on:
  * near a place, nearest first, else by venue and name, the coach's id last. With how many match, and how many each
- * activity, area, language, level and age group has with the other choices applied, so the page offers only choices
- * that lead somewhere.
+ * activity, area, language, level, age group and kind of lesson has with the other choices applied, so the page offers
+ * only choices that lead somewhere.
  */
 export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOST_COACHES): Promise<CoachPage> {
-  if (filter.venueIds && filter.venueIds.length === 0) return { coaches: [], total: 0, next: null, sports: [], areas: [], languages: [], levels: [], ageGroups: [] };
+  if (filter.venueIds && filter.venueIds.length === 0) return { coaches: [], total: 0, next: null, sports: [], areas: [], languages: [], levels: [], ageGroups: [], formats: [] };
   const reach = reachSql(filter);
   const area = filter.near ? null : (filter.area ?? null);
   const chosenSport = filter.sport ? sql("?", filter.sport) : null;
@@ -207,7 +230,9 @@ export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOS
   const level = filter.level ? sql("?::text", filter.level) : null;
   const group = filter.ages ? TEACHING_AGE_GROUPS.find((g) => g.key === filter.ages) : undefined;
   const ages = group ? { lo: sql("?::int", group.min), hi: sql("?::int", group.max) } : null;
-  const every = all(ofSport, inArea, inLanguage, taught(chosenSport, level, ages));
+  const format = filter.format ? sql("?::text", filter.format) : null;
+  const asked: Asked = { level, ages, format };
+  const every = all(ofSport, inArea, inLanguage, taught(chosenSport, asked));
   const db = getDb();
   const rows = (await db
     .prepare(
@@ -225,17 +250,18 @@ export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOS
   const groups = TEACHING_AGE_GROUPS.map(() => "(?::text, ?::int, ?::int)").join(", ");
   const counts: Frag[] = [
     count("'total' AS kind, '' AS value, COUNT(*)::int AS n", "found", every, ""),
-    count("'sport', x.s, COUNT(DISTINCT id)::int", "found, unnest(sports) AS x(s)", all(inArea, inLanguage, taught(sql("x.s"), level, ages)), "x.s"),
-    ...(filter.near ? [] : [count("'area', venue_area, COUNT(*)::int", "found", all(ofSport, inLanguage, taught(chosenSport, level, ages), sql("venue_area <> ''")), "venue_area")]),
-    count("'language', ln.v, COUNT(DISTINCT id)::int", "found, unnest(languages) AS ln(v)", all(ofSport, inArea, taught(chosenSport, level, ages)), "ln.v"),
-    count("'level', l.v, COUNT(*)::int", "found CROSS JOIN unnest(?::text[]) AS l(v)", all(ofSport, inArea, inLanguage, taught(chosenSport, sql("l.v"), ages)), "l.v", [...TEACHING_LEVELS]),
+    count("'sport', x.s, COUNT(DISTINCT id)::int", "found, unnest(sports) AS x(s)", all(inArea, inLanguage, taught(sql("x.s"), asked)), "x.s"),
+    ...(filter.near ? [] : [count("'area', venue_area, COUNT(*)::int", "found", all(ofSport, inLanguage, taught(chosenSport, asked), sql("venue_area <> ''")), "venue_area")]),
+    count("'language', ln.v, COUNT(DISTINCT id)::int", "found, unnest(languages) AS ln(v)", all(ofSport, inArea, taught(chosenSport, asked)), "ln.v"),
+    count("'level', l.v, COUNT(*)::int", "found CROSS JOIN unnest(?::text[]) AS l(v)", all(ofSport, inArea, inLanguage, taught(chosenSport, { ...asked, level: sql("l.v") })), "l.v", [...TEACHING_LEVELS]),
     count(
       "'ages', g.key, COUNT(*)::int",
       `found CROSS JOIN (VALUES ${groups}) AS g(key, lo, hi)`,
-      all(ofSport, inArea, inLanguage, taught(chosenSport, level, { lo: sql("g.lo"), hi: sql("g.hi") })),
+      all(ofSport, inArea, inLanguage, taught(chosenSport, { ...asked, ages: { lo: sql("g.lo"), hi: sql("g.hi") } })),
       "g.key",
       ...TEACHING_AGE_GROUPS.flatMap((g) => [g.key, g.min, g.max])
     ),
+    count("'format', f.v, COUNT(*)::int", "found CROSS JOIN unnest(?::text[]) AS f(v)", all(ofSport, inArea, inLanguage, taught(chosenSport, { ...asked, format: sql("f.v") })), "f.v", [...LESSON_FORMATS]),
   ];
   const counted = (await db
     .prepare(`${reach.sql}\n${counts.map((c) => c.sql).join("\nUNION ALL\n")}`)
@@ -287,9 +313,10 @@ export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOS
     next: from + size < total ? from + size : null,
     sports: facet("sport").map(({ value, count }) => ({ sport: value as Sport, count })),
     areas: facet("area").map(({ value, count }) => ({ area: value, count })),
-    languages: inOrder("language", LOCALES).map(({ value, count }) => ({ language: value, count })),
+    languages: inOrder("language", TEACHING_LANGUAGES).map(({ value, count }) => ({ language: value, count })),
     levels: inOrder("level", TEACHING_LEVELS).map(({ value, count }) => ({ level: value, count })),
     ageGroups: inOrder("ages", TEACHING_AGE_GROUPS.map((g) => g.key)).map(({ value, count }) => ({ ages: value, count })),
+    formats: inOrder("format", LESSON_FORMATS).map(({ value, count }) => ({ format: value, count })),
   };
 }
 

@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { findCoaches } from "../src/lib/coach-finder";
-import { readTeaching } from "../src/lib/coach-teaching-shared";
+import { readTeaching, TEACHING_LANGUAGES, teachingLanguageName } from "../src/lib/coach-teaching-shared";
 import { coachById, listCoaches, saveCoach, type Coach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { setCoachChoice } from "../src/lib/lesson-coaches";
@@ -164,5 +164,63 @@ describe("preferences, not rules", () => {
     } finally {
       await setCoachChoice(venueId, "customer");
     }
+  });
+});
+
+describe("the languages a coach teaches in (B142)", () => {
+  it("are any on the list, beyond the app's own four, kept in the list's order, anything else dropped", async () => {
+    const res = await save({ id: ben.id, name: "Ben Tan", sports: ["tennis"], teaching: { languages: ["hi", "yue", "en", "klingon", "EN", "", "Cantonese"], activities: [] } });
+    expect(res.status).toBe(200);
+    expect((await res.json()).coach.teaching).toEqual({ languages: ["en", "yue", "hi"], activities: [] });
+    expect((await card(ben.id)).teaching).toEqual({ languages: ["en", "yue", "hi"], activities: [] });
+    // Found by one beyond the app's own: Cantonese.
+    expect((await findCoaches({ venueIds: [venueId], language: "yue" })).coaches.map((c) => c.id)).toEqual([ben.id]);
+    expect((await save({ id: ben.id, name: "Ben Tan", sports: ["tennis"], teaching: { languages: [], activities: [] } })).status).toBe(200);
+  });
+
+  it("keep what was stored when only the app's four could be (migration 0396), and the database holds codes, never names", async () => {
+    const db = getDb();
+    await db.prepare("UPDATE coaches SET teaching_languages = ARRAY['ms', 'ta'] WHERE id = ?").run(ben.id);
+    expect((await coachById(ben.id))!.teaching).toEqual({ languages: ["ms", "ta"], activities: [] });
+    for (const bad of [["English"], ["en", "Bahasa"], ["e"], ["en-MY"]])
+      await expect(db.prepare("UPDATE coaches SET teaching_languages = ?::text[] WHERE id = ?").run(bad, ben.id)).rejects.toThrow();
+    expect((await coachById(ben.id))!.teaching?.languages).toEqual(["ms", "ta"]);
+    await db.prepare("UPDATE coaches SET teaching_languages = '{}' WHERE id = ?").run(ben.id);
+  });
+
+  it("are each named in the reader's language, never left as a code", () => {
+    expect(teachingLanguageName("yue", "en")).toBe("Cantonese");
+    expect(teachingLanguageName("yue", "zh")).toBe("粤语");
+    expect(teachingLanguageName("ms", "ms")).toBe("Melayu");
+    expect(teachingLanguageName("ta", "ta")).toBe("தமிழ்");
+    for (const locale of ["en", "ms", "zh", "ta"]) for (const code of TEACHING_LANGUAGES) expect(teachingLanguageName(code, locale), `${code} in ${locale}`).not.toBe(code);
+    expect(new Set(TEACHING_LANGUAGES).size).toBe(TEACHING_LANGUAGES.length);
+  });
+});
+
+describe("what customers are shown of a coach's qualifications (B142)", () => {
+  it("is declared by the venue: entered by its staff, and nothing of it at the coach's own link", async () => {
+    // The coach's own link takes their hours, time off, language and records; no route under it writes what they teach,
+    // so the card says "declared by the venue" (were one added, the wording would have to say who declared what).
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const dir = "src/app/api/coach/[token]";
+    const routes = readdirSync(dir);
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) expect(readFileSync(`${dir}/${route}/route.ts`, "utf8"), route).not.toMatch(/teaching|qualif|writeTeaching/i);
+  });
+
+  it("refuses contact details, links and certificate or identity numbers, which customers would see, changing nothing", async () => {
+    const before = (await coachById(ana.id))!.teaching;
+    for (const said of ["Call 012-345 6789", "+60 12 345 6789", "ana@coach.test", "Certificate: https://certs.example/ana.pdf", "see www.example.com", "Cert no 123456789", "IC 900101-14-5678"]) {
+      for (const field of ["qualifications", "specialities"]) {
+        const res = await save({ id: ana.id, name: "Ana Lim", sports: ["tennis", "badminton"], teaching: { activities: [{ sport: "tennis", levels: ["beginner"], [field]: said }] } });
+        expect(res.status, `${field}: ${said}`).toBe(400);
+        expect((await res.json()).error).toBe("Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.");
+      }
+    }
+    expect((await coachById(ana.id))!.teaching).toEqual(before);
+    // Years, levels and the names of awarding bodies are not private: kept as said.
+    const read = readTeaching({ activities: [{ sport: "tennis", qualifications: "BWF Level 2 (2019–2021); State coach 2015-2018", specialities: "Under-12 squads" }] }, ["tennis"]);
+    expect(read.ok && read.value.activities[0]).toMatchObject({ qualifications: "BWF Level 2 (2019–2021); State coach 2015-2018", specialities: "Under-12 squads" });
   });
 });

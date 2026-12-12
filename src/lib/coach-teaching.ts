@@ -1,14 +1,13 @@
 import { getDb } from "./db";
 import type { Level } from "./games";
-import { isLocale } from "./i18n";
-import { hasTeaching, type CoachTeaching, type LessonFormat } from "./coach-teaching-shared";
+import { hasTeaching, isTeachingLanguage, type CoachTeaching, type LessonFormat } from "./coach-teaching-shared";
 import type { Sport } from "./types";
 
 export type { ActivityTeaching, CoachTeaching } from "./coach-teaching-shared";
 
 /**
  * What a venue says its coaches prefer to teach (B142; docs/features/programmes.md#what-a-coach-teaches), read and
- * written (migration 0396). Shown, never enforced: nothing here is read by booking, a lesson's coach or its price.
+ * written (migrations 0396 and 0399). Shown, never enforced: nothing here is read by booking, a lesson's coach or its price.
  */
 
 interface Row {
@@ -39,7 +38,7 @@ export async function teachingOf(coachIds: number[]): Promise<Map<number, CoachT
     out.set(id, made);
     return made;
   };
-  for (const l of languages) of(l.id).languages = l.teaching_languages.filter(isLocale);
+  for (const l of languages) of(l.id).languages = l.teaching_languages.filter(isTeachingLanguage);
   for (const r of rows)
     of(r.coach_id).activities.push({
       sport: r.sport as Sport,

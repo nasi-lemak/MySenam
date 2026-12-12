@@ -35,7 +35,7 @@ let asked: string[];
 let facets: Record<string, unknown>;
 beforeEach(() => {
   asked = [];
-  facets = { languages: [], levels: [], ageGroups: [] };
+  facets = { languages: [], levels: [], ageGroups: [], formats: [] };
   classes = [CLASS];
   morePage = null;
   coaches = [coach({}), coach({ id: 6, name: "Mei Ling", sports: ["badminton", "tennis"], rate: 60, venueId: 3, venueName: "Shuttle Hall", venueArea: "Cheras", venueAssigns: true, bio: null })];
@@ -181,9 +181,11 @@ describe("classes and coaching", () => {
     const [kumar, mei] = screen.getAllByTestId("coach-card");
     const said = within(kumar).getByTestId("coach-teaching").textContent;
     expect(said).toContain("Tennis: Beginner, Intermediate · ages 8–12 · one-to-one, groups · Specialities: footwork");
-    // Qualifications as declared, never presented as checked.
-    expect(said).toContain("Qualifications, as declared by the coach or venue (not verified): National coaching level 1");
-    expect(said).toContain("Teaches in English, Bahasa Malaysia");
+    // Qualifications as the venue declared them (its staff enter them), never presented as checked.
+    expect(said).toContain("Qualifications, as declared by the venue (not verified): National coaching level 1");
+    expect(said).not.toMatch(/declared by the coach|verified coach|✓/i);
+    // Languages named in the reader's language.
+    expect(said).toContain("Teaches in English, Malay");
     expect(said).toContain("anyone may still book a lesson");
     // Nothing said, nothing shown: never "all levels".
     expect(within(mei).queryByTestId("coach-teaching")).toBeNull();
@@ -195,7 +197,7 @@ describe("classes and coaching", () => {
     await open();
     const said = screen.getByTestId("coach-teaching").textContent;
     expect(said).toContain("Tennis: Advanced");
-    expect(said).toContain("Teaches in தமிழ்");
+    expect(said).toContain("Teaches in Tamil");
     expect(said).not.toMatch(/Qualifications|declared|verified/);
   });
 
@@ -230,12 +232,12 @@ describe("classes and coaching", () => {
     await open();
     const filters = screen.getByTestId("coach-filters");
     const chips = (name: string) => within(screen.getByTestId(`coach-filter-${name}`)).getAllByRole("button").map((b) => b.textContent);
-    expect(chips("language")).toEqual(["Any", "English 2", "Bahasa Malaysia 1"]);
+    expect(chips("language")).toEqual(["Any", "English 2", "Malay 1"]);
     expect(chips("level")).toEqual(["Any", "Beginner 2"]);
     expect(chips("ages")).toEqual(["Any", "Children (up to 12) 1", "Adults (18+) 1"]);
     // Unknown stays unknown, and the page says so.
-    expect(filters.textContent).toContain("Coaches who have not said are not shown when you choose one of these.");
-    for (const [name, chip, param] of [["language", "Bahasa Malaysia 1", "lang=ms"], ["level", "Beginner 2", "level=beginner"], ["ages", "Adults (18+) 1", "ages=adults"]] as const) {
+    expect(filters.textContent).toContain("Not every coach has said what they teach: those who have not are left out when you choose one of these.");
+    for (const [name, chip, param] of [["language", "Malay 1", "lang=ms"], ["level", "Beginner 2", "level=beginner"], ["ages", "Adults (18+) 1", "ages=adults"]] as const) {
       asked = [];
       await act(async () => void fireEvent.click(within(screen.getByTestId(`coach-filter-${name}`)).getByRole("button", { name: chip })));
       await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
@@ -257,7 +259,7 @@ describe("classes and coaching", () => {
       await open();
       // Asked from the address; the chosen language stays on offer at nought, to be let go of.
       expect(asked.find((u) => u.startsWith("/api/coaches"))).toMatch(/lang=ta/);
-      expect(within(screen.getByTestId("coach-filter-language")).getByRole("button", { name: "தமிழ் 0" }).getAttribute("aria-pressed")).toBe("true");
+      expect(within(screen.getByTestId("coach-filter-language")).getByRole("button", { name: "Tamil 0" }).getAttribute("aria-pressed")).toBe("true");
       expect(screen.getByTestId("coach-none").textContent).toContain("No coach has said this yet.");
       coaches = [coach({})];
       asked = [];
@@ -265,6 +267,41 @@ describe("classes and coaching", () => {
       await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
       expect(asked.find((u) => u.startsWith("/api/coaches"))).not.toMatch(/lang=/);
       expect(screen.getAllByTestId("coach-card")).toHaveLength(1);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("offers the kind of lesson and any language on the list, and lets go of every choice at once (B142)", async () => {
+    facets = {
+      languages: [{ language: "en", count: 3 }, { language: "yue", count: 1 }],
+      levels: [{ level: "advanced", count: 1 }],
+      ageGroups: [],
+      formats: [{ format: "private", count: 2 }, { format: "group", count: 1 }],
+    };
+    window.history.replaceState(null, "", "/classes?coachFormat=group&coachLevel=advanced");
+    try {
+      await open();
+      // From the address: the kind of lesson and the level, sent together (both to be said of one activity).
+      const first = asked.find((u) => u.startsWith("/api/coaches"))!;
+      expect(first).toMatch(/format=group/);
+      expect(first).toMatch(/level=advanced/);
+      const chips = (name: string) => within(screen.getByTestId(`coach-filter-${name}`)).getAllByRole("button").map((b) => b.textContent);
+      expect(chips("format")).toEqual(["Any", "One-to-one 2", "Groups 1"]);
+      expect(within(screen.getByTestId("coach-filter-format")).getByRole("button", { name: "Groups 1" }).getAttribute("aria-pressed")).toBe("true");
+      // A language beyond the app's own four, named in the reader's language.
+      expect(chips("language")).toEqual(["Any", "English 3", "Cantonese 1"]);
+      asked = [];
+      await act(async () => void fireEvent.click(within(screen.getByTestId("coach-filter-language")).getByRole("button", { name: "Cantonese 1" })));
+      await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+      expect(asked.find((u) => u.startsWith("/api/coaches"))).toMatch(/lang=yue/);
+      // One tap lets go of every choice of what a coach teaches, the page's own choices kept.
+      asked = [];
+      await act(async () => void fireEvent.click(screen.getByTestId("coach-filters-clear")));
+      await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+      const cleared = asked.find((u) => u.startsWith("/api/coaches"))!;
+      expect(cleared).not.toMatch(/lang=|level=|ages=|format=/);
+      expect(screen.queryByTestId("coach-filters-clear")).toBeNull();
     } finally {
       window.history.replaceState(null, "", "/");
     }

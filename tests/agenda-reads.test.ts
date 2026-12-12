@@ -21,7 +21,7 @@ import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { familySessions } from "../src/lib/family-bookings";
 import { askToJoin, openGame } from "../src/lib/games";
-import { addManaged } from "../src/lib/managed-people";
+import { addManaged, editManaged } from "../src/lib/managed-people";
 import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
 import { myMatches } from "../src/lib/my-matches";
 import { saveProfile } from "../src/lib/player-profiles";
@@ -263,6 +263,22 @@ describe("a person's agenda", () => {
     for (const secret of [mum.email, mum.phone, mum.name, booking.code, "farah.private@coach.test"]) expect(sent).not.toContain(secret);
     expect(sent).not.toMatch(/"(email|phone|code|price|totalPrice|coachFee|coachRate|paid|payment\w*|userId|bookedBy\w*Name)"/i);
 
+    // Nothing of the mother's other bookings: her own court, and her own lesson with the same coach, stay hers alone.
+    const ownCourt = await book(mum, courts[0], 12, 10);
+    const ownLesson = await bookingsRoute.POST(
+      new NextRequest("http://localhost/api/bookings", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.88.1.3", cookie: mum.cookie },
+        body: JSON.stringify({ name: mum.name, phone: mum.phone, email: mum.email, courtId: courts[1], date: day(12), start: H(12), end: H(13), coachId: coach.coach.id }),
+      })
+    );
+    expect(ownLesson.status).toBe(201);
+    const ownLessonId = ((await ownLesson.json()) as { booking: { id: number } }).booking.id;
+    expect((await agendaOf(mum)).map((i) => i.key)).toEqual(expect.arrayContaining([`booking-${ownCourt.id}`, `booking-${ownLessonId}`]));
+    const fathers = await agendaOf(dad);
+    for (const id of [ownCourt.id, ownLessonId]) expect(fathers.map((i) => i.key)).not.toContain(`booking-${id}`);
+    expect((await familyOf(dad)).sessions.map((x: { bookingId: number }) => x.bookingId)).toEqual([booking.id]);
+
     // Paused for a manager's review: at the next read, nothing of Nadia's; confirmed again, the lesson is back.
     const g = (await getDb().prepare("SELECT id FROM participant_guardians WHERE participant_id = ? AND user_id = ?").get(kid.id, dad.id)) as { id: number };
     expect(await reviewGuardian({ owner: true }, { id: null, name: "Platform owner" }, kid.id, g.id, "suspend", "Reported as a mistake")).toEqual({ ok: true });
@@ -271,6 +287,13 @@ describe("a person's agenda", () => {
     expect(JSON.stringify(await familyOf(dad))).not.toContain("Coach Farah");
     expect(await reviewGuardian({ owner: true }, { id: null, name: "Platform owner" }, kid.id, g.id, "confirm", "Checked")).toEqual({ ok: true });
     expect((await familySessions(dad.id)).map((x) => x.bookingId)).toContain(booking.id);
+
+    // Archived by the father: nothing of Nadia's at the next read; brought back, the lesson and its coach again.
+    expect(await editManaged(dad.id, kid.id, { archived: true }, dad.name)).toMatchObject({ ok: true });
+    expect(JSON.stringify(await agendaOf(dad))).not.toContain("Coach Farah");
+    expect((await familyOf(dad)).sessions).toEqual([]);
+    expect(await editManaged(dad.id, kid.id, { archived: false }, dad.name)).toMatchObject({ ok: true });
+    expect((await familySessions(dad.id)).find((x) => x.bookingId === booking.id)).toMatchObject({ coachName: "Coach Farah" });
 
     // Revoked: nothing, on the agenda or the family's sessions, while the mother still sees her booking.
     expect(await revokeGuardianship(g.id, { userId: dad.id, name: dad.name }, "Moved away")).toMatchObject({ ok: true });

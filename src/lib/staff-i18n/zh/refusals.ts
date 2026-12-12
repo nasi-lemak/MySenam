@@ -1505,4 +1505,5 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Together the amounts cannot be more than the credit note.": "各项金额合计不能超过贷项通知单的金额。",
   "Part of the credit note is not handed back: say why, in the reason for what is left.": "贷项通知单有一部分未退还：请在余额原因中说明理由。",
   "A day this record concerns already has a till count. Read the preview, then confirm you have seen it.": "此记录涉及的某一天已有柜台清点记录。请阅读预览，然后确认您已知悉。",
+  "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.": "专长和资质中请勿填写联系方式、链接或证书号码、身份证号码：顾客会看到这些内容。",
 };

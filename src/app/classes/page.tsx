@@ -40,8 +40,16 @@ import { ButtonLink } from "@/components/ui/Button";
 import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
-import { isTeachingAgeGroup, isTeachingLevel, type TeachingAgeGroup } from "@/lib/coach-teaching-shared";
-import { isLocale, LOCALE_NAMES, type Locale } from "@/lib/i18n";
+import {
+  isLessonFormat,
+  isTeachingAgeGroup,
+  isTeachingLanguage,
+  isTeachingLevel,
+  teachingLanguageName,
+  type LessonFormat,
+  type TeachingAgeGroup,
+  type TeachingLanguage,
+} from "@/lib/coach-teaching-shared";
 import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
 import { startingPriceText } from "@/lib/activity-prices";
 
@@ -83,12 +91,14 @@ export default function ClassesPage() {
   const [coachTotal, setCoachTotal] = useState(0);
   const [coachNext, setCoachNext] = useState<number | null>(null);
   const [coachMore, setCoachMore] = useState(false);
-  // What the venue says a coach teaches, as choices for the coaches only (B142): a language, a level, an age group, each
-  // counted beside the others; a coach with nothing said for one is never found by it.
-  const [coachLanguage, setCoachLanguage] = useState<Locale | "">("");
+  // What the venue says a coach teaches, as choices for the coaches only (B142): a language, a level, an age group, a
+  // kind of lesson, each counted beside the others; a coach with nothing said for one is never found by it, and a level,
+  // ages and a kind of lesson chosen together are all said of one activity.
+  const [coachLanguage, setCoachLanguage] = useState<TeachingLanguage | "">("");
   const [coachLevel, setCoachLevel] = useState<Level | "">("");
   const [coachAges, setCoachAges] = useState<TeachingAgeGroup | "">("");
-  const [coachFacets, setCoachFacets] = useState<CoachFacets>({ languages: [], levels: [], ageGroups: [] });
+  const [coachFormat, setCoachFormat] = useState<LessonFormat | "">("");
+  const [coachFacets, setCoachFacets] = useState<CoachFacets>({ languages: [], levels: [], ageGroups: [], formats: [] });
   // The choices the coaches shown were asked with: a later page is asked with the same, and kept only if they still hold.
   const coachQuery = useRef("");
   // The address may start the choice — `?sport=yoga&date=2026-11-21`, as court search links here — read once before the first load.
@@ -105,11 +115,13 @@ export default function ClassesPage() {
     if (a && /^\d{1,2}$/.test(a)) setAge(a);
     // What a coach teaches, as a shared link may give it (B142).
     const teaches = q.get("coachLang");
-    if (isLocale(teaches)) setCoachLanguage(teaches);
+    if (isTeachingLanguage(teaches)) setCoachLanguage(teaches);
     const coachLevelAsked = q.get("coachLevel");
     if (isTeachingLevel(coachLevelAsked)) setCoachLevel(coachLevelAsked);
     const coachAgesAsked = q.get("coachAges");
     if (isTeachingAgeGroup(coachAgesAsked)) setCoachAges(coachAgesAsked);
+    const coachFormatAsked = q.get("coachFormat");
+    if (isLessonFormat(coachFormatAsked)) setCoachFormat(coachFormatAsked);
     // One class, from a link to it (the next term's email): opened to enrol, wherever it is in the diary.
     const one = q.get("class");
     if (one && /^\d{1,10}$/.test(one))
@@ -142,6 +154,7 @@ export default function ClassesPage() {
     if (coachLanguage) params.set("lang", coachLanguage);
     if (coachLevel) params.set("level", coachLevel);
     if (coachAges) params.set("ages", coachAges);
+    if (coachFormat) params.set("format", coachFormat);
     const asked = params.toString();
     coachQuery.current = asked;
     void fetch(`/api/coaches${asked ? `?${asked}` : ""}`, { cache: "no-store" })
@@ -158,6 +171,7 @@ export default function ClassesPage() {
           languages: Array.isArray(d?.languages) ? d.languages : [],
           levels: Array.isArray(d?.levels) ? d.levels : [],
           ageGroups: Array.isArray(d?.ageGroups) ? d.ageGroups : [],
+          formats: Array.isArray(d?.formats) ? d.formats : [],
         });
       })
       .catch(() => {
@@ -165,7 +179,7 @@ export default function ClassesPage() {
         setCoachTotal(0);
         setCoachNext(null);
       });
-  }, [placeParams, coachLanguage, coachLevel, coachAges]);
+  }, [placeParams, coachLanguage, coachLevel, coachAges, coachFormat]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -248,7 +262,7 @@ export default function ClassesPage() {
   useEffect(() => {
     if (ready) load();
   }, [load, ready]);
-  const coachFiltered = coachLanguage !== "" || coachLevel !== "" || coachAges !== "";
+  const coachFiltered = coachLanguage !== "" || coachLevel !== "" || coachAges !== "" || coachFormat !== "";
 
   // Classes read best grouped by the day they fall on.
   const byDate = new Map<string, ClassSession[]>();
@@ -457,9 +471,11 @@ export default function ClassesPage() {
             language: coachLanguage,
             level: coachLevel,
             ages: coachAges,
+            format: coachFormat,
             setLanguage: setCoachLanguage,
             setLevel: setCoachLevel,
             setAges: setCoachAges,
+            setFormat: setCoachFormat,
           }}
         />
       )}
@@ -527,15 +543,7 @@ function CoachList({
         // Only a choice of what a coach teaches leaves none: said so, with the way back to every coach.
         <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" data-testid="coach-none">
           {t("coach.f.none")}{" "}
-          <button
-            type="button"
-            onClick={() => {
-              filters.setLanguage("");
-              filters.setLevel("");
-              filters.setAges("");
-            }}
-            className="min-h-11 font-semibold text-brand-700 underline underline-offset-2"
-          >
+          <button type="button" onClick={() => clearCoachChoices(filters)} className="min-h-11 font-semibold text-brand-700 underline underline-offset-2">
             {t("coach.f.clear")}
           </button>
         </div>
@@ -593,27 +601,39 @@ function CoachList({
   );
 }
 
-/** How many coaches each language, level and age group has, with the other choices applied (`GET /api/coaches`). */
+/** How many coaches each language, level, age group and kind of lesson has, with the other choices applied (`GET /api/coaches`). */
 interface CoachFacets {
-  languages: { language: Locale; count: number }[];
+  languages: { language: TeachingLanguage; count: number }[];
   levels: { level: Level; count: number }[];
   ageGroups: { ages: TeachingAgeGroup; count: number }[];
+  formats: { format: LessonFormat; count: number }[];
 }
 
 interface CoachFilterChoices {
   facets: CoachFacets;
-  language: Locale | "";
+  language: TeachingLanguage | "";
   level: Level | "";
   ages: TeachingAgeGroup | "";
-  setLanguage: (v: Locale | "") => void;
+  format: LessonFormat | "";
+  setLanguage: (v: TeachingLanguage | "") => void;
   setLevel: (v: Level | "") => void;
   setAges: (v: TeachingAgeGroup | "") => void;
+  setFormat: (v: LessonFormat | "") => void;
+}
+
+/** Let go of every choice of what a coach teaches, the page's other choices kept. */
+function clearCoachChoices(filters: CoachFilterChoices) {
+  filters.setLanguage("");
+  filters.setLevel("");
+  filters.setAges("");
+  filters.setFormat("");
 }
 
 /**
  * The coaches by what their venue says they teach (B142; docs/features/programmes.md#finding-coaching): the language,
- * the level and the age group, each offered only where some coach has it (a choice made stays, to be let go of), each
- * with how many. Unknown stays unknown: the page says that coaches who have not said are not shown by them.
+ * the level, the age group and the kind of lesson, each offered only where some coach has it (a choice made stays, to
+ * be let go of), each with how many, and one tap to let go of them all. Unknown stays unknown: the page says that not
+ * every coach has said, and that those who have not are not shown by them.
  */
 function CoachFilters({ t, filters }: { t: T; filters: CoachFilterChoices }) {
   const { facets } = filters;
@@ -622,7 +642,9 @@ function CoachFilters({ t, filters }: { t: T; filters: CoachFilterChoices }) {
   const languages = keep(facets.languages, filters.language, (r) => r.language, (language) => ({ language, count: 0 }));
   const levels = keep(facets.levels, filters.level, (r) => r.level, (level) => ({ level, count: 0 }));
   const ageGroups = keep(facets.ageGroups, filters.ages, (r) => r.ages, (ages) => ({ ages, count: 0 }));
-  if (languages.length === 0 && levels.length === 0 && ageGroups.length === 0) return null;
+  const formats = keep(facets.formats, filters.format, (r) => r.format, (format) => ({ format, count: 0 }));
+  if (languages.length === 0 && levels.length === 0 && ageGroups.length === 0 && formats.length === 0) return null;
+  const chosen = filters.language !== "" || filters.level !== "" || filters.ages !== "" || filters.format !== "";
   const chip = (on: boolean) =>
     `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
       on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
@@ -643,10 +665,21 @@ function CoachFilters({ t, filters }: { t: T; filters: CoachFilterChoices }) {
     );
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-filters">
-      {row("language", t("coach.f.languages"), filters.language, filters.setLanguage, languages.map((r) => ({ value: r.language, text: LOCALE_NAMES[r.language], count: r.count })))}
+      {row("language", t("coach.f.languages"), filters.language, filters.setLanguage, languages.map((r) => ({ value: r.language, text: teachingLanguageName(r.language, t.locale), count: r.count })))}
       {row("level", t("coach.f.levels"), filters.level, filters.setLevel, levels.map((r) => ({ value: r.level, text: t(`games.level.${r.level}`), count: r.count })))}
       {row("ages", t("coach.f.ages"), filters.ages, filters.setAges, ageGroups.map((r) => ({ value: r.ages, text: t(`coach.f.age.${r.ages}`), count: r.count })))}
-      <p className="text-xs text-slate-500">{t("coach.f.unknown")}</p>
+      {row("format", t("coach.f.formats"), filters.format, filters.setFormat, formats.map((r) => ({ value: r.format, text: t(`coach.f.format.${r.format}`), count: r.count })))}
+      <p className="text-xs text-slate-500">
+        {t("coach.f.unknown")}
+        {chosen && (
+          <>
+            {" "}
+            <button type="button" onClick={() => clearCoachChoices(filters)} className="min-h-11 font-semibold text-brand-700 underline underline-offset-2" data-testid="coach-filters-clear">
+              {t("coach.f.reset")}
+            </button>
+          </>
+        )}
+      </p>
     </div>
   );
 }

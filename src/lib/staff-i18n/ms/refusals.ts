@@ -1505,4 +1505,5 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Together the amounts cannot be more than the credit note.": "Jumlah kesemuanya tidak boleh melebihi nota kredit.",
   "Part of the credit note is not handed back: say why, in the reason for what is left.": "Sebahagian nota kredit tidak dipulangkan: nyatakan sebabnya dalam sebab bagi baki itu.",
   "A day this record concerns already has a till count. Read the preview, then confirm you have seen it.": "Hari yang berkaitan dengan rekod ini sudah mempunyai kiraan kaunter. Baca pratonton, kemudian sahkan bahawa anda telah melihatnya.",
+  "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.": "Jangan masukkan butiran hubungan, pautan dan nombor sijil atau pengenalan dalam kepakaran dan kelayakan: pelanggan dapat melihatnya.",
 };
