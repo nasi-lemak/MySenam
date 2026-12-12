@@ -1269,8 +1269,8 @@ export async function joinWithFriend(user: { id: number; phone: string }, gameId
       email: address.email,
       token,
       expiresAt: until,
-      subject: "gp.mail.s",
-      body: places.autoAccept ? "gp.mail.kept" : "gp.mail.asked",
+      subject: "games.pair.mail.s",
+      body: places.autoAccept ? "games.pair.mail.kept" : "games.pair.mail.asked",
       vars: {
         by: firstName(me.name),
         host: game.hostName,

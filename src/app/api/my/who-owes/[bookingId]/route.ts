@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJsonObject } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { deleteShareList, markShare, saveShareList, shareListFor, takeNewAmount, type ShareListResult } from "@/lib/share-lists";
 
@@ -40,7 +41,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ book
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401, headers: PRIVATE });
   const bookingId = await bookingOf(params);
   if (bookingId === null) return NextResponse.json(NOT_FOUND, { status: 404, headers: PRIVATE });
-  const body = (await req.json().catch(() => ({}))) as { entries?: unknown };
+  const body = await readJsonObject(req);
+  if (body instanceof NextResponse) return body;
   return answer(await saveShareList(user.id, bookingId, body.entries));
 }
 
@@ -50,7 +52,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ bo
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401, headers: PRIVATE });
   const bookingId = await bookingOf(params);
   if (bookingId === null) return NextResponse.json(NOT_FOUND, { status: 404, headers: PRIVATE });
-  const body = (await req.json().catch(() => ({}))) as { entryId?: unknown; received?: unknown; useAmount?: unknown };
+  const body = await readJsonObject(req);
+  if (body instanceof NextResponse) return body;
   if (body.useAmount !== undefined) return answer(await takeNewAmount(user.id, bookingId, body.useAmount));
   return answer(await markShare(user.id, bookingId, body.entryId, body.received));
 }

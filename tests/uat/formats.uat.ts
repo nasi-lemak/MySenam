@@ -169,7 +169,8 @@ describe("tournament formats, run by their organisers", () => {
       const row = amir.page.locator("li").filter({ hasText: "Amir Tester" }).filter({ hasText: /Losers' (round \d|final)/ });
       await row.first().waitFor();
       const text = (await row.first().textContent()) ?? "";
-      expect(text).toContain(date);
+      // The date in words, as every competition page writes it (no raw YYYY-MM-DD): "22 Jan 2027".
+      expect(text).toContain(new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)));
       expect(text).toMatch(/Court \d/);
       // The losers' bracket section lists him, and he is not in the winners' bracket's later rounds.
       const losers = amir.page.locator("section").filter({ has: amir.page.getByRole("heading", { name: "Losers' bracket", exact: true }) });
