@@ -19,7 +19,7 @@ import { blockedBetween, blockedInGame, related } from "./player-safety";
 import { declaredAdult, type Intensity } from "./player-profiles";
 import { contactDetail } from "./messages";
 import { gameSpotsOn, OPEN_GAME_SPOTS } from "./court-activities";
-import { cleanTitle, GAME_TITLE_MAX, gameFormatsFor, gameKitFor, isGameFormat, isGameKit, type GameDetails, type GameFormat, type GameKit } from "./game-details";
+import { cleanTitle, GAME_TITLE_MAX, PAIR_HOLD_HOURS, gameFormatsFor, gameKitFor, isGameFormat, isGameKit, type GameDetails, type GameFormat, type GameKit } from "./game-details";
 import {
   claimInvitation,
   EMAIL_INVITES_TODAY,
@@ -27,11 +27,13 @@ import {
   forgetOldInvitations,
   invitationAddress,
   invitationInvalid,
+  invitationMailKey,
   invitationNotFound,
   issueInvitation,
   newInvitationToken,
   openEmailInvitationCount,
   openEmailInvitations,
+  tellInvitationWithdrawn,
   withdrawPlayerInvitation,
   type EmailInvitation,
   type InvitationRow,
@@ -116,6 +118,8 @@ export const INVITES_PER_DAY = 30;
 export const OPEN_INVITES_PER_SPOT = 3;
 /** The longest a shareable link lasts. */
 export const LINK_MAX_HOURS = 24 * 14;
+/** How long a friend's place is kept for them, joining a game with somebody (`joinWithFriend`), in lib/game-details.ts. */
+export { PAIR_HOLD_HOURS };
 
 export interface GamePlayer {
   id: number;
@@ -134,6 +138,8 @@ export interface GamePlayer {
   invited: boolean;
   /** In the game, and not yet answered a change of its time (lib/game-moves.ts). */
   toConfirm: boolean;
+  /** Asked to join with this player (their row's id), joining with a friend: the two are one request to the host. */
+  pairOf?: number | null;
 }
 
 /** A change of a game's time: one waiting for its players, or the venue's, still to be confirmed by some. */
@@ -174,7 +180,7 @@ export interface OpenGame {
   spots: number;
   /** Accepted so far. */
   joined: number;
-  /** Places held for somebody, not yet taken up. */
+  /** Places held for somebody, not yet taken up: a freed place offered, or a place kept for a player's friend. */
   held: number;
   /** In line for a place. */
   waiting: number;
@@ -197,7 +203,19 @@ export interface OpenGame {
   status: GameStatus;
   distanceKm?: number;
   /** For whoever is asking: their place in it, if any; `toConfirm` while a change of time waits for their answer. */
-  mine?: { playerId: number; status: PlayerStatus; paid: boolean; expiresAt: string | null; toConfirm?: boolean } | null;
+  mine?: {
+    playerId: number;
+    status: PlayerStatus;
+    paid: boolean;
+    expiresAt: string | null;
+    toConfirm?: boolean;
+    /**
+     * The friend they asked to join with them (joinWithFriend), as far as they have answered: `kept`, invited and their
+     * place kept (`expiresAt`); `asked`, invited, the host still to answer the pair; `in` or `confirmed` (said yes, the
+     * host to answer); `ended`, turned down, withdrawn, run out or left. Never who the friend is.
+     */
+    friend?: { invitationId: number; state: "kept" | "asked" | "confirmed" | "in" | "ended"; expiresAt: string } | null;
+  } | null;
   /** A change of time its players are being asked about (for the host and those in it). */
   move?: GameMove | null;
   /** For whoever is asking: it is their own game. */
@@ -277,6 +295,25 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
  */
 const OPEN_SPOTS_SQL = "CASE WHEN c.per_player = 1 AND c.capacity <= 1 THEN LEAST(g.spots, GREATEST(b.players - 1, 0)) ELSE g.spots END";
 
+/**
+ * Friends' places kept in a game (`game`: an SQL expression for its id): an invitation by email that goes with a player
+ * in the game, joining with a friend (`joinWithFriend`), not yet accepted, withdrawn, turned down or run out. It keeps
+ * a place only while the player it goes with is in: where the host decides, from the host's yes.
+ */
+const pairHeld = (game: string) =>
+  `(SELECT COUNT(*)::int FROM player_invitations i JOIN open_game_players q ON q.id = i.pair_player_id
+     WHERE i.game_id = ${game} AND q.status = 'accepted' AND i.used_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at > datetime('now'))`;
+
+/**
+ * The places taken in a game now, in SQL over `g`, counted as `lockPlaces` counts them under the game's lock: those in,
+ * places held for somebody that have not run out, and friends' places kept. Not a request, nor anybody waiting.
+ */
+const TAKEN_SQL = `((SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id
+     AND (p.status = 'accepted' OR (p.status = 'offered' AND p.expires_at >= datetime('now')))) + ${pairHeld("g.id")})`;
+
+/** What joining a game costs each player now, in SQL over `g` and `b`: its share, or nothing where the court is paid in full and the game takes no shares (B113). */
+const JOIN_PRICE_SQL = "(CASE WHEN b.payment_status = 'paid' THEN 0 ELSE g.share END)";
+
 /** Where GAME_SELECT's columns end and its tables begin: a search adds columns of its own here (`openGamesMatching`). */
 const GAME_FROM_LINE = "\n    FROM open_games g\n";
 
@@ -286,7 +323,7 @@ const GAME_SELECT = `
          COALESCE(g.was_date, b.date) AS date, COALESCE(g.was_start_min, b.start_min) AS start_min,
          COALESCE(g.was_end_min, b.end_min) AS end_min, g.level, g.who, ${OPEN_SPOTS_SQL} AS spots,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'accepted') AS joined,
-         (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'offered') AS held,
+         (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'offered') + ${pairHeld("g.id")} AS held,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'waitlisted') AS waiting,
          g.visibility, g.waitlist, g.intensity, g.adults_only, g.series_id,
          g.share::float AS share, g.auto_accept, g.note, g.title, g.format, g.equipment, g.status,
@@ -693,7 +730,7 @@ async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> 
   if (gameIds.length === 0) return out;
   const rows = (await getDb()
     .prepare(
-      `SELECT p.id, p.game_id, p.user_id, u.name, pl.level, p.status, p.paid_at, p.no_show, p.no_show_status, p.expires_at, p.invited_by, p.move_id
+      `SELECT p.id, p.game_id, p.user_id, u.name, pl.level, p.status, p.paid_at, p.no_show, p.no_show_status, p.expires_at, p.invited_by, p.move_id, p.pair_of
          FROM open_game_players p
          JOIN users u ON u.id = p.user_id
          JOIN open_games g ON g.id = p.game_id
@@ -704,7 +741,7 @@ async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> 
     )
     .all(...gameIds)) as {
     id: number; game_id: number; user_id: number; name: string; level: Level | null; status: PlayerStatus; paid_at: string | null; no_show: number;
-    no_show_status: GamePlayer["noShowStatus"]; expires_at: string | null; invited_by: number | null; move_id: number | null;
+    no_show_status: GamePlayer["noShowStatus"]; expires_at: string | null; invited_by: number | null; move_id: number | null; pair_of: number | null;
   }[];
   for (const r of rows) {
     const list = out.get(Number(r.game_id)) ?? [];
@@ -720,6 +757,7 @@ async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> 
       expiresAt: r.expires_at,
       invited: r.invited_by !== null,
       toConfirm: r.status === "accepted" && r.move_id !== null,
+      pairOf: r.pair_of === null ? null : Number(r.pair_of),
     });
     out.set(Number(r.game_id), list);
   }
@@ -738,7 +776,8 @@ export async function pendingMove(gameId: number): Promise<number | null> {
 }
 
 /**
- * A game's row, locked until the transaction ends, with its places counted. `spots` is what it looks for now
+ * A game's row, locked until the transaction ends, with its places counted (`taken`: those in, places held that have not
+ * run out, and friends' places kept). `spots` is what it looks for now
  * (`OPEN_SPOTS_SQL`): on a court priced per player never more than its booking's players beyond the host (B151), so
  * every way a place is taken (joining, an invitation, the host accepting, a place passed on) stops there.
  */
@@ -757,11 +796,12 @@ async function lockPlaces(gameId: number): Promise<{ spots: number; taken: numbe
   const c = (await db
     .prepare(
       `SELECT COUNT(*) FILTER (WHERE status = 'accepted' OR (status = 'offered' AND expires_at >= datetime('now')))::int AS taken,
-              COUNT(*) FILTER (WHERE status = 'requested')::int AS requested
+              COUNT(*) FILTER (WHERE status = 'requested')::int AS requested, ${pairHeld("?")} AS kept
          FROM open_game_players WHERE game_id = ?`
     )
-    .get(gameId)) as { taken: number; requested: number };
-  return { spots: Number(g.spots), taken: c.taken, requested: c.requested, status: g.status, autoAccept: g.auto_accept === 1, waitlist: g.waitlist === 1 };
+    .get(gameId, gameId)) as { taken: number; requested: number; kept: number };
+  // A friend's place kept by an invitation that goes with a player in the game counts as taken (joinWithFriend).
+  return { spots: Number(g.spots), taken: c.taken + Number(c.kept), requested: c.requested, status: g.status, autoAccept: g.auto_accept === 1, waitlist: g.waitlist === 1 };
 }
 
 /** `minutes` from now, or the game's start if that is sooner, as stored. */
@@ -831,19 +871,31 @@ export async function decide(hostId: number, playerId: number, action: PlayerAct
       db.prepare("UPDATE open_game_players SET status = ?, decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(status, playerId);
     if (action === "accept") {
       if (p.status !== "requested" && p.status !== "waitlisted") return "They are not waiting for an answer.";
-      if (places.taken >= places.spots) return "The game is full.";
+      // Two asking together (joinWithFriend) are one request: both in, the friend's place kept if they have not yet said
+      // yes, or neither.
+      const pair = await pairOf(playerId);
+      const need = pair.rows.length + (pair.invitationOut && pair.rows.some((r) => r.id === pair.lead) ? 1 : 0);
+      if (places.taken + Math.max(need, 1) > places.spots) return need > 1 ? PAIR_NO_ROOM_HOST : "The game is full.";
       if ((await pendingMove(game.id)) !== null) return MOVING;
-      await set("accepted");
-      await tellPlayer(p.user_id, game, "accepted");
+      for (const r of pair.rows.length > 0 ? pair.rows : [{ id: playerId, user_id: p.user_id }]) {
+        await db.prepare("UPDATE open_game_players SET status = 'accepted', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(r.id);
+        await tellPlayer(r.user_id, game, "accepted");
+      }
     } else if (action === "decline") {
       if (p.status !== "requested" && p.status !== "waitlisted") return "They are not waiting for an answer.";
-      await set("declined");
-      await tellPlayer(p.user_id, game, "declined");
+      const pair = await pairOf(playerId);
+      for (const r of pair.rows.length > 0 ? pair.rows : [{ id: playerId, user_id: p.user_id }]) {
+        await db.prepare("UPDATE open_game_players SET status = 'declined', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(r.id);
+        await tellPlayer(r.user_id, game, "declined");
+      }
+      await endPairInvitation(pair.lead, game);
       await fillPlaces(game);
     } else {
       if (!ACTIVE.includes(p.status)) return "They are not in the game.";
       await set("removed");
       await answeredByLeaving(playerId);
+      // A friend's place kept with theirs goes too; a friend already in stays, as their own player.
+      await endPairInvitation(playerId, game);
       // A withdrawn invitation goes quietly; anybody who asked or was in hears.
       if (p.status === "accepted") await shareOwedBack(playerId);
       if (p.status !== "invited") await tellPlayer(p.user_id, game, "removed");
@@ -1142,6 +1194,175 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
   return { ok: true, game: (await gameById(gameId))! };
 }
 
+/** Joining with a friend needs two places free at once: refused in these words where there are not. */
+export const PAIR_NO_ROOM = "There are not two places left in this game: join by yourself, or choose another game.";
+/** A private game's players are each its host's invitation: nobody brings a friend into one. */
+/** The host saying yes to a pair with fewer than two places free. */
+export const PAIR_NO_ROOM_HOST = "There are not places for both of them: they asked to join together.";
+export const PAIR_PRIVATE = "In a private game the host invites each player: join by yourself, and ask the host to invite your friend.";
+
+/**
+ * Join a game with one friend (docs/features/matchmaking.md#joining-with-a-friend): two places, one request. The
+ * requester joins (or asks, where the host decides) as anybody does, and their friend is invited by email through the
+ * one invitation path (`issueInvitation`): the address is never looked up, and the friend accepts on their own, as
+ * whoever they are, by the rules on who may be invited and who may play (`acceptGameInvitation`), and pays their own
+ * share, if any, once in. Nothing of the friend's money is committed by the requester.
+ *
+ * Both places are counted under the game's row lock, and the pair is refused, nothing changed, unless two are free: on a
+ * game the host lets everybody in, the requester is in at once and the friend's place is kept for them (`pairHeld`) for
+ * PAIR_HOLD_HOURS or until the game starts; where the host decides, nothing is kept until the host says yes to the
+ * pair, which takes both places or neither (`decide`). A pair is never put on the waiting list, and never brought into a
+ * private game. The friend's invitation counts against the requester's invitations of the day and the game's
+ * invitations waiting for an answer, as any invitation does.
+ */
+export async function joinWithFriend(user: { id: number; phone: string }, gameId: number, email: unknown): Promise<GameResult> {
+  const game = await gameById(gameId);
+  if (!game) return { ok: false, error: "That game is not there any more.", status: 404 };
+  if (game.hostId === user.id) return { ok: false, error: "It is your own game." };
+  if (game.status !== "open") return { ok: false, error: NOT_TAKING };
+  if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
+  if (game.visibility === "private") {
+    // Said only to somebody the game is already open to: to anybody else it is not there.
+    const place = await myPlace(user.id, gameId);
+    if (!(place && ACTIVE.includes(place.status))) return { ok: false, error: "That game is not there any more.", status: 404 };
+    return { ok: false, error: PAIR_PRIVATE, code: "GAME_PAIR_PRIVATE", status: 409 };
+  }
+  const refused = await eligibility(user, game);
+  if (refused) return { ok: false, ...refused };
+  const address = await invitationAddress(user.id, email);
+  if (!address.ok) return { ok: false, error: address.error, code: address.code, status: 400 };
+  if ((await invitesToday(user.id)) >= INVITES_PER_DAY) return { ok: false, error: "You have sent a lot of invitations today. Please try again tomorrow.", status: 429 };
+
+  const db = getDb();
+  const until = untilAtMost(game, PAIR_HOLD_HOURS * 60);
+  const token = newInvitationToken();
+  const me = (await db.prepare("SELECT name FROM users WHERE id = ?").get(user.id)) as { name: string };
+  const outcome = await withTransaction(async (): Promise<{ error: string; code?: string } | { status: PlayerStatus }> => {
+    const places = await lockPlaces(gameId);
+    if (!places || places.status !== "open") return { error: NOT_TAKING };
+    if ((await pendingMove(gameId)) !== null) return { error: MOVING };
+    const existing = (await db
+      .prepare(
+        `SELECT id, status, (expires_at IS NOT NULL AND expires_at < datetime('now')) AS lapsed FROM open_game_players WHERE game_id = ? AND user_id = ?`
+      )
+      .get(gameId, user.id)) as { id: number; status: PlayerStatus; lapsed: boolean } | undefined;
+    if (existing?.status === "accepted") return { error: "You are in this game already." };
+    if (existing?.status === "requested") return { error: "You have asked already." };
+    if (existing?.status === "waitlisted") return { error: "You are on the waiting list already." };
+    if (existing?.status === "declined" || existing?.status === "removed") return { error: "The host has said no." };
+    // An invitation or a place held is answered by itself, by its own rules.
+    if ((existing?.status === "invited" || existing?.status === "offered") && !existing.lapsed)
+      return { error: "You have an invitation or a place held in this game: answer it first, by yourself." };
+    if (places.spots - places.taken < 2) return { error: PAIR_NO_ROOM, code: "GAME_PAIR_NO_ROOM" };
+    if ((await invitationsOut(gameId)) >= game.spots * OPEN_INVITES_PER_SPOT) return { error: "Wait for some of the invitations already sent to be answered." };
+    const status: PlayerStatus = places.autoAccept ? "accepted" : "requested";
+    let rowId: number;
+    if (existing) {
+      await db
+        .prepare("UPDATE open_game_players SET status = ?, decided_at = NULL, expires_at = NULL, pair_of = NULL, created_at = datetime('now') WHERE id = ?")
+        .run(status, existing.id);
+      rowId = existing.id;
+    } else rowId = (await db.prepare("INSERT INTO open_game_players (game_id, user_id, status) VALUES (?, ?, ?)").run(gameId, user.id, status)).lastInsertRowid!;
+    await issueInvitation({
+      target: { gameId },
+      invitedBy: user.id,
+      email: address.email,
+      token,
+      expiresAt: until,
+      subject: "gp.mail.s",
+      body: places.autoAccept ? "gp.mail.kept" : "gp.mail.asked",
+      vars: {
+        by: firstName(me.name),
+        host: game.hostName,
+        court: game.courtName,
+        venue: game.venueName,
+        when: when(game),
+        hours: PAIR_HOLD_HOURS,
+        link: `${baseUrl()}/player-invitation?token=${token}&friend=1`,
+      },
+      pairPlayerId: rowId,
+    });
+    await tellHost(game, status === "accepted" ? "joined" : "asked");
+    return { status };
+  });
+  if ("error" in outcome) return { ok: false, error: outcome.error, ...(outcome.code ? { code: outcome.code, status: 409 } : {}) };
+  void drainOutbox().catch(() => null);
+  return { ok: true, game: (await gameById(gameId))! };
+}
+
+/**
+ * The friend's invitation still out that goes with this player's row, withdrawn in the caller's transaction under the
+ * game's lock (the player it went with withdrew, left, was declined or removed): its place is no longer kept, and the
+ * address it went to is told it was withdrawn, as any withdrawn invitation is (`tellInvitationWithdrawn`). True if one was.
+ */
+async function endPairInvitation(leadRowId: number, game: OpenGame): Promise<boolean> {
+  const ended = (await getDb()
+    .prepare(
+      `UPDATE player_invitations SET cancelled_at = datetime('now'), revoked_at = datetime('now'), revoked_by = invited_by
+        WHERE pair_player_id = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now') RETURNING id`
+    )
+    .all(leadRowId)) as { id: number }[];
+  for (const r of ended)
+    await tellInvitationWithdrawn(invitationMailKey("player", Number(r.id)), {
+      subject: "rv7.mail.game.s",
+      body: "rv7.mail.game.b",
+      vars: { court: game.courtName, venue: game.venueName, when: when(game) },
+    });
+  return ended.length > 0;
+}
+
+/**
+ * A pair the host decides on as one request: the requester's row (`lead`) and, once they have said yes, their friend's
+ * rows still waiting for the host, with whether the friend's invitation is still out (it then needs a place too).
+ */
+async function pairOf(rowId: number): Promise<{ lead: number; rows: { id: number; status: PlayerStatus; user_id: number }[]; invitationOut: boolean }> {
+  const db = getDb();
+  const self = (await db.prepare("SELECT pair_of FROM open_game_players WHERE id = ?").get(rowId)) as { pair_of: number | null } | undefined;
+  const lead = self?.pair_of ?? rowId;
+  const rows = (await db
+    .prepare("SELECT id, status, user_id FROM open_game_players WHERE (id = ? OR pair_of = ?) AND status IN ('requested', 'waitlisted') ORDER BY id")
+    .all(lead, lead)) as { id: number; status: PlayerStatus; user_id: number }[];
+  const out = (await db
+    .prepare("SELECT 1 FROM player_invitations WHERE pair_player_id = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now') LIMIT 1")
+    .get(lead)) as unknown;
+  return { lead, rows, invitationOut: Boolean(out) };
+}
+
+/**
+ * Turn down an emailed invitation to a game, signed in with the address it went to: it can no longer be accepted, and a
+ * friend's place kept by it is passed on, under the game's row lock, and the player who asked them is told.
+ */
+export async function declineGameInvitation(invitation: InvitationRow): Promise<{ ok: true } | ReturnType<typeof invitationInvalid>> {
+  const gameId = invitation.gameId!;
+  const game = await gameById(gameId);
+  if (!game) return invitationInvalid();
+  const db = getDb();
+  const done = await withTransaction(async (): Promise<boolean> => {
+    await lockPlaces(gameId);
+    const changed = await db
+      .prepare("UPDATE player_invitations SET cancelled_at = datetime('now') WHERE id = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')")
+      .run(invitation.id);
+    if (changed.changes !== 1) return false;
+    if (invitation.pairPlayerId) {
+      const lead = (await db.prepare("SELECT status FROM open_game_players WHERE id = ?").get(invitation.pairPlayerId)) as { status: PlayerStatus } | undefined;
+      if (lead && ACTIVE.includes(lead.status)) {
+        const at = (tr: T) => ({ venue: game.venueName, when: when(game, tr.locale) });
+        await emailUser(
+          invitation.invitedBy,
+          game.venueId,
+          (tr) => tr("mail.game.pairDeclined.s", at(tr)),
+          (tr) => tr("mail.game.pairDeclined.b", at(tr)),
+          `game-pair-declined:${invitation.id}`,
+          `/games?game=${gameId}`
+        );
+      }
+      if (game.status === "open" && !isPastSlot(game.date, game.startHour, game.timeZone)) await fillPlaces(game);
+    }
+    return true;
+  });
+  return done ? { ok: true } : invitationInvalid();
+}
+
 /**
  * An activity that asks for a staff sign-off asks it of everyone who plays,
  * not only the host who booked: each player's own, on their account
@@ -1182,6 +1403,16 @@ export async function leaveGame(userId: number, gameId: number): Promise<GameRes
     if (!row || !ACTIVE.includes(row.status)) return "You are not in that game.";
     await db.prepare("UPDATE open_game_players SET status = 'left', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(row.id);
     await answeredByLeaving(row.id);
+    // Asked with a friend (joinWithFriend): the friend's place is no longer kept, and a request made for the two of them is
+    // withdrawn for both, the friend told. A friend already in stays, as their own player.
+    await endPairInvitation(row.id, game);
+    if (row.status === "requested" || row.status === "waitlisted") {
+      const friends = (await db
+        .prepare("UPDATE open_game_players SET status = 'left', decided_at = datetime('now') WHERE pair_of = ? AND status IN ('requested', 'waitlisted') RETURNING id, user_id")
+        .all(row.id)) as { id: number; user_id: number }[];
+      const who = (await db.prepare("SELECT name FROM users WHERE id = ?").get(userId)) as { name: string } | undefined;
+      for (const f of friends) await tellPlayer(f.user_id, game, "pairWithdrawn", { by: who ? firstName(who.name) : undefined, dedupeKey: `game-pair-withdrawn:${f.id}` });
+    }
     if (row.status === "accepted") {
       const owed = await shareOwedBack(row.id);
       const who = (await db.prepare("SELECT name FROM users WHERE id = ?").get(userId)) as { name: string } | undefined;
@@ -1382,8 +1613,8 @@ export async function inviteByEmail(inviterId: number, gameId: number, email: st
 export async function withdrawEmailInvitation(userId: number, gameId: number, invitationId: unknown): Promise<WithdrawResult> {
   if (!Number.isInteger(invitationId)) return invitationNotFound();
   const game = await gameById(gameId);
-  const row = (await getDb().prepare("SELECT invited_by FROM player_invitations WHERE id = ? AND game_id = ?").get(invitationId, gameId)) as
-    | { invited_by: number }
+  const row = (await getDb().prepare("SELECT invited_by, pair_player_id FROM player_invitations WHERE id = ? AND game_id = ?").get(invitationId, gameId)) as
+    | { invited_by: number; pair_player_id: number | null }
     | undefined;
   if (!game || !row || (game.hostId !== userId && row.invited_by !== userId)) return invitationNotFound();
   return withdrawPlayerInvitation({
@@ -1392,6 +1623,9 @@ export async function withdrawEmailInvitation(userId: number, gameId: number, in
     by: userId,
     lock: () => lockPlaces(gameId),
     notice: { subject: "rv7.mail.game.s", body: "rv7.mail.game.b", vars: { court: game.courtName, venue: game.venueName, when: when(game) } },
+    // A friend's place kept by it is passed on, under the same lock (joinWithFriend).
+    released:
+      row.pair_player_id !== null && game.status === "open" && !isPastSlot(game.date, game.startHour, game.timeZone) ? () => fillPlaces(game) : undefined,
   });
 }
 
@@ -1413,8 +1647,12 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
   const game = await gameById(gameId);
   if (!game || game.status !== "open" || isPastSlot(game.date, game.startHour, game.timeZone) || game.hostId === user.id) return invitationInvalid();
   const byHost = game.hostId === invitation.invitedBy;
-  // The inviter must still be able to invite to it, as when they did.
-  if (!byHost && (game.visibility === "private" || (await myPlace(invitation.invitedBy, gameId))?.status !== "accepted")) return invitationInvalid();
+  const pairLead = invitation.pairPlayerId ?? null;
+  // The inviter must still be able to invite to it, as when they did; a friend asked to join with somebody, only while
+  // that somebody is in or asking (joinWithFriend), and never into a private game.
+  if (pairLead !== null) {
+    if (game.visibility === "private" || !["accepted", "requested"].includes((await myPlace(invitation.invitedBy, gameId))?.status ?? "")) return invitationInvalid();
+  } else if (!byHost && (game.visibility === "private" || (await myPlace(invitation.invitedBy, gameId))?.status !== "accepted")) return invitationInvalid();
   if (!(await mayInvite(invitation.invitedBy, user.id)) || (await blockedInGame(user.id, gameId))) return invitationInvalid();
   if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return invitationInvalid();
   // Their own reasons they cannot play in it, as anybody asking to join hears them: a phone number first, as joining needs.
@@ -1433,9 +1671,19 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
       | undefined;
     // Somebody the host turned down is let back in only by the host.
     if (existing && (existing.status === "declined" || existing.status === "removed") && !byHost) return { refused: invitationInvalid() };
+    // A friend's invitation: where the player it goes with stands now, under the lock.
+    const lead =
+      pairLead === null
+        ? null
+        : ((await db.prepare("SELECT status FROM open_game_players WHERE id = ? AND game_id = ?").get(pairLead, gameId)) as { status: PlayerStatus } | undefined)?.status;
+    if (pairLead !== null && lead !== "accepted" && lead !== "requested") return { refused: invitationInvalid() };
     const fromOffer = existing?.status === "offered";
     let status: PlayerStatus;
     if (existing?.status === "accepted" || fromOffer) status = "accepted";
+    // Their place was kept for them with their friend's, counted in `taken`: theirs now, whatever else has filled.
+    else if (lead === "accepted") status = "accepted";
+    // Their friend is still asking: one request with theirs, which the host answers for both (decide).
+    else if (lead === "requested") status = "requested";
     else if (places.taken >= places.spots) {
       // Not spent on a refusal: kept for when a place frees, while it lasts.
       if (!places.waitlist) return { refused: { ok: false, error: "That game is full.", status: 409 } };
@@ -1446,12 +1694,14 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
     if (existing)
       await db
         .prepare(
-          `UPDATE open_game_players SET status = ?, invited_by = ?, decided_at = NULL, expires_at = NULL,
+          `UPDATE open_game_players SET status = ?, invited_by = ?, decided_at = NULL, expires_at = NULL, pair_of = COALESCE(?, pair_of),
                   created_at = CASE WHEN ? = 1 THEN created_at ELSE datetime('now') END WHERE id = ?`
         )
-        .run(status, invitation.invitedBy, fromOffer ? 1 : 0, existing.id);
+        .run(status, invitation.invitedBy, pairLead, fromOffer ? 1 : 0, existing.id);
     else
-      await db.prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by) VALUES (?, ?, ?, ?)").run(gameId, user.id, status, invitation.invitedBy);
+      await db
+        .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, pair_of) VALUES (?, ?, ?, ?, ?)")
+        .run(gameId, user.id, status, invitation.invitedBy, pairLead);
     if (status === "accepted") await tellHost(game, "joined");
     else if (status === "requested") await tellHost(game, "asked");
     return { status };
@@ -1617,11 +1867,11 @@ async function movesOf(gameIds: number[]): Promise<Map<number, GameMove>> {
 }
 
 /**
- * Invitations and held places that ran out: expired, and each freed place
- * passed to the next in line. Safe to run on several servers at once: each
+ * Invitations, held places and friends' kept places that ran out: expired,
+ * and each freed place passed to the next in line. Safe to run on several servers at once: each
  * row changes once, and passing a place on happens under the game's lock.
  */
-export async function expireHolds(): Promise<{ invitations: number; offers: number }> {
+export async function expireHolds(): Promise<{ invitations: number; offers: number; friends: number }> {
   const db = getDb();
   const invitations = await db
     .prepare("UPDATE open_game_players SET status = 'expired' WHERE status = 'invited' AND expires_at < datetime('now') RETURNING id")
@@ -1629,12 +1879,19 @@ export async function expireHolds(): Promise<{ invitations: number; offers: numb
   const offers = (await db
     .prepare("UPDATE open_game_players SET status = 'expired' WHERE status = 'offered' AND expires_at < datetime('now') RETURNING game_id")
     .all()) as { game_id: number }[];
-  for (const gameId of new Set(offers.map((o) => o.game_id))) {
+  // A friend's place kept for them that ran out (joinWithFriend): ended once, so it is passed on once.
+  const kept = (await db
+    .prepare(
+      `UPDATE player_invitations SET cancelled_at = datetime('now')
+        WHERE pair_player_id IS NOT NULL AND used_at IS NULL AND cancelled_at IS NULL AND expires_at < datetime('now') RETURNING game_id`
+    )
+    .all()) as { game_id: number }[];
+  for (const gameId of new Set([...offers, ...kept].map((o) => Number(o.game_id)))) {
     const game = await gameById(gameId);
-    if (game) await withTransaction(() => fillPlaces(game));
+    if (game && game.status === "open") await withTransaction(() => fillPlaces(game));
   }
   await forgetOldInvitations();
-  return { invitations: invitations.length, offers: offers.length };
+  return { invitations: invitations.length, offers: offers.length, friends: kept.length };
 }
 
 // ------------------------------------------------------------ finding
@@ -1647,7 +1904,14 @@ type GameFilter = {
   level?: Level;
   /** Only games with this rule: `women` finds women-only games. */
   who?: Who;
+  /** The storefront's own venues, where the request came through one (lib/storefront.ts): never widened by a choice. */
   venueIds?: number[];
+  /** One venue chosen. */
+  venueId?: number;
+  /** Joining costs each player at most this (its share, or nothing where the court is paid: `JOIN_PRICE_SQL`); 0: free only. */
+  maxPrice?: number;
+  /** At least this many places nobody has or holds (`TAKEN_SQL`): not counting requests, places held or anybody waiting. */
+  minPlaces?: number;
 };
 
 /** The most rows one search reads. */
@@ -1670,7 +1934,8 @@ function notBegunClause(): { sql: string; params: string[] } {
 
 /**
  * What every search of open games shares: listed, public, open, confirmed, within the two weeks (or the day asked), not
- * begun, with a place or a waiting list, and the choices given. The list, its counts and the hub's previews all filter
+ * begun, with a place or a waiting list, and the choices given (a venue, the most joining costs, the fewest places free
+ * among them). The list, its counts and the hub's previews all filter
  * here, in the database, so nothing is lost behind a bound read first (B121). Null when the choices can match nothing.
  */
 function openGameClauses(filter: GameFilter): { where: string; params: (string | number)[] } | null {
@@ -1686,7 +1951,7 @@ function openGameClauses(filter: GameFilter): { where: string; params: (string |
     "b.date <= ?",
     notBegun.sql,
     // Full games only where they keep a waiting list.
-    `(g.waitlist = 1 OR (SELECT COUNT(*) FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) < ${OPEN_SPOTS_SQL})`,
+    `(g.waitlist = 1 OR ${TAKEN_SQL} < ${OPEN_SPOTS_SQL})`,
   ];
   const params: (string | number)[] = [filter.date ?? today, filter.date ?? addDays(today, 14), ...notBegun.params];
   if (filter.sport) {
@@ -1708,6 +1973,18 @@ function openGameClauses(filter: GameFilter): { where: string; params: (string |
   if (filter.venueIds) {
     clauses.push(`v.id IN (${filter.venueIds.map(() => "?").join(",")})`);
     params.push(...filter.venueIds);
+  }
+  if (filter.venueId !== undefined) {
+    clauses.push("v.id = ?");
+    params.push(filter.venueId);
+  }
+  if (filter.maxPrice !== undefined) {
+    clauses.push(`${JOIN_PRICE_SQL} <= ?`);
+    params.push(filter.maxPrice);
+  }
+  if (filter.minPlaces !== undefined) {
+    clauses.push(`${OPEN_SPOTS_SQL} - ${TAKEN_SQL} >= ?`);
+    params.push(filter.minPlaces);
   }
   if (filter.near) {
     const dLat = filter.near.km / 111;
@@ -1751,25 +2028,38 @@ export async function findGames(
  * grouped in the database, so every sport and every day is counted however many games there are (B121). For the Play
  * hub's sport chips and empty states, and the date strip on /games (ADR 0083).
  */
-export async function openGameCounts(filter: GameFilter): Promise<{ sports: Partial<Record<Sport, number>>; days: Record<string, number> }> {
-  const out = { sports: {} as Partial<Record<Sport, number>>, days: {} as Record<string, number> };
+export async function openGameCounts(
+  filter: GameFilter
+): Promise<{ sports: Partial<Record<Sport, number>>; days: Record<string, number>; venues: { id: number; name: string; n: number }[] }> {
+  const out = { sports: {} as Partial<Record<Sport, number>>, days: {} as Record<string, number>, venues: [] as { id: number; name: string; n: number }[] };
   const where = openGameClauses(filter);
   if (!where) return out;
-  // With a place given, by venue too, so the circle around it is drawn here: a row per sport, day and venue at most.
+  // By venue too, so the circle around a place given is drawn here and the venues with games can be offered: a row per
+  // sport, day and venue at most.
   const rows = (await getDb()
     .prepare(
-      `SELECT b.sport, COALESCE(g.was_date, b.date) AS date, ${filter.near ? "v.lat, v.lng" : "NULL::float AS lat, NULL::float AS lng"}, COUNT(*)::int AS n
+      `SELECT b.sport, COALESCE(g.was_date, b.date) AS date, v.id AS venue_id, v.name AS venue_name, v.lat, v.lng, COUNT(*)::int AS n
          FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
         WHERE ${where.where}
-        GROUP BY 1, 2, 3, 4`
+        GROUP BY 1, 2, 3, 4, 5, 6`
     )
-    .all(...where.params)) as { sport: Sport; date: string; lat: number | null; lng: number | null; n: number }[];
+    .all(...where.params)) as { sport: Sport; date: string; venue_id: number; venue_name: string; lat: number | null; lng: number | null; n: number }[];
+  const venues = new Map<number, { id: number; name: string; n: number }>();
   for (const r of rows) {
     if (withinReach(filter.near, r) === null) continue;
     out.sports[r.sport] = (out.sports[r.sport] ?? 0) + Number(r.n);
     out.days[r.date] = (out.days[r.date] ?? 0) + Number(r.n);
+    const v = venues.get(Number(r.venue_id)) ?? { id: Number(r.venue_id), name: r.venue_name, n: 0 };
+    v.n += Number(r.n);
+    venues.set(v.id, v);
   }
+  out.venues = [...venues.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return out;
+}
+
+/** The venues with games for these choices, any venue, by name: what a choice of venue on /games offers. */
+export async function gameVenues(filter: Omit<GameFilter, "venueId">): Promise<{ id: number; name: string; n: number }[]> {
+  return (await openGameCounts(filter)).venues;
 }
 
 /** How many games each of the next fourteen days has for these choices (any day), for the date strip (ADR 0083). */
@@ -1821,6 +2111,7 @@ async function myPlaces(userId: number, gameIds: number[]): Promise<Map<number, 
   const rows = (await getDb()
     .prepare(`SELECT id, game_id, status, paid_at, expires_at, move_id FROM open_game_players WHERE user_id = ? AND game_id IN (${gameIds.map(() => "?").join(",")})`)
     .all(userId, ...gameIds)) as { id: number; game_id: number; status: PlayerStatus; paid_at: string | null; expires_at: string | null; move_id: number | null }[];
+  const friends = await friendsOf(rows.map((r) => Number(r.id)));
   for (const row of rows)
     out.set(Number(row.game_id), {
       playerId: row.id,
@@ -1828,7 +2119,41 @@ async function myPlaces(userId: number, gameIds: number[]): Promise<Map<number, 
       paid: row.paid_at !== null,
       expiresAt: row.expires_at,
       toConfirm: row.status === "accepted" && row.move_id !== null,
+      friend: friends.get(Number(row.id)) ?? null,
     });
+  return out;
+}
+
+/**
+ * The friend each of these rows asked to join with them (joinWithFriend), by row: the latest invitation, and how far the
+ * friend has answered it. Nothing about who the friend is: the address is never shown, and their name only to the host.
+ */
+async function friendsOf(rowIds: number[]): Promise<Map<number, NonNullable<NonNullable<OpenGame["mine"]>["friend"]>>> {
+  const out = new Map<number, NonNullable<NonNullable<OpenGame["mine"]>["friend"]>>();
+  if (rowIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT DISTINCT ON (i.pair_player_id) i.pair_player_id, i.id, i.expires_at, i.used_at IS NOT NULL AS used,
+              (i.cancelled_at IS NULL AND i.expires_at > datetime('now')) AS open, q.status AS lead_status, f.status AS friend_status
+         FROM player_invitations i JOIN open_game_players q ON q.id = i.pair_player_id
+         LEFT JOIN open_game_players f ON f.pair_of = i.pair_player_id AND f.user_id = i.used_by
+        WHERE i.pair_player_id = ANY(?::int[]) ORDER BY i.pair_player_id, i.id DESC`
+    )
+    .all(rowIds)) as { pair_player_id: number; id: number; expires_at: string; used: boolean; open: boolean; lead_status: PlayerStatus; friend_status: PlayerStatus | null }[];
+  for (const r of rows) {
+    const state = r.used
+      ? r.friend_status === "accepted"
+        ? "in"
+        : r.friend_status === "requested" || r.friend_status === "waitlisted"
+          ? "confirmed"
+          : "ended"
+      : r.open
+        ? r.lead_status === "accepted"
+          ? "kept"
+          : "asked"
+        : "ended";
+    out.set(Number(r.pair_player_id), { invitationId: Number(r.id), state, expiresAt: r.expires_at });
+  }
   return out;
 }
 
@@ -1853,14 +2178,19 @@ async function emailInvitesOf(gameIds: number[]): Promise<Map<number, EmailInvit
   if (gameIds.length === 0) return out;
   const rows = (await getDb()
     .prepare(
-      `SELECT id, game_id, expires_at, revoked_at IS NOT NULL AS withdrawn FROM player_invitations
+      `SELECT id, game_id, expires_at, revoked_at IS NOT NULL AS withdrawn, pair_player_id FROM player_invitations
         WHERE game_id IN (${gameIds.map(() => "?").join(",")}) AND used_at IS NULL AND (cancelled_at IS NULL OR revoked_at IS NOT NULL)
           AND expires_at > datetime('now') ORDER BY id`
     )
-    .all(...gameIds)) as { id: number; game_id: number; expires_at: string; withdrawn: boolean }[];
+    .all(...gameIds)) as { id: number; game_id: number; expires_at: string; withdrawn: boolean; pair_player_id: number | null }[];
   for (const r of rows) {
     const list = out.get(Number(r.game_id)) ?? [];
-    list.push({ id: r.id, expiresAt: r.expires_at, ...(r.withdrawn === true ? { withdrawn: true as const } : {}) });
+    list.push({
+      id: r.id,
+      expiresAt: r.expires_at,
+      ...(r.withdrawn === true ? { withdrawn: true as const } : {}),
+      ...(r.pair_player_id !== null ? { pairOf: Number(r.pair_player_id) } : {}),
+    });
     out.set(Number(r.game_id), list);
   }
   return out;
@@ -1925,7 +2255,7 @@ async function overCapOf(gameIds: number[]): Promise<Map<number, NonNullable<Ope
   const rows = (await getDb()
     .prepare(
       `SELECT g.id, g.spots, b.players,
-              1 + (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) AS in_game
+              1 + (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) + ${pairHeld("g.id")} AS in_game
          FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id
         WHERE g.id = ANY(?::int[]) AND ${OVER_CAP_SQL}`
     )
@@ -1945,7 +2275,7 @@ export async function overCapGames(venueIds: number[] | null, limit = 20): Promi
   const rows = (await getDb()
     .prepare(
       `SELECT g.id, b.code, v.id AS venue_id, v.name AS venue_name, c.name AS court_name, b.date, b.start_min, g.spots, b.players,
-              1 + (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) AS in_game
+              1 + (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) + ${pairHeld("g.id")} AS in_game
          FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
         WHERE ${OVER_CAP_SQL} AND g.status IN ('open', 'closed') AND b.status = 'confirmed' AND b.date >= ?
           ${venueIds === null ? "" : "AND v.id = ANY(?::int[])"}
@@ -2258,6 +2588,7 @@ export async function forgetPlayer(userId: number): Promise<void> {
       if (game) await lockPlaces(game.id);
       await getDb().prepare("UPDATE open_game_players SET status = 'left', expires_at = NULL WHERE id = ?").run(r.id);
       await answeredByLeaving(r.id);
+      if (game) await endPairInvitation(r.id, game);
       await shareOwedBack(r.id);
       if (game && r.status === "accepted") await tellHost(game, "left");
       if (game && (r.status === "accepted" || r.status === "offered") && !isPastSlot(game.date, game.startHour, game.timeZone)) await fillPlaces(game);
@@ -2359,13 +2690,13 @@ async function emailUser(userId: number, venueId: number, subject: Written, body
 }
 
 /** What tells a player they are out of a game, or that it is off: their email leads to the list of games, not to it. */
-const GONE_FROM_GAME: string[] = ["declined", "removed", "cancelled", "calledOff"];
+const GONE_FROM_GAME: string[] = ["declined", "removed", "cancelled", "calledOff", "pairWithdrawn"];
 
 /** An email to a player about a game, in their language. */
 async function tellPlayer(
   userId: number,
   g: OpenGame,
-  what: "accepted" | "declined" | "removed" | "cancelled" | "calledOff" | "offered" | "invited" | "moved" | "nudged" | "shareChanged",
+  what: "accepted" | "declined" | "removed" | "cancelled" | "calledOff" | "offered" | "invited" | "moved" | "nudged" | "shareChanged" | "pairWithdrawn",
   opts: { by?: string; dedupeKey?: string; rollCallGroup?: string; wasShare?: number } = {}
 ): Promise<void> {
   const at = (tr: T) => ({ venue: g.venueName, when: when(g, tr.locale) });
@@ -2388,6 +2719,8 @@ async function tellPlayer(
     calledOff: [(tr) => tr("mail.game.calledOff.s", at(tr)), (tr) => sentences(tr, tr("mail.game.calledOff.b", { host: g.hostName, game: game(tr) }), tr("mail.refundShare"))],
     offered: [(tr) => tr("mail.game.offered.s", at(tr)), (tr) => tr("mail.game.offered.b", { host: g.hostName, game: game(tr), hours: OFFER_MINUTES / 60 })],
     moved: [(tr) => tr("mail.game.moved.s", at(tr)), (tr) => tr("mail.game.moved.b", { host: g.hostName, game: game(tr) })],
+    // The friend who asked them to join with them withdrew the request made for the two of them (joinWithFriend).
+    pairWithdrawn: [(tr) => tr("mail.game.pairWithdrawn.s", at(tr)), (tr) => tr("mail.game.pairWithdrawn.b", { by, game: game(tr) })],
     // A roll call's one reminder, to a member who has not answered (lib/roll-call.ts nudgeRollCall).
     nudged: [
       (tr) => tr("mail.game.nudge.s", { host: g.hostName, ...at(tr) }),

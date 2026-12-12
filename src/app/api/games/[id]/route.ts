@@ -12,6 +12,7 @@ import {
   gameForViewer,
   inviteByEmail,
   invitePlayer,
+  joinWithFriend,
   leaveGame,
   revokeGameLinks,
   withdrawEmailInvitation,
@@ -44,7 +45,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 /**
  * `{ action }` on one game, by the signed-in player: "join" (ask, join
  * outright where the host lets everybody in, join the waiting list, or take
- * up an invitation or a held place; `link` for a private game), "leave"
+ * up an invitation or a held place; `link` for a private game), "joinWithFriend"
+ * (`email`: join, or ask, with one friend, whose place is kept with yours and who
+ * is emailed to confirm their own; lib/games.ts joinWithFriend), "leave"
  * (also turns down an invitation or a held place), "pay" (your share,
  * online, to the venue — answers with where to pay), "invite" (`userId` or
  * `email`); or, for its host, "close", "cancel" (call it off, keeping the
@@ -90,6 +93,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!invited) return NextResponse.json({ error: "Who?" }, { status: 400 });
     if (!invited.ok) return NextResponse.json({ error: invited.error, code: invited.code }, { status: invited.status ?? 409 });
     return NextResponse.json({ game: invited.game });
+  }
+  if (body.action === "joinWithFriend") {
+    const limited = (await rateLimit(req, "booking")) ?? (await rateLimit(req, "social"));
+    if (limited) return limited;
+    const noPhone = await phoneRefusal(user.id);
+    if (noPhone) return refusal(noPhone, 403);
+    const paired = await joinWithFriend(user, gameId, body.email);
+    if (!paired.ok) return NextResponse.json({ error: paired.error, code: paired.code }, { status: paired.status ?? 409 });
+    return NextResponse.json({ game: paired.game });
   }
   if (body.action === "link") {
     const made = await createGameLink(user.id, gameId, body.hours === undefined ? undefined : Number(body.hours));

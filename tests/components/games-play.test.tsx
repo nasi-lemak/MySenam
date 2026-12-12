@@ -136,11 +136,11 @@ describe("the choices in the address", () => {
   it("reads and writes each choice, keeping the game it names, and the phone's own place only to about a kilometre", () => {
     const q = new URLSearchParams(`sport=pickleball&date=${day}&level=beginner&who=women&near=3.13901,101.68686&km=25&game=44&link=abc`);
     const f = readGameFilters(q, 15);
-    expect(f).toEqual({ sport: "pickleball", date: day, level: "beginner", who: "women", near: { lat: 3.13901, lng: 101.68686, km: 25, where: null } });
+    expect(f).toEqual({ sport: "pickleball", date: day, level: "beginner", who: "women", near: { lat: 3.13901, lng: 101.68686, km: 25, where: null }, venue: null, price: null, places: null });
     expect(gameFiltersSearch(f, q)).toBe(`?game=44&link=abc&sport=pickleball&date=${day}&level=beginner&who=women&near=3.14%2C101.69&km=25`);
     expect(gameFiltersSearch({ ...f, near: { lat: 3.1179, lng: 101.6777, km: 10, where: "Bangsar" } }, new URLSearchParams())).toContain("near=3.118%2C101.678&km=10&where=Bangsar");
     // What is not understood is left out.
-    expect(readGameFilters(new URLSearchParams("who=martians&level=pro&date=1999-01-01"), 15)).toEqual({ sport: "", date: "", level: "", who: "anyone", near: null });
+    expect(readGameFilters(new URLSearchParams("who=martians&level=pro&date=1999-01-01"), 15)).toEqual({ sport: "", date: "", level: "", who: "anyone", near: null, venue: null, price: null, places: null });
   });
 
   it("starts from the address, writes each choice back as a new step, and goes back to the one before", async () => {

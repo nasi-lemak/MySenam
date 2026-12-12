@@ -54,3 +54,10 @@
   most the players the booking was priced for, the host included, and nobody
   joining is charged on the booking (both rules). All three are in
   [open games](../../features/matchmaking.md#hosting-and-joining).
+  Joining with a friend (the owner's brief of 12 December 2026) stays within
+  the same rules: it is for two people only, never a group; the friend's place
+  is an invitation by email that counts as taken under the game's lock while
+  it is kept, so both places are had or neither (*capacity under one lock*);
+  and the friend says yes and pays any share themselves (*no new money*,
+  *opt-in*), by the rules on who may be invited
+  ([joining with a friend](../../features/matchmaking.md#joining-with-a-friend)).

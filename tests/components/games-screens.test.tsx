@@ -148,6 +148,52 @@ describe("the /games page, signed out", () => {
     expect(screen.getByRole("button", { name: "More filters (1 on)" })).toBeTruthy();
   });
 
+  it("keeps the price, the places free and the venue under More filters, in the address and the query, and back again (docs/features/matchmaking.md#finding-open-games)", async () => {
+    routes["/api/games"] = { body: { games: [game()], signedIn: false, venues: [{ id: 1, name: "Arena PJ", n: 1 }, { id: 4, name: "Court Hub", n: 2 }] } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.queryByTestId("games-narrower")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    const narrower = screen.getByTestId("games-narrower");
+    expect(within(narrower).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Any price", "Free to join", "Up to RM10", "Up to RM20", "Up to RM30",
+      "Any number of places", "At least 1", "At least 2", "At least 3", "At least 4",
+      "Any venue", "Arena PJ", "Court Hub",
+    ]);
+    fireEvent.change(within(narrower).getByLabelText("Price per player"), { target: { value: "0" } });
+    await settle();
+    fireEvent.change(within(narrower).getByLabelText("Places free"), { target: { value: "2" } });
+    await settle();
+    fireEvent.change(within(narrower).getByLabelText("Venue"), { target: { value: "4" } });
+    await settle();
+    expect(calls.filter((c) => c.url.startsWith("/api/games?")).map((c) => c.url).at(-1)).toBe("/api/games?venue=4&price=0&places=2");
+    expect(window.location.search).toBe("?venue=4&price=0&places=2");
+    fireEvent.click(screen.getByRole("button", { name: "Fewer filters" }));
+    expect(screen.getByRole("button", { name: "More filters (3 on)" })).toBeTruthy();
+    // Back to the address before the last choice: the venue undone, the rest kept.
+    window.history.replaceState(null, "", "/games?price=0&places=2");
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(calls.filter((c) => c.url.startsWith("/api/games?")).map((c) => c.url).at(-1)).toBe("/api/games?price=0&places=2");
+  });
+
+  it("opens a shared search with its narrower choices in view, and says so when nothing matches", async () => {
+    window.history.replaceState(null, "", "/games?price=5&venue=9");
+    routes["/api/games"] = { body: { games: [], signedIn: false, venues: [] } };
+    render(<GamesPage />);
+    await settle();
+    expect(calls.find((c) => c.url.startsWith("/api/games?"))?.url).toBe("/api/games?venue=9&price=5");
+    const narrower = screen.getByTestId("games-narrower");
+    expect((within(narrower).getByLabelText("Price per player") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Up to RM5");
+    expect((within(narrower).getByLabelText("Venue") as HTMLSelectElement).selectedOptions[0].textContent).toBe("The venue chosen");
+    expect(screen.getByText(/No open games match these choices/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Any price" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Any venue" }));
+    await settle();
+    expect(calls.filter((c) => c.url.startsWith("/api/games?")).map((c) => c.url).at(-1)).toBe("/api/games?price=5");
+  });
+
   it("says what the level chosen means, in the words of the sport chosen (docs/features/matchmaking.md#what-each-level-means)", async () => {
     render(<GamesPage />);
     await settle();
@@ -198,13 +244,78 @@ describe("the /games page, signed in", () => {
     render(<GamesPage />);
     await settle();
     const label = (id: number) => within(screen.getByTestId(`game-${id}`)).getAllByRole("button").map((b) => b.textContent);
-    expect(label(12)).toEqual(["Ask to join"]);
-    expect(label(13)).toEqual(["Join"]);
+    // Two places free in a public game: joining with a friend is offered beside it (docs/features/matchmaking.md#joining-with-a-friend).
+    expect(label(12)).toEqual(["Ask to join", "Ask to join with a friend"]);
+    expect(label(13)).toEqual(["Join", "Join with a friend"]);
     expect(label(14)).toEqual(["Join the waiting list"]);
     expect(within(screen.getByTestId("game-15")).getByText("Your game")).toBeTruthy();
     expect(within(screen.getByTestId("game-16")).getByText(/Asked: waiting for Aina/)).toBeTruthy();
     expect(label(16)).toEqual(["Withdraw"]);
     expect(screen.getByRole("link", { name: "Playing preferences" })).toBeTruthy();
+  });
+
+  it("joins with a friend: two places, the share each, the friend confirming their own; only where two places are free in a public game", async () => {
+    games = [game({ id: 13, autoAccept: true }), game({ id: 17, joined: 2, venueName: "One Left" }), game({ id: 18, visibility: "private", venueName: "Private" })];
+    routes["POST /api/games/13"] = { body: { game: game({ id: 13 }) } };
+    render(<GamesPage />);
+    await settle();
+    expect(within(screen.getByTestId("game-17")).queryByTestId("pair-open-17")).toBeNull();
+    expect(within(screen.getByTestId("game-18")).queryByTestId("pair-open-18")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Join with a friend" }));
+    const form = screen.getByTestId("pair-13");
+    expect(form.textContent).toContain("Two places · RM12.50 per person · Your friend must confirm their own participation");
+    expect(form.textContent).toContain("for 24 hours at most");
+    fireEvent.change(within(form).getByLabelText("Your friend's email"), { target: { value: "kawan@players.my" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Join and invite my friend" }));
+    });
+    expect(posts("/api/games/13")[0].body).toEqual({ action: "joinWithFriend", email: "kawan@players.my" });
+    expect(screen.getByText("You're in, and your friend's place is kept: we have emailed them.")).toBeTruthy();
+  });
+
+  it("says a free game is free to join with a friend, and shows the requester where their friend stands, with a way to withdraw", async () => {
+    games = [game({ id: 13, share: 0 })];
+    mine.playing = [
+      game({
+        id: 19,
+        venueName: "Pair Hall",
+        mine: { playerId: 40, status: "accepted", paid: false, expiresAt: null, friend: { invitationId: 77, state: "kept", expiresAt: "2026-12-20 10:00:00" } },
+      }),
+    ];
+    routes["POST /api/games/19"] = { body: { withdrawn: true } };
+    render(<GamesPage />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to join with a friend" }));
+    expect(screen.getByTestId("pair-13").textContent).toContain("Two places · Free to join ·");
+    const line = screen.getByTestId("friend-19");
+    expect(line.textContent).toContain("Your friend's place is kept until");
+    fireEvent.click(within(line).getByRole("button", { name: "Withdraw my friend's invitation" }));
+    await settle();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Withdraw invitation" }));
+    });
+    expect(posts("/api/games/19")[0].body).toEqual({ action: "withdrawInvitation", invitationId: 77 });
+  });
+
+  it("shows the host two who asked together as one request, and a friend's place kept by email", async () => {
+    mine.hosting = [
+      game({
+        id: 15,
+        yours: true,
+        players: [
+          { id: 101, userId: 21, name: "Bala", level: null, status: "requested", paid: false, noShow: false, expiresAt: null, invited: false, toConfirm: false },
+          { id: 103, userId: 23, name: "Devi", level: null, status: "requested", paid: false, noShow: false, expiresAt: null, invited: true, toConfirm: false, pairOf: 101 },
+          { id: 104, userId: 24, name: "Ezra", level: null, status: "accepted", paid: false, noShow: false, expiresAt: null, invited: false, toConfirm: false },
+        ],
+        emailInvites: [{ id: 6, expiresAt: "2026-12-01 10:00:00", pairOf: 104 }],
+      }),
+    ];
+    render(<GamesPage />);
+    await settle();
+    const hosted = screen.getByTestId("hosted-15");
+    expect(within(hosted).getByText(/Bala · with a friend · wants to join/)).toBeTruthy();
+    expect(within(hosted).getByText(/Devi · with Bala · wants to join/)).toBeTruthy();
+    expect(within(hosted).getByTestId("email-invite").textContent).toContain("Ezra's friend, invited by email");
   });
 
   it("asks to join, then reads the games again; a refusal is shown", async () => {

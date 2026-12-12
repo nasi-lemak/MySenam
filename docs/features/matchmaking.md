@@ -32,11 +32,14 @@ at what level ([what each level means](#what-each-level-means)), casual or compe
 what each pays towards the court (split evenly unless they say otherwise),
 whether a full game keeps a waiting list, whether it is adults only, and
 whether it is public or private. Others find public games by sport, day,
-area, level, who can join, or *Near me* (the next 14 days by default; a full
-game is listed only if it keeps a waiting list), and ask to join; the host
-accepts or declines from the same page, or lets anybody straight in. On a
-phone, the level and who may join fold under *More filters* (which says how
-many are on), so the games come into view sooner; sport, day and place stay
+area, level, who can join, *Near me*, the price per player, the places free or
+the venue (the next 14 days by default; a full
+game is listed only if it keeps a waiting list), and ask to join, by
+themselves or [with a friend](#joining-with-a-friend); the host
+accepts or declines from the same page, or lets anybody straight in. The
+price, places and venue fold under *More filters* (which says how many are
+on) on every screen, and on a phone the level and who may join fold there
+too, so the games come into view sooner; sport, day and place stay
 in view, and each game's share and the way to join share one row at the foot
 of its card, the button at the right (`tests/components/games-screens.test.tsx`;
 [finding open games](#finding-open-games)). [Play](#play-the-hub) (`/play`)
@@ -161,8 +164,10 @@ refusal, and says nothing to anybody else (`levelGap`,
 a place are full-size buttons on a phone; *Block* and *Report* are apart,
 under *More* ([blocking and reporting](#blocking-and-reporting)).
 
-**The choices are in the address**: `?sport=&date=&level=&who=&near=lat,lng&km=&where=`
-(`src/components/games/game-filters.ts`). They are read when the page opens,
+**The choices are in the address**: `?sport=&date=&level=&who=&near=lat,lng&km=&where=&venue=&price=&places=`
+(`src/components/games/game-filters.ts`), and the list's API takes the same
+query (`GET /api/games`), refusing a price, number of places or venue it
+cannot read (`400`) rather than ignoring it. They are read when the page opens,
 each new choice is a new step in the browser's history, and Back and Forward
 return to the choices before, the games shown staying until the new ones
 come; so a list can be reloaded and passed on. Other parameters (`game`,
@@ -188,11 +193,83 @@ game can be opened on a booking of several places at such a resource, each
 player taking one of the booking's own places
 ([how many a game looks for](#how-many-a-game-looks-for)).
 
+**Price, places and venue.** Under *More filters*, three choices narrow the
+list further, each worked out in the one query that finds the games
+(`openGameClauses` in `src/lib/games.ts`), before the list is cut to its
+length, so a match is never lost behind games that did not match
+(`tests/game-filters.test.ts`):
+
+- *Price per player*: *Free to join*, or up to RM10, RM20 or RM30 (`?price=`,
+  any amount to the sen in the address). The price is what joining costs:
+  the game's share, or nothing where the court is paid in full and the game
+  [takes no shares](#hosting-and-joining). Joining has no other charge
+  (`startSharePayment` charges the share and only that), so *Free to join*
+  lists exactly the games that cost nothing to join.
+- *Places free*: at least 1, 2, 3 or 4 (`?places=`, up to 50). A place is
+  free when nobody has it: those in, a freed place held for somebody, and a
+  place [kept for a friend](#joining-with-a-friend) all take one, within the
+  most the booking allows ([how many a game looks for](#how-many-a-game-looks-for));
+  requests, invitations not yet taken up and the waiting list do not. A full
+  game with a waiting list has none free.
+- *Venue*: the venues with games that match the other choices, by name
+  (`?venue=`, the venue's number); one chosen in an address that has no games
+  now stays chosen, as *The venue chosen*, so it can be undone.
+
+They are kept in the address and in the history like the others, and work
+with the sport, day, place, *Near me* and the rest; a private game is never
+listed whatever they are.
+
 **When nothing is listed**, the page says which: *No open games match these
-choices*, with *Any day*, *All sports* or *Anywhere* for each choice that
-narrows it, and *Host a game*; or, with no choices, that there are none yet,
+choices*, with *Any day*, *All sports*, *Anywhere*, *Any venue*, *Any price* or
+*Any number of places* for each choice that narrows it, and *Host a game*; or, with no choices, that there are none yet,
 with *Host a game* and *Book a court*. No count of zero is shown
 (`tests/components/games-play.test.tsx`).
+
+### Joining with a friend
+
+Beside *Join* or *Ask to join* on a public game with two places free, *Join
+with a friend* (or *Ask to join with a friend*) opens a short form: *Two
+places · RM15 per person · Your friend must confirm their own
+participation*, and the friend's email address. It is for two people, the
+player and one friend, never a group (`joinWithFriend` in `src/lib/games.ts`,
+`tests/game-pairs.test.ts`):
+
+- **Both places or neither.** Under the game's row lock, the two places are
+  counted as joining one is, within the most the booking allows (B151); with
+  fewer than two free the request is refused (`409 GAME_PAIR_NO_ROOM`) and
+  nothing changes, so two pairs and a player asking at once never fill more
+  places than there are.
+- **The friend says yes themselves.** The friend is invited by email, as
+  [any invitation by email](#invitations-links-and-private-games) is: the
+  address is never looked up, and the link works once, for the account
+  signed in with it. Nobody is put in a game, or charged, for somebody else:
+  the friend accepts on their own and pays any share themselves, to the venue,
+  as any player does. Who may be invited, the game's rule on who may join,
+  adults only, blocks and a phone number are checked for the friend when they
+  accept, as for any invitation; a child is invited only within a community
+  group both belong to.
+- **Where the host lets everybody in**, the player is in at once and the
+  friend's place is kept with theirs: it counts as taken until the friend
+  accepts (they are then in, the place being theirs), turns it down (*I can't
+  play* on the link), the invitation is withdrawn, the player leaves, or it
+  runs out, after 24 hours or at the game's start. A kept place that ends is
+  passed on as any freed place is (the waiting list first), and the player is
+  emailed when their friend turns it down.
+- **Where the host decides**, the two are one request: nothing is held while
+  it waits. The friend's yes makes them a request linked to the player's, and
+  the host sees *with {name}* beside it. The host's yes lets both in at once,
+  only if there are places for both (*There are not places for both of them:
+  they asked to join together.*), and holds the friend's place if they have
+  not answered yet; the host's no, or the player withdrawing, ends both, and
+  the friend is told.
+- **Not on a private game**, where the host invites each player
+  (`409 GAME_PAIR_PRIVATE`), and not onto a waiting list.
+
+The player's own card says where their friend stands (*Your friend's place
+is kept until …*, *Your friend has been asked to confirm*, *Your friend is
+in*) and offers *Withdraw my friend's invitation*, after a confirm. The host
+sees *{name}'s friend, invited by email* until it is taken up, and no
+address.
 
 ### A game's summary
 
@@ -625,7 +702,8 @@ Each person has one row per game, and nobody gets a place twice:
 | `offered` | A freed place held for them until it expires (2 hours, or the game's start) |
 | `expired` | An invitation or a held place that ran out |
 
-A place is taken by somebody `accepted` or holding an `offered` place. Every
+A place is taken by somebody `accepted`, holding an `offered` place, or by a
+place [kept for a friend](#joining-with-a-friend) of somebody `accepted`. Every
 change that takes or frees a place (joining, the host accepting or removing,
 leaving, an offer running out, an account closing) runs in one transaction
 that first locks the game's row, so two people answering at once cannot both
@@ -1364,6 +1442,8 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | A group organiser's week: a roll call's reminder and tally, calling off a date, the week at a glance, changing a game, a weekly game carried on, who left | `src/lib/games.ts` (`editGame`, `tellHost`), `src/lib/roll-call.ts` (`nudgeRollCall`), `src/lib/game-series.ts` (`carryOn`, `nextWeeks`, `weeklyBookings`), `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx`, `src/components/BookingBoard.tsx`, `db/migrations/0356_series_carry_on.sql` | `tests/organiser.test.ts`, `tests/components/organiser-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
 | Roll call for a group's games; a booking leading to its game | `src/lib/roll-call.ts`, `src/lib/game-series.ts`, `src/app/games/GamesClient.tsx`, `src/components/BookingBoard.tsx`, `src/app/my-booking/page.tsx`, `db/migrations/0353_roll_call.sql` | `tests/roll-call.test.ts`, `tests/components/roll-call-screens.test.tsx`, `tests/components/booking-friction.test.tsx`, `tests/components/q8a-customer-flows.test.tsx` |
 | Invitations by email to a game or a group | `src/lib/player-invitations.ts`, `src/app/player-invitation/page.tsx` | `tests/player-invitations.test.ts`, `tests/components/games-screens.test.tsx` |
+| Joining with a friend: both places or neither, the kept place, one request where the host decides | `src/lib/games.ts` (`joinWithFriend`, `declineGameInvitation`, `pairHeld`), `src/lib/player-invitations.ts` (`declinePlayerInvitation`), `src/app/api/games/[id]/route.ts`, `src/app/games/GamesClient.tsx`, `db/migrations/0409_game_pairs.sql` | `tests/game-pairs.test.ts`, `tests/components/games-screens.test.tsx` |
+| Finding games by price per player, places free and venue | `src/components/games/game-filters.ts` (`readNarrowing`), `src/lib/games.ts` (`openGameClauses`, `gameVenues`), `src/app/api/games/route.ts`, `src/app/games/GamesClient.tsx` | `tests/game-filters.test.ts`, `tests/components/games-screens.test.tsx` |
 | Withdrawing an invitation by email | `src/lib/player-invitations.ts` (`withdrawPlayerInvitation`), `src/lib/games.ts`, `src/lib/groups.ts`, `db/migrations/0213_player_invitations_withdrawn.sql` | `tests/invitation-withdrawals.test.ts` (races on Postgres), `tests/components/invitation-withdrawals.test.tsx` |
 | Women-only and men-only games | `src/lib/who.ts` | `tests/who.test.ts` |
 | Play, the hub: the welcome, the activities and their sports as addresses, a few of each, empty states, Your play, the invitation code, the community | `src/app/play/page.tsx`, `src/components/play/` | `tests/components/play-hub.test.tsx` |
