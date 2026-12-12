@@ -347,6 +347,8 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "staff.address_changed": "r9a.act.addressChanged",
   "hours.scheduled": "r9b.act.hoursScheduled",
   "hours.withdrawn": "r9b.act.hoursWithdrawn",
+  "hours.date_set": "dh.act.set",
+  "hours.date_removed": "dh.act.removed",
   "rates.scheduled": "r9b.act.ratesScheduled",
   "rates.withdrawn": "r9b.act.ratesWithdrawn",
   "venue.branch_added": "r9c.act.branchAdded",

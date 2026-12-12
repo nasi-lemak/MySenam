@@ -496,6 +496,8 @@ const zh: Record<keyof typeof en, string> = {
   "r9b.peak": "高峰",
   "r9b.act.hoursScheduled": "设置从之后日期起的营业时间",
   "r9b.act.hoursWithdrawn": "撤回从之后日期起设置的营业时间",
+  "dh.act.set": "设置单日特别营业时间",
+  "dh.act.removed": "移除单日特别营业时间",
   "r9b.act.ratesScheduled": "设置场地从之后日期起的价格",
   "r9b.act.ratesWithdrawn": "撤回场地从之后日期起设置的价格",
   // 结果在 LHDN 未知的电子发票 (ei10.)

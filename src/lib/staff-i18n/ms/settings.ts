@@ -496,6 +496,8 @@ const ms: Record<keyof typeof en, string> = {
   "r9b.peak": "Waktu puncak",
   "r9b.act.hoursScheduled": "Menetapkan waktu operasi mulai tarikh kemudian",
   "r9b.act.hoursWithdrawn": "Menarik balik waktu yang ditetapkan mulai tarikh kemudian",
+  "dh.act.set": "Menetapkan waktu operasi khas untuk satu tarikh",
+  "dh.act.removed": "Membuang waktu operasi khas untuk satu tarikh",
   "r9b.act.ratesScheduled": "Menetapkan kadar gelanggang mulai tarikh kemudian",
   "r9b.act.ratesWithdrawn": "Menarik balik kadar gelanggang yang ditetapkan mulai tarikh kemudian",
   // E-invois yang hasilnya di LHDN tidak diketahui (ei10.)

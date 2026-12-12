@@ -735,6 +735,7 @@ export const ZH: Record<Phrase, string> = {
   "venue.freeCancel_other": "最迟可在开场前 {n} 小时免费取消",
   "venue.cancelAnyTime": "开场前随时可取消",
   "venue.closures": "即将休馆：",
+  "venue.specialHours": "特别营业时间：",
   "near.me": "我附近",
   "near.placeholder": "或输入地点：{placeEx}、邮区编号",
   "near.go": "搜索",

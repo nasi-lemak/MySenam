@@ -738,6 +738,7 @@ export const TA: Record<Phrase, string> = {
   "venue.freeCancel_other": "உங்கள் நேரத்திற்கு {n} மணிநேரம் முன்பு வரை இலவச ரத்து",
   "venue.cancelAnyTime": "உங்கள் நேரம் தொடங்கும் முன் எப்போது வேண்டுமானாலும் ரத்து செய்யலாம்",
   "venue.closures": "வரவிருக்கும் மூடல்கள்:",
+  "venue.specialHours": "சிறப்பு நேரங்கள்:",
   "near.me": "என் அருகில்",
   "near.placeholder": "அல்லது ஓர் இடத்திற்கு அருகில்: {placeEx}, ஒரு அஞ்சல் குறியீடு",
   "near.go": "தேடு",

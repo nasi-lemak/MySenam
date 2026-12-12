@@ -500,6 +500,8 @@ const en = {
   "r9b.peak": "Peak",
   "r9b.act.hoursScheduled": "Set opening hours from a later date",
   "r9b.act.hoursWithdrawn": "Withdrew hours set from a later date",
+  "dh.act.set": "Set special opening hours for one date",
+  "dh.act.removed": "Took away special opening hours for one date",
   "r9b.act.ratesScheduled": "Set a court's rates from a later date",
   "r9b.act.ratesWithdrawn": "Withdrew a court's rates set from a later date",
   // An e-invoice whose outcome at LHDN is unknown (ei10.; lib/myinvois.ts)

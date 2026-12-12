@@ -407,6 +407,19 @@ the same list (`400`).
 | PATCH  | `/api/admin/courts/:id/changes/:changeId` | The same body: change one not yet in force |
 | DELETE | `/api/admin/courts/:id/changes/:changeId` | Withdraw one not yet in force; logged `rates.withdrawn` or `hours.withdrawn` |
 
+### Special hours for one date
+
+Hours for a single date, for the whole venue or chosen courts ([ADR 0104](decisions/0104-special-hours-for-one-date.md);
+[special hours for one date](../features/booking.md#special-hours-for-one-date)). Reading is for any staff of the
+venue; checking, saving and removing are a manager's. Nothing is cancelled, moved or refunded: a refusal over what is
+on the day is `409` with `preview`.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET    | `/api/admin/venues/:id/date-hours` | `{dateHours: [{id, date, courtId, court, openMin, closeMin, reason}]}`: from the venue's today, the whole venue's first on each date |
+| POST   | `/api/admin/venues/:id/date-hours` | `{date, openMin, closeMin, courtIds?, reason?, preview?}` (no `courtIds`: the whole venue). With `preview: true` → `200 {preview, clash?}`, nothing saved: `preview` is `{date, changes: [{courtId, court, before, after, newlyOpen, newlyShut}], affected: [{kind, ref, courtId, court, startMin, endMin, action}], actionNeeded}` (`kind` booking, lesson, class, block, outage or offer; `action` `move_or_cancel`, `let_go` or `none`). Without it, saved → `201 {saved, preview, offersLetGo}`, logged `hours.date_set`; `409 {error, preview}` while something to be played falls outside, or the hours meet a neighbouring day's |
+| DELETE | `/api/admin/venues/:id/date-hours?ids=` | Take those rows away: the date keeps its usual hours (`409` with `preview` where something booked would fall outside them); logged `hours.date_removed` |
+
 ## More routes, by area
 
 ### Public pages and booking

@@ -63,6 +63,37 @@ export interface DatedHours {
   weekHours?: WeekHours | null;
   /** Hours set from a date, soonest first (`venues.hours_changes`, kept by the database). */
   hoursChanges?: HoursChange[] | null;
+  /** Hours for single dates (`venue_date_hours`, lib/date-hours.ts), where the caller read them: none, and every date keeps its usual hours. */
+  dateHours?: DateHours[] | null;
+}
+
+/**
+ * Hours for one date only (migration 0399, docs/features/booking.md#special-hours-for-one-date):
+ * a public holiday's, a private event's, a late opening's. The whole venue's (`courtId` null), or
+ * one resource's. On its date it replaces the hours that would apply, a closed weekday's included;
+ * the day after keeps its usual hours. A closure still shuts the day.
+ */
+export interface DateHours {
+  id: number;
+  date: string;
+  /** null: the whole venue. */
+  courtId: number | null;
+  openMin: number;
+  closeMin: number;
+  reason: string | null;
+}
+
+/**
+ * The hours set for this date only: the resource's own where it has some, else the whole
+ * venue's; null where the date keeps its usual hours.
+ */
+export function specialOn(venue: { dateHours?: DateHours[] | null }, date: string, courtId?: number | null): DateHours | null {
+  const list = venue.dateHours ?? [];
+  if (courtId !== undefined && courtId !== null) {
+    const own = list.find((d) => d.date === date && d.courtId === courtId);
+    if (own) return own;
+  }
+  return list.find((d) => d.date === date && d.courtId === null) ?? null;
 }
 
 /** The changes as the venue row lists them; anything unreadable counts as none. */
@@ -130,8 +161,13 @@ export interface HoursOn {
   closed: boolean;
 }
 
-/** The hours on one date, from the usual hours and the weekday's own, as set for that date (`hoursFor`). */
+/**
+ * The hours on one date, from the usual hours and the weekday's own, as set for that date (`hoursFor`);
+ * the whole venue's hours for that date only, where it has some (`specialOn`).
+ */
 export function hoursOn(venue: DatedHours, date: string): HoursOn {
+  const special = specialOn(venue, date);
+  if (special) return { openMin: special.openMin, closeMin: special.closeMin, closed: false };
   const v = hoursFor(venue, date);
   const day = v.weekHours?.[dayOfWeek(date)] ?? null;
   if (day === "closed") return { openMin: v.openMin, closeMin: v.openMin, closed: true };

@@ -49,6 +49,7 @@ import { ParticipantsPanel } from "./ParticipantsPanel";
 import { BookingAlertsEditor } from "./BookingAlertsEditor";
 import { RecentPhotosPanel } from "./RecentPhotosPanel";
 import { HoursFromDate, strandedText } from "./DatedChanges";
+import { DateHoursRow } from "./DateHoursRow";
 import { minuteClock, region } from "@/lib/region";
 import type { StaffText } from "@/lib/staff-text";
 import type { EInvoiceRetention } from "@/lib/einvoice-retention";
@@ -171,9 +172,15 @@ export function VenuesTab({
         <p className="mt-1 text-sm text-slate-500">{t("vn.closedIntro")}</p>
         <div className="mt-3 space-y-3">
           {venues.map((venue) => (
-            <ManagerOnly key={venue.id} may="closures">
-              <ClosuresRow venue={venue} onError={setError} onNotice={setNotice} />
-            </ManagerOnly>
+            <div key={venue.id} className="space-y-3">
+              <ManagerOnly may="closures">
+                <ClosuresRow venue={venue} onError={setError} onNotice={setNotice} />
+              </ManagerOnly>
+              {/* Special hours for one date only, beside the closed days (lib/date-hours.ts). */}
+              <ManagerOnly may="dateHours">
+                <DateHoursRow venue={venue} />
+              </ManagerOnly>
+            </div>
           ))}
         </div>
       </section>
