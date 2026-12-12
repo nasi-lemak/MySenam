@@ -40,6 +40,11 @@
   cost another price (more or less, beyond a sen a booking for rounding), the request is refused with **`PRICE_CHANGED`** (the price now in `vars`) **before anything is settled**
   and the bookings, discounts and coach are discarded: nothing is booked or charged. The booking form sends the total it showed (not for a weekly booking, a court picked for the
   customer or a concession, whose figures it does not work out to the sen); after a refusal the customer reads the new price and pressing Book again accepts it.
+- **Added 12 December 2026** (the owner's brief of 12 December, item 9d): a weekly booking may carry **`expectedWeeks`** (each week's date to the price
+  shown for it, whole cents), which the booking form sends now that it checks a promo code on every week before booking. No week is charged above its
+  price (a sen for rounding), or the request is refused with `PRICE_CHANGED` and nothing kept; a week skipped is not charged. A promo code refused on a
+  week the customer was shown without it is what they accepted, so it does not refuse the request even where it settles at once; a concession refused
+  still does. With `expectedTotal` too (after pressing Book again), the whole total is compared as below ([checked before booking](../../features/pricing.md#checked-before-booking)).
 - A promo code or concession that was **asked for and refused**, on a request that **settles at once** (credit, a pass, the counter, an account), is a refusal
   (**`DISCOUNT_NOT_APPLIED`**) with nothing kept, instead of the full price taken. Without settling, it stays best-effort as before (the booking stands at its price and says why).
 - A failed payment from credit or a pass still leaves the booking made, unpaid and held where the venue holds (existing behaviour, tested), and the answer now carries

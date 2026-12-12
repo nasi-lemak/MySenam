@@ -7,7 +7,7 @@ import { ReceiptsPanel } from "./ReceiptsPanel";
 import { VouchersPanel } from "./VouchersPanel";
 import { CounterSalesPanel } from "./CounterSalesPanel";
 import { AccountsPanel } from "./AccountsPanel";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_HOURS_PER_BOOKING, MAX_MEMBERSHIP_COVERS, MAX_PASS_ENTRIES, MAX_PASS_MINUTES, MAX_PROMO_AMOUNT, MAX_PROMO_PERCENT, MAX_TOP_UP } from "@/lib/types";
 import type { BenefitScope, ClassesIncluded, Membership, Pass, PromoCode, WalletEntry } from "@/lib/types";
 import type { OfferedFor } from "@/lib/membership-plans";
@@ -20,6 +20,7 @@ import { PlanFreezeDays } from "./PlanFreezeDays";
 import { MembershipFreezeQueue } from "./MembershipFreezeQueue";
 import { todayLocal } from "./shared";
 import { clockOf, parseClock } from "@/lib/interval";
+import { promoCopyForm, type PromoForm } from "@/lib/promo-math";
 import type { ManagedVenue } from "./shared";
 import { longDate, money, region } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
@@ -897,7 +898,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   useEffect(() => {
     if (notice) announce(notice);
   }, [notice]);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<PromoForm>({
     code: "",
     description: "",
     kind: "percent",
@@ -915,9 +916,18 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     days: [] as number[],
     fromTime: "",
     untilTime: "",
+    // Only for a customer's first booking here (or at any branch, for a code that covers others).
+    firstTime: false,
+    // Other branches of the business where it is also good.
+    branchIds: [] as number[],
   });
   // Whether a concession price and a code go together at this venue: never (one discount at a time), or where the code allows.
   const [stacking, setStacking] = useState<"never" | "promotion">("never");
+  // The business's other branches this member of staff manages: a new code may also cover them.
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  // The code a form was filled from (*Duplicate*): said above the form until it is created or started afresh.
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
+  const codeField = useRef<HTMLInputElement>(null);
 
   const venue = venues.find((v) => v.id === venueId) ?? null;
   const sports = [...new Set((venue?.courts ?? []).map((c) => c.sport))];
@@ -929,7 +939,24 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     const data = await readJson(res);
     setPromos(data.promos);
     setStacking(data.stacking === "promotion" ? "promotion" : "never");
+    setBranches(Array.isArray(data.branches) ? data.branches : []);
   }, [venueId]);
+
+  /** A new code's form filled from this one, for checking before it is created (lib/promo-math.ts `promoCopyForm`). */
+  function duplicate(p: PromoCode) {
+    setError(null);
+    setForm(promoCopyForm(p, todayLocal(), promos.map((c) => c.code), branches.map((b) => b.id)));
+    setCopiedFrom(p.code);
+    setNotice(null);
+    announce(t("cr.promoCopied", { code: p.code }));
+    codeField.current?.scrollIntoView?.({ block: "center" });
+    codeField.current?.focus();
+  }
+
+  function startAfresh() {
+    setCopiedFrom(null);
+    setForm({ ...form, code: "", description: "", firstTime: false, branchIds: [] });
+  }
 
   useEffect(() => {
     load();
@@ -957,11 +984,15 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           maxPerCustomer: form.maxPerCustomer === "" ? null : Number(form.maxPerCustomer),
           combinable: form.combinable,
           ...promoWindowBody(form),
+          firstTime: form.firstTime,
+          branchIds: form.branchIds.filter((id) => branches.some((b) => b.id === id)),
+          ...(copiedFrom ? { copiedFrom } : {}),
         }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("cr.promoCreateFailed")));
       setNotice(t("cr.promoLive", { code: data.promo.code }));
+      setCopiedFrom(null);
       setForm({ ...form, code: "", description: "" });
       await load();
     } catch (err) {
@@ -1027,6 +1058,14 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       )}
 
       <ManagerOnly may="promos">
+      {copiedFrom && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900" data-testid="promo-copy-note">
+          <span>{t("cr.promoCopyNote", { code: copiedFrom })}</span>
+          <button type="button" onClick={startAfresh} className="font-medium text-brand-700 underline">
+            {t("cr.promoCopyCancel")}
+          </button>
+        </div>
+      )}
       <form onSubmit={create} className="mt-4 flex flex-wrap items-end gap-2">
         {venues.length > 1 && (
           <label className="flex flex-col text-xs font-medium text-slate-500">
@@ -1048,6 +1087,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           {t("cr.code")}
           <input
             required
+            ref={codeField}
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
             placeholder="RAYA20"
@@ -1196,6 +1236,35 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           />
           {t("stk.combinable")}
         </label>
+        <label className="flex items-center gap-1.5 self-center text-xs font-medium text-slate-500" title={t("cr.firstTimeHint")}>
+          <input
+            type="checkbox"
+            checked={form.firstTime}
+            onChange={(e) => setForm({ ...form, firstTime: e.target.checked })}
+            className="accent-brand-600"
+          />
+          {t("cr.firstTime")}
+        </label>
+        {branches.length > 0 && (
+          <fieldset className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.alsoAtHint")}>
+            <legend>{t("cr.alsoAt")}</legend>
+            <span className="mt-1 flex flex-wrap gap-2">
+              {branches.map((b) => (
+                <label key={b.id} className="flex items-center gap-1 font-normal text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.branchIds.includes(b.id)}
+                    onChange={(e) =>
+                      setForm({ ...form, branchIds: e.target.checked ? [...form.branchIds, b.id] : form.branchIds.filter((id) => id !== b.id) })
+                    }
+                    className="accent-brand-600"
+                  />
+                  {b.name}
+                </label>
+              ))}
+            </span>
+          </fieldset>
+        )}
         <button
           type="submit"
           className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
@@ -1247,6 +1316,12 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                     {p.minHours > 1 ? ` · ${t("cr.minHoursShort", { n: p.minHours })}` : ""}
                     {p.combinable ? ` · ${t("stk.combinableChip")}` : ""}
                     {promoWindowChip(t, p)}
+                    {p.firstTime ? ` · ${t("cr.firstTimeChip")}` : ""}
+                    {p.venueId !== venueId
+                      ? ` · ${t("cr.promoFromBranch", { name: p.venueName })}`
+                      : (p.branches ?? []).length > 0
+                        ? ` · ${t("cr.alsoAtChip", { names: p.branches!.map((b) => b.name).join(", ") })}`
+                        : ""}
                   </span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 font-semibold">
@@ -1264,7 +1339,8 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                   {p.unusableReason ? (
                     <span className="text-xs text-slate-500">{t.say(p.unusablePhrase, p.unusableReason)}</span>
                   ) : (
-                    may("promoVoid") && (
+                    // Withdrawn by the branch that made it.
+                    may("promoVoid") && p.venueId === venueId && (
                     <button
                       onClick={() => withdraw(p)}
                       className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
@@ -1272,6 +1348,17 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                       {t("cr.withdraw")}
                     </button>
                     )
+                  )}
+                  {/* A new code from this one's terms, checked before it is created; this one stays as issued. */}
+                  {may("promos") && (
+                    <button
+                      onClick={() => duplicate(p)}
+                      aria-label={t("cr.promoDuplicateLabel", { code: p.code })}
+                      className="ml-2 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      data-testid="promo-duplicate"
+                    >
+                      {t("cr.promoDuplicate")}
+                    </button>
                   )}
                 </td>
               </tr>

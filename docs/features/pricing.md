@@ -375,10 +375,14 @@ student card"), and optionally one sport or off-peak hours only.
 ## Promo codes
 
 A venue advertises a code — `RAYA20` for 20% off, `NEWBIE5` for RM5 — and a
-customer types it when booking. A code is scoped to one venue, optionally to
-one sport, to bookings of at least N hours (which is how a bulk discount is
-expressed), to a date range the **booking** must fall in, to certain
-**weekdays and hours of the day** (below), and to a number of uses.
+customer types it when booking. A code is scoped to one venue (and to other
+branches of its business it names, [below](#a-code-for-several-branches)),
+optionally to one sport, to bookings of at least N hours (which is how a bulk
+discount is expressed), to a date range the **booking** must fall in, to certain
+**weekdays and hours of the day** (below), to a number of uses, and to a
+customer's [first booking](#first-time-codes). Codes are for bookings of court
+time or places on a resource; a class enrolment, a pass and a membership take
+none ([known limitations](../roadmap/known-limitations.md#several-courts-at-once-the-weeks-prices-and-off-peak-codes)).
 
 **Off-peak codes.** A code can be limited to some weekdays (Monday to Friday)
 and to hours of the day (09:00 to 17:00), or either; with neither it is good
@@ -436,8 +440,84 @@ cleared, so nobody is booked at full price by surprise. A code that does not
 go with the concession chosen is refused there as the booking would refuse it.
 The check is advisory: the booking checks the code again with its use limits
 (one customer's uses, the last use), and a code that runs out in between
-still leaves the booking at full price with the reason, as above. A weekly
-series is checked on its first date.
+still leaves the booking at full price with the reason, as above. For a
+signed-in customer the check also counts their own uses against the code's
+limit per customer, and checks a [first-time code](#first-time-codes) for them.
+
+**A weekly booking** is checked on every week
+(`GET /api/quote?…&weeks=N&promoCode=`, `quotePromoWeeks` in
+`src/lib/store.ts`): each week on its own date, time and price, as the booking
+claims it, then in date order for the uses each week takes from what is left —
+the code's uses, the customer's own (a code once a customer covers one week)
+and a first-time code's one. The form prices each week with the code only where
+it covers it, says *RAYA20 takes RM6.00 off, on 3 of 5 weeks* and names each
+week it does not cover with why (*Not on Tue 6 Jan: This code ran out on …*),
+and its total and *Book* are the sum of those weeks. It sends each week's price
+it showed (`expectedWeeks`, by date, in whole cents), and no week is charged
+above it: a code refused on a week shown without it is what the customer
+accepted, even on a request that settles at once; a week that would cost more
+than shown refuses the whole request with the price now (`PRICE_CHANGED`,
+nothing kept), which pressing *Book* again accepts
+([ADR 0054](../architecture/decisions/0054-money-paid-never-above-price-and-no-silent-price.md),
+`priceRefusal` in `src/lib/booking-discounts.ts`). A week skipped because it
+was taken meanwhile is not charged. Not sent for a court picked for the
+customer or with a concession, as `expectedTotal` is not.
+
+### First-time codes
+
+A code may be **for a first booking only** (*First booking only* when it is made,
+`promo_codes.first_time`, migration 0399): `NEWBIE5`. Decided 12 December 2026,
+from the brief's item 9b, by the most conservative reading:
+
+- **Who.** A signed-in account only (`bookings.user_id`). A number typed without
+  an account is never enough: a guest, a booking at the counter and one through a
+  venue's API key are refused with *This code is for a first booking: sign in to
+  use it* (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
+  verified where the install checks numbers
+  ([checking a customer's phone number](../architecture/authentication.md#checking-a-customers-phone-number)).
+- **First.** In the code's scope — its venue, or **every branch of the business**
+  for a code that covers other branches — there is no booking that is not
+  cancelled, and no pass or membership that is not void, by the account or with
+  its number or the number booked with, apart from the bookings of this same
+  request (its other weeks, its other courts). A cancelled booking never
+  happened; a pass bought counts as having been there. Otherwise *This code is
+  only for a first booking here* (`PROMO_FIRST_TIME_ONLY`).
+- **Once.** One first-time discount per account in a scope, whichever code: the
+  use records the key `v<venue>:u<account>` or `b<business>:u<account>`
+  (`promo_uses.first_key`) under a unique index, so two requests at once cannot
+  both take it; the second is refused (`PROMO_FIRST_TIME_ONCE`). On a weekly
+  booking it covers the first week. Cancelling gives it back with the use.
+- **Said before booking.** The booking form says *For a first booking here only:
+  checked against your account when you book* beside a code that is, and the
+  refusal in the customer's language where it does not apply. Checked before
+  booking and again in the claim's transaction (`firstTimeRefusal` in
+  `src/lib/store.ts`).
+
+### A code for several branches
+
+A manager of more than one branch of a business may make a code that is also
+good at other branches they manage (*Also good at*, `promo_code_branches`,
+migration 0399). It is found, checked and claimed at each branch named through
+the same functions (`getPromoCode`, `quotePromo`, `applyPromo`), each booking
+by its own venue's day and hours; its uses and limits count across them; it is
+listed at each branch, saying where it was made (*made at North*), and only the
+branch that made it withdraws it. A branch outside the business is refused
+when it is made. A name is one code at every venue it is good at: a code is
+refused where a code by its name is already good at any venue it would cover.
+
+### Duplicating a code
+
+A code cannot be changed once made, so its issued terms stay what customers
+were given. *Duplicate* on any code in the list (a withdrawn or run-out one
+too) fills the form for a **new** code from it, for staff to check and then
+create: its description, discount, activity, shortest booking, weekdays and
+hours, limits (as limits), whether it goes with a concession price, first
+booking only, and the other branches still offered. Never its uses, and no date
+already past: it starts today at the earliest, and an end already past is left
+empty for staff to choose. The new name is the first free `RAYA20-2`, `-3`…,
+which staff may change; the server checks it is unique. Nothing is created
+until *Create code*; the activity log says which code it was copied from
+(`promoCopyForm` in `src/lib/promo-math.ts`).
 
 ## Discounts together
 

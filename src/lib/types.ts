@@ -671,6 +671,13 @@ export interface PromoCode {
   /** Only for bookings wholly within these minutes of the day, in the venue's time (an end past 1440 is the next morning); null, all day. */
   fromMin?: number | null;
   untilMin?: number | null;
+  /**
+   * Only for a customer's first booking at its venue, or at any branch of the business for a code that covers other
+   * branches: a signed-in account with no booking, pass or membership there before (migration 0399). Absent is no.
+   */
+  firstTime?: boolean;
+  /** Other branches of the same business where it is also good (migration 0399); empty or absent, its own venue only. */
+  branches?: { id: number; name: string }[];
   /** Why it cannot be used today, if it cannot. */
   unusableReason?: string;
   /** The same, as a phrase a staff screen says in the staff language. */

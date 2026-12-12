@@ -1,11 +1,12 @@
 import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { canAccessVenue, denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { createPromoCode, listPromoCodes } from "@/lib/store";
 import { discountStacking } from "@/lib/discounts";
 import { MAX_HOURS_PER_BOOKING, PromoKind, Sport } from "@/lib/types";
 import { logAction } from "@/lib/activity";
 import { clockOf } from "@/lib/interval";
+import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,16 @@ export async function GET(req: NextRequest) {
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
 
-  // With the venue's rule on a concession and a code together (lib/discounts.ts).
-  return NextResponse.json({ promos: await listPromoCodes(venueId), stacking: await discountStacking(venueId) });
+  // With the venue's rule on a concession and a code together (lib/discounts.ts), and the other branches of its business
+  // this member of staff manages, which a new code may also cover.
+  return NextResponse.json({ promos: await listPromoCodes(venueId), stacking: await discountStacking(venueId), branches: (await otherBranches(venueId)).filter((b) => canAccessVenue(admin, b.id)) });
+}
+
+/** The business's other branches, by name. */
+async function otherBranches(venueId: number): Promise<{ id: number; name: string }[]> {
+  return (await getDb()
+    .prepare("SELECT id, name FROM venues WHERE business_id IS NOT NULL AND business_id = (SELECT business_id FROM venues WHERE id = ?) AND id <> ? ORDER BY name, id")
+    .all(venueId, venueId)) as { id: number; name: string }[];
 }
 
 export async function POST(req: NextRequest) {
@@ -64,6 +73,15 @@ export async function POST(req: NextRequest) {
     sport = input.sport as Sport;
   }
 
+  // Other branches of the business, each one this member of staff manages (lib/store.ts checks they are the business's).
+  if (input.branchIds !== undefined && input.branchIds !== null && (!Array.isArray(input.branchIds) || input.branchIds.length > 50 || !input.branchIds.every((b) => Number.isInteger(b) && b > 0)))
+    return NextResponse.json({ error: "branchIds must be a list of venue ids." }, { status: 400 });
+  const branchIds = (input.branchIds ?? []) as number[];
+  for (const b of branchIds) {
+    const deniedThere = denyVenue(admin, b);
+    if (deniedThere) return deniedThere;
+  }
+
   const result = await createPromoCode({
     venueId: venueId as number,
     code: input.code as string,
@@ -82,10 +100,20 @@ export async function POST(req: NextRequest) {
     days: (input.days ?? null) as number[] | null,
     fromMin: (input.fromMin ?? null) as number | null,
     untilMin: (input.untilMin ?? null) as number | null,
+    // Only for a customer's first booking in the code's scope (docs/features/pricing.md#first-time-codes).
+    firstTime: input.firstTime === true,
+    branchIds,
     adminId: admin.id,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
-  await logAction(admin, { venueId: result.promo.venueId, action: "promo.created", detail: `${result.promo.code}${result.promo.combinable ? ", goes with a concession price" : ""}${promoWindowText(result.promo)}` });
+  await logAction(admin, {
+    venueId: result.promo.venueId,
+    action: "promo.created",
+    detail: `${result.promo.code}${result.promo.combinable ? ", goes with a concession price" : ""}${promoWindowText(result.promo)}${
+      result.promo.firstTime ? ", first booking only" : ""
+    }${(result.promo.branches ?? []).length > 0 ? `, also at ${result.promo.branches!.map((b) => b.name).join(", ")}` : ""}${
+      typeof input.copiedFrom === "string" && input.copiedFrom.trim() !== "" ? `, copied from ${input.copiedFrom.trim().slice(0, 20)}` : ""
+    }` });
   return NextResponse.json({ promo: result.promo }, { status: 201 });
 }
 

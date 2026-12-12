@@ -107,6 +107,25 @@ export function readExpectedTotal(value: unknown): number | null | undefined {
 }
 
 /**
+ * Each week's price the customer was shown for a weekly booking, as a request carries it (`expectedWeeks`: each week's
+ * date to whole cents): null where none was given, undefined where it is not that shape (the caller answers 400).
+ */
+export function readExpectedWeeks(value: unknown): Map<string, number> | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > 60) return undefined;
+  const weeks = new Map<string, number>();
+  for (const [date, cents] of entries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+    const one = readExpectedTotal(cents);
+    if (one === null || one === undefined) return undefined;
+    weeks.set(date, one);
+  }
+  return weeks;
+}
+
+/**
  * Why a booking just made, with its discounts put on, must not go on to be settled or charged, or null (ADR 0054):
  * a discount or concession that was asked for and refused, where the request settles the booking at once (credit, a
  * pass, the counter, an account), is a refusal, never the full price taken quietly; and a total other than the one
@@ -115,11 +134,28 @@ export function readExpectedTotal(value: unknown): number | null | undefined {
  * a lapsed membership). The caller discards the bookings (lib/coaching.ts `discardBooking`) and answers the refusal.
  */
 export function priceRefusal(
-  bookings: Pick<Booking, "totalPrice">[],
+  bookings: (Pick<Booking, "totalPrice"> & { date?: string })[],
   expectedCents: number | null,
   discounts: Pick<DiscountOutcome, "promoError" | "promoErrorCode" | "concessionError">,
-  settlesNow: boolean
+  settlesNow: boolean,
+  expectedWeeks: Map<string, number> | null = null
 ): Refusal | null {
+  // A weekly booking whose every week's price was shown (`expectedWeeks`, the booking form's preview: each week priced
+  // on its own date, with a code on the weeks it covers): no week is charged above what was shown for it (a sen for
+  // rounding). A code refused on a week shown without it is what the customer accepted; one refused on a week shown
+  // with it makes that week dearer, so the request is refused with the price now, which pressing Book again accepts
+  // (`expectedTotal` then, the whole). A week skipped (taken meanwhile) is not charged. A concession refused still
+  // refuses, as below.
+  if (expectedWeeks && bookings.length > 0 && bookings.every((b) => b.date !== undefined && expectedWeeks.has(b.date))) {
+    if (settlesNow && discounts.concessionError)
+      return refuse("DISCOUNT_NOT_APPLIED", { reason: discounts.concessionError.error });
+    const now = Math.round(bookings.reduce((sum, b) => sum + b.totalPrice, 0) * 100);
+    const shown =
+      expectedCents !== null
+        ? Math.abs(now - expectedCents) <= bookings.length
+        : bookings.every((b) => Math.round(b.totalPrice * 100) <= expectedWeeks.get(b.date!)! + 1);
+    return shown ? null : refuse("PRICE_CHANGED", { amount: (now / 100).toFixed(2), cents: now });
+  }
   if (settlesNow && (discounts.promoError || discounts.concessionError))
     return refuse("DISCOUNT_NOT_APPLIED", { reason: discounts.promoError ?? discounts.concessionError?.error ?? "" });
   if (expectedCents === null) return null;

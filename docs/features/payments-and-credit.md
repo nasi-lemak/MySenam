@@ -1124,9 +1124,11 @@ Three guards matter, and each has a test:
   booking request may carry `expectedTotal` (whole cents, over all the bookings
   it makes): where they now cost another price (`PRICE_CHANGED`, with the price
   now), nothing is booked or charged. The booking form sends the total it
-  showed, not for a weekly booking, a court picked for the customer or a
-  concession; after a `PRICE_CHANGED` the customer reads the new price and
-  pressing Book again accepts it.
+  showed, not for a court picked for the customer or a concession; for a weekly
+  booking it sends each week's price it showed (`expectedWeeks`), and no week is
+  charged above it ([checked before booking](pricing.md#checked-before-booking));
+  after a `PRICE_CHANGED` the customer reads the new price and pressing Book
+  again accepts it.
 
 Cancelling a wallet-paid booking refunds it automatically, through every path:
 by code, from an account, a whole series, an admin cancellation, and the
