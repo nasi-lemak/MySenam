@@ -496,6 +496,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.round.consolationThird": "Perlawanan tempat ketiga saguhati",
   "clsb.ret.attendance": "Tanda kehadiran dan pembetulannya",
   "clsb.ret.lessonMoves": "Rekod pelajaran yang diubah masanya oleh pusat",
+  "owe.ret.lists": "Senarai pelanggan tentang rakan yang berhutang bahagian tempahan",
   "frz.ret.reasons": "Sebab ahli meminta keahlian dibekukan",
   "spt.ret.cases": "Kes sokongan, selepas ditutup",
   "smsg.ret": "Mesej kepada semua yang menempah satu sesi",

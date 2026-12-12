@@ -257,6 +257,7 @@ and are not counted below.
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
 | [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; a notice keeps the place, and giving one session's place up for the waiting list is for whoever booked a paid place only, nothing refunded | 2 / 7 | Families and class customers | Kept as decided |
 | [What a coach teaches](#what-a-coach-teaches): shown, never enforced, no restriction on a coach's lessons; found by language, level, ages and kind of lesson only as said, one activity at a time; no qualification filter; qualifications the venue's word, private details refused by a pattern only; languages from the app's list; set by staff only | 5 | Venues with coaches, their customers | Kept as decided; a qualification filter or an enforceable restriction is the owner's decision |
+| [Who owes you](#who-owes-you): the booker's own list on the account page only, for the account's own bookings paid in full in money; the booker's word, never checked; a new list offered on a past booking for 14 days; kept up to 730 days after the booking; not in a browser scenario | 4 / 5 | Bookers who paid for friends | Kept; the retention period and the 14 days are the owner's to change |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
 | [Ladders: court time and teams](#ladders-court-time-and-teams): held time shows as unavailable; an agreement or a counter-proposal the other player accepts confirms a hold, an expired or unanswered one is no one's fault and frees the active allowance, only a manager's hold needs confirming (on the ladder screen only); a player's own repeated cancellations pause new holds for 24 hours; no simultaneous courts; lineups do not rate individuals | 5 / 2 | Clubs running ladders | Kept; [roadmap](roadmap.md) proposals |
@@ -2255,6 +2256,38 @@ not yet done:
   shape only; the dashboard asks for a place, never a person.
 - **Tested** on PGlite and in jsdom; not on the Postgres run and with no
   acceptance scenario or browser check.
+
+### Who owes you
+
+([Who owes you: your own list](../features/payments-and-credit.md#who-owes-you-your-own-list).)
+Built from the owner's brief of 12 December 2026 (item 18); accepted restrictions, each
+the conservative reading of the brief:
+
+- **Only on the account page**, signed in, for the account's own bookings (made with it
+  or under the address it proved): not on My Booking, the confirmation page or a booking
+  made without an account, where nobody signed in owns it.
+- **Only a booking paid in full, in money.** Not one still to pay (that is *Split the
+  cost*), paid with a pass (no money to share), charged to a company account, or a class
+  place. A new list is offered on a past or cancelled booking for 14 days after its date;
+  one already kept stays shown.
+- **Never on an open game or a booking looking for an opponent**, public or private, so
+  never with strangers and never a way round B113. A list made before a game opened is
+  put aside, shown unchanged and not editable while the game stands; it comes back if
+  the game is called off.
+- **The booker's word.** Nothing checks that a friend paid, nothing reminds anybody, and
+  a friend is only a typed name: no account, number or email, so nobody on a list is
+  found, told or shown anything.
+- **A change of price is said, not computed.** The list compares what it shares out with
+  the booking's price less what friends paid the venue; a cancellation says the list may
+  need updating and does not work out what the venue refunded the booker; taking a new
+  amount leaves every friend's share for the booker to adjust.
+- **Kept** until the booker deletes it or closes the account, and at most 730 days after
+  the booking's date (the period of the names on bookings, `bookingIdentityDays`); a
+  shorter period is the owner's to choose.
+- **Tested** on PGlite and in jsdom (`tests/share-lists.test.ts`,
+  `tests/components/who-owes-you.test.tsx`); not on the Postgres run, and no acceptance
+  scenario or browser check. The Malay, Chinese and Tamil wording is machine-assisted
+  ([languages](#languages)).
 
 ### Money (M)
 

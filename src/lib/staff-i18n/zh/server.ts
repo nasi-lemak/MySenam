@@ -496,6 +496,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.round.consolationThird": "安慰赛季军赛",
   "clsb.ret.attendance": "出勤标记及其更正记录",
   "clsb.ret.lessonMoves": "场馆更改课程时间的记录",
+  "owe.ret.lists": "顾客自己记录的朋友欠付的预订分摊费清单",
   "frz.ret.reasons": "会员申请冻结会员资格时填写的原因",
   "spt.ret.cases": "已关闭的支持个案",
   "smsg.ret": "发给某节课所有已预订者的消息",

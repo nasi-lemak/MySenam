@@ -284,6 +284,15 @@ const RULES: Rule[] = [
     set: `name = '${ANONYMOUS}', phone = '', email = NULL, check_in_token = NULL, participant_name = NULL`,
   },
   {
+    // A booker's own list of who owes them on a booking (lib/share-lists.ts): the friends' names they typed go with the
+    // booking's names, the whole list with them (nothing of the venue's is on it).
+    what: said("owe.ret.lists"),
+    days: RETENTION.bookingIdentityDays,
+    action: "deleted",
+    table: "share_lists",
+    where: "booking_id IN (SELECT id FROM bookings WHERE date < ?)",
+  },
+  {
     // Whoever added extras after booking (lib/addon-purchases.ts): the purchase stays, with its booking, the person does not.
     what: said("srv.ret.bookingNames"),
     days: RETENTION.bookingIdentityDays,
@@ -674,6 +683,8 @@ export interface CustomerExport {
   levels: unknown[];
   /** Venues it saved as favourites, and when: every one, whether or not it can still be seen (lib/favourites.ts). */
   favouriteVenues: unknown[];
+  /** Its own lists of who owes it a share of a booking it paid for, with each friend's name, amount and when marked received (lib/share-lists.ts). */
+  whoOwesYou: unknown[];
   /** How they like to play, who they blocked, reports they made, their community groups, and their bookings looking for an opponent and requests to play (lib/opponents.ts). */
   matchmaking: { profile: unknown; blocks: unknown[]; reportsMade: unknown[]; groups: unknown[]; opponents: { listings: unknown[]; requests: unknown[] } };
   tournaments: unknown[];
@@ -951,6 +962,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     ),
     levels: await all("SELECT sport, level, updated_at FROM player_levels WHERE user_id = ?", userId),
     favouriteVenues: await (await import("./favourites")).favouritesExport(userId),
+    whoOwesYou: await (await import("./share-lists")).shareListsExport(userId),
     matchmaking: {
       profile: (await all("SELECT * FROM player_profiles WHERE user_id = ?", userId))[0] ?? null,
       blocks: await all("SELECT u.name AS blocked, k.created_at FROM player_blocks k JOIN users u ON u.id = k.blocked_id WHERE k.blocker_id = ?", userId),

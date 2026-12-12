@@ -4,8 +4,8 @@ import { readJson } from "@/lib/read-response";
 import { ActivityGlyph } from "@/components/Glyph";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { formatHour, hoursUntilSlot, isPastSlot } from "@/lib/time";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { addDays, formatHour, hoursUntilSlot, isPastSlot, todayISO } from "@/lib/time";
 
 import type { UserBookingRow } from "@/lib/store";
 import type { AccountBooking, AccountSummary } from "@/lib/account-summary";
@@ -33,6 +33,7 @@ import { useT } from "@/components/Language";
 import { SeriesCancel } from "@/components/SeriesCancel";
 import { SeriesRenew } from "@/components/SeriesRenew";
 import { BookingPayment, HoldNotice, isHeld } from "@/components/BookingPayment";
+import { WhoOwesYou } from "@/components/WhoOwesYou";
 import { ChangeTime } from "@/components/ChangeTime";
 import { WithdrawPeople } from "@/components/WithdrawPeople";
 import { MovedLesson } from "@/components/MovedLesson";
@@ -540,7 +541,8 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
             {past.map((b) => {
               const who = bookingWho(t, b);
               return (
-                <tr key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-3 last:border-0 sm:table-row sm:p-0">
+                <Fragment key={b.id}>
+                <tr className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-3 last:border-0 sm:table-row sm:p-0">
                   <td className="font-mono text-xs text-fg-muted sm:table-cell sm:px-3 sm:py-2 sm:text-sm">{b.code}</td>
                   <td className="order-first basis-full font-medium sm:order-none sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:font-normal">
                     <ActivityGlyph sport={b.sport} /> {bookingWhat(t, b)}
@@ -573,6 +575,16 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
                     </span>
                   </td>
                 </tr>
+                {/* Their own list of who owes them for it, after the game too, and said to need updating once cancelled
+                    (lib/share-lists.ts): one kept is always here; a new one is offered for the last fortnight's bookings only. */}
+                {b.whoOwes && (b.whoOwes.list || b.date >= addDays(todayISO(b.venueTimeZone), -14)) && (
+                  <tr className="block border-b border-line pb-3 last:border-0 sm:table-row">
+                    <td colSpan={7} className="block sm:table-cell sm:px-3 sm:pb-3">
+                      <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -826,6 +838,8 @@ function BookingCard({
       <HoldNotice booking={b} timeZone={b.venueTimeZone} />
       {/* Pay online, or split the cost: the same as My Booking offers (components/BookingPayment.tsx). */}
       <BookingPayment booking={b} phone={b.phone} payOnline={!!b.payOnline} depositPercent={b.depositPercent ?? null} venueName={b.venueName} openGameId={b.openGameId ?? null} />
+      {/* Paid in full by them: their own private list of who owes them a share, apart from the venue's records (lib/share-lists.ts). */}
+      {b.whoOwes && <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />}
       {b.checkedInAt ? (
         <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-center text-sm font-medium text-success">{t("mine.checkedIn")}</p>
       ) : (

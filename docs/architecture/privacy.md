@@ -318,6 +318,7 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Withdrawn out-of-hours access | 365 days | deleted |
 | Withdrawn activity sign-offs | 365 days | deleted |
 | Names of who took each place on a booking | 730 days | removed, the booking kept |
+| A booker's own list of who owes them a share of a booking: the friends' names and amounts they typed ([below](#who-owes-you-a-bookers-own-list)) | 730 days after the booking's date, or until the booker deletes it | deleted |
 | A member's own reason for asking to freeze their membership ([a member asks to freeze](../features/pricing.md#a-member-asks-to-freeze-their-membership)) | 90 days after the request was decided or withdrawn | removed; the dates and how it ended kept with the membership |
 | Attendance at classes and lessons (`attendance_marks`, `attendance_sessions`, `attendance_changes`, migration 0282): who came, a walk-in's name, the instructor's note, who marked it and any correction with its reason, and a register's lock ([attendance registers](../features/programmes.md#attendance-registers)) | 730 days after the session | deleted, with its corrections |
 | A lesson the venue moved: where it was and is, what the new time cost against the price agreed, the member of staff who moved it and the customer's window to cancel (`lesson_moves`, migration 0282) | 730 days after the move | deleted |
@@ -1315,6 +1316,27 @@ A signed-in customer's [favourite venues](../features/discovery.md#favourite-ven
   backups alone ([backups held abroad](#backups-held-abroad)). The public
   privacy notice (`/privacy`) does not list them, as it lists none of an
   account's own preferences (levels, playing profile).
+
+### Who owes you: a booker's own list
+
+A booker's private list of friends who owe them a share of a booking they paid in full
+([who owes you](../features/payments-and-credit.md#who-owes-you-your-own-list); `share_lists`
+and `share_list_entries`, migration 0407; `src/lib/share-lists.ts`):
+
+- **What is held:** the account, the booking, the amount the list shares out, and each friend
+  as the booker typed them: a name or nickname (numbers and email addresses refused), an
+  amount, and when the booker marked it received. A friend is never an account, and nothing
+  about them is looked up or matched.
+- **Who sees what:** the signed-in account that made it, alone. No venue's staff, no export
+  of the venue's, no friend on it and no other customer sees it; nothing is sent to anybody.
+- **Export:** every list with its booking's code, venue and date, and each friend's name,
+  amount and when marked received, in *Download my data* (`whoOwesYou`).
+- **Erasure and retention:** deleted by the booker, with the account, or 730 days after the
+  booking's date (`bookingIdentityDays`), whichever comes first. The friends' names are the
+  booker's own note about their own booking, not the venue's record.
+- **Nothing leaves the country:** in the install's own database and backups alone
+  ([backups held abroad](#backups-held-abroad)). The public privacy notice (`/privacy`)
+  lists it, as friends named on it are people other than the account holder.
 
 ### The Play sport cookie
 

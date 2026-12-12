@@ -70,7 +70,11 @@ and only that (`src/lib/games.ts`).
   game, the host's glance, *Your play* and the game's emails say shares are
   closed because the court is paid, never that anybody should pay the host. A
   share already paid stays paid; one that arrives after the court was paid in
-  full is owed back (next point). Tested in `tests/games.test.ts`,
+  full is owed back (next point). The booker's own
+  [list of who owes them](payments-and-credit.md#who-owes-you-your-own-list) is
+  not offered on a game, and ways the venue could settle such shares are
+  [investigated, not built](../research/2026-12-12-venue-mediated-settlement-for-paid-games.md).
+  Tested in `tests/games.test.ts`,
   `tests/play-dashboard.test.ts`, `tests/components/games-play.test.tsx` and
   `tests/components/games-screens.test.tsx` (each *B113*).
 - **Owed back when the game does not happen to them**: a player leaving or
