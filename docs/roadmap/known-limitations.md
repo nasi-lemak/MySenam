@@ -247,7 +247,7 @@ and are not counted below.
 | [An emergency contact for a child](#an-emergency-contact-for-a-child): the guardian's word, the number not checked and the person named not told by MySenam (whether they must be is a PDPA question); one per person, shared by their guardians; showing it not logged; nothing medical held; no UAT scenario | 5 / 7 / 4 | Guardians, venues' staff and coaches | The owner's adviser on notice to the person named; a UAT scenario |
 | [What a class says about itself, its ages and the next term](#what-a-class-says-about-itself-its-ages-and-the-next-term): ages are the entrant's word and only the age is kept; the venue's API key cannot queue for a class with ages; only a manager may go past a next term's window, which cannot be changed once set; a guest counts as a current student by the number; the email is the unverified email integration; no UAT scenario | 5 / 2 / 6 / 4 | Families, class customers and venue managers | Changing a window once set; a UAT scenario |
 | [Extras added after booking](#extras-added-after-booking): a player's extras go back in full on a late cancellation (decided); no refusal while a payment page is open; no pass, credit or account invoice; no message; no Postgres run or UAT scenario | 5 / 2 / 4 | Customers, open-game players and the desk | Kept as decided; a UAT scenario |
-| [Peak hours per court and lights](#peak-hours-per-court-and-lights): not carried by prices from a date; a pass covers the lights (decided); time added to a paid booking has no *Lights* line; no Postgres run or UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; a UAT scenario |
+| [Peak hours per court and lights](#peak-hours-per-court-and-lights): a pass covers the lights (decided); a receipt's *Lights from* time is the court's current one (B165); no UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; a UAT scenario |
 | [Special hours for one date](#special-hours-for-one-date) (B159, B160): a court's own hours changed later not checked against that court's special date's edges; a court out of service keeping its last day's late hours; no cancel-and-refund in the same step | 2 / 3 / 5 | Venue managers | Each row's test, then the fix; cancelling with refunds in the same step is the owner's decision |
 | [The next free time on a venue card](#booking-and-availability-b) (B164): the start court search offers, not the court's earliest; none for members-only venues, even to members; a start after midnight belonging to the day before not looked for | 1 / 2 / 5 | Customers | B164's test, then the fix |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
@@ -270,7 +270,7 @@ and are not counted below.
 | [Sign-offs online rest on the account](#activities); [approval applications](#activities): retention periods provisional pending legal review, the off-site erasure ledger unverified against a real bucket | 5 / 7 / 3 | Climbing, archery and hire venues | A lawyer's review of the periods per activity and jurisdiction |
 | [No CSRF token; inline styles](#operations-and-security-s); [refunding to credit](#money-m) by its transaction; [disputes lost in part](#money-m) settled by hand; [negative credit after a chargeback](#accepted) | 5 | — | Kept |
 | [Staff moves not asked the house rules; the class page without override or pay-now buttons; overrides not in the bookings export](#booking-and-availability-b) | 3 / 5 | Venues | Kept for now: the activity log carries overrides; the class page's buttons when a venue needs them |
-| [The front desk](#the-front-desk): a part-paid or account booking is not extended, and a paid one's extension has limits; *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; a note's history in a browser alert; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | [Roadmap](roadmap.md) (a part-paid or account booking's extension); the scenarios run on the AI VM with the next release check |
+| [The front desk](#the-front-desk): an extension has limits (held for an online payment, an account's overdue block, a paid one at the counter only); *In & paid* checks in, then pays; the number lookup finds bookings only, from the number's start; a note's history in a browser alert; the acceptance scenarios changed but not run | 2 / 4 / 5 | Front desk | The scenarios run on the AI VM with the next release check |
 | [Timing tests on one machine; an invitation withdrawn while its email is being sent](#operations-and-security-s) | 5 | Everyone | Kept: equal timing in production is shown only by measuring there; the link is refused either way |
 | [MyInvois: cancelling in the portal, no debit or refund notes, buyer details kept, LHDN's rules unverified](#operations-and-security-s) | 6 / 7 | Malaysian venues issuing e-invoices | A MyInvois sandbox check; the statutory period confirmed by the venue's adviser |
 | [Doubles partners, your matches and who you play next](#doubles-partners-your-matches-and-who-you-play-next): a partner with their own account for tournaments only, never rated; the matches' calendar feed unchecked with real calendar apps; a ladder booking not attached by itself | 2 / 5 | Doubles players, guardians | Partners in leagues and ladders and the attachment are [roadmap](roadmap.md) rows; the feed checked by subscribing a real calendar to it |
@@ -525,6 +525,7 @@ code); scripts need the response's nonce (resolved below).
 | B154 | Found while keeping booking attempts seven days (B124), 11 December 2026. A booking request sent again with its key more than seven days after it was answered (after the daily retention run deleted the record) is a new request: for a chosen court the court is taken by its own first booking and it is refused, but one for any court (`venueId` and `sport`), or for places on a shared session, can book again. The form makes a new key for each choice and keeps it only while it is open | `src/lib/privacy.ts` (`ATTEMPT_REPLAY_DAYS`), `src/lib/booking-attempts.ts` | A request for any court sent again eight days after it was answered: the owner decides whether that should be refused | P3 |
 | B158 | Found while showing a counter refund's status on My Booking and the account, 12 December 2026 ([what the customer sees of a counter refund](../features/payments-and-credit.md#what-the-customer-sees-of-a-counter-refund)). A booking paid at the counter and cancelled before migration 0346, not yet reviewed by a manager, shows no status (nothing on record says whether it was handed back); one reviewed shows what was recorded, without the remainder the manager recorded as not returned. Right after a customer cancels on My Booking the page shows the cancellation's own answer, and the status from the next time it is opened. No date is promised for a counter refund: the counter has no deadline configured | `src/lib/counter-refunds.ts` (`counterRefundStatus`), `src/app/my-booking/MyBookingClient.tsx` | A deadline for counter refunds, if the owner wants one, configured per venue and shown | P3 |
 | B164 | Found while building the next free time on venue cards, 12 December 2026. A card says the earliest start court search offers, which spaces starts (an hour's booking on the hour, half-hourly for 90 minutes), so a court free from 6:30 PM for an hour is said as *7:00 PM* though the venue's own board offers 6:30; a members-only venue's card has no time even for a member signed in (the answer is the same for everybody, and most who see it are not members); and a start after midnight that belongs to the business day before (a venue open until 2 AM, looked at at 12:30 AM) is not looked at, the search starting from the venue's calendar today. None says anything untrue: the time said is free, and *View availability* is said where none is | `src/lib/next-free.ts` (`nextFreeTimes`), `tests/next-free.test.ts` | Whether to look at each resource's own every start (the board's, at more cost per card), and to give a signed-in member their members-only venues' times (a request of their own, not the public one) | P3 |
+| B165 | Found while carrying lights by prices from a date, 12 December 2026. A booking's receipt says *Lights from* the court's current lights time (`courts.lights_from_min`, read live by `bookingSale`), not the time in force when it was sold: once a manager changes it, or a set from a date makes another current, an older booking's receipt names the new time. The amount (`bookings.lights_fee`) is as sold. Time added to a paid booking keeps its own (`booking_extensions.lights_from_min`, migration 0403) | `src/lib/documents.ts` (`bookingSale`) | A booking with lights from 19:00, the court's lights moved to 18:00: its receipt still says *Lights from 7:00 PM* | P3 |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -621,18 +622,16 @@ What the counter's one-screen tools ([check in & paid](../features/venue-operati
   that week's own code), not people on an entry with no set time; it takes
   no payment by itself. Reading a code from a camera has been tested with a
   fake camera only, not yet on a real iPhone or Android phone at a desk.
-- **A part-paid or account booking is not extended** (a workflow not
-  finished): *Extend* works on a booking nothing is paid towards yet and, at
-  the desk, on one paid in full (the difference taken on a receipt of its
-  own, decided 22 November 2026); one part-paid (a deposit or a friend's
-  share; `EXTEND_PART_PAID`), charged to a company or school account
-  (`EXTEND_ACCOUNT`) or held for payment online (`EXTEND_SETTLED`) is
-  refused: the extra time is booked as a booking of its own, which the
-  court's buffer may not allow straight after it. Owing the difference on
-  the booking or on the account's next invoice is [planned](roadmap.md).
-  The time added is priced without the booking's discounts; a lesson or
-  class is not extended; no manager goes past the court's rules with it; a
-  customer cannot extend a booking themselves online (P2).
+- **What *Extend* does not do**: a booking held for a payment online, or with
+  a payment page open, is refused (`EXTEND_SETTLED`); one on an account is
+  refused once invoiced, on a closed account, past its limit, or while an
+  invoice is overdue past the venue's block, with no override there (a
+  manager books the extra time as a booking of its own, with a reason, which
+  the court's buffer may not allow straight after it). Part-paid, the time
+  added goes on the booker's remainder only, as other players' shares are
+  fixed amounts. The time added is priced without the booking's discounts; a
+  lesson or class is not extended; no manager goes past the court's rules
+  with it; a customer cannot extend a booking themselves online (P2).
 - **A paid booking's extension is taken at the counter only**: by cash, QR,
   transfer or card, never online, and its receipt carries the venue's tax as
   it is when the time is added, not the rate the booking was sold at. Moved
@@ -2157,19 +2156,17 @@ Built from the owner's brief of 12 December 2026; what follows is decided or not
 Built as the team decided on 23 November 2026; what follows is decided or not
 yet done:
 
-- **Not carried by prices from a date.** A court's own peak hours and its lights
-  fee apply from when they are saved; a set of rates from a later date
-  ([prices from a date](../features/pricing.md#prices-from-a-date)) does not
-  carry them. Adding them needs the dated set's columns and its editor; planned
-  on the [roadmap](roadmap.md).
+- **From a date**, a court's own peak hours and lights fee are set with its
+  rates ([prices from a date](../features/pricing.md#prices-from-a-date));
+  the venue's peak windows and holidays still change when saved.
 - **A pass pays the booking whole, lights included**, as it pays setup and
   cleanup fees (decided 23 November 2026).
-- **Time added**: to a paid booking, sold on its own receipt with the lights
-  inside its amount (not a *Lights* line); a game added to a booking sold by
-  the game adds no lights.
+- **Time added**: a game added to a booking sold by the game adds no lights.
+- **A receipt's *Lights from* time** is the court's current one, not the time
+  in force when it was sold (B165); the amount is as sold.
 - **The weekend's days and the holidays** stay the venue's; a court has no
   holidays of its own.
-- **Tested** on PGlite and in jsdom; not on the Postgres run and with no
+- **Tested** on PGlite and in jsdom, the dated sets also on Postgres; with no
   acceptance scenario.
 
 ### Closing a venue for good
@@ -2781,6 +2778,9 @@ was resolved. Kept so the register shows what changed, not only what is left.
 | Cancelling a weekly series asked to confirm cancelling *all* upcoming sessions, then silently kept the weeks inside the cutoff | Each week's terms are previewed (free, late at the venue's share, or staying and why, with what is owed); the customer picks the weeks; late ones go only on terms accepted; a week whose terms changed refuses the lot (`SERIES_CHANGED`) ([booking](../features/booking.md#cancellation-and-no-shows)) | `tests/series-cancel.test.ts` |
 | Two cancellations of a paid booking at once were listed as untested | Already tested; the register was out of date | `tests/refund-recovery.test.ts` |
 | A booking by time could not be extended at the desk (listed with lanes sold by the game) | *Extend*: 30 or 60 minutes more while the court is free after it, checked in or not, held under the claims with the court's rules and buffers, priced by the booking's own quote and added to what is owed or paid by the method chosen; a booking anything is paid towards is still refused ([the front desk](#the-front-desk)) ([venue operations](../features/venue-operations.md#more-time-on-a-booking)) | `tests/booking-extensions.test.ts`, `tests/components/front-desk-day.test.tsx` |
+| A part-paid or account booking was not extended at the desk (`EXTEND_PART_PAID`, `EXTEND_ACCOUNT`) | Part-paid: the time goes on what is still to pay, what was paid and its receipts untouched, nothing taken until staff mark it paid; on an account not yet invoiced: on the booking, so on the next invoice once; refused with the reason when invoiced, closed, past its limit or overdue; a breakdown shown before staff confirm ([more time on a booking](../features/venue-operations.md#more-time-on-a-booking)) | `tests/part-paid-account-extensions.test.ts`, `tests/components/front-desk-day.test.tsx` |
+| A court's own peak hours and lights fee were not carried by prices from a date | Set from a date with the rates (migration 0403), with the date it applies from and a preview of prices before and after; quotes, series, overnight bookings, holidays and time added price by the set in force on the date ([prices from a date](../features/pricing.md#prices-from-a-date)) | `tests/dated-peak-lights.test.ts` |
+| Time added to a paid booking had its lights inside its amount, with no *Lights* line | A line of its own on the extension's receipt, kept with it, and in the period report's lights ([lights](../features/pricing.md#lights)) | `tests/part-paid-account-extensions.test.ts` ("lights in time added to a paid booking") |
 | A waiting-list offer on a court under a pitch was listed as untested | Test added: the offer keeps the pitch from being sold over it and leaves the court beside it free | `tests/waitlist.test.ts` ("on a court under a pitch…") |
 | A member of staff who lost both phone and recovery codes was locked out until the database was edited | An audited reset by a superior (an owner, or the business's manager; an owner only by another owner) with their own two-factor code and a reason; signs out, recorded, emailed to the account and every owner; the last owner from the server's console (`npm run reset-two-factor`) ([authentication](../architecture/authentication.md#two-factor-authentication-2fa)) | `tests/two-factor-reset.test.ts` |
 | The content security policy allowed inline scripts, so an injected script would run | A fresh nonce per response with `'strict-dynamic'`; Next.js puts it on its own scripts ([security](../architecture/security.md#response-headers)) | `tests/launch-security.test.ts`; `tests/e2e/launch.e2e.ts` (production build: a different nonce per page, on every script; a court booked with nothing blocked) |

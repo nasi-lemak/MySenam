@@ -2,7 +2,7 @@ import type { PricingPolicy } from "./booking-policy";
 import { instantOf, type Span } from "./interval";
 import { region, roundMoney } from "./region";
 import { DEFAULT_PEAK, forCourt, peakWindow, type PeakRules } from "./time";
-import type { Court } from "./types";
+import type { Court, CourtPeakLights } from "./types";
 import { changeOn } from "./week-hours";
 
 /**
@@ -150,12 +150,50 @@ function boundaries(date: string, span: Span, rules: PeakRules, discount: Span |
 /**
  * The rates in force on `date` (ADR 0027): those set from that date or an
  * earlier one (already for the activity booked: lib/court-activities.ts
- * `courtFor`), else the court's current rates. The date booked decides.
+ * `courtFor`), else the court's current rates, with its own peak hours and
+ * lights fee in force then (`peakLightsOn`). The date booked decides.
  */
 export function ratesOn(court: CourtRates, date: string): CourtRates {
   const c = changeOn(court.rateChanges, date);
   if (!c) return court;
-  return { ...court, offPeakRate: c.offPeakRate, peakRate: c.peakRate, memberOffPeakRate: c.memberOffPeakRate, memberPeakRate: c.memberPeakRate };
+  return {
+    ...court,
+    offPeakRate: c.offPeakRate,
+    peakRate: c.peakRate,
+    memberOffPeakRate: c.memberOffPeakRate,
+    memberPeakRate: c.memberPeakRate,
+    ...peakLightsOn(court, date),
+  };
+}
+
+/**
+ * The court's own peak hours and lights fee in force on `date` (migration 0403): those of the latest set of rates from
+ * that date or an earlier one that carries them, else the court's own. A set that does not carry them leaves them as
+ * they are. The date booked (the business day a booking starts on) decides, as for the rates.
+ */
+export function peakLightsOn(court: Pick<Court, "rateChanges" | "ownPeak" | "lights">, date: string): CourtPeakLights {
+  const set = changeOn(
+    (court.rateChanges ?? []).filter((c) => c.peakLights),
+    date
+  );
+  return set?.peakLights ? { ownPeak: set.peakLights.ownPeak, lights: set.peakLights.lights } : { ownPeak: court.ownPeak ?? null, lights: court.lights ?? null };
+}
+
+/** A set's peak hours and lights as the court row's list carries them (`court_changes_list`, migration 0403); null where it leaves them. */
+export function readPeakLights(raw: unknown): CourtPeakLights | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { weekday?: unknown; weekend?: unknown; lights?: unknown };
+  const pair = (v: unknown) => {
+    const w = v as { from?: unknown; until?: unknown } | null | undefined;
+    return w && w.from !== null && w.from !== undefined && w.until !== null && w.until !== undefined ? { from: Number(w.from), until: Number(w.until) } : null;
+  };
+  const weekday = pair(r.weekday);
+  const weekend = pair(r.weekend);
+  const l = r.lights as { perHour?: unknown; fromMin?: unknown } | null | undefined;
+  return {
+    ownPeak: weekday || weekend ? { weekday, weekend } : null,
+    lights: l && l.perHour !== null && l.perHour !== undefined && l.fromMin !== null && l.fromMin !== undefined ? { perHour: Number(l.perHour), fromMin: Number(l.fromMin) } : null,
+  };
 }
 
 /** Does any of this time fall at peak? */
@@ -269,10 +307,11 @@ export function priceBooking(input: {
   const cleanup = toMinor(pricing.cleanupFee ?? 0);
   if (setup > 0) lines.push({ kind: "setup", amount: fromMinor(setup) });
   if (cleanup > 0) lines.push({ kind: "cleanup", amount: fromMinor(cleanup) });
-  // Lights: the court's fee an hour for the minutes booked at or after its time, to the minute, rounded once.
-  const lit = input.court.lights ? Math.max(0, input.span.end - Math.max(input.span.start, input.court.lights.fromMin)) : 0;
-  const lights = lit > 0 ? Math.round((toMinor(input.court.lights!.perHour) * lit) / 60) : 0;
-  if (lights > 0) lines.push({ kind: "lights", start: Math.max(input.span.start, input.court.lights!.fromMin), minutes: lit, rate: input.court.lights!.perHour, amount: fromMinor(lights) });
+  // Lights: the court's fee an hour in force on the date (`ratesOn`) for the minutes booked at or after its time, to the minute, rounded once.
+  const lamp = court.lights ?? null;
+  const lit = lamp ? Math.max(0, input.span.end - Math.max(input.span.start, lamp.fromMin)) : 0;
+  const lights = lamp && lit > 0 ? Math.round((toMinor(lamp.perHour) * lit) / 60) : 0;
+  if (lamp && lights > 0) lines.push({ kind: "lights", start: Math.max(input.span.start, lamp.fromMin), minutes: lit, rate: lamp.perHour, amount: fromMinor(lights) });
   return {
     court: fromMinor(courtMinor),
     fees: fromMinor(setup + cleanup),

@@ -61,7 +61,9 @@
   settings, past dates are judged by the hours in force, as they were before
   this decision whenever hours changed (no history of past hours is kept;
   bookings carry their own times and prices). What can be set from a date is
-  the hours and the rates; peak windows, holidays, a policy's prices for set
+  the hours and the rates, and with the rates a court's own peak hours and
+  lights fee (added 12 December 2026, migration 0403:
+  [prices from a date](../../features/pricing.md#prices-from-a-date)); the venue's peak windows, holidays, a policy's prices for set
   lengths, minimums and fees, concessions, membership and tier prices, a
   court's own hours for one of its activities, and the staffed hours still
   change from the moment they are saved

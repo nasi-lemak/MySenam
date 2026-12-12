@@ -232,6 +232,17 @@ export interface CourtRateChange {
   memberPeakRate: number | null;
   /** Its other activities' own rates from then (null: the court's). */
   activities: CourtActivity[];
+  /**
+   * Its own peak hours and its lights fee from then too (migration 0403), as a whole: null windows the venue's, a null fee
+   * none. Absent or null: the set leaves them as they are (the latest set that carries them, else the court's own).
+   */
+  peakLights?: CourtPeakLights | null;
+}
+
+/** A court's own peak windows and lights fee, as a set of rates from a date carries them. */
+export interface CourtPeakLights {
+  ownPeak: CourtPeak | null;
+  lights: LightsFee | null;
 }
 
 /** A court's own hours from a date; null puts it back on the venue's. */

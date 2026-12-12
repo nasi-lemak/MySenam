@@ -46,6 +46,20 @@ peak and member rates from then, with each of its other activities' own rates
 [ADR 0027](../architecture/decisions/0027-hours-and-rates-from-a-date.md)).
 The rates table above it changes them from today, as before.
 
+- **Peak hours and lights too.** A set may also carry the court's
+  [own peak hours](#a-courts-own-peak-hours) and its [lights fee](#lights)
+  from that date (*Peak hours and lights from this date*; migration 0403):
+  the weekday's and weekend's windows (each left empty to keep the venue's)
+  and the fee an hour with the time it starts (or none). A set that does not
+  carry them keeps those in force before it. The weekend's days and the
+  holidays stay the venue's, so a holiday on or after the date takes the
+  court's weekend window from then.
+- **The date and a preview.** The form says the date it takes effect from,
+  and *Preview prices* shows, for the first weekday and the first weekend day
+  or holiday from that date, each hour's price for an hour's booking before
+  and after the change, with its lights (`POST
+  /api/admin/courts/{id}/changes` with `preview: true`, which saves nothing).
+
 - **The date booked decides.** `priceBooking` prices each date at the rates
   set for it: the latest set from that date or an earlier one, else today's.
   So the quote, the booking board and its rates, the booking form, the
@@ -60,9 +74,16 @@ The rates table above it changes them from today, as before.
   court's rates in the table.
 - Managers only; each set, change and withdrawal is in the activity log, the
   rates before and after with the date (`rates.scheduled`, `rates.withdrawn`).
-- Only the rates are set from a date. Peak windows, holidays, a policy's
-  prices for set lengths, minimums and fees, concessions and membership or
-  tier prices change from the moment they are saved.
+- **When its date comes** a set carrying peak hours and lights makes them the
+  court's own settings, as it does the rates.
+- **Time added to a booking** after a set (*Extend* at the desk) is priced by
+  the rules in force on the booking's date as set when it is added; the
+  booking keeps what it was sold at
+  ([more time on a booking](venue-operations.md#more-time-on-a-booking)).
+- Only the rates and a court's own peak hours and lights are set from a date.
+  The venue's peak windows, holidays, a policy's prices for set lengths,
+  minimums and fees, concessions and membership or tier prices change from the
+  moment they are saved.
 
 ## Several courts at once
 
@@ -154,7 +175,8 @@ weekday peak from 17:00 charges 16:00–18:00 as an hour of each rate while the
 court beside it, on the venue's 18:00, charges two off-peak hours. Its own
 windows price everything the venue's do — the grid, the quote, bookings, weekly
 series, moves, the price grid, and a concession that is off-peak only — through
-`forCourt` (`src/lib/time.ts`). Bookings already made keep their price.
+`forCourt` (`src/lib/time.ts`). Bookings already made keep their price. A
+change of them can be set ahead [from a date](#prices-from-a-date).
 
 ### Lights
 
@@ -186,14 +208,18 @@ lights, RM10; 19:00–20:30 pays RM15; one ending by 19:00 pays none.
   back by the booking's cancellation rules.
 - **Moved with the booking**: a booking moved before it is paid is priced at
   the new time, its lights with it; one paid keeps its price, lights included.
-  Time added at the desk to an unpaid booking adds its lights; time added to a
-  paid one is sold on its own receipt with the lights inside that amount.
+  Time added at the desk to an unpaid or part-paid booking adds its lights to
+  the booking's; time added to a paid one is sold on its own receipt with its
+  lights as a line of their own (*Lights from 7:00 PM*), kept with the
+  extension (`booking_extensions.lights_fee`, migration 0403) and counted in
+  the period report's lights.
 - A class's price is the class's: no lights fee on enrolments.
 
-Tested in `tests/court-peak-lights.test.ts` and
-`tests/components/court-peak-lights.test.tsx`. Not yet carried by
-[prices from a date](#prices-from-a-date): a change of lights fee or of a court's
-own peak hours applies from when it is saved
+Tested in `tests/court-peak-lights.test.ts`,
+`tests/components/court-peak-lights.test.tsx`, and from a date in
+`tests/dated-peak-lights.test.ts`; lights in time added in
+`tests/part-paid-account-extensions.test.ts`. A change of the fee set to apply
+from a date is carried by [prices from a date](#prices-from-a-date)
 ([known limitations](../roadmap/known-limitations.md#peak-hours-per-court-and-lights)).
 
 ### Last-minute prices

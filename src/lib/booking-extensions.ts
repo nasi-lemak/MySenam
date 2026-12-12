@@ -86,15 +86,31 @@ export async function recordExtension(e: {
   minutes: number;
   fromEnd: number;
   amount: number;
+  /** Of `amount`, the court's lights for the time added, and from what time of day they are charged (migration 0403). */
+  lights?: number;
+  lightsFromMin?: number | null;
   via: CounterMethod | null;
   staff: { id: number | null; name: string };
 }): Promise<number> {
+  const lights = Math.min(e.amount, Math.max(0, e.lights ?? 0));
   const row = (await getDb()
     .prepare(
-      `INSERT INTO booking_extensions (booking_id, venue_id, minutes, from_end_min, to_end_min, amount, paid_via, admin_id, admin_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+      `INSERT INTO booking_extensions (booking_id, venue_id, minutes, from_end_min, to_end_min, amount, paid_via, admin_id, admin_name, lights_fee, lights_from_min)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
     )
-    .get(e.bookingId, e.venueId, e.minutes, e.fromEnd, e.fromEnd + e.minutes, e.amount, e.amount > 0 ? e.via : null, e.staff.id, e.staff.name)) as { id: number };
+    .get(
+      e.bookingId,
+      e.venueId,
+      e.minutes,
+      e.fromEnd,
+      e.fromEnd + e.minutes,
+      e.amount,
+      e.amount > 0 ? e.via : null,
+      e.staff.id,
+      e.staff.name,
+      lights,
+      lights > 0 ? (e.lightsFromMin ?? null) : null
+    )) as { id: number };
   return Number(row.id);
 }
 
@@ -105,11 +121,27 @@ export async function recordExtension(e: {
 export async function receiptExtension(extensionId: number): Promise<{ number: string; ref: string } | null> {
   const e = (await getDb()
     .prepare(
-      `SELECT e.amount::float AS amount, e.paid_via, e.from_end_min, e.to_end_min, b.code, b.date, b.sport, b.user_id, b.name, b.phone, c.name AS court, c.venue_id
+      `SELECT e.amount::float AS amount, e.lights_fee::float AS lights, e.lights_from_min, e.paid_via, e.from_end_min, e.to_end_min,
+              b.code, b.date, b.sport, b.user_id, b.name, b.phone, c.name AS court, c.venue_id
          FROM booking_extensions e JOIN bookings b ON b.id = e.booking_id JOIN courts c ON c.id = b.court_id WHERE e.id = ?`
     )
     .get(extensionId)) as
-    | { amount: number; paid_via: CounterMethod | null; from_end_min: number; to_end_min: number; code: string; date: string; sport: string; user_id: number | null; name: string; phone: string; court: string; venue_id: number }
+    | {
+        amount: number;
+        lights: number;
+        lights_from_min: number | null;
+        paid_via: CounterMethod | null;
+        from_end_min: number;
+        to_end_min: number;
+        code: string;
+        date: string;
+        sport: string;
+        user_id: number | null;
+        name: string;
+        phone: string;
+        court: string;
+        venue_id: number;
+      }
     | undefined;
   if (!e || Number(e.amount) <= 0 || !e.paid_via) return null;
   const already = await documentFor(extensionSource(extensionId));
@@ -121,12 +153,22 @@ export async function receiptExtension(extensionId: number): Promise<{ number: s
       userId: e.user_id,
       name: e.name,
       phone: e.phone,
+      // The court time, and its lights as a line of their own (in the reader's language: lib/receipts.ts), as the booking's receipt shows them.
       lines: [
         {
           description: `${e.court} (${activityName(e.sport)}), ${e.date} ${formatMinute(e.from_end_min)}–${formatMinute(e.to_end_min)}: time added to ${e.code}`,
-          amount: Number(e.amount),
+          amount: roundMoney(Number(e.amount) - Number(e.lights ?? 0)),
         },
-      ],
+        ...(Number(e.lights ?? 0) > 0
+          ? [
+              {
+                description: e.lights_from_min !== null ? `Lights from ${formatMinute(e.lights_from_min)}` : "Lights",
+                amount: roundMoney(Number(e.lights)),
+                lights: { fromMin: Number(e.lights_from_min ?? 0) },
+              },
+            ]
+          : []),
+      ].filter((l) => l.amount > 0),
       paidVia: PAID_VIA_LABELS[e.paid_via],
       taxable: true,
       note: `Booking ${e.code}`,

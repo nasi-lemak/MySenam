@@ -13,7 +13,7 @@ import { addDays, formatHour, todayISO } from "@/lib/time";
 import { COUNTER_METHODS, HIRE_CONDITIONS, hireOverdue, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
 import type { BookingStatus, CounterMethod, PaidVia } from "@/lib/types";
 import type { Court, HireCondition, HireRecord } from "@/lib/types";
-import type { AdminBookingRow, BookingHit } from "@/lib/store";
+import type { AdminBookingRow, BookingHit, ExtendBreakdown } from "@/lib/store";
 import type { DeductionReason, DeductionTreatment } from "@/lib/deposit-deductions";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { todayLocal } from "./shared";
@@ -106,8 +106,11 @@ interface Admitting {
 interface Extending {
   code: string;
   minutes: number | null;
-  /** `paid`: the booking is paid already, so the difference is taken now on a receipt of its own (lib/booking-extensions.ts). */
-  quote: { until: number; priceChange: number; paid: boolean } | null;
+  /**
+   * `paid`: the booking is paid already, so the difference is taken now on a receipt of its own (lib/booking-extensions.ts).
+   * `breakdown`: how the money stands before and after, for staff to confirm.
+   */
+  quote: { until: number; priceChange: number; paid: boolean; breakdown: ExtendBreakdown | null } | null;
 }
 
 /** Typing in a field: the day list's keys ("/", "n") are left alone. */
@@ -979,7 +982,7 @@ export function BookingsTab({
       const res = await fetch(`/api/admin/bookings/extend?code=${encodeURIComponent(b.code)}&minutes=${minutes}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("fd.ext.failed")));
-      setExtending({ code: b.code, minutes, quote: { until: data.until, priceChange: data.priceChange, paid: data.paid === true } });
+      setExtending({ code: b.code, minutes, quote: { until: data.until, priceChange: data.priceChange, paid: data.paid === true, breakdown: data.breakdown ?? null } });
     } catch (err) {
       setExtending({ code: b.code, minutes: null, quote: null });
       setError(err instanceof Error ? err.message : t("fd.ext.failed"));
@@ -1012,7 +1015,9 @@ export function BookingsTab({
         setNotice(
           via && data.booking.paymentStatus === "paid"
             ? t("fd.ext.donePaid", { code: b.code, time, method: t(`c.via.${via}`) })
-            : t("fd.ext.done", { code: b.code, time, amount: money(data.priceChange) })
+            : data.breakdown?.arrangement === "account"
+              ? t("fd.ext.doneAccount", { code: b.code, time, amount: money(data.priceChange), name: data.breakdown.account ?? "" })
+              : t("fd.ext.done", { code: b.code, time, amount: money(data.priceChange) })
         );
     } catch (err) {
       setError(err instanceof Error ? err.message : t("fd.ext.failed"));
@@ -2218,6 +2223,7 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
               ✕
             </button>
           </div>
+          {ext.minutes !== null && ext.quote?.breakdown && <ExtendMoney breakdown={ext.quote.breakdown} />}
           {ext.minutes !== null && ext.quote?.paid && (
             <div className="mt-2 space-y-1">
               <p className="text-xs text-slate-600">{t("fd.xp.paid")}</p>
@@ -2234,17 +2240,36 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
               </div>
             </div>
           )}
-          {ext.minutes !== null && ext.quote && !ext.quote.paid && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="font-medium">{t("fd.ext.quote", { time: formatMinute(ext.quote.until, t.locale), amount: money(ext.quote.priceChange) })}</span>
-              <button
-                type="button"
-                onClick={() => act.extend(b, ext.minutes!)}
-                className={`${CHIP} bg-amber-100 text-amber-800 hover:bg-amber-200`}
-              >
-                {t("fd.ext.owed")}
-              </button>
-              <MethodPicker label={t("fd.ext.paidAs")} onPick={(via) => act.extend(b, ext.minutes!, via)} onCancel={act.closeExtend} />
+          {ext.minutes !== null && ext.quote && !ext.quote.paid && ext.quote.breakdown?.arrangement === "account" && (
+            // On an account: it goes on the account's next invoice, with the booking; nothing is taken at the counter.
+            <div className="mt-2 space-y-1">
+              <p className="text-xs text-slate-600">{t("fd.ext.account", { name: ext.quote.breakdown.account ?? "" })}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium">{t("fd.ext.quote", { time: formatMinute(ext.quote.until, t.locale), amount: money(ext.quote.priceChange) })}</span>
+                <button type="button" onClick={() => act.extend(b, ext.minutes!)} className={`${CHIP} bg-amber-100 text-amber-800 hover:bg-amber-200`}>
+                  {t("fd.ext.toAccount", { name: ext.quote.breakdown.account ?? "" })}
+                </button>
+              </div>
+            </div>
+          )}
+          {ext.minutes !== null && ext.quote && !ext.quote.paid && ext.quote.breakdown?.arrangement !== "account" && (
+            <div className="mt-2 space-y-1">
+              {ext.quote.breakdown?.arrangement === "partPaid" && <p className="text-xs text-slate-600">{t("fd.ext.partPaid")}</p>}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium">{t("fd.ext.quote", { time: formatMinute(ext.quote.until, t.locale), amount: money(ext.quote.priceChange) })}</span>
+                <button
+                  type="button"
+                  onClick={() => act.extend(b, ext.minutes!)}
+                  className={`${CHIP} bg-amber-100 text-amber-800 hover:bg-amber-200`}
+                >
+                  {t("fd.ext.owed")}
+                </button>
+                <MethodPicker
+                  label={ext.quote.breakdown?.arrangement === "partPaid" ? t("fd.ext.restAs", { amount: money(ext.quote.breakdown.outstanding) }) : t("fd.ext.paidAs")}
+                  onPick={(via) => act.extend(b, ext.minutes!, via)}
+                  onCancel={act.closeExtend}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -2254,6 +2279,45 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
 }
 
 const CHIP = `inline-flex min-h-8 ${STAFF_TAP} items-center rounded-full px-2.5 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-70`;
+
+/**
+ * What adding the time does to the money, before staff confirm it (lib/store.ts `ExtendBreakdown`): the total before,
+ * what is paid and how, the time added and its lights, the new total, and what is still to pay, to take now, or where it goes.
+ */
+function ExtendMoney({ breakdown: d }: { breakdown: ExtendBreakdown }) {
+  const t = useStaffT();
+  const how =
+    d.arrangement === "paid"
+      ? d.paidVia
+        ? t(`c.via.${d.paidVia}`)
+        : ""
+      : d.arrangement === "account"
+        ? t("fd.ext.how.account", { name: d.account ?? "" })
+        : d.paid <= 0.005
+          ? t("fd.ext.how.nothing")
+          : d.deposit >= d.paid - 0.005
+            ? t("fd.ext.how.deposit")
+            : d.deposit > 0.005
+              ? t("fd.ext.how.both")
+              : t("fd.ext.how.shares");
+  const rows: [string, string][] = [
+    [t("fd.ext.bd.original"), money(d.originalTotal)],
+    [t("fd.ext.bd.paid"), how ? `${money(d.paid)} · ${how}` : money(d.paid)],
+    [t("fd.ext.bd.added"), d.lights > 0 ? `${money(d.added)} · ${t("fd.ext.bd.lights", { amount: money(d.lights) })}` : money(d.added)],
+    [t("fd.ext.bd.revised"), money(d.revisedTotal)],
+    [d.arrangement === "paid" ? t("fd.ext.bd.takeNow") : d.arrangement === "account" ? t("fd.ext.bd.onInvoice") : t("fd.ext.bd.outstanding"), money(d.outstanding)],
+  ];
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs" data-testid="extend-breakdown">
+      {rows.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-slate-500">{label}</dt>
+          <dd className="font-medium text-slate-800">{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
 
 function SeriesChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
@@ -3127,8 +3191,8 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
           {t("bowl.add")}
         </button>
       ) : null}
-      {/* By time: 30 or 60 minutes more while the court is free after it, checked in or not: nothing paid towards it yet, or paid in full. */}
-      {!b.games && b.classId === null && !b.coachId && !b.checkedOutAt && !b.accountName && (b.paymentStatus === "paid" || (!b.holdUntil && b.sharesPaid <= 0)) && (
+      {/* By time: 30 or 60 minutes more while the court is free after it, checked in or not: unpaid, part-paid, paid in full, or on an account not yet invoiced. */}
+      {!b.games && b.classId === null && !b.coachId && !b.checkedOutAt && !(b.accountName && b.invoiced) && (b.paymentStatus === "paid" || !b.holdUntil) && (
         <button
           onClick={() => act.openExtend(b)}
           title={t("fd.ext.title")}

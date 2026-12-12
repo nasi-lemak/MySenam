@@ -10,7 +10,8 @@ import type { Court } from "../../src/lib/types";
  * The dashboard's hours and rates from a later date (ADR 0027): the changes
  * waiting listed, a new one sent as a whole, one changed or withdrawn, and a
  * refusal over bookings shown with every booking in the way, in the staff
- * member's language.
+ * member's language; a court's own peak hours and lights fee sent with its
+ * rates, the date it applies from, and a preview of prices before saving.
  */
 
 const WAITING = [{ id: 7, from: "2027-01-04", openMin: 600, closeMin: 1200, weekHours: ["closed", null, null, null, null, null, null] }];
@@ -148,6 +149,59 @@ describe("a court's rates from a date", () => {
         },
       },
     ]);
+  });
+
+  it("sends the court's own peak hours and lights fee with the rates, says the date, and previews prices before saving", async () => {
+    render(<CourtChangesFromDate venueId={3} courts={COURTS} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("From", { selector: "input" }), { target: { value: "2027-03-01" } });
+    expect(screen.getByText(/Applies to bookings on .*1 Mar 2027 and after\. Bookings already made keep the price they were sold at\./)).toBeTruthy();
+    const box = screen.getByTestId("dated-peak-lights");
+    expect(box.textContent).toContain("Unticked, the court's own peak hours and lights fee stay as they are on that date.");
+    await act(async () => {
+      fireEvent.click(within(box).getByRole("checkbox"));
+    });
+    fireEvent.change(within(box).getByLabelText("Weekday peak: From"), { target: { value: "17:00" } });
+    fireEvent.change(within(box).getByLabelText("Weekday peak: Until"), { target: { value: "23:00" } });
+    fireEvent.change(within(box).getByLabelText("Lights fee an hour"), { target: { value: "10" } });
+    fireEvent.change(within(box).getByLabelText("Lights fee an hour: From"), { target: { value: "19:00" } });
+    const peakLights = { ownPeak: { weekday: { from: 1020, until: 1380 }, weekend: null }, lights: { perHour: 10, fromMin: 1140 } };
+
+    // The preview: asked of the server with the same body, nothing saved; shown while the form is unchanged.
+    fetchMock.mockImplementationOnce(async (url: string, init?: RequestInit) => {
+      sent.push({ url, method: init?.method ?? "GET", body: JSON.parse(String(init?.body)) });
+      return json({
+        days: [
+          { date: "2027-03-01", kind: "weekday", closed: false, bands: [{ start: 480, end: 1020, before: 20, after: 20, lights: 0 }, { start: 1140, end: 1380, before: 30, after: 40, lights: 10 }] },
+          { date: "2027-03-06", kind: "weekend", closed: true, bands: [] },
+        ],
+      });
+    });
+    await click("Preview prices");
+    expect(sent.at(-1)).toMatchObject({ url: "/api/admin/courts/11/changes", method: "POST", body: { kind: "rates", from: "2027-03-01", preview: true, peakLights } });
+    const shown = screen.getByTestId("dated-rates-preview");
+    expect(shown.textContent).toContain("(a weekday)");
+    expect(shown.textContent).toContain("RM30→RM40");
+    expect(shown.textContent).toContain("lights RM10 included");
+    expect(shown.textContent).toContain(": closed");
+    fireEvent.change(field("Off-peak ("), { target: { value: "22" } });
+    expect(screen.queryByTestId("dated-rates-preview")).toBeNull();
+
+    await click("Set from this date");
+    expect(sent.at(-1)).toEqual({
+      url: "/api/admin/courts/11/changes",
+      method: "POST",
+      body: {
+        kind: "rates",
+        from: "2027-03-01",
+        offPeakRate: 22,
+        peakRate: 30,
+        memberOffPeakRate: null,
+        memberPeakRate: null,
+        activities: [{ sport: "pickleball", offPeakRate: 10, peakRate: 12 }],
+        peakLights,
+      },
+    });
   });
 
   it("withdraws rates waiting", async () => {

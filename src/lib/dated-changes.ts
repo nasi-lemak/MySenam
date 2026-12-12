@@ -1,9 +1,11 @@
 import { getDb, withTransaction } from "./db";
 import { formatMinute, isMinute } from "./interval";
 import { isAmount, money } from "./region";
-import { addDays, isValidDateString, todayISO } from "./time";
+import { addDays, dayOfWeek, isValidDateString, todayISO } from "./time";
 import { venueZoneOf } from "./zones";
-import type { Court, CourtActivity, CourtHoursChange, CourtRateChange } from "./types";
+import type { Court, CourtActivity, CourtHoursChange, CourtPeakLights, CourtRateChange } from "./types";
+import { readLights, readOwnPeak } from "./court-pricing";
+import { peakLightsOn, readPeakLights } from "./pricing";
 import { readDateHours } from "./date-hours";
 import {
   WEEKDAYS,
@@ -58,10 +60,23 @@ export function describeHours(h: { openMin: number; closeMin: number; weekHours?
   return [`${formatMinute(h.openMin)}–${formatMinute(h.closeMin)}`, ...days].join(", ");
 }
 
-function describeRates(r: { offPeakRate: number; peakRate: number; memberOffPeakRate: number | null; memberPeakRate: number | null; activities?: CourtActivity[] }): string {
+function describeRates(r: {
+  offPeakRate: number;
+  peakRate: number;
+  memberOffPeakRate: number | null;
+  memberPeakRate: number | null;
+  activities?: CourtActivity[];
+  peakLights?: CourtPeakLights | null;
+}): string {
   const member = r.memberOffPeakRate !== null || r.memberPeakRate !== null ? `; members ${r.memberOffPeakRate === null ? "—" : money(r.memberOffPeakRate)}/${r.memberPeakRate === null ? "—" : money(r.memberPeakRate)}` : "";
   const own = (r.activities ?? []).filter((a) => a.offPeakRate !== null).map((a) => `; ${a.sport} ${money(a.offPeakRate!)}/${money(a.peakRate!)}`);
-  return `${money(r.offPeakRate)}/${money(r.peakRate)}${member}${own.join("")}`;
+  return `${money(r.offPeakRate)}/${money(r.peakRate)}${member}${own.join("")}${r.peakLights ? `; ${describePeakLights(r.peakLights)}` : ""}`;
+}
+
+/** "peak weekdays 17:00–23:00, weekends the venue's; lights RM10.00 an hour from 19:00", for the activity log. */
+export function describePeakLights(p: CourtPeakLights): string {
+  const w = (x: { from: number; until: number } | null | undefined) => (x ? `${formatMinute(x.from)}–${formatMinute(x.until)}` : "the venue's");
+  return `peak weekdays ${w(p.ownPeak?.weekday)}, weekends ${w(p.ownPeak?.weekend)}; lights ${p.lights ? `${money(p.lights.perHour)} an hour from ${formatMinute(p.lights.fromMin)}` : "none"}`;
 }
 
 // ------------------------------------------------------------ venue hours
@@ -297,6 +312,7 @@ function courtChangesOf(raw: string | null): StoredCourtChange[] {
               offPeakRate: rate(a.offPeakRate),
               peakRate: rate(a.peakRate),
             })),
+            peakLights: readPeakLights(c.peakLights),
           }
     )
     .sort((a, b) => a.from.localeCompare(b.from));
@@ -331,6 +347,25 @@ export async function applyDueCourtChanges(where: { courtId: number } | { venueI
             await db
               .prepare("UPDATE court_activities SET off_peak_rate = ?, peak_rate = ? WHERE court_id = ? AND sport = ?")
               .run(a.offPeakRate, a.peakRate, court.id, a.sport);
+      }
+      // Its own peak hours and lights, from the latest set due that carries them (migration 0403).
+      const peakLights = due.filter((c): c is { kind: "rates" } & CourtRateChange => c.kind === "rates" && !!c.peakLights).pop()?.peakLights;
+      if (peakLights) {
+        const p = peakLights.ownPeak;
+        await db
+          .prepare(
+            `UPDATE courts SET peak_weekday_from_min = ?, peak_weekday_until_min = ?, peak_weekend_from_min = ?, peak_weekend_until_min = ?,
+                    lights_fee = ?, lights_from_min = ? WHERE id = ?`
+          )
+          .run(
+            p?.weekday?.from ?? null,
+            p?.weekday?.until ?? null,
+            p?.weekend?.from ?? null,
+            p?.weekend?.until ?? null,
+            peakLights.lights?.perHour ?? null,
+            peakLights.lights?.fromMin ?? null,
+            court.id
+          );
       }
       const hours = due.filter((c): c is { kind: "hours" } & CourtHoursChange => c.kind === "hours").pop();
       if (hours) {
@@ -377,17 +412,21 @@ function readRate(v: unknown, optional: boolean): number | null | string {
   return v as number;
 }
 
-/**
- * Set a court's rates from a later date, or change rates set already (`id`):
- * off-peak, peak, the member rates and its other activities' own rates, as a
- * whole. Bookings already made keep the price they were sold at.
- */
-export async function setCourtRates(
-  court: Court,
-  input: { id?: number; from: unknown; offPeakRate: unknown; peakRate: unknown; memberOffPeakRate?: unknown; memberPeakRate?: unknown; activities?: unknown }
-): Promise<{ ok: true; change: CourtRateChange; was: string; now: string } | DatedRefusal> {
-  await applyDueCourtChanges({ courtId: court.id });
-  const today = await venueToday(court.venueId);
+/** What a set of rates from a date may say (`setCourtRates`, `previewCourtRates`). */
+export interface CourtRatesInput {
+  id?: number;
+  from: unknown;
+  offPeakRate: unknown;
+  peakRate: unknown;
+  memberOffPeakRate?: unknown;
+  memberPeakRate?: unknown;
+  activities?: unknown;
+  /** `{ ownPeak, lights }` to set the court's own peak hours and lights fee from then too (lib/court-pricing.ts); absent or null leaves them. */
+  peakLights?: unknown;
+}
+
+/** The set as given, checked: its date after today, its rates, its activities' and its peak hours and lights; else the refusal. */
+function readRatesInput(court: Court, input: CourtRatesInput, today: string): Omit<CourtRateChange, "id"> | DatedRefusal {
   const from = readFrom(input.from, today);
   if (typeof from !== "string") return from;
   const off = readRate(input.offPeakRate, false);
@@ -414,6 +453,41 @@ export async function setCourtRates(
     activities.push({ sport: a.sport, offPeakRate: o, peakRate: p });
   }
 
+  // Its own peak hours and lights from then, checked as the court's own are (lib/court-pricing.ts), where the set carries them.
+  let peakLights: CourtPeakLights | null = null;
+  if (input.peakLights !== undefined && input.peakLights !== null) {
+    if (typeof input.peakLights !== "object") return { ok: false, error: "Give the peak hours and lights as the court's own are given, or leave them out." };
+    const raw = input.peakLights as { ownPeak?: unknown; lights?: unknown };
+    const ownPeak = readOwnPeak(raw.ownPeak ?? null);
+    if (!ownPeak.ok) return ownPeak;
+    const lights = readLights(raw.lights ?? null);
+    if (!lights.ok) return lights;
+    peakLights = { ownPeak: ownPeak.value, lights: lights.value };
+  }
+  return {
+    from,
+    offPeakRate: off as number,
+    peakRate: peak as number,
+    memberOffPeakRate: memberOff as number | null,
+    memberPeakRate: memberPeak as number | null,
+    activities,
+    peakLights,
+  };
+}
+
+/**
+ * Set a court's rates from a later date, or change rates set already (`id`):
+ * off-peak, peak, the member rates and its other activities' own rates, as a
+ * whole, and its own peak hours and lights fee from then where given
+ * (`peakLights`). Bookings already made keep the price they were sold at.
+ */
+export async function setCourtRates(court: Court, input: CourtRatesInput): Promise<{ ok: true; change: CourtRateChange; was: string; now: string } | DatedRefusal> {
+  await applyDueCourtChanges({ courtId: court.id });
+  const today = await venueToday(court.venueId);
+  const read = readRatesInput(court, input, today);
+  if ("ok" in read) return read;
+  const { from, activities, peakLights } = read;
+
   return withTransaction(async () => {
     const rows = await courtRows({ courtId: court.id });
     if (rows.length === 0) return { ok: false, error: "Court not found." };
@@ -421,25 +495,34 @@ export async function setCourtRates(
     const editing = input.id !== undefined ? all.find((c) => c.id === input.id) : undefined;
     if (input.id !== undefined && !editing) return { ok: false, error: NOT_WAITING };
     if (all.some((c) => c.from === from && c.id !== input.id)) return { ok: false, error: `There is already a change from ${from}. Change that one instead.` };
-    const change: CourtRateChange = {
-      id: input.id ?? 0,
-      from,
-      offPeakRate: off as number,
-      peakRate: peak as number,
-      memberOffPeakRate: memberOff as number | null,
-      memberPeakRate: memberPeak as number | null,
-      activities,
-    };
+    const change: CourtRateChange = { ...read, id: input.id ?? 0 };
     // What would have applied that day: the rates set from an earlier date, else today's.
     const earlier = changeOn(all.filter((c) => c.id !== input.id), from);
     const was: CourtRateChange | Court = editing ?? earlier ?? court;
     const db = getDb();
     let id = input.id;
-    const values = [from, change.offPeakRate, change.peakRate, change.memberOffPeakRate, change.memberPeakRate, JSON.stringify(activities)];
+    const p = peakLights?.ownPeak;
+    const values = [
+      from,
+      change.offPeakRate,
+      change.peakRate,
+      change.memberOffPeakRate,
+      change.memberPeakRate,
+      JSON.stringify(activities),
+      peakLights !== null,
+      p?.weekday?.from ?? null,
+      p?.weekday?.until ?? null,
+      p?.weekend?.from ?? null,
+      p?.weekend?.until ?? null,
+      peakLights?.lights?.perHour ?? null,
+      peakLights?.lights?.fromMin ?? null,
+    ];
     if (editing)
       await db
         .prepare(
-          `UPDATE court_changes SET from_date = ?, off_peak_rate = ?, peak_rate = ?, member_off_peak_rate = ?, member_peak_rate = ?, activity_rates = ?
+          `UPDATE court_changes SET from_date = ?, off_peak_rate = ?, peak_rate = ?, member_off_peak_rate = ?, member_peak_rate = ?, activity_rates = ?,
+                  peak_lights = ?, peak_weekday_from_min = ?, peak_weekday_until_min = ?, peak_weekend_from_min = ?, peak_weekend_until_min = ?,
+                  lights_fee = ?, lights_from_min = ?
             WHERE id = ? AND court_id = ? AND kind = 'rates'`
         )
         .run(...values, editing.id, court.id);
@@ -447,18 +530,89 @@ export async function setCourtRates(
       id = (
         (await db
           .prepare(
-            `INSERT INTO court_changes (court_id, kind, from_date, off_peak_rate, peak_rate, member_off_peak_rate, member_peak_rate, activity_rates)
-             VALUES (?, 'rates', ?, ?, ?, ?, ?, ?) RETURNING id`
+            `INSERT INTO court_changes (court_id, kind, from_date, off_peak_rate, peak_rate, member_off_peak_rate, member_peak_rate, activity_rates,
+                                        peak_lights, peak_weekday_from_min, peak_weekday_until_min, peak_weekend_from_min, peak_weekend_until_min,
+                                        lights_fee, lights_from_min)
+             VALUES (?, 'rates', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
           )
           .get(court.id, ...values)) as { id: number }
       ).id;
     return {
       ok: true as const,
       change: { ...change, id: id! },
-      was: describeRates({ ...was, activities: was.activities.filter((a) => a.sport !== court.sport) }),
+      was: describeRates({ ...was, activities: was.activities.filter((a) => a.sport !== court.sport), peakLights: peakLights ? peakLightsOn({ ...court, rateChanges: all.filter((c) => c.id !== input.id) }, from) : null }),
       now: describeRates(change),
     };
   });
+}
+
+/** One band of the preview: from `start` to `end` on the day, an hour costs `before` and, from the set's date, `after` (lights included). */
+export interface PricePreviewBand {
+  start: number;
+  end: number;
+  before: number;
+  after: number;
+  /** Of `after`, the lights an hour. */
+  lights: number;
+}
+
+export interface PricePreviewDay {
+  date: string;
+  /** "weekday" or "weekend" (holidays are priced as the weekend). */
+  kind: "weekday" | "weekend";
+  closed: boolean;
+  bands: PricePreviewBand[];
+}
+
+/**
+ * What an hour on the court would cost from the set's date, beside what it costs that day without the set: the first
+ * weekday and the first weekend day on or after it, hour by hour through its hours, hours at the same prices joined into
+ * one band. Priced by the booking's own engine (lib/store.ts `quoteBooking`, its policy's pricing; a non-member, one
+ * player, no last-minute price), so it is what a quote then says. Nothing is saved.
+ */
+export async function previewCourtRates(court: Court, input: CourtRatesInput): Promise<{ ok: true; days: PricePreviewDay[] } | DatedRefusal> {
+  await applyDueCourtChanges({ courtId: court.id });
+  const today = await venueToday(court.venueId);
+  const read = readRatesInput(court, input, today);
+  if ("ok" in read) return read;
+  const { courtDay, getCourt, quoteBooking } = await import("./store");
+  const { peakRules } = await import("./peak");
+  const { courtFor } = await import("./court-activities");
+
+  const stored = await getCourt(court.id);
+  if (!stored) return { ok: false, error: "Court not found." };
+  const rules = await peakRules(court.venueId);
+  const others = (stored.rateChanges ?? []).filter((c) => c.id !== input.id);
+  const before = courtFor({ ...stored, rateChanges: others }, stored.sport);
+  const after = courtFor({ ...stored, rateChanges: [...others, { ...read, id: -1 }].sort((a, b) => a.from.localeCompare(b.from)) }, stored.sport);
+  // The first weekday and the first weekend day (or holiday) from the set's date, within a fortnight.
+  const isWeekend = (d: string) => rules.weekendDays.includes(dayOfWeek(d)) || rules.holidays.includes(d);
+  const picks: { date: string; kind: "weekday" | "weekend" }[] = [];
+  for (let i = 0; i < 14 && picks.length < 2; i++) {
+    const d = addDays(read.from, i);
+    const kind = isWeekend(d) ? "weekend" : "weekday";
+    if (!picks.some((p) => p.kind === kind)) picks.push({ date: d, kind });
+  }
+  picks.sort((a, b) => a.date.localeCompare(b.date));
+  const days: PricePreviewDay[] = [];
+  for (const pick of picks) {
+    const day = await courtDay(after, pick.date);
+    if (day.closed || day.closeMin <= day.openMin) {
+      days.push({ ...pick, closed: true, bands: [] });
+      continue;
+    }
+    const bands: PricePreviewBand[] = [];
+    for (let start = day.openMin; start + 60 <= day.closeMin; start += 60) {
+      const span = { start, end: start + 60 };
+      const was = quoteBooking(before, day.policy, pick.date, span, false, rules, undefined, 1, null);
+      const now = quoteBooking(after, day.policy, pick.date, span, false, rules, undefined, 1, null);
+      const last = bands[bands.length - 1];
+      if (last && last.end === start && last.before === was.total && last.after === now.total && last.lights === now.lights) last.end = span.end;
+      else bands.push({ start, end: span.end, before: was.total, after: now.total, lights: now.lights });
+    }
+    days.push({ ...pick, closed: false, bands });
+  }
+  return { ok: true, days };
 }
 
 /** A court's own hours on each date asked about, with its own hours set from dates as `changes` say. */

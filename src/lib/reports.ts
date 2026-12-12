@@ -962,10 +962,14 @@ async function bookingCounts(venueId: number, from: string, to: string) {
  */
 /** The lights fees on confirmed bookings played in the period, at the price booked (not test bookings). */
 async function lightsIn(venueId: number, from: string, to: string): Promise<{ bookings: number; amount: number }> {
+  // The booking's own lights as sold, and those in time added after it was paid, sold on receipts of their own (migration 0403).
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*)::int AS n, COALESCE(SUM(b.lights_fee), 0)::float AS amount FROM bookings b JOIN courts c ON c.id = b.court_id
-        WHERE c.venue_id = ? AND b.date BETWEEN ? AND ? AND b.status = 'confirmed' AND b.lights_fee > 0 AND NOT b.test`
+      `SELECT COUNT(*)::int AS n, COALESCE(SUM(x.lights), 0)::float AS amount FROM (
+         SELECT b.lights_fee + COALESCE((SELECT SUM(e.lights_fee) FROM booking_extensions e WHERE e.booking_id = b.id), 0) AS lights
+           FROM bookings b JOIN courts c ON c.id = b.court_id
+          WHERE c.venue_id = ? AND b.date BETWEEN ? AND ? AND b.status = 'confirmed' AND NOT b.test) x
+        WHERE x.lights > 0`
     )
     .get(venueId, from, to)) as { n: number; amount: number };
   return { bookings: Number(row.n), amount: Math.round(Number(row.amount) * 100) / 100 };

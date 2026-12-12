@@ -1,6 +1,6 @@
 import { withTransaction } from "./db";
 import { getCourt, updateCourt } from "./store";
-import { setCourtRates } from "./dated-changes";
+import { setCourtRates, type CourtRatesInput } from "./dated-changes";
 import { isAmount, money } from "./region";
 import type { Court, CourtRateChange } from "./types";
 
@@ -112,7 +112,7 @@ export type DatedRatesTogetherResult =
  */
 export async function setDatedRatesTogether(
   courts: Court[],
-  input: { from: unknown; offPeakRate: unknown; peakRate: unknown; memberOffPeakRate?: unknown; memberPeakRate?: unknown; activities?: unknown }
+  input: Omit<CourtRatesInput, "id">
 ): Promise<DatedRatesTogetherResult> {
   if (courts.length === 0) return { ok: false, error: "Choose at least one court." };
   if (courts.length > MAX_COURTS_TOGETHER) return { ok: false, error: `Up to ${MAX_COURTS_TOGETHER} courts at once.` };

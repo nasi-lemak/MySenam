@@ -1663,6 +1663,13 @@ What the account **owes** is what its unpaid invoices say: each one's total
 as issued, less the credit notes taken off it and what was received. Closing an account stops new bookings on it;
 what is on it is still invoiced.
 
+**More time on a booking on the account.** Staff add 30 or 60 minutes at the desk
+([more time on a booking](venue-operations.md#more-time-on-a-booking)) to a booking on the account not yet invoiced: the price
+of the time added goes on the booking, so on the account's next invoice with it, invoiced once; nothing is taken at the
+counter. It is refused, saying why, once the booking is on an invoice, on a closed account, past the account's limit with
+the time added, or while an invoice is overdue past the venue's block (no override there)
+(`tests/part-paid-account-extensions.test.ts`).
+
 **Credit notes on the account.** One person taken off a booking on the
 account ([taking one person off a booking](booking.md#taking-one-person-off-a-booking)),
 or the whole booking cancelled, before its invoice is issued comes off the

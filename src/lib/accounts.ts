@@ -429,6 +429,39 @@ export async function chargeToAccount(
   });
 }
 
+/**
+ * Time added at the desk to a booking on an account (lib/store.ts `extendBooking`; the owner's brief of 12 December
+ * 2026): what it costs is added to the booking's price, so it goes on the account's next invoice with the rest of the
+ * booking, invoiced once, the existing way. Called under the booking's row lock. Refused, saying why, where it would not
+ * reach an invoice or the account would not take it: the booking on an invoice already (an issued invoice never
+ * changes), the account closed, past its limit with the time added, or with an invoice overdue past the venue's block
+ * (no override here: a manager may book the extra time as a booking of its own, with a reason). The account's name
+ * otherwise.
+ */
+export async function accountTakesExtension(bookingId: number, adding: number): Promise<{ ok: true; accountId: number; name: string } | Refusal> {
+  const b = (await getDb().prepare("SELECT account_id, account_invoice_id FROM bookings WHERE id = ?").get(bookingId)) as
+    | { account_id: number | null; account_invoice_id: number | null }
+    | undefined;
+  if (!b?.account_id) return refuse("ACCOUNT_NOT_HERE");
+  const account = await accountById(b.account_id, true);
+  if (!account) return refuse("ACCOUNT_NOT_HERE");
+  if (b.account_invoice_id !== null) return refuse("EXTEND_ACCOUNT_INVOICED", { name: account.name });
+  if (account.closed) return refuse("EXTEND_ACCOUNT_CLOSED", { name: account.name });
+  if (adding > 0 && account.creditLimit !== null && account.uninvoiced + account.owing + adding > account.creditLimit + 1e-9)
+    return refuse("EXTEND_ACCOUNT_LIMIT", { name: account.name });
+  const blockDays = adding > 0 ? await overdueBlockDays(account.venueId) : null;
+  if (blockDays !== null) {
+    const late = (await overdueInvoices({ accountId: account.id })).filter((i) => i.daysOverdue >= blockDays);
+    if (late.length > 0)
+      return refuse("EXTEND_ACCOUNT_OVERDUE", {
+        name: account.name,
+        amount: money(roundMoney(late.reduce((sum, i) => sum + i.balance, 0))),
+        days: Math.max(...late.map((i) => i.daysOverdue)),
+      });
+  }
+  return { ok: true, accountId: account.id, name: account.name };
+}
+
 // ------------------------------------------------------------ overdue accounts
 
 /** The venue's setting: days past an invoice's due day after which new bookings on that account are refused; null for never (the default). */

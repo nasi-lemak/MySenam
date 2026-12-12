@@ -32,6 +32,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     memberOffPeakRate: body.memberOffPeakRate,
     memberPeakRate: body.memberPeakRate,
     activities: body.activities,
+    peakLights: body.peakLights,
   });
   if (!done.ok) return datedRefusal(done);
   await logAction(admin, { venueId: court.venueId, action: "rates.scheduled", detail: `${court.name} rates from ${done.change.from}: ${done.was} → ${done.now}` });
