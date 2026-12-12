@@ -69,15 +69,19 @@ describe("where you are", () => {
     expect(screen.getAllByRole("link", { name: "Classes" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
   });
 
-  it("marks Book, kept outside the phone's menu, on search", () => {
+  it("marks Book on search; on a phone it is in the menu and on the bottom bar, not a second time in the header's row", async () => {
     pathname = "/search";
     render(
       <LanguageProvider locale="en">
         <SiteNav classes />
       </LanguageProvider>
     );
-    expect(screen.getAllByRole("link", { name: "Book" }).map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
+    // The wide screen's row only, until the menu is opened: the phone's row is signing in and the menu.
+    expect(screen.getAllByRole("link", { name: "Book" }).map((a) => a.getAttribute("aria-current"))).toEqual(["page"]);
+    expect(screen.getAllByRole("link", { name: "Book" })[0].closest(".lg\\:hidden")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Play" }).every((a) => !a.hasAttribute("aria-current"))).toBe(true);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    expect(screen.getAllByRole("link", { name: "Book" }).map((a) => a.getAttribute("aria-current"))).toEqual(["page", "page"]);
   });
 
   it("lets the phone's row wrap, so at twice the text size signing in and the menu stay on the screen", () => {

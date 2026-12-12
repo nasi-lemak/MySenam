@@ -965,10 +965,7 @@ function MyGames({
                   {t("games.courtPaid")}
                 </span>
               ) : g.payOnline ? (
-                <button
-                  onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })}
-                  className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
-                >
+                <button onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })} className={answer("primary")}>
                   {t("games.pay", { amount: g.share.toFixed(2) })}
                 </button>
               ) : (
@@ -980,10 +977,7 @@ function MyGames({
               </button>
             )}
             {!started(g) && g.mine?.status === "left" && g.rollCall && (
-              <button
-                onClick={() => void act(`/api/games/${g.id}`, { action: "backIn" })}
-                className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
-              >
+              <button onClick={() => void act(`/api/games/${g.id}`, { action: "backIn" })} className={answer("primary")}>
                 {t("games.rollCall.backIn")}
               </button>
             )}
@@ -1056,7 +1050,7 @@ function MyMarks({ t, marks, act, max }: { t: T; marks: MyMark[]; act: (url: str
                       setAnswering(null);
                       setText("");
                     }}
-                    className="rounded-md bg-brand-600 px-2 py-1 text-xs font-semibold text-white hover:bg-brand-700"
+                    className={`${buttonClass({ variant: "primary", size: "lg" })} sm:min-h-9 sm:px-3 sm:text-sm`}
                   >
                     {t("ppl.marks.send")}
                   </button>

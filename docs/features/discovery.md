@@ -244,9 +244,10 @@ tournaments, leagues and ladders, and people to play with, at
 [`/play`](matchmaking.md#play-the-hub)) and *My Booking* — and a
 venue's page puts its booking grid straight after the venue's details and what
 changes what can be booked ([on the venue page](booking.md#on-the-venue-page)).
-On a phone the header is one row, the name, *Book*, signing in and the menu;
-at a large text size it wraps to two rather than pushing signing in and the
-menu off the screen (`tests/components/site-nav.test.tsx`). The footer names
+On a phone the header is one row, the name, signing in and the menu, the four
+items being in the menu and on a [bottom bar](../development/design-system.md#the-bottom-bar-on-a-phone)
+at the foot of the screen; at a large text size the header wraps to two rather
+than pushing signing in and the menu off the screen (`tests/components/site-nav.test.tsx`). The footer names
 the activities offered here (*For Badminton, Futsal, Swimming, Gym, Yoga and more.*),
 and a venue's printed QR poster says *Book online* with the venue's
 activities in English and Malay, never *your court* alone.

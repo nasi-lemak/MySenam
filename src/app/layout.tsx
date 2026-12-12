@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
+import BottomNav from "@/components/BottomNav";
 import { LanguageProvider } from "@/components/Language";
 import { catalogue } from "@/lib/activities";
 import ErrorReporter from "@/components/ErrorReporter";
@@ -48,6 +49,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // what its venues have, not as courts alone.
   const offered = await sportsOfferedAt(storefront?.venueIds).catch(() => []);
   const offeredList = offered.slice(0, FOOTER_ACTIVITIES).map((s) => sportLabel(t, s)).join(", ");
+  // Classes in the navigation (header and bottom bar): always on MySenam's own site, elsewhere while there is one (ADR 0095).
+  const classes =
+    (isMarketplace() && !storefront) || (await hasUpcomingClasses(storefront?.venueIds).catch(() => true)) || (await hasPublicCoaching(storefront?.venueIds).catch(() => true));
 
   return (
     <html lang={locale === "zh" ? "zh-Hans" : locale}>
@@ -87,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <span>{site}</span>
                 )}
               </Link>
-              <SiteNav listVenue={isMarketplace() && !storefront} classes={(isMarketplace() && !storefront) || (await hasUpcomingClasses(storefront?.venueIds).catch(() => true)) || (await hasPublicCoaching(storefront?.venueIds).catch(() => true))} />
+              <SiteNav listVenue={isMarketplace() && !storefront} classes={classes} />
             </div>
           </header>
           <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 focus:outline-none">{children}</main>
@@ -157,6 +161,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </p>
             )}
           </footer>
+          {/* On a phone, the same destinations at the foot of the screen (components/BottomNav.tsx); after the footer, so its
+              space in the page's flow is the last thing a page scrolls to. */}
+          <BottomNav classes={classes} />
         </LanguageProvider>
       </body>
     </html>

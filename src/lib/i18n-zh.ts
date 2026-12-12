@@ -113,6 +113,7 @@ export const ZH: Record<Phrase, string> = {
   "pdash.shareOwedVenue": "请在场馆支付您的 {cur}{amount} 分摊费：{venue}",
   "pdash.shareOwedOnline": "在线支付您的 {cur}{amount} 分摊费：{venue}",
   "nav.menu": "菜单",
+  "nav.sections": "主要栏目",
   "nav.games": "球局",
   "nav.tournaments": "比赛",
   "tour.title": "比赛",

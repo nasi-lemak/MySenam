@@ -134,6 +134,43 @@ own, or renders a component of ours that does; the few exceptions (a write that 
 are listed with why in `tests/announced-results-customer.test.ts`. `tests/components/announced-results.test.tsx`
 checks what is said on booking, cancelling, joining a game, claiming a waiting-list place and account changes.
 
+## The bottom bar on a phone
+
+Below 1,024 px a customer has the header's four destinations at the foot of the screen as well: *Book*, *Classes*
+(where the header offers it, ADR 0095), *Play* and *My Booking*, one tap each (`components/BottomNav.tsx`, from the
+same `navLinks` and `currentNav` as the header in `components/SiteNav.tsx`, so the two never differ). From 1,024 px
+the header shows them in a row and the bar is not drawn. On a phone the header's row is the name, signing in and the
+menu; the menu keeps the four with the venue's pages and the language.
+
+- **Marked and reachable.** The section you are in carries `aria-current="page"` and is underlined and bold, as in the
+  header; each destination is 56 px tall, its words wrapping in a narrow column at any text size and in every
+  language; the bar is a `nav` named *Main sections* (`nav.sections`); it keeps clear of the device's safe area
+  (`env(safe-area-inset-bottom)`, where the browser reports one).
+- **Never over the page.** An invisible, unreachable copy of the same row sits in the page's flow after the footer,
+  so the end of every page scrolls clear of the bar; a control given the focus is scrolled clear of it too
+  (`scroll-padding-bottom`, WCAG 2.4.11). It sits under the header, dialogs and the booking sheet.
+- **A page's own bar comes first.** A sheet or action bar a page holds at the foot of the screen says so with
+  `data-bottom-action` (the booking sheet and its footer, the venue guide's way on), and the bar goes while it shows
+  (`app/globals.css`); `tests/components/bottom-nav.test.tsx` checks every customer element drawn `fixed` or
+  `sticky` at `bottom-0` carries it. The bar also goes while a field is typed into on a touch screen and on a screen
+  under 30rem tall (a phone on its side).
+- **Not on every page.** Off on the staff dashboard and the private links coaches and officials work from, on pages
+  whose one job is to pay, agree, book a lesson or sign in (`/payments`, `/split`, a venue's gift, lesson and waiver
+  pages, signing in and up), on documents to print (receipts, a company account's invoice, a gift voucher, posters)
+  and on the pages for venue operators (`/for-venues`, `/list-your-venue`, `/pricing`); `OFF` in
+  `components/BottomNav.tsx` is the list.
+
+## Dark mode
+
+There is none: customer and staff screens and printed documents are light. A dark version of the customer pages
+waits on its blockers, counted on 12 December 2026 ([roadmap](../roadmap/roadmap.md)): of 257 customer screen files
+(outside the dashboard, posters, receipts and invoices), 220 write about 4,300 colours straight from Tailwind's
+palette (`text-slate-600`, `bg-white`, `bg-amber-50` …) against about 270 uses of the role tokens in 41 files.
+Following `prefers-color-scheme` on the tokens alone would turn a third of each screen dark and leave the rest light;
+redefining the palette instead cannot tell a white card (`bg-white`, 296 uses) from white words on a blue button
+(`text-white`, 165), which share one variable. The way there is the rule above: screens moving to the role tokens as
+they are touched, then a dark value for each token and tile tone checked by `tests/brand-tokens.test.ts`.
+
 ## Pages
 
 - **A skip link** (*Skip to content*) is the first thing a keyboard reaches on every page; `main` is its target.
