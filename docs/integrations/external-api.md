@@ -183,7 +183,9 @@ Each is best-effort: one refused leaves the booking standing at the price
 before it, and the response says why beside `booking`: `concessionError`
 (`{ error, code }`), `promoError` and `promoErrorCode` (`ONE_DISCOUNT`,
 `STK_NOT_COMBINABLE`, `PROMO_NOT_LAST_MINUTE`, `PROMO_YOUR_LIMIT`…), and
-`discount`, what the code took off. A malformed field is refused whole (400).
+`discount`, what the code took off. A code for a first booking only needs a
+customer's signed-in account, so a key's booking is refused it
+(`PROMO_FIRST_TIME_SIGN_IN`). A malformed field is refused whole (400).
 
 The booking is held to the venue's policies as the booking form and the
 counter are ([the same policies on every path](../features/booking.md#the-same-policies-on-every-path);

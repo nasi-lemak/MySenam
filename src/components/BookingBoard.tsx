@@ -135,14 +135,17 @@ interface Quote {
   vars?: Record<string, string | number>;
   others: { courtId: number; total: number; court?: number; allowed: boolean }[];
   /** A promo code checked as the booking will check it (app/api/quote): what it takes off, or why not. */
-  promo?:
-    | { ok: true; code: string; kind: PromoKind; value: number; combinable: boolean; discount: number }
-    | { ok: false; error: string; code?: string; vars?: Record<string, string | number> };
+  promo?: QuotedPromo;
   /** A members-only session: whether each person taking a place is a member on its date (components/MembershipEligibility.tsx). */
   members?: MemberLine[];
   /** A weekly booking (`weeks` asked): each week priced on its own date as the booking will charge it, the first this quote's own (B125). */
-  series?: { date: string; total: number; court: number; fees: number; lights?: number; allowed: boolean }[];
+  series?: { date: string; total: number; court: number; fees: number; lights?: number; allowed: boolean; promo?: QuotedPromo | null }[];
 }
+
+/** A promo code as the quote checked it (`firstTime`: only for a first booking, checked for the signed-in customer). */
+type QuotedPromo =
+  | { ok: true; code: string; kind: PromoKind; value: number; combinable: boolean; firstTime?: boolean; discount: number }
+  | { ok: false; error: string; code?: string; vars?: Record<string, string | number> };
 
 interface Confirmation {
   /** Booked signed in, so on the account: its booking can be opened as a game (set by the form, not the server). */
@@ -1273,20 +1276,24 @@ function BookingForm({
   const placeOff = onePlace && quote && pricedByQuantity(court) ? ((quote.court / Math.max(1, players)) * (concession?.percent ?? 0)) / 100 : 0;
   // A code is off each court's time after its concession (lib/discounts.ts), by the booking's own arithmetic; one that
   // does not go with the concession chosen is refused here as the booking would refuse it.
-  const codeOk = promoAsked && quote?.promo?.ok && (!concession || quote.promo.combinable) ? quote.promo : null;
-  const codeRefusal: string | null = !promoAsked || !quote?.promo
-    ? null
-    : !quote.promo.ok
-      ? translateError(t, quote.promo)
-      : concession && !quote.promo.combinable
-        ? t("err.STK_NOT_COMBINABLE")
-        : null;
-  const promoOff = codeOk && quote
+  const usable = (p: QuotedPromo | null | undefined) => (promoAsked && p?.ok && (!concession || p.combinable) ? p : null);
+  const refusalOf = (p: QuotedPromo | null | undefined): string | null =>
+    !p ? null : !p.ok ? translateError(t, p) : concession && !p.combinable ? t("err.STK_NOT_COMBINABLE") : null;
+  // A weekly booking: the code as the server checked each week (its own date, and its turn for the code's uses), so a
+  // week it will not cover is priced and named without it before booking (lib/store.ts `quotePromoWeeks`).
+  const seriesQuoted = weeks > 1 && quote?.series?.length === weeks ? quote.series : null;
+  const bookedWeeks = seriesQuoted ? seriesQuoted.map((w, i) => ({ w, i })).filter(({ w, i }) => i === 0 || w.allowed) : null;
+  const weekCode = (i: number) => usable(seriesQuoted ? seriesQuoted[i]?.promo : quote?.promo);
+  // The code as it stands: on one booking, the quote's; on a weekly one, the first week it covers (none: the first week's refusal).
+  const codeOk = bookedWeeks ? (bookedWeeks.map(({ i }) => weekCode(i)).find((c) => c !== null) ?? null) : usable(quote?.promo);
+  const codeRefusal: string | null = !promoAsked || !quote?.promo ? null : codeOk ? null : refusalOf(seriesQuoted ? (seriesQuoted[0]?.promo ?? quote.promo) : quote.promo);
+  const firstCode = bookedWeeks ? weekCode(0) : codeOk;
+  const promoOff = firstCode && quote
     ? [
         quote.court - concessionOff(quote.court, percentOff) - placeOff,
         ...quote.others.filter((o) => more.includes(o.courtId)).map((o) => (o.court ?? o.total) - concessionOff(o.court ?? o.total, percentOff)),
       ].reduce(
-        (sum, base) => sum + promoDiscount(codeOk, base),
+        (sum, base) => sum + promoDiscount(firstCode, base),
         0
       )
     : 0;
@@ -1299,12 +1306,13 @@ function BookingForm({
   const totalPrice = quote
     ? Math.round((priceWithConcession({ court: quote.court, fees: quote.fees, lights: quote.lights ?? 0 }, percentOff) - placeOff + othersPriced - promoOff) * 100) / 100
     : null;
-  /** This court's own price for one week's quote, with the concession and code as above: how one week differs from another. */
-  const courtPriced = (part: { court: number; fees: number; lights?: number }): number => {
-    const off = onePlace && pricedByQuantity(court) ? ((part.court / Math.max(1, players)) * (concession?.percent ?? 0)) / 100 : 0;
-    const code = codeOk ? promoDiscount(codeOk, part.court - concessionOff(part.court, percentOff) - off) : 0;
-    return priceWithConcession({ court: part.court, fees: part.fees, lights: part.lights ?? 0 }, percentOff) - off - code;
-  };
+  /** What the code takes off one week's court time, after its concession, as above (none where it does not cover that week). */
+  const placeOffOn = (part: { court: number }) => (onePlace && pricedByQuantity(court) ? ((part.court / Math.max(1, players)) * (concession?.percent ?? 0)) / 100 : 0);
+  const codeOffOn = (part: { court: number }, code: QuotedPromo | null): number =>
+    code?.ok ? promoDiscount(code, part.court - concessionOff(part.court, percentOff) - placeOffOn(part)) : 0;
+  /** This court's own price for one week's quote, with the concession and that week's code: how one week differs from another. */
+  const courtPriced = (part: { court: number; fees: number; lights?: number }, code: QuotedPromo | null): number =>
+    priceWithConcession({ court: part.court, fees: part.fees, lights: part.lights ?? 0 }, percentOff) - placeOffOn(part) - codeOffOn(part, code);
   const optionAt = starts.find((s) => s.minute === start);
   const lengths = optionAt ? startLengths(policy, optionAt) : lengthsUpTo(policy, length);
   // Sold by the game: the games that fit from this start for these players, and the lane held for them follows.
@@ -1401,13 +1409,20 @@ function BookingForm({
   // A weekly booking's weeks, each at the price the booking will charge on its own date (B125): this week's total, moved by
   // what that week's court time, fees and lights come to against this week's (the server's quote for each date, never a
   // rule of ours). A later week its rules do not take is not booked, so not charged. Null until every week is priced.
-  const weekTotals =
-    weeks > 1 && withExtras !== null && quote?.series?.length === weeks
-      ? quote.series
-          .filter((w, i) => i === 0 || w.allowed)
-          .map((w, i) => (i === 0 ? withExtras : Math.round((withExtras + courtPriced(w) - courtPriced(quote)) * 100) / 100))
+  // A code on a weekly booking: on the weeks the server says it covers only, each week's own discount (9d).
+  const weekLines =
+    bookedWeeks && withExtras !== null && quote
+      ? bookedWeeks.map(({ w, i }) => ({
+          date: w.date,
+          total: i === 0 ? withExtras : Math.round((withExtras + courtPriced(w, weekCode(i)) - courtPriced(quote, firstCode)) * 100) / 100,
+          off: codeOffOn(w, weekCode(i)),
+          // Why the code does not cover this week, where it was asked and does not.
+          notCovered: promoAsked && !weekCode(i) ? (refusalOf(w.promo) ?? t("form.promoWeekNotChecked")) : null,
+        }))
       : null;
+  const weekTotals = weekLines ? weekLines.map((l) => l.total) : null;
   const seriesTotal = weekTotals ? Math.round(weekTotals.reduce((sum, w) => sum + w, 0) * 100) / 100 : null;
+  const seriesPromoOff = weekLines ? Math.round(weekLines.reduce((sum, l) => sum + l.off, 0) * 100) / 100 : 0;
   // What the credit ticked pays of those weeks: week by week in order, each whole or not at all; null where no credit is used.
   const creditUsed = chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet && balance !== null && balance > 0;
   const seriesCredit = creditUsed && weekTotals && withExtras !== null && withExtras > 0 ? creditOverWeeks(weekTotals, balance!) : null;
@@ -1575,6 +1590,11 @@ function BookingForm({
             : weeks === 1 && court.id !== ANY_COURT && !concession && withExtras !== null
               ? { expectedTotal: Math.round(withExtras * 100) }
               : {}),
+          // A weekly booking: each week's price as shown, by date, so that no week is charged above it (a code that does not
+          // cover a week was shown so). Not for a court picked for them or a concession, as above.
+          ...(weeks > 1 && court.id !== ANY_COURT && !concession && weekLines
+            ? { expectedWeeks: Object.fromEntries(weekLines.map((l) => [l.date, Math.round(l.total * 100)])) }
+            : {}),
           // On an account, paid on its invoice: not from credit or a pass.
           payFromWallet: chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet,
           // One pass for the whole booking, or one person's own pass for each place (lib/pass-rules.ts).
@@ -2201,6 +2221,20 @@ function BookingForm({
             <span role="alert" className="basis-full text-red-700" data-testid="promo-refused">
               {codeRefusal} {t("q8a.promo.fix")}
             </span>
+          ) : codeOk && weekLines ? (
+            // A weekly booking: what the code takes off over the weeks it covers, and each week it does not, with why (9d).
+            <div className="basis-full text-emerald-700" data-testid="promo-weeks">
+              {t("form.promoWeeks", { code: codeOk.code, amount: money(seriesPromoOff), covered: weekLines.filter((l) => !l.notCovered).length, weeks: weekLines.length })}
+              {weekLines.some((l) => l.notCovered) && (
+                <ul className="mt-0.5 list-disc pl-4 text-amber-800" data-testid="promo-weeks-not">
+                  {weekLines
+                    .filter((l) => l.notCovered)
+                    .map((l) => (
+                      <li key={l.date}>{t("form.promoWeekNot", { date: shortDate(l.date, t.locale, true), reason: l.notCovered! })}</li>
+                    ))}
+                </ul>
+              )}
+            </div>
           ) : codeOk ? (
             <span className="text-emerald-700" data-testid="promo-applied">
               {t("q8a.promo.applied", { code: codeOk.code, amount: money(Math.round(promoOff * 100) / 100) })}
@@ -2209,6 +2243,12 @@ function BookingForm({
             <span className="text-slate-500">{t("q8a.promo.checking")}</span>
           ))}
         {concession && <span className="text-slate-500">{t("stk.form.codeWithConcession")}</span>}
+        {/* A first-time code: said before booking, checked against the signed-in account (docs/features/pricing.md#first-time-codes). */}
+        {codeOk?.firstTime && (
+          <span className="basis-full text-slate-500" data-testid="promo-first-time">
+            {t("form.promoFirstTime")}
+          </span>
+        )}
       </div>
       )}
 

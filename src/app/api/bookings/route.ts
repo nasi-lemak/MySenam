@@ -2,7 +2,7 @@ import { myBookingView } from "@/lib/my-booking-view";
 import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { concessionById } from "@/lib/concessions";
-import { applyAskedDiscounts, priceRefusal, readExpectedTotal } from "@/lib/booking-discounts";
+import { applyAskedDiscounts, priceRefusal, readExpectedTotal, readExpectedWeeks } from "@/lib/booking-discounts";
 import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
@@ -187,6 +187,9 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // The total the customer was shown, in cents: the booking is refused, and nothing kept, where it now costs another (ADR 0054).
   const expectedTotal = readExpectedTotal((body as Record<string, unknown> | null)?.expectedTotal);
   if (expectedTotal === undefined) return NextResponse.json({ error: "expectedTotal must be a whole number of cents." }, { status: 400 });
+  // A weekly booking: each week's price as shown, by date (lib/booking-discounts.ts `priceRefusal`): no week charged above it.
+  const expectedWeeks = readExpectedWeeks((body as Record<string, unknown> | null)?.expectedWeeks);
+  if (expectedWeeks === undefined) return NextResponse.json({ error: "expectedWeeks must give each week's date and its price in whole cents." }, { status: 400 });
   // Each bounded, as every path that books keeps them (lib/contact-fields.ts).
   const unkept = contactRefusal({ name, email });
   if (unkept) return refusal(unkept, 400);
@@ -633,7 +636,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // booking at once, or a total other than the one shown, ends the request with nothing kept (lib/booking-discounts.ts).
   {
     const settlesNow = !!account || passCodes.length > 0 || (payFromWallet === true && !!user) || (payNow !== null && !!desk);
-    const wrongPrice = priceRefusal(result.bookings, expectedTotal, { concessionError, promoError, promoErrorCode }, settlesNow);
+    const wrongPrice = priceRefusal(result.bookings, expectedTotal, { concessionError, promoError, promoErrorCode }, settlesNow, expectedWeeks);
     if (wrongPrice) {
       for (const b of result.bookings) await attemptStep(() => discardBooking(b.id));
       return undone(refusal(wrongPrice));

@@ -47,6 +47,8 @@ let me: unknown = null;
 let wallet = 0;
 // What each week of a weekly booking costs, as the server's quote says for its date (`weeks=` asked); the same every week by default.
 let weekPrices: ((week: number) => number) | null = null;
+// A promo code as the server checks it on each week of a weekly booking (`weeks=` and `promoCode=` asked).
+let weekPromo: ((week: number) => Record<string, unknown>) | null = null;
 const quoted: string[] = [];
 const sent: Record<string, unknown>[] = [];
 
@@ -56,6 +58,7 @@ beforeEach(() => {
   me = null;
   wallet = 0;
   weekPrices = null;
+  weekPromo = null;
   quoted.length = 0;
   sent.length = 0;
   vi.stubGlobal(
@@ -71,9 +74,12 @@ beforeEach(() => {
         quoted.push(u);
         const weeks = Number(new URL(u, "http://localhost").searchParams.get("weeks") ?? 1);
         const price = weekPrices ?? (() => 15);
+        const coded = weekPromo && new URL(u, "http://localhost").searchParams.get("promoCode") ? weekPromo : null;
         const series =
-          weeks > 1 ? Array.from({ length: weeks }, (_, w) => ({ date: addDays(DAY, 7 * w), total: price(w), court: price(w), fees: 0, lights: 0, allowed: true })) : undefined;
-        return answer(200, { total: price(0), court: price(0), fees: 0, billedMinutes: 60, allowed: true, others: [], ...(series ? { series } : {}) });
+          weeks > 1
+            ? Array.from({ length: weeks }, (_, w) => ({ date: addDays(DAY, 7 * w), total: price(w), court: price(w), fees: 0, lights: 0, allowed: true, ...(coded ? { promo: coded(w) } : {}) }))
+            : undefined;
+        return answer(200, { total: price(0), court: price(0), fees: 0, billedMinutes: 60, allowed: true, others: [], ...(series ? { series } : {}), ...(coded ? { promo: coded(0) } : {}) });
       }
       if (u.includes("/api/auth/me")) return answer(200, { user: me });
       if (u.includes("/api/my/wallet")) return answer(200, { balance: wallet });
@@ -259,6 +265,49 @@ describe("a weekly booking with credit", () => {
     const book = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     expect(book.textContent).toBe("Book 4 weeks · RM80 in all");
     expect(book.textContent).not.toContain("/wk");
+  });
+});
+
+describe("a promo code on a weekly booking (9d)", () => {
+  it("names the weeks it does not cover, totals each week as the server checked it, and sends each week's price", async () => {
+    me = { id: 3, name: "Siti", phone: "0123456789", email: "siti@example.test" };
+    // 10% off (RM1.50 a week) on the first two weeks; the code runs out before the third.
+    weekPromo = (w) =>
+      w < 2
+        ? { ok: true, code: "MONTH10", kind: "percent", value: 10, combinable: false, discount: 1.5 }
+        : { ok: false, error: `This code ran out on ${addDays(DAY, 13)}.` };
+    await board();
+    const form = await open();
+    await settle();
+    await act(async () => void fireEvent.click(within(form).getByTestId("codes-ask")));
+    fireEvent.change(within(form).getByLabelText("Promo code?"), { target: { value: "MONTH10" } });
+    fireEvent.change(within(form).getByLabelText("Repeat"), { target: { value: "4" } });
+    await settle();
+    const said = within(form).getByTestId("promo-weeks").textContent ?? "";
+    expect(said).toContain("MONTH10 takes RM3");
+    expect(said).toContain("on 2 of 4 weeks");
+    const notCovered = within(form).getByTestId("promo-weeks-not").querySelectorAll("li");
+    expect(notCovered).toHaveLength(2);
+    expect(notCovered[0].textContent).toContain(`This code ran out on ${addDays(DAY, 13)}.`);
+    // 13.50 + 13.50 + 15 + 15.
+    expect(within(form).getByTestId("series-total").textContent).toContain("4 weeks: about RM57 in all");
+    expect(form.querySelector<HTMLButtonElement>("button[type=submit]")!.textContent).toBe("Book 4 weeks · RM57 in all");
+    await act(async () => void fireEvent.submit(form));
+    await settle(0);
+    expect(sent[0].promoCode).toBe("MONTH10");
+    expect(sent[0].expectedWeeks).toEqual({ [DAY]: 1350, [addDays(DAY, 7)]: 1350, [addDays(DAY, 14)]: 1500, [addDays(DAY, 21)]: 1500 });
+  });
+
+  it("says a first-time code is for a first booking before booking", async () => {
+    me = { id: 3, name: "Siti", phone: "0123456789", email: "siti@example.test" };
+    weekPromo = () => ({ ok: true, code: "HELLO5", kind: "amount", value: 5, combinable: false, firstTime: true, discount: 5 });
+    await board();
+    const form = await open();
+    await settle();
+    await act(async () => void fireEvent.click(within(form).getByTestId("codes-ask")));
+    fireEvent.change(within(form).getByLabelText("Promo code?"), { target: { value: "HELLO5" } });
+    await settle();
+    expect(within(form).getByTestId("promo-first-time").textContent).toBe("For a first booking here only: checked against your account when you book.");
   });
 });
 

@@ -9426,15 +9426,22 @@ interface PromoRow {
   days: string | null;
   from_min: number | null;
   until_min: number | null;
+  first_time: boolean | null;
+  branches: string | { id: number; name: string }[] | null;
 }
 
 const PROMO_SELECT = `
   SELECT p.id, p.code, p.venue_id, v.name AS venue_name, p.sport, p.description,
          p.kind, p.value, p.min_hours, p.valid_from, p.valid_to, p.max_uses, p.max_per_customer, p.status, p.combinable,
-         p.days, p.from_min, p.until_min,
+         p.days, p.from_min, p.until_min, p.first_time,
+         (SELECT json_agg(json_build_object('id', bv.id, 'name', bv.name) ORDER BY bv.name, bv.id)
+            FROM promo_code_branches pb JOIN venues bv ON bv.id = pb.venue_id WHERE pb.promo_id = p.id) AS branches,
          (SELECT COUNT(*) FROM promo_uses u WHERE u.promo_id = p.id) AS used
   FROM promo_codes p JOIN venues v ON v.id = p.venue_id
 `;
+
+/** A code good at this venue: its own, or one of another branch of the business that names this one (`promo_code_branches`). */
+const PROMO_AT_VENUE = "(p.venue_id = ? OR EXISTS (SELECT 1 FROM promo_code_branches pb WHERE pb.promo_id = p.id AND pb.venue_id = ?))";
 
 function toPromo(r: PromoRow): PromoCode {
   const promo: PromoCode = {
@@ -9457,6 +9464,8 @@ function toPromo(r: PromoRow): PromoCode {
     days: r.days === null || r.days === undefined ? null : r.days.split(",").filter(Boolean).map(Number),
     fromMin: r.from_min ?? null,
     untilMin: r.until_min ?? null,
+    firstTime: r.first_time === true,
+    branches: (typeof r.branches === "string" ? (JSON.parse(r.branches) as { id: number; name: string }[]) : (r.branches ?? [])).map((b) => ({ id: Number(b.id), name: b.name })),
   };
   const reason = promoBlocked(promo);
   return reason ? { ...promo, unusableReason: englishOf(reason), unusablePhrase: reason } : promo;
@@ -9475,17 +9484,22 @@ const promoBlockedReason = (p: PromoCode): string | null => {
   return reason && englishOf(reason);
 };
 
+/**
+ * The code by this name good at this venue: its own, or another branch's that names this one. A name is unique among the
+ * codes good at any one venue (`createPromoCode` checks every venue a new code covers); the venue's own comes first.
+ */
 export async function getPromoCode(venueId: number, code: string): Promise<PromoCode | null> {
   const row = await getDb()
-    .prepare(`${PROMO_SELECT} WHERE p.venue_id = ? AND UPPER(p.code) = UPPER(?)`)
-    .get(venueId, code.trim()) as PromoRow | undefined;
+    .prepare(`${PROMO_SELECT} WHERE ${PROMO_AT_VENUE} AND UPPER(p.code) = UPPER(?) ORDER BY (p.venue_id = ?) DESC, p.id LIMIT 1`)
+    .get(venueId, venueId, code.trim(), venueId) as PromoRow | undefined;
   return row ? toPromo(row) : null;
 }
 
+/** The codes good at this venue: its own, and other branches' that name it (each says whose it is). */
 export async function listPromoCodes(venueId: number): Promise<PromoCode[]> {
   const rows = await getDb()
-    .prepare(`${PROMO_SELECT} WHERE p.venue_id = ? ORDER BY p.id DESC`)
-    .all(venueId) as PromoRow[];
+    .prepare(`${PROMO_SELECT} WHERE ${PROMO_AT_VENUE} ORDER BY p.id DESC`)
+    .all(venueId, venueId) as PromoRow[];
   return rows.map(toPromo);
 }
 
@@ -9510,6 +9524,10 @@ export async function createPromoCode(input: {
   /** Only for bookings wholly within these minutes of the day, in the venue's time (an end past 1440 is the next morning); null, all day. */
   fromMin?: number | null;
   untilMin?: number | null;
+  /** Only for a customer's first booking in the code's scope (`firstTimeRefusal`). */
+  firstTime?: boolean;
+  /** Other branches of the same business where the code is also good. */
+  branchIds?: number[];
   adminId: number;
 }): Promise<PromoEditResult> {
   return withTransaction(async () => {
@@ -9554,23 +9572,33 @@ export async function createPromoCode(input: {
         .get(input.venueId, input.sport);
       if (!has) return { ok: false, error: "That venue has no courts for that sport." };
     }
-    if (await getPromoCode(input.venueId, code))
-      return { ok: false, error: `${code} already exists at this venue.` };
+    // Other branches: of the same business, each once, never the venue itself.
+    const branchIds = [...new Set(input.branchIds ?? [])];
+    if (branchIds.some((b) => !Number.isInteger(b) || b <= 0 || b === input.venueId))
+      return { ok: false, error: "Choose other branches of this business." };
+    for (const b of branchIds) if (!(await sameBusiness(input.venueId, b))) return { ok: false, error: "A code can cover only branches of the same business." };
+    // One code by a name at any venue it is good at: here and at each branch named.
+    for (const at of [input.venueId, ...branchIds]) {
+      const there = await getPromoCode(at, code);
+      if (there) return { ok: false, error: at === input.venueId ? `${code} already exists at this venue.` : `${code} already exists at another branch it would cover.` };
+    }
 
     const info = await db
       .prepare(`
         INSERT INTO promo_codes (code, venue_id, sport, description, kind, value,
                                  min_hours, valid_from, valid_to, max_uses, max_per_customer, admin_id, combinable,
-                                 days, from_min, until_min)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 days, from_min, until_min, first_time)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         code, input.venueId, input.sport ?? null, input.description.trim(), input.kind,
         input.value, minHours, input.validFrom, input.validTo, input.maxUses ?? null, input.maxPerCustomer ?? null, input.adminId,
         input.combinable === true,
-        window.days === null ? null : window.days.join(","), window.fromMin, window.untilMin
+        window.days === null ? null : window.days.join(","), window.fromMin, window.untilMin, input.firstTime === true
       );
-    return { ok: true, promo: (await promoById(Number(info.lastInsertRowid)))! };
+    const id = Number(info.lastInsertRowid);
+    for (const b of branchIds) await db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(id, b);
+    return { ok: true, promo: (await promoById(id))! };
   });
 }
 
@@ -9638,8 +9666,87 @@ export type PromoQuote =
   | Refusal;
 
 /**
+ * Who a code is checked for: the signed-in account (null for a guest, the counter or a venue's API key) and the number
+ * booked with, and the bookings of this same request (the booking itself, its weekly series, its several courts), which
+ * are not earlier bookings.
+ */
+export interface PromoCustomer {
+  userId: number | null;
+  phone: string | null;
+  bookingId?: number;
+  seriesCode?: string | null;
+  groupCode?: string | null;
+}
+
+/**
+ * Where a first-time code's "first" is judged, and the key its one use per account is held by (`promo_uses.first_key`,
+ * migration 0400): its venue alone, or every branch of the business for a code that covers other branches.
+ */
+async function firstTimeScope(promo: PromoCode, userId: number): Promise<{ venues: string; param: number; key: string }> {
+  if ((promo.branches ?? []).length === 0) return { venues: "= ?", param: promo.venueId, key: `v${promo.venueId}:u${userId}` };
+  const b = (await getDb().prepare("SELECT business_id FROM venues WHERE id = ?").get(promo.venueId)) as { business_id: number | null } | undefined;
+  return {
+    venues: "IN (SELECT id FROM venues WHERE COALESCE(business_id, -id) = (SELECT COALESCE(business_id, -id) FROM venues WHERE id = ?))",
+    param: promo.venueId,
+    key: b?.business_id ? `b${b.business_id}:u${userId}` : `v${promo.venueId}:u${userId}`,
+  };
+}
+
+/**
+ * Why a first-time code does not go to this customer, or null where it does. "First time" (decided 12 December 2026,
+ * docs/features/pricing.md#first-time-codes): a signed-in account (never a number typed without one) that has, in the
+ * code's scope, no booking that is not cancelled, apart from those of this same request, and no pass or membership
+ * that is not void, by the account or with its number or the number booked with; and that has not taken a first-time
+ * discount there already (one, whichever code). Checked before booking and again in the claim's transaction, where the
+ * unique `first_key` decides between two requests at once.
+ */
+async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null): Promise<Refusal | null> {
+  if (!promo.firstTime) return null;
+  if (!customer || customer.userId === null) return refuse("PROMO_FIRST_TIME_SIGN_IN");
+  const scope = await firstTimeScope(promo, customer.userId);
+  const db = getDb();
+  // The number booked with and the account's own, as phone keys; none (a key of no digits) matches nothing.
+  const phones = `(NULLIF(phone_key(?), ''), (SELECT NULLIF(phone_key(u.phone), '') FROM users u WHERE u.id = ?))`;
+  const before = await db
+    .prepare(
+      `SELECT 1 FROM bookings b JOIN courts c ON c.id = b.court_id
+        WHERE c.venue_id ${scope.venues} AND b.status <> 'cancelled'
+          AND (b.user_id = ? OR b.phone_key IN ${phones})
+          AND b.id <> ? AND (b.series_code IS NULL OR b.series_code <> ?) AND (b.group_code IS NULL OR b.group_code <> ?)
+       UNION ALL
+       SELECT 1 FROM passes x WHERE x.venue_id ${scope.venues} AND x.status <> 'void' AND (x.user_id = ? OR phone_key(x.holder_phone) IN ${phones})
+       UNION ALL
+       SELECT 1 FROM memberships m WHERE m.venue_id ${scope.venues} AND m.status <> 'void' AND (m.user_id = ? OR phone_key(m.holder_phone) IN ${phones})
+       LIMIT 1`
+    )
+    .get(
+      scope.param, customer.userId, customer.phone ?? "", customer.userId, customer.bookingId ?? 0, customer.seriesCode ?? "", customer.groupCode ?? "",
+      scope.param, customer.userId, customer.phone ?? "", customer.userId,
+      scope.param, customer.userId, customer.phone ?? "", customer.userId
+    );
+  if (before) return refuse("PROMO_FIRST_TIME_ONLY");
+  // Taken already: by another week of this same weekly booking, or another court of it (the earlier check skips those).
+  if (await db.prepare("SELECT 1 FROM promo_uses WHERE first_key = ? AND booking_id <> ?").get(scope.key, customer.bookingId ?? 0))
+    return refuse("PROMO_FIRST_TIME_ONCE");
+  return null;
+}
+
+/** How many bookings this number has used a code on (its limit per customer counts them so, however typed). */
+async function promoUsesByPhone(promoId: number, phone: string): Promise<number> {
+  const mine = (await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM promo_uses u JOIN bookings b ON b.id = u.booking_id
+        WHERE u.promo_id = ? AND b.phone_key = phone_key(?) AND b.status = 'confirmed'`
+    )
+    .get(promoId, phone)) as { n: number | string };
+  return Number(mine.n);
+}
+
+/**
  * What a code would take off this particular booking, without claiming it.
  * The quote is advisory: the use count is only binding inside applyPromo().
+ * With the customer it is for (`customer`), a first-time code is checked for them, and a signed-in customer's own uses
+ * against the code's limit per customer.
  */
 export async function quotePromo(input: {
   venueId: number;
@@ -9651,6 +9758,7 @@ export async function quotePromo(input: {
   startMin?: number;
   endMin?: number;
   price: number;
+  customer?: PromoCustomer | null;
 }): Promise<PromoQuote> {
   const promo = await getPromoCode(input.venueId, input.code);
   if (!promo) return { ok: false, error: "That code is not valid at this venue." };
@@ -9672,10 +9780,61 @@ export async function quotePromo(input: {
   // An off-peak code: certain weekdays and hours of the day, in the venue's time.
   const outside = promoWindowRefusal(promo, input.date, input.startMin !== undefined && input.endMin !== undefined ? { start: input.startMin, end: input.endMin } : null);
   if (outside) return outside;
+  const notFirst = await firstTimeRefusal(promo, input.customer ?? null);
+  if (notFirst) return notFirst;
+  // A signed-in customer's own uses, before booking (the claim counts them again, by the number booked with).
+  if (promo.maxPerCustomer !== null && input.customer?.userId && input.customer.phone && input.customer.bookingId === undefined
+      && (await promoUsesByPhone(promo.id, input.customer.phone)) >= promo.maxPerCustomer)
+    return refuse("PROMO_YOUR_LIMIT");
 
   const discount = promoDiscount(promo, input.price);
   if (discount <= 0) return { ok: false, error: "This code takes nothing off that price." };
   return { ok: true, promo, discount };
+}
+
+/**
+ * A code checked on every week of a weekly booking before it is made (`GET /api/quote?weeks=N&promoCode=`), as the
+ * booking will claim it: each week on its own date, time and price (`quotePromo`), then, in date order, the uses each
+ * week takes from what is left: the code's uses, this customer's (a signed-in customer's earlier ones counted) and a
+ * first-time code's one. A week the booking will not make (`booked: false`) is null. Advisory, as `quotePromo` is: the
+ * booking claims each week again, and the form sends each week's price so that none is charged above it.
+ */
+export async function quotePromoWeeks(input: {
+  venueId: number;
+  code: string;
+  sport: Sport;
+  weeks: { date: string; hours: number; startMin: number; endMin: number; price: number; booked: boolean }[];
+  customer: PromoCustomer | null;
+}): Promise<(PromoQuote | null)[]> {
+  const out: (PromoQuote | null)[] = [];
+  const promo = await getPromoCode(input.venueId, input.code);
+  let usesLeft = promo?.maxUses != null ? promo.maxUses - promo.used : Infinity;
+  let mineLeft =
+    promo?.maxPerCustomer != null
+      ? promo.maxPerCustomer - (input.customer?.userId && input.customer.phone ? await promoUsesByPhone(promo.id, input.customer.phone) : 0)
+      : Infinity;
+  let firstLeft = promo?.firstTime ? 1 : Infinity;
+  for (const week of input.weeks) {
+    if (!week.booked) {
+      out.push(null);
+      continue;
+    }
+    const one = await quotePromo({ venueId: input.venueId, code: input.code, sport: input.sport, date: week.date, hours: week.hours, startMin: week.startMin, endMin: week.endMin, price: week.price, customer: input.customer });
+    if (!one.ok) {
+      out.push(one);
+      continue;
+    }
+    if (usesLeft <= 0) out.push(refuse("STK_USED_UP"));
+    else if (mineLeft <= 0) out.push(refuse("PROMO_YOUR_LIMIT"));
+    else if (firstLeft <= 0) out.push(refuse("PROMO_FIRST_TIME_ONCE"));
+    else {
+      usesLeft--;
+      mineLeft--;
+      firstLeft--;
+      out.push(one);
+    }
+  }
+  return out;
 }
 
 export type PromoApplyResult =
@@ -9708,6 +9867,7 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
 
   const court = await getCourt(booking.courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
+  const customer: PromoCustomer = { userId: row.user_id ?? null, phone: booking.phone, bookingId: booking.id, seriesCode: booking.seriesCode ?? null, groupCode: booking.groupCode ?? null };
   const asked = await getPromoCode(court.venueId, code);
   // One discount at a time, unless the venue and the code both allow a concession with it (lib/discounts.ts).
   // (A code that is not there at all: where no code could go with what is on the booking, that is the reason.)
@@ -9725,6 +9885,8 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
     // A code is for the court time, after member prices and concessions: a coach's fee is theirs, and
     // setup and cleanup fees and extras are not time, as with concessions.
     price: await courtBeforePromo(booking.id),
+    // Whose booking it is, for a first-time code: the account that made it (none from the counter or an API key).
+    customer,
   });
   if (!quote.ok) return quote;
 
@@ -9743,19 +9905,15 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
       const stacked = await stackRefusal(booking.id, { kind: "promo", combinable: fresh.combinable === true });
       if (stacked) throw new PromoRefused(stacked);
       // One customer cannot take a code's every use: counted by phone, however it is typed.
-      if (fresh.maxPerCustomer !== null) {
-        const mine = (await db
-          .prepare(
-            `SELECT COUNT(*) AS n FROM promo_uses u JOIN bookings b ON b.id = u.booking_id
-              WHERE u.promo_id = ? AND b.phone_key = phone_key(?) AND b.status = 'confirmed'`
-          )
-          .get(fresh.id, booking.phone)) as { n: number | string };
-        if (Number(mine.n) >= fresh.maxPerCustomer) throw new Error("LIMIT");
-      }
+      if (fresh.maxPerCustomer !== null && (await promoUsesByPhone(fresh.id, booking.phone)) >= fresh.maxPerCustomer) throw new Error("LIMIT");
+      // A first-time code: asked again here; between two requests at once, the unique key on the use decides (migration 0400).
+      const notFirst = await firstTimeRefusal(fresh, customer);
+      if (notFirst) throw new PromoRefused(notFirst);
+      const firstKey = fresh.firstTime && customer.userId !== null ? (await firstTimeScope(fresh, customer.userId)).key : null;
       // The use counts itself on the code's row, where the database refuses one past its limit (migration 0165).
       await db.prepare(
-        "INSERT INTO promo_uses (promo_id, booking_id, discount) VALUES (?, ?, 0)"
-      ).run(fresh.id, booking.id);
+        "INSERT INTO promo_uses (promo_id, booking_id, discount, first_key) VALUES (?, ?, 0, ?)"
+      ).run(fresh.id, booking.id, firstKey);
       // Worked out on the live price, after member prices and concessions, and shared between the places.
       const done = await allocatePromo(booking.id);
       if (!done || done.discount <= 0) throw new Error("BLOCKED:This code takes nothing off that price.");
@@ -9769,6 +9927,7 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
     if (err instanceof Error && err.message.startsWith("BLOCKED:"))
       return { ok: false, error: err.message.slice("BLOCKED:".length) };
     if (err instanceof Error && err.message === "LIMIT") return refuse("PROMO_YOUR_LIMIT");
+    if (isFirstTimeTaken(err)) return refuse("PROMO_FIRST_TIME_ONCE");
     if (isUniqueViolation(err, "promo_uses"))
       return refuse("PROMO_ALREADY_USED");
     if (isPromoUsedUp(err)) return refuse("STK_USED_UP");
@@ -9790,6 +9949,12 @@ class PromoRefused extends Error {
   constructor(readonly refusal: Refusal) {
     super("PROMO_REFUSED");
   }
+}
+
+/** The database refusing an account's second first-time discount in one scope (migration 0400). */
+function isFirstTimeTaken(err: unknown): boolean {
+  const e = err as { code?: string; message?: string; constraint?: string } | null;
+  return !!e && e.code === "23505" && `${e.constraint ?? ""} ${e.message ?? ""}`.includes("promo_uses_first_once");
 }
 
 /** The database refusing a use past a code's limit (migration 0165). */

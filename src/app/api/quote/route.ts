@@ -4,7 +4,7 @@ import { readTime, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
-import { courtsForAnyBooking, getCourt, quotePromo, quoteFor } from "@/lib/store";
+import { courtsForAnyBooking, getCourt, quotePromo, quotePromoWeeks, quoteFor } from "@/lib/store";
 import { MAX_GROUP_COURTS, MAX_SERIES_WEEKS, type Sport } from "@/lib/types";
 import { addDays, isValidDateString } from "@/lib/time";
 import { MAX_NAMED, selectionForAccount } from "@/lib/participant-bookings";
@@ -31,8 +31,11 @@ export const dynamic = "force-dynamic";
  * `promoCode` checks a code against it as the booking will (lib/store.ts
  * `quotePromo`): `promo` is `{ ok: true, code, kind, value, combinable,
  * discount }` (the discount on this court's time before any concession), or
- * `{ ok: false, error, code? }` with the reason. Advisory: the booking checks
- * it again, with its use limits, when it is made. `weeks=N` (2 to the most a
+ * `{ ok: false, error, code? }` with the reason (`firstTime` says a code is for a
+ * first booking, checked for the signed-in customer). Advisory: the booking checks
+ * it again, with its use limits, when it is made. With `weeks`, each week of
+ * `series` carries its own `promo`, every week checked in turn for its uses
+ * (`quotePromoWeeks`), null for a week not booked. `weeks=N` (2 to the most a
  * weekly booking may run) prices the same court and time on each of the N
  * weekly dates from `date`, as a weekly booking prices each week on its own
  * date (`series`: each week's `date`, `total`, `court`, `fees`, `lights` and
@@ -104,7 +107,7 @@ export async function GET(req: NextRequest) {
   const weeksAsked = q.get("weeks") !== null ? Number(q.get("weeks")) : 1;
   if (!Number.isInteger(weeksAsked) || weeksAsked < 1 || weeksAsked > MAX_SERIES_WEEKS)
     return NextResponse.json({ error: `weeks must be between 1 and ${MAX_SERIES_WEEKS}.` }, { status: 400 });
-  let series: { date: string; total: number; court: number; fees: number; lights: number; allowed: boolean }[] | undefined;
+  let series: { date: string; total: number; court: number; fees: number; lights: number; allowed: boolean; promo?: Record<string, unknown> | null }[] | undefined;
   if (weeksAsked > 1) {
     series = [{ date, total: priced.quote.total, court: priced.quote.court, fees: priced.quote.fees, lights: priced.quote.lights, allowed: priced.allowed }];
     for (let week = 1; week < weeksAsked; week++) {
@@ -168,23 +171,29 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // A code typed in the form, checked before booking as the booking checks it, on this court's time.
+  // A code typed in the form, checked before booking as the booking checks it, on this court's time: for the signed-in
+  // customer (a first-time code, their own uses), as the booking will be.
   const asked = (q.get("promoCode") ?? "").trim().slice(0, 40);
   let promo: Record<string, unknown> | undefined;
   if (asked) {
-    const checked = await quotePromo({
-      venueId: court.venueId,
-      code: asked,
-      sport: activity ?? court.sport,
-      date,
-      hours: (priced.span.end - priced.span.start) / 60,
-      startMin: priced.span.start,
-      endMin: priced.span.end,
-      price: priced.quote.court,
-    });
-    promo = checked.ok
-      ? { ok: true, code: checked.promo.code, kind: checked.promo.kind, value: checked.promo.value, combinable: checked.promo.combinable === true, discount: checked.discount }
-      : { ok: false, error: checked.error, ...(checked.code ? { code: checked.code } : {}), ...(checked.vars ? { vars: checked.vars } : {}) };
+    const customer = user ? { userId: user.id, phone: user.phone } : null;
+    const said = (checked: Awaited<ReturnType<typeof quotePromo>>) =>
+      checked.ok
+        ? { ok: true, code: checked.promo.code, kind: checked.promo.kind, value: checked.promo.value, combinable: checked.promo.combinable === true, firstTime: checked.promo.firstTime === true, discount: checked.discount }
+        : { ok: false, error: checked.error, ...(checked.code ? { code: checked.code } : {}), ...(checked.vars ? { vars: checked.vars } : {}) };
+    const hours = (priced.span.end - priced.span.start) / 60;
+    const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end };
+    promo = said(await quotePromo({ ...where, date, price: priced.quote.court, customer }));
+    // A weekly booking: the code on every week, each on its own date and price and in turn for its uses, as the
+    // booking will claim it (a week it would not cover is said, with why); a week not booked, nothing.
+    if (series) {
+      const weeks = await quotePromoWeeks({
+        ...where,
+        customer,
+        weeks: series.map((w, i) => ({ date: w.date, hours, startMin: priced.span.start, endMin: priced.span.end, price: w.court, booked: i === 0 || w.allowed })),
+      });
+      series = series.map((w, i) => ({ ...w, promo: weeks[i] ? said(weeks[i]!) : null }));
+    }
   }
 
   return NextResponse.json({
