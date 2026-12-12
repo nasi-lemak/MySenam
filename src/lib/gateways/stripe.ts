@@ -84,6 +84,8 @@ interface Invoice {
 interface Subscription {
   id: string;
   object: "subscription";
+  /** Why it ended (`customer.subscription.deleted`): `payment_failed` when its payments kept failing. */
+  cancellation_details?: { reason?: string | null } | null;
 }
 
 interface Refund {
@@ -436,7 +438,8 @@ export const stripe: PaymentGateway = {
         verify: async () => null,
         verifySubscription: async (account): Promise<SubscriptionEvent | null> => {
           if (!stripeSignatureValid(body, signature, account.credentials.webhookSecret)) return null;
-          if (object.object === "subscription") return { kind: "ended", subscriptionId };
+          if (object.object === "subscription")
+            return { kind: "ended", subscriptionId, failed: object.cancellation_details?.reason === "payment_failed" };
           return {
             kind: "renewed",
             subscriptionId,

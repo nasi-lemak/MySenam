@@ -79,6 +79,18 @@ describe("walking in or booking a time", () => {
     expect(within(card).getByRole("link", { name: "How to get in" }).getAttribute("href")).toBe(`/venue/4?date=${DATE}&sport=gym&via=marketplace#entry`);
   });
 
+  it("shows a day pass the venue sells online beside walking in, how it differs, and links to buying it on the venue's page (item 38)", async () => {
+    walkIns = [{ ...WALK_IN, dayPass: { productId: 12, name: "Day Pass", price: 25, validDays: 30 } }, { ...WALK_IN, venue: { ...WALK_IN.venue, id: 5, name: "No Pass Gym" } }];
+    render(<SearchClient sports={["gym"]} start={{ sport: "gym", date: DATE }} />);
+    await settle();
+    const offer = screen.getByTestId("walk-in-day-pass-4");
+    expect(offer.textContent).toContain("Day pass: Day Pass, RM25");
+    expect(offer.textContent).toContain("in and out all day on the day you first use it, within 30 days");
+    expect(offer.textContent).toContain("A walk-in is one entry, paid at the desk.");
+    expect(within(offer).getByRole("link", { name: "Buy a day pass" }).getAttribute("href")).toBe("/venue/4?via=marketplace#passes");
+    expect(screen.queryByTestId("walk-in-day-pass-5")).toBeNull();
+  });
+
   it("books a time when asked, with the times back, and keeps the choice in the address", async () => {
     render(<SearchClient sports={["gym"]} start={{ sport: "gym", date: DATE }} />);
     await settle();

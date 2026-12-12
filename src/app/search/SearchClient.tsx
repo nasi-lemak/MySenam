@@ -500,7 +500,10 @@ function PeopleStepper({ t, value, onChange }: { t: T; value: number; onChange: 
  * The places letting people in for the activity on the day, with no time to
  * choose (lib/store.ts `searchShape`): when, what a walk-in costs at the desk
  * or that only members and pass holders come in, how full it is now on the
- * day itself, and the way to the venue's own "come in" section.
+ * day itself, and the way to the venue's own "come in" section. Where the
+ * venue sells a day pass online, its name, price and how long it may be used
+ * in, how it differs from a walk-in, and a link to buying it on the venue's
+ * page (its *Passes*: the purchase there, none of its own here).
  */
 function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: WalkInResult[]; covers: Record<string, Photo>; date: string; nearQuery: string }) {
   return (
@@ -537,6 +540,21 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
                 {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
                 {w.level && <span className="text-slate-600"> · {t("nbk.now", { level: t(`busy.${w.level}`) })}</span>}
               </div>
+              {w.dayPass && (
+                <div className="mt-1 text-sm" data-testid={`walk-in-day-pass-${w.venue.id}`}>
+                  <span className="font-medium text-fg">{t("nbk.dayPass", { name: w.dayPass.name, price: money(w.dayPass.price) })}</span>
+                  <span className="block text-xs text-slate-600">
+                    {w.dayPass.validDays > 1 ? t("walkin.dayPassHow", { n: w.dayPass.validDays }) : t("walkin.dayPassHowOne")}
+                    {w.price !== null && ` ${t("walkin.vsWalkIn")}`}
+                  </span>
+                  <Link
+                    href={`/venue/${w.venue.id}?${sourceQuery("marketplace")}#passes`}
+                    className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700 underline"
+                  >
+                    {t("walkin.dayPassBuy")}
+                  </Link>
+                </div>
+              )}
             </div>
             <div className="text-right text-sm">
               {w.price === null ? (

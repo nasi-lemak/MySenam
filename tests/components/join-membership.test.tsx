@@ -52,6 +52,9 @@ describe("a membership that renews itself", () => {
       />
     );
     expect(screen.getByText(/Renews by itself when this membership ends on 2027-01-20/)).toBeTruthy();
+    // Never asked to renew by hand what renews by itself (item 13).
+    expect(screen.getByText(/renews by itself, so there is nothing to renew here/)).toBeTruthy();
+    expect(screen.queryByText(/You can renew online from/)).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
     await act(async () => {

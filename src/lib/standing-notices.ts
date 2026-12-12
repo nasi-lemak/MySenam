@@ -1,9 +1,13 @@
+import { createHash } from "crypto";
 import { getDb } from "./db";
 import { cancelPolicy, strikesFor } from "./cancel-policy";
 import { isLocale, translator, type Locale } from "./i18n";
 import { linkIn } from "./link-locale";
 import { suspendedOn } from "./membership-suspensions";
 import { accountLocale, baseUrl, enqueue } from "./outbox";
+import { benefitWords } from "./membership-words";
+import { renewalsToTell, type RenewalStanding } from "./membership-renewals";
+import { longDate, money } from "./region";
 import { declaredAdult } from "./player-profiles";
 import { siteName } from "./site";
 import { addDays, todayISO } from "./time";
@@ -24,6 +28,13 @@ import { addDays, todayISO } from "./time";
  *   is bought), nor a membership that renews itself, has a later term, or is suspended. A booking marked a no-show where the venue
  *   counts strikes is written about once (`tellStrike`): which strike it is, what happens at the limit, and whom to ask.
  *   No WhatsApp: there is no approved template for any of it. An account that said it is under 18 is not written to.
+ * - **Renewals** (the owner's brief of 12 December 2026, item 13; `tellRenewals`, with the same look): where each membership stands
+ *   is lib/membership-renewals.ts. A membership that renews by itself is written about once before it renews (within
+ *   EXPIRY_DAYS: the date, the amount the card is charged, and, where the plan has changed since the term was sold, what the
+ *   next term gives), and once more only if the venue changes the plan's benefits again before then; once if its renewal
+ *   has not been paid RENEWAL_LATE_DAYS after it ended; and once when the gateway stops it after its payments kept failing.
+ *   The notice of a membership that does not renew by itself, and of a pass, names where to renew or buy another online
+ *   where the venue sells it so, and the counter otherwise. Never a manual renewal for one that renews by itself.
  * - What is not done: gift vouchers have no recipient address (only the buyer's), so they are for staff only; strikes by late
  *   cancellation are the customer's own act and are not written about; no second reminder close to the end.
  */
@@ -195,9 +206,18 @@ async function accountReader(userId: number): Promise<{ email: string; locale: L
 }
 
 /** Queue one email in the reader's language: `key.s` for the subject and `key.b` for the body, under `dedupeKey`. */
-async function write(venueId: number, to: { email: string; locale: Locale; name: string }, key: string, vars: Record<string, string | number>, link: string, dedupeKey: string): Promise<void> {
+async function write(
+  venueId: number,
+  to: { email: string; locale: Locale; name: string },
+  key: string,
+  vars: Record<string, string | number>,
+  link: string,
+  dedupeKey: string,
+  /** Further paragraphs, already in the reader's language. */
+  more: string[] = []
+): Promise<void> {
   const t = translator(to.locale, siteName());
-  const text = `${t("mail.hi", { name: to.name })}\n\n${t(`${key}.b` as "ppl.mail.expiry.pass.b", { ...vars, link: linkIn(link, to.locale) })}\n\n${siteName()}`;
+  const text = [t("mail.hi", { name: to.name }), t(`${key}.b` as "ppl.mail.expiry.pass.b", { ...vars, link: linkIn(link, to.locale) }), ...more, siteName()].join("\n\n");
   await enqueue({
     venueId,
     kind: "customer_notice",
@@ -228,7 +248,7 @@ export async function tellExpiring(now = new Date(), force = false): Promise<num
   const old = `datetime('now', '-${MIN_AGE_DAYS} days')`;
   const passes = (await db
     .prepare(
-      `SELECT p.id, p.venue_id, v.name AS venue, p.name, p.user_id, p.expires_on,
+      `SELECT p.id, p.venue_id, v.name AS venue, p.name, p.user_id, p.expires_on, p.product_id,
               p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0) AS left
          FROM passes p JOIN venues v ON v.id = p.venue_id
         WHERE p.status = 'active' AND p.user_id IS NOT NULL AND p.expires_on BETWEEN ? AND ? AND p.created_at <= ${old}
@@ -236,16 +256,21 @@ export async function tellExpiring(now = new Date(), force = false): Promise<num
           AND v.suspended_at IS NULL AND v.closed_at IS NULL
         ORDER BY p.id LIMIT 500`
     )
-    .all(today, addDays(today, EXPIRY_DAYS))) as { id: number; venue_id: number; venue: string; name: string; user_id: number; expires_on: string; left: number | string }[];
+    .all(today, addDays(today, EXPIRY_DAYS))) as { id: number; venue_id: number; venue: string; name: string; user_id: number; expires_on: string; product_id: number | null; left: number | string }[];
+  const { buyAgainPaths } = await import("./pass-purchases");
   for (const p of passes) {
     const reader = await accountReader(p.user_id);
     if (!reader) continue;
-    await write(p.venue_id, reader, "ppl.mail.expiry.pass", { venue: p.venue, what: p.name, date: p.expires_on, left: Number(p.left) }, link, `expiring:pass:${p.id}:${p.expires_on}`);
+    // Where to buy another: the venue's page where it still sells this pass online (lib/pass-purchases.ts), else nothing said.
+    const again = (await buyAgainPaths(p.user_id, [{ id: p.id, venueId: p.venue_id, productId: p.product_id }])).get(p.id);
+    const t = translator(reader.locale, siteName());
+    const more = again ? [t("rn.mail.passAgain", { link: linkIn(`${baseUrl()}${again}`, reader.locale) })] : [];
+    await write(p.venue_id, reader, "ppl.mail.expiry.pass", { venue: p.venue, what: p.name, date: p.expires_on, left: Number(p.left) }, link, `expiring:pass:${p.id}:${p.expires_on}`, more);
     written++;
   }
   const rows = (await db
     .prepare(
-      `SELECT m.id, m.venue_id, v.name AS venue, m.user_id, m.expires_on
+      `SELECT m.id, m.venue_id, v.name AS venue, m.user_id, m.expires_on, m.holder_participant_id
          FROM memberships m JOIN venues v ON v.id = m.venue_id
         WHERE m.status = 'active' AND m.user_id IS NOT NULL AND m.expires_on BETWEEN ? AND ? AND m.created_at <= ${old} AND v.suspended_at IS NULL AND v.closed_at IS NULL
           AND NOT ${suspendedOn("m")}
@@ -253,14 +278,65 @@ export async function tellExpiring(now = new Date(), force = false): Promise<num
           AND NOT EXISTS (SELECT 1 FROM memberships n WHERE n.venue_id = m.venue_id AND n.id <> m.id AND n.status = 'active' AND n.holder_phone = m.holder_phone AND n.expires_on > m.expires_on)
         ORDER BY m.id LIMIT 500`
     )
-    .all(today, addDays(today, EXPIRY_DAYS), today, today)) as { id: number; venue_id: number; venue: string; user_id: number; expires_on: string }[];
+    .all(today, addDays(today, EXPIRY_DAYS), today, today)) as { id: number; venue_id: number; venue: string; user_id: number; expires_on: string; holder_participant_id: number | null }[];
+  const { renewPath } = await import("./entitlements");
   for (const m of rows) {
     const reader = await accountReader(m.user_id);
     if (!reader) continue;
-    await write(m.venue_id, reader, "ppl.mail.expiry.membership", { venue: m.venue, date: m.expires_on }, link, `expiring:membership:${m.id}:${m.expires_on}`);
+    // It does not renew by itself (the query above): renewed on the venue's page where it sells a plan for it online, else asked at the venue.
+    const renew = await renewPath(m.venue_id, m.holder_participant_id !== null);
+    if (renew) await write(m.venue_id, reader, "rn.mail.expiringOnline", { venue: m.venue, date: m.expires_on }, `${baseUrl()}${renew}`, `expiring:membership:${m.id}:${m.expires_on}`);
+    else await write(m.venue_id, reader, "ppl.mail.expiry.membership", { venue: m.venue, date: m.expires_on }, link, `expiring:membership:${m.id}:${m.expires_on}`);
+    written++;
+  }
+  return written + (await tellRenewals(today));
+}
+
+/**
+ * Write about memberships that renew by itself (see the top), from where each stands (lib/membership-renewals.ts): before it
+ * renews, when its renewal has not been paid, and when its renewal failed. Each once, by its own key. Answers how many.
+ */
+async function tellRenewals(today: string): Promise<number> {
+  let written = 0;
+  const account = `${baseUrl()}/account`;
+  for (const r of await renewalsToTell(EXPIRY_DAYS, today)) {
+    const notice = renewalNotice(r, today);
+    if (!notice) continue;
+    const reader = await accountReader(r.userId);
+    if (!reader) continue;
+    const t = translator(reader.locale, siteName());
+    const who = r.holderName ? t("rn.mail.for", { name: r.holderName }) : "";
+    const vars = { venue: r.venueName, date: longDate(r.expiresOn, reader.locale, false), who };
+    const more: string[] = [];
+    let key: string;
+    if (r.state.kind === "scheduled") {
+      key = "rn.mail.scheduled";
+      Object.assign(vars, { on: longDate(r.state.on, reader.locale, false), amount: money(r.state.amount) });
+      // The plan changed since this term was sold: the next term takes it as it is then (ADR 0071). Said before it is charged.
+      if (r.state.next)
+        more.push(t("rn.mail.changed", { on: longDate(r.state.on, reader.locale, false), list: benefitWords(t, { benefits: { ...r.state.next, source: "sold", version: null, tierVersion: null } }).join(" · ") }));
+      more.push(t("rn.mail.stop", { link: linkIn(`${baseUrl()}/venue/${r.venueId}#membership`, reader.locale) }));
+    } else key = r.state.kind === "due" ? "rn.mail.due" : "rn.mail.failed";
+    if (r.state.kind === "failed" && r.state.renew) more.push(t("rn.mail.renewOnline", { link: linkIn(`${baseUrl()}${r.state.renew}`, reader.locale) }));
+    if (r.state.kind === "failed" && !r.state.renew) more.push(t("rn.mail.renewCounter", { venue: r.venueName }));
+    await write(r.venueId, reader, key, vars, account, notice, more);
     written++;
   }
   return written;
+}
+
+/** The key a renewal is written about under, or null where it is not written about now (see the top). */
+function renewalNotice(r: RenewalStanding, today: string): string | null {
+  const s = r.state;
+  if (s.kind === "scheduled") {
+    // Before it renews, once a term; again only if the plan's benefits change again before then (`next` changes).
+    if (r.expiresOn < today || r.young || r.suspended) return null;
+    const terms = s.next ? createHash("sha256").update(JSON.stringify(s.next)).digest("hex").slice(0, 12) : "same";
+    return `renewing:${r.membershipId}:${r.expiresOn}:${terms}`;
+  }
+  if (s.kind === "due") return r.expiresOn >= addDays(today, -EXPIRY_DAYS) ? `renewal-due:${r.membershipId}:${r.expiresOn}` : null;
+  if (s.kind === "failed") return r.stoppedRecently && r.subscriptionId !== null ? `renewal-failed:${r.subscriptionId}` : null;
+  return null;
 }
 
 /**

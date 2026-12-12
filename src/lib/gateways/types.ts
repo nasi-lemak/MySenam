@@ -123,7 +123,7 @@ export interface PaymentResult {
  */
 export type SubscriptionEvent =
   | { kind: "renewed"; subscriptionId: string; /** The gateway's id for this charge. */ chargeId: string; amountMinor: number; paidAt: string | null }
-  | { kind: "ended"; subscriptionId: string };
+  | { kind: "ended"; subscriptionId: string; /** Ended by the gateway because its payments kept failing. */ failed?: boolean };
 
 /** A customer disputing a payment with their bank: opened, moving on, or decided. */
 export interface DisputeEvent {

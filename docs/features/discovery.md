@@ -363,6 +363,20 @@ lets nobody walk in, or whose hours that day are over, is not listed
 the times, as ever. Nearest first near somewhere, else by name
 (`searchShape` in `src/lib/store.ts`).
 
+**A day pass beside walking in** (the owner's brief of 12 December 2026,
+item 38). Where the venue sells a [day pass](pricing.md#day-passes) online
+that admits on one of those resources (a product marked *Day pass* and *Also
+sold online*, not retired, for that activity or any, at a venue taking
+payment online and not private), its card also names the cheapest: *Day
+pass: Climb day, RM25*, how it is used (*bought online, then in and out all
+day on the day you first use it, within 30 days of buying it*; *on the day
+you buy it* for a one-day pass), how it differs from walking in where a
+walk-in is sold (*A walk-in is one entry, paid at the desk*), and *Buy a day
+pass*, to the passes on the venue's page, whose purchase sells it
+([buying a pass online](pricing.md#buying-a-pass-online)). Search prices and
+sells nothing itself (`dayPassOffers` in `src/lib/store.ts`;
+`tests/drop-in-offer.test.ts`, `tests/components/search-shape.test.tsx`).
+
 **How many.** Where one booking of the activity counts people (places on a
 resource with them, players on a court priced per player), the form asks
 *People*, one tap down or up from 1 to 12, as many as one booking names. On a

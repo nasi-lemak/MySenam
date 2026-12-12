@@ -726,7 +726,7 @@ async function holdUnapplied(row: PaymentRow, result: PaymentResult, check: Extr
   if (row.purpose === "coach" && row.coach_change_id) await (await import("./lesson-coaches")).releaseCoachPage(row.coach_change_id, row.coach_attempt ?? null);
   if (result.subscriptionId) {
     await db.prepare("UPDATE online_payments SET subscription_id = ? WHERE id = ?").run(result.subscriptionId, row.id);
-    await stopSubscription(result.subscriptionId);
+    await stopSubscription(result.subscriptionId, "bought_nothing");
   }
   await tellPayerNotApplied(row.id);
   return true;
@@ -912,7 +912,7 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
     })();
     const fresh = await db.prepare("SELECT * FROM online_payments WHERE id = ?").get(row.id) as PaymentRow;
     // Paid for nothing it can give: no more charges either.
-    if (fresh.membership_id == null && fresh.subscription_id) await stopSubscription(fresh.subscription_id);
+    if (fresh.membership_id == null && fresh.subscription_id) await stopSubscription(fresh.subscription_id, "bought_nothing");
     return { payment: await toPayment(fresh), newlyPaid: [] };
   }
 
@@ -2783,9 +2783,10 @@ export async function settleSubscription(provider: string, event: SubscriptionEv
     | undefined;
   if (!sub) return;
   if (event.kind === "ended") {
+    // Why, for the member (lib/membership-renewals.ts): its payments kept failing, or ended there for another reason.
     await db
-      .prepare("UPDATE membership_subscriptions SET status = 'stopped', stopped_at = datetime('now') WHERE id = ? AND status = 'active'")
-      .run(sub.id);
+      .prepare("UPDATE membership_subscriptions SET status = 'stopped', stopped_at = datetime('now'), stopped_why = ? WHERE id = ? AND status = 'active'")
+      .run(event.failed ? "payment_failed" : "gateway", sub.id);
     return;
   }
   const user = sub.user_id
@@ -2809,8 +2810,11 @@ export async function settleSubscription(provider: string, event: SubscriptionEv
     await db.prepare("UPDATE membership_subscriptions SET membership_id = ? WHERE id = ?").run(made.membership_id, sub.id);
 }
 
-/** Stop a subscription at the gateway and here. Why it could not be, or null. */
-async function stopSubscription(subscriptionId: string): Promise<string | null> {
+/** Why a renewal was stopped here (migration 0405): the member, the venue, a charge that bought nothing, a dispute. */
+type StoppedWhy = "member" | "venue" | "bought_nothing" | "disputed";
+
+/** Stop a subscription at the gateway and here, saying why. Why it could not be, or null. */
+async function stopSubscription(subscriptionId: string, stoppedWhy: StoppedWhy): Promise<string | null> {
   const db = getDb();
   const sub = (await db
     .prepare("SELECT id, provider, status FROM membership_subscriptions WHERE subscription_id = ?")
@@ -2829,8 +2833,8 @@ async function stopSubscription(subscriptionId: string): Promise<string | null> 
   if (why) return why;
   if (sub)
     await db
-      .prepare("UPDATE membership_subscriptions SET status = 'stopped', stopped_at = datetime('now') WHERE id = ? AND status = 'active'")
-      .run(sub.id);
+      .prepare("UPDATE membership_subscriptions SET status = 'stopped', stopped_at = datetime('now'), stopped_why = ? WHERE id = ? AND status = 'active'")
+      .run(stoppedWhy, sub.id);
   return null;
 }
 
@@ -2935,7 +2939,7 @@ export async function stopRenewal(userId: number, renewalId: number): Promise<{ 
     .prepare("SELECT subscription_id FROM membership_subscriptions WHERE id = ? AND user_id = ? AND status = 'active'")
     .get(renewalId, userId)) as { subscription_id: string } | undefined;
   if (!row) return { ok: false, error: "That membership is not renewing." };
-  const why = await stopSubscription(row.subscription_id);
+  const why = await stopSubscription(row.subscription_id, "member");
   return why ? { ok: false, error: why } : { ok: true };
 }
 
@@ -2944,7 +2948,7 @@ export async function stopRenewalOf(membershipId: number): Promise<string | null
   const row = (await getDb()
     .prepare("SELECT subscription_id FROM membership_subscriptions WHERE membership_id = ? AND status = 'active'")
     .get(membershipId)) as { subscription_id: string } | undefined;
-  return row ? stopSubscription(row.subscription_id) : null;
+  return row ? stopSubscription(row.subscription_id, "venue") : null;
 }
 
 // ------------------------------------------------------------ disputes (chargebacks)
@@ -3291,7 +3295,7 @@ async function takeBackWhatItBought(payment: PaymentRow, amount: number): Promis
         const { flagAfterMembershipLoss } = await import("./membership-flags");
         await flagAfterMembershipLoss(payment.membership_id, "revoked");
       }
-      if (payment.subscription_id) await stopSubscription(payment.subscription_id);
+      if (payment.subscription_id) await stopSubscription(payment.subscription_id, "disputed");
       break;
     case "pass":
       // A pass goes on any loss, as a membership does: its receipt is credited for what went back.

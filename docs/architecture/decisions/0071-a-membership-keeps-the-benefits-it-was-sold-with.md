@@ -55,3 +55,11 @@
 - **No way to give current members an improvement** (apply a better edit to terms already sold): none was asked for. A manager can end a term and sell another, or wait for the renewal.
 - **Pass options do not show the date a pass ends**; the order is the rule, the date is not yet on the label (it needs a phrase in each language).
 - **Not checked against a real gateway:** renewals are tested through the same sale function a charge reaches (`sellMembership`), not a live Stripe charge.
+
+## Amendment, 12 December 2026: the member is told before a changed renewal
+
+The first item left open is built (the owner's brief of 12 December 2026, item 13): a member whose membership renews by itself is emailed once within 14 days
+before it renews, with the date and the plan's price, and, where the plan's benefits differ from what the term was sold with, what the next term gives; one more
+email follows only if the plan changes again before then, and the account page says the same ([where a renewal stands](../../features/pricing.md#where-a-renewal-stands);
+`lib/membership-renewals.ts`). Nothing about this decision changes: the term keeps its snapshot and the renewal still takes the plan as it is then. There is no
+minimum notice before a changed renewal is charged (known limitations, B-NEW-renewals-2).

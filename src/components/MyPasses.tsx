@@ -8,19 +8,26 @@ import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
 import { lengthLabel } from "@/lib/length-label";
 import { longDate } from "@/lib/region";
+import Link from "next/link";
 
 /**
  * The signed-in customer's multi-visit passes. Each says whose place it pays (FAM-11): a pass for one person's place pays
- * only that person's (a child's, or the holder's own), so the card names them; a pass for a whole booking says so.
+ * only that person's (a child's, or the holder's own), so the card names them; a pass for a whole booking says so. One
+ * nearly used up, used up or ending, whose pass the venue still sells online, links to buying another on the venue's page
+ * (`again`, from /api/my/passes): the venue page's purchase, not one of its own.
  */
 export default function MyPasses() {
   const t = useT();
   const [passes, setPasses] = useState<Pass[] | null>(null);
+  const [again, setAgain] = useState<Record<string, string>>({});
 
   useEffect(() => {
     fetch("/api/my/passes", { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
-      .then((data) => setPasses(data?.passes ?? []))
+      .then((data) => {
+        setPasses(data?.passes ?? []);
+        setAgain(data?.again ?? {});
+      })
       .catch(() => setPasses([]));
   }, []);
 
@@ -102,6 +109,11 @@ export default function MyPasses() {
               <p className="mt-3 text-xs text-slate-500">
                 {pass.unusableReason ?? t("passes.validUntil", { date: longDate(pass.expiresOn, t.locale, false) })}
               </p>
+              {again[pass.id] && (
+                <Link href={again[pass.id]} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700 underline" data-testid={`pass-again-${pass.id}`}>
+                  {t("rn.pass.again")}
+                </Link>
+              )}
             </div>
           );
         })}

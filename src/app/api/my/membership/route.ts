@@ -4,16 +4,22 @@ import { listMembershipsFor } from "@/lib/store";
 import { startMembershipPayment, stopRenewal } from "@/lib/payments";
 import { changeCovers, pendingPurchasesFor, readPurchaseRequest, setNextCovers } from "@/lib/membership-purchases";
 import { rateLimit } from "@/lib/rate-limit";
+import { renewalsOf } from "@/lib/membership-renewals";
 
 export const dynamic = "force-dynamic";
 
-/** The signed-in customer's memberships, and purchases still waiting on their payment. */
+/**
+ * The signed-in customer's memberships, purchases still waiting on their payment, and where each membership stands on
+ * renewing (`renewals`, lib/membership-renewals.ts: renews by itself on a date for an amount, paused, not paid, failed,
+ * stopped, renewed by buying it again, or already renewed).
+ */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   return NextResponse.json({
     memberships: await listMembershipsFor(user.id),
     pending: await pendingPurchasesFor(user.id),
+    renewals: (await renewalsOf(user.id)).map((r) => ({ membershipId: r.membershipId, state: r.state })),
   });
 }
 

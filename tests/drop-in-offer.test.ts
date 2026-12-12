@@ -109,3 +109,41 @@ describe("dropping in, on the front page", () => {
     }
   });
 });
+
+describe("a day pass beside walking in, in search (item 38)", () => {
+  it("names the venue's cheapest day pass for the activity that it sells online, and nothing where it sells none online", async () => {
+    const { savePaymentSettings } = await import("../src/lib/payments");
+    const { createPassProduct } = await import("../src/lib/pass-products");
+    const { getDb } = await import("../src/lib/db");
+    const sells = await venue("Day Pass Gym");
+    const floor = await resource(sells, "climbing", 12);
+    expect((await updatePolicy({ court: floor }, { entryMode: true, entryPrice: 15 })).ok).toBe(true);
+    const saved = await savePaymentSettings(sells, { provider: "billplz", apiKey: "api-key-day", collectionId: "colday", xSignatureKey: "sig-day-pass-key", sandbox: true, enabled: true });
+    if (!saved.ok) throw new Error(saved.error);
+    const product = async (name: string, price: number, over: Record<string, unknown> = {}) => {
+      const made = await createPassProduct(sells, { name, kind: "session", entries: 1, price, validDays: 30, scope: "participant", dayPass: true, soldOnline: true, ...over }, null);
+      if (!made.ok) throw new Error(made.error);
+      return made.product.id;
+    };
+    await product("Counter day pass", 10, { soldOnline: false });
+    await product("Swim day pass", 12, { sport: "swimming" });
+    const cheapest = await product("Climb day", 25);
+    await product("Weekend day", 30);
+    await product("Ten climbs", 120, { dayPass: false, entries: 10 });
+    const retired = await product("Old day", 20);
+    await getDb().prepare("UPDATE pass_products SET retired_at = now() WHERE id = ?").run(retired);
+    // Another venue letting people in, with day passes but no way to pay online: nothing to buy there.
+    const offline = await venue("Offline Wall");
+    const wall = await resource(offline, "climbing", 12);
+    expect((await updatePolicy({ court: wall }, { entryMode: true, entryPrice: 15 })).ok).toBe(true);
+    await getDb()
+      .prepare("INSERT INTO pass_products (venue_id, name, kind, entries, scope, price, valid_days, sold_online, day_pass) VALUES (?, 'Offline day', 'session', 1, 'participant', 9, 1, TRUE, TRUE)")
+      .run(offline);
+
+    const { walkIns } = await searchShape({ sport: "climbing", date: todayISO(), venueIds: [sells, offline] });
+    expect(walkIns.find((w) => w.venue.id === sells)?.dayPass).toEqual({ productId: cheapest, name: "Climb day", price: 25, validDays: 30 });
+    expect(walkIns.find((w) => w.venue.id === sells)?.price).toBe(15);
+    expect(walkIns.find((w) => w.venue.id === offline)).toBeDefined();
+    expect(walkIns.find((w) => w.venue.id === offline)?.dayPass).toBeUndefined();
+  });
+});

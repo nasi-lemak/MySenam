@@ -114,6 +114,32 @@ export async function mayBuyAt(venueId: number, userId: number): Promise<boolean
   return onAccessList(venueId, userId);
 }
 
+/**
+ * Where this account can buy another of the passes it holds (the owner's brief of 12 December 2026, item 13): the passes
+ * section of the venue's page (`/venue/:id#passes`) for each pass whose product the venue still sells online, where the
+ * venue takes payment online and this account may buy there. A pass id not in the answer is bought again at the counter.
+ * Nothing is bought here: the venue page's own purchase is (`POST /api/my/passes`).
+ */
+export async function buyAgainPaths(userId: number, passes: { id: number; venueId: number; productId: number | null }[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  const wanted = passes.filter((p) => p.productId !== null);
+  if (wanted.length === 0) return out;
+  const ids = [...new Set(wanted.map((p) => p.productId as number))];
+  const sold = new Set(
+    ((await getDb()
+      .prepare(`SELECT id FROM pass_products WHERE id IN (${ids.map(() => "?").join(",")}) AND retired_at IS NULL AND sold_online`)
+      .all(...ids)) as { id: number }[]).map((r) => r.id)
+  );
+  const { takesPaymentOnline } = await import("./payments");
+  const venues = new Map<number, boolean>();
+  for (const p of wanted) {
+    if (!sold.has(p.productId as number)) continue;
+    if (!venues.has(p.venueId)) venues.set(p.venueId, (await takesPaymentOnline(p.venueId)) && (await mayBuyAt(p.venueId, userId)));
+    if (venues.get(p.venueId)) out.set(p.id, `/venue/${p.venueId}#passes`);
+  }
+  return out;
+}
+
 /** What a settled pass payment carries (lib/payments.ts `PaymentRow`). */
 export interface PassPaymentRow {
   id: number;
