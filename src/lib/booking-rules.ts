@@ -1,7 +1,7 @@
 import { activityPolicy } from "./activity-registry";
 import { formatLength, formatMinute, type Span } from "./interval";
 import type { Sport } from "./types";
-import { hoursFor, hoursOn, type DatedHours, type WeekHours } from "./week-hours";
+import { hoursFor, hoursOn, specialOn, type DatedHours, type WeekHours } from "./week-hours";
 import { crossesClockChange } from "./time";
 import { launchOk, type LaunchDay } from "./launch-day";
 
@@ -494,15 +494,39 @@ export function gridMinutes(policy: BookingPolicy): number {
 /**
  * The hours on a date: the court's own where its policy has them (a day left
  * on the usual hours taking the venue's usual hours for that date), else the
- * venue's, each as set for that date (ADR 0027).
+ * venue's, each as set for that date (ADR 0027). Hours set for that date only
+ * come first: the court's own (`courtId`), else the whole venue's (`specialOn`).
  */
-export function policyHoursOn(policy: BookingPolicy, venue: DatedHours, date: string): { openMin: number; closeMin: number; closed: boolean } {
+export function policyHoursOn(
+  policy: BookingPolicy,
+  venue: DatedHours,
+  date: string,
+  courtId?: number | null
+): { openMin: number; closeMin: number; closed: boolean } {
+  const special = specialOn(venue, date, courtId);
+  if (special) return { openMin: special.openMin, closeMin: special.closeMin, closed: false };
   const own = policy.weekHours;
   if (own) {
     const usual = hoursFor(venue, date);
     return hoursOn({ openMin: usual.openMin, closeMin: usual.closeMin, weekHours: own }, date);
   }
   return hoursOn(venue, date);
+}
+
+/**
+ * A court's hours on a date as every booking path reads them (lib/store.ts `courtDays`): `policyHoursOn`, and shut on a
+ * weekday the venue never opens unless hours set for that date only open it (for the court, or the whole venue). A
+ * closure is the caller's to add.
+ */
+export function courtHoursOn(
+  policy: BookingPolicy,
+  venue: DatedHours,
+  date: string,
+  courtId: number
+): { openMin: number; closeMin: number; closed: boolean } {
+  const h = policyHoursOn(policy, venue, date, courtId);
+  const venueShut = !specialOn(venue, date, courtId) && hoursOn(venue, date).closed;
+  return { ...h, closed: h.closed || venueShut };
 }
 
 /** One rule a request does not keep to. */

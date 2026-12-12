@@ -174,7 +174,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0100 The venue sales pages count daily totals, with nothing that identifies a visitor](architecture/decisions/0100-the-sales-pages-count-daily-totals-without-identifiers.md) ·
 [0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
-[0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md)
+[0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
+[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md)
 
 ## Integrations
 

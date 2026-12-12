@@ -747,6 +747,7 @@ export const MS: Record<Phrase, string> = {
   "venue.freeCancel_other": "pembatalan percuma sehingga {n} jam sebelum waktu anda",
   "venue.cancelAnyTime": "batal bila-bila masa sebelum waktu anda bermula",
   "venue.closures": "Hari tutup akan datang:",
+  "venue.specialHours": "Waktu khas:",
   "near.me": "Berhampiran saya",
   "near.placeholder": "Atau berhampiran: {placeEx}, poskod",
   "near.go": "Cari",

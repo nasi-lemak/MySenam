@@ -5,7 +5,8 @@ import { Sport } from "./types";
 import { addDays, dayOfWeek, todayISO } from "./time";
 import { venueTax } from "./tax";
 import { changeOn, hoursOn, parseWeekHours, storedHours } from "./week-hours";
-import { policiesFor, policyHoursOn } from "./booking-policy";
+import { courtHoursOn, policiesFor } from "./booking-policy";
+import { readDateHours } from "./date-hours";
 import type { CourtHoursChange } from "./types";
 import { venueZoneOf } from "./zones";
 import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
@@ -588,11 +589,19 @@ async function readUse(
   );
   // Each day by its own hours: a weekday the venue never opens is a closed day too.
   // As set for each date, where hours change from one (ADR 0027).
-  const usual = storedHours(venue, todayISO(venueZoneOf(venue)));
+  // Hours for single dates too, the whole venue's or a court's (lib/date-hours.ts).
+  const special = (await readDateHours([venueId], from, to)).get(venueId) ?? [];
+  const usual = { ...storedHours(venue, todayISO(venueZoneOf(venue))), dateHours: special };
   let closedDays = 0;
   const openOn = new Map<string, { start: number; end: number }>();
   for (const d of daysOf(from, to)) {
     const on = hoursOn(usual, d);
+    // A weekday the venue never opens, opened for some courts that date only: open from the first of them to the last.
+    const own = special.filter((h) => h.date === d && h.courtId !== null);
+    if (!closures.has(d) && on.closed && own.length > 0) {
+      openOn.set(d, { start: Math.min(...own.map((h) => h.openMin)), end: Math.max(...own.map((h) => h.closeMin)) });
+      continue;
+    }
     if (closures.has(d) || on.closed) {
       closedDays++;
       continue;
@@ -683,7 +692,7 @@ async function courtHours(
     if (!policies.has(key)) policies.set(key, await policiesFor(asked, date));
     const these = policies.get(key)!;
     for (const c of courts) {
-      const on = policyHoursOn(these.get(c.id)!, usual, date);
+      const on = courtHoursOn(these.get(c.id)!, usual, date, c.id);
       if (!on.closed && on.closeMin > on.openMin) out.get(c.id)!.set(date, { start: on.openMin, end: on.closeMin });
     }
   }

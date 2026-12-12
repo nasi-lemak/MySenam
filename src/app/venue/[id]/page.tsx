@@ -19,6 +19,7 @@ import { accountPhone, accessSettings, eligible } from "@/lib/access";
 import { aheadFor, hasRules, houseRules, memberAhead } from "@/lib/house-rules";
 import Link from "next/link";
 import { listOutages } from "@/lib/outages";
+import { listDateHours } from "@/lib/date-hours";
 import { publishedWindows } from "@/lib/launch-worklist";
 import PinMap from "@/components/PinMap";
 import { VenueFacilities } from "@/components/VenueFacilities";
@@ -276,6 +277,8 @@ export default async function VenuePage({
   const initial = parseInitialSelection(query, sports, dates);
   // Only closures inside the booking window are worth warning about.
   const closures = (await listVenueClosures(venue.id, today)).filter((c) => dates.includes(c.date));
+  // Hours for single dates inside the booking window, the whole venue's or a court's, said before anybody picks a time.
+  const specialHours = (await listDateHours(venue.id, today, dates[dates.length - 1])).filter((h) => !closures.some((c) => c.date === h.date));
   // Courts out for a stretch that touches the booking window.
   const outages = (await listOutages([venue.id])).filter((o) => o.startsOn <= dates[dates.length - 1]);
   const photos = await venuePhotos(venue.id);
@@ -431,7 +434,7 @@ export default async function VenuePage({
       )}
       {access.access === "members" &&
         (member ? (
-          <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
+          <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
             🎟️ {t("access.youAreMember")}
             {memberUntil && <p className="mt-0.5 text-xs">{t("mv6.until", { until: memberUntil })}</p>}
           </div>
@@ -495,6 +498,18 @@ export default async function VenuePage({
           <span className="font-semibold">{t("venue.closures")}</span>{" "}
           {closures
             .map((c) => (c.reason ? `${shortDate(c.date, t.locale, true)} (${c.reason})` : shortDate(c.date, t.locale, true)))
+            .join(" · ")}
+        </div>
+      )}
+      {specialHours.length > 0 && (
+        <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+          <span className="font-semibold">{t("venue.specialHours")}</span>{" "}
+          {specialHours
+            .map(
+              (h) =>
+                `${shortDate(h.date, t.locale, true)}${h.court ? `, ${h.court}` : ""}: ${formatMinute(h.openMin, t.locale)}–${formatMinute(h.closeMin, t.locale)}` +
+                (h.reason ? ` (${h.reason})` : "")
+            )
             .join(" · ")}
         </div>
       )}

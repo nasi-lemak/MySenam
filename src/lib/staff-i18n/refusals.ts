@@ -1534,6 +1534,14 @@ export const REFUSAL_SENTENCES = [
   "Together the amounts cannot be more than the credit note.",
   "Part of the credit note is not handed back: say why, in the reason for what is left.",
   "A day this record concerns already has a till count. Read the preview, then confirm you have seen it.",
+  "Special hours are for today or a later date.",
+  "Choose the courts these hours are for, or the whole venue.",
+  "Keep the reason to 120 characters.",
+  "The venue is closed that day. Open it again first, or choose another date.",
+  "The evening before runs past {0} on {1}. Open later, or close the evening before earlier.",
+  "Those hours run past the next day's opening on {0}. Close earlier, or open the next day later.",
+  "Something already booked falls outside those hours. Move or cancel it first, then save again.",
+  "Those special hours are not set.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];

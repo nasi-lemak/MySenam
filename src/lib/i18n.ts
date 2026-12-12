@@ -815,6 +815,7 @@ const EN = {
   "venue.freeCancel_other": "free cancellation until {n} hours before your slot",
   "venue.cancelAnyTime": "cancel any time before your slot starts",
   "venue.closures": "Upcoming closures:",
+  "venue.specialHours": "Special hours:",
   "near.me": "Near me",
   "near.placeholder": "Or near a place: {placeEx}, a postcode",
   "near.go": "Go",

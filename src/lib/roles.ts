@@ -158,6 +158,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/admins(\/\d+|\/invitations\/\d+|\/\d+\/two-factor-reset|\/\d+\/branches)?$/, methods: "all" },
   // Opening hours and rates from a later date, as changing them now is (lib/dated-changes.ts, ADR 0027); the desk may read them.
   { path: /^\/api\/admin\/venues\/\d+\/hours-changes(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
+  // Special hours for one date only, and their preview (lib/date-hours.ts): a manager's, as hours are; the desk may read them.
+  { path: /^\/api\/admin\/venues\/\d+\/date-hours$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/courts\/\d+\/changes(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
   // Clearing test bookings from before going live gives back what was paid; keeping one as real puts it in the books (lib/test-bookings.ts).
   { path: /^\/api\/admin\/test-bookings$/, methods: ["POST"] },
@@ -204,6 +206,7 @@ export const STAFF_ACTIONS = {
   // Venue details
   venueDetails: "PATCH /api/admin/venues/1",
   datedHours: "POST /api/admin/venues/1/hours-changes",
+  dateHours: "POST /api/admin/venues/1/date-hours",
   closures: "POST /api/admin/venues/1/closures",
   blockNumber: "POST /api/admin/venues/1/blocked-phones",
   photos: "POST /api/admin/venues/1/photos",

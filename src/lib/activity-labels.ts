@@ -365,6 +365,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Round 9 (R9B): opening hours and rates from a later date
   "hours.scheduled": "Set opening hours from a later date",
   "hours.withdrawn": "Withdrew hours set from a later date",
+  "hours.date_set": "Set special opening hours for one date",
+  "hours.date_removed": "Took away special opening hours for one date",
   "rates.scheduled": "Set a court's rates from a later date",
   "rates.withdrawn": "Withdrew a court's rates set from a later date",
   // Round 9 (R9C): new branches and test bookings

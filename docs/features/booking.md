@@ -475,7 +475,8 @@ the booking rules, is refused while bookings exist outside the proposed
 hours — otherwise a customer would hold time the venue no longer sells. The
 refusal lists every such booking (date, time, court and code), and staff
 cancel or move them first. Hours saved in the editor apply from today; hours
-can also be set [from a later date](#hours-from-a-date).
+can also be set [from a later date](#hours-from-a-date), or for
+[one date only](#special-hours-for-one-date).
 
 **An edit and a booking at the same moment cannot both win** ([ADR 0069](../architecture/decisions/0069-the-terms-a-booking-was-sold-on-govern-it-arrival-goes-to-staff-and-edits-meet-bookings-in-one-transaction.md)).
 The check that lists the stranded bookings and the save that follows it are one transaction (the venue's hours,
@@ -574,6 +575,47 @@ venue's).
 - Managers only; each set, change and withdrawal is in the activity log, with
   the hours before and after and the date (`hours.scheduled`,
   `hours.withdrawn`).
+
+### Special hours for one date
+
+A public holiday's hours, a late opening, an early close for a staff shortage, a private event, or opening on a
+weekday the venue is usually closed: *Venues & staff → Closed days and special hours → Special hours for one date*
+(`venue_date_hours`, migration 0399; `src/lib/date-hours.ts`; [ADR 0104](../architecture/decisions/0104-special-hours-for-one-date.md)).
+A manager gives a date from today on, an opening and a closing (to the minute, up to 4 AM the next morning, at least
+an hour), the whole venue or some courts, and a reason if they like.
+
+- **On that date only.** The hours replace whatever would apply that day (the usual hours, the weekday's own, hours
+  [from a date](#hours-from-a-date), a court's own); a court's own special hours come before the whole venue's. A
+  weekday the venue is usually closed is open for what they cover: for the whole venue, every court; for some
+  courts, those alone, the rest staying shut. The next day keeps its usual hours. A [closure](#operating-hours-and-closed-days)
+  still shuts the date (special hours are refused on a closed date: open it again first), and a court
+  [out of service](#courts-out-of-service) stays out.
+- **Every path answers by them**: the customer's grid and its starts, search, the quote, booking online, at the
+  counter and through the API, a weekly series (each week by its own date's hours: a week on a shortened date is
+  skipped *outside the opening hours*, as for any change of hours), moving a booking, classes (a term's date with
+  special hours is checked as its first date is), class moves, waiting lists, blocks, the staff schedule (on a date
+  where some courts have hours of their own the grid runs from the earliest opening to the latest close, and each
+  court shows *Closed* outside its own hours) and the report's "could have been sold". A manager allowed to go past
+  the hours (`staff.override`) may still, on record, as on any day.
+- **Customers see them** on the venue's page, under the closed days: *Special hours: Thu, 25 Dec: 12:00 PM–10:00 PM
+  (Christmas)*, with the court's name where they are for some courts, for the dates in the booking window.
+- **Before saving, *Check what changes*** shows the day: each court whose hours change, before → after, the time
+  newly open and newly closed, and everything already on the day outside the new hours, each with what it needs:
+  a booking, lesson or class still to be played (*move or cancel it first*), blocked time or a court out of service
+  (*nothing to do*: the time is shut anyway), a live waiting-list offer (*let go when saved*: the entry waits again).
+  *Save* is offered once the check is for exactly what the form says.
+- **Saving never cancels, moves or refunds anything.** While something to be played falls outside the new hours the
+  save is refused with the same preview (`409`); staff move or cancel it on the usual screens, which refund and tell
+  the customer as they always do, and save again. The check and the save are one serializable transaction, as for
+  any narrowing of the hours ([ADR 0069](../architecture/decisions/0069-the-terms-a-booking-was-sold-on-govern-it-arrival-goes-to-staff-and-edits-meet-bookings-in-one-transaction.md)):
+  a booking made at the same moment is either listed or refused. What has been played is left alone. The evening
+  before may not run into the new opening, nor the new hours into the next day's opening.
+- **Removing** special hours returns the date to its usual hours; it is refused the same way while something booked
+  under them would fall outside the usual hours. Changing the usual hours later never changes a date with hours of
+  its own, and bookings on such a date are not counted against the change.
+- Managers only; the front desk sees the list. Each save and removal is in the activity log (`hours.date_set`,
+  `hours.date_removed`) with the date, the courts or *the whole venue*, the hours and the reason. Tested in
+  `tests/date-hours.test.ts` and `tests/components/date-hours.test.tsx`.
 
 ## Courts out of service
 

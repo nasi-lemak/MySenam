@@ -1505,4 +1505,12 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Together the amounts cannot be more than the credit note.": "各项金额合计不能超过贷项通知单的金额。",
   "Part of the credit note is not handed back: say why, in the reason for what is left.": "贷项通知单有一部分未退还：请在余额原因中说明理由。",
   "A day this record concerns already has a till count. Read the preview, then confirm you have seen it.": "此记录涉及的某一天已有柜台清点记录。请阅读预览，然后确认您已知悉。",
+  "Special hours are for today or a later date.": "特别营业时间只能设在今天或之后的日期。",
+  "Choose the courts these hours are for, or the whole venue.": "请选择这些时间适用的场地，或整个场馆。",
+  "Keep the reason to 120 characters.": "原因请控制在120个字符以内。",
+  "The venue is closed that day. Open it again first, or choose another date.": "场馆当天休馆。请先重新开放，或选择其他日期。",
+  "The evening before runs past {0} on {1}. Open later, or close the evening before earlier.": "{1}前一晚的营业时间超过了{0}。请晚点开放，或让前一晚早点结束。",
+  "Those hours run past the next day's opening on {0}. Close earlier, or open the next day later.": "这些时间超过了{0}第二天的开放时间。请早点结束，或让第二天晚点开放。",
+  "Something already booked falls outside those hours. Move or cancel it first, then save again.": "已有预订落在这些时间之外。请先改期或取消，然后再保存。",
+  "Those special hours are not set.": "未设置这些特别营业时间。",
 };

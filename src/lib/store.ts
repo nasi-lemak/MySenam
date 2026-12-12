@@ -110,7 +110,7 @@ import {
   policyBuffers,
   policyBreaches,
   policyFor,
-  policyHoursOn,
+  courtHoursOn,
   sportPolicyAt,
   startsWithin,
   type BookingPolicy,
@@ -120,7 +120,8 @@ import { priceBooking, pricedByQuantity, readQuantityPrices, type MemberPricing,
 import { money, region, isAmount, roundMoney } from "./region";
 import { phoneKey } from "./phone";
 import { venueContact, type VenueContact } from "./venue-contact";
-import { hoursOn, parseWeekHours, storedHours, validateUsualHours, validateWeekHours } from "./week-hours";
+import { hoursOn, parseWeekHours, specialOn, storedHours, validateUsualHours, validateWeekHours, type DateHours } from "./week-hours";
+import { anyDateHours, readDateHours } from "./date-hours";
 import { peakRules, peakRulesFor } from "./peak";
 import { venueZoneOf } from "./zones";
 import { launchDaysFor, rulesForCourts } from "./launch-windows";
@@ -310,13 +311,13 @@ export interface VenueHours {
 /** A venue's trading hours, falling back to the defaults if it has vanished. */
 export async function venueHours(
   venueId: number,
-  /** The hours on this date, where the weekday has its own; the usual hours without one. */
+  /** The hours on this date, where the weekday has its own (or the date its own, the whole venue's); the usual hours without one. */
   date?: string
 ): Promise<VenueHours> {
   const row = await getDb()
     .prepare("SELECT open_min, close_min, week_hours, hours_changes, time_zone, lat, lng FROM venues WHERE id = ?")
     .get(venueId) as HoursRow | undefined;
-  return withHours(row, date);
+  return withHours(row, date, date ? (await readDateHours([venueId], date)).get(venueId) : undefined);
 }
 
 type HoursRow = {
@@ -337,10 +338,22 @@ function datedHoursOf(row: (Omit<HoursRow, "week_hours" | "time_zone"> & { week_
   );
 }
 
-function withHours(row: HoursRow | undefined, date?: string): VenueHours {
-  const dated = datedHoursOf(row);
+function withHours(
+  row: HoursRow | undefined,
+  date?: string,
+  /** Hours for single dates (lib/date-hours.ts), read for `date`. */
+  dateHours?: DateHours[],
+  /** A court's own hours for that date only come before the whole venue's. */
+  courtId?: number
+): VenueHours {
+  const dated = { ...datedHoursOf(row), dateHours: dateHours ?? [] };
   // Without a date, the usual hours in force today.
-  const on = date ? hoursOn(dated, date) : { openMin: dated.openMin, closeMin: dated.closeMin, closed: false };
+  const special = date && courtId !== undefined ? specialOn(dated, date, courtId) : null;
+  const on = special
+    ? { openMin: special.openMin, closeMin: special.closeMin, closed: false }
+    : date
+      ? hoursOn(dated, date)
+      : { openMin: dated.openMin, closeMin: dated.closeMin, closed: false };
   return {
     openMin: on.openMin,
     closeMin: on.closeMin,
@@ -368,10 +381,10 @@ export function offerEndsSql(alias = ""): string {
   return `datetime(${col}offered_at, CAST(COALESCE(${col}offer_minutes, ${WAITLIST_OFFER_MINUTES}) AS TEXT) || ' minutes')`;
 }
 
-/** The trading hours of the venue a court belongs to. */
+/** The trading hours of the venue a court belongs to; on a date with hours of its own for this court, those. */
 export async function courtVenueHours(
   courtId: number,
-  /** The hours on this date, where the weekday has its own; the usual hours without one. */
+  /** The hours on this date, where the weekday has its own (or the date its own); the usual hours without one. */
   date?: string
 ): Promise<VenueHours> {
   const row = await getDb()
@@ -381,7 +394,7 @@ export async function courtVenueHours(
       FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?
     `)
     .get(courtId) as (HoursRow & { id: number }) | undefined;
-  return withHours(row, date);
+  return withHours(row, date, date && row ? (await readDateHours([row.id], date)).get(row.id) : undefined, courtId);
 }
 
 /** Does the venue this court belongs to refuse this phone number (lib/limits.ts `blockPhone`)? */
@@ -413,8 +426,10 @@ export async function getVenueClosure(venueId: number, date: string): Promise<Ve
     .prepare("SELECT date, reason FROM venue_closures WHERE venue_id = ? AND date = ?")
     .get(venueId, date) as { date: string; reason: string | null } | undefined;
   if (row) return { date: row.date, reason: row.reason };
-  // A weekday the venue never opens on, in the hours set for that date, is closed like any closed day.
-  return (await venueHours(venueId, date)).closed ? { date, reason: null } : null;
+  // A weekday the venue never opens on, in the hours set for that date, is closed like any closed day; unless hours for that
+  // date only open some of it (lib/date-hours.ts), when each court's own day says which (`courtDays`).
+  if (!(await venueHours(venueId, date)).closed) return null;
+  return (await anyDateHours(venueId, date)) ? null : { date, reason: null };
 }
 
 /** Every closure a venue has from `from` onwards, soonest first. */
@@ -921,15 +936,16 @@ async function courtDays(courts: Court[], date: string): Promise<Map<number, Cou
     .all(date, ...venueIds)) as { venue_id: number }[];
   // The courts' own hours as set for this date (ADR 0027).
   const policies = await policiesFor(courts, date);
+  // Hours for this date only, the whole venue's or a court's (lib/date-hours.ts).
+  const special = await readDateHours(venueIds, date);
   const supervisedHours = new Map<number, { span: Span; zone: string }>();
   for (const court of courts) {
     const v = rows.find((r) => r.id === court.venueId);
     // The venue's hours as set for this date, whatever is in force today (ADR 0027).
-    const venue = datedHoursOf(v);
+    const venue = { ...datedHoursOf(v), dateHours: special.get(court.venueId) ?? [] };
     const policy = policies.get(court.id)!;
-    const h = policyHoursOn(policy, venue, date);
-    const venueClosedWeekday = hoursOn(venue, date).closed;
-    const closed = h.closed || venueClosedWeekday || shut.some((c) => c.venue_id === court.venueId);
+    const h = courtHoursOn(policy, venue, date, court.id);
+    const closed = h.closed || shut.some((c) => c.venue_id === court.venueId);
     const zone = venueZoneOf(v ?? {});
     out.set(court.id, {
       // At the rates set for this date (ADR 0027).
@@ -961,6 +977,31 @@ async function courtDays(courts: Court[], date: string): Promise<Map<number, Cou
   const unsupervised = await unsupervisedOn(courts.map((c) => ({ id: c.id, venueId: c.venueId, sport: c.sport })), date, supervisedHours);
   for (const [id, spans] of unsupervised) out.get(id)!.unsupervised = spans;
   return out;
+}
+
+/**
+ * Each court's hours at a venue on a date, as every booking path reads them (`courtDays`: the court's own, the venue's,
+ * the closed weekdays, a closure), with `dateHours` standing in for the hours for single dates stored: what a change to
+ * those would make of the day (lib/date-hours.ts). Launch windows are not applied: they narrow whatever the hours are.
+ */
+export async function venueCourtHours(
+  venueId: number,
+  date: string,
+  dateHours?: DateHours[]
+): Promise<{ court: Court; openMin: number; closeMin: number; closed: boolean }[]> {
+  const db = getDb();
+  const courts = await courtsOfVenues([venueId]);
+  if (courts.length === 0) return [];
+  const row = (await db
+    .prepare("SELECT id, open_min, close_min, week_hours, hours_changes, time_zone, lat, lng FROM venues WHERE id = ?")
+    .get(venueId)) as HoursRow | undefined;
+  const venue = { ...datedHoursOf(row), dateHours: dateHours ?? (await readDateHours([venueId], date)).get(venueId) ?? [] };
+  const shut = !!(await db.prepare("SELECT 1 FROM venue_closures WHERE venue_id = ? AND date = ?").get(venueId, date));
+  const policies = await policiesFor(courts, date);
+  return courts.map((court) => {
+    const h = courtHoursOn(policies.get(court.id)!, venue, date, court.id);
+    return { court, openMin: h.openMin, closeMin: h.closeMin, closed: h.closed || shut };
+  });
 }
 
 export async function courtDay(court: Court, date: string): Promise<CourtDay> {
@@ -3510,7 +3551,15 @@ export async function getAdminSlots(venueId: number, date: string): Promise<Admi
     await db.prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(venueId) as CourtRow[]
   ).map(toCourt);
   if (courts.length === 0) return [];
-  const { openMin, closeMin, zone } = await venueHours(venueId, date);
+  const hours = await venueHours(venueId, date);
+  const { zone } = hours;
+  // Hours for this date only for some courts (lib/date-hours.ts): the grid runs from the earliest opening to the latest
+  // close, and each such day's courts are shown shut outside their own hours (a court's day, `courtDays`).
+  const ownDay = ((await readDateHours([venueId], date)).get(venueId) ?? []).filter((h) => h.courtId !== null);
+  const openSpans = [...(hours.closed ? [] : [{ start: hours.openMin, end: hours.closeMin }]), ...ownDay.map((h) => ({ start: h.openMin, end: h.closeMin }))];
+  const openMin = openSpans.length > 0 ? Math.min(...openSpans.map((x) => x.start)) : hours.openMin;
+  const closeMin = openSpans.length > 0 ? Math.max(...openSpans.map((x) => x.end)) : hours.closeMin;
+  const courtDayOf = ownDay.length > 0 ? await courtDays(courts, date) : null;
   // The day's own time, for its list to the minute: from where the evening before ran on past midnight (if it
   // did) to midnight, or this day's closing after it. Days share no minute, so a booking is listed on its own
   // day only; occupantsOn also reads the days either side, for what runs over into this one.
@@ -3641,13 +3690,23 @@ export async function getAdminSlots(venueId: number, date: string): Promise<Admi
       const blocks = inCell.filter((o) => o.kind === "block" || o.kind === "outage");
       const out = peakPlaces(blocks, cell);
       const block = blocks[0];
+      // A court shut at this time on a day some courts have hours of their own reads as closed, as a closed day does.
+      const own = courtDayOf?.get(court.id);
+      const courtShut = !!own && (own.closed || cell.start < own.openMin || cell.end > own.closeMin);
       // A whole-day closure reads as a block on every column that is not sold.
-      const blockReason = block !== undefined ? (reasonOf(block) ?? "") : closure ? (closure.reason ?? englishOf(said("srv.sch.closed"))) : undefined;
+      const blockReason =
+        block !== undefined ? (reasonOf(block) ?? "") : closure ? (closure.reason ?? englishOf(said("srv.sch.closed"))) : courtShut ? englishOf(said("srv.sch.closed")) : undefined;
       const blockReasonPhrase =
-        block !== undefined ? (unexplained(block) ? said("srv.sch.outOfService") : undefined) : closure && closure.reason === null ? said("srv.sch.closed") : undefined;
+        block !== undefined
+          ? unexplained(block)
+            ? said("srv.sch.outOfService")
+            : undefined
+          : (closure && closure.reason === null) || (!closure && courtShut)
+            ? said("srv.sch.closed")
+            : undefined;
       // A shared facility only reads as "booked" once every place is gone, and
       // a partial block only reads as "blocked" once it has taken the last one.
-      const shutByBlock = closure !== null || (block !== undefined && count + out >= court.capacity);
+      const shutByBlock = closure !== null || courtShut || (block !== undefined && count + out >= court.capacity);
       const booking = inCell.find((o) => o.kind === "booking" && o.bookingId !== null);
       // While a facility turned over whole is kept clear, it reads as held, as a buffer does on a court of one place.
       const cleared = clear.filter((z) => overlaps(z, cell));
@@ -5433,7 +5492,7 @@ export async function updateVenue(
   // Narrowing a day, or closing one, would strand anything already sold
   // outside the new hours: every such booking is listed. From today, up to
   // the first change set from a later date, which keeps its own hours.
-  const before = datedHoursOf(row);
+  const before = { ...datedHoursOf(row), dateHours: await dated.dateHoursFrom(venueId, todayISO(current.timeZone)) };
   const after = { ...before, openMin: hours.openMin, closeMin: hours.closeMin, weekHours: week.week };
   const clash = dated.boundaryClash(after);
   if (clash) return { ok: false, error: clash };
@@ -7867,7 +7926,10 @@ export async function createClassSessions(input: {
   // Each other weekday's first date is checked as the first date is: that weekday may keep other hours, or be shut.
   const firstOfEach = new Map<number, string>();
   for (const d of dates) if (!firstOfEach.has(dayOfWeek(d))) firstOfEach.set(dayOfWeek(d), d);
-  for (const d of firstOfEach.values()) {
+  // And every date with hours of its own (lib/date-hours.ts): a holiday's shorter hours may leave a session outside them.
+  const special = (await readDateHours([court.venueId], dates[0], dates[dates.length - 1])).get(court.venueId) ?? [];
+  const ownDates = dates.filter((d) => special.some((h) => h.date === d && (h.courtId === null || h.courtId === court.id)));
+  for (const d of new Set([...firstOfEach.values(), ...ownDates])) {
     if (d === date) continue;
     const that = await courtDay(court, d);
     if (!isMinute(start) || !isMinute(end) || start < that.openMin || end > that.closeMin || end <= start)

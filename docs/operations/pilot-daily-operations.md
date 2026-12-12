@@ -318,6 +318,8 @@ good now goes through its [close-down](../product/marketplace.md#closing-a-venue
 2. **Today only or some days:** a manager closes the affected days (*Venues → Closures*, [closed days](../features/booking.md#operating-hours-and-closed-days)):
    it asks for a yes with the counts, writes the closure first, then cancels each booking, refunds what was paid and tells each
    customer; counter payments become **Owed back at the counter** and online payments **Refunds owed**. What was already played is left alone.
+   **Part of a day only** (a late opening, an early close): [special hours for that date](../features/booking.md#special-hours-for-one-date)
+   instead; they cancel nothing, so the bookings they list are cancelled (and refunded, and told) from *Bookings* first.
 3. Clear the follow-up lists the same day: **Needs attention** (who has not seen it), **Owed back at the counter**,
    **Refunds owed**, any booking with kit still out.
 4. **For good:** the owner starts its close-down under *Venues & staff → Close-down* with the closing date and a reason

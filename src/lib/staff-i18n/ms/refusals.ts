@@ -1505,4 +1505,12 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Together the amounts cannot be more than the credit note.": "Jumlah kesemuanya tidak boleh melebihi nota kredit.",
   "Part of the credit note is not handed back: say why, in the reason for what is left.": "Sebahagian nota kredit tidak dipulangkan: nyatakan sebabnya dalam sebab bagi baki itu.",
   "A day this record concerns already has a till count. Read the preview, then confirm you have seen it.": "Hari yang berkaitan dengan rekod ini sudah mempunyai kiraan kaunter. Baca pratonton, kemudian sahkan bahawa anda telah melihatnya.",
+  "Special hours are for today or a later date.": "Waktu khas adalah untuk hari ini atau tarikh kemudian.",
+  "Choose the courts these hours are for, or the whole venue.": "Pilih gelanggang untuk waktu ini, atau seluruh pusat.",
+  "Keep the reason to 120 characters.": "Hadkan sebab kepada 120 aksara.",
+  "The venue is closed that day. Open it again first, or choose another date.": "Pusat ditutup pada hari itu. Buka semula dahulu, atau pilih tarikh lain.",
+  "The evening before runs past {0} on {1}. Open later, or close the evening before earlier.": "Waktu malam sebelumnya melepasi {0} di {1}. Buka lebih lewat, atau tutup lebih awal pada malam sebelumnya.",
+  "Those hours run past the next day's opening on {0}. Close earlier, or open the next day later.": "Waktu itu melepasi waktu buka hari berikutnya di {0}. Tutup lebih awal, atau buka lebih lewat pada hari berikutnya.",
+  "Something already booked falls outside those hours. Move or cancel it first, then save again.": "Ada tempahan yang sudah dibuat di luar waktu itu. Pindahkan atau batalkannya dahulu, kemudian simpan semula.",
+  "Those special hours are not set.": "Waktu khas itu tidak ditetapkan.",
 };

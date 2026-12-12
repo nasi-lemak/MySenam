@@ -4,9 +4,11 @@ import { isAmount, money } from "./region";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { venueZoneOf } from "./zones";
 import type { Court, CourtActivity, CourtHoursChange, CourtRateChange } from "./types";
+import { readDateHours } from "./date-hours";
 import {
   WEEKDAYS,
   changeOn,
+  specialOn,
   hoursFor,
   hoursOn,
   parseHoursChanges,
@@ -114,15 +116,21 @@ export async function listHoursChanges(venueId: number): Promise<HoursChange[]> 
 export async function strandedByHours(venueId: number, before: DatedHours, after: DatedHours, today: string): Promise<StrandedBooking[]> {
   const rows = (await getDb()
     .prepare(
-      `SELECT b.code, b.date, b.start_min, b.end_min, c.name AS court FROM bookings b JOIN courts c ON c.id = b.court_id
+      `SELECT b.code, b.date, b.start_min, b.end_min, b.court_id, c.name AS court FROM bookings b JOIN courts c ON c.id = b.court_id
         WHERE c.venue_id = ? AND b.date >= ? AND b.status = 'confirmed' AND b.class_id IS NULL
         ORDER BY b.date, b.start_min, c.name, b.code`
     )
-    .all(venueId, today)) as { code: string; date: string; start_min: number; end_min: number; court: string }[];
+    .all(venueId, today)) as { code: string; date: string; start_min: number; end_min: number; court_id: number; court: string }[];
+  // A date with hours of its own keeps them whatever the usual hours become (lib/date-hours.ts): the whole venue's, or a court's.
+  const last = rows.length > 0 ? rows[rows.length - 1].date : today;
+  const dateHours = (await readDateHours([venueId], today, last > today ? last : today)).get(venueId) ?? [];
+  const was_ = { ...before, dateHours };
+  const now_ = { ...after, dateHours };
   return rows
     .filter((r) => {
-      const was = hoursOn(before, r.date);
-      const now = hoursOn(after, r.date);
+      if (specialOn({ dateHours }, r.date, r.court_id)) return false;
+      const was = hoursOn(was_, r.date);
+      const now = hoursOn(now_, r.date);
       if (was.closed === now.closed && was.openMin === now.openMin && was.closeMin === now.closeMin) return false;
       return now.closed || r.start_min < now.openMin || r.end_min > now.closeMin;
     })
@@ -147,7 +155,22 @@ export function boundaryClash(hours: DatedHours): string | null {
     if (today.closed || tomorrow.closed) continue;
     if (today.closeMin - 1440 > tomorrow.openMin) return `The evening before ${c.from} runs past that day's opening. Close earlier, or open later from ${c.from}.`;
   }
+  // Where a date with the whole venue's own hours meets the days either side of it (lib/date-hours.ts), as the hours are now set.
+  for (const d of hours.dateHours ?? []) {
+    if (d.courtId !== null) continue;
+    for (const day of [d.date, addDays(d.date, 1)]) {
+      const eve = hoursOn(hours, addDays(day, -1));
+      const morning = hoursOn(hours, day);
+      if (eve.closed || morning.closed) continue;
+      if (eve.closeMin - 1440 > morning.openMin) return `The evening before ${day} runs past that day's opening. Close earlier, or open later from ${day}.`;
+    }
+  }
   return null;
+}
+
+/** A venue's hours for single dates from today on, for the checks of a change to its usual hours. */
+export async function dateHoursFrom(venueId: number, today: string): Promise<DatedHours["dateHours"]> {
+  return (await readDateHours([venueId], today, "9999-12-31")).get(venueId) ?? [];
 }
 
 function readFrom(from: unknown, today: string): string | DatedRefusal {
@@ -179,7 +202,7 @@ export async function setHoursChange(
     const week = validateWeekHours(input.weekHours ?? null, hours);
     if (!week.ok) return week;
 
-    const before = storedOf(row);
+    const before = { ...storedOf(row), dateHours: await dateHoursFrom(venueId, today) };
     const editing = input.id !== undefined ? before.hoursChanges.find((c) => c.id === input.id) : undefined;
     if (input.id !== undefined && !editing) return { ok: false, error: NOT_WAITING };
     if (before.hoursChanges.some((c) => c.from === from && c.id !== input.id))
@@ -219,7 +242,7 @@ export async function withdrawHoursChange(venueId: number, id: number): Promise<
   return withTransaction(async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: "Venue not found." };
-    const before = storedOf(row);
+    const before = { ...storedOf(row), dateHours: await dateHoursFrom(venueId, todayISO(venueZoneOf(row))) };
     const change = before.hoursChanges.find((c) => c.id === id);
     if (!change) return { ok: false, error: NOT_WAITING };
     const after = { ...before, hoursChanges: before.hoursChanges.filter((c) => c.id !== id) };
@@ -451,7 +474,7 @@ async function courtHoursOnDates(
     // Own hours are the same between one change's date and the next: one policy for each.
     const key = String(changeOn(changes, d)?.id ?? "none");
     if (!policies.has(key)) policies.set(key, (await policiesFor([{ id: court.id, venueId: court.venueId, sport: court.sport, hoursChanges: changes }], d)).get(court.id)!);
-    out.set(d, policyHoursOn(policies.get(key)!, venue, d));
+    out.set(d, policyHoursOn(policies.get(key)!, venue, d, court.id));
   }
   return out;
 }
@@ -467,8 +490,10 @@ async function strandedOnCourt(court: Court, before: CourtHoursChange[], after: 
     .all(court.id, today)) as { code: string; date: string; start_min: number; end_min: number }[];
   if (rows.length === 0) return [];
   const vrow = await venueRow(court.venueId);
-  const venue: DatedHours = vrow ? storedOf(vrow) : { openMin: 0, closeMin: 1440 };
   const dates = [...new Set(rows.map((r) => r.date))];
+  // A date with hours of its own keeps them (lib/date-hours.ts).
+  const dateHours = (await readDateHours([court.venueId], dates[0], dates[dates.length - 1])).get(court.venueId) ?? [];
+  const venue: DatedHours = { ...(vrow ? storedOf(vrow) : { openMin: 0, closeMin: 1440 }), dateHours };
   const was = await courtHoursOnDates(court, before, venue, dates);
   const now = await courtHoursOnDates(court, after, venue, dates);
   return rows
@@ -600,9 +625,11 @@ async function updatePolicyMeasured(
     if (c) courts.set(id, c);
   }
   const venues = new Map<number, DatedHours>();
+  // A date with hours of its own keeps them, whatever the rules become (lib/date-hours.ts).
+  const special = await readDateHours(venueIds, earliest, rows[rows.length - 1].date);
   for (const id of venueIds) {
     const v = await venueRow(id);
-    venues.set(id, v ? storedOf(v) : { openMin: 0, closeMin: 1440 });
+    venues.set(id, { ...(v ? storedOf(v) : { openMin: 0, closeMin: 1440 }), dateHours: special.get(id) ?? [] });
   }
   // Each booking's hours, by its court, its activity and its date, as the rules stand when asked.
   const hoursNow = async () => {
@@ -614,7 +641,7 @@ async function updatePolicyMeasured(
         continue;
       }
       const policy = (await policiesFor([{ id: c.id, venueId: c.venueId, sport: r.sport as Court["sport"], hoursChanges: c.hoursChanges }], r.date)).get(c.id)!;
-      out.push(policyHoursOn(policy, venues.get(c.venueId)!, r.date));
+      out.push(policyHoursOn(policy, venues.get(c.venueId)!, r.date, c.id));
     }
     return out;
   };
