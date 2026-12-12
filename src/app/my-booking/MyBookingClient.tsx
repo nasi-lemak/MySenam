@@ -490,6 +490,25 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               {t(kept >= b.totalPrice ? "u8.keptAll" : "mine.lateCancelDone", { kept: money(kept) })}
             </p>
           )}
+          {/* A class place given up for this session (lib/class-place-releases.ts): taken back from here while nobody has been offered
+              it, or why not; nothing is shown for any other cancellation (components/CantCome.tsx). */}
+          {b.status === "cancelled" && b.classId !== null && changed && (
+            <p role="status" className="mt-3 text-sm font-medium text-brand-700">
+              {changed}
+            </p>
+          )}
+          {b.status === "cancelled" && b.classId !== null && (
+            <CantCome
+              key={`${code}:${b.status}`}
+              source={{ code, phone }}
+              who={b.participantName ?? null}
+              onDone={async (message) => {
+                setChanged(message);
+                const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
+                if (res.ok) setResult(await readJson(res));
+              }}
+            />
+          )}
           {b.status === "cancelled" &&
             refunded.map((line) => (
               <p key={line} className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">

@@ -417,7 +417,9 @@ place, so it is that person.
   moves, no strike is counted and the place is not offered to the waiting list.
   A late cancellation where the venue's terms allow one (a share kept, or giving
   the place back) stays the card's own *Cancel* button, unchanged; past the cutoff
-  with neither, the customer calls the venue, as before.
+  with neither, whoever booked a paid place may [give it up for that
+  session](#giving-up-one-sessions-place) for somebody else, a separate act with
+  nothing refunded, or call the venue, as before.
 - **A guardian who did not book it** (a live relationship to the child on the
   place: not revoked, not paused, not archived) cannot cancel somebody else's
   booking, so for them can't come is always the notice, at any time before the
@@ -435,6 +437,16 @@ place, so it is that person.
   make-up is used, the notice is not taken back (`ABS_MAKEUP_USED`).
 - **Moving the place instead**, before the cutoff, where the class lets customers:
   see [moving your own place](#moving-your-own-place-to-another-session).
+- **Giving the place up for somebody else**, after the cutoff: see
+  [giving up one session's place](#giving-up-one-sessions-place).
+
+Five things a customer may do with a class place, each its own: **cancelling the
+enrolment** (the card's *Cancel*, on the terms sold: before the cutoff with the
+refund; a term's weeks one by one or together), **telling the venue of an
+absence** (*Can't come*: the place kept), **giving up one session's place** (the
+place freed for the waiting list, nothing refunded, the enrolment's other
+sessions kept), **using a make-up** (a free place in another session, earned by a
+notice) and **moving the place** to another session before the cutoff.
 
 Tests: `tests/absence-notices.test.ts` (the cancel before the cutoff and its
 refusal of a notice, the notice after it moving no money, the register's and the
@@ -472,8 +484,9 @@ migrations 0358 and 0359, `src/components/MakeupChooser.tsx`, `src/components/My
   Once used, the notice cannot be taken back (`ABS_MAKEUP_USED`), and a later mark
   over it leaves the make-up place as it is. An unused make-up also lapses when the
   missed place itself is cancelled afterwards (a late cancel the venue's terms
-  allow, or the venue calling the session off and refunding it), so nobody is both
-  refunded and given a place.
+  allow, the venue calling the session off and refunding it, or the customer
+  [giving it up](#giving-up-one-sessions-place) for somebody else), so nobody has
+  two places for one missed session; taking a place given up back brings it back.
 - **Used** before it expires by whoever may act for the place: the booking's own
   customer (the account that made it, or by its code and number on My Booking), or
   a live guardian of the child on it (a co-guardian books it as themself). *Make-up
@@ -588,6 +601,69 @@ both routes with the customer's email and the venue's alert) and
 first, the reason a place is not moved, by code and number in Malay, nothing where the class does not
 offer it, the co-guardian's card, the manager's setting); a place a membership included, moved with and
 without its month's allowance, in `tests/class-allowances.test.ts`.
+
+### Giving up one session's place
+
+The owner's brief of 12 December 2026 (item 23): *Can't come* after the cutoff keeps the place, and that
+meaning stays; giving the place up so that somebody else can have it is a separate, explicit act, on the
+terms the place was sold on (`src/lib/class-place-releases.ts`, migration 0404,
+`src/components/PlaceRelease.tsx` on the can't-come card).
+
+- **When.** After the venue's free-cancellation cutoff, until the session starts, where the booking's own
+  terms allow no cancelling online (the venue's default). Before the cutoff whoever booked it cancels with
+  the venue's refund (`ABS_CANCEL_INSTEAD`, and the card offers nothing more); where the terms let a late
+  cancellation keep a share or give the place back, the card's *Cancel* does that, saying what comes back
+  (`RELEASE_CANCEL_LATE`).
+- **Who.** Only whoever booked it: the account that made it, or by its code and number on My Booking. A
+  guardian who did not book it gives the [notice](#cant-come-to-a-class) but cannot surrender a place
+  somebody else booked (`RELEASE_NOT_BOOKER`, said on their card). A child's place is given up only by the
+  account that booked it while it is still the child's live guardian (`RELEASE_NOT_GUARDIAN`), and by code
+  and number not at all (`RELEASE_SIGN_IN`: sign in, so it can be checked).
+- **Which places.** One person's place, paid in full (money, credit or a pass entry). Refused, with the
+  reason on the card, and kept: a place not paid in full, held for payment or charged to an account
+  (`RELEASE_UNPAID`: the venue settles what is owed); a place at no price, a make-up, one a membership
+  includes or a free class (`RELEASE_FREE`: a late cancellation of a place nobody paid for would count as a
+  strike); several people on one booking (`RELEASE_SEVERAL`); a place marked in the register by the desk or
+  the instructor, or checked in (`ABS_MARKED`); kit still out (`KIT_STILL_OUT`); one whose session the venue
+  moved and offered everything back for (`PMV_VENUE_MOVED`).
+- **Said first.** *Give up this session's place* asks in the page's own dialog, with what it does on this
+  place's terms: **nothing is refunded**, the amount paid staying with the venue, or the pass entry used for
+  it staying used, even if the venue later calls the session off; for a term, only this session, the rest of
+  the term staying booked; a make-up earned by a notice for it and not used is lost with the place; the
+  class's waiting list first, otherwise anyone may book it; and until when it can be taken back.
+- **What it does.** The enrolment for that session is cancelled as a late cancellation the venue kept all
+  of (`late_cancelled`, kept 100%: what a give-back already records), with a `class_place_releases` row
+  saying it was given up and by which account. No money, credit, pass entry or benefit moves: takings read
+  it as kept, a membership's monthly place stays used, a paid place counts no strike. The enrolment's other
+  sessions (a term's weeks) are untouched. Staff see *A customer gave up a class place for one session, nothing refunded* in
+  the activity log; nobody is emailed (the card says so on the spot).
+- **The waiting list, under the class's lock.** The class's row and then the booking's are locked, every
+  check made again, the place given up and the class's waiting list offered it through its own offer
+  (`offerClassPlace`, which takes the same lock), in one transaction: an enrolment at the same moment
+  either came first or finds the place offered (`CLASS_FULL`). With nobody waiting, the place is open to
+  enrol.
+- **Taken back** (*Changed your mind? Take the place back*, on the card, on My Booking and on the account
+  page, where a class place given up for a session still to come stays listed) until the session starts,
+  only while nobody on the waiting list has been offered it since (`RELEASE_OFFERED`, even once that offer
+  lapsed), the place is still free (`RELEASE_TAKEN`: somebody booked it) and the person has not enrolled
+  again (`ALREADY_ENROLLED`), under the same locks: the enrolment is confirmed again as it was, its price,
+  payment, pass entry and make-up with it. Given up again later, the same rules apply. Once the venue calls
+  the session off, there is nothing to take back.
+- **Erasure and retention.** The row names no one; an erased account's is kept without the account. It is
+  deleted with the session's register (730 days).
+- No acceptance (UAT) scenario covers it yet. What is still not done is in
+  [known limitations](../roadmap/known-limitations.md#cant-come-to-a-class-session).
+
+Tests: `tests/class-place-releases.test.ts` (one place freed and offered to the first waiting, the second
+still waiting, nothing refunded and the term's other weeks kept; a pass entry kept used and a later call-off
+refunding only places still booked; a make-up lapsing and coming back when taken back; taking back before an
+offer, once, and refused after an offer, after the offer lapsed, once booked, once enrolled again and after
+the start; whoever booked it, not a co-guardian, a revoked guardian, a stranger or by code for a child; before
+the cutoff, terms allowing a late cancel, unpaid, free and marked places refused; a release and an enrolment
+at once, a take-back and an enrolment at once, two taps at once; erasure; both routes) and
+`tests/components/class-place-releases.test.tsx` (the separate button, the dialog's lines for each kind of
+place, giving up and taking back by account and by code, the reasons, nothing before the cutoff, the account
+page keeping a place given up on view, the words in English, Malay, Chinese and Tamil).
 
 ### Front-desk moves and approval
 

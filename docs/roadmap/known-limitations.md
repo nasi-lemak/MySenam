@@ -253,7 +253,7 @@ and are not counted below.
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
-| [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; the place not offered to the waiting list | 2 / 7 | Families and class customers | Kept as decided |
+| [Can't come to a class session](#cant-come-to-a-class-session): a place moved by its customer only before the cutoff, once, at the same price, never a pass entry's or a term's (a membership-included one only within its allowance); nothing refunded after the cutoff, a make-up only where the class offers one; a notice keeps the place, and giving one session's place up for the waiting list is for whoever booked a paid place only, nothing refunded | 2 / 7 | Families and class customers | Kept as decided |
 | [What a coach teaches](#what-a-coach-teaches): shown, never enforced, no restriction on a coach's lessons; found by language, level, ages and kind of lesson only as said, one activity at a time; no qualification filter; qualifications the venue's word, private details refused by a pattern only; languages from the app's list; set by staff only | 5 | Venues with coaches, their customers | Kept as decided; a qualification filter or an enforceable restriction is the owner's decision |
 | [A family's sessions](#a-familys-sessions): bookings only, not matches or open games; a child's own login has no family view; the reminder copy by email only | 5 | Families | Kept |
 | [Live accounting push to Xero](#live-accounting-push): never run against Xero; data goes abroad | 6 / 7 | Venues using Xero | The owner's Xero demo-company check ([Xero](../integrations/xero.md#verifying-against-a-demo-company)); approval of the transfer |
@@ -1681,8 +1681,37 @@ Accepted restrictions, each the safe minimum while the owner decides:
     outstanding; staff see them in each session's roster and register.
   - No acceptance (UAT) scenario covers make-ups yet; they are tested by the lib and
     screen tests named in the feature document.
-- **The place is not given back.** A notified absence keeps the place, so the
-  waiting list is not offered it; the customer who wants it offered cancels.
+- **A notice keeps the place.** A notified absence keeps the place, so the
+  waiting list is not offered it. Giving it up for somebody else is a separate
+  act ([giving up one session's place](../features/programmes.md#giving-up-one-sessions-place)),
+  built on the owner's brief of 12 December 2026 (item 23) on the most
+  conservative reading, each limit the safe minimum until the owner decides
+  otherwise:
+  - Only after the cutoff, where the booking's terms allow no cancelling online,
+    and only by whoever booked it (for a child's place, signed in and still the
+    child's live guardian). A co-guardian who did not book it cannot give it up,
+    even for their own child.
+  - Only a place paid in full. A place not paid, held for payment or charged to
+    an account is refused, since giving it up would cancel what is owed; a place
+    at no price (a make-up, a membership's included place, a free class) is
+    refused, since a late cancellation of a place nobody paid for counts as a
+    strike under the current rules. Whether either should be given up online,
+    and whether that should count a strike, is the owner's decision.
+  - Nothing is refunded, even if the venue later calls the session off: the
+    venue's call-off refunds places still booked, as it does after any late
+    cancellation. Whether a place given up should be refunded then is the
+    owner's decision.
+  - An unused make-up earned by a notice for the session lapses with the place
+    (comes back if it is taken back); there is no venue setting to turn giving up
+    off for a class or a venue.
+  - Taken back only while nobody on the waiting list has been offered it since,
+    even if that offer lapsed unclaimed, and while it is still free.
+  - Nobody is emailed: the customer sees it on the card, staff in the activity
+    log; the class's roster and register show the place as cancelled, not as given
+    up. Not in the account's data export as a list of its own (the booking is, as
+    cancelled).
+  - Exercised on PGlite only, not on the Postgres run; no acceptance (UAT)
+    scenario covers it yet.
 - **A co-guardian's notice is the customer's word too,** as every guardian's
   declaration is: who gave it is shown to staff, and staff may mark over it.
 - **One per booking's places.** A notice covers the places the person giving it

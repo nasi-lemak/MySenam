@@ -5,7 +5,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatHour, hoursUntilSlot } from "@/lib/time";
+import { formatHour, hoursUntilSlot, isPastSlot } from "@/lib/time";
 
 import type { UserBookingRow } from "@/lib/store";
 import type { AccountBooking, AccountSummary } from "@/lib/account-summary";
@@ -212,6 +212,9 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
   // Soonest first, the next one at the top; past and cancelled ones below, newest first (lib/booking-order.ts).
   const upcoming = upcomingSoonestFirst(bookings.filter(stillToCome));
   const past = pastNewestFirst(bookings.filter((b) => !stillToCome(b)));
+  // Class places cancelled whose session is still to come: one given up for that session can be taken back from its own card while
+  // nobody has been offered it (components/CantCome.tsx, lib/class-place-releases.ts); the card shows nothing for any other cancellation.
+  const givenUp = upcomingSoonestFirst(bookings.filter((b) => b.classId !== null && b.status === "cancelled" && !isPastSlot(b.date, b.endHour, b.venueTimeZone ?? undefined)));
   // Each weekly series' last week still to come: where renewing it is offered.
   const lastOfSeries = new Map<string, number>();
   for (const b of upcoming) if (b.seriesCode) lastOfSeries.set(b.seriesCode, b.id);
@@ -293,6 +296,23 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
                 onRenewed={() => reload(true)}
                 onChanged={(message) => {
                   say(message, b.id);
+                  reload(true);
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {givenUp.length > 0 && (
+          <div data-testid="given-up-places">
+            {givenUp.map((b) => (
+              <CantCome
+                key={b.id}
+                source={{ bookingId: b.id }}
+                who={b.participantName ?? null}
+                heading={`${bookingWhat(t, b)} · ${shortDate(b.date, t.locale, true)} · ${formatHour(b.startHour, t.locale)}`}
+                onDone={(message) => {
+                  say(message);
                   reload(true);
                 }}
               />
