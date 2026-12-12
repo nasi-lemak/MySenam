@@ -48,7 +48,7 @@ where something new belongs, is in [documentation](development/documentation.md)
 | Check-in, unstaffed hours, equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
 | Check-in, unstaffed hours, who supervises a session (rosters, qualifications), equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
 | The venue sales page (`/for-venues`), how MySenam fits a kind of venue (public), the adaptive setup journey, the personalised operating playbook, contextual help | [The venue guide](features/venue-guide.md) |
-| Search, near me, facilities, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
+| Search, favourite venues, next free times on cards, near me, facilities, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
 | Reports, exports, sales journal, activity log | [Reporting](features/reporting.md) |
 | The marketplace: sign-up, going live, venue billing, suspension, storefronts | [Marketplace](product/marketplace.md) |
 | Countries, languages, SST/GST | [Regions and tax](product/regions-and-tax.md) |

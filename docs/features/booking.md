@@ -2397,6 +2397,10 @@ a session cookie is there. The answer is the account's alone, sent
 `Cache-Control: private, no-store`. Tests: `tests/usual.test.ts`,
 `tests/components/your-usual.test.tsx`.
 
+Your usual is worked out and never saved; venues a customer chooses to keep
+are their [favourite venues](discovery.md#favourite-venues), saved by hand
+with the heart and listed beside it on the account page.
+
 ## On the venue page
 
 The booking grid comes straight after the venue's details and whatever changes

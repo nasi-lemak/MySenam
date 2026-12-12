@@ -74,3 +74,9 @@ link and search kept working.
     such (`dropInOffer` with `sport`), not the top four for all activities narrowed to it.
   - **Classes and coaching.** *Join a class* and the navigation's *Classes* lead to one page for classes and the coaching venues show on
     their own pages ([finding coaching](../../features/programmes.md#finding-coaching)); see [ADR 0095](0095-classes-always-offered-on-mysenams-own-site.md#changes).
+- **12 December 2026, the owner's brief of that day (items 11 and 12):** two of the consequences' *not built* are built. Favourite
+  venues, saved by hand, are a section after *Your usual* for somebody who has saved one, and a heart on each venue card
+  ([favourite venues](../../features/discovery.md#favourite-venues)); each venue card says its next free time, from court search, asked for
+  by the cards of a page together after the page is drawn, so the page itself waits on no search
+  ([the next free time on a card](../../features/discovery.md#the-next-free-time-on-a-card)). A list of recent searches is still on the
+  roadmap.

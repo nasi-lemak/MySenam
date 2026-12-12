@@ -1,7 +1,7 @@
 import { ActivityTile } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { listAreaCounts, listVenuePage, readNear, activitiesByPopularity, listClasses, dropInOffer, sportsOfferedAt, type DropInOffer } from "@/lib/store";
+import { listAreaCounts, listVenuePage, listVenuesByIds, readNear, activitiesByPopularity, listClasses, dropInOffer, sportsOfferedAt, type DropInOffer } from "@/lib/store";
 import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
@@ -24,11 +24,16 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { usualFor } from "@/lib/usual";
 import { YourUsual } from "@/components/YourUsual";
+import { favouriteIds } from "@/lib/favourites";
+import { courtSports } from "@/lib/court-activities";
+import { MAX_COURT_HOURS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 /** Beyond this many areas, a dropdown rather than a row of buttons. */
 const AREA_CHIPS = 12;
+/** A signed-in customer's favourite venues shown here, the latest saved first; the rest are on the account page. */
+const HOME_FAVOURITES = 3;
 
 export default async function HomePage({
   searchParams,
@@ -50,6 +55,8 @@ export default async function HomePage({
   const sessionToken = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = sessionToken ? await getUserByToken(sessionToken).catch(() => null) : null;
   const usual = user ? await usualFor(user.id, { venueIds, limit: 1 }).catch(() => []) : [];
+  // Their favourite venues (lib/favourites.ts): only those they may still see; the hearts on the cards say which.
+  const favourites = user ? await favouriteIds(user.id, { venueIds }).catch(() => []) : [];
 
   // What there really is to do here (ADR 0096): each way in is offered from what venues have, never made up.
   // MySenam's own site always offers classes (ADR 0095) and games (anybody with a booking can open one); a
@@ -138,8 +145,18 @@ export default async function HomePage({
     courtFilters: wanted.courts,
     page: Number(query.page) || 1,
   });
+  // A few of their favourites, of the chosen activity: each one's card as in the list below, the heart filled.
+  const favouriteCards = favourites.length
+    ? (await listVenuesByIds(favourites.slice(0, 12)))
+        .filter((v) => !scope || v.courts.some((c) => courtSports(c).includes(scope)))
+        .sort((a, b) => favourites.indexOf(a.id) - favourites.indexOf(b.id))
+    : [];
   // One small picture each, if the venue has one.
-  const covers = await coversFor(venues.map((v) => v.id));
+  const covers = await coversFor([...new Set([...venues, ...favouriteCards.slice(0, HOME_FAVOURITES)].map((v) => v.id))]);
+  // The next free time on each card (lib/next-free.ts), for the length asked in the search panel, else an hour.
+  const asked = Number(query.minutes);
+  const nextFree = { minutes: Number.isInteger(asked) && asked >= 15 && asked <= MAX_COURT_HOURS * 60 ? asked : undefined };
+  const heart = (id: number) => (user ? { saved: favourites.includes(id) } : undefined);
   // On a venue's own storefront, its notices; on the marketplace, only the
   // platform's own — no venue's promotion leads the front page.
   const notices = storefront ? await showingFor(storefront.venueIds) : [await siteNotice()].filter((n) => n !== null);
@@ -205,6 +222,30 @@ export default async function HomePage({
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
       {usual.length > 0 && <YourUsual reserve />}
+
+      {favouriteCards.length > 0 && (
+        <section aria-labelledby="home-favourites-title" data-testid="home-favourites">
+          <SectionHead
+            id="home-favourites-title"
+            title={t("fav.homeTitle")}
+            all={favourites.length > HOME_FAVOURITES ? { href: "/account#favourites", label: t("fav.all") } : undefined}
+          />
+          <div className="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {favouriteCards.slice(0, HOME_FAVOURITES).map((venue) => (
+              <VenueCard
+                key={venue.id}
+                t={t}
+                venue={venue}
+                cover={covers.get(venue.id)}
+                href={venueHref(venue.id)}
+                sport={scope}
+                heart={{ saved: true }}
+                nextFree={nextFree}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {ways.length > (scope ? 0 : 1) && (
         <section aria-labelledby="home-sports-title">
@@ -330,7 +371,16 @@ export default async function HomePage({
         )}
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {venues.map((venue) => (
-            <VenueCard key={venue.id} t={t} venue={venue} cover={covers.get(venue.id)} href={venueHref(venue.id)} sport={scope} />
+            <VenueCard
+              key={venue.id}
+              t={t}
+              venue={venue}
+              cover={covers.get(venue.id)}
+              href={venueHref(venue.id)}
+              sport={scope}
+              heart={heart(venue.id)}
+              nextFree={nextFree}
+            />
           ))}
         </div>
         {total > pageSize && (

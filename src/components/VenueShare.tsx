@@ -12,7 +12,7 @@ import { announce } from "@/components/ui/Announcer";
  * it went), and *Copy link*. Only the venue's public page, its name, area and activities go in the message; never a
  * link that manages anything.
  */
-export function VenueShare({ text, url }: { text: string; url: string }) {
+export function VenueShare({ text, url, className = "mt-3" }: { text: string; url: string; className?: string }) {
   const t = useT();
   const [copied, setCopied] = useState<null | "ok" | "failed">(null);
 
@@ -29,7 +29,7 @@ export function VenueShare({ text, url }: { text: string; url: string }) {
   }
 
   return (
-    <div role="group" aria-label={t("venue.share.label")} className="mt-3 flex flex-wrap items-center gap-2" data-testid="venue-share">
+    <div role="group" aria-label={t("venue.share.label")} className={`${className} flex flex-wrap items-center gap-2`} data-testid="venue-share">
       <WhatsAppShare text={text} label={t("share.whatsapp")} testId="venue-share-whatsapp" className={buttonClass({ variant: "secondary", size: "lg" })} />
       <Button variant="secondary" size="lg" onClick={() => void copy()}>
         {t("venue.share.copy")}
