@@ -1327,7 +1327,9 @@ player pays their own share (`tests/components/booking-payment.test.tsx`).
   is: all of it, or, cancelled late, what is left after the venue's
   late-cancellation fee, so the venue keeps its fee on the whole booking.
 - Not for a booking held until paid (pay it first), a weekly series, a class
-  enrolment, or an open game (whose players pay there). Search engines are
+  enrolment, or an open game (whose players pay there). Once a booking is paid
+  in full, its booker may keep [their own list of who owes them](#who-owes-you-your-own-list),
+  which moves no money. Search engines are
   kept off split pages.
 - **One person taken off** the booking
   ([taking one person off a booking](booking.md#taking-one-person-off-a-booking))
@@ -1371,6 +1373,69 @@ booking stays the booker's, who owes the rest.
 - **Free to join** moves no money at all: no split, no share.
 
 Tested in `tests/opponents.test.ts`.
+
+### Who owes you: your own list
+
+Where one person paid the whole booking (a split was not possible, at a venue that
+holds a booking only until it is paid, or nobody used it), friends usually settle up
+with them afterwards. The account page keeps a **private list** for that
+(`src/lib/share-lists.ts`, `src/components/WhoOwesYou.tsx`, migration 0405; the
+owner's brief of 12 December 2026). It is the booker's own note and nothing else:
+
+- **What it holds.** Each friend by a name or nickname the booker types (up to 40
+  characters; a phone number or email address in it is refused, so it stays a list of
+  names), with a share. *Split equally* gives every friend the booking's cost divided
+  by everybody, the booker included, rounded down to the cent, the booker's own part
+  taking the remainder (RM80, four players: RM20 each, RM60 to collect); any share can
+  then be adjusted, and together they come to no more than the booking cost the booker.
+  The booker marks a share *Received* and can undo it; the list shows what is still to
+  collect and their own part. A share marked received keeps its name and amount until
+  the mark is undone: it cannot be changed or taken off before (`SHARE_LIST_RECEIVED`),
+  and *Split equally* leaves it as it is. Up to 29 friends; the booker can delete the
+  list.
+- **Where, and for which bookings.** On the account page only, under a booking of the
+  signed-in account's own (made with it, or under the address it proved,
+  [bookings on the account](booking.md#bookings-on-the-account)) paid in full, in money:
+  confirmed and paid, not with a pass, not charged to a company account, and not a
+  class place. On a booking still to come, and among past and cancelled bookings
+  (a new list on one within 14 days of its date; a list kept, always). Not on My
+  Booking, the confirmation or a booking made without an account.
+- **Never on a game with strangers.** A booking that is an
+  [open game](matchmaking.md#hosting-and-joining) (public or private), or is looking
+  for (or has) an [opponent](matchmaking.md#finding-an-opponent), is not offered one
+  (`SHARE_LIST_GAME`); a list made before the game opened is put aside, shown unchanged
+  and not editable while the game or listing stands. A court paid in full takes no
+  shares through the app (B113), and the list is no way round that: it asks nobody for
+  anything.
+- **It moves no money and tells nobody.** No payment page is opened, nobody on it is
+  sent, reminded or shown anything, and there is no wallet, debt or balance. The
+  booking's payment status, receipts, credit notes, refunds and shares are never
+  changed by it, no staff screen or venue export reads it, and the venue's own records
+  stay the only record of what was paid
+  ([privacy](../architecture/privacy.md#who-owes-you-a-bookers-own-list)).
+- **How it differs from *Split the cost* on screen.** *Split the cost* (above) is shown
+  while the booking is still to pay and asks friends to pay **the venue** their share,
+  each with a receipt, through a link. The list is shown only once the booking is paid,
+  under *Who owes you*, saying first that only the booker sees it, that it sends and
+  moves nothing, and that the venue's receipts and refunds are their payment record.
+  Friends who paid through the split are not on it: the list shares out
+  only what the booking cost the booker (its price less what friends paid the venue), and
+  says how much friends paid the venue themselves, on their own receipts.
+- **When the booking changes, it says so and changes nothing.** A cancelled booking's
+  list says it may need updating and that shares marked received have not changed; what
+  the venue refunds is on the booking
+  ([owed back after a customer cancels](#owed-back-after-a-customer-cancels)). When what the booking costs the booker changes (a move, time or an
+  extra added, a price adjustment), the list says the new amount beside the old and offers
+  *Share out RMx instead*; taking it changes only the amount shared out, every friend's
+  share staying as it was for the booker to adjust (`SHARE_LIST_MOVED` if the amount moved
+  again since it was shown).
+- **Kept** until the booker deletes it or closes the account, and at most 730 days after
+  the booking's date; in *Download my data* (`whoOwesYou`).
+
+`GET`, `PUT`, `PATCH` and `DELETE /api/my/who-owes/:bookingId`
+([HTTP API](../architecture/http-api.md)). Tested in `tests/share-lists.test.ts` and
+`tests/components/who-owes-you.test.tsx`; what it leaves is in
+[known limitations](../roadmap/known-limitations.md#who-owes-you).
 
 ## Extras: rentals and sales with a booking
 

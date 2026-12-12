@@ -68,6 +68,8 @@ function heldRows(t: T, policy: RetentionPolicy) {
     { what: t("sup.privacyWhat"), why: t("sup.privacyWhy"), how: t("sup.privacyHow", { n: Math.round(RETENTION.supportCaseDays / 365) }) },
     // A message the venue's staff or a coach sent to everyone booked on a session (lib/session-messages.ts): kept as the outbox's emails are.
     { what: t("smsg.privacyWhat"), why: t("smsg.privacyWhy"), how: t("smsg.privacyHow", { n: RETENTION.sessionMessageDays }) },
+    // A booker's own list of who owes them a share of a booking (lib/share-lists.ts): theirs alone, as long as the booking's names.
+    { what: t("owe.privacyWhat"), why: t("owe.privacyWhy"), how: t("owe.privacyHow", { n: Math.round(RETENTION.bookingIdentityDays / 365) }) },
   ];
 }
 

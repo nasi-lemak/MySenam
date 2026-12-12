@@ -500,6 +500,7 @@ const en = {
   "srv.round.consolationThird": "Consolation third-place match",
   "clsb.ret.attendance": "Attendance marks and their corrections",
   "clsb.ret.lessonMoves": "Records of lessons the venue moved",
+  "owe.ret.lists": "Lists customers keep of friends who owe them a share of a booking",
   "frz.ret.reasons": "Members' reasons for asking to freeze a membership",
   "spt.ret.cases": "Support cases, after they were closed",
   "smsg.ret": "Messages to everyone booked on a session",

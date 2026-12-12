@@ -19,6 +19,7 @@ import { accountRequests } from "./guardian-requests";
 import { creditScope } from "./mode";
 import { accountAgenda } from "./agenda-reads";
 import type { AgendaItem } from "./agenda";
+import { shareListsForAccount, type ShareListState } from "./share-lists";
 
 /**
  * The account page's first screen in one read (FAM-15, SYS-P2 of the product redesign audit): who is signed in, their
@@ -30,7 +31,14 @@ import type { AgendaItem } from "./agenda";
  */
 
 /** One of the account's bookings, with what My Booking says of it while it is still to come. */
-export type AccountBooking = UserBookingRow & { payOnline?: boolean; depositPercent?: number | null; lastDate?: string; movedLesson?: MovedLessonOffer | null };
+export type AccountBooking = UserBookingRow & {
+  payOnline?: boolean;
+  depositPercent?: number | null;
+  lastDate?: string;
+  movedLesson?: MovedLessonOffer | null;
+  /** The booker's own private list of who owes them on it, or that one may be started (lib/share-lists.ts); absent otherwise. */
+  whoOwes?: ShareListState;
+};
 
 export interface MoneyHeadlines {
   /** Credit held, one line per venue (or business) it is spendable at; `venueId` null: spendable anywhere. */
@@ -100,6 +108,12 @@ export async function accountBookings(userId: number): Promise<{ bookings: Accou
       // A lesson the venue moved, while its customer may still cancel it with everything back (lib/lesson-venue-moves.ts).
       movedLesson: b.coachId ? await openLessonMove(b.id) : null,
     });
+  }
+  // The account's own lists of who owes it, on bookings it paid in full (lib/share-lists.ts): for its eyes only.
+  const lists = await shareListsForAccount(userId, rows);
+  for (const b of bookings) {
+    const whoOwes = lists.get(b.id);
+    if (whoOwes) b.whoOwes = whoOwes;
   }
   // Money paid online and owed back, or refunded, on any of them: for the customer to follow. So is money paid at the counter.
   const ids = rows.map((b) => b.id);
