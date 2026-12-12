@@ -250,7 +250,9 @@ describe("a free cell on the court schedule", () => {
     await act(async () => screen.getByTitle("Free: click to book it or block it").click());
     const choice = screen.getByTestId("free-cell-choice");
     expect(fetchMock.mock.calls.filter((c) => c[1]?.method === "POST")).toHaveLength(0);
-    expect(within(choice).getByText("Book this").closest("a")!.getAttribute("href")).toMatch(/^\/venue\/1\?court=7&date=\d{4}-\d{2}-\d{2}&start=1080&sport=badminton&desk=1$/);
+    // *Book this* books on the schedule, on the staff booking sheet at this cell, leaving nothing (tests/components/schedule-book-from-cell.test.tsx).
+    expect(within(choice).getByRole("button", { name: "Book this" })).toBeTruthy();
+    expect(choice.querySelector("a")).toBeNull();
     await act(async () => within(choice).getByText("Block").click());
     const blocks = fetchMock.mock.calls.filter((c) => c[1]?.method === "POST");
     expect(String(blocks[0][0])).toBe("/api/admin/blocks");

@@ -797,6 +797,8 @@ const ms: Record<keyof typeof en, string> = {
   "wi.fullForm": "Borang tempahan penuh",
   "wi.fullFormHelp": "Untuk tempahan mingguan, kanak-kanak atau orang lain yang menyertai, beberapa gelanggang, tambahan, kod, pas, konsesi, tetamu ahli atau pengecualian pengurus.",
   "wi.fullFormHelpLanes": "Untuk tempahan mingguan, kanak-kanak atau orang lain yang menyertai, beberapa gelanggang, tambahan, kod, pas, konsesi, tetamu ahli, pengecualian pengurus, atau lorong yang dijual mengikut permainan atau diberikan semasa tiba.",
+  "wi.atNotHere": "{court} pada {time} tidak boleh ditempah pada helaian ini. Tempah pada borang penuh:",
+  "wi.atMoved": "{time} di {court} tidak lagi kosong: masa kosong seterusnya dipilih.",
   "wi.bookedPaid": "{code} ditempah: {court} pada {time}, sudah dibayar ({via}).",
   "wi.bookedUnpaid": "{code} ditempah: {court} pada {time}, belum dibayar.",
   "wi.checkedIn": "Sudah daftar masuk.",

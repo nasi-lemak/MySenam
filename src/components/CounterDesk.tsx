@@ -13,7 +13,8 @@ import { STAFF_TAP } from "@/components/ui/Button";
  * (docs/features/venue-operations.md#a-walk-in-at-the-counter): the venue's
  * own customers found by the number as it is typed, *Book & paid* by the
  * method staff press (never assumed), and the way back to the day list. The
- * first two are the staff booking sheet's too (components/admin/WalkInSheet.tsx).
+ * first two are the staff booking sheet's too (components/admin/WalkInSheet.tsx), and what was typed on that sheet
+ * reaches this form when staff go on to it (`handOverDetails`).
  */
 
 /** Digits typed before the venue's customers are looked up (lib/counter-lookup.ts `LOOKUP_MIN_DIGITS`). */
@@ -37,6 +38,53 @@ export function fromDesk(): boolean {
 /** The day list on the booking's day with the booking picked out and scrolled to (components/admin/BookingsTab.tsx `found`). */
 export function dayListUrl(date: string, code: string): string {
   return `/admin?tab=bookings&date=${encodeURIComponent(date)}&found=${encodeURIComponent(code)}`;
+}
+
+/** Where the staff booking sheet leaves what was typed for the full form: this browser tab's session storage only. */
+const HANDED_KEY = "mysenam.deskDetails";
+/** Details handed over are taken within this long, or not at all. */
+const HANDED_MS = 10 * 60_000;
+
+interface Handed {
+  name: string;
+  phone: string;
+  email: string;
+}
+
+/**
+ * The staff booking sheet's *Full booking form* (components/admin/WalkInSheet.tsx): the name, number and email typed
+ * there go with it, never in the address (where they would stay in the browser's history and the server's logs), but
+ * in this tab's session storage, for that venue, read once by the form opened from the dashboard (`takeHandedDetails`)
+ * and gone after ten minutes. Nothing typed, nothing kept; storage refusing is a form to type again, as before.
+ */
+export function handOverDetails(venueId: number, d: Handed): void {
+  try {
+    if (d.name.trim() === "" && d.phone.trim() === "" && d.email.trim() === "") {
+      window.sessionStorage.removeItem(HANDED_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      HANDED_KEY,
+      JSON.stringify({ venueId, name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim(), at: Date.now() })
+    );
+  } catch {
+    // Nowhere to keep them: the full form is typed again.
+  }
+}
+
+/** What the booking sheet handed over for this venue, taken (and so gone) as it is read; null for another venue or when stale. */
+export function takeHandedDetails(venueId: number): Handed | null {
+  try {
+    const raw = window.sessionStorage.getItem(HANDED_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(HANDED_KEY);
+    const d = JSON.parse(raw) as Partial<Handed> & { venueId?: unknown; at?: unknown };
+    if (d.venueId !== venueId || typeof d.at !== "number" || Date.now() - d.at > HANDED_MS || d.at > Date.now() + 60_000) return null;
+    const text = (v: unknown, most: number) => (typeof v === "string" ? v.slice(0, most) : "");
+    return { name: text(d.name, 80), phone: text(d.phone, 20), email: text(d.email, 120) };
+  } catch {
+    return null;
+  }
 }
 
 /**

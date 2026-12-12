@@ -16,7 +16,7 @@ import { LAUNCH_REASON_PHRASE } from "@/lib/launch-day";
 import { addDays, isPastSlot, todayISO } from "@/lib/time";
 import { passToOffer, planPassSpends, planTotals } from "@/lib/pass-rules";
 import { phoneKey } from "@/lib/phone";
-import { CounterLookup, CounterPayButtons, counterNavigation, dayListUrl, fromDesk } from "@/components/CounterDesk";
+import { CounterLookup, CounterPayButtons, counterNavigation, dayListUrl, fromDesk, takeHandedDetails } from "@/components/CounterDesk";
 import { gameHold, gamesUpTo, lengthsUpTo, startLengths, startTakes } from "@/lib/booking-rules";
 import PassAllocation, { passCodesOf } from "@/components/PassAllocation";
 import WaiverTick from "@/components/WaiverTick";
@@ -1471,6 +1471,17 @@ function BookingForm({
       // Not known after all: the fields, as for a guest.
       .catch(() => setKnown((k) => k ?? false));
   }, [court.venueId, court.sport, atCounter]);
+
+  // At the counter, opened from the staff booking sheet's *Full booking form*: the name, number and email typed there,
+  // handed over in this tab and never in the address (CounterDesk.tsx `handOverDetails`), taken once.
+  useEffect(() => {
+    if (!atCounter || !fromDesk()) return;
+    const handed = takeHandedDetails(court.venueId);
+    if (!handed) return;
+    setName((v) => v || handed.name);
+    setPhone((v) => v || handed.phone);
+    setEmail((v) => v || handed.email);
+  }, [court.venueId, atCounter]);
 
   // A place for each person named, at least (a place is never shared by two people).
   useEffect(() => {

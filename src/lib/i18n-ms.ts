@@ -6485,6 +6485,7 @@ export const MS: Record<Phrase, string> = {
   "err.CLS3_REQ_CHANGED": "Kelas, siapa yang berdaftar atau siapa yang menunggu telah berubah sejak ini diminta, jadi ia tidak dipindahkan. Minta pemindahan itu semula.",
   "err.CLS3_REQ_DECIDED": "Permintaan itu sudah diputuskan atau telah ditutup.",
   "err.CLS3_REQ_GONE": "Permintaan itu tidak ditemui.",
+  "err.CLS3_REQ_NOT_YOURS": "Hanya kakitangan yang meminta, atau pengurus, boleh menarik balik permintaan ini.",
   "err.CLS3_REASON": "Nyatakan sebab anda menolaknya.",
   "err.CLS3_RULES_RANGE": "Hari, sesi dan jam mestilah nombor bulat: hari 0 hingga 365, sesi 0 hingga 52, jam 0 hingga 720, orang yang membayar 0 hingga 1000 (atau kosong), dan permintaan menunggu 1 hingga 60 hari.",
   "err.LAD3_BOUNDS": "Nombor itu mesti nombor bulat antara {min} dengan {max}.",

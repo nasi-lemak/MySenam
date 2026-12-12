@@ -314,11 +314,11 @@ const en = {
   "gp.during.checkin.exclusive": "Check-in and no-show cannot both stand: checking somebody in clears a no-show already recorded for a late arrival.",
   "gp.during.walkins.h": "Walk-ins",
   "gp.during.walkins.s1":
-    "Open {screen} and tap a free cell for the court and time the customer wants. Choose to book it: it opens the venue's booking page at that court, day and time.",
+    "Open {screen} and tap a free cell for the court and time the customer wants. Choose Book this: the booking sheet opens on the schedule with that court, day and time chosen. For a weekly booking, several courts, extras, a code or a pass, press Full booking form on the sheet: the name and number you typed go with you.",
   "gp.during.walkins.s2":
     "Type their number first: a customer the venue already knows on it is offered, with the venue's note, strikes and waiver, to fill in with one tap; otherwise type their name. A walk-in is an ordinary counter booking, held to the same policies as any other.",
   "gp.during.walkins.s3":
-    "Press Book & paid with the way they paid (cash, QR, transfer or card), or Book unpaid: the booking stands either way. Tick Check them in now to check them in as it is booked. You come back to the day list with the new booking picked out.",
+    "Press Book & paid with the way they paid (cash, QR, transfer or card), or Book unpaid: the booking stands either way. Tick Check them in now to check them in as it is booked. The new booking is then picked out where you booked it, on the day list or on the schedule, which stays on the same venue and day.",
   "gp.during.walkins.s4": "A class holds its hours: a walk-in told the class is on is asked to enrol in it instead.",
   "gp.during.hire.h": "Equipment collection and return",
   "gp.during.hire.s1":

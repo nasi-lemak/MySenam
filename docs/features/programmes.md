@@ -635,14 +635,25 @@ roster, attendance taken, the refund window, the notices); this is who may ask. 
   once make one move (the other: `CLS3_REQ_DECIDED`) and an enrolment at that moment is either in the moved class or refused the approval.
   A move something now stands in the way of is refused with its usual refusal and the request waits for another try or a decline.
   *Decline* needs a reason (`CLS3_REASON`) and changes nothing. The desk is emailed the outcome and sees it in *Needs attention* for three days.
+- **Withdrawing.** While it waits, the member of staff who asked (*Withdraw request* on their request, in *Needs attention* and on the
+  classes screen), or a manager of the venue, may withdraw it (`POST /api/admin/class-move-requests/:id/withdraw`,
+  `withdrawMoveRequest`). It closes with the reason `withdrawn`, who withdrew it shown (*Withdrawn by …: nothing moved*); nothing moves and
+  nobody is told: nobody enrolled or waiting (they never were), and no member of staff is emailed (it leaves the managers' *Needs
+  attention* and shows as withdrawn on the classes screen; the desk did it, or sees it in its own list). The request, its reasons and note, and its log stay. Another front desk at the venue may
+  not (403 `CLS3_REQ_NOT_YOURS`); another venue's request is not found. Only a waiting request: one approved, declined, expired or closed
+  is refused (409 `CLS3_REQ_DECIDED`). The withdrawal is one update on the request still being open; an approval holds the request's row
+  locked in the transaction that moves the class, so an approval and a withdrawal at the same moment end with exactly one of them done
+  (the other is told the request is decided), and a manager who presses *Approve* on a withdrawn one is told the same. The desk may then
+  ask again.
 - **Closing by itself.** After the venue's days (7, `class_move_request_days`; never past the class's start), or at once, with the reason
   (`started`, `cancelled`, `changed`), when the class has begun, been cancelled or moved another way. Run on every read and decision.
 - **Telling people.** When a move is actually made, as above: one message per person, in their language, written by the venue and never
   naming a member of staff.
 - **Audit.** `class.move_requested` (by the desk, with why it needed approval), `class.move_approved` and `class.move_declined` (by the
-  manager, with the reason), `class.move_request_closed` (by *System*), and the applied move as `class.moved` with *requested by …,
+  manager, with the reason), `class.move_withdrawn` (by whoever withdrew it, saying whether the requester or a manager),
+  `class.move_request_closed` (by *System*), and the applied move as `class.moved` with *requested by …,
   approved by …; needed approval: …*. The request row keeps the snapshot; the log's detail is cut at 500 characters.
-- **Limits.** The desk cannot withdraw its own request (a manager declines it, or it closes); `staffMay("desk").classMove` is true whatever the
+- **Limits.** A request cannot be changed, only withdrawn and asked again; `staffMay("desk").classMove` is true whatever the
   venue's switch says (the screen reads the venue's setting and the route enforces it); the thresholds are per venue, with the install's
   defaults as the column defaults, not one install-wide row.
 

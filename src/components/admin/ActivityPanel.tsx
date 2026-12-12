@@ -216,6 +216,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "class.move_requested": "cls3.act.requested",
   "class.move_approved": "cls3.act.approved",
   "class.move_declined": "cls3.act.declined",
+  "class.move_withdrawn": "cls3.act.withdrawn",
   "class.move_request_closed": "cls3.act.closed",
   "block.added": "p8c.act.blockAdded",
   "block.removed": "p8c.act.blockRemoved",

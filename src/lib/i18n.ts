@@ -6551,6 +6551,7 @@ const EN = {
   "err.CLS3_REQ_CHANGED": "The class, who is enrolled or who is waiting changed since this was asked, so it was not moved. Ask for the move again.",
   "err.CLS3_REQ_DECIDED": "That request has already been decided or has closed.",
   "err.CLS3_REQ_GONE": "That request was not found.",
+  "err.CLS3_REQ_NOT_YOURS": "Only the member of staff who asked, or a manager, can withdraw this request.",
   "err.CLS3_REASON": "Say why you decline it.",
   "err.CLS3_RULES_RANGE": "Days, sessions and hours must be whole numbers: days 0 to 365, sessions 0 to 52, hours 0 to 720, paying people 0 to 1000 (or empty), and a request waits 1 to 60 days.",
   "err.LAD3_BOUNDS": "That number has to be a whole number between {min} and {max}.",

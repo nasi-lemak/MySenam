@@ -797,6 +797,8 @@ const zh: Record<keyof typeof en, string> = {
   "wi.fullForm": "完整预订表单",
   "wi.fullFormHelp": "用于每周预订、儿童或其他参加者、多个场地、附加项目、优惠码、配套卡、优惠价、会员的客人或经理越权预订。",
   "wi.fullFormHelpLanes": "用于每周预订、儿童或其他参加者、多个场地、附加项目、优惠码、配套卡、优惠价、会员的客人、经理越权预订，或按局出售、到场分配的球道。",
+  "wi.atNotHere": "{court} {time} 无法在此表单预订。请在完整表单中预订：",
+  "wi.atMoved": "{court} {time} 已不再空闲：已选择下一个空闲时间。",
   "wi.bookedPaid": "已预订 {code}：{court}，{time}，已付款（{via}）。",
   "wi.bookedUnpaid": "已预订 {code}：{court}，{time}，未付款。",
   "wi.checkedIn": "已签到。",

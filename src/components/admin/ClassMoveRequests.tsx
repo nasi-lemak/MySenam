@@ -13,7 +13,8 @@ import { announce } from "@/components/ui/Announcer";
 /**
  * Front desk's class moves that wait for a manager (lib/class-move-requests.ts, ADR 0045), on the classes screen and in Needs attention: what was asked, why it
  * needs approval, who is affected (counts only), and for a manager Approve (the class moves and everyone is told) and Decline (with a reason; nothing moves).
- * The desk sees the same, without the buttons, and what became of what it asked.
+ * The desk sees the same, without those buttons, and what became of what it asked. While a request waits, the member of staff who asked, or a manager,
+ * may Withdraw it (nothing moves, nobody is told; the request is kept, closed as withdrawn).
  */
 export function ClassMoveRequestList({
   requests,
@@ -34,11 +35,11 @@ export function ClassMoveRequestList({
   const [error, setError] = useState<string | null>(null);
   useAnnounce(error);
 
-  async function decide(id: number, body: Record<string, unknown>) {
+  async function decide(id: number, body: Record<string, unknown>, withdraw = false) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/class-move-requests/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch(`/api/admin/class-move-requests/${id}${withdraw ? "/withdraw" : ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await readJson(res);
       if (!res.ok) {
         onChanged();
@@ -46,7 +47,7 @@ export function ClassMoveRequestList({
       }
       setDeclining(null);
       setReason("");
-      const said = body.approve === true ? t("cls3.req.done.approved", { told: data.told ?? 0 }) : t("cls3.req.done.declined");
+      const said = withdraw ? t("cls3.req.done.withdrawn") : body.approve === true ? t("cls3.req.done.approved", { told: data.told ?? 0 }) : t("cls3.req.done.declined");
       // Where nothing else shows it (the needs-attention list), it is still said.
       if (onNotice) onNotice(said);
       else announce(said);
@@ -64,8 +65,22 @@ export function ClassMoveRequestList({
     if (r.status === "approved") return t("cls3.req.approved", { by: r.decidedBy ?? "" });
     if (r.status === "declined") return t("cls3.req.declined", { by: r.decidedBy ?? "", reason: r.decisionNote ?? "" });
     if (r.status === "expired") return t("cls3.req.expired");
+    if (r.closedReason === "withdrawn") return t("cls3.req.withdrawn", { by: r.decidedBy ?? "" });
     return t(`cls3.req.closed.${r.closedReason === "started" || r.closedReason === "cancelled" ? r.closedReason : "changed"}`);
   };
+
+  /** Withdraw: the requester's (and a manager's), while it waits. */
+  const withdrawButton = (r: MoveRequestView) => (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => void decide(r.id, {}, true)}
+      title={t("cls3.req.withdrawTitle")}
+      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-brand-500 disabled:opacity-50"
+    >
+      {t("cls3.req.withdraw")}
+    </button>
+  );
 
   const open = requests.filter((r) => r.status === "open");
   const decided = requests.filter((r) => r.status !== "open");
@@ -96,17 +111,21 @@ export function ClassMoveRequestList({
                 </button>
               </div>
             ) : (
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" disabled={busy} onClick={() => void decide(r.id, { approve: true })} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                   {t("cls3.req.approve")}
                 </button>
                 <button type="button" disabled={busy} onClick={() => { setDeclining(r.id); setReason(""); }} className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50">
                   {t("cls3.req.decline")}
                 </button>
+                {withdrawButton(r)}
               </div>
             )
           ) : (
-            <p className="mt-1 text-xs font-medium text-slate-600">{t("cls3.req.waitingFor")}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <p className="text-xs font-medium text-slate-600">{t("cls3.req.waitingFor")}</p>
+              {r.requestedByMe && withdrawButton(r)}
+            </div>
           )}
         </>
       ) : (

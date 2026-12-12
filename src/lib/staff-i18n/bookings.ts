@@ -813,6 +813,8 @@ const en = {
   "wi.fullForm": "Full booking form",
   "wi.fullFormHelp": "For a weekly booking, children or others taking part, several courts, extras, a code, a pass, a concession, a member's guest or a manager's override.",
   "wi.fullFormHelpLanes": "For a weekly booking, children or others taking part, several courts, extras, a code, a pass, a concession, a member's guest, a manager's override, or lanes sold by the game or given on arrival.",
+  "wi.atNotHere": "{court} at {time} cannot be booked on this sheet. Book it on the full form:",
+  "wi.atMoved": "{time} on {court} is no longer free: the next free time is chosen.",
   "wi.bookedPaid": "Booked {code}: {court} at {time}, paid ({via}).",
   "wi.bookedUnpaid": "Booked {code}: {court} at {time}, unpaid.",
   "wi.checkedIn": "Checked in.",
