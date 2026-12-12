@@ -1513,4 +1513,5 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Those hours run past the next day's opening on {0}. Close earlier, or open the next day later.": "Waktu itu melepasi waktu buka hari berikutnya di {0}. Tutup lebih awal, atau buka lebih lewat pada hari berikutnya.",
   "Something already booked falls outside those hours. Move or cancel it first, then save again.": "Ada tempahan yang sudah dibuat di luar waktu itu. Pindahkan atau batalkannya dahulu, kemudian simpan semula.",
   "Those special hours are not set.": "Waktu khas itu tidak ditetapkan.",
+  "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.": "Jangan masukkan butiran hubungan, pautan dan nombor sijil atau pengenalan dalam kepakaran dan kelayakan: pelanggan dapat melihatnya.",
 };

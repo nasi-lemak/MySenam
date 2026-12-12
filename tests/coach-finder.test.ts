@@ -144,9 +144,9 @@ describe("more coaches than one page (B142)", () => {
 
 /**
  * What the venue says a coach teaches, as a choice (B142, the owner's decision of 11 December 2026: practical filters for
- * teaching languages, levels and age groups from the structured information; unknown stays unknown). Each matched only
- * as said: a coach with nothing said for it is never found by it, and a level and an age group asked together must be
- * said of the same activity.
+ * teaching languages, levels and age groups from the structured information; unknown stays unknown), and the kind of
+ * lesson. Each matched only as said: a coach with nothing said for it is never found by it, and a level, an age group
+ * and a kind of lesson asked together must all be said of the same activity, with an activity chosen or not.
  */
 describe("finding coaches by what they teach (B142)", () => {
   let teach: number;
@@ -158,15 +158,17 @@ describe("finding coaches by what they teach (B142)", () => {
   beforeAll(async () => {
     teach = await venue("Teach Hall", "Teachton", 3.4, 101.4);
     const act = (sport: string, over: Record<string, unknown>) => ({ sport, levels: [], ageMin: null, ageMax: null, formats: [], ...over });
-    aida = await coach(teach, "T1 Aida", ["tennis"], [weekday], undefined, { languages: ["en", "ms"], activities: [act("tennis", { levels: ["beginner"], ageMin: 6, ageMax: 12 })] });
+    aida = await coach(teach, "T1 Aida", ["tennis"], [weekday], undefined, { languages: ["en", "ms"], activities: [act("tennis", { levels: ["beginner"], ageMin: 6, ageMax: 12, formats: ["group"] })] });
+    // Advanced adults one-to-one in tennis; beginners in groups in badminton: never an advanced badminton coach.
     bala = await coach(teach, "T2 Bala", ["tennis", "badminton"], [weekday], undefined, {
       languages: ["ta"],
-      activities: [act("tennis", { levels: ["advanced"], ageMin: 18 }), act("badminton", { levels: ["beginner"] })],
+      activities: [act("tennis", { levels: ["advanced"], ageMin: 18, formats: ["private"] }), act("badminton", { levels: ["beginner"], formats: ["group"] })],
     });
     // Nothing said at all: in the list, never found by any of these choices.
     chen = await coach(teach, "T3 Chen", ["tennis"], [otherDay]);
     // An oldest age only, no level: a child or a teen, never matched by a level.
-    dina = await coach(teach, "T4 Dina", ["tennis"], [weekday], undefined, { languages: ["en"], activities: [act("tennis", { ageMax: 15 })] });
+    // Teaches in English and Cantonese, a language beyond the app's own four.
+    dina = await coach(teach, "T4 Dina", ["tennis"], [weekday], undefined, { languages: ["en", "yue"], activities: [act("tennis", { ageMax: 15 })] });
   });
 
   it("finds by the language they teach in, as said", async () => {
@@ -175,6 +177,44 @@ describe("finding coaches by what they teach (B142)", () => {
     expect(await ids({ language: "ms" })).toEqual([aida]);
     expect(await ids({ language: "ta" })).toEqual([bala]);
     expect(await ids({ language: "zh" })).toEqual([]);
+    // Any language on the list, not only the app's: Cantonese, as said of Dina alone.
+    expect(await ids({ language: "yue" })).toEqual([dina]);
+    expect(await ids({ language: "hi" })).toEqual([]);
+  });
+
+  it("finds by the kind of lesson they give, in the activity chosen or any they coach", async () => {
+    expect(await ids({ format: "group" })).toEqual([aida, bala]);
+    expect(await ids({ format: "group", sport: "tennis" })).toEqual([aida]);
+    expect(await ids({ format: "group", sport: "badminton" })).toEqual([bala]);
+    expect(await ids({ format: "private" })).toEqual([bala]);
+    expect(await ids({ format: "semi_private" })).toEqual([]);
+  });
+
+  it("never puts one activity's level, ages or kind of lesson together with another's (beginner badminton and advanced tennis are not advanced badminton)", async () => {
+    // With the activity chosen.
+    expect(await ids({ level: "advanced", sport: "badminton" })).toEqual([]);
+    expect(await ids({ level: "beginner", sport: "tennis", format: "group" })).toEqual([aida]);
+    expect(await ids({ level: "advanced", sport: "tennis", format: "private" })).toEqual([bala]);
+    expect(await ids({ level: "advanced", sport: "tennis", format: "group" })).toEqual([]);
+    // With none chosen: every one asked must still be said of one activity, never put together from two.
+    expect(await ids({ level: "advanced", format: "group" })).toEqual([]);
+    expect(await ids({ level: "advanced", format: "private" })).toEqual([bala]);
+    expect(await ids({ ages: "adults", format: "group" })).toEqual([]);
+    expect(await ids({ ages: "adults", format: "private" })).toEqual([bala]);
+    expect(await ids({ level: "beginner", ages: "adults", format: "group" })).toEqual([]);
+    expect(await ids({ level: "beginner", format: "group" })).toEqual([aida, bala]);
+    // Counted the same way: each activity, level, age group and kind of lesson only where the rest asked is said with it.
+    const advanced = await findCoaches({ venueIds: [teach], level: "advanced" });
+    expect(advanced.formats).toEqual([{ format: "private", count: 1 }]);
+    expect(advanced.sports).toEqual([{ sport: "tennis", count: 1 }]);
+    const group = await findCoaches({ venueIds: [teach], format: "group" });
+    expect(group.levels).toEqual([{ level: "beginner", count: 2 }]);
+    expect(group.ageGroups).toEqual([{ ages: "children", count: 1 }]);
+    expect(group.sports).toEqual([
+      { sport: "badminton", count: 1 },
+      { sport: "tennis", count: 1 },
+    ]);
+    expect(group.total).toBe(2);
   });
 
   it("finds by a level they teach, in the activity chosen or any they coach", async () => {
@@ -192,8 +232,14 @@ describe("finding coaches by what they teach (B142)", () => {
   });
 
   it("never finds a coach by what was not said of them, nor reads silence as teaching everybody", async () => {
-    for (const filter of [{ language: "en" }, { language: "ms" }, { language: "zh" }, { language: "ta" }, { level: "beginner" }, { level: "intermediate" }, { ages: "children" }, { ages: "teens" }, { ages: "adults" }] as CoachFilter[])
+    for (const filter of [
+      { language: "en" }, { language: "ms" }, { language: "zh" }, { language: "ta" }, { language: "yue" },
+      { level: "beginner" }, { level: "intermediate" }, { ages: "children" }, { ages: "teens" }, { ages: "adults" },
+      { format: "private" }, { format: "semi_private" }, { format: "group" },
+    ] as CoachFilter[])
       expect(await ids(filter)).not.toContain(chen);
+    // Dina said no kind of lesson: found by none.
+    for (const format of ["private", "semi_private", "group"] as const) expect(await ids({ format })).not.toContain(dina);
     // Dina said ages and no level: found by her ages, never by a level.
     for (const level of ["beginner", "intermediate", "advanced", "competitive"] as const) expect(await ids({ level })).not.toContain(dina);
     // Bala said beginners in badminton and adults in tennis: not a coach of adult beginners.
@@ -214,6 +260,7 @@ describe("finding coaches by what they teach (B142)", () => {
       { language: "en", count: 2 },
       { language: "ms", count: 1 },
       { language: "ta", count: 1 },
+      { language: "yue", count: 1 },
     ]);
     expect(none.levels).toEqual([
       { level: "beginner", count: 2 },
@@ -224,11 +271,16 @@ describe("finding coaches by what they teach (B142)", () => {
       { ages: "teens", count: 1 },
       { ages: "adults", count: 1 },
     ]);
+    expect(none.formats).toEqual([
+      { format: "private", count: 1 },
+      { format: "group", count: 2 },
+    ]);
     const en = await findCoaches({ venueIds: [teach], language: "en" });
     expect(en.total).toBe(2);
     // The language's own chips are counted without it, so another can be chosen; the rest with it.
     expect(en.languages).toEqual(none.languages);
     expect(en.levels).toEqual([{ level: "beginner", count: 1 }]);
+    expect(en.formats).toEqual([{ format: "group", count: 1 }]);
     expect(en.ageGroups).toEqual([
       { ages: "children", count: 2 },
       { ages: "teens", count: 1 },
@@ -247,7 +299,10 @@ describe("finding coaches by what they teach (B142)", () => {
   it("takes them on the address, refusing what it does not understand", async () => {
     expect((await ask("?lang=ta")).coaches.map((c: PublicCoach) => c.id)).toEqual([bala]);
     expect((await ask("?level=advanced&ages=adults")).coaches.map((c: PublicCoach) => c.id)).toEqual([bala]);
-    for (const bad of ["?lang=fr", "?level=all", "?ages=kids"]) expect((await GET(new NextRequest(`http://localhost/api/coaches${bad}`))).status).toBe(400);
+    expect((await ask("?lang=yue")).coaches.map((c: PublicCoach) => c.id)).toEqual([dina]);
+    expect((await ask("?format=group&level=advanced")).coaches).toEqual([]);
+    expect((await ask("?format=private&level=advanced")).coaches.map((c: PublicCoach) => c.id)).toEqual([bala]);
+    for (const bad of ["?lang=xx", "?lang=English", "?level=all", "?ages=kids", "?format=crowd", "?format=all"]) expect((await GET(new NextRequest(`http://localhost/api/coaches${bad}`))).status).toBe(400);
   });
 });
 
@@ -282,14 +337,19 @@ describe("more coaches than were once read (B147)", () => {
   // alone also coaches table tennis. A private venue's 100 volleyball coaches are never listed nor counted.
   // What each is said to teach (B142), by its number `n` (`said` below): English for all but every 20th from the 3rd,
   // Malay for the even ones, Tamil for the 1,100th; for volleyball, a level (none said for every third, beginner, or
-  // beginner and intermediate) and ages (6–12, 16 and over, none, up to 10); nothing at all for every 20th from the 7th.
+  // beginner and intermediate), ages (6–12, 16 and over, none, up to 10) and kinds of lesson (by `n % 5`: none,
+  // one-to-one, groups, both, one-to-one and two or three); nothing at all for every 20th from the 7th. The 1,100th alone
+  // also teaches table tennis: advanced adults in groups, which its volleyball (beginners, 6–12, no kind said) is not.
   const BULK = 1200;
   let made: { id: number; i: number; venue: number }[] = [];
   let farside: number;
+  /** The three public arenas: asked as a storefront's own, so no coach of the other tests is among them. */
+  let arenas: number[] = [];
   beforeAll(async () => {
     const venues = [await venue("Zulu Arena A", "Bulkton", 2.95, 101.5), await venue("Zulu Arena B", "Bulkton", 2.96, 101.5)];
     farside = await venue("Zulu Arena C", "Farside", 3.3, 101.9);
     venues.push(farside);
+    arenas = [...venues];
     const condo = await venue("Zulu Condo", "Bulkton", 2.95, 101.51);
     await getDb().prepare("UPDATE venues SET access = 'private' WHERE id = ?").run(condo);
     made = (await getDb()
@@ -315,13 +375,17 @@ describe("more coaches than were once read (B147)", () => {
           || (CASE WHEN substr(name, 6)::int % 2 = 0 THEN ARRAY['ms'] ELSE ARRAY[]::text[] END)
           || (CASE WHEN substr(name, 6)::int = 1100 THEN ARRAY['ta'] ELSE ARRAY[]::text[] END)
        WHERE name LIKE 'Bulk %';
-      INSERT INTO coach_teaching (coach_id, sport, levels, age_min, age_max)
+      INSERT INTO coach_teaching (coach_id, sport, levels, age_min, age_max, formats)
       SELECT id, 'volleyball',
              CASE n % 3 WHEN 0 THEN ARRAY[]::text[] WHEN 1 THEN ARRAY['beginner'] ELSE ARRAY['beginner', 'intermediate'] END,
              CASE n % 4 WHEN 0 THEN 6 WHEN 1 THEN 16 END,
-             CASE n % 4 WHEN 0 THEN 12 WHEN 3 THEN 10 END
+             CASE n % 4 WHEN 0 THEN 12 WHEN 3 THEN 10 END,
+             CASE n % 5 WHEN 0 THEN ARRAY[]::text[] WHEN 1 THEN ARRAY['private'] WHEN 2 THEN ARRAY['group']
+                        WHEN 3 THEN ARRAY['private', 'group'] ELSE ARRAY['private', 'semi_private'] END
         FROM (SELECT id, substr(name, 6)::int AS n FROM coaches WHERE name LIKE 'Bulk %') b
        WHERE n % 20 <> 7 AND NOT (n % 3 = 0 AND n % 4 = 2);
+      INSERT INTO coach_teaching (coach_id, sport, levels, age_min, formats)
+      SELECT id, 'table_tennis', ARRAY['advanced'], 18, ARRAY['group'] FROM coaches WHERE name = 'Bulk 1100';
     `);
   });
 
@@ -331,7 +395,8 @@ describe("more coaches than were once read (B147)", () => {
     const languages = [...(n % 20 === 3 ? [] : ["en"]), ...(n % 2 === 0 ? ["ms"] : []), ...(n === 1100 ? ["ta"] : [])];
     const levels = n % 3 === 0 ? [] : n % 3 === 1 ? ["beginner"] : ["beginner", "intermediate"];
     const [min, max] = [[6, 12], [16, null], [null, null], [null, 10]][n % 4];
-    const row = n % 20 === 7 || (levels.length === 0 && min === null && max === null) ? null : { levels, min, max };
+    const formats = [[], ["private"], ["group"], ["private", "group"], ["private", "semi_private"]][n % 5];
+    const row = n % 20 === 7 || (levels.length === 0 && min === null && max === null) ? null : { levels, min, max, formats };
     return { languages, row };
   };
   const reaches = (row: { min: number | null; max: number | null } | null, lo: number, hi: number) =>
@@ -454,6 +519,57 @@ describe("more coaches than were once read (B147)", () => {
     expect(beginners.sports.map((x: { sport: string }) => x.sport)).not.toContain("table_tennis");
     expect((await ask("?sport=volleyball")).sports).toContainEqual({ sport: "table_tennis", count: 1 });
   });
+
+  it("finds by a kind of lesson with a level, both said of one activity, no activity chosen, past the 500th and the 1,000th (B142)", async () => {
+    const found = await everyArenaPage({ format: "group", level: "beginner" });
+    // The 1,100th teaches beginners (volleyball) and groups (table tennis), never beginners in groups: not found.
+    const expected = active().filter((c) => said(c.i).row?.levels.includes("beginner") && said(c.i).row?.formats.includes("group"));
+    expect(expected.length).toBeGreaterThan(MOST_COACHES * 3);
+    expect(expected.some((c) => c.i > 500) && expected.some((c) => c.i > 1000)).toBe(true);
+    expect(found.first.total).toBe(expected.length);
+    expect(found.ids).toEqual(expected.map((c) => c.id));
+    expect(found.ids).not.toContain(made.find((c) => c.i === 1100)!.id);
+    // Each kind of lesson counted with the level, each level with the kind of lesson, each activity with both: exactly.
+    const groupCount = (pick: (row: NonNullable<ReturnType<typeof said>["row"]>) => boolean) => active().filter((c) => !!said(c.i).row && pick(said(c.i).row!)).length;
+    expect(found.first.formats).toEqual(
+      (["private", "semi_private", "group"] as const)
+        .map((format) => ({ format, count: groupCount((row) => row.levels.includes("beginner") && row.formats.includes(format)) }))
+        .filter((f) => f.count > 0)
+    );
+    expect(found.first.levels).toEqual([
+      { level: "beginner", count: expected.length },
+      { level: "intermediate", count: groupCount((row) => row.levels.includes("intermediate") && row.formats.includes("group")) },
+      // Table tennis's advanced groups, the 1,100th's: counted under advanced, never under beginner.
+      { level: "advanced", count: 1 },
+    ]);
+    expect(found.first.sports).toEqual([{ sport: "volleyball", count: expected.length }]);
+    // One-to-one alone, past 500: counted exactly, every page.
+    const privately = await everyArenaPage({ format: "private" });
+    const anyPrivate = active().filter((c) => said(c.i).row?.formats.includes("private"));
+    expect(anyPrivate.length).toBeGreaterThan(500);
+    expect(privately.first.total).toBe(anyPrivate.length);
+    expect(privately.ids).toEqual(anyPrivate.map((c) => c.id));
+    // The 1,100th's advanced groups are its table tennis: found there, never as advanced volleyball.
+    const target = made.find((c) => c.i === 1100)!.id;
+    expect((await ask("?level=advanced&format=group")).coaches.map((c: PublicCoach) => c.id)).toEqual([target]);
+    expect((await ask("?level=advanced&format=group&sport=volleyball")).total).toBe(0);
+    expect((await ask("?level=advanced&ages=adults&sport=table_tennis")).coaches.map((c: PublicCoach) => c.id)).toEqual([target]);
+    expect((await ask("?level=beginner&sport=table_tennis")).total).toBe(0);
+    expect((await queries(() => findCoaches({ format: "group", level: "beginner", ages: "children", language: "ms" }, 120))).queries).toBeLessThanOrEqual(5);
+  });
+
+  /** Every page of the arenas' coaches for these choices, `next` followed until none is left, each saying the same total. */
+  async function everyArenaPage(filter: CoachFilter): Promise<{ ids: number[]; first: CoachPage }> {
+    const first = await findCoaches({ venueIds: arenas, ...filter });
+    const ids = first.coaches.map((c) => c.id);
+    for (let next = first.next; next !== null; ) {
+      const page = await findCoaches({ venueIds: arenas, ...filter }, next);
+      expect(page.total).toBe(first.total);
+      ids.push(...page.coaches.map((c) => c.id));
+      next = page.next;
+    }
+    return { ids, first };
+  }
 
   it("past the last page, nothing, still saying how many match", async () => {
     const past = await ask("?sport=volleyball&from=5000");

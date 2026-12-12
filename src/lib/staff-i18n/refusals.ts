@@ -1542,6 +1542,7 @@ export const REFUSAL_SENTENCES = [
   "Those hours run past the next day's opening on {0}. Close earlier, or open the next day later.",
   "Something already booked falls outside those hours. Move or cancel it first, then save again.",
   "Those special hours are not set.",
+  "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];

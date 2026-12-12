@@ -1513,4 +1513,5 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Those hours run past the next day's opening on {0}. Close earlier, or open the next day later.": "这些时间超过了{0}第二天的开放时间。请早点结束，或让第二天晚点开放。",
   "Something already booked falls outside those hours. Move or cancel it first, then save again.": "已有预订落在这些时间之外。请先改期或取消，然后再保存。",
   "Those special hours are not set.": "未设置这些特别营业时间。",
+  "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.": "专长和资质中请勿填写联系方式、链接或证书号码、身份证号码：顾客会看到这些内容。",
 };

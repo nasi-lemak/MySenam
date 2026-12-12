@@ -773,21 +773,30 @@ coaches as they are.
 
 The coaches have choices of their own, from what their venue says they teach
 ([what a coach teaches](#what-a-coach-teaches); the owner's decision on B142
-of 11 December 2026): *Teaches in* a language, a *Level* and *Ages*
-(*Children (up to 12)*, *Teens (13–17)*, *Adults (18+)*). Each is offered
+of 11 December 2026): *Teaches in* a language, a *Level*, *Ages*
+(*Children (up to 12)*, *Teens (13–17)*, *Adults (18+)*) and a *Kind of
+lesson* (*One-to-one*, *Two or three together*, *Groups*). Each is offered
 above the coaches only where some coach has it, each value with how many
 coaches it has with the other choices applied; one chosen stays on offer, at
-nought if need be, to be let go of. They go to the coaches only, never to the
-classes. **Unknown stays unknown**: a coach is found by a choice only where it
-was said of them, and the page says so (*Coaches who have not said are not
-shown when you choose one of these.*). A coach with no language said is found
-by no language; no level said, by no level; no age said, by no age group,
-never read as teaching everybody. A level is matched in the activity chosen,
-else in any the coach coaches; a level and ages chosen together must both be
-said of the same activity. Ages match a group they overlap: *8–14* is a child
-and a teen, *16+* a teen and an adult, *up to 10* a child. Where no coach is
-left, the list says *No coach has said this yet.* with *Show all coaches*.
-The address may give them as `coachLang`, `coachLevel` and `coachAges`, read
+nought if need be, to be let go of, and *Clear these choices* lets go of all
+of them at once, the page's own choices kept. They go to the coaches only,
+never to the classes. **Unknown stays unknown**: a coach is found by a choice
+only where it was said of them, and the page says so (*Not every coach has
+said what they teach: those who have not are left out when you choose one of
+these.*). A coach with no language said is found by no language; no level
+said, by no level; no age said, by no age group; no kind of lesson said, by
+none, never read as teaching everybody. **One activity at a time**: a level,
+ages and a kind of lesson are matched in the activity chosen, else in any the
+coach coaches, and those chosen together must all be said of the same
+activity, never put together from two: a coach of beginners in badminton and
+of advanced players in tennis is found by *Advanced* with tennis or with no
+activity, never with badminton, and is no coach of advanced groups where
+their groups are in badminton. The counts follow the same rule. Ages match a
+group they overlap: *8–14* is a child and a teen, *16+* a teen and an adult,
+*up to 10* a child. Where no coach is left, the list says *No coach has said
+this yet.* with *Show all coaches*. They are preferences to find coaches by,
+never a condition of booking ([below](#what-a-coach-teaches)). The address may
+give them as `coachLang`, `coachLevel`, `coachAges` and `coachFormat`, read
 once as the page opens, as its other choices are.
 
 Coaches are listed by venue then name (near a place, nearest first, then by
@@ -797,16 +806,18 @@ as `from=`; `findCoaches` in `src/lib/coach-finder.ts`; no ranking). Every
 choice is applied in the database before the page is cut: active coaches, at
 the venues customers may reach, coaching an activity the install knows, within
 the distance as the card shows it, taking lessons on the day, then the activity
-and the area, then the language, level and ages said of them (B142). The
-total and each chip's count (activity, area, language, level and age group)
-are counted there, over every coach that matches, in one read, so no coach is
+and the area, then the language, level, ages and kind of lesson said of them
+(B142). The total and each chip's count (activity, area, language, level, age
+group and kind of lesson) are counted there, over every coach that matches, in one read, so no coach is
 left out or miscounted however many come before them. One answer is five reads (the page, the counts, what the page's
 coaches teach, and the courts of the page's venues for the court's starting
 price), however many coaches there are. Tests:
 `tests/coach-finder.test.ts` (*B147*: 1,200 coaches, every page, the 1,100th by
-its activity, exact counts, the reads, and by language, level and ages past
-the 500th and the 1,000th; *B142*: each choice, unknown never matched, with
-the other choices, the counts; *B148*: the court's starting price),
+its activity, exact counts, the reads, and by language, level, ages and kind
+of lesson past the 500th and the 1,000th, the 1,100th's table tennis never
+read as its volleyball; *B142*: each choice, unknown never matched, one
+activity's level, ages and kind of lesson never put together with another's,
+with the other choices, the counts; *B148*: the court's starting price),
 `tests/components/classes-coaching.test.tsx` (*B142*, *B148*).
 
 ### What a coach teaches
@@ -821,15 +832,35 @@ decision on B142). For each activity the coach coaches:
 - **Ages**: the youngest and the oldest, in whole years (0 to 99), either or both.
 - **Lessons**: one-to-one, two or three together, groups.
 - **Specialities**: a short line in the venue's words (120 characters).
-- **Qualifications**, as declared by the coach or the venue (200 characters,
-  free text, entered by the venue's staff): recorded and shown as declared,
-  never checked, and sorted into no kind or grade (the owner's decision on
-  B142: no verification and no taxonomy of qualifications). They are not the roster's
+- **Qualifications**, as the venue declares them (200 characters, free text,
+  entered by the venue's staff, perhaps from what the coach told them; nothing
+  is entered at the coach's own link): recorded and shown as *declared by the
+  venue*, never checked, never called verified, and sorted into no kind or
+  grade (the owner's decision on B142: no verification and no taxonomy of
+  qualifications). They are not the roster's
   [qualifications](venue-operations.md#qualification-levels), which have a last
   day and decide who may supervise a session; neither reads the other.
+- **Nothing private.** Specialities and qualifications are shown to
+  customers, so a save is refused (*Leave contact details, links and
+  certificate or identity numbers out of specialities and qualifications:
+  customers see them.*) where either holds an email address, a link, or a
+  run of nine or more digits (a phone number, a certificate's or an identity
+  number). No certificate or document is uploaded or shown, and a coach's
+  email, phone and own link are never on the card.
 
-And for the coach, the **languages** they teach in: the install's languages,
-each named in its own.
+And for the coach, the **languages** they teach in (migration 0401): any on
+the app's list (`TEACHING_LANGUAGES` in `src/lib/coach-teaching-shared.ts`,
+ISO 639 codes: the app's own English, Malay, Chinese and Tamil first, then
+Cantonese, Hokkien, Hakka, Iban, Indonesian, Javanese, Thai, Vietnamese,
+Filipino, Burmese, Khmer, Lao, Hindi, Telugu, Malayalam, Punjabi, Bengali,
+Urdu, Nepali, Sinhala, Arabic, Japanese, Korean, French, German, Spanish,
+Portuguese, Italian, Russian and Dutch), each named in the reader's language
+by the browser's or server's own language names (*Cantonese*, *Kantonis*,
+*粤语*), never typed in. The staff's form offers the install's languages to
+tap and *Another language…* for the rest; anything not on the list is dropped.
+The database holds only codes (two or three lower-case letters), so a
+language is added to the list without a migration. They are the coach's, in
+any activity.
 
 - **Optional, and unknown stays unknown.** No coach has to have any of it. An
   activity with nothing said keeps nothing, and a coach with nothing said shows
@@ -849,22 +880,26 @@ each named in its own.
   coach's own page for booking a lesson, under the line about the coach, only
   where something is said (`CoachTeachingFacts`):
   *Tennis: Beginner, Intermediate · ages 8–12 · one-to-one, groups ·
-  Specialities: footwork*, then *Qualifications, as declared by the coach or
-  venue (not verified): …* (nothing at all where none were declared),
-  *Teaches in English, Bahasa Malaysia*, and *What the venue says they prefer
-  to teach: anyone may still book a lesson.*, in English, Malay, Chinese and
-  Tamil. `GET /api/coaches` carries it as `teaching` on such a coach only.
+  Specialities: footwork*, then *Qualifications, as declared by the venue (not
+  verified): …* (nothing at all where none were declared), *Teaches in
+  English, Malay, Cantonese*, and *What the venue says they prefer to teach:
+  anyone may still book a lesson.*, in English, Malay, Chinese and Tamil. `GET /api/coaches` carries it as `teaching` on such a coach only.
 - **Found by it, as said.** Customers may find coaches by the language, the
-  level and the ages said here ([finding coaching](#finding-coaching)); a
-  coach with nothing said for one is never found by it. Kinds of lesson,
-  specialities and qualifications are shown, never a choice. The staff's form
+  level, the ages and the kind of lesson said here ([finding
+  coaching](#finding-coaching)), those of an activity all said of one
+  activity; a coach with nothing said for one is never found by it.
+  Specialities and qualifications are shown, never a choice. The staff's form
   says so.
 
 Tests: `tests/coach-teaching.test.ts` (saving, unknown values dropped, ages
 checked, nothing said shows nothing, a lesson booked whatever was said, the
-venue's assigning unchanged), `tests/coach-finder.test.ts` (*B142*: found by
-what was said, never by what was not), `tests/components/classes-coaching.test.tsx`
-(*B142*: qualifications as declared, none where none were; the choices),
+venue's assigning unchanged; the languages beyond the app's four, stored codes
+kept and names refused by the database, each named in the reader's language;
+nothing entered at the coach's link; contact details, links and long numbers
+refused), `tests/coach-finder.test.ts` (*B142*: found by what was said, never
+by what was not, one activity at a time), `tests/components/classes-coaching.test.tsx`
+(*B142*: qualifications as declared by the venue, none where none were; the
+choices, the kind of lesson, a language beyond the four, clearing them),
 `tests/components/coaches-choice.test.tsx` (*B142*).
 
 ### Moving a lesson

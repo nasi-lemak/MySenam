@@ -17,9 +17,18 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { LanguageChoice } from "./LanguageChoice";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
-import { LESSON_FORMATS, TEACHING_AGE_MAX, TEACHING_LEVELS, type LessonFormat } from "@/lib/coach-teaching-shared";
+import {
+  isTeachingLanguage,
+  LESSON_FORMATS,
+  TEACHING_AGE_MAX,
+  TEACHING_LANGUAGES,
+  TEACHING_LEVELS,
+  teachingLanguageName,
+  type LessonFormat,
+  type TeachingLanguage,
+} from "@/lib/coach-teaching-shared";
 import type { Level } from "@/lib/games";
-import { LOCALE_NAMES, offeredLocales, type Locale } from "@/lib/i18n";
+import { offeredLocales } from "@/lib/i18n";
 
 const DAYS: StaffPhrase[] = ["coach.day.0", "coach.day.1", "coach.day.2", "coach.day.3", "coach.day.4", "coach.day.5", "coach.day.6"];
 
@@ -42,7 +51,7 @@ interface Draft {
   days: number[];
   from: number;
   until: number;
-  languages: Locale[];
+  languages: TeachingLanguage[];
   teach: Partial<Record<Sport, TeachDraft>>;
 }
 
@@ -320,9 +329,10 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
           <fieldset className="space-y-2 rounded-md border border-slate-200 p-2">
             <legend className="px-1 text-xs font-medium text-slate-700">{t("coach.t.title")}</legend>
             <p className="text-xs text-slate-500">{t("coach.t.help")}</p>
-            <div className="flex flex-wrap items-center gap-1">
+            {/* The install's languages to tap, and any other from the list (B142), each named in the reader's language. */}
+            <div className="flex flex-wrap items-center gap-1" data-testid="coach-teach-languages">
               <span className="mr-1 text-xs text-slate-600">{t("coach.t.languages")}</span>
-              {offeredLocales().map((l) => (
+              {TEACHING_LANGUAGES.filter((l) => (offeredLocales() as string[]).includes(l) || draft.languages.includes(l)).map((l) => (
                 <button
                   key={l}
                   type="button"
@@ -330,9 +340,25 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                   onClick={() => setDraft({ ...draft, languages: draft.languages.includes(l) ? draft.languages.filter((x) => x !== l) : [...draft.languages, l] })}
                   className={toggle(draft.languages.includes(l))}
                 >
-                  {LOCALE_NAMES[l]}
+                  {teachingLanguageName(l, t.customer.locale)}
                 </button>
               ))}
+              <select
+                aria-label={t("coach.t.moreLanguages")}
+                value=""
+                onChange={(e) => isTeachingLanguage(e.target.value) && setDraft({ ...draft, languages: [...draft.languages, e.target.value] })}
+                className={`text-xs ${input}`}
+              >
+                <option value="">{t("coach.t.moreLanguages")}</option>
+                {TEACHING_LANGUAGES.filter((l) => !(offeredLocales() as string[]).includes(l) && !draft.languages.includes(l))
+                  .map((l) => ({ l, name: teachingLanguageName(l, t.customer.locale) }))
+                  .sort((a, b) => a.name.localeCompare(b.name, t.customer.locale))
+                  .map(({ l, name }) => (
+                    <option key={l} value={l}>
+                      {name}
+                    </option>
+                  ))}
+              </select>
             </div>
             {draft.sports.map((s) => {
               const d = draft.teach[s] ?? NOTHING_SAID;
