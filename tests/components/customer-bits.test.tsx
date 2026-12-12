@@ -274,6 +274,66 @@ describe("what a membership gives (FAM-12)", () => {
   });
 });
 
+describe("where a membership stands on renewing (item 13)", () => {
+  const base = { venueId: 3, venueName: "Arena MySenam", status: "active", startsOn: "2026-01-05", ratePercent: null, aheadDays: null, benefits: null, suspensions: [], covers: [] };
+
+  it("says when one renewing by itself renews and for how much, what the next term gives where the plan changed, and never asks to renew it", async () => {
+    const until = addDays(todayISO(), 10);
+    fetchMock.mockImplementation(async () =>
+      json({
+        memberships: [{ ...base, id: 7, code: "MB-0007", expiresOn: until }],
+        renewals: [{ membershipId: 7, state: { kind: "scheduled", on: addDays(until, 1), amount: 120, next: { ratePercent: 80, aheadDays: null, scope: "booking", admitsEntry: false, admitsEntrySport: null, extendOnSuspension: false, classesIncluded: { kind: "none", perMonth: null, activities: null } } } }],
+      })
+    );
+    show(<MyMemberships />);
+    await act(async () => {});
+    const line = screen.getByTestId("membership-renewal-7");
+    expect(line.textContent).toContain("Renews by itself on");
+    expect(line.textContent).toContain("RM120 by card");
+    expect(line.textContent).toContain("it gives: 20% off courts");
+    expect(line.textContent).not.toMatch(/Renew on the venue's page|renew online/);
+    expect(screen.getByRole("link", { name: "Stop or change it on the venue's page" }).getAttribute("href")).toBe("/venue/3#membership");
+  });
+
+  it("shows an ended term whose renewal was not paid, and offers renewing by hand where it does not renew by itself", async () => {
+    const today = todayISO();
+    fetchMock.mockImplementation(async () =>
+      json({
+        memberships: [
+          { ...base, id: 8, code: "MB-0008", expiresOn: addDays(today, -3) },
+          { ...base, id: 9, code: "MB-0009", expiresOn: addDays(today, 20) },
+          { ...base, id: 10, code: "MB-0010", expiresOn: addDays(today, 200) },
+          { ...base, id: 11, code: "MB-0011", expiresOn: addDays(today, -40) },
+        ],
+        renewals: [
+          { membershipId: 8, state: { kind: "due", endedOn: addDays(today, -3) } },
+          { membershipId: 9, state: { kind: "stopped", by: "you", renew: "/venue/3#membership", from: addDays(today, -25) } },
+          { membershipId: 10, state: { kind: "manual", renew: "/venue/3#membership", from: addDays(today, 155) } },
+        ],
+      })
+    );
+    show(<MyMemberships />);
+    await act(async () => {});
+    expect(screen.getByTestId("membership-renewal-8").textContent).toContain("Renewal not paid yet");
+    expect(within(screen.getByTestId("membership-renewal-9")).getByRole("link", { name: "Renew on the venue's page" }).getAttribute("href")).toBe("/venue/3#membership");
+    expect(screen.getByTestId("membership-renewal-9").textContent).toContain("you stopped it renewing");
+    expect(screen.getByTestId("membership-renewal-10").textContent).toContain("You can renew online from");
+    // Long over and nothing owed on it: not shown.
+    expect(screen.queryByTestId("membership-benefits-11")).toBeNull();
+  });
+});
+
+describe("a pass nearly used up (item 13)", () => {
+  it("links to buying another on the venue's page where it is still sold online", async () => {
+    const pass = { id: 21, code: "PS-21", venueId: 3, venueName: "Arena MySenam", sport: null, name: "10 climbs", kind: "session", entryMinutes: null, maxMinutes: null, entries: 10, remaining: 1, price: 90, holderName: "A", holderPhone: "0123", expiresOn: addDays(todayISO(), 30), status: "active", createdAt: "" };
+    fetchMock.mockImplementation(async () => json({ passes: [pass, { ...pass, id: 22, code: "PS-22" }], again: { 21: "/venue/3#passes" } }));
+    show(<MyPasses />);
+    await act(async () => {});
+    expect(screen.getByTestId("pass-again-21").getAttribute("href")).toBe("/venue/3#passes");
+    expect(screen.queryByTestId("pass-again-22")).toBeNull();
+  });
+});
+
 describe("a place in a queue", () => {
   it("says nothing when you are not waiting for anything", async () => {
     fetchMock.mockImplementation(async () => json({ entries: [] }));

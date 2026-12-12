@@ -2,16 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { listPassesFor } from "@/lib/store";
 import { startPassPayment } from "@/lib/payments";
-import { readPassPurchase } from "@/lib/pass-purchases";
+import { buyAgainPaths, readPassPurchase } from "@/lib/pass-purchases";
+import { getDb } from "@/lib/db";
+import { EXPIRY_DAYS, LOW_PASS_ENTRIES } from "@/lib/standing-notices";
+import { addDays, todayISO } from "@/lib/time";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-/** The signed-in customer's own passes. */
+/**
+ * The signed-in customer's own passes, and where to buy another (`again`: pass id to the venue page's passes) of those
+ * nearly used up, used up, ending within two weeks or ended, whose pass the venue still sells online
+ * (lib/pass-purchases.ts `buyAgainPaths`; the thresholds are the reminders', lib/standing-notices.ts).
+ */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-  return NextResponse.json({ passes: await listPassesFor(user.id) });
+  const passes = await listPassesFor(user.id);
+  const products = (await getDb().prepare("SELECT id, product_id FROM passes WHERE user_id = ? AND status = 'active'").all(user.id)) as { id: number; product_id: number | null }[];
+  const productOf = new Map(products.map((p) => [p.id, p.product_id]));
+  const soon = addDays(todayISO(), EXPIRY_DAYS);
+  const again = await buyAgainPaths(
+    user.id,
+    passes
+      .filter((p) => productOf.has(p.id) && (p.remaining <= LOW_PASS_ENTRIES || p.expiresOn <= soon))
+      .map((p) => ({ id: p.id, venueId: p.venueId, productId: productOf.get(p.id) ?? null }))
+  );
+  return NextResponse.json({ passes, again: Object.fromEntries(again) });
 }
 
 /**

@@ -324,7 +324,10 @@ export default function JoinMembership({
         🎟️ {standing.kind === "renew" || standing.kind === "early" ? t("member.renewTitle") : t("member.joinTitle")}
       </h2>
       <p className="mt-0.5 text-slate-600">
-        {standing.kind === "renew"
+        {/* Their own renews by itself: nothing here asks them to renew it (the line below says when it renews). */}
+        {selfRenews && (standing.kind === "renew" || standing.kind === "early")
+          ? t("member.selfRenewsBody", { until: standing.until })
+          : standing.kind === "renew"
           ? t("member.renewBody", { until: standing.until })
           : standing.kind === "early"
             ? t("member.earlyBody", { until: standing.until, from: standing.from })

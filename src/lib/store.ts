@@ -2201,6 +2201,49 @@ export interface WalkInResult {
   selfCheckIn: boolean;
   /** How full now (the roomiest of them), on the venue's today while it is open; never who is there. */
   level?: Busyness;
+  /**
+   * The venue's cheapest day pass for this activity that it sells online (`dayPassOffers`), bought on its page's
+   * passes; absent where it sells none.
+   */
+  dayPass?: DayPassOffer;
+}
+
+/** A day pass a venue sells online, as search shows it beside walking in (lib/pass-products.ts; docs/features/pricing.md#day-passes). */
+export interface DayPassOffer {
+  productId: number;
+  name: string;
+  price: number;
+  /** Days it may be used in, from the day it is bought, that day included. */
+  validDays: number;
+}
+
+/**
+ * Each venue's cheapest day pass that admits on one of these resources and that it sells online now: a product marked
+ * a day pass and *Also sold online*, not retired, for the activity of one of the resources or any (as `publicEntries`
+ * and the door match a pass), at a venue taking payment online and not private (whose passes are sold only to its list).
+ * Only what the venue page's *Passes* already sells: nothing is priced or sold here.
+ */
+async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, DayPassOffer>> {
+  const out = new Map<number, DayPassOffer>();
+  const venueIds = [...courts.keys()];
+  if (venueIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT p.id, p.venue_id, p.name, p.price::float AS price, p.valid_days, p.sport FROM pass_products p JOIN venues v ON v.id = p.venue_id
+        WHERE p.venue_id IN (${venueIds.map(() => "?").join(",")}) AND p.retired_at IS NULL AND p.sold_online AND p.day_pass
+          AND p.kind = 'session' AND p.coach_id IS NULL AND p.scope <> 'resource' AND v.access <> 'private'
+        ORDER BY p.price, p.id`
+    )
+    .all(...venueIds)) as { id: number; venue_id: number; name: string; price: number; valid_days: number; sport: Sport | null }[];
+  const { takesPaymentOnline } = await import("./payments");
+  const online = new Map<number, boolean>();
+  for (const r of rows) {
+    if (out.has(r.venue_id)) continue;
+    if (r.sport && !(courts.get(r.venue_id) ?? []).some((c) => courtOffers(c, r.sport as Sport))) continue;
+    if (!online.has(r.venue_id)) online.set(r.venue_id, await takesPaymentOnline(r.venue_id));
+    if (online.get(r.venue_id)) out.set(r.venue_id, { productId: r.id, name: r.name, price: Number(r.price), validDays: r.valid_days });
+  }
+  return out;
 }
 
 const ROOMIEST: Busyness[] = ["quiet", "filling", "busy", "full"];
@@ -2232,6 +2275,7 @@ export async function searchShape(
   );
   const { entryCount } = await import("./entries");
   const byVenue = new Map<number, WalkInResult>();
+  const entryCourts = new Map<number, Court[]>();
   for (const row of rows) {
     const day = days.get(row.id)!;
     if (!day.policy.entryMode || day.court.capacity <= 1 || day.court.classesOnly || day.closed) continue;
@@ -2244,6 +2288,7 @@ export async function searchShape(
     const openNow = minutesUntil(input.date, day.openMin, day.zone) <= 0 && minutesUntil(input.date, day.closeMin, day.zone) > 0;
     const level = openNow ? (await entryCount({ courtId: row.id, capacity: day.court.capacity })).level : undefined;
     const price = day.policy.entryPrice;
+    entryCourts.set(row.v_id, [...(entryCourts.get(row.v_id) ?? []), day.court]);
     const seen = byVenue.get(row.v_id);
     if (!seen) {
       byVenue.set(row.v_id, {
@@ -2268,7 +2313,14 @@ export async function searchShape(
   }
   const out = [...byVenue.values()];
   out.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.venue.name.localeCompare(b.venue.name) || a.venue.id - b.venue.id);
-  return { counted, walkIns: out.slice(0, Math.min(Math.max(input.limit ?? 60, 1), 200)), reached, mostPeople };
+  const walkIns = out.slice(0, Math.min(Math.max(input.limit ?? 60, 1), 200));
+  // A day pass sold online beside walking in (the owner's brief of 12 December 2026, item 38).
+  const passes = await dayPassOffers(new Map(walkIns.map((w) => [w.venue.id, entryCourts.get(w.venue.id) ?? []])));
+  for (const w of walkIns) {
+    const offer = passes.get(w.venue.id);
+    if (offer) w.dayPass = offer;
+  }
+  return { counted, walkIns, reached, mostPeople };
 }
 
 const DROP_IN_MS = 10 * 60_000;

@@ -1334,12 +1334,73 @@ charges every 3 months), on the venue's own account:
   venue voids the membership. Either way MySenam cancels the subscription in
   Stripe and nothing more is charged; what was already paid for runs to its
   end. A subscription ended in Stripe (cancelled there, or the card kept
-  failing: `customer.subscription.deleted`) stops renewing here too.
+  failing: `customer.subscription.deleted`) stops renewing here too. Why it
+  stopped is kept (`membership_subscriptions.stopped_why`, migration 0406):
+  the member, the venue (a cancellation or a close-down), a charge that
+  bought nothing, a dispute, or Stripe, which says when its payments kept
+  failing (`cancellation_details.reason` of `payment_failed`); one stopped
+  before the column has none.
+- **While it renews by itself, nothing asks the member to renew it**: the
+  venue page says the membership renews by itself and that there is nothing
+  to renew there, offers no plan for the same holder (buying one is refused,
+  `MBO_RENEWS`), and the reminders below never say to renew it by hand.
 - **A charge that buys nothing** (the account was deleted, say) is owed back
   like any other, and the subscription is cancelled.
 - The venue's restricted key needs **Subscriptions: Write** as well, and its
   webhook the `invoice.paid` and `customer.subscription.deleted` events.
   Billplz has no subscriptions, so venues on Billplz sell one period at a time.
+
+#### Where a renewal stands
+
+Each membership of an account says, on the account page under its benefits,
+where it stands on renewing, worked out from what is already recorded and
+never stored (the owner's brief of 12 December 2026, item 13;
+`src/lib/membership-renewals.ts`, `src/components/MyMemberships.tsx`,
+`renewals` on `GET /api/my/membership`). Nothing here changes a membership, a
+plan or a charge.
+
+| Where it stands | What the member reads | What they can do |
+| --------------- | --------------------- | ---------------- |
+| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, also what the next term gives (*From 23 Dec 2026 it gives: 20% off courts*), since a renewal takes the plan as it is then ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)) | *Stop or change it on the venue's page* |
+| **Renewal paused** | The venue is suspended, so its renewal is paused at the gateway and nothing is charged meanwhile ([ADR 0063](../architecture/decisions/0063-a-suspended-venue-tells-its-customers-sells-nothing-new-and-an-overdue-one-can-be-given-time.md)) | Nothing |
+| **Not paid yet** (action required) | It renews by itself, ended two days or more ago (`RENEWAL_LATE_DAYS`), and no charge has made the next term: *Renewal not paid yet… Ask the venue if it does not come through.* Shown for 30 days after it ended, with the card in amber | The venue's page |
+| **Failed** | Stripe ended its renewal because the card payment kept failing; nothing more is charged. Shown while it runs and for 30 days after | Renew by hand, as below |
+| **Stopped** | *Doesn't renew: you stopped it renewing*, or *No longer renews by itself* (the venue, a dispute, or ended at Stripe for another reason), with the date it ends | Renew by hand, as below |
+| **Expiring without renewal** | *Doesn't renew by itself. It ends on …* | Renew by hand, as below |
+| **Already renewed** | A later term for the same holder is bought (here or at a branch of the same business): *Renewed: the next term starts on …* | Nothing |
+
+**Renewing by hand** is *Renew on the venue's page* (its plans,
+`/venue/:id#membership`, as a refusal's renewal link is: `renewPath`) once
+renewing opens, 45 days before it ends; before then *You can renew online
+from …*; and *Renew it at the venue's counter* where the venue sells no plan
+online that fits whom it is for.
+
+**The reminders** (`src/lib/standing-notices.ts`, run by the scheduler with
+the other notices of [what ends soon](../integrations/messaging.md#no-show-marks-and-what-ends-soon)):
+by email, to an adult account holder with an address, in their language,
+never at a suspended or closing venue; each once under a key of its own.
+
+- **Before it renews by itself**, within 14 days of its end: the date, the
+  amount the card is charged, that nothing needs doing, and how to stop it.
+  Where the plan has changed since the term was sold, what the next term
+  gives. One more only if the venue changes the plan's benefits again before
+  then (the key carries what the next term gives); none for a term under a
+  week old or suspended today.
+- **Not paid yet**: once, from two days after it ended until 14 days after.
+- **Failed**: once, when Stripe stops it after its payments kept failing
+  (within 14 days of the stop), with where to renew by hand.
+- **Ending without renewal**: the existing notice of a membership ending
+  ([what ends soon](../integrations/messaging.md#no-show-marks-and-what-ends-soon))
+  names the venue's page to renew it on where the venue sells a plan for it
+  online, and asks the venue otherwise.
+
+Tested in `tests/membership-renewal-reminders.test.ts` (the states and the
+reminders, on PGlite) and `tests/membership-renewal.test.ts` (why it stopped,
+through a Stripe stand-in), and on the page in
+`tests/components/customer-bits.test.tsx` and
+`tests/components/join-membership.test.tsx`. Never against real Stripe or a
+real mailbox: the email leg is the *Email* integration row, and the charge
+the *Stripe membership renewals* row.
 
 
 ### Tiers
@@ -1698,7 +1759,9 @@ the owner may want to choose otherwise). It pays for no booking (refused with
 the reason). It is sold at the counter from the venue's list and online as
 any pass is (below), receipted and accounted as a pass; voided with money
 back, an unused day pass is refunded in full and a used one not at all, by
-the pass refund rule above.
+the pass refund rule above. Where the venue sells one online, search's
+*Walk in* list names it beside the walk-in price
+([walk in or a time](discovery.md#walk-in-or-a-time-and-how-many)).
 
 ### Buying a pass online
 
@@ -1754,6 +1817,13 @@ product, at the price paid.
   journal and its export under *Passes* (a lesson pack under *Coaching*), in
   the cash-up under online, in the period report's tax, and in the month's
   consolidated e-invoice like any other online sale.
+- **Buying another**: on the account page, a pass nearly used up (two
+  entries or fewer), used up, ending within 14 days or ended links to *Buy
+  another* on the venue's page where the venue still sells that pass online
+  and the account may buy there (`again` on `GET /api/my/passes`,
+  `buyAgainPaths` in `src/lib/pass-purchases.ts`); its *ending soon* email
+  says the same. The purchase is the venue page's; nothing is bought from
+  the account page.
 - **Staff** see it in the passes list like any other, marked *Bought online*
   with the gateway and the payment's reference; the activity log records the
   purchase (`pass.bought_online`). A child's history records who bought it

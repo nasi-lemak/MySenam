@@ -17,6 +17,7 @@ import { addMonths, createPlan } from "../src/lib/membership-plans";
 import { documentsForUser } from "../src/lib/documents";
 import { renewalFor, renewsByItself, savePaymentSettings, startMembershipPayment, stopRenewal, stopRenewalOf } from "../src/lib/payments";
 import { createVenue, listMembershipsFor } from "../src/lib/store";
+import { renewalsOf } from "../src/lib/membership-renewals";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as callback } from "../src/app/api/payments/[provider]/callback/route";
 
@@ -173,6 +174,8 @@ describe("stopping", () => {
     expect(await stopRenewal(user.id, renewal.id)).toEqual({ ok: true });
     expect(sent).toEqual([expect.objectContaining({ method: "DELETE", url: "https://api.stripe.com/v1/subscriptions/sub_mei" })]);
     expect(await renewalFor(user.id, venueId)).toBeNull();
+    // Why it stopped, for the member's account page (migration 0406; lib/membership-renewals.ts).
+    expect(await getDb().prepare("SELECT stopped_why FROM membership_subscriptions WHERE subscription_id = 'sub_mei'").get()).toEqual({ stopped_why: "member" });
     // The memberships already paid for run to their end.
     expect((await listMembershipsFor(user.id)).every((m) => m.status === "active")).toBe(true);
   });
@@ -188,6 +191,7 @@ describe("stopping", () => {
     sent = [];
     expect(await stopRenewalOf(m.id)).toBeNull();
     expect(sent).toEqual([expect.objectContaining({ method: "DELETE", url: "https://api.stripe.com/v1/subscriptions/sub_raj" })]);
+    expect(await getDb().prepare("SELECT stopped_why FROM membership_subscriptions WHERE subscription_id = 'sub_raj'").get()).toEqual({ stopped_why: "venue" });
   });
 
   it("Stripe ending it is heard", async () => {
@@ -203,5 +207,27 @@ describe("stopping", () => {
     };
     expect((await post(ended)).status).toBe(200);
     expect(await renewalFor(u.user.id, venueId)).toBeNull();
+    expect(await getDb().prepare("SELECT stopped_why FROM membership_subscriptions WHERE subscription_id = 'sub_siti'").get()).toEqual({ stopped_why: "gateway" });
+    // Stripe ending it on its own once more says nothing new.
+    expect((await post({ ...ended, id: "evt_end_again" })).status).toBe(200);
+    expect(await getDb().prepare("SELECT stopped_why FROM membership_subscriptions WHERE subscription_id = 'sub_siti'").get()).toEqual({ stopped_why: "gateway" });
+  });
+
+  it("Stripe ending it after its payments kept failing is told apart, and the member's account says so", async () => {
+    const u = await registerUser({ name: "Wei", email: "wei@example.sg", phone: "91230003", password: "a long enough password" });
+    if (!u.ok) throw new Error(u.error);
+    fakeStripe();
+    await startMembershipPayment(u.user, planId, { autoRenew: true });
+    await post(completed(`cs_test_member${n}`, "sub_wei"));
+    const [m] = await listMembershipsFor(u.user.id);
+    expect((await renewalsOf(u.user.id)).find((r) => r.membershipId === m.id)?.state).toMatchObject({ kind: "scheduled", amount: 120, on: addDays(m.expiresOn, 1), next: null });
+    const ended = {
+      id: "evt_end_failed", type: "customer.subscription.deleted", created: Math.floor(Date.now() / 1000),
+      data: { object: { id: "sub_wei", object: "subscription", cancellation_details: { reason: "payment_failed" } } },
+    };
+    expect((await post(ended)).status).toBe(200);
+    expect(await renewalFor(u.user.id, venueId)).toBeNull();
+    expect(await getDb().prepare("SELECT stopped_why FROM membership_subscriptions WHERE subscription_id = 'sub_wei'").get()).toEqual({ stopped_why: "payment_failed" });
+    expect((await renewalsOf(u.user.id)).find((r) => r.membershipId === m.id)?.state).toMatchObject({ kind: "failed", renew: `/venue/${venueId}#membership` });
   });
 });
