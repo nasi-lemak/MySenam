@@ -1,11 +1,12 @@
 import crypto from "crypto";
 import { getDb } from "./db";
-import { findBookingsByIds, payBookingFromWallet, payBookingWithPasses } from "./store";
+import { findBookingsByIds, getCourt, getVenue, payBookingFromWallet, payBookingWithPasses } from "./store";
+import { customerCourtName } from "./lanes";
 import { bookingLinkPath } from "./booking-access";
 import { phoneKey } from "./phone";
 import { raiseAlert } from "./alerts";
 import { AttemptSuperseded, type AfterBooking } from "./attempt-fence";
-import { isLocale } from "./i18n";
+import { isLocale, type Locale } from "./i18n";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { englishOf, said, type StaffText } from "./staff-text";
 import type { Booking } from "./types";
@@ -213,8 +214,11 @@ export type Claim =
   | { state: "claimed"; claim: string }
   /** Completed already, by this caller: the answer to give again. */
   | { state: "answered"; body: Record<string, unknown> }
-  /** Still being made by the first request after waiting for it. */
-  | { state: "busy" }
+  /**
+   * Still being made by the first request after waiting for it, or stopped after booking and being finished by the app,
+   * which failed this time and tries again (nothing is left to a person yet); with the bookings that stand so far, if any.
+   */
+  | { state: "busy"; bookings?: Booking[] }
   /** The key is another caller's. */
   | { state: "foreign" }
   /** The key is this caller's, for a booking with other material choices. */
@@ -280,11 +284,18 @@ export async function claimAttempt(
       }
       if (outcome === "recovered" || outcome === "busy" || outcome === "not_stopped") continue;
       const { bookings, madeFor } = await linked(key);
+      // Not finished this time and not left to a person either: still the app's to finish, and nobody has been told yet,
+      // so the customer is told it is being finished, with what stands, never that the venue has been told.
+      if (outcome === "failed") return { state: "busy", bookings };
       if (state === "unresolved") return { state, bookings };
       const plan = planOf(row) ?? [];
       return { state, bookings, of: plan.length, missing: notMade(plan, madeFor) };
     }
-    if (Date.now() - started >= waitMs) return { state: "busy" };
+    if (Date.now() - started >= waitMs) {
+      // Still at work after the wait: what it has made so far is said, so the customer is not left with a bare "wait".
+      const { bookings } = await linked(key);
+      return bookings.length ? { state: "busy", bookings } : { state: "busy" };
+    }
     await new Promise((r) => setTimeout(r, stepMs));
   }
 }
@@ -372,6 +383,74 @@ async function rebuildAttempt(key: string, row: AttemptRow): Promise<Record<stri
   }
   const first = bookings[0] ?? null;
   return { ...rest, booking: first, bookings, link: first ? bookingLinkPath(first.code, first.date) : null, replayed: true };
+}
+
+/** One booking of a request that stopped, as the customer is told it (docs/features/booking.md#a-request-that-stopped-after-booking). */
+export interface StoppedLine {
+  code: string;
+  date: string;
+  startMin: number;
+  endMin: number;
+  /** The court, in the customer's words (a lane given on arrival is not named). */
+  court: string;
+  status: "confirmed" | "cancelled";
+  /** Held unpaid until then, at a venue that asks for payment online to hold it. */
+  holdUntil: string | null;
+  /** Free; paid (and how); on a company account; or not paid. */
+  payment: "free" | "paid" | "account" | "unpaid";
+  paidVia: string | null;
+  /** An online payment was started for it and it is not paid: what the payment provider holds is not known here. */
+  paymentStarted: boolean;
+}
+
+/**
+ * What the customer is told of a request that stopped after booking (B150): each booking that stands, by its date, time
+ * and court rather than its code alone, whether it stands and is paid (and how), a payment started online and not
+ * confirmed, and how the request asked to pay (credit, a pass, an account), so an unpaid booking can say the credit or pass
+ * was not used. Whether it has been left to a person (the venue told). Only this caller's own attempt's bookings are ever
+ * passed here (`claimAttempt` refuses another caller's key first).
+ */
+export async function describeStopped(
+  key: string,
+  bookings: Booking[]
+): Promise<{ bookings: StoppedLine[]; asked: "credit" | "pass" | "account" | null; escalated: boolean; timeZone: string | null }> {
+  const db = getDb();
+  const row = (await db.prepare("SELECT after_booking, flagged_at IS NOT NULL AS flagged FROM booking_attempts WHERE key = ?").get(key)) as
+    | { after_booking: string | null; flagged: boolean }
+    | undefined;
+  const after = afterOf(row?.after_booking ?? null);
+  const ids = bookings.map((b) => b.id);
+  const started = ids.length
+    ? ((await db.prepare(`SELECT DISTINCT booking_id FROM online_payment_bookings WHERE booking_id IN (${ids.map(() => "?").join(",")})`).all(...ids)) as {
+        booking_id: number;
+      }[]).map((r) => Number(r.booking_id))
+    : [];
+  const { currentLocale } = await import("./locale");
+  const locale = await currentLocale().catch((): Locale => "en");
+  const names = new Map<number, string>();
+  let timeZone: string | null = null;
+  const lines: StoppedLine[] = [];
+  for (const b of bookings) {
+    if (!names.has(b.courtId)) {
+      const court = await getCourt(b.courtId);
+      names.set(b.courtId, court?.name ?? "");
+      if (court && timeZone === null) timeZone = (await getVenue(court.venueId))?.timeZone ?? null;
+    }
+    const unpaid = b.paymentStatus !== "paid";
+    lines.push({
+      code: b.code,
+      date: b.date,
+      startMin: b.startMin,
+      endMin: b.endMin,
+      court: customerCourtName(names.get(b.courtId)!, b, locale),
+      status: b.status === "cancelled" ? "cancelled" : "confirmed",
+      holdUntil: unpaid && b.status !== "cancelled" ? (b.holdUntil ?? null) : null,
+      payment: b.totalPrice <= 0 ? "free" : b.accountId ? "account" : unpaid ? "unpaid" : "paid",
+      paidVia: unpaid ? null : b.paidOnline ? "online" : (b.paidVia ?? null),
+      paymentStarted: unpaid && started.includes(b.id),
+    });
+  }
+  return { bookings: lines, asked: after?.pay ?? null, escalated: row?.flagged === true, timeZone };
 }
 
 /** The alert's key: one for every attempt stopped part-way and left to a person, its detail naming each (lib/alerts.ts). */

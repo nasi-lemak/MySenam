@@ -69,7 +69,7 @@ export async function attemptPlanned(dates: string[], after: AfterBooking | null
   const last = dates.reduce((a, b) => (b > a ? b : a));
   const done = await getDb()
     .prepare(
-      `UPDATE booking_attempts SET plan = ?, after_booking = ?, keep_until = (?::date + 1), touched_at = now()
+      `UPDATE booking_attempts SET plan = ?, after_booking = ?, keep_until = (?::date + 1), touched_at = clock_timestamp()
         WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL`
     )
     .run(JSON.stringify(dates), after ? JSON.stringify(after) : null, last, held.key, held.claim);
@@ -79,18 +79,55 @@ export async function attemptPlanned(dates: string[], after: AfterBooking | null
 /**
  * The bookings' terms are settled: a coach, extras and discounts put on, the price the customer accepted checked, the
  * account charged. What is left is paying, holding and recording, which the app can finish by itself should the request
- * stop now (B150). Never throws: where it cannot be written, a request that stops is left to a person, as before.
+ * stop now (B150). Where it cannot be written, a request that stops is left to a person, as before, and the request goes
+ * on; where the key is no longer this request's (the app took it over), throws `AttemptSuperseded`: it does nothing more.
  */
 export async function attemptPriced(): Promise<void> {
   const held = holding.getStore();
   if (!held) return;
+  let done: { changes: number };
   try {
-    await getDb()
-      .prepare("UPDATE booking_attempts SET priced_at = now(), touched_at = now() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL")
+    done = await getDb()
+      .prepare(
+        "UPDATE booking_attempts SET priced_at = now(), touched_at = clock_timestamp() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL"
+      )
       .run(held.key, held.claim);
   } catch (err) {
     console.error("[mysenam] could not mark a booking attempt's terms settled:", err instanceof Error ? err.name : "unknown");
+    return;
   }
+  if (done.changes !== 1) throw new AttemptSuperseded();
+}
+
+/** Still this request's: shown at work now (by the clock, not the transaction's start), or `AttemptSuperseded`. */
+async function stillMine(held: { key: string; claim: string }): Promise<void> {
+  const done = await getDb()
+    .prepare("UPDATE booking_attempts SET touched_at = clock_timestamp() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL")
+    .run(held.key, held.claim);
+  if (done.changes !== 1) throw new AttemptSuperseded();
+}
+
+/**
+ * One step after booking (a coach, extras, a discount, the account, a payment, the hold, the waiver, the language; B150),
+ * done only while the key is still this request's, and shown as work: in one transaction that first marks the attempt
+ * touched under this request's claim, which holds the attempt's row until the step commits, then does the step, then marks
+ * it touched again. So the app cannot take the attempt over while a step is under way (its takeover waits for the row and
+ * then finds it touched just now), and once the app has taken it over (the request quiet `ATTEMPT_ABANDONED_MS` between
+ * two steps), the request's next step throws `AttemptSuperseded` with nothing of it done: the original request never
+ * completes a step after a recovery took over, and a slow request that is still at work is never taken for one that
+ * stopped. Nothing different where no attempt is held (a request with no key).
+ */
+export async function attemptStep<T>(work: () => Promise<T>): Promise<T> {
+  const held = holding.getStore();
+  if (!held) return work();
+  const db = getDb();
+  return db.transaction(async () => {
+    await stillMine(held);
+    // Under a savepoint of its own: a failure the step's caller catches leaves nothing of it, and is not taken for the fence's.
+    const out = await db.transaction(work)();
+    await stillMine(held);
+    return out;
+  })();
 }
 
 /**
@@ -103,8 +140,9 @@ export async function attemptMade(bookingId: number, date: string): Promise<void
   const held = holding.getStore();
   if (!held) return;
   const db = getDb();
+  // By the clock, not the transaction's start: a weekly booking made in one long transaction shows when it last made one.
   const done = await db
-    .prepare("UPDATE booking_attempts SET made = made + 1, touched_at = now() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL")
+    .prepare("UPDATE booking_attempts SET made = made + 1, touched_at = clock_timestamp() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL")
     .run(held.key, held.claim);
   if (done.changes !== 1) throw new AttemptSuperseded();
   await db
@@ -115,17 +153,22 @@ export async function attemptMade(bookingId: number, date: string): Promise<void
 /**
  * Every step after booking is done (the coach, extras, discounts, the account, payment, the hold): written before the
  * customer is messaged and the answer kept, so a retry finding the answer missing still knows the request finished and
- * answers with its bookings rather than calling it unresolved. Never throws: where it cannot be written, a retry finds
- * the attempt unfinished and says so, which is the truth as far as anybody can tell.
+ * answers with its bookings rather than calling it unresolved. Where it cannot be written, a retry finds the attempt
+ * unfinished and says so, which is the truth as far as anybody can tell, and the request goes on to answer. Where the key
+ * is no longer this request's (the app took it over and finishes or flags it), throws `AttemptSuperseded`: this request
+ * neither messages the customer nor keeps an answer over the app's.
  */
 export async function attemptSettled(): Promise<void> {
   const held = holding.getStore();
   if (!held) return;
+  let done: { changes: number };
   try {
-    await getDb()
-      .prepare("UPDATE booking_attempts SET settled_at = now(), touched_at = now() WHERE key = ? AND claim = ? AND booking_ids IS NULL")
+    done = await getDb()
+      .prepare("UPDATE booking_attempts SET settled_at = now(), touched_at = clock_timestamp() WHERE key = ? AND claim = ? AND booking_ids IS NULL AND settled_at IS NULL")
       .run(held.key, held.claim);
   } catch (err) {
     console.error("[mysenam] could not mark a booking attempt finished:", err instanceof Error ? err.name : "unknown");
+    return;
   }
+  if (done.changes !== 1) throw new AttemptSuperseded();
 }

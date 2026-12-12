@@ -263,7 +263,10 @@ describe("the process killed after booking, finished by the app (B150)", () => {
     const after = JSON.parse((await attemptRow(attemptKey))!.after_booking!) as Record<string, unknown>;
     expect(after).toEqual({ pay: null, online: true, locale: "en", byHand: [] });
     // A retry at once: still being made, as far as anybody can tell (without the route's 20-second wait).
-    expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0, fingerprint: attemptFingerprint({ date, ...body }) })).toEqual({ state: "busy" });
+    // Said with the booking it has made so far, so the customer can be told it is theirs (B150).
+    const busy = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0, fingerprint: attemptFingerprint({ date, ...body }) });
+    expect(busy.state).toBe("busy");
+    expect((busy as { bookings?: { id: number }[] }).bookings?.map((b) => b.id)).toEqual(await linkedIds(attemptKey));
     expect(await attemptState(attemptKey)).toBe("processing");
     // Three minutes on: finished by the retry, and answered with the booking as a completed attempt is.
     await quiet(attemptKey, THREE_MINUTES);
@@ -445,6 +448,14 @@ describe("a weekly booking stopped part-way", () => {
     expect(await countFor(phone)).toBe(2);
     expect(await alertDetail()).toContain("2 of 3 bookings made");
     expect((await attemptRow(attemptKey))?.stop_reason).toBe("by_hand");
+    // Said to the customer booking by booking: the date, time and court, that it stands and is not paid, the week not
+    // booked, that the venue has been told (B150; components/StoppedBooking.tsx).
+    expect(again.body.stopped).toMatchObject({ kind: "partial", escalated: true, of: 3, missing: [addDays(date, 7)], asked: null, timeZone: "Asia/Kuala_Lumpur" });
+    expect((again.body.stopped as { bookings: Record<string, unknown>[] }).bookings.map((b) => [b.date, b.startMin, b.endMin, b.court, b.status, b.payment, b.paymentStarted])).toEqual([
+      [date, 600, 660, "Court 6", "confirmed", "unpaid", false],
+      [addDays(date, 14), 600, 660, "Court 6", "confirmed", "unpaid", false],
+    ]);
+    expect(again.body.link).toMatch(/^\/my-booking\?code=/);
   });
 
   it("finished but its answer lost: answered with the weeks made and the week skipped named, never as all three", async () => {
@@ -709,6 +720,11 @@ describe("at a venue that holds bookings for payment online (B150)", () => {
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("ATTEMPT_UNRESOLVED");
     expect((await attemptRow(attemptKey))?.stop_reason).toBe("online_payment");
+    // The customer is told the booking stands, a payment was started and is not confirmed (never to pay again), and the venue was told.
+    expect(again.body.stopped).toMatchObject({ kind: "unresolved", escalated: true, missing: [], of: null });
+    expect((again.body.stopped as { bookings: Record<string, unknown>[] }).bookings).toEqual([
+      expect.objectContaining({ date, startMin: 720, endMin: 780, court: "Court H", status: "confirmed", payment: "unpaid", paymentStarted: true, holdUntil: null }),
+    ]);
     expect(await ledger(id)).toMatchObject({ status: "confirmed", hold_until: null });
   });
 });
@@ -1061,5 +1077,162 @@ describe("the clean-up (B124: seven days to replay, a stopped one kept until rec
     expect(await attemptRow(failed)).toBeUndefined();
     expect(await attemptRow(answered)).toBeDefined();
     expect(await countFor(phone)).toBe(1);
+  });
+});
+
+describe("a slow request, and the app taking over between its steps (B150)", () => {
+  // A day of its own, so none of these clashes with the cases above.
+  const day = addDays(date, 2);
+  /**
+   * The request pauses after its terms are settled (as a slow server would between two steps), and `meanwhile` runs then:
+   * the original then goes on to its next step, as it would after the pause.
+   */
+  function pausesAfterPricing(meanwhile: (attemptKey: string) => Promise<void>) {
+    const db = getDb();
+    const real = db.prepare.bind(db);
+    let done = false;
+    return vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      const stmt = real(sql);
+      if (done || !/UPDATE booking_attempts SET priced_at/.test(sql)) return stmt;
+      done = true;
+      return {
+        ...stmt,
+        get: stmt.get.bind(stmt),
+        all: stmt.all.bind(stmt),
+        run: async (...args: unknown[]) => {
+          const out = await stmt.run(...(args as never[]));
+          await meanwhile(String(args[0]));
+          return out;
+        },
+      } as never;
+    });
+  }
+
+  it("quiet for less than the two minutes between steps: not taken over, and it finishes itself, the credit taken once", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[4], date: day, sport: "badminton", start: 8 * 60, end: 9 * 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    let outcome: string | null = null;
+    pausesAfterPricing(async (k) => {
+      // A hundred seconds between two steps: slow, but within the two minutes the app waits before taking a request for stopped.
+      await quiet(k, 100_000);
+      outcome = await recoverStoppedAttempt(k);
+    });
+    const first = await post(body, who.cookie);
+    vi.restoreAllMocks();
+    expect(outcome).toBe("busy");
+    expect(first.status).toBe(201);
+    expect(first.body.recovered).toBeUndefined();
+    const id = first.body.booking.id;
+    expect(await ledger(id)).toMatchObject({ credit: 1, payment_status: "paid", paid_via: "credit" });
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect(Number((await attemptRow(attemptKey))?.recoveries)).toBe(0);
+    expect(await managerMail(attemptKey)).toEqual([]);
+  });
+
+  it("quiet past the two minutes: the app finishes it, and the request, going on, does no step of it again and keeps no answer over the app's", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[4], date: day, sport: "badminton", start: 9 * 60, end: 10 * 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    let outcome: string | null = null;
+    pausesAfterPricing(async (k) => {
+      await quiet(k, THREE_MINUTES);
+      outcome = await recoverStoppedAttempt(k);
+    });
+    const first = await post(body, who.cookie);
+    vi.restoreAllMocks();
+    expect(outcome).toBe("recovered");
+    // The request found the attempt no longer its own at its next step (paying): it did nothing more and said so.
+    expect(first.status).toBe(409);
+    expect(first.body.code).toBe("ATTEMPT_BUSY");
+    const [id] = await linkedIds(attemptKey);
+    expect(await ledger(id)).toMatchObject({ credit: 1, payment_status: "paid", paid_via: "credit" });
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect((await attemptRow(attemptKey))?.resolved_how).toBe("recovered");
+    // The app's answer stands: a retry is answered with it, nothing booked or paid again; nobody alerted.
+    const again = await post(body, who.cookie);
+    expect(again.status).toBe(201);
+    expect(again.body.recovered).toBe(true);
+    expect(again.body.booking.id).toBe(id);
+    expect(await countFor(who.phone)).toBe(1);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+    expect(await managerMail(attemptKey)).toEqual([]);
+  });
+
+  it("at a venue that holds for payment: the hold the app put, from when it was made, is not moved by the request going on", async () => {
+    const phone = guestPhone();
+    const attemptKey = key();
+    const body = { courtId: holdCourt, date: day, sport: "badminton", start: 14 * 60, end: 15 * 60, name: "Lina Test", phone, attemptKey };
+    pausesAfterPricing(async (k) => {
+      // Made five minutes ago, as a slow request's booking would have been.
+      await getDb().prepare("UPDATE bookings SET created_at = datetime('now', '-5 minutes') WHERE id IN (SELECT booking_id FROM booking_attempt_bookings WHERE attempt_key = ?)").run(k);
+      await quiet(k, THREE_MINUTES);
+      expect(await recoverStoppedAttempt(k)).toBe("recovered");
+    });
+    const first = await post(body);
+    vi.restoreAllMocks();
+    expect(first.status).toBe(409);
+    expect(first.body.code).toBe("ATTEMPT_BUSY");
+    const [id] = await linkedIds(attemptKey);
+    const made = (await getDb().prepare("SELECT datetime(created_at, '+15 minutes') AS h FROM bookings WHERE id = ?").get(id)) as { h: string };
+    expect(await ledger(id)).toMatchObject({ status: "confirmed", payment_status: "unpaid", hold_until: made.h });
+  });
+
+  it("told it is being finished, with what stands, when the app could not finish it this time (nobody told yet)", async () => {
+    const who = await customer();
+    await topUpWallet({ userId: who.id, amount: 50, adminId: managerId, venueId });
+    const attemptKey = key();
+    const body = { courtId: courts[4], date: day, sport: "badminton", start: 11 * 60, end: 12 * 60, name: who.name, phone: who.phone, payFromWallet: true, attemptKey };
+    diesAt(/INSERT INTO wallet_entries/);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, THREE_MINUTES);
+    // The retry's own run of it fails part-way: still the app's to finish.
+    diesAt(/UPDATE bookings SET locale = \?/);
+    const again = await post(body, who.cookie);
+    vi.restoreAllMocks();
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("ATTEMPT_BUSY");
+    expect(again.body.stopped).toMatchObject({ kind: "processing", escalated: false, asked: "credit", missing: [] });
+    expect((again.body.stopped as { bookings: Record<string, unknown>[] }).bookings).toEqual([
+      expect.objectContaining({ date: day, startMin: 660, endMin: 720, court: "Court 5", status: "confirmed", payment: "unpaid", paymentStarted: false }),
+    ]);
+    expect(again.body.link).toMatch(/^\/my-booking\?code=/);
+    expect((await attemptRow(attemptKey))?.flagged_at).toBeNull();
+    expect(await managerMail(attemptKey)).toEqual([]);
+    // Then finished, the credit taken once.
+    await quiet(attemptKey, THREE_MINUTES);
+    expect((await post(body, who.cookie)).status).toBe(201);
+    expect(await getWalletBalance(who.id, venueId)).toBe(30);
+  });
+});
+
+describe("who is told of a request left to a person (B124)", () => {
+  it("the platform's owners and that venue's managers only: not its front desk, not another venue's managers, and nothing of the customer", async () => {
+    const desk = await createAdmin({ name: "Dewi Desk", email: "recovery-desk@attempts.test", password: "a long enough password", venueId, role: "desk" });
+    if (!desk.ok) throw new Error(desk.error);
+    const who = await customer();
+    const attemptKey = key();
+    const body = { courtId: courts[3], date: addDays(date, 2), sport: "badminton", start: 20 * 60, end: 21 * 60, name: who.name, phone: who.phone, promoCode: "NOSUCHCODE", attemptKey };
+    diesAt(/UPPER\(p\.code\) = UPPER/);
+    await expect(post(body, who.cookie)).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, THREE_MINUTES);
+    expect((await post(body, who.cookie)).body.code).toBe("ATTEMPT_UNRESOLVED");
+    // Every message about it, to anybody: this venue's manager's alone.
+    const mail = await managerMail(attemptKey);
+    expect(mail.map((m) => m.recipient)).toEqual(["recovery-mgr@attempts.test"]);
+    for (const m of mail) {
+      expect(m.body).not.toContain(who.phone);
+      expect(m.body).not.toContain(who.name);
+      expect(m.body).not.toContain("Other Hall");
+    }
+    // The owners' alert: venues and codes, no customer's name or number.
+    const detail = (await alertDetail()) ?? "";
+    expect(detail).toContain("Recovery Hall");
+    expect(detail).not.toContain(who.phone);
+    expect(detail).not.toContain(who.name);
   });
 });

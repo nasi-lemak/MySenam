@@ -1,6 +1,7 @@
 import { logAction } from "./activity";
 import { getDb, withTransaction } from "./db";
-import { creditBooking, creditBookingMove } from "./documents";
+import { creditBooking, creditBookingMove, documentRef } from "./documents";
+import { receiptPath } from "./receipts";
 import { feePayoutsOn } from "./entry-fee-refunds";
 import { creditScope } from "./mode";
 import { money, roundMoney } from "./region";
@@ -1082,4 +1083,197 @@ export function settledWords(settled: Settled | null): { phrase: "p8a.msg.credit
       ? { phrase: "p8a.msg.kept", vars: { kept: money(settled.kept), amount: money(settled.refund) } }
       : { phrase: "p8a.msg.keptAll", vars: {} };
   return undefined;
+}
+
+/* ---------------- What the customer is shown of it ---------------- */
+
+/**
+ * Where the money a customer paid at the counter for one booking stands, as My Booking and the account's bookings show it
+ * for as long as the booking is listed (docs/features/payments-and-credit.md#what-the-customer-sees-of-a-counter-refund):
+ *
+ * - `owed`: written down as owed back (`counter_refunds_owed`) and not yet recorded as handed back. Never "refunded": a
+ *   credit note or an owed row is the venue's record of an obligation, not of money paid (ADR 0074);
+ * - `partly`: part of it handed back or given as credit, part still owed (a booking with several rows: its own payment,
+ *   a place taken off, time added, extras, a move to a cheaper time; each row is settled whole);
+ * - `refunded`: handed back at the counter, on the day a named member of staff recorded it (`counter_payouts`, or an
+ *   owed row settled `back`), stored credit too where part went that way;
+ * - `credited`: given as stored credit at the venue (`wallet_entries` written by staff, or an owed row settled `credit`);
+ * - `nothing`: cancelled late on terms that kept all of it: nothing goes back, whatever way it was paid.
+ *
+ * Read only from the records the venue already keeps; nothing is written, paid or sent by reading it. Only the booking's
+ * own money: extras a player of an open game bought for themself are theirs, not the booker's, and are left out. Who at
+ * the venue handed it back is not said. No date is promised for a counter refund: the venue's refund period is for money
+ * paid online (lib/payments.ts `refundStatusFor`), and nothing configures one for the counter.
+ */
+export type CounterRefundState = "owed" | "partly" | "refunded" | "credited" | "nothing";
+
+export interface CounterRefundStatus {
+  bookingId: number;
+  state: CounterRefundState;
+  /** What was paid for it at the counter (its own payment, time added, extras bought with it); for `nothing`, what was paid however it was. */
+  paid: number;
+  /** Kept by the venue under the terms the booking was sold on (a late cancellation's share). */
+  retained: number;
+  /** Still owed back at the counter. */
+  owed: number;
+  /** Handed back at the counter, and the venue-calendar day the last of it was. */
+  refunded: number;
+  refundedOn: string | null;
+  /** Given as stored credit, and the day the last of it was. */
+  credited: number;
+  creditedOn: string | null;
+  /** How it was paid, and so how it goes back: a counter method, null where never recorded; for `nothing`, how it was paid. */
+  via: PaidVia | null;
+  /** The way it was handed back where the customer agreed to another than they paid by. */
+  refundedVia: CounterMethod | null;
+  /** The credit notes written for it (the record of the cancellation, not of the refund), each with its signed link. */
+  creditNotes: { number: string; url: string }[];
+}
+
+/** For each of these bookings that has counter money owed, settled or kept, where it stands; nothing for the rest. */
+export async function counterRefundStatus(bookingIds: number[]): Promise<CounterRefundStatus[]> {
+  const ids = [...new Set(bookingIds)];
+  if (ids.length === 0) return [];
+  const db = getDb();
+  const marks = ids.map(() => "?").join(",");
+  const bookings = (await db
+    .prepare(
+      `SELECT b.id, b.status, b.payment_status, b.paid_via, b.account_id, b.total_price::float AS total, (b.total_price - b.shares_paid)::float AS own,
+              b.late_cancelled, b.late_kept_percent, c.venue_id
+         FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id IN (${marks})`
+    )
+    .all(...ids)) as {
+    id: number;
+    status: string;
+    payment_status: string;
+    paid_via: PaidVia | null;
+    account_id: number | null;
+    total: number;
+    own: number;
+    late_cancelled: number;
+    late_kept_percent: number | null;
+    venue_id: number;
+  }[];
+  // A player's own extras are theirs (lib/addon-purchases.ts): neither owed to nor handed back to the booker.
+  const notPlayers = (col: string) => `(${col} IS NULL OR NOT EXISTS (SELECT 1 FROM addon_purchases ap WHERE ap.id = ${col} AND ap.bought_by = 'player'))`;
+  const owedRows = (await db
+    .prepare(
+      `SELECT o.booking_id, o.amount::float AS amount, o.via, o.settled_at, o.outcome, o.settled_via,
+              o.historical_earlier_on::text AS earlier_on, COALESCE(o.historical_now_amount, 0)::float AS now_amount
+         FROM counter_refunds_owed o WHERE o.booking_id IN (${marks}) AND ${notPlayers("o.addon_purchase_id")}`
+    )
+    .all(...ids)) as {
+    booking_id: number;
+    amount: number;
+    via: CounterMethod | null;
+    settled_at: string | Date | null;
+    outcome: OwedOutcome | null;
+    settled_via: CounterMethod | null;
+    earlier_on: string | null;
+    now_amount: number;
+  }[];
+  const payouts = (await db
+    .prepare(`SELECT p.booking_id, p.amount::float AS amount, p.paid_out_at FROM counter_payouts p WHERE p.booking_id IN (${marks}) AND ${notPlayers("p.addon_purchase_id")}`)
+    .all(...ids)) as { booking_id: number; amount: number; paid_out_at: string | Date }[];
+  // Stored credit a member of staff gave for it: a counter payment given back as credit (the only credit staff write against a booking).
+  const credits = (await db
+    .prepare(`SELECT w.booking_id, w.amount::float AS amount, w.created_at FROM wallet_entries w WHERE w.booking_id IN (${marks}) AND w.amount > 0 AND w.admin_id IS NOT NULL`)
+    .all(...ids)) as { booking_id: number; amount: number; created_at: string | Date }[];
+  // Money taken at the counter after it was booked: time added, and extras bought with it (not a player's own).
+  const extensions = (await db
+    .prepare(`SELECT booking_id, COALESCE(SUM(amount), 0)::float AS amount FROM booking_extensions WHERE booking_id IN (${marks}) AND paid_via IS NOT NULL GROUP BY booking_id`)
+    .all(...ids)) as { booking_id: number; amount: number }[];
+  const extras = (await db
+    .prepare(
+      `SELECT booking_id, COALESCE(SUM(amount), 0)::float AS amount FROM addon_purchases
+        WHERE booking_id IN (${marks}) AND status IN ('paid', 'given_back') AND paid_via IN ('cash', 'qr', 'transfer', 'card') AND bought_by <> 'player'
+        GROUP BY booking_id`
+    )
+    .all(...ids)) as { booking_id: number; amount: number }[];
+  const notes = (await db
+    .prepare(
+      `SELECT r.id, r.number, r.source FROM receipts r
+        WHERE r.kind = 'credit_note' AND (${ids.map(() => "(r.source = ? OR r.source LIKE ?)").join(" OR ")}) ORDER BY r.id`
+    )
+    .all(...ids.flatMap((id) => [`booking:${id}`, `booking:${id}:%`]))) as { id: number; number: string; source: string }[];
+
+  const zones = new Map<number, string>();
+  const day = async (venueId: number, at: string | Date | null) => {
+    if (at === null) return null;
+    // Already a day on the venue's calendar (a cancellation from before the obligation was written, handed back at the time).
+    if (isDay(at)) return at;
+    if (!zones.has(venueId)) zones.set(venueId, (await venueHours(venueId)).zone);
+    return localDateOf(new Date(at).toISOString(), zones.get(venueId)!);
+  };
+  const latest = <R>(rows: R[], at: (r: R) => string | Date | null): string | Date | null =>
+    rows.reduce<string | Date | null>((last, r) => {
+      const when = at(r);
+      return when !== null && (last === null || new Date(when) > new Date(last)) ? when : last;
+    }, null);
+  const isDay = (x: string | Date | null): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const handedBackAt = (o: (typeof owedRows)[number]) => (o.earlier_on !== null && !(Number(o.now_amount) > 0) ? o.earlier_on : o.settled_at);
+  const sum = (rows: { amount: number }[]) => roundMoney(rows.reduce((s, r) => s + Number(r.amount), 0));
+
+  const out: CounterRefundStatus[] = [];
+  for (const id of ids) {
+    const b = bookings.find((x) => Number(x.id) === id);
+    if (!b) continue;
+    const mine = <R extends { booking_id: number }>(rows: R[]) => rows.filter((r) => Number(r.booking_id) === id);
+    const owed = mine(owedRows);
+    const open = owed.filter((o) => o.settled_at === null);
+    const back = owed.filter((o) => o.settled_at !== null && o.outcome === "back");
+    const toCredit = owed.filter((o) => o.settled_at !== null && o.outcome === "credit");
+    const paidOut = mine(payouts);
+    const credited = mine(credits);
+    const paid = b.payment_status === "paid";
+    // Its own payment taken at the counter (not on an account, credit, a pass or online).
+    const counterPaid = paid && b.account_id === null && isCounter(b.paid_via);
+    if (!counterPaid && owed.length === 0 && paidOut.length === 0) {
+      // Paid another way and cancelled late on terms that kept all of it: nothing goes back, and the page says so.
+      if (paid && b.status === "cancelled" && b.late_cancelled === 1 && (b.late_kept_percent ?? 0) >= 100 && b.total > 0)
+        out.push({ ...empty(id), state: "nothing", paid: roundMoney(b.total), retained: roundMoney(b.total), via: b.paid_via });
+      continue;
+    }
+    // A settled row has its payout (or credit) written beside it in the same transaction: the larger of the two counts it once,
+    // and a staff cancellation's own payout or credit, which has no owed row, is counted too.
+    const refunded = Math.max(sum(back), sum(paidOut));
+    const creditedSum = Math.max(sum(toCredit), counterPaid ? sum(credited) : 0);
+    const stillOwed = sum(open);
+    const ownCounter = counterPaid ? roundMoney(Number(b.own)) : 0;
+    const paidAtCounter = roundMoney(ownCounter + sum(mine(extensions)) + sum(mine(extras)));
+    const keptPercent = b.status === "cancelled" && b.late_cancelled === 1 ? (b.late_kept_percent ?? 0) : 0;
+    const retained = keptPercent > 0 && ownCounter > 0 ? roundMoney(ownCounter * (await paidPartLeft(id)) * (keptPercent / 100)) : 0;
+    let state: CounterRefundState;
+    if (stillOwed > 0) state = refunded + creditedSum > 0 ? "partly" : "owed";
+    else if (refunded > 0) state = "refunded";
+    else if (creditedSum > 0) state = "credited";
+    else if (b.status === "cancelled" && retained > 0 && retained >= ownCounter - 0.005) state = "nothing";
+    // Paid at the counter with nothing owed, handed back or kept on record (still to come, or cancelled before the obligation was
+    // written, ADR 0078): nothing is said, rather than a guess.
+    else continue;
+    const otherWay = back.map((o) => o.settled_via).find((v): v is CounterMethod => v !== null) ?? null;
+    out.push({
+      bookingId: id,
+      state,
+      paid: state === "nothing" ? ownCounter : paidAtCounter,
+      retained,
+      owed: stillOwed,
+      refunded,
+      // A cancellation from before the obligation was written, found handed back at the time and nothing now (ADR 0078): the day it
+      // actually was, never the day a manager recorded it. Its payout, where part is handed back now, is dated now.
+      refundedOn: refunded > 0 ? await day(b.venue_id, latest([...back.map(handedBackAt), ...paidOut.map((p) => p.paid_out_at)], (x) => (isDay(x) ? `${x}T12:00:00Z` : x))) : null,
+      credited: creditedSum,
+      creditedOn: creditedSum > 0 ? await day(b.venue_id, latest([...toCredit.map((o) => o.settled_at), ...credited.map((w) => w.created_at)], (x) => x)) : null,
+      via: counterPaid ? b.paid_via : (owed[0]?.via ?? null),
+      refundedVia: otherWay,
+      creditNotes: notes
+        .filter((n) => n.source === `booking:${id}` || n.source.startsWith(`booking:${id}:`))
+        .map((n) => ({ number: n.number, url: receiptPath(documentRef(Number(n.id))) })),
+    });
+  }
+  return out;
+}
+
+function empty(bookingId: number): CounterRefundStatus {
+  return { bookingId, state: "nothing", paid: 0, retained: 0, owed: 0, refunded: 0, refundedOn: null, credited: 0, creditedOn: null, via: null, refundedVia: null, creditNotes: [] };
 }

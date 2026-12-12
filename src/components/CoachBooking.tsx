@@ -14,6 +14,7 @@ import WaiverTick from "@/components/WaiverTick";
 import BookingAs, { accountGives } from "@/components/BookingAs";
 import { accountDetour } from "@/lib/phone-detour";
 import { sportLabel, translateError } from "@/lib/i18n";
+import { StoppedBooking, isStoppedAnswer, type StoppedAnswer } from "@/components/StoppedBooking";
 import { localTimeOf, money, roundMoney, shortDate } from "@/lib/region";
 import { formatMinute } from "@/lib/interval";
 import { lengthsUpTo } from "@/lib/booking-rules";
@@ -59,6 +60,8 @@ export default function CoachBooking({
   const [length, setLength] = useState(60);
   const [who, setWho] = useState({ name: "", phone: "", email: "" });
   const [error, setError] = useState<string | null>(null);
+  // A request with this key that stopped after booking (B150): its bookings and how they stand.
+  const [stopped, setStopped] = useState<{ answer: StoppedAnswer; link: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState<Booking | null>(null);
   // Every lesson booked, one or several weeks of them, and how long they are held unpaid.
@@ -155,6 +158,7 @@ export default function CoachBooking({
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setStopped(null);
     try {
       const res = await fetch("/api/bookings", {
         method: "POST",
@@ -180,6 +184,10 @@ export default function CoachBooking({
       const data = await readJson(res);
       // A number or the games played still to be said: off to say it, and back here.
       if (!res.ok && accountDetour(data)) return;
+      if (!res.ok && isStoppedAnswer(data?.stopped)) {
+        setStopped({ answer: data.stopped, link: typeof data.link === "string" ? data.link : null });
+        return;
+      }
       if (!res.ok) throw new Error(translateError(t, data) || t("pay.failed"));
       setWalletError(payFromWallet && data.walletError ? t("rg7.lesson.creditNotUsed") : null);
       setGiven(data.lessonCoach?.name ?? null);
@@ -353,6 +361,7 @@ export default function CoachBooking({
           ) : rates && courtPrice === undefined ? (
             <p className="text-sm text-slate-500">{t("coach.priceLoading")}</p>
           ) : null}
+          {stopped && <StoppedBooking t={t} stopped={stopped.answer} link={stopped.link} />}
           {error && (
             <p role="alert" className="text-sm font-medium text-red-700">
               {error}

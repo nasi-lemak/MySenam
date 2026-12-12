@@ -879,6 +879,37 @@ move first, refusals, a duplicate and two managers at once, a counted day, the d
 and rows written before 0348), `tests/historical-counter-refunds-migration.test.ts` (migration 0348 on production-shaped rows) and
 `tests/components/historical-refunds.test.tsx` (the screen). No real till was counted and no pilot data was reviewed.
 
+### What the customer sees of a counter refund
+
+Wherever a customer sees a booking whose money was paid at the counter, they see where that money stands, every time the booking is
+shown, from the venue's own records (`counterRefundStatus` in `src/lib/counter-refunds.ts`; `components/CounterRefund.tsx`). It is on
+My Booking (`myBookingView`, which `GET /api/bookings` shares, so the lookup by code and phone carries that booking's status and nothing
+of any other) and on the account, under *Refunds* (each named by venue, activity, day and time) and as a line on the past and cancelled
+list (`counterRefunds` on `accountBookings` and `GET /api/my/summary`). No new record is kept: it is read from the owed list
+(`counter_refunds_owed`), the payouts (`counter_payouts`), credit staff gave for the booking (`wallet_entries`), the late share the
+booking was cancelled under, and its credit notes. Reading it writes, pays and sends nothing.
+
+| State | When | What the customer reads |
+|---|---|---|
+| Owed | An owed row not settled, nothing yet handed back | *Refund owed to you RM x*: "Awaiting counter refund. The venue has not yet recorded this refund as paid. Contact the venue to arrange collection.", with the venue's number |
+| Partly settled | An owed row still open and another settled (a cheaper move handed back, the cancellation's rest still owed) | What was returned and what is still owed, and the same "not yet recorded as paid" |
+| Refunded at the counter | Every row settled as handed back, or staff handed it back as they cancelled | *Refunded at the counter: RM x on <day>* (the venue's calendar day; for a cancellation from before the obligation was written found handed back at the time, the day it actually was) |
+| Refunded to venue credit | Settled as credit, or staff gave it as credit as they cancelled | *Refunded to your credit at <venue>: RM x on <day>* |
+| Nothing refundable | Cancelled late on terms that kept all of it (a counter payment, or credit, a pass or online) | *Nothing to refund*, and that the venue kept the amount paid under its cancellation terms |
+
+Below the headline, the figures that exist: paid and how, kept under the cancellation terms, handed back (and the method where the customer
+agreed to another), given as credit, still owed; and each credit note with its signed link, said while money is owed to be the record of the
+cancellation and not the refund. The price line on My Booking agrees (*paid, refund owed*; *paid, refunded*; *paid, kept by the venue*).
+"Refunded" is never said for money only recorded as owed. No date is promised: the counter has no deadline to keep (unlike an online
+refund's, which shows its own state: owed by a date, requested, processing, failed or refunded; [refunds made by hand](#refunds-made-by-hand)).
+A booking paid at the counter and cancelled before the obligation was written (migration 0346), not yet reviewed, shows nothing rather
+than a guess ([cancellations from before the obligation was written](#cancellations-from-before-the-obligation-was-written)). A player's own
+extras are theirs and are not in the booker's figures. No member of staff is named.
+
+Tested in `tests/counter-refund-status.test.ts` (each state from the records, a late share, a cheaper move then a cancellation, staff
+cancelling to cash or credit, a closure, the lookup's privacy, nothing written by reading, the account's list) and
+`tests/components/counter-refund.test.tsx` (each state's words, My Booking, an online refund processing, the account), on PGlite.
+
 ### Refunds for one person's place
 
 Taking one person off a paid booking, the others staying booked
