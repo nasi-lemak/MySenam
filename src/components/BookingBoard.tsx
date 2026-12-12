@@ -50,6 +50,7 @@ import BookingAs, { accountGives } from "@/components/BookingAs";
 import ChatLink from "@/components/ChatLink";
 import Dialog from "@/components/Dialog";
 import VenueContact from "@/components/VenueContact";
+import { StoppedBooking, isStoppedAnswer, type StoppedAnswer } from "@/components/StoppedBooking";
 import BookingHelp from "@/components/BookingHelp";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import LeaveLink from "@/components/WaitlistLeaveLink";
@@ -1526,6 +1527,8 @@ function BookingForm({
   // The request did not get an answer (offline, a dropped connection, a proxy's error page): nothing here says it was booked,
   // the form keeps what was typed, and Try again sends the same attempt (audit DSC-07, DSC-08).
   const [notReached, setNotReached] = useState(false);
+  // A request with this key that stopped after booking (B150): which bookings are theirs and how they stand, not an error line.
+  const [stopped, setStopped] = useState<{ answer: StoppedAnswer; link: string | null } | null>(null);
   const lastExtra = useRef<typeof counterExtra>({});
   const notReachedRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1539,6 +1542,7 @@ function BookingForm({
     }
     lastExtra.current = extra;
     setNotReached(false);
+    setStopped(null);
     setSubmitting(true);
     try {
       let res: Response;
@@ -1623,6 +1627,11 @@ function BookingForm({
       }
       // This attempt's key went with other details (a number changed after a lost answer): the next try is a new attempt.
       if (!res.ok && data?.code === "ATTEMPT_KEY_TAKEN") attemptKey.current = newAttemptKey();
+      // Booked before and stopped (or still being finished): said booking by booking, with what to do and not to book again.
+      if (!res.ok && isStoppedAnswer(data?.stopped)) {
+        setStopped({ answer: data.stopped, link: typeof data.link === "string" ? data.link : null });
+        return;
+      }
       if (atCounter)
         setCounterOffer(
           !res.ok && (data?.payNow === true || data?.overridable === true || data?.askManager === true || data?.hard === true)
@@ -2327,6 +2336,7 @@ function BookingForm({
           <VenueContact t={t} venue={venueName} contact={contact} className="mt-1 text-xs text-red-800" />
         </div>
       )}
+      {stopped && <StoppedBooking t={t} stopped={stopped.answer} link={stopped.link} />}
       {notReached && (
         <div
           ref={notReachedRef}

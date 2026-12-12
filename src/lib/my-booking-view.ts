@@ -11,6 +11,7 @@ import { holdPolicy } from "./holds";
 import { windowFor } from "./house-rules";
 import { customerCourt, laneHidden } from "./lanes";
 import { coachDifferences } from "./lesson-coaches";
+import { counterRefundStatus } from "./counter-refunds";
 import { openLessonMove } from "./lesson-venue-moves";
 import { currentLocale } from "./locale";
 import { refundStatusFor, takesPaymentOnline } from "./payments";
@@ -87,6 +88,9 @@ export async function myBookingView(booking: Booking) {
     reviewUrl: (await reviewable(booking.code)).ok ? reviewPath(booking.code) : null,
     // Paid online and owed back, or refunded: by when, as the venue promised.
     refunds: await refundStatusFor([booking.id]),
+    // Paid at the counter and owed back, handed back, given as credit, or kept on its terms: where it stands, for as long as the
+    // booking is listed, from the venue's own records and never because a credit note was written (lib/counter-refunds.ts).
+    counterRefund: (await counterRefundStatus([booking.id]))[0] ?? null,
     // A dearer coach's difference on a paid lesson: owed (to pay online where the venue takes it, or at the counter),
     // being paid, or paid and how, with its own receipt (lib/lesson-coaches.ts).
     coachDifferences: booking.coachId

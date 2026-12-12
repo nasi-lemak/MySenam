@@ -45,7 +45,8 @@ import MyMakeups from "@/components/MyMakeups";
 import FamilySessions from "@/components/FamilySessions";
 import { pastNewestFirst, stillToCome, upcomingSoonestFirst } from "@/lib/booking-order";
 import { cancelDialogWords } from "@/lib/cancel-words";
-import type { CustomerCancelPreview } from "@/lib/counter-refunds";
+import type { CounterRefundStatus, CustomerCancelPreview } from "@/lib/counter-refunds";
+import { CounterRefund } from "@/components/CounterRefund";
 import { bookingPaidWords, bookingWhat, bookingWho } from "@/lib/booking-words";
 import { StatusPill } from "@/components/StatusPill";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
@@ -205,6 +206,8 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
   }
 
   const { user, phone, gender, bookings, refunds, hostable, money: headlines, family } = summary;
+  // Paid at the counter: where it stands, by booking (an older summary may not carry it).
+  const counterRefunds = summary.counterRefunds ?? [];
   // Soonest first, the next one at the top; past and cancelled ones below, newest first (lib/booking-order.ts).
   const upcoming = upcomingSoonestFirst(bookings.filter(stillToCome));
   const past = pastNewestFirst(bookings.filter((b) => !stillToCome(b)));
@@ -326,7 +329,7 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
         <MyMatches />
         <MyWaitlist phone={user.phone} />
 
-        {past.length > 0 && <PastBookings t={t} past={past} />}
+        {past.length > 0 && <PastBookings t={t} past={past} counterRefunds={counterRefunds} />}
         {/* Tournaments, box-league seasons and team leagues that are over, the latest first (components/PastCompetitions.tsx). */}
         <PastCompetitions />
       </section>
@@ -354,10 +357,23 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
           <MyMemberships />
           <MembershipFreeze />
           <MyReceipts />
-          {refunds.length > 0 && (
-            <section>
+          {(refunds.length > 0 || counterRefunds.length > 0) && (
+            <section data-testid="account-refunds">
               <h3 className="text-lg font-bold">{t("refund.title")}</h3>
               <ul className="mt-3 space-y-2">
+                {/* Paid at the counter: each booking's, named by when and where rather than by its code alone. */}
+                {counterRefunds.map((r) => {
+                  const b = bookings.find((x) => x.id === r.bookingId);
+                  if (!b) return null;
+                  return (
+                    <li key={`counter-${r.bookingId}`} className="text-sm text-fg">
+                      <span className="block text-xs text-fg-muted">
+                        {t("crf.forBooking", { what: `${b.venueName} · ${bookingWhat(t, b)}`, date: shortDate(b.date, t.locale, true), time: formatHour(b.startHour, t.locale) })}
+                      </span>
+                      <CounterRefund t={t} status={r} venue={b.venueName} contact={b.venueContact} code={b.code} />
+                    </li>
+                  );
+                })}
                 {refunds.map((r) => {
                   const line = refundStatusLine(t, r);
                   const codes = bookings.filter((b) => r.bookingIds.includes(b.id)).map((b) => b.code);
@@ -475,7 +491,7 @@ function Profile({ t, user, phone, gender }: { t: T; user: AccountSummary["user"
 }
 
 /** Past and cancelled bookings, folded: newest first, each with *Rate your visit* and *Book again* where they apply. */
-function PastBookings({ t, past }: { t: T; past: AccountBooking[] }) {
+function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[]; counterRefunds: CounterRefundStatus[] }) {
   return (
     <details className="rounded-xl border border-line bg-surface px-4 py-2" data-testid="past-section">
       <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-fg">
@@ -514,6 +530,12 @@ function PastBookings({ t, past }: { t: T; past: AccountBooking[] }) {
                   <td className="sm:table-cell sm:px-3 sm:py-2">{b.totalPrice === 0 ? t("price.free") : `${money(b.totalPrice)}`}</td>
                   <td className="sm:table-cell sm:px-3 sm:py-2">
                     <StatusPill tone={b.status === "confirmed" ? "success" : "neutral"}>{b.status === "confirmed" ? t("acct.played") : t("acct.cancelledLower")}</StatusPill>
+                    {/* Paid at the counter: where the money stands, in a line (the whole of it under Refunds). */}
+                    {counterRefunds
+                      .filter((r) => r.bookingId === b.id)
+                      .map((r) => (
+                        <CounterRefund key={r.bookingId} t={t} status={r} venue={b.venueName} compact />
+                      ))}
                   </td>
                   <td className="basis-full sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:text-right">
                     <span className="inline-flex items-center gap-3">

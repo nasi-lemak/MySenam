@@ -7,8 +7,8 @@ import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { phoneRefusal } from "@/lib/phone-check";
 import { phoneKey } from "@/lib/phone";
-import { attemptFingerprint, callerDigest, claimAttempt, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
-import { AttemptSuperseded, attemptHeld, attemptPlanned, attemptPriced, attemptSettled, underAttempt } from "@/lib/attempt-fence";
+import { attemptFingerprint, callerDigest, claimAttempt, describeStopped, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
+import { AttemptSuperseded, attemptHeld, attemptPlanned, attemptPriced, attemptSettled, attemptStep, underAttempt } from "@/lib/attempt-fence";
 import { readTime, refusal } from "@/lib/api";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
@@ -74,17 +74,35 @@ export async function POST(req: NextRequest) {
   if (claim.state === "answered") return NextResponse.json(claim.body, { status: 201 });
   if (claim.state === "foreign") return refusal(refuse("ATTEMPT_KEY_TAKEN"), 409);
   if (claim.state === "mismatch") return refusal(refuse("ATTEMPT_KEY_REUSED"), 409);
-  if (claim.state === "busy") return refusal(refuse("ATTEMPT_BUSY"), 409);
-  // Stopped part-way before (B124): which bookings stand, never "done", nothing booked or paid again; the owners are told.
-  if (claim.state === "partial" || claim.state === "unresolved") {
-    const codes = claim.bookings.map((b) => b.code).join(", ");
+  if (claim.state === "busy" && !claim.bookings?.length) return refusal(refuse("ATTEMPT_BUSY"), 409);
+  // Stopped part-way before (B124, B150): which bookings stand, never "done", nothing booked or paid again; the owners are told
+  // where it was left to a person. Said to the customer booking by booking (`stopped`: the date, time and court, whether it
+  // stands and is paid, a payment started and not confirmed), with what to do and not to book it again.
+  if (claim.state === "partial" || claim.state === "unresolved" || claim.state === "busy") {
+    const bookings = claim.bookings ?? [];
+    const codes = bookings.map((b) => b.code).join(", ");
     const told =
       claim.state === "partial"
-        ? refuse("ATTEMPT_PARTIAL", { made: claim.bookings.length, of: claim.of, codes, missing: claim.missing.join(", ") })
-        : refuse("ATTEMPT_UNRESOLVED", { codes });
-    const first = claim.bookings[0] ?? null;
+        ? refuse("ATTEMPT_PARTIAL", { made: bookings.length, of: claim.of, codes, missing: claim.missing.join(", ") })
+        : claim.state === "unresolved"
+          ? refuse("ATTEMPT_UNRESOLVED", { codes })
+          : refuse("ATTEMPT_BUSY");
+    const first = bookings[0] ?? null;
+    const detail = await describeStopped(attempt.key, bookings);
     return NextResponse.json(
-      { error: told.error, code: told.code, vars: told.vars, bookings: claim.bookings, link: first ? bookingLinkPath(first.code, first.date) : null },
+      {
+        error: told.error,
+        code: told.code,
+        vars: told.vars,
+        bookings,
+        link: first ? bookingLinkPath(first.code, first.date) : null,
+        stopped: {
+          kind: claim.state === "busy" ? "processing" : claim.state,
+          ...detail,
+          missing: claim.state === "partial" ? claim.missing : [],
+          of: claim.state === "partial" ? claim.of : null,
+        },
+      },
       { status: 409 }
     );
   }
@@ -546,15 +564,15 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   if (coach) {
     const kept: typeof result.bookings = [];
     for (const booking of result.bookings) {
-      const attached = await attachCoach(booking.id, coach);
+      const attached = await attemptStep(() => attachCoach(booking.id, coach));
       if (!attached.ok) {
         // A week the coach is already taken: skipped like a taken court, if the customer said so.
         if (result.bookings.length > 1 && skipConflicts === true) {
-          await discardBooking(booking.id);
+          await attemptStep(() => discardBooking(booking.id));
           result.skipped.push({ date: booking.date, reason: `${coach.name} is not free` });
           continue;
         }
-        for (const b of result.bookings) await discardBooking(b.id);
+        for (const b of result.bookings) await attemptStep(() => discardBooking(b.id));
         return undone(refusal(attached));
       }
       booking.totalPrice = Math.round((booking.totalPrice + attached.fee) * 100) / 100;
@@ -570,14 +588,14 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   if (venueAssigns) {
     const kept: typeof result.bookings = [];
     for (const booking of result.bookings) {
-      const put = await assignLessonCoach(booking.id, assignOnly !== undefined ? { only: assignOnly } : lessonCoach ? { prefer: lessonCoach.id } : {});
+      const put = await attemptStep(() => assignLessonCoach(booking.id, assignOnly !== undefined ? { only: assignOnly } : lessonCoach ? { prefer: lessonCoach.id } : {}));
       if (!put.ok) {
         if (result.bookings.length > 1 && skipConflicts === true) {
-          await discardBooking(booking.id);
+          await attemptStep(() => discardBooking(booking.id));
           result.skipped.push({ date: booking.date, reason: "no coach is free" });
           continue;
         }
-        for (const b of result.bookings) await discardBooking(b.id);
+        for (const b of result.bookings) await attemptStep(() => discardBooking(b.id));
         return undone(refusal(put));
       }
       lessonCoach ??= { id: put.coach.id, name: put.coach.name };
@@ -592,7 +610,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
 
   // The discounts asked for, in the one order (a concession, each person's own, then a code),
   // best-effort, as every path puts them on (lib/booking-discounts.ts).
-  const { concessionError, promoError, promoErrorCode, discount } = await applyAskedDiscounts(result.bookings, { concessionId, placeConcessions: perPlace, promoCode });
+  const { concessionError, promoError, promoErrorCode, discount } = await attemptStep(() => applyAskedDiscounts(result.bookings, { concessionId, placeConcessions: perPlace, promoCode }));
 
   // Extras go on after the code, which is for the court, and before paying,
   // so credit and the counter charge them with it. A week of a series whose
@@ -601,7 +619,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   const addonLines: BookingAddon[] = [];
   if (chosen.length > 0) {
     for (const booking of result.bookings) {
-      const added = await attachAddons(booking.id, chosen);
+      const added = await attemptStep(() => attachAddons(booking.id, chosen));
       if (!added.ok) {
         if (!addonError) addonError = { error: added.error, code: added.code, vars: added.vars };
       } else {
@@ -617,7 +635,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     const settlesNow = !!account || passCodes.length > 0 || (payFromWallet === true && !!user) || (payNow !== null && !!desk);
     const wrongPrice = priceRefusal(result.bookings, expectedTotal, { concessionError, promoError, promoErrorCode }, settlesNow);
     if (wrongPrice) {
-      for (const b of result.bookings) await discardBooking(b.id);
+      for (const b of result.bookings) await attemptStep(() => discardBooking(b.id));
       return undone(refusal(wrongPrice));
     }
   }
@@ -625,9 +643,9 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // On an account, it is paid on the account's invoice: nothing to settle now.
   // Past the account's limit, nothing is booked.
   if (account) {
-    const charged = await chargeToAccount(venueOfBooking!, account.id, result.bookings.map((b) => b.id));
+    const charged = await attemptStep(() => chargeToAccount(venueOfBooking!, account.id, result.bookings.map((b) => b.id)));
     if (!charged.ok) {
-      for (const b of result.bookings) await discardBooking(b.id);
+      for (const b of result.bookings) await attemptStep(() => discardBooking(b.id));
       return undone(refusal(charged));
     }
     for (const b of result.bookings) b.accountId = account.id;
@@ -662,7 +680,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     // number, which payBookingWithPasses checks. One person's pass pays that
     // person's place, so a booking for several is paid by one such pass each.
     for (const booking of result.bookings) {
-      const paid = await payBookingWithPasses(booking.id, passCodes, { skipAbsent: group !== null });
+      const paid = await attemptStep(() => payBookingWithPasses(booking.id, passCodes, { skipAbsent: group !== null }));
       if (!paid.ok) {
         payErrors.push(paid.error);
         payCodes.push(paid.code ?? null);
@@ -674,7 +692,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     }
   } else if (payFromWallet === true && user) {
     for (const booking of result.bookings) {
-      const paid = await payBookingFromWallet(booking.id);
+      const paid = await attemptStep(() => payBookingFromWallet(booking.id));
       if (!paid.ok) {
         payErrors.push(paid.error);
         payCodes.push(paid.code ?? null);
@@ -689,7 +707,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   if (payNow && desk)
     for (const booking of result.bookings) {
       if (booking.paymentStatus === "paid") continue;
-      const paid = await setPaymentStatus(booking.code, true, payNow, desk.role, desk);
+      const paid = await attemptStep(() => setPaymentStatus(booking.code, true, payNow, desk.role, desk));
       if (!paid.ok) {
         payErrors.push(paid.error);
         payCodes.push(paid.code ?? null);
@@ -707,7 +725,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     }
 
   // A renewal's bookings are kept as its renewal: the series it renews is not warned about or listed as ending again.
-  if (renewsSeries) await markRenewal(result.bookings.map((b) => b.id), renewsSeries);
+  if (renewsSeries) await attemptStep(() => markRenewal(result.bookings.map((b) => b.id), renewsSeries!));
   // Renewed at the counter: who did it, in the activity log; and where it is the customer's account's, the customer is told.
   if (renewsSeries && byStaff && desk) {
     const weeks = result.bookings.map((b) => b.date);
@@ -720,7 +738,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
       }`,
     });
     if (deskRenewsFor !== null)
-      await tellRenewedAtDesk(renewsSeries, result.bookings, result.skipped.map((x) => x.date));
+      await attemptStep(() => tellRenewedAtDesk(renewsSeries!, result.bookings, result.skipped.map((x) => x.date)));
   }
 
   const court = (await getCourt(result.bookings[0].courtId))!;
@@ -731,17 +749,19 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   const shownCourtName = async (name: string) => (hidden ? customerCourtName(name, result.bookings[0], await currentLocale()) : name);
   if (agreeWaiver === true) {
     // Agreed by the customer for themself where they take part, and on behalf of each person named.
-    if (customerTakesPart) await signWaiver(venue.id, { phone, name: name as string, bookingId: result.bookings[0].id });
-    for (const p of named) await signWaiver(venue.id, { phone, name: name as string, bookingId: result.bookings[0].id, participant: p });
+    await attemptStep(async () => {
+      if (customerTakesPart) await signWaiver(venue.id, { phone, name: name as string, bookingId: result.bookings[0].id });
+      for (const p of named) await signWaiver(venue.id, { phone, name: name as string, bookingId: result.bookings[0].id, participant: p });
+    });
   }
   // Who did it, for whom, where: in each participant's history, and staff's in the activity log.
   if (named.length > 0) {
     const codes = result.bookings.map((b) => b.code);
-    await recordBookedFor(named, byStaff && desk ? { adminId: desk.id, name: desk.name } : { userId: user!.id, name: user!.name }, {
+    await attemptStep(() => recordBookedFor(named, byStaff && desk ? { adminId: desk.id, name: desk.name } : { userId: user!.id, name: user!.name }, {
       venueId: venue.id,
       codes,
       how: byStaff ? "counter" : "online",
-    });
+    }));
     if (byStaff && desk)
       for (const booking of result.bookings)
         await logAction(desk, {
@@ -761,9 +781,11 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   const mustPay =
     !byStaff && ((await struckOut(venue.id, phone)).out || (!user && (await guestSurge(venue.id)))) && (await takesPaymentOnline(venue.id));
   const holdUntil = !account && (policy.active || mustPay)
-    ? await holdNewBookings(
-        result.bookings.filter((b) => b.paymentStatus === "unpaid").map((b) => b.id),
-        policy.minutes
+    ? await attemptStep(() =>
+        holdNewBookings(
+          result.bookings.filter((b) => b.paymentStatus === "unpaid").map((b) => b.id),
+          policy.minutes
+        )
       )
     : null;
   if (holdUntil) for (const b of result.bookings) if (b.paymentStatus === "unpaid" && b.totalPrice > 0) b.holdUntil = holdUntil;
@@ -772,8 +794,9 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // booking and attached once it is confirmed, now unless it is held for payment, as its code would be. Attaching holds nothing and never
   // changes the booking, so a refusal is said and the booking stands; anybody else's booking carries nothing (ADR 0051).
   let ladderChallenge: ChallengeBookingOutcome | null = null;
-  if (typeof ladderChallengeId === "number" && user && !byStaff && (await keepChallengeOnBooking(user.id, ladderChallengeId, result.bookings[0].id)))
-    ladderChallenge = await settleChallengeBooking(result.bookings[0].id, { tell: false }).catch((err) => {
+  if (typeof ladderChallengeId === "number" && user && !byStaff && (await attemptStep(() => keepChallengeOnBooking(user.id, ladderChallengeId, result.bookings[0].id))))
+    ladderChallenge = await attemptStep(() => settleChallengeBooking(result.bookings[0].id, { tell: false })).catch((err) => {
+      if (err instanceof AttemptSuperseded) throw err;
       console.error("[mysenam] attaching a challenge's booking failed:", err);
       return null;
     });
@@ -782,10 +805,11 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // total the customer will actually be asked for at the counter. A held
   // booking is told about once it is paid (lib/payments.ts).
   const locale = await currentLocale();
-  await rememberLocale(result.bookings.map((b) => b.id), locale);
+  await attemptStep(() => rememberLocale(result.bookings.map((b) => b.id), locale));
   // Only when the box was ticked: news from this venue (lib/marketing.ts).
   if (marketing === true && typeof email === "string" && email.trim())
-    await recordConsent({
+    await attemptStep(() =>
+      recordConsent({
       venueId: venue.id,
       email,
       name: name as string,
@@ -794,7 +818,8 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
       source: "booking",
       // Anybody can type an address: only the account's own is taken at its word.
       confirmed: !!user && user.email.trim().toLowerCase() === email.trim().toLowerCase(),
-    });
+      })
+    );
   // Every step after booking is done: a retry finding the answer lost answers with these bookings (lib/attempt-fence.ts).
   await attemptSettled();
   if (!holdUntil) await notifyBookingConfirmed(result.bookings, locale, result.seriesCode);

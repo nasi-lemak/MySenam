@@ -105,3 +105,31 @@ minutes after its last step is taken over; every step it then takes is one that 
 so it may answer *already paid* for a booking the app paid. Tests: `tests/booking-attempt-recovery.test.ts`
 (*money and entitlements, each written once*, *at a venue that holds bookings for payment online*, *two at once*,
 *a recovery that stops part-way*, *left to a person*, *the clean-up*).
+
+## Amendment, 12 December 2026: each step fenced, and the customer told booking by booking
+
+The remainder of B150 and B124 in the brief of 12 December 2026.
+
+1. **Each step after booking is fenced** (`attemptStep`, lib/attempt-fence.ts): the coach, extras, discounts, the
+   account, each payment, the renewal, the waiver, people named, the hold, a ladder challenge, the language and news
+   consent each run in one transaction that marks the attempt touched under the request's own token before and after
+   the step (by `clock_timestamp()`, not the transaction's start). The app's takeover is conditional on that token and
+   two quiet minutes, so it waits for a step under way and finds it touched; once it has taken over, the request's next
+   step, its terms-settled mark and its finish mark each find the token changed and throw `AttemptSuperseded`: the
+   request is answered `ATTEMPT_BUSY` and pays, holds, finishes, keeps an answer and messages nothing. This replaces
+   the consequence above that a woken request could go on and answer *already paid*.
+2. **The threshold stays two minutes.** It is measured only between two steps of a request (a long weekly booking marks
+   each week made by the clock), so a slow payment start or a long series makes a step slower, never the gap the
+   takeover measures; a gap that long means the request has stopped for every purpose the customer can see, and one
+   that wakes after it is refused, not run twice.
+3. **The customer is told booking by booking.** A `409` for a partial, unresolved or still-processing request that has
+   bookings carries `stopped` (`describeStopped`): each booking's date, time and court, whether it stands and is paid
+   and how, a payment started online and not confirmed, the dates not booked, whether the venue was told, and not to
+   book again; shown by the booking and lesson forms in four languages (`components/StoppedBooking.tsx`). A recovery that
+   fails and is not yet left to a person is said as still being finished, never as the venue having been told.
+4. **Alerts unchanged in scope**: one the app finishes alerts nobody; one left to a person goes to the platform's owners
+   and that venue's managers only, naming venues and codes, never a customer.
+
+Tests: `tests/booking-attempt-recovery.test.ts` (*a slow request, and the app taking over between its steps*, *who is
+told of a request left to a person*), `tests/components/booking-sheet-safety.test.tsx` (*a request that stopped after
+booking*).

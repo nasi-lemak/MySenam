@@ -319,3 +319,89 @@ describe("the promo code and the pass", () => {
     expect(within(form).queryByLabelText(/promo/i)).toBeNull();
   });
 });
+
+describe("a request that stopped after booking (B150)", () => {
+  const line = (over: Record<string, unknown> = {}) => ({
+    code: "MS-STOP01",
+    date: DAY,
+    startMin: 600,
+    endMin: 660,
+    court: "Lane 1",
+    status: "confirmed",
+    holdUntil: null,
+    payment: "unpaid",
+    paidVia: null,
+    paymentStarted: false,
+    ...over,
+  });
+  const stoppedAnswer = (code: string, stopped: Record<string, unknown>) => () => ({
+    ok: false,
+    status: 409,
+    json: async () => ({
+      error: "Already booked.",
+      code,
+      bookings: [],
+      link: "/my-booking?code=MS-STOP01&t=abc.def",
+      stopped: { asked: null, escalated: false, timeZone: "Asia/Kuala_Lumpur", missing: [], of: null, ...stopped },
+    }),
+  });
+  async function stoppedWith(answer: () => unknown) {
+    bookingAnswers = [answer];
+    await board();
+    const form = await open();
+    await fillAndBook(form);
+    return within(form).getByTestId("booking-stopped");
+  }
+
+  it("partial: which bookings are theirs by date, time and lane, whether each stands and is paid, the dates not booked, and not to book again", async () => {
+    const said = await stoppedWith(
+      stoppedAnswer("ATTEMPT_PARTIAL", {
+        kind: "partial",
+        escalated: true,
+        asked: "credit",
+        of: 3,
+        missing: [addDays(DAY, 14)],
+        bookings: [line({ payment: "paid", paidVia: "credit" }), line({ code: "MS-STOP02", date: addDays(DAY, 7) })],
+      })
+    );
+    expect(said.dataset.kind).toBe("partial");
+    expect(said.textContent).toContain("Only part of your booking was made");
+    expect(said.textContent).toContain("2 of the 3 bookings you asked for were made.");
+    const lines = within(said).getAllByTestId("booking-stopped-line");
+    expect(lines).toHaveLength(2);
+    expect(lines[0].textContent).toMatch(/10:00 AM – 11:00 AM · Lane 1/);
+    expect(lines[0].textContent).toContain("Booked · Paid from your credit");
+    expect(lines[0].textContent).toContain("Booking code MS-STOP01");
+    expect(lines[1].textContent).toContain("Booked · Not paid: your credit was not used for it");
+    expect(said.textContent).toMatch(/Not booked: .*To book those dates, choose them again as a new booking\./);
+    expect(said.textContent).toContain("The venue has been told and will check the payment, extras and any coach. You do not need to do anything now");
+    expect(said.textContent).toContain("Do not book these again: they are already yours.");
+    expect(within(said).getByRole("link", { name: "Open My Booking" }).getAttribute("href")).toBe("/my-booking?code=MS-STOP01&t=abc.def");
+    expect(document.activeElement).toBe(said);
+    // Not the bare error line.
+    expect(said.textContent).not.toContain("Already booked.");
+  });
+
+  it("unresolved: all made, a payment started online and not confirmed is never to be paid again", async () => {
+    const said = await stoppedWith(stoppedAnswer("ATTEMPT_UNRESOLVED", { kind: "unresolved", escalated: true, bookings: [line({ paymentStarted: true })] }));
+    expect(said.textContent).toContain("Your booking was made, but we could not confirm everything");
+    expect(said.textContent).toContain("These bookings are yours and are on My Booking:");
+    expect(said.textContent).toContain("Online payment not confirmed yet. Do not pay again");
+    expect(said.textContent).toContain("Do not book these again");
+  });
+
+  it("processing: still being finished, nothing to do; held for payment says by when, and not that the venue was told", async () => {
+    const said = await stoppedWith(
+      stoppedAnswer("ATTEMPT_BUSY", { kind: "processing", escalated: false, bookings: [line({ holdUntil: `${DAY} 03:30:00` })] })
+    );
+    expect(said.dataset.kind).toBe("processing");
+    expect(said.textContent).toContain("We are still finishing your booking");
+    expect(said.textContent).toMatch(/Held for payment online until 11:30/);
+    expect(said.textContent).toContain("To keep a booking held for payment, pay for it online on My Booking by the time shown");
+    expect(said.textContent).not.toContain("The venue has been told");
+    // Without a hold: nothing to do, look again in a few minutes.
+    cleanup();
+    const plain = await stoppedWith(stoppedAnswer("ATTEMPT_BUSY", { kind: "processing", bookings: [line()] }));
+    expect(plain.textContent).toContain("We are finishing the rest of your request. You do not need to do anything");
+  });
+});

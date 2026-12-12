@@ -1964,11 +1964,38 @@ answered by what became of the first request:
 | What became of it | Answer |
 |---|---|
 | **Completed**: answered, or finished with its answer lost | `201` with the bookings it made (every week and court), as they stand now, the first answer's code and payment, and `replayed: true`; where the answer was never kept, the answer is made again from the linked bookings (`rebuilt: true`), a week not made named in `skipped` |
-| **Processing**: the first request showed it was at work in the last 20 seconds, or, once it has booked, the last two minutes | It waits for it, up to 20 seconds, then *This booking is still being made* (`ATTEMPT_BUSY`), nothing booked |
+| **Processing**: the first request showed it was at work in the last 20 seconds, or, once it has booked, the last two minutes; or the app is finishing it and could not this time | It waits for it, up to 20 seconds, then *This booking is still being made* (`ATTEMPT_BUSY`), nothing booked; where bookings already stand, they come with it, said as [below](#what-the-customer-is-told-of-a-stopped-request) |
 | **Failed**: nothing stands under the key and its request has been quiet 20 seconds | The retry takes the key over and books; the first request, should it still be at work, books nothing more (it is answered `ATTEMPT_BUSY`) |
 | **Stopped, finished by the app**: the request stopped (quiet two minutes, never finished) after booking, and the app could finish it ([below](#a-request-that-stopped-after-booking)) | As **completed**: `201` with the bookings as they stand now, `replayed: true`, `rebuilt: true`, `recovered: true`, a week not made named in `skipped` |
 | **Partial**: the request stopped having made fewer bookings than it meant to, and was left to a person | `409` `ATTEMPT_PARTIAL`: how many of how many were made, their codes, the dates not booked, and that nothing more is booked from it; the bookings and the first one's link come with it. Never answered as done |
 | **Unresolved**: the request stopped having made every booking, before its steps after booking were known to be done, and was left to a person | `409` `ATTEMPT_UNRESOLVED`: the bookings stand (their codes), the rest (payment, a pass, extras, a coach) could not be confirmed, do not book again; the bookings and the link come with it |
+
+#### What the customer is told of a stopped request
+
+A `409` for a request that made bookings and is partial, unresolved or still
+being finished carries `stopped` (`describeStopped` in `lib/booking-attempts.ts`),
+and the booking form and the lesson form show it in place of an error line, as
+an alert that takes the focus (`components/StoppedBooking.tsx`, in English,
+Malay, Chinese and Tamil):
+
+- which bookings are the customer's, each by its date, time and court (a lane
+  given on arrival is not named), with its code below, not codes alone;
+- whether each stands (*Booked*, *Held for payment online until <time>*, or
+  *Cancelled*) and is paid, and how: paid, from credit, with a pass, online, on
+  a company account, nothing to pay, not paid (and, where the request asked to
+  pay from credit or a pass, that the credit or pass was not used for it), or
+  *Online payment not confirmed yet. Do not pay again*;
+- the dates not booked, and that booking them is a new booking;
+- what happens next: where it was left to a person, that the venue has been
+  told and the customer need do nothing now; where it is still being finished,
+  that nothing is needed and to look at My Booking again in a few minutes
+  (never that the venue was told); where a booking is held for payment online,
+  to pay it on My Booking by the time shown;
+- *Do not book these again: they are already yours*, and *Open My Booking*
+  with the first booking's link.
+
+The answer is the caller's own attempt's only (another caller's key is refused
+first) and names no other booking.
 
 #### A request that stopped after booking
 
@@ -1995,6 +2022,29 @@ decides, step by step:
 | News consent | **Not recorded** | Consent is not assumed; it is asked again next time |
 | From before these steps were recorded | **Left to a person** | |
 
+**Never both.** Each step the request takes after booking (the coach,
+extras, discounts, the account, each payment, the renewal, the waiver,
+people named, the hold, a ladder challenge, the language, news consent) runs
+in one transaction that first marks the attempt touched, by the clock, under
+the request's own token, and again when the step is done (`attemptStep` in
+`lib/attempt-fence.ts`). The app's takeover needs the attempt quiet two
+minutes under that same token, so it waits for a step under way and then finds
+it touched just now; and once the app has taken it over, the request's next
+step finds the token changed and does nothing (`AttemptSuperseded`): the
+request is answered `ATTEMPT_BUSY` and neither pays, holds, marks itself
+finished, keeps an answer nor messages the customer over the app's. Each
+booking made, the terms settled and the finish mark the attempt touched too, by
+the clock rather than the transaction's start, so a long weekly booking shows
+when it last made a week. Two minutes is kept as the threshold: it is only ever
+measured between two steps of a request still at work (a slow payment start or
+a long series makes each step slower, not the gap after it), and a request
+quiet that long between two steps has stopped for every purpose the customer
+can see; one that wakes after it is refused, not run twice.
+
+Where the app's own run fails part-way and it is not yet left to a person, the
+retry is answered as still being finished, with the bookings that stand, and
+the app tries again ([above](#what-the-customer-is-told-of-a-stopped-request)).
+
 What is completed is done in one transaction, with the attempt marked
 finished and answered (`recovered: true`) and reconciled at its end: a run
 that stops part-way is undone whole and tried again once it has been quiet
@@ -2010,7 +2060,9 @@ One left to a person is flagged with why and told to the platform owners
 the alert webhook, [monitoring](../operations/monitoring.md#being-told-when-something-breaks)),
 naming the venue, each booking's code, how many are paid, and why it was left
 to them, and to the managers of the venue whose bookings they are, each by
-email in their staff language, with that venue's codes only. Every one not yet
+email in their staff language, with that venue's codes only (not its front desk, nor any other venue's
+staff, and no customer's name or number in either). One the app finishes
+raises no alert and sends nobody anything. Every one not yet
 reconciled is listed, and the alert is raised again each day while any is;
 the owner's *Dealt with* marks every one it named reconciled. Nothing is
 booked, charged or spent again under its key; the bookings that stand are the
@@ -2049,8 +2101,11 @@ reconciled (finished by the app, or marked dealt with by the owner), and then
 kept seven days more and at least until the day after the last date it was
 for, so its key never books again while that booking could still be made
 ([retention](../architecture/privacy.md#retention)). Tests:
-`tests/booking-attempts.test.ts`, `tests/booking-attempt-recovery.test.ts`,
-`tests/components/booking-sheet-safety.test.tsx`.
+`tests/booking-attempts.test.ts`, `tests/booking-attempt-recovery.test.ts`
+(including a request paused between two steps for less and for more than two
+minutes, and who is told),
+`tests/components/booking-sheet-safety.test.tsx` (including the stopped
+request's message).
 
 ### The grid without sight or a mouse
 

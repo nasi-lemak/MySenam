@@ -216,7 +216,10 @@ describe("an answer that cannot be stored after booking (B124)", () => {
     // The booking stands and is answered.
     expect(first.status).toBe(201);
     // The key is still the first request's: the same caller is told it is busy (without the route's 20-second wait), never given it to book with.
-    expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
+    const busy = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });
+    expect(busy.state).toBe("busy");
+    // With the booking that stands, for the customer to be told it is theirs (B150).
+    expect((busy as { bookings?: { code: string }[] }).bookings?.map((b) => b.code)).toEqual([first!.body.booking.code]);
     expect(await countFor(phone)).toBe(1);
   });
 });
@@ -283,8 +286,10 @@ describe("a request that dies after claiming its key (B124)", () => {
     expect(await getDb().prepare("SELECT booking_id FROM booking_attempt_bookings WHERE attempt_key = ?").all(attemptKey)).toEqual([
       { booking_id: (made as { booking: { id: number } }).booking.id },
     ]);
-    // Just booked: still at work as far as anybody can tell.
-    expect(await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 })).toEqual({ state: "busy" });
+    // Just booked: still at work as far as anybody can tell, said with what it has made so far.
+    const busy = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });
+    expect(busy.state).toBe("busy");
+    expect((busy as { bookings?: { code: string }[] }).bookings?.map((b) => b.code)).toEqual([(made as { booking: { code: string } }).booking.code]);
     await getDb().prepare("UPDATE booking_attempts SET created_at = now() - interval '1 hour', touched_at = now() - interval '1 hour' WHERE key = ?").run(attemptKey);
     // Quiet for an hour: stopped part-way, its booking named, nothing booked again.
     const later = await claimAttempt(attemptKey, callerDigest({ phoneKey: phoneKey(phone) }), { waitMs: 0 });

@@ -1,7 +1,7 @@
 import type { T } from "./i18n";
 import { money } from "./region";
 import type { CancelRefund, RefundStatus } from "./payments";
-import type { CustomerCancelPreview } from "./counter-refunds";
+import type { CounterRefundStatus, CustomerCancelPreview } from "./counter-refunds";
 
 /**
  * What My Booking says about the money on a booking being cancelled, or cancelled already (browser-safe, pure):
@@ -96,11 +96,22 @@ function moneyBack(t: T, p: CustomerCancelPreview, venue: string | null): string
 export function cancelledPaidLine(
   t: T,
   amount: number,
-  opts: { refunds?: Pick<RefundStatus, "owed" | "refunded">[]; justCancelled?: Pick<CancelRefund, "how">[]; kept?: number | null }
+  opts: {
+    refunds?: Pick<RefundStatus, "owed" | "refunded">[];
+    justCancelled?: Pick<CancelRefund, "how">[];
+    kept?: number | null;
+    /** Money paid at the counter, where it stands (lib/counter-refunds.ts): owed is never said as refunded. */
+    counter?: Pick<CounterRefundStatus, "state"> | null;
+  }
 ): string {
   const refunds = opts.refunds ?? [];
-  if (refunds.length > 0)
-    return refunds.every((r) => r.owed <= 0 && r.refunded > 0) ? t("mine.paidRefunded", { amount }) : t("mine.paidRefundOwed", { amount });
+  const counter = opts.counter ?? null;
+  if (refunds.length > 0 || counter) {
+    const owed = refunds.some((r) => !(r.owed <= 0 && r.refunded > 0)) || counter?.state === "owed" || counter?.state === "partly";
+    if (owed) return t("mine.paidRefundOwed", { amount });
+    if (refunds.length === 0 && counter?.state === "nothing") return t("mine.paidKept", { amount });
+    return t("mine.paidRefunded", { amount });
+  }
   const just = opts.justCancelled ?? [];
   if (just.length > 0) return just.every((r) => r.how === "credit") ? t("mine.paidRefunded", { amount }) : t("mine.paidRefundOwed", { amount });
   if ((opts.kept ?? 0) > 0) return t("mine.paidKept", { amount });

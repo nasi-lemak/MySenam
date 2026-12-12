@@ -1,6 +1,7 @@
 import type { User } from "./auth";
 import { listMembershipsFor, listPassesFor, listUserBookings, walletBalances, type UserBookingRow } from "./store";
 import { refundStatusFor, takesPaymentOnline, type RefundStatus } from "./payments";
+import { counterRefundStatus, type CounterRefundStatus } from "./counter-refunds";
 import { holdPolicy } from "./holds";
 import { struckOut } from "./cancel-policy";
 import { windowFor } from "./house-rules";
@@ -55,6 +56,8 @@ export interface AccountSummary {
   gender: string | null;
   bookings: AccountBooking[];
   refunds: RefundStatus[];
+  /** Counter money owed back, handed back, given as credit or kept, on any of the bookings (lib/counter-refunds.ts `counterRefundStatus`). */
+  counterRefunds: CounterRefundStatus[];
   /** Codes of the bookings a game could be opened on now (lib/games.ts `hostableBookings`). */
   hostable: string[];
   money: MoneyHeadlines;
@@ -72,7 +75,7 @@ export interface AccountSummary {
  * the venue takes payment online, the deposit that holds one held unpaid, the last day it may move to, and a lesson the
  * venue moved. `GET /api/my/bookings` answers with this too.
  */
-export async function accountBookings(userId: number): Promise<{ bookings: AccountBooking[]; refunds: RefundStatus[] }> {
+export async function accountBookings(userId: number): Promise<{ bookings: AccountBooking[]; refunds: RefundStatus[]; counterRefunds: CounterRefundStatus[] }> {
   const listed = await listUserBookings(userId);
   // A lane given on arrival is not named before check-in (lib/lanes.ts).
   const locale = listed.some(laneHidden) ? await currentLocale() : "en";
@@ -98,8 +101,9 @@ export async function accountBookings(userId: number): Promise<{ bookings: Accou
       movedLesson: b.coachId ? await openLessonMove(b.id) : null,
     });
   }
-  // Money paid online and owed back, or refunded, on any of them: for the customer to follow.
-  return { bookings, refunds: await refundStatusFor(rows.map((b) => b.id)) };
+  // Money paid online and owed back, or refunded, on any of them: for the customer to follow. So is money paid at the counter.
+  const ids = rows.map((b) => b.id);
+  return { bookings, refunds: await refundStatusFor(ids), counterRefunds: await counterRefundStatus(ids) };
 }
 
 /** Everything the account page's first screen needs, read together rather than one request after another. */
@@ -127,6 +131,7 @@ export async function accountSummary(user: User): Promise<AccountSummary> {
     agenda,
     bookings: own.bookings,
     refunds: own.refunds,
+    counterRefunds: own.counterRefunds,
     hostable,
     money: {
       credit: credit.map((c) => ({ venueId: c.venueId, venueName: c.venueName, balance: Number(c.balance) })),

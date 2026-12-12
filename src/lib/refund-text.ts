@@ -1,4 +1,5 @@
 import type { CancelRefund, RefundStatus } from "./payments";
+import type { CounterRefundStatus } from "./counter-refunds";
 import type { T } from "./i18n";
 import { money, shortDate } from "./region";
 
@@ -23,4 +24,53 @@ export function refundStatusLine(t: T, r: Pick<RefundStatus, "owed" | "refunded"
   if (r.how !== "staff") return { text: t("refund.owedGateway", { amount: money(r.owed) }), late: false };
   if (r.clock?.overdue) return { text: t("refund.overdue", { amount: money(r.owed), date: day(t, r.clock.dueBy) }), late: true };
   return { text: t("refund.owedStaff", { amount: money(r.owed), date: day(t, r.clock?.dueBy ?? "") }), late: false };
+}
+
+/** How it was paid at the counter, in the reader's words; the counter itself where the method was never recorded. */
+function counterMethod(t: T, via: string | null): string {
+  if (via === "cash" || via === "qr" || via === "transfer" || via === "card") return t(`r9.form.via.${via}`);
+  if (via === "online") return t("crf.via.online");
+  if (via === "credit") return t("crf.via.credit");
+  if (via === "pass") return t("crf.via.pass");
+  return t("crf.via.counter");
+}
+
+/**
+ * What a customer reads of money paid at the counter for a booking (lib/counter-refunds.ts `counterRefundStatus`): a headline
+ * that says where it stands, never "refunded" for money only owed; what to do, where anything is to be done; and the figures
+ * that exist, each a label and a value. `owed` marks the two states that wait on the venue.
+ */
+export function counterRefundWords(
+  t: T,
+  s: CounterRefundStatus,
+  venue: string
+): { title: string; status: string | null; rows: { label: string; value: string }[]; owed: boolean } {
+  const date = (d: string | null) => (d ? day(t, d) : "");
+  const rows: { label: string; value: string }[] = [];
+  if (s.paid > 0) rows.push({ label: s.state === "nothing" ? t("crf.paidAny") : t("crf.paid"), value: `${money(s.paid)} · ${counterMethod(t, s.via)}` });
+  if (s.retained > 0) rows.push({ label: t("crf.retained"), value: money(s.retained) });
+  if (s.refunded > 0)
+    rows.push({
+      label: t("crf.refundedRow"),
+      value: `${t("crf.amountOn", { amount: money(s.refunded), date: date(s.refundedOn) })}${s.refundedVia ? ` · ${counterMethod(t, s.refundedVia)}` : ""}`,
+    });
+  if (s.credited > 0) rows.push({ label: t("crf.creditedRow", { venue }), value: t("crf.amountOn", { amount: money(s.credited), date: date(s.creditedOn) }) });
+  if (s.owed > 0) rows.push({ label: t("crf.owedRow"), value: money(s.owed) });
+  switch (s.state) {
+    case "owed":
+      return { title: t("crf.owed.title", { amount: money(s.owed) }), status: t("crf.owed.status"), rows, owed: true };
+    case "partly":
+      return {
+        title: t("crf.partly.title", { settled: money(s.refunded + s.credited), amount: money(s.owed) }),
+        status: t("crf.partly.status"),
+        rows,
+        owed: true,
+      };
+    case "refunded":
+      return { title: t("crf.refunded.title", { amount: money(s.refunded), date: date(s.refundedOn) }), status: null, rows, owed: false };
+    case "credited":
+      return { title: t("crf.credited.title", { amount: money(s.credited), venue, date: date(s.creditedOn) }), status: null, rows, owed: false };
+    case "nothing":
+      return { title: t("crf.nothing.title"), status: t("crf.nothing.status", { amount: money(s.retained) }), rows, owed: false };
+  }
 }

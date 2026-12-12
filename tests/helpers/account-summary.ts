@@ -12,6 +12,7 @@ export function accountSummaryOf(bookings: unknown[], over: Omit<Partial<Account
     gender: null,
     bookings: bookings as AccountSummary["bookings"],
     refunds: [],
+    counterRefunds: [],
     hostable: [],
     money: { credit: [], perVenue: false, passes: 0, memberships: 0, receipts: 0 },
     family: { people: 0, toAnswer: 0 },

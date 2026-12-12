@@ -27,7 +27,8 @@ import { cancelDialogWords, cancelledPaidLine } from "@/lib/cancel-words";
 import { bookingWhat } from "@/lib/booking-words";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ButtonLink } from "@/components/ui/Button";
-import type { CustomerCancelPreview } from "@/lib/counter-refunds";
+import type { CounterRefundStatus, CustomerCancelPreview } from "@/lib/counter-refunds";
+import { CounterRefund } from "@/components/CounterRefund";
 import { money, region, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
 import BookingHelp from "@/components/BookingHelp";
@@ -60,6 +61,8 @@ interface Result {
   depositPercent?: number | null;
   /** Paid online and owed back, or refunded. */
   refunds?: RefundStatus[];
+  /** Paid at the counter: owed back, partly settled, handed back, given as credit, or kept on its terms (lib/counter-refunds.ts). */
+  counterRefund?: CounterRefundStatus | null;
   /** A dearer coach's difference on a paid lesson: owed, being paid, or paid. */
   coachDifferences?: CoachDifferenceItem[];
   /** A lesson the venue moved, while its customer may still cancel it with everything back (lib/lesson-venue-moves.ts). */
@@ -505,6 +508,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 </p>
               );
             })}
+          {/* Paid at the counter: where that money stands, every time the booking is opened, from the venue's own records. */}
+          {!refunded.length && result.counterRefund && (
+            <CounterRefund t={t} status={result.counterRefund} venue={result.venue.name} contact={result.venue.contact} code={b.code} />
+          )}
           {b.releasedUnpaid && (
             <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{t("hold.released")}</p>
           )}
@@ -534,7 +541,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   : b.holdUntil && b.paymentStatus === "unpaid"
                     ? t("hold.total", { amount: b.totalPrice })
                     : b.paymentStatus === "paid" && b.status === "cancelled"
-                      ? cancelledPaidLine(t, b.totalPrice, { refunds: result.refunds ?? [], justCancelled: justCancelled as never, kept })
+                      ? cancelledPaidLine(t, b.totalPrice, { refunds: result.refunds ?? [], justCancelled: justCancelled as never, kept, counter: result.counterRefund })
                     : b.paymentStatus === "paid"
                   ? b.paidOnline
                     ? `${t("mine.paid", { amount: b.totalPrice })} · ${t("pay.paidOnline")}`
