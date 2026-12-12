@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { listActivity } from "../src/lib/activity";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession, type Admin } from "../src/lib/admin-auth";
-import { closeStaleRequests, decideMoveRequest, approvalReasons, classMoveRules, listMoveRequests, setClassMoveRules } from "../src/lib/class-move-requests";
+import { closeStaleRequests, decideMoveRequest, approvalReasons, classMoveRules, listMoveRequests, setClassMoveRules, withdrawMoveRequest } from "../src/lib/class-move-requests";
 import { moveClasses, previewClassMove } from "../src/lib/class-moves";
 import { getDb } from "../src/lib/db";
 import { addShift, listRoles, recordQualification, setRule } from "../src/lib/rosters";
@@ -20,6 +20,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { GET as attentionRoute } from "../src/app/api/admin/attention/route";
 import { GET as listRoute } from "../src/app/api/admin/class-move-requests/route";
 import { POST as decideRoute } from "../src/app/api/admin/class-move-requests/[id]/route";
+import { POST as withdrawRoute } from "../src/app/api/admin/class-move-requests/[id]/withdraw/route";
 import { GET as settingsGet, POST as settingsPost } from "../src/app/api/admin/class-move-settings/route";
 import { POST as moveRoute } from "../src/app/api/admin/classes/[id]/move/route";
 
@@ -604,5 +605,146 @@ describe("a request that needs approval", () => {
     expect((await (await list(otherManagerCookie)).json()).requests.some((r: { id: number }) => r.id === request.id)).toBe(false);
     expect((await listMoveRequests({ id: 0, venueIds: [otherVenueId] })).some((r) => r.id === request.id)).toBe(false);
     expect((await listMoveRequests({ id: 0, venueIds: null })).some((r) => r.id === request.id)).toBe(true);
+  });
+});
+
+describe("withdrawing a request while it waits", () => {
+  let secondDesk: Admin;
+  let secondDeskCookie: string;
+  beforeAll(async () => {
+    const made = await createAdmin({ name: "Dee Desk", email: "dee-cm@venue.my", password: "staff-password-1", venueId, role: "desk" });
+    if (!made.ok) throw new Error(made.error);
+    secondDesk = made.admin;
+    secondDeskCookie = await cookieOf(secondDesk);
+  });
+
+  const withdraw = (id: number, cookie = deskCookie) =>
+    withdrawRoute(new NextRequest(`http://localhost/api/admin/class-move-requests/${id}/withdraw`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}" }), {
+      params: Promise.resolve({ id: String(id) }),
+    });
+  const staffMail = async () => ((await getDb().prepare("SELECT COUNT(*)::int AS n FROM messages WHERE kind = 'staff_alert'").get()) as { n: number }).n;
+
+  async function asked(people = 1) {
+    await resetRules();
+    const made = await aClass();
+    const session = made.classes[0];
+    for (let i = 0; i < people; i++) await enrol(session.id, `wd-${seq}-${i}@cm.my`);
+    const res = await post(session.id, { date: day(30), start: "18:00", note: "Floor repairs." });
+    expect(res.status).toBe(202);
+    return { session, request: (await res.json()).request as { id: number; className: string } };
+  }
+
+  it("by the desk that asked: closed as withdrawn, nothing moves, nobody is emailed or told, and the request and its log are kept", async () => {
+    const { session, request } = await asked();
+    const [mail, notices] = [await staffMail(), await told()];
+    const res = await withdraw(request.id);
+    expect(res.status).toBe(200);
+    expect((await res.json()).request).toMatchObject({ id: request.id, status: "closed", closedReason: "withdrawn", decidedBy: "Dan Desk", requestedBy: "Dan Desk" });
+    expect((await getClass(session.id))!).toMatchObject({ date: day(5), startMin: 18 * 60 });
+    expect(await staffMail()).toBe(mail);
+    expect(await told()).toBe(notices);
+    // The request stays, with why it needed approval and the note, closed.
+    const kept = await rows(session.id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ status: "closed", closed_reason: "withdrawn", move_id: null });
+    expect(reasonsOf(kept[0])).toContain("far");
+    const log = await listActivity([venueId]);
+    expect(log.find((a) => a.action === "class.move_requested" && a.detail?.includes(session.name))).toBeTruthy();
+    const withdrawn = log.find((a) => a.action === "class.move_withdrawn" && a.detail?.includes(session.name));
+    expect(withdrawn?.adminName).toBe("Dan Desk");
+    expect(withdrawn?.detail).toContain("asked by Dan Desk; withdrawn by the requester");
+    // Shown as withdrawn: to the desk (its own, in Needs attention) and to a manager (in the list).
+    const attDesk = await (await attentionRoute(new NextRequest("http://localhost/api/admin/attention", { headers: { cookie: deskCookie } }))).json();
+    expect(attDesk.classMoveRequests.find((r: { id: number }) => r.id === request.id)).toMatchObject({ status: "closed", closedReason: "withdrawn" });
+    const seen = (await (await list(managerCookie)).json()).requests.find((r: { id: number }) => r.id === request.id);
+    expect(seen).toMatchObject({ status: "closed", closedReason: "withdrawn", decidedBy: "Dan Desk" });
+    // No longer waiting: neither approved nor withdrawn again; the desk may ask again.
+    const late = await decide(request.id, { approve: true });
+    expect(late.status).toBe(409);
+    expect((await late.json()).code).toBe("CLS3_REQ_DECIDED");
+    expect((await getClass(session.id))!.date).toBe(day(5));
+    const again = await withdraw(request.id);
+    expect(again.status).toBe(409);
+    expect((await again.json()).code).toBe("CLS3_REQ_DECIDED");
+    expect((await post(session.id, { date: day(31), start: "18:00" })).status).toBe(202);
+  });
+
+  it("is refused to another front desk at the venue, and not found by another venue's staff", async () => {
+    const { session, request } = await asked();
+    const other = await withdraw(request.id, secondDeskCookie);
+    expect(other.status).toBe(403);
+    expect((await other.json()).code).toBe("CLS3_REQ_NOT_YOURS");
+    expect((await withdraw(request.id, otherDeskCookie)).status).toBe(404);
+    expect((await withdraw(request.id, otherManagerCookie)).status).toBe(404);
+    expect((await withdraw(999_999)).status).toBe(404);
+    expect((await withdraw(0)).status).toBe(400);
+    expect((await rows(session.id))[0].status).toBe("open");
+    expect((await listActivity([venueId])).some((a) => a.action === "class.move_withdrawn" && a.detail?.includes(session.name))).toBe(false);
+  });
+
+  it("by a manager of the venue, for the desk: closed as withdrawn by the manager, and the desk is not emailed", async () => {
+    const { session, request } = await asked();
+    const mail = await staffMail();
+    const res = await withdraw(request.id, managerCookie);
+    expect(res.status).toBe(200);
+    expect((await res.json()).request).toMatchObject({ status: "closed", closedReason: "withdrawn", decidedBy: "Mona Manager", requestedBy: "Dan Desk" });
+    expect(await staffMail()).toBe(mail);
+    expect((await getClass(session.id))!.date).toBe(day(5));
+    const log = (await listActivity([venueId])).find((a) => a.action === "class.move_withdrawn" && a.detail?.includes(session.name));
+    expect(log?.adminName).toBe("Mona Manager");
+    expect(log?.detail).toContain("withdrawn by a manager");
+  });
+
+  it("cannot withdraw one approved, declined, expired or closed: it stays as it was decided", async () => {
+    const approved = await asked();
+    expect((await decide(approved.request.id, { approve: true })).status).toBe(200);
+    const declined = await asked();
+    expect((await decide(declined.request.id, { decline: true, reason: "Keep it." })).status).toBe(200);
+    const expired = await asked();
+    await getDb().prepare("UPDATE class_move_requests SET expires_at = now() - interval '1 minute' WHERE id = ?").run(expired.request.id);
+    const changed = await asked();
+    await getDb().prepare("UPDATE classes SET status = 'cancelled' WHERE id = ?").run(changed.session.id);
+    for (const [r, status] of [
+      [approved, "approved"],
+      [declined, "declined"],
+      [expired, "expired"],
+      [changed, "closed"],
+    ] as const) {
+      const res = await withdraw(r.request.id);
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe("CLS3_REQ_DECIDED");
+      expect((await rows(r.session.id))[0].status).toBe(status);
+    }
+    expect((await getClass(approved.session.id))!.date).toBe(day(30));
+    expect((await rows(changed.session.id))[0].closed_reason).toBe("cancelled");
+  });
+
+  it("an approval and a withdrawal at once: exactly one of them is done, and the class and the request agree", async () => {
+    for (let round = 0; round < 4; round++) {
+      const { session, request } = await asked(2);
+      const notices = await told();
+      // Either may start first: the round decides which is sent first.
+      const [approval, withdrawal] =
+        round % 2 === 0
+          ? await Promise.all([decideMoveRequest(manager, request.id, { approve: true }), withdrawMoveRequest(desk, request.id)])
+          : await Promise.all([withdrawMoveRequest(desk, request.id), decideMoveRequest(manager, request.id, { approve: true })]).then(([w, a]) => [a, w] as const);
+      expect([approval.ok, withdrawal.ok].filter(Boolean)).toHaveLength(1);
+      const [row] = await rows(session.id);
+      const now = (await getClass(session.id))!;
+      if (approval.ok) {
+        expect(withdrawal.ok ? null : withdrawal.code).toBe("CLS3_REQ_DECIDED");
+        expect(row.status).toBe("approved");
+        expect(now.date).toBe(day(30));
+        expect(await told()).toBe(notices + 2);
+      } else {
+        expect(approval.code).toBe("CLS3_REQ_DECIDED");
+        expect(row).toMatchObject({ status: "closed", closed_reason: "withdrawn", move_id: null });
+        expect(now.date).toBe(day(5));
+        expect(await told()).toBe(notices);
+        const moves = (await getDb().prepare("SELECT COUNT(*)::int AS n FROM class_move_sessions WHERE class_id = ?").get(session.id)) as { n: number };
+        expect(moves.n).toBe(0);
+      }
+      for (const b of (await getClassRoster(session.id)).filter((x) => x.status === "confirmed")) expect(b.date).toBe(now.date);
+    }
   });
 });

@@ -156,4 +156,49 @@ describe("the requests waiting", () => {
     expect(screen.getByText("Declined by Mona Manager: Keep it.")).toBeTruthy();
     expect(screen.getByText("Closed: the class has begun")).toBeTruthy();
   });
+
+  it("the desk withdraws its own while it waits, says so, and the list is read again; another desk's request has no Withdraw", async () => {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+        return json({ request: request({ requestedByMe: true, status: "closed", closedReason: "withdrawn", decidedBy: "Dan Desk" }) });
+      })
+    );
+    const changed = vi.fn();
+    const notice = vi.fn();
+    render(
+      <StaffMayProvider may={{ classMoveDecide: false }}>
+        <ClassMoveRequestList requests={[request({ requestedByMe: true }), request({ id: 8, classId: 6, requestedBy: "Dee Desk" })] as never} onChanged={changed} onNotice={notice} />
+      </StaffMayProvider>
+    );
+    expect(screen.getAllByText("Withdraw request")).toHaveLength(1);
+    expect(screen.getByTestId("move-request-8").textContent).not.toContain("Withdraw request");
+    await act(async () => {
+      fireEvent.click(screen.getByText("Withdraw request"));
+    });
+    expect(calls).toEqual([{ url: "/api/admin/class-move-requests/7/withdraw", body: {} }]);
+    expect(notice).toHaveBeenCalledWith("Withdrawn. Nothing moved and nobody was told.");
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("a manager may withdraw one too; one refused because a manager decided first says why and reads the list again", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "That request has already been decided or has closed.", code: "CLS3_REQ_DECIDED" }, 409)));
+    const changed = vi.fn();
+    render(<ClassMoveRequestList requests={[request()] as never} onChanged={changed} />);
+    expect(screen.getByText("Approve and move")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Withdraw request"));
+    });
+    expect(screen.getByText("That request has already been decided or has closed.")).toBeTruthy();
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("shows a withdrawn request as withdrawn, by whom, and with nothing to press", () => {
+    render(<ClassMoveRequestList requests={[request({ status: "closed", closedReason: "withdrawn", decidedBy: "Dan Desk" })] as never} onChanged={() => {}} />);
+    expect(screen.getByText("Withdrawn by Dan Desk: nothing moved")).toBeTruthy();
+    expect(screen.queryByText("Withdraw request")).toBeNull();
+    expect(screen.queryByText("Approve and move")).toBeNull();
+  });
 });

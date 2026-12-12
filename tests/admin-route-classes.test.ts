@@ -139,6 +139,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/check-in": "desk",
   "GET /api/admin/class-move-requests": "desk",
   "POST /api/admin/class-move-requests/[id]": "manager",
+  // The desk withdraws its own waiting request; another desk's is refused inside (lib/class-move-requests.ts `withdrawMoveRequest`).
+  "POST /api/admin/class-move-requests/[id]/withdraw": "desk",
   "GET /api/admin/class-move-settings": "desk",
   "POST /api/admin/class-move-settings": "manager",
   "GET /api/admin/classes": "desk",

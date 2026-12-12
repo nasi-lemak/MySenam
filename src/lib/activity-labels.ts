@@ -231,6 +231,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "class.move_requested": "Asked for a manager's approval to move a class",
   "class.move_approved": "Approved a request to move a class",
   "class.move_declined": "Declined a request to move a class",
+  "class.move_withdrawn": "Withdrew a request to move a class before a manager decided it",
   "class.move_request_closed": "A request to move a class closed without a decision",
   "block.added": "Blocked a court's time",
   "block.removed": "Unblocked a court's time",

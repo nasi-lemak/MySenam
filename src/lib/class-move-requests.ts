@@ -23,7 +23,8 @@ import type { Refusal } from "./types";
  * terms: where it meets any of the venue's thresholds (`ClassMoveRules`: all data, with defaults) it is **not applied**; it is stored as a request, with
  * why it needs approval and the preview as the desk saw it, and a manager approves or declines it. Approving makes the move through `moveClasses`, whose
  * own transaction also marks the request approved (`MoveHooks`), after re-reading, under the classes' row locks, everything the request was
- * computed from: a request whose class, enrolments or waiting list changed since is refused as changed and closed. Nobody enrolled or waiting hears
+ * computed from: a request whose class, enrolments or waiting list changed since is refused as changed and closed. While it waits, the member of staff who
+ * asked, or a manager, may withdraw it (`withdrawMoveRequest`). Nobody enrolled or waiting hears
  * anything until a move is actually applied (and then as for any move: `sendClassMoveNotices`, which never names a member of staff).
  *
  * What needs approval is `approvalReasons`:
@@ -335,7 +336,7 @@ export interface MoveRequestView {
   decidedBy: string | null;
   decidedAt: string | null;
   decisionNote: string | null;
-  /** `started`, `cancelled` or `changed` where it closed without a decision. */
+  /** `started`, `cancelled` or `changed` where it closed without a decision; `withdrawn` where the requester or a manager withdrew it (`decidedBy`). */
   closedReason: string | null;
   moveId: number | null;
 }
@@ -627,6 +628,41 @@ export async function decideMoveRequest(
     body: t("cls3.mail.approved.b", { by: admin.name, class: view.className, was: at(view.from, t), now: at(view.to, t), n: result.told }),
   }));
   return { ok: true, request: view, result };
+}
+
+// ---------------------------------------------------------------- withdrawing a request
+
+export type WithdrawResult = { ok: true; request: MoveRequestView } | (Refusal & { status: number });
+
+/**
+ * The member of staff who asked, or a manager of the venue, withdraws a request while it waits: it closes (`closed`, `closed_reason` `withdrawn`, who
+ * withdrew it kept as who closed it) and nothing else happens: nothing moves, nobody enrolled or waiting is told (they never were), and no email is sent
+ * (it leaves the managers' *Needs attention* and shows as withdrawn on the classes screen; the requester did it, or sees it in their list). The row and its log stay. Another front desk at the venue may
+ * not (403 `CLS3_REQ_NOT_YOURS`); another venue's request is not found. Only an open request: one approved, declined, expired or closed is refused
+ * (409 `CLS3_REQ_DECIDED`). The close is one conditional update on `status = 'open'`, which waits for an approval holding the request's row
+ * (`decideMoveRequest` locks it `FOR UPDATE` in the move's own transaction) and then finds it approved, so an approval and a withdrawal at once leave
+ * exactly one of them done.
+ */
+export async function withdrawMoveRequest(admin: Admin, id: number): Promise<WithdrawResult> {
+  const first = await requestRow(id);
+  if (!first || !canAccessVenue(admin, first.venue_id)) return { ...refuse("CLS3_REQ_GONE"), status: 404 };
+  const mine = first.requested_by_admin_id !== null && first.requested_by_admin_id === admin.id;
+  if (!mine && admin.role === "desk") return { ...refuse("CLS3_REQ_NOT_YOURS"), status: 403 };
+  // One that ran out of time or whose class changed is closed for that, first, as on every read and decision.
+  await closeStaleRequests([first.venue_id]);
+  const done = (await getDb()
+    .prepare(
+      `UPDATE class_move_requests SET status = 'closed', closed_reason = 'withdrawn', decided_by_admin_id = ?, decided_by_name = ?, decided_at = now()
+        WHERE id = ? AND status = 'open' RETURNING *`
+    )
+    .get(admin.id, admin.name, id)) as RequestRow | undefined;
+  if (!done) return { ...refuse("CLS3_REQ_DECIDED"), status: 409 };
+  const view = viewOf(done, admin.id);
+  await logAction(
+    { id: admin.id, name: admin.name },
+    { venueId: done.venue_id, action: "class.move_withdrawn", detail: `${describe(view)}; asked by ${view.requestedBy}; withdrawn${mine ? " by the requester" : " by a manager"}` }
+  );
+  return { ok: true, request: view };
 }
 
 /** Whether the request is no longer open: decided by another manager, or closed, since it was read. */

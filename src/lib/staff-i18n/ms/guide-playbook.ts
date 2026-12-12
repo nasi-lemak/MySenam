@@ -319,11 +319,11 @@ const ms: Record<keyof typeof en, string> = {
     "Daftar masuk dan tidak hadir tidak boleh kedua-duanya kekal: mendaftar masuk seseorang menghapuskan rekod tidak hadir untuk kedatangan lewat.",
   "gp.during.walkins.h": "Pelanggan tanpa tempahan",
   "gp.during.walkins.s1":
-    "Buka {screen} dan ketik sel kosong untuk gelanggang dan masa yang pelanggan mahu. Pilih untuk menempahnya: ia membuka halaman tempahan pusat pada gelanggang, hari dan masa itu.",
+    "Buka {screen} dan ketik sel kosong untuk gelanggang dan masa yang pelanggan mahu. Pilih Tempah ini: helaian tempahan dibuka pada jadual dengan gelanggang, hari dan masa itu sudah dipilih. Untuk tempahan mingguan, beberapa gelanggang, tambahan, kod atau pas, tekan Borang tempahan penuh pada helaian itu: nama dan nombor yang anda taip dibawa bersama.",
   "gp.during.walkins.s2":
     "Taip nombor mereka dahulu: pelanggan yang sudah dikenali pusat pada nombor itu ditawarkan, bersama nota, kesalahan dan penepian pusat, untuk diisi dengan satu ketikan; jika tidak, taip nama mereka. Pelanggan tanpa tempahan ialah tempahan kaunter biasa, tertakluk kepada dasar yang sama seperti yang lain.",
   "gp.during.walkins.s3":
-    "Tekan Tempah & sudah bayar dengan cara mereka membayar (tunai, QR, pindahan atau kad), atau Tempah, belum bayar: tempahan tetap sah dalam kedua-dua keadaan. Tandakan Daftar masuk sekarang untuk mendaftar masuk mereka sebaik sahaja ditempah. Anda kembali ke senarai hari dengan tempahan baharu itu ditandakan.",
+    "Tekan Tempah & sudah bayar dengan cara mereka membayar (tunai, QR, pindahan atau kad), atau Tempah, belum bayar: tempahan tetap sah dalam kedua-dua keadaan. Tandakan Daftar masuk sekarang untuk mendaftar masuk mereka sebaik sahaja ditempah. Tempahan baharu itu kemudian ditandakan di tempat anda menempahnya, pada senarai hari atau pada jadual, yang kekal pada pusat dan hari yang sama.",
   "gp.during.walkins.s4":
     "Kelas memegang waktunya: pelanggan tanpa tempahan yang diberitahu kelas sedang berlangsung diminta mendaftar dalam kelas itu sebaliknya.",
   "gp.during.hire.h": "Pengambilan dan pemulangan peralatan",

@@ -20,6 +20,8 @@ import { isDay, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from
 import { StaffDateWords } from "./StaffDateWords";
 import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { FocusPanel } from "./FocusPanel";
+import { bookedWords, WalkInSheet, type WalkInAt, type WalkInBooked } from "./WalkInSheet";
 
 /** A phrase with elements in it: each `{name}` becomes the element given for it. */
 function rich(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -71,7 +73,13 @@ export function ScheduleTab({
   const [queueFor, setQueueFor] = useState<{ courtId: number; name: string; start: number; end: number } | null>(null);
   const [queued, setQueued] = useState(0);
   // A free cell clicked: book it at the counter, or block it (X1-9).
-  const [choose, setChoose] = useState<{ courtId: number; name: string; sport: string; hour: number; minute: number } | null>(null);
+  const [choose, setChoose] = useState<{ courtId: number; name: string; sport: string; hour: number; minute: number; end: number } | null>(null);
+  // *Book this*: the staff booking sheet here, at that cell (components/admin/WalkInSheet.tsx), the schedule left as it is.
+  const [sheetAt, setSheetAt] = useState<WalkInAt | null>(null);
+  // The cell it was opened from, for the focus and the place on the page to come back to.
+  const cellRef = useRef<HTMLButtonElement | null>(null);
+  // The booking just made from the sheet: its cell picked out once the schedule has it.
+  const [fresh, setFresh] = useState<string | null>(null);
   // A booked cell clicked: open that booking in the day list, or queue a caller for the time.
   const [bookedAt, setBookedAt] = useState<{ courtId: number; name: string; code: string; start: number; end: number } | null>(null);
 
@@ -102,6 +110,18 @@ export function ScheduleTab({
   useEffect(() => {
     load();
   }, [load]);
+
+  // Another venue or day: the sheet was for the one left, and the booking picked out is not on this one.
+  useEffect(() => {
+    setSheetAt(null);
+    setFresh(null);
+  }, [venueId, date]);
+
+  // The new booking's cell, once the schedule read again has it: brought into view where it is not, nothing else moved.
+  useEffect(() => {
+    if (!fresh || !courts) return;
+    document.querySelector<HTMLElement>('[data-fresh="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [fresh, courts]);
 
   /** The classes and courts out of service a block's answer names, in words (B130). */
   function othersInTheWay(classes: unknown, outages: unknown): string[] {
@@ -182,14 +202,35 @@ export function ScheduleTab({
   }
 
   /** A free cell: book it or block it, in place of a booked cell's choice. */
-  function chooseFree(cell: { courtId: number; name: string; sport: string; hour: number; minute: number }) {
+  function chooseFree(cell: { courtId: number; name: string; sport: string; hour: number; minute: number; end: number }, el: HTMLButtonElement) {
+    cellRef.current = el;
     setBookedAt(null);
+    setSheetAt(null);
     setChoose(cell);
+  }
+
+  /** The sheet closed without booking: the focus back on the cell it was opened from, the schedule where it was. */
+  function closeSheet() {
+    setSheetAt(null);
+    cellRef.current?.focus({ preventScroll: true });
+  }
+
+  /** Booked from the sheet: said and shown, the same venue and day read again, the new booking picked out in its cell. */
+  function sheetBooked(b: WalkInBooked) {
+    setSheetAt(null);
+    setError(null);
+    const said = bookedWords(t, b);
+    setNotice(said);
+    announce(said);
+    setFresh(b.code);
+    cellRef.current?.focus({ preventScroll: true });
+    void load();
   }
 
   /** A booked cell: what to do with that booking, in place of a free cell's choice. */
   function openBooked(cell: { courtId: number; name: string; code: string; start: number; end: number }) {
     setChoose(null);
+    setSheetAt(null);
     setBookedAt(cell);
   }
 
@@ -315,14 +356,18 @@ export function ScheduleTab({
         <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm" data-testid="free-cell-choice">
           <p>{t("p8a.sch.choose", { court: choose.name, time: formatMinute(choose.minute, t.locale) })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <a
-              // In this tab (`desk=1`): booked, the counter comes back to the day list with it picked out (components/CounterDesk.tsx).
-              href={`/venue/${venueId}?court=${choose.courtId}&date=${date}&start=${choose.minute}&sport=${encodeURIComponent(choose.sport)}&desk=1`}
-              onClick={() => setChoose(null)}
+            <button
+              type="button"
+              // The booking sheet here, at this court and time; its *Full booking form* is the venue's page for the rest.
+              onClick={() => {
+                const c = choose;
+                setChoose(null);
+                setSheetAt({ courtId: c.courtId, courtName: c.name, sport: c.sport, start: c.minute, end: c.end });
+              }}
               className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
               {t("p8a.sch.bookThis")}
-            </a>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -339,6 +384,19 @@ export function ScheduleTab({
             </button>
           </div>
         </div>
+      )}
+
+      {sheetAt && (
+        <FocusPanel key={`walk-in-${sheetAt.courtId}-${sheetAt.start}`} label={t("wi.title")} onClose={closeSheet} testId="walk-in-focus">
+          <WalkInSheet
+            venues={venues.filter((v) => v.id === venueId).map((v) => ({ id: v.id, name: v.name }))}
+            date={date}
+            startVenueId={venueId}
+            at={sheetAt}
+            onBooked={sheetBooked}
+            onClose={closeSheet}
+          />
+        </FocusPanel>
       )}
 
       {bookedAt && (
@@ -421,7 +479,7 @@ export function ScheduleTab({
                   {slots.map((slot) => (
                     <td key={slot.hour} className="p-1 text-center">
                       <button
-                        onClick={() =>
+                        onClick={(e) =>
                           // Taken by a booking: open it in the day list, or queue a caller for it (a shared resource's places, queued as before).
                           // Free: book it at the counter, or block it.
                           slot.status === "booked"
@@ -429,9 +487,14 @@ export function ScheduleTab({
                               ? openBooked({ courtId: court.id, name: court.name, code: slot.bookingCode, start: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) })
                               : setQueueFor({ courtId: court.id, name: court.name, start: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) })
                             : slot.status === "free"
-                              ? chooseFree({ courtId: court.id, name: court.name, sport: court.sport, hour: slot.hour, minute: slot.minute })
+                              ? chooseFree(
+                                  { courtId: court.id, name: court.name, sport: court.sport, hour: slot.hour, minute: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) },
+                                  e.currentTarget
+                                )
                               : toggle(court.id, slot.hour, slot.status)
                         }
+                        // The booking just made from the sheet, picked out (as the day list picks out `found`).
+                        data-fresh={fresh !== null && slot.bookingCode === fresh ? "true" : undefined}
                         title={
                           isShared(court)
                             ? t("sch.taken", { booked: slot.booked, capacity: court.capacity }) +
@@ -470,7 +533,7 @@ export function ScheduleTab({
                                   ? t("sch.cell.past")
                                   : t("sch.cell.free"),
                         })}
-                        className={`h-9 ${STAFF_TAP} w-12 rounded-md text-[10px] font-semibold transition ${
+                        className={`h-9 ${STAFF_TAP} w-12 rounded-md text-[10px] font-semibold transition ${fresh !== null && slot.bookingCode === fresh ? "ring-2 ring-brand-600 ring-offset-1 " : ""}${
                           // Booked in the brand's pale blue, a block hatched, free plain: amber and red are left for what needs doing.
                           slot.status === "booked"
                             ? "bg-brand-100 text-brand-800 hover:bg-amber-100"

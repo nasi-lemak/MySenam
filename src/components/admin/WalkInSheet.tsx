@@ -12,10 +12,11 @@ import { longDate, money } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
 import { todayISO } from "@/lib/time";
 import type { CounterMethod, CourtAvailability } from "@/lib/types";
-import { CounterLookup, CounterPayButtons } from "@/components/CounterDesk";
+import { CounterLookup, CounterPayButtons, handOverDetails } from "@/components/CounterDesk";
 import WaiverTick from "@/components/WaiverTick";
 import { Button, buttonClass, STAFF_TAP } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
+import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import type { DayVenue } from "./BookingsTab";
 
@@ -30,7 +31,12 @@ import type { DayVenue } from "./BookingsTab";
  * and paying as it is booked are the counter's exactly; nothing is decided here. What the counter form does beyond
  * one court booked by time for the person in front of the desk (a weekly booking, people taking part, several courts,
  * extras, codes, passes, concessions, a member's guest, a manager's override, lanes sold by the game) stays on the
- * venue's booking page, which *Full booking form* opens at the court and time picked.
+ * venue's booking page, which *Full booking form* opens at the court, time and length picked, the name, number and email
+ * typed carried to it in this tab only, never in its address (components/CounterDesk.tsx `handOverDetails`).
+ *
+ * Opened from a free cell on the court schedule (`at`, components/admin/ScheduleTab.tsx), that court and time are chosen
+ * first; a time no longer free is said, with the next free one chosen, and a court this sheet cannot book is said, with
+ * the full form at that court and time.
  */
 
 /** What the server says the booking would cost (/api/quote), as the counter form reads it. */
@@ -57,6 +63,30 @@ export interface WalkInBooked {
   notIn: string | null;
 }
 
+/** What a booking from the sheet is said as, where it was opened from (the day list, *Today*, the court schedule). */
+export function bookedWords(t: StaffT, b: WalkInBooked): string {
+  const time = formatMinute(b.start, t.locale);
+  return [
+    b.via ? t("wi.bookedPaid", { code: b.code, court: b.court, time, via: t(`c.via.${b.via}`) }) : t("wi.bookedUnpaid", { code: b.code, court: b.court, time }),
+    ...(b.checkedIn ? [t("wi.checkedIn")] : []),
+    ...(b.notIn ? [t("wi.notIn", { reason: b.notIn })] : []),
+  ].join(" ");
+}
+
+/** A free cell of the court schedule the sheet was opened from: its court and activity, and the cell's start and end. */
+export interface WalkInAt {
+  courtId: number;
+  courtName: string;
+  sport: string;
+  start: number;
+  end: number;
+}
+
+/** The first free start at or after the one asked for, else the soonest. */
+function startFrom(starts: { minute: number }[], minute: number): number | null {
+  return (starts.find((s) => s.minute >= minute) ?? starts[0])?.minute ?? null;
+}
+
 /** Booked from this sheet: courts sold by the game or given a lane on arrival are booked on the full form. */
 function bookableHere(a: CourtAvailability): boolean {
   return !a.policy.gameMinutes && !a.policy.laneOnArrival;
@@ -66,6 +96,7 @@ export function WalkInSheet({
   venues,
   date,
   startVenueId,
+  at,
   onBooked,
   onClose,
 }: {
@@ -73,6 +104,8 @@ export function WalkInSheet({
   /** The day the list shows: the sheet books on it. */
   date: string;
   startVenueId?: number;
+  /** Opened from a free cell on the court schedule: its court and time chosen first. */
+  at?: WalkInAt;
   onBooked: (b: WalkInBooked) => void;
   onClose: () => void;
 }) {
@@ -122,8 +155,12 @@ export function WalkInSheet({
   const elsewhere = (rows ?? []).some((a) => !bookableHere(a));
   const manySports = new Set(offered.map((a) => a.court.sport)).size > 1;
 
-  // The court, start and length picked: the first court with a free time, at its soonest, its usual length.
-  const [courtId, setCourtId] = useState<number | null>(null);
+  // The court, start and length picked: the first court with a free time, at its soonest, its usual length; or the
+  // schedule's cell, where the sheet was opened from one (`at`, used for the first choice only).
+  const [courtId, setCourtId] = useState<number | null>(at?.courtId ?? null);
+  const wanted = useRef<WalkInAt | null>(at ?? null);
+  // The cell's time was no longer free when the sheet read the day: the next free one was chosen instead.
+  const [atMoved, setAtMoved] = useState(false);
   const [start, setStart] = useState<number | null>(null);
   const [length, setLength] = useState<number | null>(null);
   const row = offered.find((a) => a.court.id === courtId) ?? null;
@@ -136,9 +173,18 @@ export function WalkInSheet({
   }, [offered, courtId]);
   useEffect(() => {
     if (!row) return;
-    if (start === null || !row.starts.some((s) => s.minute === start))
-      setStart(row.starts[0]?.minute ?? null);
+    if (start === null || !row.starts.some((s) => s.minute === start)) {
+      const cell = wanted.current;
+      wanted.current = null;
+      if (cell && cell.courtId === row.court.id) {
+        const chosen = startFrom(row.starts, cell.start);
+        setAtMoved(chosen === null || chosen < cell.start || chosen >= cell.end);
+        setStart(chosen);
+      } else setStart(row.starts[0]?.minute ?? null);
+    }
   }, [row, start]);
+  // The schedule's court is not one this sheet books that day (sold by the game, a lane on arrival, or nothing free).
+  const atNotHere = at !== undefined && rows !== null && !offered.some((a) => a.court.id === at.courtId);
   useEffect(() => {
     if (!row || !option) return;
     const fit = startLengths(row.policy, option);
@@ -307,10 +353,14 @@ export function WalkInSheet({
     }
   }
 
+  // The full form at the choice made here (court, day, start, length, how many): nothing about the person is in the address.
   const fullForm =
     row && start !== null
-      ? `/venue/${venueId}?court=${row.court.id}&date=${date}&start=${start}&sport=${encodeURIComponent(row.court.sport)}&desk=1`
+      ? `/venue/${venueId}?court=${row.court.id}&date=${date}&start=${start}${length !== null ? `&minutes=${length}` : ""}${places !== undefined && places > 1 ? `&places=${places}` : ""}&sport=${encodeURIComponent(row.court.sport)}&desk=1`
       : `/venue/${venueId}?date=${date}&desk=1`;
+  const atForm = at ? `/venue/${venueId}?court=${at.courtId}&date=${date}&start=${at.start}&sport=${encodeURIComponent(at.sport)}&desk=1` : fullForm;
+  /** Leaving for the full form: what was typed about the customer goes with it, in this tab only (CounterDesk.tsx `handOverDetails`). */
+  const handOver = () => handOverDetails(venueId, { name, phone, email });
   const field =
     `mt-1 min-h-8 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none`;
   const label = "flex flex-col text-xs font-medium text-slate-600";
@@ -364,6 +414,7 @@ export function WalkInSheet({
                 setCourtId(Number(e.target.value));
                 setStart(null);
                 setLength(null);
+                setAtMoved(false);
               }}
               className={field}
             >
@@ -419,6 +470,14 @@ export function WalkInSheet({
         <p className="mt-3 text-sm text-slate-500">{t("wi.loading")}</p>
       )}
       <FormError id={`${ids}-load`} message={loadError} className="mt-3" />
+      {atNotHere && at && (
+        <p className="mt-3 text-sm text-amber-800" data-testid="walk-in-at-not-here">
+          {t("wi.atNotHere", { court: at.courtName, time: formatMinute(at.start, t.locale) })}{" "}
+          <a href={atForm} onClick={handOver} className={buttonClass({ variant: "link", size: "sm" })}>
+            {t("wi.fullForm")}
+          </a>
+        </p>
+      )}
       {rows !== null && offered.length === 0 && (
         <p className="mt-3 text-sm text-slate-600">
           {t("wi.nothingFree", { venue: venue?.name ?? "" })}
@@ -439,7 +498,10 @@ export function WalkInSheet({
                 key={s.minute}
                 type="button"
                 aria-pressed={s.minute === start}
-                onClick={() => setStart(s.minute)}
+                onClick={() => {
+                  setStart(s.minute);
+                  setAtMoved(false);
+                }}
                 className={`min-h-8 ${STAFF_TAP} rounded-md border px-2.5 text-sm font-medium ${
                   s.minute === start
                     ? "border-primary bg-primary text-white"
@@ -453,6 +515,11 @@ export function WalkInSheet({
         </fieldset>
       )}
 
+      {atMoved && at && (
+        <p className="mt-3 text-sm text-amber-800" data-testid="walk-in-at-moved">
+          {t("wi.atMoved", { court: at.courtName, time: formatMinute(at.start, t.locale) })}
+        </p>
+      )}
       {row && start !== null && length !== null && (
         <p className="mt-3 text-sm text-slate-800" data-testid="walk-in-choice">
           {t("wi.choice", {
@@ -594,6 +661,7 @@ export function WalkInSheet({
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
         <a
           href={fullForm}
+          onClick={handOver}
           className={buttonClass({ variant: "link", size: "sm" })}
         >
           {t("wi.fullForm")}

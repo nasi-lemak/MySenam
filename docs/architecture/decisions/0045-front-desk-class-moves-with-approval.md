@@ -47,7 +47,10 @@
   dashboard for three days.
 - **Not decided here:** a move across a closed day or outside the hours is refused for everyone, as before (there is no override for a
   class move, so there is nothing to approve); a request cannot be withdrawn by the desk that made it (a manager declines it, or it
-  closes); the approval of a request is not an override of any safeguard.
+  closes); the approval of a request is not an override of any safeguard. *Amended 12 December 2026 (the owner's brief, item 7): while
+  a request waits, the member of staff who asked, or a manager of the venue, may withdraw it; it closes as `withdrawn`, nothing moves,
+  nobody is told, the request and its log (`class.move_withdrawn`) stay, and an approval at the same moment leaves exactly one of the
+  two done ([front-desk moves and approval](../../features/programmes.md#front-desk-moves-and-approval)).*
 - **Consequences:** a venue that wants the earlier rule sets one switch. A desk that moves a class whose waiting list or paid term is
   involved gets a request instead of an answer, and a manager must act on it within the venue's days or it lapses.
   `staffMay("desk").classMove` is true whatever the venue's switch says: the classes screen reads the setting for the venue it shows,

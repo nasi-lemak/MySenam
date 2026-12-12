@@ -30,6 +30,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // Moving a class (POST /api/admin/classes/:id/move) is not listed: front desk may move a class at its own venue unless a manager turns that off for the
   // venue (the route asks `venues.desk_may_move_classes` and answers as this list does), and a move that is consequential or exceptional waits for a
   // manager's approval (lib/class-move-requests.ts, ADR 0045). Deciding a request, and the settings that decide what needs one, are a manager's.
+  // Withdrawing a waiting request (POST /api/admin/class-move-requests/:id/withdraw) is not listed: the desk withdraws its own (the library refuses
+  // another's, `CLS3_REQ_NOT_YOURS`).
   { path: /^\/api\/admin\/class-move-requests\/\d+$/, methods: ["POST"] },
   { path: /^\/api\/admin\/class-move-settings$/, methods: ["POST"] },
   // Offering make-ups for an absence told in advance on a class (lib/class-makeups.ts): a manager's; the desk sees the make-up places.

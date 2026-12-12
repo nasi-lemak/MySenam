@@ -46,7 +46,7 @@ import { DeskExtras } from "./DeskExtras";
 import { TodayOverview, TodayPlaceholder } from "./TodayOverview";
 import { FocusPanel } from "./FocusPanel";
 import { StaffDateWords } from "./StaffDateWords";
-import { WalkInSheet, type WalkInBooked } from "./WalkInSheet";
+import { bookedWords, WalkInSheet, type WalkInBooked } from "./WalkInSheet";
 import { announce } from "@/components/ui/Announcer";
 import { Button, STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
@@ -1234,12 +1234,7 @@ export function BookingsTab({
   const walkInBooked = (b: WalkInBooked) => {
     setWalkIn(null);
     setFailure(null);
-    const time = formatMinute(b.start, t.locale);
-    const said = [
-      b.via ? t("wi.bookedPaid", { code: b.code, court: b.court, time, via: t(`c.via.${b.via}`) }) : t("wi.bookedUnpaid", { code: b.code, court: b.court, time }),
-      ...(b.checkedIn ? [t("wi.checkedIn")] : []),
-      ...(b.notIn ? [t("wi.notIn", { reason: b.notIn })] : []),
-    ].join(" ");
+    const said = bookedWords(t, b);
     setNotice(said);
     announce(said);
     setFound(b.code);

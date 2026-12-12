@@ -289,8 +289,9 @@ describe("the staff booking sheet", () => {
     expect((within(sheet()).getByLabelText("Email (optional)") as HTMLInputElement).value).toBe("siti@example.test");
   });
 
-  it("opens the venue's full booking form at the court and time picked, for what only it does", async () => {
+  it("opens the venue's full booking form at the court, time and length picked, for what only it does, with nobody's details in its address", async () => {
     await openFromToday();
-    expect(within(sheet()).getByText("Full booking form").closest("a")!.getAttribute("href")).toBe(`/venue/1?court=1&date=${DAY}&start=600&sport=badminton&desk=1`);
+    await fill();
+    expect(within(sheet()).getByText("Full booking form").closest("a")!.getAttribute("href")).toBe(`/venue/1?court=1&date=${DAY}&start=600&minutes=60&sport=badminton&desk=1`);
   });
 });

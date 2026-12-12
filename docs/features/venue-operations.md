@@ -77,11 +77,11 @@ person at the desk is booked without leaving the dashboard, on the day list's
 own booking sheet, by the same request ([a walk-in from the day list](#a-walk-in-from-the-day-list)):
 *New booking* on the Bookings tab (or the key *n*), and *Book a walk-in* on
 [Today](#today), open it. Its *Full booking form* opens the venue's page in
-the same tab on the day being shown (`&desk=1`), at the court and time picked,
+the same tab on the day being shown (`&desk=1`), at the court, time and length picked,
 and the booking made there comes back to the day list ([a walk-in at the counter](#a-walk-in-at-the-counter)).
 On *Court schedule*, a click on a free cell asks
-first: *Book this* opens the venue's page at that court, day and time
-(`/venue/:id?court=&date=&start=&sport=&desk=1`, which the page already reads),
+first: *Book this* opens the same booking sheet on the schedule at that court,
+day and time ([from the court schedule](#from-the-court-schedule)),
 and *Block* takes it off sale as a click did before; a blocked cell is
 released as before. A click on a cell a booking holds offers *Open in day
 list* (the Bookings tab on that day, the booking picked out and scrolled to:
@@ -199,8 +199,9 @@ Tests: `tests/components/counter-walk-in.test.tsx`,
 
 The front desk books a walk-in, or a caller, without leaving the dashboard
 (`src/components/admin/WalkInSheet.tsx`). *New booking* above the day list (or
-*n*) opens the booking sheet under the day's toolbar, and *Book a walk-in* on
-[Today](#today) opens it under *Today*; either way it scrolls into view at its
+*n*) opens the booking sheet under the day's toolbar, *Book a walk-in* on
+[Today](#today) opens it under *Today*, and a free cell's *Book this* on *Court
+schedule* opens it above the schedule ([below](#from-the-court-schedule)); either way it scrolls into view at its
 top and takes the keyboard's focus as it opens, at 1,024 × 768 and on a phone,
 and *Escape* or *Close* closes it with the focus back on the button that opened
 it, as a booking's own panels do ([the day list](#the-day-list)).
@@ -238,13 +239,41 @@ it, as a booking's own panels do ([the day list](#the-day-list)).
   part, several courts, extras, a promo code, a pass, a concession, a member's
   or resident's guest, a manager's booking outside the rules or past a policy,
   and lanes sold by the game or given on arrival are booked on the venue's
-  page: the sheet's *Full booking form* opens it at the court and time picked
-  (`&desk=1`), and it comes back to the day list as above. A free cell on
-  *Court schedule* still opens that page.
+  page: the sheet's *Full booking form* opens it at the court, time, length and
+  number of places picked (`court=&date=&start=&minutes=&places=&sport=&desk=1`),
+  and it comes back to the day list as above. The name, number and email typed
+  on the sheet go with it, never in its address: the link leaves them in this
+  browser tab's session storage for that venue (`handOverDetails`,
+  `src/components/CounterDesk.tsx`), and the counter form opened from the
+  dashboard fills its empty fields with them and removes them as it reads them
+  (`takeHandedDetails`; for another venue, or more than ten minutes later,
+  nothing is filled and nothing is left). A venue's own customer offered by
+  the lookup is carried only if staff tapped *Use*; nothing is assumed paid.
+
+#### From the court schedule
+
+A free cell's *Book this* on *Court schedule* opens the sheet on the schedule,
+for that venue and day (the schedule's), with the cell's court (and so its
+activity) and start chosen; the rest is the sheet as above: the lengths that
+start allows, the number and the venue's customer on it, the server's price,
+*Book & paid* by the method pressed or *Book unpaid*, *Check them in now* for
+today. A time taken since the schedule was read is said, and the next free time
+on that court is chosen; a court the sheet does not book (lanes sold by the
+game or given on arrival, or nothing free there) is said, with *Full booking
+form* at that court and time. Booked, the sheet closes; the schedule stays on
+the same venue and day, with its fields (a block's reason, places out) as they
+were, is read again, says what was booked (to a screen reader too), and picks
+out the new booking's cell (ringed, brought into view only as far as needed)
+with the focus on it. Closed without booking (*Escape*, *Close*), the focus
+goes back to the cell it was opened from.
 
 Tests: `tests/components/walk-in-sheet.test.tsx` (the same request as the
 counter form, compared field by field; in view and focused; a refusal; a lost
-answer; the day list after it), `tests/components/bookings-tab-day.test.tsx`,
+answer; the day list after it), `tests/components/schedule-book-from-cell.test.tsx`
+(the schedule's prefill, lengths and quote; booked and staying on the venue and
+day, said and picked out; a time taken since; a court the sheet does not book;
+the full form's address and the details handed over and taken once),
+`tests/components/bookings-tab-day.test.tsx`,
 `tests/components/front-desk-day.test.tsx` (*n*).
 
 ### Another guardian by invitation
