@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ActivityGlyph } from "@/components/Glyph";
 import type { T } from "@/lib/i18n";
-import type { CompetitionState, CompetitionStatus } from "@/lib/competition-status";
+import { tournamentStatus, type CompetitionState, type CompetitionStatus, type TournamentStatusInput } from "@/lib/competition-status";
+import { formatMinute } from "@/lib/interval";
 import { longDate, shortDate } from "@/lib/region";
 
 /**
@@ -21,6 +22,32 @@ export function cardDate(t: T, date: string, today: string, weekday = false): st
 /** One day ("Sat, 12 Dec") or a span of days ("12 Dec – 14 Dec"). */
 export function dateRange(t: T, from: string, to: string, today: string): string {
   return from === to ? cardDate(t, from, today, true) : `${cardDate(t, from, today)} – ${cardDate(t, to, today)}`;
+}
+
+/** A tournament's days and hours: "Sat, 12 Dec, 09:00–18:00", or "12 Dec to 14 Dec, 09:00–18:00 each day". */
+export function tournamentWhen(t: T, x: { startsOn: string; endsOn: string; startMin: number; endMin: number }, today: string): string {
+  const start = formatMinute(x.startMin, t.locale);
+  const end = formatMinute(x.endMin, t.locale);
+  return x.startsOn === x.endsOn
+    ? t("tour.whenOne", { day: cardDate(t, x.startsOn, today, true), start, end })
+    : t("tour.when", { from: cardDate(t, x.startsOn, today), to: cardDate(t, x.endsOn, today), start, end });
+}
+
+/**
+ * A tournament as a WhatsApp message: its name, venue and dates in the reader's language, and the page to enter at while it
+ * takes entries, by the status its card and page show, counted on the venue's day (never "entries are open" once they have
+ * closed, B117), or the live board once the draw is made. Only what the public page already shows.
+ */
+export function tournamentShareText(
+  t: T,
+  x: TournamentStatusInput & { id: number; name: string; venueName: string; format: string; startMin: number; endMin: number },
+  today: string,
+  origin: string
+): string {
+  if (x.status === "drawn" && x.format !== "performance") return t("tour.shareLive", { name: x.name, venue: x.venueName, link: `${origin}/tournaments/${x.id}/live` });
+  const state = tournamentStatus(x, today).state;
+  const open = state === "open" || state === "closing_soon";
+  return t(open ? "tour.shareOpen" : "tour.share", { name: x.name, venue: x.venueName, when: tournamentWhen(t, x, today), link: `${origin}/tournaments/${x.id}` });
 }
 
 /** The status in words, as the kind of competition says it: a tournament takes entries, a league or ladder players, a team league teams. */

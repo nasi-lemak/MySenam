@@ -1,5 +1,5 @@
 import type { T } from "@/lib/i18n";
-import { teamLeagueStatus } from "@/lib/competition-status";
+import { teamLeagueStatus, venueToday } from "@/lib/competition-status";
 import type { TeamLeague } from "@/lib/team-leagues";
 import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, agesText, dateRange, placeLine, statusDate } from "./shared";
 
@@ -11,6 +11,7 @@ export type TeamLeagueCardData = Pick<
   | "sport"
   | "venueName"
   | "area"
+  | "timeZone"
   | "legs"
   | "category"
   | "ageRange"
@@ -31,7 +32,9 @@ export type TeamLeagueCardData = Pick<
  * season, the last day for entries, who may play and the places left. A league of teams takes no fee, so the card names
  * none. No player is named and no count of nobody is shown.
  */
-export function TeamLeagueCard({ t, league: x, today, heading }: { t: T; heading?: CardHeading; league: TeamLeagueCardData; today: string }) {
+export function TeamLeagueCard({ t, league: x, today: given, heading }: { t: T; heading?: CardHeading; league: TeamLeagueCardData; today?: string }) {
+  // The day at the venue, as entering counts it (B116); a test may give one.
+  const today = given ?? venueToday(x);
   const status = teamLeagueStatus(x, today);
   const when = statusDate(t, status, today);
   const ages = agesText(t, x.ageRange);

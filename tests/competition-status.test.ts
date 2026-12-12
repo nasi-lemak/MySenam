@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { CLOSING_SOON_DAYS, LIST_MAX, ladderStatus, leagueStatus, listLimit, teamLeagueStatus, tournamentStatus, type TournamentStatusInput } from "../src/lib/competition-status";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CLOSING_SOON_DAYS, LIST_MAX, ladderStatus, leagueStatus, listLimit, takesEntries, teamLeagueStatus, tournamentStatus, venueToday, type TournamentStatusInput } from "../src/lib/competition-status";
 
 /**
  * One status per competition for its card (src/lib/competition-status.ts; docs/features/tournaments.md#finding-competitions):
@@ -118,5 +118,35 @@ describe("a public list's limit", () => {
     expect(listLimit(-5)).toBe(1);
     expect(listLimit(1000)).toBe(100);
     expect(listLimit(Number.NaN)).toBe(100);
+  });
+});
+
+describe("the day a status is counted from: the venue's, in its own time zone (B116)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is the venue's date, not the server's or the install's, either side of midnight there", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 16:30 UTC on 14 December: 00:30 on the 15th in Kuala Lumpur.
+    vi.setSystemTime(new Date("2026-12-14T16:30:00Z"));
+    expect(venueToday({ timeZone: "Asia/Kuala_Lumpur" })).toBe("2026-12-15");
+    expect(venueToday({ timeZone: "UTC" })).toBe("2026-12-14");
+    const lastDay = tour({ entriesCloseOn: "2026-12-14" });
+    expect(tournamentStatus(lastDay, venueToday({ timeZone: "Asia/Kuala_Lumpur" })).state).toBe("closed");
+    expect(tournamentStatus(lastDay, venueToday({ timeZone: "UTC" }))).toEqual({ state: "closing_soon", date: "2026-12-14", dateIs: "closes" });
+    const league = { status: "forming" as const, startsOn: "2027-01-10", endsOn: "2027-03-10", entriesCloseOn: "2026-12-14", teams: 2, maxTeams: 8 };
+    expect(teamLeagueStatus(league, venueToday({ timeZone: "Asia/Kuala_Lumpur" })).state).toBe("closed");
+    expect(teamLeagueStatus(league, venueToday({ timeZone: "UTC" })).state).toBe("closing_soon");
+    // A minute before midnight in Kuala Lumpur, both venues are still on the 14th.
+    vi.setSystemTime(new Date("2026-12-14T15:59:00Z"));
+    expect(tournamentStatus(lastDay, venueToday({ timeZone: "Asia/Kuala_Lumpur" })).state).toBe("closing_soon");
+  });
+
+  it("takes entries while open, closing soon, or full with a waiting list; never once closed", () => {
+    expect(takesEntries(tournamentStatus(tour(), today))).toBe(true);
+    expect(takesEntries(tournamentStatus(tour({ entriesCloseOn: today }), today))).toBe(true);
+    expect(takesEntries(tournamentStatus(tour({ entered: 16 }), today))).toBe(true);
+    expect(takesEntries(tournamentStatus(tour({ entriesCloseOn: "2026-12-05" }), today))).toBe(false);
+    expect(takesEntries(tournamentStatus(tour({ status: "drawn" }), today))).toBe(false);
+    expect(takesEntries(teamLeagueStatus({ status: "forming", startsOn: "2027-01-10", endsOn: "2027-03-10", entriesCloseOn: null, teams: 8, maxTeams: 8 }, today))).toBe(false);
   });
 });

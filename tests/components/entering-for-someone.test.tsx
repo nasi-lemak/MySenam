@@ -67,6 +67,9 @@ const mixedJuniors = {
 const posts: Record<string, unknown>[] = [];
 let answer: Record<string, unknown> = {};
 beforeEach(() => {
+  // Before the tournament's first day at its venue: the page offers entering only while its status takes entries (B117).
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-20T04:00:00Z"));
   posts.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -76,7 +79,10 @@ beforeEach(() => {
     })
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const hana = { id: 9, name: "Hana / Adam", status: "entered", seed: null, paid: false, out: null, entryMark: null, checkedIn: false, participantId: 4 };
 const people = [

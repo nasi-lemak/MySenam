@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { ActivityGlyph } from "@/components/Glyph";
 import { formatMinute } from "@/lib/interval";
+import { shortDate } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 import type { LiveBoard, LiveFixture } from "@/lib/tournament-day";
 import { matchLabel, type BracketKind } from "@/lib/brackets";
@@ -53,7 +54,7 @@ export default function LiveTournamentPage() {
   if (!board) return failed ? <p role="alert" className="text-sm text-red-700">{t("dy1.live.retry")}</p> : null;
 
   const side = (name: string | null) => name ?? t("dy1.live.tbd");
-  const when = (f: LiveFixture) => (f.minute === null ? "" : f.date === board.today ? formatMinute(f.minute, t.locale) : t("dy1.live.at", { date: f.date ?? "", time: formatMinute(f.minute, t.locale) }));
+  const when = (f: LiveFixture) => (f.minute === null ? "" : f.date === board.today ? formatMinute(f.minute, t.locale) : t("dy1.live.at", { date: f.date ? shortDate(f.date, t.locale, true) : "", time: formatMinute(f.minute, t.locale) }));
   const fixture = (f: LiveFixture) => (
     <div>
       <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{labelOf(t, f)}</div>

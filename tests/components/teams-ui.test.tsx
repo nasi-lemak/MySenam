@@ -305,7 +305,7 @@ describe("a league of teams", () => {
     render(<TeamLeaguePage />);
     expect(await screen.findByText("Table")).toBeTruthy();
     expect(screen.getAllByText("Net Gains").length).toBeGreaterThan(0);
-    expect(screen.getByText("Night 1 · 2026-12-01")).toBeTruthy();
+    expect(screen.getByText("Night 1 · Tue, 1 Dec")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByText("Report the result"));
     });

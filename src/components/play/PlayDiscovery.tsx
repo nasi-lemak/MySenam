@@ -122,7 +122,7 @@ export function PlayGames({ t, games, anyGames, sport, signedIn, today }: { t: T
  * Tournaments taking entries now (soonest first, at most four). Empty, it says none is taking entries (for this sport,
  * or at all) and points to the full list, where those coming up are, and to games; customers never create one.
  */
-export function PlayTournaments({ t, list, anyOpen, sport, today, mine = new Map() }: { t: T; list: Tournament[]; anyOpen: boolean; sport: string | null; today: string; mine?: MinePlaces }) {
+export function PlayTournaments({ t, list, anyOpen, sport, mine = new Map() }: { t: T; list: Tournament[]; anyOpen: boolean; sport: string | null; mine?: MinePlaces }) {
   const all = { href: withSport("/tournaments", sport), label: t("play.tour.all") };
   const game = sport ? { label: t("cmp.empty.gamesSport", { sport: sportLabel(t, sport) }), href: playHref("games", sport) } : { label: t("games.title"), href: playHref("games") };
   return (
@@ -146,7 +146,7 @@ export function PlayTournaments({ t, list, anyOpen, sport, today, mine = new Map
         <Cards testId="play-tournament-cards">
           {list.map((x) => (
             <Mine key={x.id} t={t} place={mine.get(`tournament-${x.id}`)}>
-              <TournamentCard t={t} tournament={x} today={today} heading="h3" />
+              <TournamentCard t={t} tournament={x} heading="h3" />
             </Mine>
           ))}
         </Cards>
@@ -165,7 +165,6 @@ export function PlayLeagues({
   team,
   anyListed,
   sport,
-  today,
   mine = new Map(),
 }: {
   t: T;
@@ -173,7 +172,6 @@ export function PlayLeagues({
   team: TeamLeague[];
   anyListed: boolean;
   sport: string | null;
-  today: string;
   mine?: MinePlaces;
 }) {
   const games = sport ? { label: t("cmp.empty.gamesSport", { sport: sportLabel(t, sport) }), href: playHref("games", sport) } : { label: t("games.title"), href: playHref("games") };
@@ -205,7 +203,7 @@ export function PlayLeagues({
               <Cards testId="play-league-cards">
                 {box.map((x) => (
                   <Mine key={x.id} t={t} place={mine.get(`league-${x.id}`)}>
-                    <LeagueCard t={t} league={x} today={today} heading="h4" />
+                    <LeagueCard t={t} league={x} heading="h4" />
                   </Mine>
                 ))}
               </Cards>
@@ -217,7 +215,7 @@ export function PlayLeagues({
               <Cards testId="play-team-league-cards">
                 {team.map((x) => (
                   <li key={x.id}>
-                    <TeamLeagueCard t={t} league={x} today={today} heading="h4" />
+                    <TeamLeagueCard t={t} league={x} heading="h4" />
                   </li>
                 ))}
               </Cards>
@@ -241,7 +239,7 @@ function SubHead({ title, href, label }: { title: string; href: string; label: s
 }
 
 /** Club ladders open to join (at most four), or the competition lists' own empty state. */
-export function PlayLadders({ t, list, anyListed, sport, today, mine = new Map() }: { t: T; list: Ladder[]; anyListed: boolean; sport: string | null; today: string; mine?: MinePlaces }) {
+export function PlayLadders({ t, list, anyListed, sport, mine = new Map() }: { t: T; list: Ladder[]; anyListed: boolean; sport: string | null; mine?: MinePlaces }) {
   return (
     <section aria-labelledby="play-ladders-title" data-testid="play-ladders">
       <SectionHead id="play-ladders-title" title={t("play.ladders.title")} all={list.length > 0 ? { href: withSport("/ladders", sport), label: t("play.ladders.all") } : undefined} />
@@ -253,7 +251,7 @@ export function PlayLadders({ t, list, anyListed, sport, today, mine = new Map()
         <Cards testId="play-ladder-cards">
           {list.map((x) => (
             <Mine key={x.id} t={t} place={mine.get(`ladder-${x.id}`)}>
-              <LadderCard t={t} ladder={x} today={today} heading="h3" />
+              <LadderCard t={t} ladder={x} heading="h3" />
             </Mine>
           ))}
         </Cards>

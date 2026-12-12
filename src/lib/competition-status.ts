@@ -4,7 +4,11 @@
  * Display only. Nothing here decides whether somebody may enter or join: `enterLocked` (tournaments), `enterTeam` (team leagues),
  * `joinAs` (box leagues) and the ladders' `join` check again, under their locks, in the venue's own time zone, and a list read a
  * minute ago is never a promise of a place (brief §43). Client-safe: no database, no server imports.
+ *
+ * Every date is counted from the day it is at the competition's venue (`venueToday`, its own time zone), the day entering is
+ * decided on, so a card, the competition's page, its description for shared links and its share message say the same (B116).
  */
+import { todayISO } from "./time";
 
 /** Where a competition stands, as a person deciding whether to take part needs to know it. */
 export type CompetitionState =
@@ -34,6 +38,16 @@ export interface CompetitionStatus {
   /** The date that matters for this state (YYYY-MM-DD), or null where none does. */
   date: string | null;
   dateIs: DateRole | null;
+}
+
+/** The day it is at a competition's venue (YYYY-MM-DD), in the venue's own time zone: what every status here counts from. */
+export function venueToday(c: { timeZone: string }): string {
+  return todayISO(c.timeZone);
+}
+
+/** Whether a competition in this state takes entries now (onto the waiting list where it is full): the page offers entering then. */
+export function takesEntries(s: CompetitionStatus): boolean {
+  return s.state === "open" || s.state === "closing_soon" || s.state === "waitlist";
 }
 
 /** Decision D1 (6 December 2026): "entries close soon" means they close within three days, today counted as day 0. It changes no rule. */

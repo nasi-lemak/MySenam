@@ -12,6 +12,7 @@ import { getDb } from "../src/lib/db";
 import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, report as reportLadder } from "../src/lib/ladders";
 import { confirmResult as confirmLeague, createLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
 import { addManaged } from "../src/lib/managed-people";
+import { matchFeed } from "../src/lib/match-feed";
 import { answerReport as answerTournamentReport, reportResult as reportTournament } from "../src/lib/match-reports";
 import { myMatches, type MyMatch } from "../src/lib/my-matches";
 import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
@@ -465,6 +466,40 @@ describe("a match between two sides one account answers for (B149)", () => {
     }
     for (const f of captainsLeague.fixtures) expect(once(`team_league-${f.id}`)[0].people.map((p) => p.name).sort()).toEqual([HANA, null]);
     expect(new Set(agenda.map((a) => a.key)).size).toBe(agenda.length);
+  });
+
+  it("lists it once in the account's calendar feed, as in Your matches: the other side by the name it may see, both children named", async () => {
+    // Each event's UID and summary, the feed's folding and escaping undone.
+    const events = (text: string) =>
+      text
+        .replace(/\r\n /g, "")
+        .split("BEGIN:VEVENT")
+        .slice(1)
+        .map((e) => ({
+          uid: /UID:(.*)@mysenam/.exec(e)![1],
+          summary: /SUMMARY:(.*)/.exec(e)![1].replace(/\\([,;\\])/g, "$1").trim(),
+        }));
+    const list = (await myMatches(parent.id)).filter((m) => m.date !== null);
+    const feed = events(await matchFeed(parent.id));
+    // One event per match with a day, never one per child.
+    expect(feed.map((e) => e.uid).sort()).toEqual(list.map((m) => m.key).sort());
+    const summary = (key: string) => feed.find((e) => e.uid === key)!.summary;
+    for (const t of [t1, t3]) {
+      expect(summary(`tournament-${t.match.id}`)).toContain("(both sides yours: ");
+      for (const name of [HANA, NADIA]) expect(summary(`tournament-${t.match.id}`)).toContain(name);
+    }
+    expect(summary(`ladder-${ladder.challengeId}`)).toMatch(/^Reads Ladder \d+: v Nadia Omar Hakim \(both sides yours: Hana Omar Hakim, Nadia Omar Hakim\)$/);
+    for (const f of kidsLeague.fixtures) {
+      expect(summary(`team_league-${f.id}`)).toMatch(/: v Kids [XY] \(both sides yours: /);
+      for (const name of [HANA, NADIA]) expect(summary(`team_league-${f.id}`)).toContain(name);
+    }
+    // The parent's own team against the team Hana is on: the other team by its name, Hana as the account's own.
+    for (const f of captainsLeague.fixtures) expect(summary(`team_league-${f.id}`)).toMatch(/^Reads Teams \d+: v Kids Q \(both sides yours: Hana Omar Hakim\)$/);
+    // A match only one side of which is the parent's: as before, the other child as the public sees her.
+    expect(summary(`tournament-${t2.match.id}`)).toMatch(/: v Nadia O\. \(for Hana Omar Hakim\)$/);
+    // The co-parent, a guardian of Nadia only, never sees Hana's name in full; the rival neither child's.
+    expect((await matchFeed(coParent.id)).replace(/\r\n /g, "")).not.toContain(HANA);
+    expect((await matchFeed(rival.id)).replace(/\r\n /g, "")).not.toMatch(/Omar Hakim/);
   });
 
   it("keeps each side's confirmation its own: one account on both sides reports and answers for neither, and a captain for their own team only", async () => {
