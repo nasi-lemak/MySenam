@@ -2340,15 +2340,18 @@ export interface DropInOffer {
  * venue closed today still counts. Only resources with places can take entries, so only activities somebody offers
  * on one are looked at. Kept ten minutes per set of venues.
  */
-export async function dropInOffer(opts: { venueIds?: number[]; places?: number; sport?: Sport } = {}): Promise<DropInOffer> {
-  const key = `${opts.venueIds ? opts.venueIds.join(",") : "*"}${opts.sport ? `|${opts.sport}` : ""}`;
+export async function dropInOffer(opts: { venueIds?: number[]; places?: number; sport?: Sport; near?: Near } = {}): Promise<DropInOffer> {
+  // Near a place (the front page's, chosen by the visitor): within its distance, nearest first. The point is taken to
+  // about a hundred metres, so the offers kept for it serve everybody searching from the same spot.
+  const near = opts.near ? { lat: Math.round(opts.near.lat * 1000) / 1000, lng: Math.round(opts.near.lng * 1000) / 1000, km: opts.near.km } : undefined;
+  const key = `${opts.venueIds ? opts.venueIds.join(",") : "*"}${opts.sport ? `|${opts.sport}` : ""}${near ? `@${near.lat},${near.lng},${near.km}` : ""}`;
   const kept = dropInCache.get(key);
   if (kept && Date.now() - kept.at < DROP_IN_MS) return kept.offer;
   // One activity (the front page scoped to it, B128): the activities as for all, and that activity's own places,
   // looked for as for all, rather than those of the top few for every activity that happen to be it.
   if (opts.sport) {
     const all = await dropInOffer({ venueIds: opts.venueIds });
-    const places = all.sports.includes(opts.sport) ? ((await dropInPlaces(opts.sport, opts.venueIds, new Set())) ?? []) : [];
+    const places = all.sports.includes(opts.sport) ? ((await dropInPlaces(opts.sport, opts.venueIds, new Set(), near)) ?? []) : [];
     const offer = { sports: all.sports, places: places.slice(0, opts.places ?? 4) };
     if (dropInCache.size > 500) dropInCache.clear();
     dropInCache.set(key, { at: Date.now(), offer });
@@ -2361,26 +2364,29 @@ export async function dropInOffer(opts: { venueIds?: number[]; places?: number; 
   const places: DropInOffer["places"] = [];
   const seenVenue = new Set<number>();
   for (const sport of ranked) {
-    const found = await dropInPlaces(sport, opts.venueIds, seenVenue);
+    const found = await dropInPlaces(sport, opts.venueIds, seenVenue, near);
     if (found === null) continue;
     sports.push(sport);
     places.push(...found);
   }
-  const offer = { sports, places: places.sort((a, b) => a.date.localeCompare(b.date)).slice(0, opts.places ?? 4) };
+  const placeOrder = near
+    ? (a: DropInOffer["places"][number], b: DropInOffer["places"][number]) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.date.localeCompare(b.date)
+    : (a: DropInOffer["places"][number], b: DropInOffer["places"][number]) => a.date.localeCompare(b.date);
+  const offer = { sports, places: places.sort(placeOrder).slice(0, opts.places ?? 4) };
   if (dropInCache.size > 500) dropInCache.clear();
   dropInCache.set(key, { at: Date.now(), offer });
   return offer;
 }
 
 /**
- * The places letting people in for one activity, today and else tomorrow (`searchShape`, at most six), each venue once
- * across the calls sharing `seen`, without how full (it is now's, and the offer is kept ten minutes); null where none
+ * The places letting people in for one activity, today and else tomorrow (`searchShape`, at most six, the nearest near
+ * a place), each venue once across the calls sharing `seen`, without how full (it is now's, and the offer is kept ten minutes); null where none
  * lets people in either day.
  */
-async function dropInPlaces(sport: Sport, venueIds: number[] | undefined, seen: Set<number>): Promise<DropInOffer["places"] | null> {
+async function dropInPlaces(sport: Sport, venueIds: number[] | undefined, seen: Set<number>, near?: Near): Promise<DropInOffer["places"] | null> {
   const today = todayISO();
   for (const date of [today, addDays(today, 1)]) {
-    const { walkIns } = await searchShape({ sport, date, venueIds, limit: 6 });
+    const { walkIns } = await searchShape({ sport, date, venueIds, limit: 6, ...(near ? { near } : {}) });
     if (walkIns.length === 0) continue;
     const places: DropInOffer["places"] = [];
     for (const w of walkIns) {

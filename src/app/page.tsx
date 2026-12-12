@@ -79,12 +79,22 @@ export default async function HomePage({
   const scope = homeScope(query.sport, anyOffered, usualSport);
   const sport = scope || undefined;
 
+  // Near a place the visitor chose (typed, or their phone's own, in the address: never one guessed for them), the games,
+  // classes and places to drop in below are those within its distance, nearest first, as the venue list is.
+  const near = readNear(query.near, query.km);
+  const where = near && query.where ? query.where.slice(0, 80) : null;
+
   // Only what can still be joined: a class or game that started earlier today is gone from here.
   const classes = listed.filter((c) => !isPastSlot(c.date, c.startMin / 60));
   const games = found.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone));
   // The chosen activity's own places to drop in (B128), not those of the top few for all that happen to be it. The offer
   // is kept ten minutes: a place that has shut since is left out.
-  const dropInShown = scope && dropIn.sports.includes(scope) ? await dropInOffer({ venueIds, sport: scope }).catch(() => dropIn) : dropIn;
+  const dropInShown =
+    scope && dropIn.sports.includes(scope)
+      ? await dropInOffer({ venueIds, sport: scope, ...(near ? { near } : {}) }).catch(() => (near ? { ...dropIn, places: [] } : dropIn))
+      : near
+        ? await dropInOffer({ venueIds, near }).catch(() => ({ ...dropIn, places: [] }))
+        : dropIn;
   const dropInPlaces = dropInShown.places.filter((p) => !isPastSlot(p.date, p.closeMin / 60) && (!scope || p.sport === scope));
   const byPopularity = (list: string[]) => {
     const rank = (s: string) => (sportsOffered.indexOf(s) + 1 || 999) * 1000 + anyOffered.indexOf(s);
@@ -103,13 +113,21 @@ export default async function HomePage({
 
   // The games shown, of the chosen activity, with where the viewer stands in each.
   const shownGames = (
-    scope || user
-      ? await findGames({ venueIds, sport, limit: 4, ...(user ? { forUser: user.id } : {}) })
+    scope || user || near
+      ? await findGames({ venueIds, sport, limit: 4, ...(near ? { near, nearestFirst: true } : {}), ...(user ? { forUser: user.id } : {}) })
           .then((list) => list.filter((g) => !isPastSlot(g.date, g.startHour, g.timeZone)))
-          .catch(() => games.filter((g) => !scope || g.sport === scope))
+          .catch(() => (near ? [] : games.filter((g) => !scope || g.sport === scope)))
       : games
   ).slice(0, 4);
-  const shownClasses = classes.filter((c) => !scope || c.sport === scope).slice(0, 4);
+  const shownClasses = (
+    near
+      ? (await listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13), near }).catch(() => []))
+          .filter((c) => !isPastSlot(c.date, c.startMin / 60))
+          .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.date.localeCompare(b.date) || a.startMin - b.startMin)
+      : classes
+  )
+    .filter((c) => !scope || c.sport === scope)
+    .slice(0, 4);
 
   // Every activity somebody can do here, with each way to do it: the chosen one alone, once one is chosen.
   const waysFor = (s: string): SportWays => ({
@@ -126,8 +144,6 @@ export default async function HomePage({
   // The venue list, of the chosen activity: its areas counted for it too.
   const areas = await listAreaCounts({ venueIds, sport, classesToo: true });
   // Near somewhere, nearest first; otherwise by area.
-  const near = readNear(query.near, query.km);
-  const where = near && query.where ? query.where.slice(0, 80) : null;
   // An area nobody has a venue in is no area at all.
   const area = !near && areas.some((a) => a.area === query.area) ? query.area : undefined;
   // One page of venues, never all of them: with thousands, all of them is
@@ -180,6 +196,18 @@ export default async function HomePage({
     return qs ? `/?${qs}` : "/";
   };
   const allVenues = areas.reduce((n, a) => n + a.venues, 0);
+  // The full list of games or classes, on the chosen activity and near the place chosen, as these few are.
+  const listHref = (path: string) => {
+    const q = new URLSearchParams();
+    if (scope) q.set("sport", scope);
+    if (near) {
+      q.set("near", `${near.lat},${near.lng}`);
+      q.set("km", String(near.km));
+      if (where) q.set("where", where);
+    }
+    const qs = q.toString();
+    return qs ? `${path}?${qs}` : path;
+  };
   // A venue's page opens on the chosen activity, and says how far it is from the place searched near.
   const venueHref = (id: number) => {
     const q = new URLSearchParams();
@@ -256,14 +284,14 @@ export default async function HomePage({
 
       {shownGames.length > 0 && (
         <section aria-labelledby="home-games-title">
-          <SectionHead id="home-games-title" title={t("home.games.title")} all={{ href: scope ? `/games?sport=${scope}` : "/games", label: t("home.games.all") }} />
+          <SectionHead id="home-games-title" title={t("home.games.title")} all={{ href: listHref("/games"), label: t("home.games.all") }} />
           <GameCards t={t} games={shownGames} />
         </section>
       )}
 
       {shownClasses.length > 0 && (
         <section aria-labelledby="home-classes-title">
-          <SectionHead id="home-classes-title" title={t("home.classes.title")} all={{ href: scope ? `/classes?sport=${scope}` : "/classes", label: t("home.classes.all") }} />
+          <SectionHead id="home-classes-title" title={t("home.classes.title")} all={{ href: listHref("/classes"), label: t("home.classes.all") }} />
           <ClassCards t={t} classes={shownClasses} />
         </section>
       )}

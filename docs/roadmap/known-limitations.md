@@ -252,6 +252,7 @@ and are not counted below.
 | [Organise again](#booking-and-availability-b) (B166): no invitations to the old players when a weekly game is started; past hosted games on *Games* for 7 days only; the old players counted, not named | 1 / 2 / 5 | Hosts | B166's test, then the change |
 | [The bottom bar on a phone](#booking-and-availability-b) (B167): its giving way to a page's own bar needs CSS `:has()`, so an older browser draws it over the booking form between 640 and 1,023 px; not measured in a browser | 3 / 4 | Customers on a phone or a narrow tablet | A phone run of `scripts/mobile-audit.mjs` with a slot picked |
 | [Renewal reminders and day passes in search](#booking-and-availability-b) (B168 to B171): *not paid yet* inferred two days after a term ends; no minimum notice before a renewal on changed terms; no reason kept for a renewal stopped before migration 0406; search names only the cheapest day pass and sends the buyer to the venue's page | 2 / 3 / 4 | Members, pass holders | Each row's test, then the fix; a minimum notice before a changed renewal is the owner's decision |
+| [Nearby discovery, recent searches, groups of customers and the booking button](#nearby-discovery-recent-searches-groups-of-customers-and-the-booking-button) (B172, B173): recent searches seen on a shared device until cleared; a group matched by email or account only; email only and unverified live; no booking page inside a venue's website; no browser scenario | 5 / 3 / 6 / 2 / 4 | Customers on shared devices; venue managers sending news; venues with websites | Kept as decided; each row's test; the framed page on the [roadmap](roadmap.md) |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -532,6 +533,8 @@ code); scripts need the response's nonce (resolved below).
 | B169 | Found while building renewal reminders, 12 December 2026 (brief item 13). A plan's benefits edited shortly before a member's automatic renewal are told within half an hour (the notices' look), but nothing holds the renewal back: Stripe charges on its date, and the next term takes the plan as it is then (ADR 0071). There is no minimum notice before a changed renewal, nor a way for the member to keep the old terms | [where a renewal stands](../features/pricing.md#where-a-renewal-stands) | A plan edited the day before a renewal: the member told, and given a stated number of days to stop it before the changed term is charged | P3 |
 | B170 | Found while building renewal reminders, 12 December 2026 (brief item 13). Why a renewal stopped is kept from migration 0406 on: one stopped before reads *No longer renews by itself*, never *you stopped it* or *the card kept failing*, and gets no *failed* email. That Stripe's `customer.subscription.deleted` says `cancellation_details.reason` `payment_failed` for failed payments is read from its documentation and tested against a stand-in, never a real event | [renewing automatically](../features/pricing.md#renewing-automatically) | The Stripe test-mode check: a subscription whose test card fails until Stripe cancels it, read as *failed* | P3 |
 | B171 | Found while building day passes in search, 12 December 2026 (brief item 38). Search names a venue's cheapest day pass sold online only, not its others; the front page's *Drop in* cards (`dropInOffer`) do not name it; and a day pass is bought on the venue's page, not from search | [walk in or a time](../features/discovery.md#walk-in-or-a-time-and-how-many) | — (product choice) | P3 |
+| B172 | Found while building recent searches, 12 December 2026 (brief item 36). The front page's recent searches are kept in the browser (`localStorage`) until cleared, so on a shared or borrowed device the next person sees the activities and places typed before; only the front page's panel records them, not a search changed later on `/search`, `/games` or `/classes` ([recent searches](../features/discovery.md#recent-searches)). Kept on purpose: no day and no phone position is stored, a line under them says they stay on this device, and each can be removed. | `src/lib/recent-searches.ts`, `src/app/HomeSearch.tsx` | A browser scenario: two searches, the page reopened, both shown, *Clear all*, none after reload | Low |
+| B173 | Found while building groups of customers for news, 12 December 2026 (brief item 37). A consenting customer is matched to their bookings and memberships by the email address they agreed with or the account it belongs to (`samePerson` in `src/lib/marketing.ts`); a booking made at the counter under a phone number only, or under another address, is not theirs, so somebody who came back that way can be counted as *not back* and sent a *we miss you*, and a regular as not one ([news from venues](../integrations/messaging.md#news-from-venues-marketing-email)). | `tests/marketing-segments.test.ts` matches by email and account only | A booking under the consenting person's phone number alone, matched through a confirmed number on their account | Low |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -2288,6 +2291,40 @@ the conservative reading of the brief:
   `tests/components/who-owes-you.test.tsx`); not on the Postgres run, and no acceptance
   scenario or browser check. The Malay, Chinese and Tamil wording is machine-assisted
   ([languages](#languages)).
+
+### Nearby discovery, recent searches, groups of customers and the booking button
+
+([Near somewhere](../features/discovery.md#near-somewhere),
+[recent searches](../features/discovery.md#recent-searches),
+[news from venues](../integrations/messaging.md#news-from-venues-marketing-email),
+[booking link](../features/booking.md#your-booking-link-and-qr-poster).)
+Built on 12 December 2026 (the owner's brief, items 36, 37 and 39); what follows
+is decided or not yet done:
+
+- **A place only when chosen.** Lists are ordered by distance only near a place
+  in the address (typed, or the phone's with its permission); nothing guesses
+  one. The search panel's place goes to the search it opens; the front page's
+  own lists follow the place chosen on its venue list (*Near me* there). Court
+  search keeps *Soonest* as its default; game and class lists keep their days
+  in order, nearest first within each.
+- **Recent searches stay on the device** until cleared (B172);
+  none follow an account to another device, on purpose.
+- **Groups of customers** are matched by email or account (B173),
+  among confirmed consents only. Email only: no WhatsApp or SMS to a group. An
+  offer is a promo code the venue makes and names in the words, the same code
+  for everyone in the group, never one per person. Opens and clicks are not
+  counted. The emails go through the email integration, not verified against
+  the real service ([integrations](#integrations-awaiting-live-verification-or-a-partner)).
+- **No booking page inside a venue's website.** Every page still refuses to
+  be framed; the booking button opens the booking page in a new tab. A framed
+  page for a venue's own recorded domain stays planned
+  ([roadmap](roadmap.md)). The button's code is not tried on a real website
+  builder.
+- **Tested** on PGlite and in jsdom (`tests/nearby-discovery.test.ts`,
+  `tests/components/recent-searches.test.tsx`, `tests/marketing-segments.test.ts`,
+  `tests/components/marketing-segments.test.tsx`, `tests/booking-link.test.ts`,
+  `tests/components/venue-links.test.tsx`); not on the Postgres run and with no
+  acceptance scenario or browser check.
 
 ### Money (M)
 

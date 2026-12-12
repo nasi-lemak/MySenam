@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { mayShowVenue, pageViewer } from "@/lib/listing";
 import { siteName } from "@/lib/site";
 import { getVenue } from "@/lib/store";
-import { venueBookingUrl, venueQrSvg } from "@/lib/venue-link";
+import { venueActivity, venueBookingUrl, venueQrSvg } from "@/lib/venue-link";
 import { readTag, TAG_PARAM } from "@/lib/booking-source";
 import { sportsOf } from "@/lib/court-activities";
 import { sportLabel, translator } from "@/lib/i18n";
@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: "Booking poster", robots: { index: fa
  * with the activities booked there, in English and Malay, so a customer can book the next game from their phone
  * instead of asking at the desk or on WhatsApp. The QR code is the venue's own
  * link, with its campaign tag where the poster's address has one (`?c=`); the
- * address printed under it is the plain one, short enough to type.
+ * address printed under it is the plain one, short enough to type. With `?sport=` (one the venue offers), the poster is
+ * for that activity: its name alone, and the link opening the venue's page on it.
  */
 export default async function PosterPage({
   params,
@@ -31,10 +32,12 @@ export default async function PosterPage({
   if (!Number.isInteger(id) || !(await mayShowVenue(id, await pageViewer())).show) notFound();
   const venue = await getVenue(id);
   if (!venue) notFound();
-  const url = await venueBookingUrl(id);
-  const svg = await venueQrSvg(id, readTag((await searchParams)?.[TAG_PARAM]));
+  const query = await searchParams;
+  const asked = await venueActivity(id, typeof query?.sport === "string" ? query.sport : null);
+  const url = await venueBookingUrl(id, undefined, asked);
+  const svg = await venueQrSvg(id, readTag(query?.[TAG_PARAM]), asked);
   // What is booked here, named in both languages: a poster at a pool or a gym says so, not "court".
-  const sports = sportsOf(venue.courts);
+  const sports = asked ? [asked] : sportsOf(venue.courts);
   const names = (locale: "en" | "ms") => sports.map((s) => sportLabel(translator(locale), s)).join(" · ");
   const en = names("en");
   const ms = names("ms");

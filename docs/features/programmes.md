@@ -121,7 +121,8 @@ The choices on it are only those that lead to a class, each with how many:
 the activities that have classes, the next fourteen days (each with how many,
 on the shared date strip of [ADR 0083](../architecture/decisions/0083-one-date-strip-with-each-days-count.md)), the areas (when there
 is more than one), and *near me* or near a place typed, which shows how far each
-class is. Each choice's counts take the others into account. With nothing for
+class is and puts each day's nearest first, then by time
+([near somewhere](discovery.md#near-somewhere)). Each choice's counts take the others into account. With nothing for
 the choices made, the page says so and offers every class instead, and a court
 for the activity chosen. On MySenam's own site the navigation always offers
 *Classes*, and with no class at all coming up the page also says that venues and

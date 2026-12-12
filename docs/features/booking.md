@@ -2824,3 +2824,33 @@ storefront domain if it has one. The poster (`/venue/<id>/poster`) prints the QR
 code, the link and three steps in English and Malay, for the counter, the door
 or the noticeboard. The QR code is also an image at `/api/venues/<id>/qr`. A
 draft venue's link, code and poster are for its own staff only.
+
+**A link for one activity.** *Link for* offers the whole venue or each
+activity its courts offer: the link then opens the venue's page on that
+activity (`?sport=`), for a post, a group or a poster about it, and the QR
+code (`/api/venues/<id>/qr?sport=`) and poster (`/venue/<id>/poster?sport=`)
+follow it. An activity the venue does not offer is ignored, leaving the whole
+venue's link (`venueActivity` in `src/lib/venue-link.ts`). A tag, when one is
+added, goes on the activity's link too, so the booking is counted as
+[where it came from](reporting.md#where-bookings-came-from).
+
+**A booking button for the venue's website.** *Booking button for your
+website* makes a plain link styled as a sky-blue button, with the venue's own
+words on it (*Book now* unless changed, up to 40 characters), a preview, the
+code to paste and *Copy code* (`bookingButtonHtml` in
+`src/lib/booking-button.ts`): no script, no tracking, nothing loaded from
+MySenam until somebody taps it, and it opens the booking page in a new tab.
+The steps under it say where to paste it (an HTML or embed-code block in
+WordPress, Wix, Squarespace or Google Sites) or, where the website builder
+has buttons of its own, to give one the link instead. The words are escaped,
+so they cannot add code of their own.
+
+**Not inside the venue's own page.** The booking page is not shown in a frame
+on another website: every page refuses to be framed (`frame-ancestors 'none'`
+and `X-Frame-Options: DENY`, [security](../architecture/security.md)), since
+booking and paying are where a framed page could be used to trick a tap, a
+browser blocks the sign-in cookie inside another site's frame, and payment
+pages leave for the gateway, which refuses to be framed. The button is the
+way in from a website; a framed booking page stays on the
+[roadmap](../roadmap/roadmap.md) (`tests/booking-link.test.ts`,
+`tests/components/venue-links.test.tsx`).

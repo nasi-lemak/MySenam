@@ -103,7 +103,9 @@ export async function GET(req: NextRequest) {
     to: dateParam && dateParam > windowTo ? dateParam : windowTo,
     near: near ?? undefined,
   });
-  const inArea = (c: ClassSession) => near !== null || area === null || c.venueArea === area;
+  // Near a place, each day's nearest first, then by the time (docs/features/discovery.md#near-somewhere).
+  if (near) all.sort((a, b) => a.date.localeCompare(b.date) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.startMin - b.startMin || a.id - b.id);
+    const inArea = (c: ClassSession) => near !== null || area === null || c.venueArea === area;
   const ofSport = (c: ClassSession) => !sportParam || c.sport === sportParam;
   const onDay = (c: ClassSession) => (dateParam ? c.date === dateParam : c.date >= windowFrom && c.date <= windowTo);
   const ofLevel = (c: ClassSession) => !levelParam || suitsLevel(c, levelParam as Level);

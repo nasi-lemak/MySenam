@@ -1,10 +1,13 @@
 import crypto from "crypto";
-import { getDb } from "./db";
+import { getDb, withTransaction } from "./db";
 import { isLocale, translator, type Locale } from "./i18n";
 import { enqueue } from "./outbox";
 import { siteName } from "./site";
 import { venueBaseUrl } from "./storefront";
-import { getVenue } from "./store";
+import { getVenue, venueHours } from "./store";
+import { sportsOf } from "./court-activities";
+import { addDays, todayISO } from "./time";
+import { REGULAR_VISITS, REGULAR_WINDOW_DAYS, segmentKey, type Segment } from "./marketing-segments";
 import { linkIn } from "./link-locale";
 
 /**
@@ -22,6 +25,12 @@ import { linkIn } from "./link-locale";
  *   subject and some words, with the footer added that says why they get it
  *   and how to stop. At most a few a month, and never by WhatsApp (each one
  *   costs, and Singapore's Do Not Call rules apply to messages to phones).
+ * - **To some of them, by what they did here** (`Segment`): those not back
+ *   for 30, 60 or 90 days, members whose membership ends soon, or regulars of
+ *   an activity. Always narrowed from those who agreed, never wider; worked
+ *   out from the venue's own bookings and memberships when asked and when
+ *   sent, and kept nowhere: nobody is labelled, and nothing records who was
+ *   in a segment beyond the copies sent.
  */
 
 export const MAX_CAMPAIGNS_PER_30_DAYS = 4;
@@ -160,6 +169,81 @@ export interface Campaign {
   recipients: number;
   sentAt: string;
   sentBy: string | null;
+  /** Who it went to (`segmentKey`): "all" for everybody who agreed. */
+  segment: string;
+}
+
+// ------------------------------------------------------------ segments
+
+export { EXPIRING_DAYS, LAPSED_DAYS, REGULAR_VISITS, REGULAR_WINDOW_DAYS, readSegment, segmentKey, type Segment } from "./marketing-segments";
+
+/** The same person as consent `c`: by its account, or by the address it was given for (a booking's email too). */
+function samePerson(alias: string, withEmail: boolean): string {
+  return `(${withEmail ? `lower(${alias}.email) = c.email_key OR ` : ""}(${alias}.user_id IS NOT NULL AND (${alias}.user_id = c.user_id
+          OR ${alias}.user_id IN (SELECT u.id FROM users u WHERE lower(u.email) = c.email_key))))`;
+}
+
+/** A visit by the person of consent `c` here: a confirmed booking at the venue, not a no-show. */
+const VISIT = `SELECT 1 FROM bookings b JOIN courts ct ON ct.id = b.court_id
+                WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${samePerson("b", true)}`;
+
+/** The condition a segment adds to the consents, with its parameters; `today` is the venue's own date. */
+function segmentClause(s: Segment, today: string): { sql: string; params: (string | number)[] } {
+  switch (s.kind) {
+    case "all":
+      return { sql: "", params: [] };
+    case "lapsed": {
+      const since = addDays(today, -s.days);
+      // Came before, and nothing from `since` on: neither a visit since nor a booking ahead.
+      return { sql: ` AND EXISTS (${VISIT} AND b.date < ?) AND NOT EXISTS (${VISIT} AND b.date >= ?)`, params: [since, since] };
+    }
+    case "expiring":
+      return {
+        sql: ` AND EXISTS (SELECT 1 FROM memberships m WHERE m.venue_id = c.venue_id AND m.status = 'active' AND m.expires_on >= ? AND m.expires_on <= ?
+                 AND ${samePerson("m", false)}
+                 AND NOT EXISTS (SELECT 1 FROM membership_subscriptions s WHERE s.membership_id = m.id AND s.status = 'active')
+                 AND NOT EXISTS (SELECT 1 FROM memberships n WHERE n.venue_id = m.venue_id AND n.status = 'active' AND n.user_id = m.user_id
+                                   AND n.holder_kind = m.holder_kind AND COALESCE(n.holder_participant_id, 0) = COALESCE(m.holder_participant_id, 0)
+                                   AND n.expires_on > m.expires_on))`,
+        params: [today, addDays(today, s.days)],
+      };
+    case "regulars":
+      return {
+        sql: ` AND (SELECT COUNT(*) FROM bookings b JOIN courts ct ON ct.id = b.court_id
+                     WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${samePerson("b", true)}
+                       AND COALESCE(b.sport, ct.sport) = ? AND b.date >= ? AND b.date < ?) >= ${REGULAR_VISITS}`,
+        params: [s.sport, addDays(today, -REGULAR_WINDOW_DAYS), today],
+      };
+  }
+}
+
+/** Those who agreed to hear from the venue, have confirmed and not stopped, in the segment: each address once. */
+async function recipients(venueId: number, s: Segment): Promise<{ email: string; locale: string | null; token: string }[]> {
+  const today = todayISO((await venueHours(venueId)).zone);
+  const clause = segmentClause(s, today);
+  return (await getDb()
+    .prepare(
+      `SELECT c.email, c.locale, c.token FROM marketing_consents c
+        WHERE c.venue_id = ? AND c.withdrawn_at IS NULL AND c.confirmed_at IS NOT NULL${clause.sql} ORDER BY c.id`
+    )
+    .all(venueId, ...clause.params)) as { email: string; locale: string | null; token: string }[];
+}
+
+/** How many a campaign to this segment would go to now: a count only, never who. */
+export async function segmentCount(venueId: number, s: Segment): Promise<number> {
+  return (await recipients(venueId, s)).length;
+}
+
+/** The activities a venue's regulars can be found for: those its resources offer. */
+export async function segmentActivities(venueId: number): Promise<string[]> {
+  const venue = await getVenue(venueId);
+  return venue ? sportsOf(venue.courts) : [];
+}
+
+/** Whether a segment can be asked of this venue: an activity it offers, for regulars. */
+async function segmentRefusal(venueId: number, s: Segment): Promise<string | null> {
+  if (s.kind === "regulars" && !(await segmentActivities(venueId)).includes(s.sport)) return "This venue does not offer that activity.";
+  return null;
 }
 
 export interface Audience {
@@ -189,12 +273,20 @@ export async function audience(venueId: number): Promise<Audience> {
       `SELECT m.*, a.name AS sent_by FROM marketing_campaigns m LEFT JOIN admins a ON a.id = m.admin_id
         WHERE m.venue_id = ? ORDER BY m.id DESC LIMIT 20`
     )
-    .all(venueId)) as { id: number; subject: string; body: string; recipients: number; sent_at: string; sent_by: string | null }[];
+    .all(venueId)) as { id: number; subject: string; body: string; recipients: number; sent_at: string; sent_by: string | null; segment: string | null }[];
   return {
     subscribed: Number(counts.on_),
     waiting: Number(counts.waiting),
     withdrawn: Number(counts.off),
-    campaigns: campaigns.map((c) => ({ id: c.id, subject: c.subject, body: c.body, recipients: Number(c.recipients), sentAt: c.sent_at, sentBy: c.sent_by })),
+    campaigns: campaigns.map((c) => ({
+      id: c.id,
+      subject: c.subject,
+      body: c.body,
+      recipients: Number(c.recipients),
+      sentAt: c.sent_at,
+      sentBy: c.sent_by,
+      segment: c.segment ?? "all",
+    })),
     left: Math.max(0, MAX_CAMPAIGNS_PER_30_DAYS - (await recentCampaigns(venueId))),
   };
 }
@@ -254,23 +346,42 @@ export async function testCampaign(venueId: number, toEmail: string, input: { su
   return { ok: true, recipients: 1, campaign: null };
 }
 
-/** To everybody who agreed to hear from this venue and has not stopped, each in their own language's footer. */
-export async function sendCampaign(venueId: number, adminId: number | null, input: { subject: unknown; body: unknown }): Promise<Sent> {
+/**
+ * To everybody who agreed to hear from this venue and has not stopped, or to those of them in a segment, each in their
+ * own language's footer. Under the venue's lock, so two sends at once count against the limit one after the other, and
+ * the same words are not sent twice within a day (a second press, two managers at once).
+ */
+export async function sendCampaign(
+  venueId: number,
+  adminId: number | null,
+  input: { subject: unknown; body: unknown },
+  segment: Segment = { kind: "all" }
+): Promise<Sent> {
   const c = readCampaign(input);
   if (typeof c === "string") return { ok: false, error: c };
   const venue = await getVenue(venueId);
   if (!venue) return { ok: false, error: "Venue not found." };
-  if ((await recentCampaigns(venueId)) >= MAX_CAMPAIGNS_PER_30_DAYS)
-    return { ok: false, error: `At most ${MAX_CAMPAIGNS_PER_30_DAYS} in 30 days, so people keep wanting them.` };
-  const db = getDb();
-  const people = (await db
-    .prepare("SELECT email, locale, token FROM marketing_consents WHERE venue_id = ? AND withdrawn_at IS NULL AND confirmed_at IS NOT NULL ORDER BY id")
-    .all(venueId)) as { email: string; locale: string | null; token: string }[];
-  if (people.length === 0) return { ok: false, error: "Nobody has agreed to hear from this venue yet." };
-  const row = (await db
-    .prepare("INSERT INTO marketing_campaigns (venue_id, subject, body, admin_id, recipients) VALUES (?, ?, ?, ?, ?) RETURNING id")
-    .get(venueId, c.subject, c.body, adminId, people.length)) as { id: number };
-  for (const p of people)
-    await sendOne(venueId, venue.name, { email: p.email, locale: p.locale && isLocale(p.locale) ? p.locale : "en", token: p.token }, c, `campaign:${row.id}:${p.token}`);
-  return { ok: true, recipients: people.length, campaign: (await audience(venueId)).campaigns.find((x) => x.id === row.id) ?? null };
+  const refused = await segmentRefusal(venueId, segment);
+  if (refused) return { ok: false, error: refused };
+  // The words written to the outbox in the same transaction as the campaign: all of them, or none and no campaign.
+  return withTransaction(async (): Promise<Sent> => {
+    const db = getDb();
+    await db.prepare("SELECT id FROM venues WHERE id = ? FOR UPDATE").get(venueId);
+    if ((await recentCampaigns(venueId)) >= MAX_CAMPAIGNS_PER_30_DAYS)
+      return { ok: false, error: `At most ${MAX_CAMPAIGNS_PER_30_DAYS} in 30 days, so people keep wanting them.` };
+    const since = new Date(Date.now() - 86_400_000).toISOString().replace("T", " ").slice(0, 19);
+    const again = await db
+      .prepare("SELECT 1 FROM marketing_campaigns WHERE venue_id = ? AND subject = ? AND body = ? AND sent_at >= ? LIMIT 1")
+      .get(venueId, c.subject, c.body, since);
+    if (again) return { ok: false, error: "These words were sent already today." };
+    const people = await recipients(venueId, segment);
+    if (people.length === 0)
+      return { ok: false, error: segment.kind === "all" ? "Nobody has agreed to hear from this venue yet." : "Nobody who agreed to hear from this venue is in that group." };
+    const row = (await db
+      .prepare("INSERT INTO marketing_campaigns (venue_id, subject, body, admin_id, recipients, segment) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
+      .get(venueId, c.subject, c.body, adminId, people.length, segmentKey(segment))) as { id: number };
+    for (const p of people)
+      await sendOne(venueId, venue.name, { email: p.email, locale: p.locale && isLocale(p.locale) ? p.locale : "en", token: p.token }, c, `campaign:${row.id}:${p.token}`);
+    return { ok: true, recipients: people.length, campaign: (await audience(venueId)).campaigns.find((x) => x.id === row.id) ?? null };
+  });
 }

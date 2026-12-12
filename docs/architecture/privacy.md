@@ -1357,6 +1357,16 @@ next visit can start there ([the sport Play and Games open on](../features/match
   yet, this one, the sign-in session's or the language's (B120 in
   [known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
 
+### Recent searches in the browser
+
+The front page's [recent searches](../features/discovery.md#recent-searches) are kept in the browser's own storage
+(`localStorage`, key `mysenam.recent`, `src/lib/recent-searches.ts`), never sent to the server, never in the account:
+at most five, each the way in, activity, time of day, length, level and a place typed with the point it was found at.
+No day is kept, and the phone's own position never is (only that it was *near you*). There is nothing on the server
+to export or erase; *Clear all*, or clearing the site's data, removes them. On a shared device the next person sees
+them until cleared (B172 in
+[known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+
 ## Where personal data is kept
 
 Four places are distinct, and none implies another: the **operating
