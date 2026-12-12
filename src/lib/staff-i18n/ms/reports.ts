@@ -199,6 +199,7 @@ const ms: Record<keyof typeof en, string> = {
   "brx.row.cancelledNoShows": "Dibatalkan dan tidak hadir",
   "brx.bySport": "Mengikut aktiviti, semua cawangan",
   "brx.weekGridNote": "Gelanggang semua cawangan bersama, setiap jam mengikut waktu tempatan cawangan itu.",
+  "brx.trendNote": "Bulan semua cawangan dicampurkan: setiap bar ialah jumlah tempahan, kutipan dan baki tertunggak cawangan untuk bulan itu.",
   "brx.perBranch": "Pelanggan, bayaran jurulatih, perakaunan, log aktiviti, setiap gelanggang dan jam dalam sehari ditunjukkan mengikut cawangan: pilih satu cawangan untuk melihatnya.",
   "brx.download": "Muat turun untuk semua cawangan ({from} hingga {to}), satu fail bagi setiap jenis dengan lajur Cawangan:",
 

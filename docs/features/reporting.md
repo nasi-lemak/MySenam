@@ -262,9 +262,12 @@ owed to customers; and the four figures at the top for the period before.
 - **The week's grid** is the branches' cells added: every branch's courts
   together, each hour in that branch's own time. **By activity** and **by where
   bookings came from** (each channel, and each tag by its words) are added the
-  same way. Each court, the hours of the day, the trend by month, customers,
-  coach pay, accounting and the activity log stay **per branch**, and the screen
-  says to choose a branch for them.
+  same way. **Money by month** (booked, collected and still owed, once the
+  period spans two months or more) is the branches' months added, month by month
+  (`MonthTrend` in `src/components/admin/ReportsTab.tsx`, the chart one branch's
+  report draws). Each court, the hours of the day, customers, coach pay,
+  accounting and the activity log stay **per branch**, and the screen says to
+  choose a branch for them.
 - **The downloads** become one file of each kind (*Bookings*, *Online
   payments*, *Sales journal*, *Sales summary*) for all branches, each branch's
   rows as its own export has them under its name in a first `Branch` column; the
@@ -282,7 +285,8 @@ owed to customers; and the four figures at the top for the period before.
   business of more is asked to choose a branch.
 
 Tested in `tests/business-reports.test.ts` (the total is the branches added, the
-credit once, the currency, who is refused, the cap, the exports and the routes)
+months added month by month, the credit once, the currency, who is refused, the
+cap, the exports and the routes)
 and `tests/components/reports-all-branches.test.tsx`.
 
 ### Customers

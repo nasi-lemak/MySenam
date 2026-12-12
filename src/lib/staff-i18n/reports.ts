@@ -203,6 +203,7 @@ const en = {
   "brx.row.cancelledNoShows": "Cancelled and no-shows",
   "brx.bySport": "By activity, all branches",
   "brx.weekGridNote": "Every branch's courts together, each hour in the branch's own time.",
+  "brx.trendNote": "Every branch's months added together: each bar is the branches' booked, collected and still owed for that month.",
   "brx.perBranch": "Customers, coach pay, accounting, the activity log, each court and the hours of the day are shown per branch: choose a branch to see them.",
   "brx.download": "Download for all branches ({from} to {to}), one file of each with a Branch column:",
 

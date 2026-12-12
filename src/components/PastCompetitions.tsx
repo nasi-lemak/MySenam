@@ -4,8 +4,9 @@ import { readJson } from "@/lib/read-response";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
-import type { T } from "@/lib/i18n";
+import { sportLabel, type T } from "@/lib/i18n";
 import type { PastCompetition, PastOutcome } from "@/lib/past-competitions";
+import { isTitle, recordBySport, type SportRecord } from "@/lib/past-record";
 import { shortDate } from "@/lib/region";
 
 /** How many are shown before *Show all*. */
@@ -44,6 +45,14 @@ function recordText(t: T, r: NonNullable<PastCompetition["record"]>): string {
   return r.drawn > 0 ? t("pc.recordDrawn", r) : t("pc.record", r);
 }
 
+/** One sport's line of the account's own record: competitions, matches won, drawn and lost, titles. */
+function sportRecordText(t: T, r: SportRecord): string {
+  const parts = [t.plural("pc.rec.competitions", r.competitions)];
+  if (r.won + r.drawn + r.lost > 0) parts.push(recordText(t, r));
+  if (r.titles > 0) parts.push(t.plural("pc.rec.titles", r.titles));
+  return parts.join(" · ");
+}
+
 /** A first and last day, or the one day. */
 function daysText(t: T, from: string, to: string): string {
   return from === to ? shortDate(from, t.locale) : `${shortDate(from, t.locale)} – ${shortDate(to, t.locale)}`;
@@ -53,6 +62,7 @@ function daysText(t: T, from: string, to: string): string {
  * "Past competitions" on the account page (lib/past-competitions.ts): every tournament, box-league or ladder season and team league
  * the account played in, or entered somebody it acts for in, that is over, the latest first, with how it ended, the matches
  * won and lost, and a link to its results. The latest few are shown, the rest on asking. Nothing shown when there is none.
+ * Above them, the account's own record sport by sport (`recordBySport`), added up here from the same list.
  */
 export function PastCompetitions() {
   const t = useT();
@@ -67,15 +77,30 @@ export function PastCompetitions() {
 
   if (!list || list.length === 0) return null;
   const shown = all ? list : list.slice(0, PAST_SHOWN);
+  const record = recordBySport(list);
   return (
     <section id="past-competitions" className="scroll-mt-20" aria-labelledby="past-competitions-title">
       <h2 id="past-competitions-title" className="text-lg font-bold">
         {t("pc.title")}
       </h2>
       <p className="mt-1 text-sm text-slate-600">{t("pc.intro")}</p>
+      {record.length > 0 && (
+        <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm" data-testid="your-record">
+          <h3 className="text-sm font-semibold">{t("pc.rec.title")}</h3>
+          <ul className="mt-1 space-y-1 text-sm">
+            {record.map((r) => (
+              <li key={r.sport} data-testid="sport-record" className="flex flex-wrap gap-x-2">
+                <span className="font-medium">{sportLabel(t, r.sport)}</span>
+                <span className="text-slate-600">{sportRecordText(t, r)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-slate-500">{t("pc.rec.note")}</p>
+        </div>
+      )}
       <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
         {shown.map((c) => {
-          const won = c.outcome.kind === "place" && c.outcome.place === 1 && c.outcome.box === undefined && c.outcome.group === undefined;
+          const won = isTitle(c.outcome);
           return (
             <li key={c.key} data-testid="past-competition" className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm">
               <div className="min-w-[12rem] flex-1 space-y-0.5">
