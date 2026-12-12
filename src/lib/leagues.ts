@@ -19,6 +19,7 @@ import { addDays, isValidDateString, todayISO } from "./time";
 import { type CounterMethod, type Sport } from "./types";
 import { money } from "./region";
 import { listLimit } from "./competition-status";
+import { venueZoneOf } from "./zones";
 import { endPartnersOfPlace, partnersOfPlaces, placePartnerState } from "./place-partners";
 import type { PartnerState } from "./entry-partners";
 
@@ -73,6 +74,8 @@ export interface League {
   venueId: number;
   venueName: string;
   area: string;
+  /** The venue's time zone: the day its dates are counted in (`venueToday`). */
+  timeZone: string;
   name: string;
   sport: Sport;
   teamSize: 1 | 2;
@@ -168,7 +171,7 @@ export interface MyLeague {
 }
 
 const L_SELECT = `
-  SELECT l.*, v.name AS venue_name, v.area,
+  SELECT l.*, v.name AS venue_name, v.area, v.time_zone AS venue_time_zone, v.lat AS venue_lat, v.lng AS venue_lng,
          (SELECT COUNT(*)::int FROM league_players p WHERE p.league_id = l.id AND p.status = 'active') AS player_count,
          EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online
     FROM leagues l JOIN venues v ON v.id = l.venue_id`;
@@ -178,6 +181,9 @@ interface LRow {
   venue_id: number;
   venue_name: string;
   area: string;
+  venue_time_zone: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
   name: string;
   sport: Sport;
   team_size: number;
@@ -236,6 +242,7 @@ function leagueOf(r: LRow, current: Season | null): League {
     venueId: r.venue_id,
     venueName: r.venue_name,
     area: r.area,
+    timeZone: venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng }),
     name: r.name,
     sport: r.sport,
     teamSize: r.team_size === 2 ? 2 : 1,
@@ -302,29 +309,58 @@ export interface PublicLeagueFilter {
   sport?: Sport;
   /** A storefront's own venues: none means none. */
   venueIds?: number[];
+  /** The venue's area, as the venue wrote it. */
+  area?: string;
+  /** Its season forming or being played has a day from `from` to `to` (YYYY-MM-DD, either end open). */
+  from?: string;
+  to?: string;
+  /** Singles (1) or doubles (2). */
+  teamSize?: 1 | 2;
+  /** For players of this level: set to it, or set to no level (open to every level). */
+  level?: Level;
+  /** No season being played: one joining now plays from the season about to form (*Taking players*, `leagueStatus`). */
+  forming?: boolean;
   /** At most this many, by name; 100 when not given (`listLimit`). */
   limit?: number;
 }
 
 /** The rule a public list of box leagues follows, as SQL over `l` and `v`; null where a storefront has no venues. */
-function publicLeagueWhere(filter: PublicLeagueFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
+function publicLeagueWhere(filter: PublicLeagueFilter, opts: { withSport?: boolean; withArea?: boolean } = {}): { where: string; params: (string | number)[] } | null {
   const clauses = [listRule(filter.venueIds), "l.status = 'running'"];
   const params: (string | number)[] = [];
-  if (opts.withSport && filter.sport) {
-    clauses.push("l.sport = ?");
-    params.push(filter.sport);
-  }
+  const add = (clause: string, ...values: (string | number)[]) => {
+    clauses.push(clause);
+    params.push(...values);
+  };
+  if (opts.withSport !== false && filter.sport) add("l.sport = ?", filter.sport);
   if (filter.venueIds) {
     if (filter.venueIds.length === 0) return null;
-    clauses.push(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
-    params.push(...filter.venueIds);
+    add(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`, ...filter.venueIds);
   }
+  if (opts.withArea !== false && filter.area) add("v.area = ?", filter.area);
+  if (filter.from || filter.to) {
+    // The current season: a league has at most one not finished (`uq_league_season_current`).
+    const season = ["s.league_id = l.id", "s.status <> 'finished'"];
+    const values: string[] = [];
+    if (filter.from) {
+      season.push("s.ends_on >= ?");
+      values.push(filter.from);
+    }
+    if (filter.to) {
+      season.push("s.starts_on <= ?");
+      values.push(filter.to);
+    }
+    add(`EXISTS (SELECT 1 FROM league_seasons s WHERE ${season.join(" AND ")})`, ...values);
+  }
+  if (filter.teamSize) add("l.team_size = ?", filter.teamSize);
+  if (filter.level) add("(l.level IS NULL OR l.level = ?)", filter.level);
+  if (filter.forming) clauses.push("NOT EXISTS (SELECT 1 FROM league_seasons s WHERE s.league_id = l.id AND s.status = 'running')");
   return { where: clauses.join(" AND "), params };
 }
 
-/** Leagues the public can see and join: still running, at venues customers can reach. */
+/** Leagues the public can see and join: still running, at venues customers can reach; every filter in the query, before its limit. */
 export async function publicLeagues(filter: PublicLeagueFilter = {}): Promise<League[]> {
-  const rule = publicLeagueWhere(filter, { withSport: true });
+  const rule = publicLeagueWhere(filter);
   if (!rule) return [];
   const rows = (await getDb()
     .prepare(`${L_SELECT} WHERE ${rule.where} ORDER BY l.name, l.id LIMIT ${listLimit(filter.limit)}`)
@@ -340,6 +376,16 @@ export async function publicLeagueSports(filter: Omit<PublicLeagueFilter, "sport
     .prepare(`SELECT DISTINCT l.sport FROM leagues l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY l.sport`)
     .all(...rule.params)) as { sport: Sport }[];
   return rows.map((r) => r.sport);
+}
+
+/** The areas of the leagues `publicLeagues` would list in any area: the page's area choice, in one query. */
+export async function publicLeagueAreas(filter: Omit<PublicLeagueFilter, "area" | "limit"> = {}): Promise<string[]> {
+  const rule = publicLeagueWhere(filter, { withArea: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT v.area FROM leagues l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} AND v.area <> '' ORDER BY v.area`)
+    .all(...rule.params)) as { area: string }[];
+  return rows.map((r) => r.area);
 }
 
 export async function leagueDetail(id: number, opts: { season?: number; forStaff?: boolean } = {}): Promise<LeagueDetail | null> {

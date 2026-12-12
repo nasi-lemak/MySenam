@@ -130,6 +130,15 @@ const clock = (minute: number) => `${Math.floor(minute / 60) % 12 === 0 ? 12 : M
 const straightWin = (m: Match, winner: number | null, games = ["21-15", "21-17"]) =>
   (winner === m.a ? games : games.map((g) => g.split("-").reverse().join("-"))).join(", ");
 
+/**
+ * A day as a competition's public page writes it, in English: "12 Jan" or with its weekday "Tue, 12 Jan", with the
+ * year when it is not this year's at the venue (components/competitions/shared.tsx `cardDate`).
+ */
+function pageDate(date: string, weekday = false): string {
+  const sameYear = date.slice(0, 4) === dayAhead(0).slice(0, 4);
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-MY", { ...(weekday ? { weekday: "short" } : {}), day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" });
+}
+
 async function publicDetail(id: number): Promise<Detail> {
   const res = await fetch(`${url}/api/tournaments/${id}`);
   return ((await res.json()) as { tournament: Detail }).tournament;
@@ -288,7 +297,7 @@ describe("tournaments, run by their organisers", () => {
       await visitor.page.goto(`${url}/tournaments/${vetsId}`);
       await visitor.page.getByRole("heading", { name: /Veterans Singles/ }).waitFor();
       await visitor.page.getByText(`A division of ${compName}`).waitFor();
-      await visitor.page.getByText(`Ages 40 and over on ${date}`, { exact: false }).waitFor();
+      await visitor.page.getByText(`Ages 40 and over on ${pageDate(date)}`, { exact: false }).waitFor();
       await visitor.page.getByText(/round robin/).first().waitFor();
       await visitor.page.getByRole("link", { name: "Sign in to enter" }).waitFor();
     });
@@ -392,13 +401,14 @@ describe("tournaments, run by their organisers", () => {
     const nameOf = (d: Detail, id: number | null) => (id === null ? null : d.entries.find((e) => e.id === id)!.name);
     await s.step(visitor, "opens Open Singles without an account: the bracket and the actual fixtures, when and on which court", async () => {
       await visitor.page.goto(`${url}/tournaments/${openId}`);
-      await visitor.page.getByText("Draw made", { exact: false }).waitFor();
+      // Drawn before its first day: its status, as its card says it, is that entries are closed.
+      await visitor.page.getByTestId("tournament-status").getByText("Entries closed", { exact: true }).waitFor();
       await visitor.page.getByText("Semi-finals", { exact: true }).waitFor();
       await visitor.page.getByText("Final", { exact: true }).waitFor();
       await visitor.page.getByText("Third place", { exact: true }).waitFor();
       for (const m of open.matches.filter((x) => x.round === 1)) {
         const row = publicRow(visitor.page, nameOf(open, m.a)!, nameOf(open, m.b)!);
-        await row.getByText(`${m.date} ${clock(m.minute!)}, ${m.courtName}`).waitFor();
+        await row.getByText(`${pageDate(m.date!, true)} ${clock(m.minute!)}, ${m.courtName}`).waitFor();
       }
       // The final and the third-place match have their time and court, their players to be decided.
       expect(await visitor.page.locator("li").filter({ hasText: "To be decided v To be decided" }).count()).toBe(2);
@@ -407,7 +417,7 @@ describe("tournaments, run by their organisers", () => {
     await s.step(visitor, "opens Veterans Singles: its three matches, who plays whom and when", async () => {
       await visitor.page.goto(`${url}/tournaments/${vetsId}`);
       await visitor.page.getByText("Group 1", { exact: true }).waitFor();
-      for (const m of vets.matches) await publicRow(visitor.page, nameOf(vets, m.a)!, nameOf(vets, m.b)!).getByText(`${m.date} ${clock(m.minute!)}, ${m.courtName}`).waitFor();
+      for (const m of vets.matches) await publicRow(visitor.page, nameOf(vets, m.a)!, nameOf(vets, m.b)!).getByText(`${pageDate(m.date!, true)} ${clock(m.minute!)}, ${m.courtName}`).waitFor();
     });
 
     await s.step(visitor, "and nothing clashes: no court has two matches at once, Hafiz and Kumar are never on court twice at once, and no match's court time is on sale", async () => {
@@ -647,7 +657,8 @@ describe("tournaments, run by their organisers", () => {
       await visitor.page.reload();
       await visitor.page.getByText("Some results are under review by the organiser", { exact: false }).waitFor();
       expect(await visitor.page.getByText(/^🏆 Winner:/).count()).toBe(0);
-      await visitor.page.getByText("Draw made", { exact: false }).waitFor();
+      // Drawn before its first day: its status, as its card says it, is that entries are closed.
+      await visitor.page.getByTestId("tournament-status").getByText("Entries closed", { exact: true }).waitFor();
     });
 
     await s.step(organiser, "lets the results stand, with the reason, for each part of it; then the tournament finishes", async () => {

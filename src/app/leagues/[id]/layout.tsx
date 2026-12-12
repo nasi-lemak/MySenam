@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { leagueStatus } from "@/lib/competition-status";
+import { leagueStatus, venueToday } from "@/lib/competition-status";
 import { sportLabel } from "@/lib/i18n";
 import { leagueById } from "@/lib/leagues";
 import { serverT } from "@/lib/locale";
-import { todayISO } from "@/lib/time";
 import { competitionMetadata, idOf } from "@/components/competitions/detail-metadata";
 import { statusDate, statusLabel } from "@/components/competitions/shared";
 
@@ -20,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!x) return competitionMetadata(null);
   const t = await serverT();
   const status = leagueStatus(x);
-  const when = statusDate(t, status, todayISO());
+  const when = statusDate(t, status, venueToday(x));
   const lines = [
     t("cmp.meta.leag", { sport: sportLabel(t, x.sport), venue: x.venueName, area: x.area }),
     `${statusLabel(t, "league", status)}${when ? `: ${when}` : ""}.`,

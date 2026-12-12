@@ -9,6 +9,7 @@ import { formatMinute } from "./interval";
 import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { blockSlots, offerSlotPlace, venueHours } from "./store";
+import { venueDaySql, venueZoneOf } from "./zones";
 import { restrictedFrom, TEAM_MEMBER_FOR, TEAM_MEMBER_REACHABLE, teamMemberArgs } from "./participants";
 import { parseRules, RANK_KEYS, readRules, type CompetitionRules, type RankKey, type ScoringRules } from "./tournament-rules";
 import { addDays, isValidDateString, todayISO } from "./time";
@@ -65,6 +66,8 @@ export interface TeamLeague {
   venueName: string;
   /** The venue's area, for a card. */
   area: string;
+  /** The venue's time zone: the day every date-derived status is counted in (`venueToday`, B116). */
+  timeZone: string;
   name: string;
   sport: string;
   template: string | null;
@@ -99,6 +102,9 @@ interface LeagueRow {
   venue_id: number;
   venue_name: string;
   area: string;
+  venue_time_zone: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
   name: string;
   sport: string;
   template: string | null;
@@ -125,7 +131,11 @@ interface LeagueRow {
   status: TeamLeagueStatus;
 }
 
-const LEAGUE_SELECT = `SELECT l.*, v.name AS venue_name, v.area FROM team_leagues l JOIN venues v ON v.id = l.venue_id`;
+const LEAGUE_SELECT = `SELECT l.*, v.name AS venue_name, v.area, v.time_zone AS venue_time_zone, v.lat AS venue_lat, v.lng AS venue_lng
+  FROM team_leagues l JOIN venues v ON v.id = l.venue_id`;
+
+/** How many teams are in (entered): the count `teams` is, and a list's *taking teams* filter compares with the most. */
+const TEAMS_SQL = "(SELECT COUNT(*) FROM team_league_teams x WHERE x.league_id = l.id AND x.status = 'entered')";
 
 function readTable(raw: string): TableRules {
   try {
@@ -182,6 +192,7 @@ function leagueOf(r: LeagueRow, courts: { id: number; name: string }[], nights: 
     venueId: r.venue_id,
     venueName: r.venue_name,
     area: r.area,
+    timeZone: venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng }),
     name: r.name,
     sport: r.sport,
     template: r.template,
@@ -237,6 +248,19 @@ export interface PublicTeamLeagueFilter {
   sport?: string;
   /** A storefront's own venues: none means none. */
   venueIds?: number[];
+  /** The venue's area, as the venue wrote it. */
+  area?: string;
+  /** How its fixtures run: each pair of teams once (1), or home and away (2). */
+  legs?: 1 | 2;
+  /** For teams of this level: set to it, or set to no level (open to every level). */
+  level?: Level;
+  /**
+   * Taking teams now (*Taking teams* or *Entries close soon*, `teamLeagueStatus`): forming, its last day for entries, if
+   * it has one, not passed today at its venue, and a place left. For the list only: `enterTeam` checks again under its lock.
+   */
+  open?: boolean;
+  /** Leave out leagues for the venue's members only. */
+  notMembersOnly?: boolean;
   /** At most this many, newest first; 100 when not given (`listLimit`). */
   limit?: number;
 }
@@ -245,24 +269,36 @@ export interface PublicTeamLeagueFilter {
  * The rule a public list of leagues of teams follows, as SQL over `l` and `v`: the same venue rule as every public list
  * (`listRule`: no private, unpublished, suspended or closed venue; B111), and null where a storefront has no venues.
  */
-function publicTeamLeagueWhere(filter: PublicTeamLeagueFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
+async function publicTeamLeagueWhere(
+  filter: PublicTeamLeagueFilter,
+  opts: { withSport?: boolean; withArea?: boolean } = {}
+): Promise<{ where: string; params: (string | number)[] } | null> {
   const clauses = [listRule(filter.venueIds), "l.status IN ('forming', 'scheduled')"];
   const params: (string | number)[] = [];
-  if (opts.withSport && filter.sport) {
-    clauses.push("l.sport = ?");
-    params.push(filter.sport);
-  }
+  const add = (clause: string, ...values: (string | number)[]) => {
+    clauses.push(clause);
+    params.push(...values);
+  };
+  if (opts.withSport !== false && filter.sport) add("l.sport = ?", filter.sport);
   if (filter.venueIds) {
     if (filter.venueIds.length === 0) return null;
-    clauses.push(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
-    params.push(...filter.venueIds);
+    add(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`, ...filter.venueIds);
+  }
+  if (opts.withArea !== false && filter.area) add("v.area = ?", filter.area);
+  if (filter.legs) add("l.legs = ?", filter.legs);
+  if (filter.level) add("(l.level IS NULL OR l.level = ?)", filter.level);
+  if (filter.notMembersOnly) clauses.push("NOT l.members_only");
+  if (filter.open) {
+    // The last day for entries against the day it is at the venue, as `teamLeagueStatus` counts it (B116).
+    const today = await venueDaySql("l.venue_id");
+    add(`l.status = 'forming' AND (l.entries_close_on IS NULL OR l.entries_close_on >= ${today.sql}) AND ${TEAMS_SQL} < l.max_teams`, ...today.params);
   }
   return { where: clauses.join(" AND "), params };
 }
 
-/** Leagues anybody can see: those taking teams or under way, newest first, at venues customers can reach. */
+/** Leagues anybody can see: those taking teams or under way, newest first, at venues customers can reach; every filter in the query, before its limit. */
 export async function publicTeamLeagues(filter: PublicTeamLeagueFilter = {}): Promise<TeamLeague[]> {
-  const rule = publicTeamLeagueWhere(filter, { withSport: true });
+  const rule = await publicTeamLeagueWhere(filter);
   if (!rule) return [];
   const rows = (await getDb().prepare(`${LEAGUE_SELECT} WHERE ${rule.where} ORDER BY l.id DESC LIMIT ${listLimit(filter.limit)}`).all(...rule.params)) as LeagueRow[];
   return toLeagues(rows);
@@ -270,12 +306,22 @@ export async function publicTeamLeagues(filter: PublicTeamLeagueFilter = {}): Pr
 
 /** The sports of the leagues `publicTeamLeagues` would list for any sport: the page's sport chips, in one query. */
 export async function publicTeamLeagueSports(filter: Omit<PublicTeamLeagueFilter, "sport" | "limit"> = {}): Promise<string[]> {
-  const rule = publicTeamLeagueWhere(filter, { withSport: false });
+  const rule = await publicTeamLeagueWhere(filter, { withSport: false });
   if (!rule) return [];
   const rows = (await getDb()
     .prepare(`SELECT DISTINCT l.sport FROM team_leagues l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY l.sport`)
     .all(...rule.params)) as { sport: string }[];
   return rows.map((r) => r.sport);
+}
+
+/** The areas of the leagues `publicTeamLeagues` would list in any area: the page's area choice, in one query. */
+export async function publicTeamLeagueAreas(filter: Omit<PublicTeamLeagueFilter, "area" | "limit"> = {}): Promise<string[]> {
+  const rule = await publicTeamLeagueWhere(filter, { withArea: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT v.area FROM team_leagues l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} AND v.area <> '' ORDER BY v.area`)
+    .all(...rule.params)) as { area: string }[];
+  return rows.map((r) => r.area);
 }
 
 const zoneToday = async (venueId: number) => todayISO((await venueHours(venueId)).zone);

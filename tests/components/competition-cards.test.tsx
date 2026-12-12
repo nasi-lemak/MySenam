@@ -11,6 +11,8 @@ const lists = vi.hoisted(() => ({
   teamLeagueSports: [] as string[],
   ladders: [] as unknown[],
   ladderSports: [] as string[],
+  areas: [] as string[],
+  venues: [] as { id: number; name: string }[],
   asked: [] as unknown[],
 }));
 
@@ -23,10 +25,23 @@ vi.mock("../../src/lib/seo", () => ({ siteOrigin: async () => "https://book.exam
 vi.mock("../../src/lib/tournaments", () => ({
   publicTournaments: async (f: unknown) => (lists.asked.push(f), lists.tournaments),
   publicTournamentSports: async () => lists.tournamentSports,
+  publicTournamentAreas: async () => lists.areas,
 }));
-vi.mock("../../src/lib/leagues", () => ({ publicLeagues: async () => lists.leagues, publicLeagueSports: async () => lists.leagueSports }));
-vi.mock("../../src/lib/team-leagues", () => ({ publicTeamLeagues: async () => lists.teamLeagues, publicTeamLeagueSports: async () => lists.teamLeagueSports }));
-vi.mock("../../src/lib/ladders", () => ({ publicLadders: async () => lists.ladders, publicLadderSports: async () => lists.ladderSports }));
+vi.mock("../../src/lib/leagues", () => ({
+  publicLeagues: async (f: unknown) => (lists.asked.push(f), lists.leagues),
+  publicLeagueSports: async () => lists.leagueSports,
+  publicLeagueAreas: async () => lists.areas,
+}));
+vi.mock("../../src/lib/team-leagues", () => ({
+  publicTeamLeagues: async (f: unknown) => (lists.asked.push(f), lists.teamLeagues),
+  publicTeamLeagueSports: async () => lists.teamLeagueSports,
+  publicTeamLeagueAreas: async () => lists.areas,
+}));
+vi.mock("../../src/lib/ladders", () => ({
+  publicLadders: async (f: unknown) => (lists.asked.push(f), lists.ladders),
+  publicLadderSports: async () => lists.ladderSports,
+  publicLadderPlaces: async () => ({ areas: lists.areas, venues: lists.venues }),
+}));
 
 import { translator } from "../../src/lib/i18n";
 import { addDays, todayISO } from "../../src/lib/time";
@@ -50,6 +65,8 @@ import LaddersPage from "../../src/app/ladders/page";
 afterEach(() => {
   cleanup();
   lists.asked = [];
+  lists.areas = [];
+  lists.venues = [];
 });
 
 const t = translator("en");
@@ -62,6 +79,7 @@ const tournament = (over: Partial<TournamentCardData> = {}): TournamentCardData 
   sport: "badminton",
   venueName: "Arena Damansara",
   area: "Damansara",
+  timeZone: "Asia/Kuala_Lumpur",
   format: "knockout",
   teamSize: 1,
   entryKind: "player",
@@ -89,6 +107,7 @@ const league: LeagueCardData = {
   sport: "badminton",
   venueName: "Arena Damansara",
   area: "Damansara",
+  timeZone: "Asia/Kuala_Lumpur",
   teamSize: 1,
   who: "anyone",
   level: null,
@@ -107,6 +126,7 @@ const teamLeague: TeamLeagueCardData = {
   sport: "futsal",
   venueName: "Kick Arena",
   area: "Cheras",
+  timeZone: "Asia/Kuala_Lumpur",
   legs: 2,
   category: "women",
   ageRange: { min: 16, max: null },
@@ -128,6 +148,7 @@ const ladder: LadderCardData = {
   sport: "squash",
   venueName: "Court House",
   area: "Bangsar",
+  timeZone: "Asia/Kuala_Lumpur",
   kind: "players",
   teamSize: 1,
   audience: "juniors",
@@ -230,21 +251,95 @@ describe("the four lists, linked to each other", () => {
 });
 
 describe("the list pages", () => {
-  it("tournaments: cards, sport chips and filters as links, each keeping the others, and the filters asked of the list", async () => {
+  it("tournaments: sport chips keeping every other filter, the area and dates in view, the rest behind More filters, all asked of the list", async () => {
     lists.tournaments = [tournament()];
     lists.tournamentSports = ["badminton", "tennis"];
-    render(await TournamentsPage({ searchParams: Promise.resolve({ sport: "badminton", format: "doubles", entries: "open" }) }));
-    expect(lists.asked[0]).toMatchObject({ sport: "badminton", entryKind: "pair", open: true });
+    lists.areas = ["Cheras", "Damansara"];
+    render(
+      await TournamentsPage({
+        searchParams: Promise.resolve({ sport: "badminton", format: "doubles", entries: "open", area: "Cheras", from: "2026-12-01", to: "2026-12-31", level: "advanced", fee: "50", category: "mixed", places: "left" }),
+      })
+    );
+    expect(lists.asked[0]).toMatchObject({
+      sport: "badminton",
+      entryKind: "pair",
+      open: true,
+      closingSoon: false,
+      area: "Cheras",
+      from: "2026-12-01",
+      to: "2026-12-31",
+      level: "advanced",
+      maxFee: 50,
+      category: "mixed",
+      placesLeft: true,
+    });
     expect(screen.getAllByTestId("tournament-card")).toHaveLength(1);
     const sports = within(screen.getByTestId("sport-chips")).getAllByRole("link");
-    expect(sports.map((a) => a.getAttribute("href"))).toEqual(["/tournaments?format=doubles&entries=open", "/tournaments?sport=badminton&format=doubles&entries=open", "/tournaments?sport=tennis&format=doubles&entries=open"]);
+    const rest = "area=Cheras&from=2026-12-01&to=2026-12-31&entries=open&format=doubles&category=mixed&level=advanced&fee=50&places=left";
+    expect(sports.map((a) => a.getAttribute("href"))).toEqual([`/tournaments?${rest}`, `/tournaments?sport=badminton&${rest}`, `/tournaments?sport=tennis&${rest}`]);
     expect(sports[1].getAttribute("aria-current")).toBe("true");
-    const formats = within(screen.getByTestId("format-chips")).getAllByRole("link");
-    expect(formats.find((a) => a.getAttribute("aria-current"))!.textContent).toBe("Doubles");
-    expect(formats[0].getAttribute("href")).toBe("/tournaments?sport=badminton&entries=open");
-    const entries = within(screen.getByTestId("entries-chips")).getAllByRole("link");
-    expect(entries[0].getAttribute("href")).toBe("/tournaments?sport=badminton&format=doubles");
+    // One form, at the list's own address: a search is a link.
+    const form = screen.getByTestId("list-filters") as HTMLFormElement;
+    expect(form.getAttribute("method")).toBe("get");
+    expect(form.getAttribute("action")).toBe("/tournaments");
+    const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value;
+    expect([value("sport"), value("area"), value("from"), value("to")]).toEqual(["badminton", "Cheras", "2026-12-01", "2026-12-31"]);
+    expect([value("entries"), value("format"), value("category"), value("level"), value("fee"), value("places")]).toEqual(["open", "doubles", "mixed", "advanced", "50", "left"]);
+    // The rarer choices are behind More filters, open while any is on, saying how many.
+    const more = screen.getByTestId("more-filters") as HTMLDetailsElement;
+    expect(more.open).toBe(true);
+    expect(more.querySelector("summary")!.textContent).toBe("More filters (6 on)");
+    for (const name of ["area", "from", "to"]) expect(more.contains(form.elements.namedItem(name) as Element)).toBe(false);
+    expect(screen.getByLabelText("Entry fee")).toBeTruthy();
+    expect([...(screen.getByLabelText("Entry fee") as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(["Any", "Free entry", "Up to RM20", "Up to RM50", "Up to RM100"]);
+    expect(within(form).getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("/tournaments?sport=badminton");
     expect(screen.getByRole("navigation", { name: "Competitions" })).toBeTruthy();
+  });
+
+  it("tournaments: with no filter on, More filters is closed and nothing offers to clear", async () => {
+    lists.tournaments = [tournament()];
+    lists.tournamentSports = ["badminton"];
+    lists.areas = ["Cheras", "Damansara"];
+    render(await TournamentsPage({ searchParams: Promise.resolve({}) }));
+    const more = screen.getByTestId("more-filters") as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more.querySelector("summary")!.textContent).toBe("More filters");
+    expect(screen.getByLabelText("Area")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
+    expect(lists.asked[0]).toMatchObject({ open: false, closingSoon: false, placesLeft: false, area: undefined, from: undefined, maxFee: undefined });
+  });
+
+  it("tournaments: entries closing soon and free entry are asked as such; dates that end before they begin lose their end", async () => {
+    lists.tournaments = [];
+    lists.tournamentSports = ["badminton"];
+    render(await TournamentsPage({ searchParams: Promise.resolve({ entries: "soon", fee: "free", from: "2026-12-20", to: "2026-12-01" }) }));
+    expect(lists.asked[0]).toMatchObject({ open: false, closingSoon: true, maxFee: 0, from: "2026-12-20", to: undefined });
+  });
+
+  it("box leagues, team leagues and ladders ask their own filters of their lists, and only those", async () => {
+    lists.leagues = [league];
+    lists.leagueSports = ["badminton"];
+    render(await LeaguesPage({ searchParams: Promise.resolve({ area: "Damansara", from: "2026-12-01", format: "doubles", level: "beginner", entries: "open", fee: "10", legs: "2" }) }));
+    expect(lists.asked.at(-1)).toEqual({ sport: undefined, area: "Damansara", from: "2026-12-01", to: undefined, teamSize: 2, level: "beginner", forming: true, venueIds: undefined });
+    expect([...(screen.getByLabelText("Entries") as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(["All", "Join before the season starts"]);
+    cleanup();
+    lists.teamLeagues = [teamLeague];
+    lists.teamLeagueSports = ["futsal"];
+    render(await TeamLeaguesPage({ searchParams: Promise.resolve({ area: "Cheras", legs: "1", level: "competitive", entries: "open", members: "no", from: "2026-12-01" }) }));
+    expect(lists.asked.at(-1)).toEqual({ sport: undefined, area: "Cheras", legs: 1, level: "competitive", open: true, notMembersOnly: true, venueIds: undefined });
+    // A league of teams has no dates to choose by.
+    expect((screen.getByTestId("list-filters") as HTMLFormElement).elements.namedItem("from")).toBeNull();
+    cleanup();
+    lists.ladders = [ladder];
+    lists.ladderSports = ["squash"];
+    lists.venues = [
+      { id: 4, name: "Court House" },
+      { id: 5, name: "Squash Hub" },
+    ];
+    render(await LaddersPage({ searchParams: Promise.resolve({ venue: "5", audience: "juniors", who: "women", format: "doubles" }) }));
+    expect(lists.asked.at(-1)).toEqual({ sport: undefined, area: undefined, venueId: 5, audience: "juniors", who: "women", venueIds: undefined });
+    expect((screen.getByLabelText("Venue") as HTMLSelectElement).value).toBe("5");
+    expect(screen.getByTestId("ladder-card")).toBeTruthy();
   });
 
   it("tournaments: an unknown filter value is ignored, not passed on", async () => {

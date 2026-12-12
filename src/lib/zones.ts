@@ -1,6 +1,7 @@
 import tzlookup from "@photostructure/tz-lookup";
 import { getDb } from "./db.ts";
 import { region } from "./region.ts";
+import { addDays, todayISO } from "./time.ts";
 
 /**
  * Which time zone a venue is in. Server only: the boundaries come with the
@@ -66,4 +67,32 @@ export async function setVenueZone(venueId: number, zone: unknown): Promise<{ ok
   const done = await getDb().prepare("UPDATE venues SET time_zone = ? WHERE id = ?").run(zone, venueId);
   if (done.changes === 0) return { ok: false, error: "Venue not found." };
   return { ok: true, settings: (await zoneSettings(venueId))! };
+}
+
+/**
+ * The day it is at each venue (YYYY-MM-DD), `days` on, as SQL over the column holding a venue's id: for a public list that
+ * narrows by a venue-local date in its own query, before its LIMIT (docs/features/tournaments.md#finding-competitions,
+ * B116). Every venue's zone is one of the country's (`venueZoneOf`), so while those zones agree on the date (always, in a
+ * country with one offset) it is that date, read from nothing; otherwise each venue's zone is worked out as everywhere
+ * else and the venues are grouped by their date, ids written into the SQL as the whole numbers they are.
+ */
+export async function venueDaySql(venueIdColumn: string, days = 0): Promise<{ sql: string; params: string[] }> {
+  const r = region();
+  const shift = (date: string) => addDays(date, days);
+  const dates = new Set([r.timeZone, ...r.timeZones].map((z) => todayISO(z)));
+  if (dates.size === 1) return { sql: "?", params: [shift([...dates][0])] };
+  const venues = (await getDb().prepare("SELECT id, time_zone, lat, lng FROM venues").all()) as {
+    id: number;
+    time_zone: string | null;
+    lat: number | null;
+    lng: number | null;
+  }[];
+  const byDate = new Map<string, number[]>();
+  for (const v of venues) {
+    const date = todayISO(venueZoneOf(v));
+    byDate.set(date, [...(byDate.get(date) ?? []), Number(v.id)]);
+  }
+  const whens = [...byDate].map(([, ids]) => `WHEN ${venueIdColumn} IN (${ids.filter(Number.isInteger).join(",")}) THEN ?`);
+  if (whens.length === 0) return { sql: "?", params: [shift(todayISO(r.timeZone))] };
+  return { sql: `(CASE ${whens.join(" ")} ELSE ? END)`, params: [...[...byDate.keys()].map(shift), shift(todayISO(r.timeZone))] };
 }

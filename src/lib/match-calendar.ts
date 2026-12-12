@@ -31,17 +31,28 @@ const timed = (m: MatchCalendarInfo) => Number.isInteger(m.startMin) && (m.minut
  * What a calendar shows of one of the account's matches, in its language: the competition and the other side as the
  * public sees them, and whom it is for where the account plays it for somebody it acts for (their name, which only
  * this account is shown: lib/my-matches.ts `forName`); the court and venue; the match's page on `origin`.
+ *
+ * A match between two sides the account answers for (B149) is one event, as it is one row in *Your matches*: the other
+ * side by the name the account may see (`opponent`), and marked as both sides the account's, naming each person it acts
+ * for on either side (`forName`, `alsoFor`), as Play does; a side of its own, or one it partners, adds no name.
  */
 export function matchCalendarInfo(t: T, m: MyMatch, origin: string): MatchCalendarInfo | null {
   if (!m.date) return null;
   const what = m.opponent ? t("ym.icsSummary", { event: m.event, name: m.opponent }) : m.event;
+  const names = m.alsoFor ? [...new Set([m.forName, m.alsoFor.forName].filter((n): n is string => Boolean(n)))].join(", ") : "";
   return {
     key: m.key,
     date: m.date,
     startMin: m.startMin,
     minutes: m.minutes,
     timeZone: m.timeZone,
-    summary: m.forName ? t("ym.icsFor", { summary: what, name: m.forName }) : what,
+    summary: m.alsoFor
+      ? names
+        ? t("ym.icsBoth", { summary: what, names })
+        : t("ym.icsBothSides", { summary: what })
+      : m.forName
+        ? t("ym.icsFor", { summary: what, name: m.forName })
+        : what,
     location: [m.court, m.venueName].filter(Boolean).join(", "),
     url: `${origin}${m.link}`,
     siteName: t.site,

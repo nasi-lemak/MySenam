@@ -27,19 +27,10 @@ import { PartnerInvite, PartneredEntries } from "@/components/PartnerInvite";
 import type { PartnerState } from "@/lib/entry-partners";
 import { DateWords } from "@/components/DateWords";
 import { tournamentFormatLabel } from "@/components/competitions/labels";
+import { cardDate, statusLabel, tournamentShareText, tournamentWhen } from "@/components/competitions/shared";
+import { takesEntries, tournamentStatus, venueToday } from "@/lib/competition-status";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
-
-/**
- * A tournament as a WhatsApp message: its name, venue and dates, and the page to enter at while entries are open, or the
- * live board once the draw is made. Only what the public page already shows.
- */
-function tournamentMessage(t: T, x: TournamentDetail): string {
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const when = t("tour.when", { from: x.startsOn, to: x.endsOn, start: formatMinute(x.startMin, t.locale), end: formatMinute(x.endMin, t.locale) });
-  if (x.status === "drawn" && x.format !== "performance") return t("tour.shareLive", { name: x.name, venue: x.venueName, link: `${origin}/tournaments/${x.id}/live` });
-  return t(x.status === "open" ? "tour.shareOpen" : "tour.share", { name: x.name, venue: x.venueName, when, link: `${origin}/tournaments/${x.id}` });
-}
 
 /**
  * One tournament, for anybody: what it is, who has entered, and once the
@@ -136,6 +127,9 @@ export default function TournamentPage() {
   const tally = x.rules.scoring.kind === "tally";
   const byPoints = x.rules.scoring.rankBy.includes("points");
   const formatLabel = tournamentFormatLabel(t, x);
+  // The day at the venue: the status, the dates and the share message all count from it, as the cards do (B116, B117).
+  const today = venueToday(x);
+  const status = tournamentStatus(x, today);
   // The side of a match this account answers for: its own entry, or one it made for somebody it acts for (never both).
   const ours = new Set([...(data.mine ? [data.mine.id] : []), ...(data.managed ?? []).map((e) => e.id), ...(data.partnered ?? []).map((p) => p.entryId)]);
   const ourSide = (m: Match): number | null => {
@@ -162,16 +156,18 @@ export default function TournamentPage() {
           <Link href={`/venue/${x.venueId}`} className="underline">
             {x.venueName}
           </Link>{" "}
-          · {t("tour.when", { from: x.startsOn, to: x.endsOn, start: formatMinute(x.startMin, t.locale), end: formatMinute(x.endMin, t.locale) })}
+          · {tournamentWhen(t, x, today)}
         </p>
         <p className="mt-1 text-sm text-slate-500">
           {x.category !== "open" && `${t(`cat.${x.category}`)} · `}
           {x.entryKind === "team" ? t("tour.teams") : x.teamSize === 2 ? t("tour.doubles") : t("tour.singles")} · {formatLabel}
           {x.level && ` · ${t(`games.level.${x.level}`)}`} · {x.entryFee > 0 ? t("tour.fee", { amount: x.entryFee.toFixed(2) }) : t("tour.free")} ·{" "}
-          {t(`tour.status.${x.status}`)}
+          <span data-testid="tournament-status" data-state={status.state}>
+            {statusLabel(t, "tournament", status)}
+          </span>
         </p>
         {x.competition && <p className="mt-1 text-sm font-medium text-slate-700">{t("tour.division", { name: x.competition.name })}</p>}
-        {eligibilityLine(t, x) && <p className="mt-1 text-sm text-slate-600">{eligibilityLine(t, x)}</p>}
+        {eligibilityLine(t, x, today) && <p className="mt-1 text-sm text-slate-600">{eligibilityLine(t, x, today)}</p>}
         {x.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{x.description}</p>}
         {x.rated && <p className="mt-2 text-sm text-slate-600">{t("rt.ratedNote")}</p>}
         {champion && <p className="mt-3 text-lg font-bold text-brand-700">🏆 {t("tour.champion", { name: champion })}</p>}
@@ -184,7 +180,7 @@ export default function TournamentPage() {
         )}
         {x.status !== "cancelled" && x.status !== "finished" && (
           <p className="mt-2">
-            <WhatsAppShare testId="tournament-share" label={t("share.whatsapp")} text={tournamentMessage(t, x)} />
+            <WhatsAppShare testId="tournament-share" label={t("share.whatsapp")} text={tournamentShareText(t, x, today, typeof window === "undefined" ? "" : window.location.origin)} />
           </p>
         )}
       </div>
@@ -298,7 +294,7 @@ export default function TournamentPage() {
                 <li key={m.id} id={`match-${m.id}`} className="flex scroll-mt-20 flex-wrap gap-x-3 py-1.5">
                   <span className="w-36 shrink-0 text-slate-500">
                     {x.swiss && `${t("swiss.ui.round", { n: m.round })} · `}
-                    {m.date} {formatMinute(m.minute!, t.locale)}, {m.courtName}
+                    {m.date && cardDate(t, m.date, today, true)} {formatMinute(m.minute!, t.locale)}, {m.courtName}
                   </span>
                   <span className="flex-1">
                     {m.bracket !== "main" && (
@@ -449,7 +445,7 @@ function Performances({ t, x, names }: { t: T; x: TournamentDetail; names: Map<n
             <h3 className="font-semibold">
               {m.stage === "final" ? t("tour.final") : t("tour.heat", { n: m.position })}
               <span className="ml-2 text-xs font-normal text-slate-500">
-                {m.date} {m.minute !== null && formatMinute(m.minute, t.locale)}, {m.courtName}
+                {m.date && cardDate(t, m.date, venueToday(x), true)} {m.minute !== null && formatMinute(m.minute, t.locale)}, {m.courtName}
               </span>
             </h3>
             <table className="mt-1 w-full">
@@ -580,7 +576,7 @@ function CountedPerformances({
             <h3 className="font-semibold">
               {m.stage === "final" ? t("tour.final") : p.swiss ? t("swpf.ui.group", { round: m.round, n: m.position }) : t("ctp.group", { n: m.position })}
               <span className="ml-2 text-xs font-normal text-slate-500">
-                {m.date} {m.minute !== null && formatMinute(m.minute, t.locale)}, {m.courtName}
+                {m.date && cardDate(t, m.date, venueToday(x), true)} {m.minute !== null && formatMinute(m.minute, t.locale)}, {m.courtName}
               </span>
             </h3>
             <div className="overflow-x-auto">
@@ -717,16 +713,16 @@ function minorOn(birth: string, day: string): boolean {
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0) < 18;
 }
 
-/** Who may enter, as a line: ages on the first day, members only, the last day for entries. */
-function eligibilityLine(t: T, x: TournamentDetail): string {
+/** Who may enter, as a line: ages on the first day, members only, the last day for entries; dates in the reader's language. */
+function eligibilityLine(t: T, x: TournamentDetail, today: string): string {
   const parts: string[] = [];
   if (x.ageRange) {
     const { min, max } = x.ageRange;
     const ages = min !== null && max !== null ? t("tour.agesBetween", { min, max }) : min !== null ? t("tour.agesOver", { min }) : t("tour.agesUnder", { max: max ?? 0 });
-    parts.push(t("tour.agesOn", { ages, date: x.startsOn }));
+    parts.push(t("tour.agesOn", { ages, date: cardDate(t, x.startsOn, today) }));
   }
   if (x.membersOnly) parts.push(t("tour.membersOnly"));
-  if (x.entriesCloseOn) parts.push(t("tour.entriesClose", { date: x.entriesCloseOn }));
+  if (x.entriesCloseOn) parts.push(t("tour.entriesClose", { date: cardDate(t, x.entriesCloseOn, today, true) }));
   return parts.join(" · ");
 }
 
@@ -838,7 +834,8 @@ function EnterBox({
       ))}
     </>
   );
-  if (x.status !== "open") return held;
+  // Entering is offered while the tournament takes entries on the venue's day, as its status says; `enterLocked` decides.
+  if (!takesEntries(tournamentStatus(x, venueToday(x)))) return held;
   if (!signedIn)
     return (
       <Link href={`/login?next=/tournaments/${x.id}`} className={`inline-block ${button}`}>
@@ -1017,7 +1014,7 @@ function EnterBox({
       {x.ageRange && x.entryKind === "team" && (
         <label className="flex items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" required checked={team.rosterOk} onChange={(e) => setTeam({ ...team, rosterOk: e.target.checked })} />
-          {t("tour.rosterEligible", { date: x.startsOn })}
+          {t("tour.rosterEligible", { date: cardDate(t, x.startsOn, venueToday(x)) })}
         </label>
       )}
       {minors && (

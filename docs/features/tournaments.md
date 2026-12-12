@@ -68,15 +68,42 @@ three leagues of teams, and four ladders, each with a link to its full list.
   competition alone. The sport chips come from one `SELECT DISTINCT` per list
   (`publicTournamentSports`, `publicLeagueSports`, `publicTeamLeagueSports`,
   `publicLadderSports`), not from reading the list a second time.
-- **Filters are addresses.** Each choice is a link, so back, forward and a
-  shared link give the same list. Every list has sport chips (every sport it
-  lists, and *All sports*; shown when there is a choice, and while a sport is
-  chosen so it can be undone). Tournaments also have `?format=singles|doubles|teams`
-  (the entry kind; a tournament from before entry kinds counts a pair of two
-  as doubles) and `?entries=open` (taking entries now: open, and its last day
-  for entries, or with none its first day, not passed). An unknown value is
-  ignored. No other filter is offered, because no other is in the lists'
-  queries yet ([roadmap](../roadmap/roadmap.md)).
+- **Filters are addresses** (`src/lib/competition-filters.ts`). Every choice
+  is a parameter of the list's address, so back, forward and a shared link give
+  the same list, and `GET /api/tournaments` (and the others) read the same
+  parameters the same way. Each is a field of the list function's own filter
+  (`publicTournaments` and the others), applied in its query before its `limit`,
+  never to a page already read; only what a list's query honours is offered for
+  it, and a value not understood is ignored (a span whose end is before its
+  start loses its end).
+  - *Prominent on every list*: sport chips (every sport it lists, and *All
+    sports*; shown when there is a choice, and while a sport is chosen so it can
+    be undone); the area (`?area=`, the venue's area as written, offered when
+    the list has more than one); on tournaments and box leagues the days,
+    *From* and *Until* (`?from=&to=`: a tournament with a day in the span; a box
+    league whose season forming or being played has one); on ladders also the
+    venue running it (`?venue=`).
+  - *More filters*, a disclosure that says how many are in force and opens when
+    any is: on tournaments `?entries=open` (taking entries: open, and its last
+    day for entries, or with none its first day, not passed in the venue's own
+    day) or `?entries=soon` (that day within the three days of decision D1),
+    `?places=left` (taking entries with fewer entered than its places),
+    `?format=singles|doubles|teams` (the entry kind; a tournament from before
+    entry kinds counts a pair of two as doubles), `?category=`, `?level=` (set
+    to it, or to no level, as games are found) and `?fee=free|20|50|100` (the
+    entry fee up to that amount; any whole amount is honoured); on box leagues
+    `?entries=open` (no season being played, so a player joining now plays from
+    the first), `?format=singles|doubles` and `?level=`; on team leagues
+    `?entries=open` (taking teams, its last day for entries not passed in the
+    venue's day, places left), `?legs=1|2` (fixtures once, or home and away),
+    `?level=` and `?members=no` (open to everyone, members-only leagues left
+    out); on ladders `?audience=adults|juniors` and `?who=women|men` (for them,
+    or for anyone).
+  - *Show* applies the form (a plain `GET`, so it works without JavaScript);
+    *Clear filters* keeps only the sport. Not offered, because no list's data
+    holds it: a filter by a date for the last day for entries (*Entries close
+    soon* stands for it), a team league's category, or a ladder's club apart
+    from its venue ([roadmap](../roadmap/roadmap.md)).
 - **One card per kind, one visual language** (`src/components/competitions/`):
   a frame, a status badge and dates written the same way, each card leading
   with what its decision needs. Dates are in the visitor's language
@@ -104,8 +131,17 @@ three leagues of teams, and four ladders, each with a link to its full list.
 - **One status per competition** (`src/lib/competition-status.ts`), worked out
   from stored fields only and **for display only**: `enterLocked`,
   `enterTeam`, a league's join and a ladder's join check again, under their
-  locks and in the venue's own time zone, and a list is never a promise of a
-  place. The status is said in words; its colour only repeats them.
+  locks, and a list is never a promise of a place. Its days are the venue's
+  own: each competition carries its venue's time zone (`venueZoneOf`), the
+  cards, the detail pages and their descriptions count today there
+  (`venueToday`), and the lists' *entries open*, *close soon* and *places
+  left* filters compare in SQL with each venue's own day (`venueDaySql` in
+  `src/lib/zones.ts`), as entering does. The card, the competition's own
+  page and its share message say the same status: a tournament's page shows
+  it in the same words, offers *Enter* only while it takes entries (open,
+  closing soon, or full with a waiting list; entering itself still decides),
+  and its WhatsApp message says entries are open only then; a team league's
+  page likewise. The status is said in words; its colour only repeats them.
   - A tournament is *Entries open* while it is open, up to its last day for
     entries, or with none to the end of its first day (as the scheduler closes
     it, ADR 0059); *Entries close soon* when that day is within three days
@@ -128,8 +164,8 @@ three leagues of teams, and four ladders, each with a link to its full list.
 - **Empty lists say which empty.** Nothing listed at all says venues run
   these and list them here, with *Find a game* and *Find a venue*; nothing for
   the sport chosen while other sports have some says so, with *All sports* and
-  a game and a venue of that sport; nothing for the tournaments' other filters
-  offers *Clear filters*.
+  a game and a venue of that sport; nothing for the other filters, on any list,
+  says so and offers *Clear filters*.
 - **A competition's page for search engines and shared links** (**decision
   D3, 6 December 2026**): each detail page (`/tournaments/:id`,
   `/tournaments/:id/live`, `/leagues/:id`, `/team-leagues/:id`,
@@ -2928,7 +2964,10 @@ for changes (every half hour where it honours the hint): `/api/match-calendar/<t
 list above that has a day: at its time with the hour's reminder, or for the whole day while only the day is known (a
 box league's match, which has no day, is not in it). Each event is the one the match's own calendar file has (the
 same UID, title, place and link, `src/lib/match-calendar.ts`); a match played for somebody the account acts for says
-whom it is for (*for Aina Lee*), in the feed and the file alike, since both are that account's own. A match leaves the
+whom it is for (*for Aina Lee*), in the feed and the file alike, since both are that account's own. A match between two
+sides the account answers for is one event, as it is one item in the list (B149): its title says both sides are the
+account's and names each of them it may see in full (*(both sides yours: Aina Lee, Ben Lee)*), or only that both sides
+are its own where neither is a person it acts for (two teams it captains). A match leaves the
 feed once it is settled, as it leaves the list. Its words are in the language the account last used the site in.
 
 The address is kept as the [staff calendar's](../integrations/messaging.md#bookings-in-staffs-own-calendar) is: a long random token, found
@@ -3003,7 +3042,7 @@ nothing at all when there is none
 | Part | Code | Tests |
 | ---- | ---- | ----- |
 | Tournaments, the draw, results, corrections, leaving | `src/lib/tournaments.ts`, `src/lib/brackets.ts` | `tests/tournaments.test.ts`, `tests/brackets.test.ts`, `tests/fixtures.test.ts` |
-| Finding competitions: the four lists, their venue rule, `limit`, batched reads, sport chips, the tournaments' filters, cards, one status each, empty states, detail pages' metadata, an owed fee holding the place | `src/lib/competition-status.ts`, `publicTournaments` and `publicTournamentSports` in `src/lib/tournaments.ts` (and the same in `src/lib/leagues.ts`, `src/lib/team-leagues.ts`, `src/lib/ladders.ts`), `src/components/competitions/`, `src/app/tournaments/page.tsx`, `src/app/leagues/page.tsx`, `src/app/team-leagues/page.tsx`, `src/app/ladders/page.tsx`, the `layout.tsx` beside each detail page | `tests/competition-lists.test.ts`, `tests/competition-status.test.ts`, `tests/components/competition-cards.test.tsx`, `tests/components/tournament-fee-held.test.tsx` |
+| Finding competitions: the four lists, their venue rule, `limit`, batched reads, sport chips, each list's filters, cards, one status each in the venue's day, empty states, detail pages' metadata, an owed fee holding the place | `src/lib/competition-status.ts`, `src/lib/competition-filters.ts`, `venueDaySql` in `src/lib/zones.ts`, `publicTournaments` and `publicTournamentSports` in `src/lib/tournaments.ts` (and the same in `src/lib/leagues.ts`, `src/lib/team-leagues.ts`, `src/lib/ladders.ts`), `src/components/competitions/`, `src/app/tournaments/page.tsx`, `src/app/leagues/page.tsx`, `src/app/team-leagues/page.tsx`, `src/app/ladders/page.tsx`, the `layout.tsx` beside each detail page | `tests/competition-lists.test.ts`, `tests/competition-status.test.ts`, `tests/competition-filters.test.tsx`, `tests/components/competition-cards.test.tsx`, `tests/components/tournament-entry.test.tsx`, `tests/components/tournament-fee-held.test.tsx` |
 | Templates and rules | `src/lib/competition-templates.ts`, `src/lib/tournament-rules.ts` | `tests/competitions.test.ts` |
 | Competitions with divisions, who may enter | `src/lib/competitions.ts` | `tests/divisions.test.ts`, `tests/components/tournament-entry.test.tsx` |
 | Performance events | `src/lib/performance-math.ts` | `tests/competitions.test.ts` |

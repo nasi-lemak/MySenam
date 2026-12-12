@@ -251,6 +251,8 @@ export interface Ladder {
   venueId: number;
   venueName: string;
   area: string;
+  /** The venue's time zone: the day its dates are counted in (`venueToday`). */
+  timeZone: string;
   name: string;
   sport: Sport;
   teamSize: 1 | 2;
@@ -435,7 +437,7 @@ export interface MyPlace {
 // ------------------------------------------------------------ reading
 
 const L_SELECT = `
-  SELECT l.*, v.name AS venue_name, v.area,
+  SELECT l.*, v.name AS venue_name, v.area, v.time_zone AS venue_time_zone, v.lat AS venue_lat, v.lng AS venue_lng,
          (SELECT COUNT(*)::int FROM ladder_players p WHERE p.ladder_id = l.id AND p.status = 'active') AS player_count
     FROM ladders l JOIN venues v ON v.id = l.venue_id`;
 
@@ -444,6 +446,9 @@ interface LRow {
   venue_id: number;
   venue_name: string;
   area: string;
+  venue_time_zone: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
   name: string;
   sport: Sport;
   team_size: number;
@@ -544,6 +549,7 @@ function ladderOf(r: LRow, season: SeasonRow | null, courtIds: number[]): Ladder
     venueId: r.venue_id,
     venueName: r.venue_name,
     area: r.area,
+    timeZone: venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng }),
     name: r.name,
     sport: r.sport,
     teamSize: r.team_size === 2 ? 2 : 1,
@@ -591,29 +597,41 @@ export interface PublicLadderFilter {
   sport?: Sport;
   /** A storefront's own venues: none means none. */
   venueIds?: number[];
+  /** The venue's area, as the venue wrote it. */
+  area?: string;
+  /** One venue's (the club that runs it). */
+  venueId?: number;
+  /** For adults, or for juniors. */
+  audience?: "adults" | "juniors";
+  /** Open to women (or men): for anyone, or for them only, as a game's who is found. */
+  who?: "women" | "men";
   /** At most this many, by name; 100 when not given (`listLimit`). */
   limit?: number;
 }
 
 /** The rule a public list of ladders follows, as SQL over `l` and `v`; null where a storefront has no venues. */
-function publicLadderWhere(filter: PublicLadderFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
+function publicLadderWhere(filter: PublicLadderFilter, opts: { withSport?: boolean; withPlace?: boolean } = {}): { where: string; params: (string | number)[] } | null {
   const clauses = [listRule(filter.venueIds), "l.status = 'open'"];
   const params: (string | number)[] = [];
-  if (opts.withSport && filter.sport) {
-    clauses.push("l.sport = ?");
-    params.push(filter.sport);
-  }
+  const add = (clause: string, ...values: (string | number)[]) => {
+    clauses.push(clause);
+    params.push(...values);
+  };
+  if (opts.withSport !== false && filter.sport) add("l.sport = ?", filter.sport);
   if (filter.venueIds) {
     if (filter.venueIds.length === 0) return null;
-    clauses.push(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
-    params.push(...filter.venueIds);
+    add(`l.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`, ...filter.venueIds);
   }
+  if (opts.withPlace !== false && filter.area) add("v.area = ?", filter.area);
+  if (opts.withPlace !== false && filter.venueId) add("l.venue_id = ?", filter.venueId);
+  if (filter.audience) add("l.audience = ?", filter.audience);
+  if (filter.who) add("(l.who = 'anyone' OR l.who = ?)", filter.who);
   return { where: clauses.join(" AND "), params };
 }
 
-/** Ladders the public can see and join: open, at venues customers can reach. */
+/** Ladders the public can see and join: open, at venues customers can reach; every filter in the query, before its limit. */
 export async function publicLadders(filter: PublicLadderFilter = {}): Promise<Ladder[]> {
-  const rule = publicLadderWhere(filter, { withSport: true });
+  const rule = publicLadderWhere(filter);
   if (!rule) return [];
   const rows = (await getDb().prepare(`${L_SELECT} WHERE ${rule.where} ORDER BY l.name, l.id LIMIT ${listLimit(filter.limit)}`).all(...rule.params)) as LRow[];
   return toLadders(rows);
@@ -627,6 +645,19 @@ export async function publicLadderSports(filter: Omit<PublicLadderFilter, "sport
     .prepare(`SELECT DISTINCT l.sport FROM ladders l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY l.sport`)
     .all(...rule.params)) as { sport: Sport }[];
   return rows.map((r) => r.sport);
+}
+
+/**
+ * The areas, and the venues, of the ladders `publicLadders` would list in any area and at any venue: the page's area and
+ * venue choices, in one query.
+ */
+export async function publicLadderPlaces(filter: Omit<PublicLadderFilter, "area" | "venueId" | "limit"> = {}): Promise<{ areas: string[]; venues: { id: number; name: string }[] }> {
+  const rule = publicLadderWhere(filter, { withPlace: false });
+  if (!rule) return { areas: [], venues: [] };
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT v.id, v.name, v.area FROM ladders l JOIN venues v ON v.id = l.venue_id WHERE ${rule.where} ORDER BY v.name, v.id`)
+    .all(...rule.params)) as { id: number; name: string; area: string }[];
+  return { areas: [...new Set(rows.map((r) => r.area).filter(Boolean))].sort(), venues: rows.map((r) => ({ id: r.id, name: r.name })) };
 }
 
 export interface PlayerRow {

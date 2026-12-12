@@ -1,17 +1,18 @@
 import type { T } from "@/lib/i18n";
-import { ladderStatus } from "@/lib/competition-status";
+import { ladderStatus, venueToday } from "@/lib/competition-status";
 import type { Ladder } from "@/lib/ladders";
 import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, placeLine, statusDate } from "./shared";
 
 /** What a ladder card reads: a `Ladder` from `publicLadders` has it all. */
-export type LadderCardData = Pick<Ladder, "id" | "name" | "sport" | "venueName" | "area" | "kind" | "teamSize" | "audience" | "who" | "level" | "players" | "settings" | "season" | "status">;
+export type LadderCardData = Pick<Ladder, "id" | "name" | "sport" | "venueName" | "area" | "timeZone" | "kind" | "teamSize" | "audience" | "who" | "level" | "players" | "settings" | "season" | "status">;
 
 /**
  * A club ladder on a list (brief §25, §26): how challenges work (how far up, how long to answer and to play, how soon the same
  * two meet again), who it is for and the season. Who a person may challenge is theirs alone, on the ladder's page once they
  * are on it; a card shows no challenge and no rank. A ladder takes no fee, so the card names none.
  */
-export function LadderCard({ t, ladder: x, today, heading }: { t: T; heading?: CardHeading; ladder: LadderCardData; today: string }) {
+export function LadderCard({ t, ladder: x, today: given, heading }: { t: T; heading?: CardHeading; ladder: LadderCardData; today?: string }) {
+  const today = given ?? venueToday(x);
   const status = ladderStatus(x);
   const when = statusDate(t, status, today);
   return (

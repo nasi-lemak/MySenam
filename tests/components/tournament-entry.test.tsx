@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "21" }) }));
 
 import TournamentPage from "../../src/app/tournaments/[id]/page";
+import { TournamentCard } from "../../src/components/competitions/TournamentCard";
+import { translator } from "../../src/lib/i18n";
 import { DEFAULT_RULES } from "../../src/lib/tournament-rules";
 
 /**
@@ -18,6 +20,7 @@ const division = {
   venueId: 1,
   venueName: "Arena Damansara",
   area: "Damansara",
+  timeZone: "Asia/Kuala_Lumpur",
   name: "Under 16 Doubles",
   sport: "badminton",
   format: "round_robin",
@@ -58,7 +61,11 @@ const division = {
 };
 
 const posts: Record<string, unknown>[] = [];
+// The page counts its status from the day at the venue (B116, B117): a week before entries close there.
+const BEFORE_ENTRIES_CLOSE = new Date("2026-11-20T04:00:00Z");
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(BEFORE_ENTRIES_CLOSE);
   posts.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -68,14 +75,18 @@ beforeEach(() => {
     })
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("a division's public page", () => {
   it("names its competition and who may enter, and sends the dates of birth an age range asks for", async () => {
     const { container } = render(<TournamentPage />);
     await act(async () => {});
     expect(screen.getByText("A division of Junior Open")).toBeTruthy();
-    expect(screen.getByText("Ages 10 to 15 on 2026-12-05 · Members only · Entries close 2026-11-28")).toBeTruthy();
+    // Dates in the visitor's language, never as stored (B115).
+    expect(screen.getByText("Ages 10 to 15 on 5 Dec · Members only · Entries close Sat, 28 Nov")).toBeTruthy();
     fireEvent.change(container.querySelector("input:not([type])")!, { target: { value: "Mei Ling" } });
     const dates = container.querySelectorAll('input[type="date"]');
     expect(dates).toHaveLength(2);
@@ -200,5 +211,66 @@ describe("an entry the server refuses", () => {
     fireEvent.click(screen.getByRole("button", { name: /Enter/ }));
     await act(async () => {});
     expect(screen.getByRole("alert").textContent).toBe("Dara Tester is 76 on 2026-12-05: this is for ages 18 to 40.");
+  });
+});
+
+describe("the page, its share message and its card say the same status, counted on the venue's day (B116, B117)", () => {
+  const t = translator("en");
+  // 17:00 UTC on 28 November, the last day for entries: already 01:00 on the 29th in Kuala Lumpur, still the 28th in UTC.
+  const AT_THE_DEADLINE = new Date("2026-11-28T17:00:00Z");
+  const view = async (over: Record<string, unknown>) => {
+    const tournament = { ...division, competition: null, ageRange: null, membersOnly: false, ...over };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ tournament, mine: null, signedIn: true }) })));
+    const page = render(<TournamentPage />);
+    await act(async () => {});
+    const share = new URL(screen.getByTestId("tournament-share").getAttribute("href")!).searchParams.get("text")!;
+    const result = {
+      status: screen.getByTestId("tournament-status").getAttribute("data-state"),
+      words: screen.getByTestId("tournament-status").textContent,
+      header: screen.getByRole("heading", { level: 1 }).parentElement!.textContent!,
+      share,
+      enter: screen.queryByRole("button", { name: /Enter/ }) !== null,
+    };
+    page.unmount();
+    render(<TournamentCard t={t} tournament={tournament as never} />);
+    const card = screen.getByTestId("competition-status");
+    const fromCard = { status: card.getAttribute("data-state"), words: card.textContent };
+    cleanup();
+    return { ...result, card: fromCard };
+  };
+
+  it("at a venue in Kuala Lumpur, entries have closed: no entering, no 'entries are open', on the page and the card alike", async () => {
+    vi.setSystemTime(AT_THE_DEADLINE);
+    const v = await view({ timeZone: "Asia/Kuala_Lumpur" });
+    expect(v.status).toBe("closed");
+    expect(v.words).toBe("Entries closed");
+    expect(v.card).toEqual({ status: "closed", words: "Entries closed" });
+    expect(v.enter).toBe(false);
+    expect(v.share).not.toContain("Entries are open");
+    expect(v.share).toBe(`Under 16 Doubles at Arena Damansara, Sat, 5 Dec, 9:00 AM–6:00 PM: ${window.location.origin}/tournaments/21`);
+  });
+
+  it("at a venue on UTC, the same instant is still the last day: entries close today, on the page, the card and the message", async () => {
+    vi.setSystemTime(AT_THE_DEADLINE);
+    const v = await view({ timeZone: "UTC" });
+    expect(v.status).toBe("closing_soon");
+    expect(v.card).toEqual({ status: "closing_soon", words: "Entries close soon" });
+    expect(v.enter).toBe(true);
+    expect(v.share).toContain(`Entries are open: ${window.location.origin}/tournaments/21`);
+  });
+
+  it("full, it takes entries onto the waiting list without saying entries are open", async () => {
+    const v = await view({ entered: 16 });
+    expect(v.status).toBe("waitlist");
+    expect(v.card.status).toBe("waitlist");
+    expect(v.enter).toBe(true);
+    expect(v.share).not.toContain("Entries are open");
+  });
+
+  it("writes every date on the page in the visitor's language, never as stored (B115)", async () => {
+    const v = await view({ ageRange: { min: 10, max: 15 }, startsOn: "2026-12-05", endsOn: "2026-12-06" });
+    expect(v.header).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(v.header).toContain("5 Dec to 6 Dec, 9:00 AM–6:00 PM each day");
+    expect(v.share).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });

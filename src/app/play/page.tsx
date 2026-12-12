@@ -146,11 +146,11 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         {view.mode === "games" ? (
           <PlayGames t={t} games={view.games} anyGames={view.sports.length > 0} sport={sport} signedIn={signedIn} today={today} />
         ) : view.mode === "tournaments" ? (
-          <PlayTournaments t={t} list={view.list} anyOpen={view.sports.length > 0} sport={sport} today={today} mine={mine} />
+          <PlayTournaments t={t} list={view.list} anyOpen={view.sports.length > 0} sport={sport} mine={mine} />
         ) : view.mode === "leagues" ? (
-          <PlayLeagues t={t} box={view.box} team={view.team} anyListed={view.sports.length > 0} sport={sport} today={today} mine={mine} />
+          <PlayLeagues t={t} box={view.box} team={view.team} anyListed={view.sports.length > 0} sport={sport} mine={mine} />
         ) : (
-          <PlayLadders t={t} list={view.list} anyListed={view.sports.length > 0} sport={sport} today={today} mine={mine} />
+          <PlayLadders t={t} list={view.list} anyListed={view.sports.length > 0} sport={sport} mine={mine} />
         )}
       </div>
 

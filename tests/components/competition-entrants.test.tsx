@@ -64,6 +64,9 @@ const girls = {
 const posts: Record<string, unknown>[] = [];
 let answer: Record<string, unknown> = {};
 beforeEach(() => {
+  // Before the tournament's first day at its venue: the page offers entering only while its status takes entries (B117).
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-20T04:00:00Z"));
   posts.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -73,7 +76,10 @@ beforeEach(() => {
     })
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("a guardian on a tournament's page", () => {
   it("chooses who is entering, says a participant's gender in a women's event, and sees the entry made for them", async () => {

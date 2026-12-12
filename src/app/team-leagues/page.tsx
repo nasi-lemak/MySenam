@@ -1,14 +1,13 @@
-import { isKnownActivity } from "@/lib/activity-registry";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { listAddress, narrowedBy, readListQuery, teamLeagueFilter } from "@/lib/competition-filters";
 import { serverT } from "@/lib/locale";
 import { siteOrigin } from "@/lib/seo";
-import { publicTeamLeagues, publicTeamLeagueSports } from "@/lib/team-leagues";
+import { publicTeamLeagueAreas, publicTeamLeagues, publicTeamLeagueSports } from "@/lib/team-leagues";
 import { currentStorefront } from "@/lib/storefront";
-import { todayISO } from "@/lib/time";
 import { CompeteNav } from "@/components/competitions/CompeteNav";
 import { CompetitionEmpty } from "@/components/competitions/CompetitionEmpty";
-import { listHref, SportChips } from "@/components/competitions/ListFilters";
+import { CompetitionFilters, SportChips } from "@/components/competitions/ListFilters";
 import { TeamLeagueCard } from "@/components/competitions/TeamLeagueCard";
 
 export const dynamic = "force-dynamic";
@@ -19,17 +18,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Leagues of teams taking teams or under way, at venues customers can reach (lib/team-leagues.ts): `?sport=`
- * (docs/features/tournaments.md#finding-competitions).
+ * Leagues of teams taking teams or under way, at venues customers can reach (lib/team-leagues.ts;
+ * docs/features/tournaments.md#finding-competitions): the sport as chips, the area in view, taking teams, fixtures once or
+ * home and away, level and open to everyone behind *More filters*; each an address, each applied by `publicTeamLeagues`
+ * in its query.
  */
-export default async function TeamLeaguesPage({ searchParams }: { searchParams: Promise<{ sport?: string }> }) {
+export default async function TeamLeaguesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await serverT();
-  const { sport: raw } = await searchParams;
-  const sport = isKnownActivity(raw) ? raw : undefined;
+  const chosen = readListQuery("team-leagues", await searchParams);
+  const filter = teamLeagueFilter(chosen);
   const venueIds = (await currentStorefront())?.venueIds;
-  const [list, sports] = await Promise.all([publicTeamLeagues({ sport, venueIds }), publicTeamLeagueSports({ venueIds })]);
-  const today = todayISO();
-  const href = (s?: string) => listHref("/team-leagues", { sport: s });
+  const [list, sports, areas] = await Promise.all([
+    publicTeamLeagues({ ...filter, venueIds }),
+    publicTeamLeagueSports({ venueIds }),
+    publicTeamLeagueAreas({ venueIds, sport: filter.sport }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -42,14 +45,27 @@ export default async function TeamLeaguesPage({ searchParams }: { searchParams: 
           </Link>
         </p>
       </div>
-      <CompeteNav t={t} current="team-leagues" sport={sport} />
-      {sports.length > 0 && <SportChips t={t} sports={sports} current={sport} href={href} />}
+      <CompeteNav t={t} current="team-leagues" sport={filter.sport} />
+      {sports.length > 0 && (
+        <div className="space-y-3">
+          <SportChips t={t} sports={sports} current={filter.sport} href={(s) => listAddress("team-leagues", chosen, { sport: s ?? null })} />
+          <CompetitionFilters t={t} list="team-leagues" chosen={chosen} areas={areas} />
+        </div>
+      )}
       {list.length === 0 ? (
-        <CompetitionEmpty t={t} kind="team_league" anyListed={sports.length > 0} sport={sport} clearHref="/team-leagues" allSportsHref="/team-leagues" />
+        <CompetitionEmpty
+          t={t}
+          kind="team_league"
+          anyListed={sports.length > 0}
+          sport={filter.sport}
+          filtered={narrowedBy(chosen) > 0}
+          clearHref="/team-leagues"
+          allSportsHref={listAddress("team-leagues", chosen, { sport: null })}
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {list.map((x) => (
-            <TeamLeagueCard key={x.id} t={t} league={x} today={today} />
+            <TeamLeagueCard key={x.id} t={t} league={x} />
           ))}
         </div>
       )}

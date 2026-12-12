@@ -39,14 +39,14 @@ import { ACTS_FOR } from "./participants";
 import { listRule, OPEN_TO_CUSTOMERS } from "./listing";
 import { baseUrl, emailPlayer, sentences, type Written } from "./outbox";
 import { blockSlots, offerSlotPlace, releaseBlockTime, venueHours } from "./store";
-import { venueZoneOf } from "./zones";
+import { venueDaySql, venueZoneOf } from "./zones";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { formatMinute, hoursOf, instantOf, minutesOf } from "./interval";
 import { type CounterMethod, type Sport } from "./types";
 import type { Level } from "./games";
 import { isCategory, isPartnerGender, type Category } from "./who";
 import { money } from "./region";
-import { listLimit } from "./competition-status";
+import { CLOSING_SOON_DAYS, listLimit } from "./competition-status";
 import { groupResultsVoid, isFeedIn, parseRules, readRules, swissRefusal, type CompetitionRules, type OutReason, type OutStage } from "./tournament-rules";
 import { clockValue, englishOf, joinSaid, readStaffText, said, type StaffText, type StaffValue } from "./staff-text";
 import type { SwissDetail } from "./swiss";
@@ -97,6 +97,8 @@ export interface Tournament {
   venueId: number;
   venueName: string;
   area: string;
+  /** The venue's time zone: the day every date-derived status is counted in (`venueToday`, B116). */
+  timeZone: string;
   name: string;
   sport: Sport;
   format: Format;
@@ -294,9 +296,12 @@ export interface TournamentDetail extends Tournament {
   placings: { entryId: number; place: number }[] | null;
 }
 
+/** How many entries hold a place (not waiting): the count `entered` is, and a list's *places left* filter compares. */
+const ENTERED_SQL = "(SELECT COUNT(*)::int FROM tournament_entries e WHERE e.tournament_id = t.id AND e.status = 'entered')";
+
 const T_SELECT = `
-  SELECT t.*, v.name AS venue_name, v.area,
-         (SELECT COUNT(*)::int FROM tournament_entries e WHERE e.tournament_id = t.id AND e.status = 'entered') AS entered,
+  SELECT t.*, v.name AS venue_name, v.area, v.time_zone AS venue_time_zone, v.lat AS venue_lat, v.lng AS venue_lng,
+         ${ENTERED_SQL} AS entered,
          (SELECT COUNT(*)::int FROM tournament_entries e WHERE e.tournament_id = t.id AND e.status = 'waitlisted') AS waitlisted,
          ARRAY(SELECT court_id FROM tournament_courts tc WHERE tc.tournament_id = t.id ORDER BY court_id) AS court_ids,
          EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online,
@@ -308,6 +313,9 @@ interface TRow {
   venue_id: number;
   venue_name: string;
   area: string;
+  venue_time_zone: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
   name: string;
   sport: Sport;
   format: Format;
@@ -357,6 +365,7 @@ function toTournament(r: TRow): Tournament {
     venueId: r.venue_id,
     venueName: r.venue_name,
     area: r.area,
+    timeZone: venueZoneOf({ time_zone: r.venue_time_zone, lat: r.venue_lat, lng: r.venue_lng }),
     name: r.name,
     sport: r.sport,
     format: r.format,
@@ -453,44 +462,71 @@ export interface PublicTournamentFilter {
   sport?: Sport;
   /** A storefront's own venues: none means none. */
   venueIds?: number[];
+  /** The venue's area, as the venue wrote it. */
+  area?: string;
+  /** Played on a day from `from` to `to` (YYYY-MM-DD, either end open): its days and these overlap. */
+  from?: string;
+  to?: string;
   /** One player, a pair, or a team (a tournament from before entry kinds counts a pair of two as a pair). */
   entryKind?: EntryKind;
   /**
-   * Taking entries now: open, and its last day for entries (with none set, its first day) not passed today. For the list
-   * only: entering checks again, in the venue's own time zone, under the tournament's lock (`enterLocked`).
+   * Taking entries now: open, and its last day for entries (with none set, its first day) not passed today at its venue
+   * (`venueDaySql`, the day `tournamentStatus` counts from). For the list only: entering checks again, in the venue's own
+   * time zone, under the tournament's lock (`enterLocked`).
    */
   open?: boolean;
+  /** Taking entries, and they close within `CLOSING_SOON_DAYS` (decision D1): *Entries close soon*. */
+  closingSoon?: boolean;
+  /** Taking entries with a place left: an entry now gets a place, not the waiting list. */
+  placesLeft?: boolean;
+  category?: Category;
+  /** For players of this level: set to it, or set to no level (open to every level), as a game's level is found. */
+  level?: Level;
+  /** An entry fee of at most this (0: free entry). */
+  maxFee?: number;
   /** At most this many, soonest first; 100 when not given (`listLimit`). */
   limit?: number;
 }
 
 /** The rule a public list of tournaments follows, as SQL over `t` and `v`; null where a storefront has no venues. */
-function publicTournamentWhere(filter: PublicTournamentFilter, opts: { withSport: boolean }): { where: string; params: (string | number)[] } | null {
+async function publicTournamentWhere(
+  filter: PublicTournamentFilter,
+  opts: { withSport?: boolean; withArea?: boolean } = {}
+): Promise<{ where: string; params: (string | number)[] } | null> {
   const clauses = [listRule(filter.venueIds), "t.status <> 'cancelled'", "t.ends_on >= ?"];
   const params: (string | number)[] = [addDays(todayISO(), -7)];
-  if (opts.withSport && filter.sport) {
-    clauses.push("t.sport = ?");
-    params.push(filter.sport);
-  }
+  const add = (clause: string, ...values: (string | number)[]) => {
+    clauses.push(clause);
+    params.push(...values);
+  };
+  if (opts.withSport !== false && filter.sport) add("t.sport = ?", filter.sport);
   if (filter.venueIds) {
     if (filter.venueIds.length === 0) return null;
-    clauses.push(`t.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`);
-    params.push(...filter.venueIds);
+    add(`t.venue_id IN (${filter.venueIds.map(() => "?").join(",")})`, ...filter.venueIds);
   }
-  if (filter.entryKind) {
-    clauses.push("COALESCE(t.entry_kind, CASE WHEN t.team_size = 2 THEN 'pair' ELSE 'player' END) = ?");
-    params.push(filter.entryKind);
+  if (opts.withArea !== false && filter.area) add("v.area = ?", filter.area);
+  if (filter.from) add("t.ends_on >= ?", filter.from);
+  if (filter.to) add("t.starts_on <= ?", filter.to);
+  if (filter.entryKind) add("COALESCE(t.entry_kind, CASE WHEN t.team_size = 2 THEN 'pair' ELSE 'player' END) = ?", filter.entryKind);
+  if (filter.open || filter.closingSoon || filter.placesLeft) {
+    // The last day for entries against the day it is at the venue, as `tournamentStatus` counts it (B116).
+    const today = await venueDaySql("t.venue_id");
+    add(`t.status = 'open' AND COALESCE(t.entries_close_on, t.starts_on) >= ${today.sql}`, ...today.params);
+    if (filter.closingSoon) {
+      const soon = await venueDaySql("t.venue_id", CLOSING_SOON_DAYS);
+      add(`COALESCE(t.entries_close_on, t.starts_on) <= ${soon.sql}`, ...soon.params);
+    }
+    if (filter.placesLeft) clauses.push(`${ENTERED_SQL} < t.max_entries`);
   }
-  if (filter.open) {
-    clauses.push("t.status = 'open' AND COALESCE(t.entries_close_on, t.starts_on) >= ?");
-    params.push(todayISO());
-  }
+  if (filter.category) add("t.category = ?", filter.category);
+  if (filter.level) add("(t.level IS NULL OR t.level = ?)", filter.level);
+  if (filter.maxFee !== undefined && Number.isFinite(filter.maxFee)) add("t.entry_fee <= ?", Math.max(0, filter.maxFee));
   return { where: clauses.join(" AND "), params };
 }
 
-/** Tournaments the public can see: coming up, or just played, at venues customers can reach. */
+/** Tournaments the public can see: coming up, or just played, at venues customers can reach; every filter in the query, before its limit. */
 export async function publicTournaments(filter: PublicTournamentFilter = {}): Promise<Tournament[]> {
-  const rule = publicTournamentWhere(filter, { withSport: true });
+  const rule = await publicTournamentWhere(filter);
   if (!rule) return [];
   return (
     (await getDb()
@@ -501,12 +537,22 @@ export async function publicTournaments(filter: PublicTournamentFilter = {}): Pr
 
 /** The sports of the tournaments `publicTournaments` would list with every other filter but the sport: the page's sport chips, in one query. */
 export async function publicTournamentSports(filter: Omit<PublicTournamentFilter, "sport" | "limit"> = {}): Promise<Sport[]> {
-  const rule = publicTournamentWhere(filter, { withSport: false });
+  const rule = await publicTournamentWhere(filter, { withSport: false });
   if (!rule) return [];
   const rows = (await getDb()
     .prepare(`SELECT DISTINCT t.sport FROM tournaments t JOIN venues v ON v.id = t.venue_id WHERE ${rule.where} ORDER BY t.sport`)
     .all(...rule.params)) as { sport: Sport }[];
   return rows.map((r) => r.sport);
+}
+
+/** The areas of the tournaments `publicTournaments` would list with every other filter but the area: the page's area choice, in one query. */
+export async function publicTournamentAreas(filter: Omit<PublicTournamentFilter, "area" | "limit"> = {}): Promise<string[]> {
+  const rule = await publicTournamentWhere(filter, { withArea: false });
+  if (!rule) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT DISTINCT v.area FROM tournaments t JOIN venues v ON v.id = t.venue_id WHERE ${rule.where} AND v.area <> '' ORDER BY v.area`)
+    .all(...rule.params)) as { area: string }[];
+  return rows.map((r) => r.area);
 }
 
 export async function tournamentDetail(id: number, opts: { forStaff?: boolean } = {}): Promise<TournamentDetail | null> {

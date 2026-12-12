@@ -1,6 +1,6 @@
 import type { T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
-import { tournamentStatus } from "@/lib/competition-status";
+import { tournamentStatus, venueToday } from "@/lib/competition-status";
 import type { Tournament } from "@/lib/tournaments";
 import { entryKindLabel, tournamentFormatLabel } from "./labels";
 import { type CardHeading, CompetitionCardFrame, Fact, StatusBadge, agesText, dateRange, placeLine, statusDate } from "./shared";
@@ -13,6 +13,7 @@ export type TournamentCardData = Pick<
   | "sport"
   | "venueName"
   | "area"
+  | "timeZone"
   | "format"
   | "teamSize"
   | "entryKind"
@@ -38,7 +39,9 @@ export type TournamentCardData = Pick<
  * enter, the places and the fee. No count of nobody: before the first entry it says how many places there are. The fee is
  * the venue's (ADR 0006); an entry holds its place while the fee is owed.
  */
-export function TournamentCard({ t, tournament: x, today, heading }: { t: T; heading?: CardHeading; tournament: TournamentCardData; today: string }) {
+export function TournamentCard({ t, tournament: x, today: given, heading }: { t: T; heading?: CardHeading; tournament: TournamentCardData; today?: string }) {
+  // The day at the venue, as entering counts it (B116); a test may give one.
+  const today = given ?? venueToday(x);
   const status = tournamentStatus(x, today);
   const when = statusDate(t, status, today);
   const left = x.maxEntries - x.entered;

@@ -16,6 +16,13 @@ const NONE_FOR_SPORT: Record<CompetitionKind, Phrase> = {
   ladder: "cmp.empty.ldSport",
 };
 
+const NONE_FILTERED: Record<CompetitionKind, Phrase> = {
+  tournament: "cmp.empty.filtered",
+  league: "cmp.empty.filteredLeag",
+  team_league: "cmp.empty.filteredTml",
+  ladder: "cmp.empty.filteredLd",
+};
+
 /**
  * An empty competition list that says which empty it is (brief §27): nothing listed at all; nothing for the sport chosen
  * (other sports have some, or none do); or nothing for the other filters. Each with ways on that work here and now: all
@@ -50,7 +57,7 @@ export function CompetitionEmpty({
   if (!anyListed)
     return <EmptyState title={t(NONE[kind])} body={t("cmp.empty.byVenues")} glyph={glyph} actions={[{ label: t("games.title"), href: "/games" }, { label: t("cmp.empty.venues"), href: "/search" }]} />;
   if (filtered)
-    return <EmptyState title={t("cmp.empty.filtered")} sport={sport} glyph={glyph} actions={[{ label: t("cmp.empty.clear"), href: clearHref }, games]} />;
+    return <EmptyState title={t(NONE_FILTERED[kind])} sport={sport} glyph={glyph} actions={[{ label: t("cmp.empty.clear"), href: clearHref }, games]} />;
   if (sport)
     return (
       <EmptyState

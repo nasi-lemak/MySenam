@@ -655,22 +655,22 @@ export default async function VenuePage({
               <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="venue-competitions">
                 {tournaments.map((x) => (
                   <li key={`t${x.id}`}>
-                    <TournamentCard t={t} tournament={x} today={today} heading="h4" />
+                    <TournamentCard t={t} tournament={x} heading="h4" />
                   </li>
                 ))}
                 {leagues.map((x) => (
                   <li key={`l${x.id}`}>
-                    <LeagueCard t={t} league={x} today={today} heading="h4" />
+                    <LeagueCard t={t} league={x} heading="h4" />
                   </li>
                 ))}
                 {teamLeagues.map((x) => (
                   <li key={`m${x.id}`}>
-                    <TeamLeagueCard t={t} league={x} today={today} heading="h4" />
+                    <TeamLeagueCard t={t} league={x} heading="h4" />
                   </li>
                 ))}
                 {ladders.map((x) => (
                   <li key={`d${x.id}`}>
-                    <LadderCard t={t} ladder={x} today={today} heading="h4" />
+                    <LadderCard t={t} ladder={x} heading="h4" />
                   </li>
                 ))}
               </ul>

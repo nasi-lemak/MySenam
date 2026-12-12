@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { tournamentStatus } from "@/lib/competition-status";
+import { tournamentStatus, venueToday } from "@/lib/competition-status";
 import { sportLabel } from "@/lib/i18n";
 import { serverT } from "@/lib/locale";
-import { todayISO } from "@/lib/time";
 import { tournamentById } from "@/lib/tournaments";
 import { competitionMetadata, idOf } from "@/components/competitions/detail-metadata";
 import { dateRange, statusDate, statusLabel } from "@/components/competitions/shared";
@@ -20,7 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const x = id ? await tournamentById(id) : null;
   if (!x || x.status === "cancelled") return competitionMetadata(null);
   const t = await serverT();
-  const today = todayISO();
+  // The venue's day, as the cards, the page and its share message count it (B116, B117).
+  const today = venueToday(x);
   const status = tournamentStatus(x, today);
   const when = statusDate(t, status, today);
   const lines = [

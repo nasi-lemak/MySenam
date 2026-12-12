@@ -12,6 +12,8 @@ import type { T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { shortDate } from "@/lib/region";
+import { takesEntries, teamLeagueStatus, venueToday } from "@/lib/competition-status";
+import { cardDate, statusLabel } from "@/components/competitions/shared";
 import type { FixtureView, TeamLeagueDetail } from "@/lib/team-leagues";
 import { MessagesLink } from "@/components/MessagesLink";
 import { scoreExample } from "@/lib/result-text";
@@ -79,6 +81,9 @@ export default function TeamLeaguePage() {
   if (missing) return <p className="text-slate-500">{t("tml.none")}</p>;
   if (!league) return null;
   const x = league;
+  // The day at the venue: the status and the dates count from it, as the cards do (B116).
+  const today = venueToday(x);
+  const status = teamLeagueStatus(x, today);
   const mine = x.mine ?? [];
   const myCaptain = mine.filter((m) => m.captain).map((m) => m.leagueTeamId);
   const enteredIds = new Set(x.entered.filter((e) => !e.withdrawn).map((e) => e.id));
@@ -99,14 +104,17 @@ export default function TeamLeaguePage() {
           <Link href={`/venue/${x.venueId}`} className="underline">
             {x.venueName}
           </Link>{" "}
-          · {sportLabel(t, x.sport)} · {t("tml.season", { from: x.startsOn, to: x.endsOn })}
+          · {sportLabel(t, x.sport)} · {t("tml.season", { from: cardDate(t, x.startsOn, today), to: cardDate(t, x.endsOn, today) })}
         </p>
         <p className="mt-1 text-sm text-slate-500">
           {t(x.legs === 2 ? "tml.legs.2" : "tml.legs.1")} · {t("tml.teamsCount", { n: x.teams })}
           {x.category !== "open" && ` · ${t(`who.badge.${x.category}`)}`}
           {x.ageRange && ` · ${t("tml.ages", { range: x.ageRange.min !== null && x.ageRange.max !== null ? `${x.ageRange.min}–${x.ageRange.max}` : x.ageRange.min !== null ? `${x.ageRange.min}+` : `≤${x.ageRange.max}` })}`}
           {x.level && ` · ${t(`games.level.${x.level}`)}`}
-          {x.membersOnly && ` · ${t("tml.membersOnly")}`} · {t(`tml.status.${x.status}`)}
+          {x.membersOnly && ` · ${t("tml.membersOnly")}`} ·{" "}
+          <span data-testid="team-league-status" data-state={status.state}>
+            {statusLabel(t, "team_league", status)}
+          </span>
         </p>
         {x.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{x.description}</p>}
         {x.rated && <p className="mt-2 text-sm text-slate-600">{t("rt.ratedNote")}</p>}
@@ -118,7 +126,7 @@ export default function TeamLeaguePage() {
         </div>
       )}
 
-      {x.status === "forming" &&
+      {takesEntries(status) &&
         (signedIn ? (
           eligibleToEnter.length > 0 ? (
             <EnterForm t={t} league={x} teams={eligibleToEnter} post={post} />
@@ -207,7 +215,7 @@ export default function TeamLeaguePage() {
             const resting = x.entered.filter((e) => !e.withdrawn && !playing.has(e.id) && (!filter || e.id === Number(filter)));
             return (
               <div key={date} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold">{t("tml.night", { n: here[0].nightNo ?? "–", date })}</h3>
+                <h3 className="text-sm font-semibold">{t("tml.night", { n: here[0].nightNo ?? "–", date: cardDate(t, date, today, true) })}</h3>
                 <ul className="mt-2 divide-y divide-slate-100">
                   {here.map((f) => (
                     <FixtureRow key={f.id} t={t} league={x} f={f} roster={rosterOf(x, f)} mine={myCaptain} enteredIds={enteredIds} post={post} />
