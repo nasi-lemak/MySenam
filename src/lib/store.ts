@@ -116,7 +116,7 @@ import {
   type BookingPolicy,
   type PolicyBreach,
 } from "./booking-policy";
-import { priceBooking, pricedByQuantity, readQuantityPrices, type MemberPricing, type Quote } from "./pricing";
+import { priceBooking, pricedByQuantity, ratesOn, readPeakLights, readQuantityPrices, type MemberPricing, type Quote } from "./pricing";
 import { money, region, isAmount, roundMoney } from "./region";
 import { phoneKey } from "./phone";
 import { venueContact, type VenueContact } from "./venue-contact";
@@ -201,6 +201,8 @@ function courtChangesOf(raw: string | null | undefined): Pick<Court, "rateChange
         offPeakRate: rate(a.offPeakRate),
         peakRate: rate(a.peakRate),
       })),
+      // Its own peak hours and lights from then, where the set carries them (migration 0399).
+      peakLights: readPeakLights(c.peakLights),
     }));
   const hoursChanges: CourtHoursChange[] = list
     .filter((c) => c.kind === "hours" && typeof c.from === "string")
@@ -1368,7 +1370,8 @@ export async function getAvailability(
     const shown = asShown(occupants);
     // A shared facility turned over whole is closed to everybody while it is.
     const clear = occupants.flatMap(clearZones);
-    const own = forCourt(rules, court);
+    // Its peak hours on the day shown: a court's own from a date where a set of rates carries them (lib/pricing.ts `ratesOn`).
+    const own = forCourt(rules, ratesOn(court, date));
     // The rate of a column of time, without fixed prices or minimum charges, which belong to whole bookings.
     const timeOnly = { ...day.policy.pricing, fixedPrices: null, minCharge: null, minBilled: null, billStep: null, setupFee: 0, cleanupFee: 0 };
     const slots: SlotInfo[] = [];
@@ -5031,6 +5034,33 @@ async function addGamesOnce(code: string, extra: number): Promise<AddGamesResult
 /** The lengths the desk may add to a booking by time (lib/store.ts `extendBooking`). */
 export const EXTEND_MINUTES = [30, 60] as const;
 
+/**
+ * How the booking stands as time is added (lib/store.ts `extendBooking`): nothing paid towards it, part-paid (a deposit
+ * or shares paid online), charged to a company or school account, or paid in full.
+ */
+export type ExtendArrangement = "unpaid" | "partPaid" | "account" | "paid";
+
+/** What extending does to the money on a booking, for staff to see before they confirm it (all in the venue's currency). */
+export interface ExtendBreakdown {
+  arrangement: ExtendArrangement;
+  /** The booking's price before: as sold, with time added after it was paid before now. */
+  originalTotal: number;
+  /** Paid towards it already: in full, or the deposit and shares paid online. */
+  paid: number;
+  /** Of `paid`, the booker's deposit online; the rest of a part-paid one is shares other people paid. */
+  deposit: number;
+  /** How a booking paid in full was paid (cash, online, a pass…); null otherwise. */
+  paidVia: PaidVia | null;
+  /** What the time added costs, and of it the lights. */
+  added: number;
+  lights: number;
+  revisedTotal: number;
+  /** Still to pay once the time is added: on the booking (unpaid, part-paid), on the account's next invoice, or (paid) to take now. */
+  outstanding: number;
+  /** The account the booking is charged to. */
+  account?: string;
+}
+
 export type ExtendResult =
   | {
       ok: true;
@@ -5044,6 +5074,7 @@ export type ExtendResult =
        * its own, taken by the method staff said (lib/booking-extensions.ts). False: added to what is still to pay.
        */
       paid: boolean;
+      breakdown: ExtendBreakdown;
       /** Paid: the extension recorded, and its receipt's number (null where the time added was free). */
       extensionId?: number;
       receipt?: string | null;
@@ -5052,6 +5083,13 @@ export type ExtendResult =
 
 /** Thrown to undo a preview's transaction: nothing it did is kept. */
 class ExtendPreview extends Error {}
+
+/** Thrown with the account's refusal, to undo the transaction it was found in. */
+class ExtendRefused extends Error {
+  constructor(readonly refusal: Refusal) {
+    super(refusal.error);
+  }
+}
 
 /**
  * Thirty or sixty minutes more on a booking by time, at the desk, while the
@@ -5064,21 +5102,32 @@ class ExtendPreview extends Error {}
  * nothing outside the rules; nobody overrides them here). The time added is
  * priced by the booking's own quote (`quoteBooking`, member rates for its
  * number, peak rules) as the whole new span less the span it had, without the
- * discounts already on it.
+ * discounts already on it, by the court's rates, peak hours and lights in force
+ * on the booking's date as they are set when the time is added (a set of rates
+ * from a date included, lib/pricing.ts `ratesOn`); the booking keeps what it
+ * was sold at.
  *
- * Nothing paid towards it yet, that is added to what is still to pay. Paid in
- * full (at the counter, online, with credit or a pass; decided 22 November
- * 2026), the booking's price and receipt stay as sold and the time added is
- * taken now by the counter method staff say (`via`, never assumed:
- * `EXTEND_PAID_METHOD` without one), recorded with who took it
- * (`booking_extensions`, migration 0360) and sold on a receipt of its own
- * (`booking-extension:<id>`; lib/booking-extensions.ts). Part-paid (a deposit
- * or a friend's share; `EXTEND_PART_PAID`), charged to an account
- * (`EXTEND_ACCOUNT`), held for payment online or with a payment page open
- * (`EXTEND_SETTLED`) is refused; a class, a lesson (its coach's time), an
- * open game with players and a booking by the game (*Add a game*) are not
- * extended here. `preview` works it out and undoes it: the price and the new
- * end, nothing kept.
+ * Nothing paid towards it yet, or part-paid (a deposit or shares paid online;
+ * the owner's brief of 12 December 2026), the time added is added to what is
+ * still to pay, its lights with it: what was paid, its receipts and the cash-up
+ * stay as they are, and nothing is taken until staff mark it paid. Charged to a
+ * company or school account, it is added the same way and so goes on the
+ * account's next invoice with the booking, once (lib/accounts.ts
+ * `accountTakesExtension` refuses it, saying why, once the booking is on an
+ * invoice, or the account is closed, past its limit or overdue; never taken at
+ * the counter: `EXTEND_ACCOUNT_COUNTER`). Paid in full (at the counter,
+ * online, with credit or a pass; decided 22 November 2026), the booking's
+ * price and receipt stay as sold and the time added is taken now by the
+ * counter method staff say (`via`, never assumed: `EXTEND_PAID_METHOD`
+ * without one), recorded with who took it and its lights (`booking_extensions`,
+ * migrations 0360 and 0399) and sold on a receipt of its own
+ * (`booking-extension:<id>`; lib/booking-extensions.ts). Held for payment
+ * online or with a payment page open (`EXTEND_SETTLED`) is refused; a class, a
+ * lesson (its coach's time), an open game with players and a booking by the
+ * game (*Add a game*) are not extended here. `preview` works it out and undoes
+ * it: the price, the new end and the breakdown, nothing kept. The booking's
+ * row is locked and checked unchanged (its end, payment, shares and account),
+ * so two extensions at once add the time once.
  */
 async function extendBookingOnce(
   code: string,
@@ -5099,10 +5148,8 @@ async function extendBookingOnce(
   if (booking.checkedOutAt || minutesUntil(booking.date, booking.endMin, zone) <= 0) return { ok: false, error: "That booking has already finished." };
   const game = await gameUnder(booking.id);
   if (game && game.status !== "cancelled" && game.players > 0) return refuse("EXTEND_NOT_HERE");
-  // On an account, what it owes is the account's to settle (its next invoice); part-paid, the rest is owed on it: neither here yet.
-  if (booking.accountId) return refuse("EXTEND_ACCOUNT");
   const paid = booking.paymentStatus === "paid";
-  if (!paid && (booking.sharesPaid > 0.005 || (booking.depositPaid ?? 0) > 0.005)) return refuse("EXTEND_PART_PAID");
+  const onAccount = !!booking.accountId;
   if (!paid && (booking.holdUntil || (await paymentPageOpen(booking.id)))) return refuse("EXTEND_SETTLED");
   const span = { start: booking.startMin, end: booking.endMin + minutes };
   // The court's rules for the longer booking; its start is the one it had, and the notice was given when it was made.
@@ -5116,18 +5163,71 @@ async function extendBookingOnce(
   const before = beforeQuote.total;
   const after = afterQuote.total;
   const priceChange = roundMoney(Math.max(0, after - before));
-  // Paid: the difference is taken now, the way staff say; it is never assumed.
+  const lightsAdded = Math.min(priceChange, roundMoney(Math.max(0, afterQuote.lights - beforeQuote.lights)));
+  // Paid: the difference is taken now, the way staff say; it is never assumed. On an account: never at the counter.
   const via = opts.via && (COUNTER_METHODS as readonly string[]).includes(opts.via) ? opts.via : null;
   if (paid && !opts.preview && priceChange > 0 && !via) return refuse("EXTEND_PAID_METHOD");
   const db = getDb();
   let extensionId: number | undefined;
+  let breakdown: ExtendBreakdown | undefined;
   try {
     await withTransaction(async () => {
       const now = (await db
-        .prepare("SELECT status, end_min, court_id, payment_status, total_price::float AS total_price FROM bookings WHERE id = ? FOR UPDATE")
-        .get(booking.id)) as { status: string; end_min: number; court_id: number; payment_status: string; total_price: number };
-      if (now.status !== booking.status || now.end_min !== booking.endMin || now.court_id !== booking.courtId || now.payment_status !== booking.paymentStatus)
+        .prepare(
+          `SELECT status, end_min, court_id, payment_status, total_price::float AS total_price, shares_paid::float AS shares_paid,
+                  deposit_paid::float AS deposit_paid, account_id, paid_via
+             FROM bookings WHERE id = ? FOR UPDATE`
+        )
+        .get(booking.id)) as {
+        status: string;
+        end_min: number;
+        court_id: number;
+        payment_status: string;
+        total_price: number;
+        shares_paid: number;
+        deposit_paid: number;
+        account_id: number | null;
+        paid_via: PaidVia | null;
+      };
+      if (
+        now.status !== booking.status ||
+        now.end_min !== booking.endMin ||
+        now.court_id !== booking.courtId ||
+        now.payment_status !== booking.paymentStatus ||
+        Math.abs(Number(now.shares_paid) - booking.sharesPaid) > 0.005 ||
+        (now.account_id ?? null) !== (booking.accountId ?? null)
+      )
         throw new BookingChanged();
+      // On an account: what it costs goes on the account's next invoice with the booking, where it can (never once it is on
+      // an invoice, paid by it or not). One marked paid at the counter before it was invoiced is extended as a paid one.
+      let accountName: string | undefined;
+      if (onAccount) {
+        const takes = await (await import("./accounts")).accountTakesExtension(booking.id, paid ? 0 : priceChange);
+        if (!takes.ok) throw new ExtendRefused(takes);
+        if (!paid) {
+          accountName = takes.name;
+          if (via && !opts.preview) throw new ExtendRefused(refuse("EXTEND_ACCOUNT_COUNTER", { name: takes.name }));
+        }
+      }
+      // The booking's price as staff see it before: as sold, with time added after it was paid before now.
+      const earlier = paid
+        ? Number(((await db.prepare("SELECT COALESCE(SUM(amount), 0)::float AS n FROM booking_extensions WHERE booking_id = ?").get(booking.id)) as { n: number }).n)
+        : 0;
+      const original = roundMoney(Number(now.total_price) + earlier);
+      const paidSoFar = paid ? original : roundMoney(Number(now.shares_paid));
+      const revised = roundMoney(original + priceChange);
+      breakdown = {
+        arrangement: paid ? "paid" : accountName ? "account" : paidSoFar > 0.005 ? "partPaid" : "unpaid",
+        originalTotal: original,
+        paid: paidSoFar,
+        deposit: paid ? 0 : roundMoney(Number(now.deposit_paid ?? 0)),
+        paidVia: paid ? (now.paid_via ?? null) : null,
+        added: priceChange,
+        lights: lightsAdded,
+        revisedTotal: revised,
+        outstanding: paid ? priceChange : roundMoney(Math.max(0, revised - paidSoFar)),
+        ...(accountName ? { account: accountName } : {}),
+      };
       // The longer session needs somebody qualified on shift too, where the activity here asks for one (lib/rosters.ts).
       const bare = await supervisionRefusal({ venueId: court.venueId, courtId: court.id, sport: booking.sport, date: booking.date, span, zone, exceptBookingId: booking.id });
       if (bare) throw new SupervisorMissing(bare);
@@ -5136,21 +5236,22 @@ async function extendBookingOnce(
       await recordSupervisors({ session: { kind: "booking", id: booking.id }, venueId: court.venueId, courtId: court.id, sport: booking.sport, date: booking.date, span, zone });
       if (opts.preview) throw new ExtendPreview();
       if (paid)
-        // Paid: the booking's price and receipt stay as sold; the time added is its own sale (lib/booking-extensions.ts).
+        // Paid: the booking's price and receipt stay as sold; the time added is its own sale, its lights a line of it (lib/booking-extensions.ts).
         extensionId = await (await import("./booking-extensions")).recordExtension({
           bookingId: booking.id,
           venueId: court.venueId,
           minutes,
           fromEnd: booking.endMin,
           amount: priceChange,
+          lights: lightsAdded,
+          lightsFromMin: lightsAdded > 0 ? (ratesOn(court, booking.date).lights?.fromMin ?? null) : null,
           via,
           staff: opts.staff ?? { id: null, name: "Staff" },
         });
       else
-        // Not yet paid: the time added on its price, and its lights with it (lib/pricing.ts).
-        await db
-          .prepare("UPDATE bookings SET total_price = total_price + ?, lights_fee = lights_fee + ? WHERE id = ?")
-          .run(priceChange, roundMoney(Math.max(0, afterQuote.lights - beforeQuote.lights)), booking.id);
+        // Not paid in full (nothing yet, part-paid, or on an account): the time added on its price, its lights with it
+        // (lib/pricing.ts). What was paid towards it, and its receipts, stay as they are.
+        await db.prepare("UPDATE bookings SET total_price = total_price + ?, lights_fee = lights_fee + ? WHERE id = ?").run(priceChange, lightsAdded, booking.id);
     });
   } catch (err) {
     if (err instanceof ExtendPreview)
@@ -5162,7 +5263,9 @@ async function extendBookingOnce(
         until: span.end,
         preview: true,
         paid,
+        breakdown: breakdown!,
       };
+    if (err instanceof ExtendRefused) return err.refusal;
     if (err instanceof SupervisorMissing) return err.refusal;
     if (err instanceof BookingChanged) return refuse("RESCHEDULE_CHANGED");
     if (isConflict(err)) return refuse("EXTEND_TAKEN", { court: court.name });
@@ -5178,6 +5281,7 @@ async function extendBookingOnce(
     until: span.end,
     preview: false,
     paid,
+    breakdown: breakdown!,
     ...(extensionId !== undefined ? { extensionId, receipt: receipt?.number ?? null } : {}),
   };
 }

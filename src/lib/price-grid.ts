@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { courtFor, courtOffers } from "./court-activities";
 import { soldByGame } from "./booking-rules";
 import { peakRules } from "./peak";
-import { pricedByQuantity } from "./pricing";
+import { pricedByQuantity, ratesOn } from "./pricing";
 import { addDays, dayOfWeek, forCourt, isPeakMinute, isValidDateString } from "./time";
 import { activityName } from "./activity-registry";
 import { courtDay, getCourt, quoteBooking } from "./store";
@@ -53,7 +53,8 @@ export async function priceGrid(input: { courtId: number; sport?: Sport; from: s
   if (input.sport !== undefined && !courtOffers(found, input.sport)) return { ok: false, error: `This court is not booked for ${activityName(input.sport)}.` };
   const court = courtFor(found, input.sport ?? found.sport);
   const rules = await peakRules(court.venueId);
-  const peakFor = forCourt(rules, court);
+  // Peak on each date as the court's own windows then say: a set of rates from a date may carry them (lib/pricing.ts `ratesOn`).
+  const peakFor = (date: string) => forCourt(rules, ratesOn(court, date));
   const dates = Array.from({ length: GRID_DAYS }, (_, i) => addDays(input.from, i));
   const days = await Promise.all(dates.map((date) => courtDay(court, date)));
   if (days.some((d) => soldByGame(d.policy))) return { ok: false, error: "This is sold by the game, not by the hour, so it has no hourly prices to show." };
@@ -77,7 +78,7 @@ export async function priceGrid(input: { courtId: number; sport?: Sport; from: s
       fees = Math.max(fees, plain.fees);
       const lower = member.court < plain.court - 0.0001;
       if (lower) members = true;
-      return { public: plain.court, member: lower ? member.court : null, peak: isPeakMinute(dates[i], start, peakFor) || isPeakMinute(dates[i], span.end - 1, peakFor) };
+      return { public: plain.court, member: lower ? member.court : null, peak: isPeakMinute(dates[i], start, peakFor(dates[i])) || isPeakMinute(dates[i], span.end - 1, peakFor(dates[i])) };
     });
     rows.push({ start, cells });
   }

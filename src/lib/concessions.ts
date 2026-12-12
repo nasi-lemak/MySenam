@@ -6,7 +6,7 @@ import { phoneKey } from "./phone";
 import { roundMoney } from "./region";
 import { getBookingById as bookingById, getCourt } from "./store";
 import { addDays, forCourt, forSport, isValidDateString, todayISO } from "./time";
-import { concessionOff, touchesPeak } from "./pricing";
+import { concessionOff, peakLightsOn, touchesPeak } from "./pricing";
 import { type Booking, type Refusal, type Sport } from "./types";
 import { errorText, translator, type ErrorCode, type Phrase } from "./i18n";
 import { isConcessionPreset, type ConcessionPreset } from "./concessions-shared";
@@ -222,9 +222,9 @@ export async function applyConcession(
 /** Refused where the venue gives it off-peak only and the booking touches peak time. */
 async function offPeakRefusal(concession: Concession, venueId: number, booking: Booking): Promise<Refusal | null> {
   if (!concession.offPeakOnly) return null;
-  // The court's own windows count, as its price does (lib/time.ts `forCourt`).
+  // The court's own windows on the booking's date count, as its price does (lib/time.ts `forCourt`, lib/pricing.ts `peakLightsOn`).
   const court = await getCourt(booking.courtId);
-  const rules = court ? forCourt(await peakRules(venueId), { ...court, sport: booking.sport }) : forSport(await peakRules(venueId), booking.sport);
+  const rules = court ? forCourt(await peakRules(venueId), { ...court, sport: booking.sport, ...peakLightsOn(court, booking.date) }) : forSport(await peakRules(venueId), booking.sport);
   if (!touchesPeak(booking.date, { start: booking.startMin, end: booking.endMin }, rules)) return null;
   // A built-in one is named by its key too, so each customer reads it in their own language.
   return refuse(

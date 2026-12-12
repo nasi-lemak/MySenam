@@ -10,7 +10,7 @@ import { ScheduleTab } from "../../src/components/admin/ScheduleTab";
  * an unpaid booking checked in and paid in one step, by the method pressed; a refusal said beside
  * the booking it came from; a lapsed member admitted and a customer's note written in the row, not
  * in a browser dialog; "/", Enter and "n"; the booking the address names picked out and scrolled to;
- * thirty or sixty minutes more on a booking; a booked schedule cell opening its booking.
+ * thirty or sixty minutes more on a booking (part-paid and on an account included, with the money shown); a booked schedule cell opening its booking.
  */
 
 const base = {
@@ -38,15 +38,18 @@ const paid = { ...base, id: 1, code: "MS-PAIDUP", courtId: 1, courtName: "Court 
 
 let fetchMock: ReturnType<typeof vi.fn>;
 let answers: Record<string, { ok?: boolean; body: unknown }[]>;
+/** The day's bookings the list is given, where a test does not say otherwise. */
+let listed: unknown[];
 
 beforeEach(() => {
   answers = {};
+  listed = [paid, unpaid];
   window.history.replaceState(null, "", "/admin");
   fetchMock = vi.fn(async (url: string, init?: { method?: string }) => {
     const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
     const next = answers[key]?.shift();
     if (next) return { ok: next.ok !== false, json: async () => next.body };
-    return { ok: true, json: async () => ({ bookings: [paid, unpaid], revenue: 40, collected: 20, outstanding: 20 }) };
+    return { ok: true, json: async () => ({ bookings: listed, revenue: 40, collected: 20, outstanding: 20 }) };
   });
   vi.stubGlobal("fetch", fetchMock);
   // Nothing at the desk is asked in a browser dialog.
@@ -250,12 +253,12 @@ describe("more time on a booking", () => {
     expect(screen.getByText(/MS-PAIDUP now runs until .*: RM15 taken by .*, on receipt R-000042\./)).toBeTruthy();
   });
 
-  it("is not offered on a paid booking charged to an account, nor on one part-paid", async () => {
+  it("is not offered on a booking on an account's invoice already; it is on one part-paid", async () => {
     fetchMock.mockImplementation(async () => ({
       ok: true,
       json: async () => ({
         bookings: [
-          { ...paid, accountName: "Syarikat ABC" },
+          { ...paid, accountName: "Syarikat ABC", invoiced: true },
           { ...unpaid, sharesPaid: 5 },
         ],
         revenue: 40,
@@ -265,7 +268,45 @@ describe("more time on a booking", () => {
     }));
     await show();
     expect(within(rowOf("MS-PAIDUP")).queryByText("Extend")).toBeNull();
-    expect(within(rowOf("MS-UNPAID")).queryByText("Extend")).toBeNull();
+    expect(within(rowOf("MS-UNPAID")).getByText("Extend")).toBeTruthy();
+  });
+
+  it("part-paid: shows the breakdown, then adds the time to what is still to pay or takes the rest by the method pressed", async () => {
+    const breakdown = { arrangement: "partPaid", originalTotal: 20, paid: 5, deposit: 5, paidVia: null, added: 15, lights: 5, revisedTotal: 35, outstanding: 30 };
+    answers["GET /api/admin/bookings/extend"] = [{ body: { until: 1230, priceChange: 15, total: 35, breakdown } }];
+    answers["POST /api/admin/bookings/extend"] = [{ body: { booking: { ...unpaid, endMin: 1230, totalPrice: 35, sharesPaid: 5 }, priceChange: 15, breakdown } }];
+    listed = [paid, { ...unpaid, sharesPaid: 5 }];
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("Extend").click());
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("+30 min").click());
+    const panel = panelRow("MS-UNPAID")!;
+    const money = within(panel).getByTestId("extend-breakdown").textContent;
+    for (const text of ["Total before", "RM20", "Paid", "RM5 · deposit online", "Time added", "RM15 · lights RM5 included", "New total", "RM35", "Still to pay", "RM30"])
+      expect(money).toContain(text);
+    expect(panel.textContent).toContain("Part-paid: what was paid stays as it is");
+    expect(panel.textContent).toContain("take the rest now (RM30) by:");
+    // Nothing sent until staff confirm.
+    expect(posts()).toHaveLength(0);
+    await act(async () => within(panel).getByText("Add to what is owed").click());
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/bookings/extend", body: { code: "MS-UNPAID", minutes: 30 } });
+  });
+
+  it("on an account: says it goes on the account's next invoice, and takes nothing at the counter", async () => {
+    const breakdown = { arrangement: "account", account: "Syarikat ABC", originalTotal: 20, paid: 0, deposit: 0, paidVia: null, added: 10, lights: 0, revisedTotal: 30, outstanding: 30 };
+    answers["GET /api/admin/bookings/extend"] = [{ body: { until: 1230, priceChange: 10, total: 30, breakdown } }];
+    answers["POST /api/admin/bookings/extend"] = [{ body: { booking: { ...unpaid, endMin: 1230, totalPrice: 30, accountName: "Syarikat ABC" }, priceChange: 10, breakdown } }];
+    listed = [paid, { ...unpaid, accountName: "Syarikat ABC" }];
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByText("Extend").click());
+    await act(async () => within(panelRow("MS-UNPAID")!).getByText("+30 min").click());
+    const panel = panelRow("MS-UNPAID")!;
+    expect(within(panel).getByTestId("extend-breakdown").textContent).toContain("On the next invoice");
+    expect(panel.textContent).toContain("Charged to Syarikat ABC: the time added goes on the account's next invoice");
+    expect(within(panel).queryByText("cash")).toBeNull();
+    expect(within(panel).queryByText("Add to what is owed")).toBeNull();
+    await act(async () => within(panel).getByText("Add to Syarikat ABC's invoice").click());
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/bookings/extend", body: { code: "MS-UNPAID", minutes: 30 } });
+    expect(screen.getByText(/MS-UNPAID now runs until .*: RM10 more, on Syarikat ABC's next invoice\./)).toBeTruthy();
   });
 
   it("shows time added after paying, and how it was taken, in the booking's row", async () => {

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
-import { formatMinute } from "@/lib/interval";
+import { formatMinute, parseClock } from "@/lib/interval";
+import { peakLightsOn } from "@/lib/pricing";
 import { sportLabel } from "@/lib/i18n";
-import type { Court, CourtHoursChange, CourtRateChange } from "@/lib/types";
+import type { Court, CourtHoursChange, CourtPeakLights, CourtRateChange } from "@/lib/types";
 import type { DayHours, HoursChange, WeekHours } from "@/lib/week-hours";
 import { ClockField } from "@/components/ClockField";
 import { CourtWeekHours } from "./BookingPolicyEditor";
@@ -12,7 +13,7 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
-import { longDate } from "@/lib/region";
+import { longDate, money as moneyText } from "@/lib/region";
 import { HelpTip } from "./guide/HelpTip";
 import { todayLocal } from "./shared";
 import { batchRefusal } from "./batch-refusal";
@@ -263,9 +264,56 @@ type CourtForm = {
   weekHours: string;
   /** The same rates for every court of this one's sport (a new change only). */
   allSport: boolean;
+  /** Its own peak hours and lights fee from then too (migration 0399); unticked, they stay as they are. */
+  peakLights: boolean;
+  weekdayFrom: string;
+  weekdayUntil: string;
+  weekendFrom: string;
+  weekendUntil: string;
+  lightsFee: string;
+  lightsFrom: string;
 };
 
 const text = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+const clock = (m: number | undefined | null) => (m === undefined || m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+
+/** The peak hours and lights fields of the form, from what a set carries or what is in force then. */
+const peakLightsFields = (p: CourtPeakLights) => ({
+  weekdayFrom: clock(p.ownPeak?.weekday?.from),
+  weekdayUntil: clock(p.ownPeak?.weekday?.until),
+  weekendFrom: clock(p.ownPeak?.weekend?.from),
+  weekendUntil: clock(p.ownPeak?.weekend?.until),
+  lightsFee: p.lights ? String(p.lights.perHour) : "",
+  lightsFrom: clock(p.lights?.fromMin),
+});
+
+/** The form's peak hours and lights as the server takes them; undefined where a time or fee cannot be read. */
+function readPeakLightsForm(f: CourtForm): CourtPeakLights | undefined {
+  const pair = (from: string, until: string): { from: number; until: number } | null | undefined => {
+    if (from.trim() === "" && until.trim() === "") return null;
+    const a = parseClock(from);
+    const b = parseClock(until);
+    return a === null || b === null ? undefined : { from: a, until: b };
+  };
+  const weekday = pair(f.weekdayFrom, f.weekdayUntil);
+  const weekend = pair(f.weekendFrom, f.weekendUntil);
+  if (weekday === undefined || weekend === undefined) return undefined;
+  let lights: { perHour: number; fromMin: number } | null = null;
+  if (f.lightsFee.trim() !== "" || f.lightsFrom.trim() !== "") {
+    const from = parseClock(f.lightsFrom);
+    const fee = Number(f.lightsFee);
+    if (from === null || !Number.isFinite(fee) || fee <= 0) return undefined;
+    lights = { perHour: fee, fromMin: from };
+  }
+  return { ownPeak: weekday || weekend ? { weekday, weekend } : null, lights };
+}
+
+interface PreviewDay {
+  date: string;
+  kind: "weekday" | "weekend";
+  closed: boolean;
+  bands: { start: number; end: number; before: number; after: number; lights: number }[];
+}
 
 /** A court's rates, or its own hours, from a later date: the form, and every court's changes waiting to apply. */
 export function CourtChangesFromDate({ venueId, courts }: { venueId: number; courts: Court[] }) {
@@ -284,8 +332,12 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
     activities: Object.fromEntries(court.activities.filter((a) => a.sport !== court.sport).map((a) => [a.sport, { off: text(a.offPeakRate), peak: text(a.peakRate) }])),
     weekHours: "",
     allSport: false,
+    peakLights: false,
+    ...peakLightsFields(peakLightsOn(court, tomorrow())),
   });
   const [listing, setListing] = useState<CourtListing[] | null>(null);
+  // The prices previewed, for the form as it was then: shown only while the form is unchanged.
+  const [previewed, setPreview] = useState<{ form: string; days: PreviewDay[] } | null>(null);
   const [form, setForm] = useState<CourtForm>(() => formFor(courts[0]));
   const [refused, setRefused] = useState<{ error: string; stranded: Stranded[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -298,6 +350,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
   // The other courts of its sport, for the same rates on all of them at once (all or none).
   const others = courts.filter((c) => c.sport === court.sport && c.id !== court.id);
   const together = form.kind === "rates" && form.id === null && form.allSport && others.length > 0;
+  const preview = previewed && previewed.form === JSON.stringify(form) ? previewed.days : null;
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/venues/${venueId}/court-changes`, { cache: "no-store" });
@@ -309,28 +362,63 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
   }, [load]);
 
   const money = (v: string) => (v.trim() === "" ? null : Number(v));
+  /** The set of rates as the server takes it; null (said why) where the peak hours or lights cannot be read. */
+  const ratesBody = () => {
+    const peakLights = form.peakLights ? readPeakLightsForm(form) : null;
+    if (peakLights === undefined) {
+      setRefused({ error: t("lt.ct.badTime") + " " + t("lt.ct.badLights"), stranded: [] });
+      return null;
+    }
+    return {
+      kind: "rates",
+      from: form.from,
+      offPeakRate: Number(form.offPeak),
+      peakRate: Number(form.peak),
+      memberOffPeakRate: money(form.memberOffPeak),
+      memberPeakRate: money(form.memberPeak),
+      activities: Object.entries(form.activities).map(([sport, r]) => ({ sport, offPeakRate: money(r.off), peakRate: money(r.peak) })),
+      ...(peakLights ? { peakLights } : {}),
+    };
+  };
+
+  /** What an hour would cost from then, beside the price without this change (nothing saved). */
+  async function showPreview() {
+    setNotice(null);
+    const rates = ratesBody();
+    if (!rates) return;
+    setBusy(true);
+    const res = await fetch(`/api/admin/courts/${form.courtId}/changes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...rates, preview: true, ...(form.id ? { id: form.id } : {}) }),
+    });
+    const data = await readJson(res);
+    setBusy(false);
+    if (!res.ok) {
+      setPreview(null);
+      setRefused({ error: t.err(data, t("r9b.previewFailed")), stranded: [] });
+      return;
+    }
+    setRefused(null);
+    setPreview({ form: JSON.stringify(form), days: Array.isArray(data?.days) ? (data.days as PreviewDay[]) : [] });
+  }
+
   async function save() {
+    let body: unknown;
+    if (form.kind === "rates") {
+      const rates = ratesBody();
+      if (!rates) return;
+      body = { ...rates, ...(together ? { alsoCourtIds: others.map((c) => c.id) } : {}) };
+    } else body = { kind: "hours", from: form.from, weekHours: form.weekHours.trim() === "" ? null : JSON.parse(form.weekHours) };
     setBusy(true);
     setNotice(null);
-    const body =
-      form.kind === "rates"
-        ? {
-            kind: "rates",
-            from: form.from,
-            offPeakRate: Number(form.offPeak),
-            peakRate: Number(form.peak),
-            memberOffPeakRate: money(form.memberOffPeak),
-            memberPeakRate: money(form.memberPeak),
-            activities: Object.entries(form.activities).map(([sport, r]) => ({ sport, offPeakRate: money(r.off), peakRate: money(r.peak) })),
-            ...(together ? { alsoCourtIds: others.map((c) => c.id) } : {}),
-          }
-        : { kind: "hours", from: form.from, weekHours: form.weekHours.trim() === "" ? null : JSON.parse(form.weekHours) };
     const out = await send(`/api/admin/courts/${form.courtId}/changes${form.id ? `/${form.id}` : ""}`, form.id ? "PATCH" : "POST", body);
     setBusy(false);
     setRefused(out ? { error: batchRefusal(t, out.body), stranded: out.stranded } : null);
     if (!out) {
       setNotice(together ? t.plural("r9b.savedForCourts", others.length + 1, { date: form.from }) : t("r9b.saved", { date: form.from }));
       setForm(formFor(court, form.kind));
+      setPreview(null);
       await load();
     }
   }
@@ -350,7 +438,16 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
       t("r9b.ratesLine", { off: r.offPeakRate, peak: r.peakRate }),
       ...(r.memberOffPeakRate !== null || r.memberPeakRate !== null ? [t("r9b.memberLine", { off: r.memberOffPeakRate ?? "—", peak: r.memberPeakRate ?? "—" })] : []),
       ...r.activities.filter((a) => a.offPeakRate !== null).map((a) => `${sportLabel(t.customer, a.sport)}: ${t("r9b.ratesLine", { off: a.offPeakRate!, peak: a.peakRate! })}`),
+      ...(r.peakLights ? [peakLightsText(r.peakLights)] : []),
     ].join(" · ");
+  const windowText = (w: { from: number; until: number } | null | undefined) =>
+    w ? `${formatMinute(w.from, t.locale)}–${formatMinute(w.until, t.locale)}` : t("r9b.venues");
+  const peakLightsText = (p: CourtPeakLights) =>
+    t("r9b.peakLightsLine", {
+      weekday: windowText(p.ownPeak?.weekday),
+      weekend: windowText(p.ownPeak?.weekend),
+      lights: p.lights ? t("r9b.lightsLine", { fee: moneyText(p.lights.perHour), time: formatMinute(p.lights.fromMin, t.locale) }) : t("lt.ct.none"),
+    });
   const ownHoursText = (h: CourtHoursChange) =>
     h.weekHours === null
       ? t("r9b.hoursVenue")
@@ -402,7 +499,10 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                             ...formFor(c).activities,
                             ...Object.fromEntries(r.activities.map((a) => [a.sport, { off: text(a.offPeakRate), peak: text(a.peakRate) }])),
                           },
+                          peakLights: !!r.peakLights,
+                          ...peakLightsFields(r.peakLights ?? peakLightsOn(c, r.from)),
                         });
+                        setPreview(null);
                       }}
                       className="font-medium text-brand-700 underline"
                     >
@@ -444,7 +544,10 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           <select
             value={form.courtId}
             disabled={form.id !== null}
-            onChange={(e) => setForm(formFor(courts.find((c) => c.id === Number(e.target.value)) ?? court, form.kind))}
+            onChange={(e) => {
+              setPreview(null);
+              setForm(formFor(courts.find((c) => c.id === Number(e.target.value)) ?? court, form.kind));
+            }}
             className={`mt-1 ${input}`}
           >
             {courts.map((c) => (
@@ -456,14 +559,26 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
         </label>
         <label className="flex flex-col font-medium text-slate-500">
           {t("r9b.kind")}
-          <select value={form.kind} disabled={form.id !== null} onChange={(e) => setForm(formFor(court, e.target.value as CourtForm["kind"]))} className={`mt-1 ${input}`}>
+          <select value={form.kind} disabled={form.id !== null} onChange={(e) => {
+              setPreview(null);
+              setForm(formFor(court, e.target.value as CourtForm["kind"]));
+            }} className={`mt-1 ${input}`}>
             <option value="rates">{t("r9b.kindRates")}</option>
             <option value="hours">{t("r9b.kindHours")}</option>
           </select>
         </label>
         <label className="flex flex-col font-medium text-slate-500">
           {t("r9b.from")}
-          <input type="date" min={tomorrow()} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`mt-1 ${input}`} />
+          <input
+            type="date"
+            min={tomorrow()}
+            value={form.from}
+            onChange={(e) => {
+              setPreview(null);
+              setForm({ ...form, from: e.target.value, ...(form.peakLights ? {} : peakLightsFields(peakLightsOn(court, e.target.value))) });
+            }}
+            className={`mt-1 ${input}`}
+          />
           <StaffDateWords value={form.from} />
         </label>
         {form.kind === "rates" && (
@@ -492,6 +607,74 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           ))}
         </div>
       )}
+      {form.kind === "rates" && (
+        <fieldset className="mt-2 rounded-md border border-slate-200 p-2" data-testid="dated-peak-lights">
+          <legend className="px-1">
+            <label className="flex items-center gap-1.5 font-medium text-slate-600">
+              <input type="checkbox" checked={form.peakLights} onChange={(e) => setForm({ ...form, peakLights: e.target.checked })} />
+              {t("r9b.peakLights")}
+            </label>
+          </legend>
+          {!form.peakLights ? (
+            <p className="text-slate-500">{t("r9b.peakLightsHint")}</p>
+          ) : (
+            <div className="flex flex-wrap items-end gap-3">
+              {(
+                [
+                  ["weekdayFrom", "weekdayUntil", t("lt.ct.weekday")],
+                  ["weekendFrom", "weekendUntil", t("lt.ct.weekend")],
+                ] as const
+              ).map(([a, b, label]) => (
+                <span key={a} className="flex flex-col font-medium text-slate-500">
+                  {label}
+                  <span className="mt-1 flex items-center gap-1">
+                    <input value={form[a]} onChange={(e) => setForm({ ...form, [a]: e.target.value })} aria-label={`${label}: ${t("r9b.from")}`} placeholder={t("lt.ct.venues")} inputMode="numeric" className={`w-16 ${input}`} />–
+                    <input value={form[b]} onChange={(e) => setForm({ ...form, [b]: e.target.value })} aria-label={`${label}: ${t("r9b.until")}`} inputMode="numeric" className={`w-16 ${input}`} />
+                  </span>
+                </span>
+              ))}
+              <span className="flex flex-col font-medium text-slate-500">
+                {t("lt.ct.lights")}
+                <span className="mt-1 flex items-center gap-1">
+                  <input value={form.lightsFee} onChange={(e) => setForm({ ...form, lightsFee: e.target.value })} aria-label={t("lt.ct.lights")} placeholder={t("lt.ct.none")} inputMode="decimal" className={`w-16 ${input}`} />
+                  {t("lt.ct.perHourFrom")}
+                  <input value={form.lightsFrom} onChange={(e) => setForm({ ...form, lightsFrom: e.target.value })} aria-label={`${t("lt.ct.lights")}: ${t("r9b.from")}`} placeholder="19:00" inputMode="numeric" className={`w-16 ${input}`} />
+                </span>
+              </span>
+            </div>
+          )}
+        </fieldset>
+      )}
+      {form.kind === "rates" && form.from && <p className="mt-2 font-medium text-slate-700">{t("r9b.effective", { date: longDate(form.from, t.locale) })}</p>}
+      {form.kind === "rates" && preview && (
+        <div className="mt-2 overflow-x-auto" data-testid="dated-rates-preview">
+          <p className="font-semibold text-slate-700">{t("r9b.previewTitle", { date: longDate(form.from, t.locale) })}</p>
+          {preview.map((d) => (
+            <div key={d.date} className="mt-1">
+              <p className="font-medium text-slate-600">
+                {d.closed ? t("r9b.previewClosed", { date: longDate(d.date, t.locale) }) : t(d.kind === "weekend" ? "r9b.previewWeekend" : "r9b.previewWeekday", { date: longDate(d.date, t.locale) })}
+              </p>
+              {!d.closed && (
+                <table className="text-xs">
+                  <tbody>
+                    {d.bands.map((b) => (
+                      <tr key={b.start} className={b.before !== b.after ? "font-semibold text-slate-900" : ""}>
+                        <td className="pr-3">
+                          {formatMinute(b.start, t.locale)}–{formatMinute(b.end, t.locale)}
+                        </td>
+                        <td className="pr-2 text-right">{moneyText(b.before)}</td>
+                        <td className="pr-2">→</td>
+                        <td className="pr-2 text-right">{moneyText(b.after)}</td>
+                        <td className="text-slate-500">{b.lights > 0 ? t("r9b.previewLights", { amount: moneyText(b.lights) }) : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {form.kind === "hours" && <CourtWeekHours value={form.weekHours} onChange={(weekHours) => setForm({ ...form, weekHours })} />}
       {refused && <div className="mt-2"><Refused {...refused} /></div>}
       {notice && <p className="mt-2 text-emerald-700">{notice}</p>}
@@ -499,8 +682,13 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
         <button type="button" disabled={busy || !form.from} onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-30">
           {form.id ? t("r9b.saveChange") : t("r9b.save")}
         </button>
+        {form.kind === "rates" && (
+          <button type="button" disabled={busy || !form.from} onClick={() => void showPreview()} className="rounded-md border border-brand-300 px-3 py-1.5 font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-30">
+            {t("r9b.preview")}
+          </button>
+        )}
         {form.id && (
-          <button type="button" onClick={() => setForm(formFor(court, form.kind))} className="rounded-md border border-slate-200 px-3 py-1.5 font-medium">
+          <button type="button" onClick={() => { setForm(formFor(court, form.kind)); setPreview(null); }} className="rounded-md border border-slate-200 px-3 py-1.5 font-medium">
             {t("c.cancel")}
           </button>
         )}

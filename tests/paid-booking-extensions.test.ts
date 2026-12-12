@@ -32,7 +32,7 @@ import { PAID_VIA_LABELS, type Court } from "../src/lib/types";
  * method staff say on a receipt of its own (`booking-extension:<id>`), the booking's own price and receipt as sold; in the
  * day's figures, the sales journal, the cash-up and the period report; given back with the booking when it is cancelled,
  * by the rules of its own counter payment (handed back at the desk, or owed back on the counter list). Part-paid and
- * account bookings are refused.
+ * account bookings: tests/part-paid-account-extensions.test.ts.
  */
 
 let venueId: number;
@@ -152,16 +152,17 @@ describe("extending a paid booking", () => {
     expect(await extendBooking(late.booking.code, 60, { via: "cash" })).toMatchObject({ ok: false, code: "HOURS_OUTSIDE_OPENING" });
   });
 
-  it("refuses a part-paid booking and one charged to an account, with the reason", async () => {
-    const part = await paidBooking({ pay: false });
-    await getDb().prepare("UPDATE bookings SET shares_paid = 5 WHERE id = ?").run(part.id);
-    expect(await extendBooking(part.code, 30, { via: "cash" })).toMatchObject({ ok: false, code: "EXTEND_PART_PAID" });
-
+  it("refuses a booking on an account's invoice already, with the reason (part-paid and account: tests/part-paid-account-extensions.test.ts)", async () => {
     const a = await saveAccount(venueId, { name: "Syarikat Lanjut", email: "lanjut@co.test" });
     if (!a.ok) throw new Error(a.error);
     const charged = await paidBooking({ pay: false });
     expect((await chargeToAccount(venueId, a.account.id, [charged.id])).ok).toBe(true);
-    expect(await extendBooking(charged.code, 30, { via: "cash" })).toMatchObject({ ok: false, code: "EXTEND_ACCOUNT" });
+    const inv = (await getDb()
+      .prepare("INSERT INTO account_invoices (account_id, venue_id, period, issued_on, due_on, total, token) VALUES (?, ?, ?, ?, ?, ?, 'tok-lanjut') RETURNING id")
+      .get(a.account.id, venueId, charged.date.slice(0, 7), today, addDays(today, 30), charged.totalPrice)) as { id: number };
+    await getDb().prepare("UPDATE bookings SET account_invoice_id = ?, invoiced_amount = total_price WHERE id = ?").run(inv.id, charged.id);
+    expect(await extendBooking(charged.code, 30, { via: "cash" })).toMatchObject({ ok: false, code: "EXTEND_ACCOUNT_INVOICED", vars: { name: "Syarikat Lanjut" } });
+    expect((await findBookingByCode(charged.code))!.endMin).toBe(SIX + 60);
   });
 
   it("counts in the day's figures and the period report once taken", async () => {

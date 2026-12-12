@@ -614,6 +614,13 @@ answers first with the new end, the price added and whether the booking is
 paid, nothing kept; staff then say how it is settled. Front desk and
 managers alike; customers cannot extend a booking themselves.
 
+Before anything is added, the panel shows what it does to the money
+(`breakdown`): the total before, what is paid so far and how (a deposit
+online, shares paid by other players, the counter method, or the account),
+the time added with its lights, the new total, and what is still to pay, to
+take now, or goes on the account's next invoice. Nothing is taken unless
+staff press a method; nothing is taken automatically.
+
 - **Held as any booking is.** The booking is held on from where it ends under
   the claims, in one transaction with the new price: the next booking, a
   block, a class, a buffer kept free and the venue's setup and cleaning time
@@ -627,10 +634,40 @@ managers alike; customers cannot extend a booking themselves.
 - **Priced by the booking's own quote**: the whole new span less the span it
   had, by the court's pricing on its day as it is now (peak hours, a member's
   rate for its number, per player), without the discounts already on the
-  booking, as *Add a game* prices a game.
+  booking, as *Add a game* prices a game. *As it is now* means the rates,
+  the court's own peak hours and its lights fee in force on the booking's
+  date as set when the time is added, a change scheduled from a date
+  included ([prices from a date](pricing.md#prices-from-a-date)): the booking
+  keeps the price it was sold at, and only the time added takes the newer
+  rules. An overnight booking goes by its own date (the day it starts). The
+  lights in the time added are added to the booking's lights, or shown as a
+  line of their own on a paid extension's receipt.
 - **Nothing paid towards it yet**: the price is added to what is still to
   pay (*Add to what is owed*), or *paid now:* marks the booking paid by the
   method pressed, as *unpaid → method* does.
+- **Part-paid** (a deposit paid online, or shares paid by friends or an
+  opponent; the owner's brief of 12 December 2026): what was paid stays as it
+  is, on its own receipts, and the time added goes on what is still to pay:
+  the booking's price rises by it and its shares paid do not change, so only
+  the booker's remainder grows (a friend's or opponent's share is a fixed
+  amount). Nothing is taken: *Add to what is owed* leaves it to pay as before,
+  or *take the rest now (RM…) by:* marks the booking paid by the method
+  pressed, the rest (time added included) taken as any counter payment is
+  and in the cash-up then. Its receipt shows the whole time, its lights and
+  the deposit and shares as lines of their own. A booking held for a payment
+  online, or with a payment page open, is still refused (`EXTEND_SETTLED`).
+- **On a company or school account**, not yet invoiced: the time added goes
+  on the booking's price, so on the account's next invoice with the booking,
+  invoiced once the existing way ([accounts](payments-and-credit.md#company-and-school-accounts)).
+  Nothing is taken at the counter (`EXTEND_ACCOUNT_COUNTER` with a method).
+  Refused, saying why: once the booking is on an invoice (an issued invoice
+  never changes; `EXTEND_ACCOUNT_INVOICED`, and the button is not shown),
+  the account closed (`EXTEND_ACCOUNT_CLOSED`), past its credit limit with
+  the time added (`EXTEND_ACCOUNT_LIMIT`), or with an invoice overdue past the
+  venue's block (`EXTEND_ACCOUNT_OVERDUE`; there is no override here, so a
+  manager books the extra time as a booking of its own with a reason). A
+  booking on an account marked paid at the counter before it was invoiced is
+  extended as a paid booking.
 - **Paid in full** (at the counter, online, with credit or a pass; decided
   22 November 2026): the booking's own price and receipt stay as they were
   sold (its receipt keeps the time it was sold for), and the time added is a
@@ -641,8 +678,11 @@ managers alike; customers cannot extend a booking themselves.
   (`booking_extensions`, migration 0360; `src/lib/booking-extensions.ts`) and
   sold on a receipt of its own (`booking-extension:<id>`, by that method and
   the member of staff), as a dearer coach's difference is
-  ([payments](payments-and-credit.md#refunds-for-a-cheaper-coach)). Time
-  added at no extra price is added with nothing to take and no receipt.
+  ([payments](payments-and-credit.md#refunds-for-a-cheaper-coach)). Lights
+  in the time added are a line of their own on that receipt (*Lights from
+  7:00 PM*, kept with the extension: migration 0399) and count in the period
+  report's lights ([lights](pricing.md#lights)). Time added at no extra price
+  is added with nothing to take and no receipt.
 - **In the figures as the money it is**: the day list shows *+30 min: RM15
   by QR* beside the booking, and the day's expected and collected figures
   count it (`GET /api/admin/bookings`); the receipt is in the sales journal
@@ -660,19 +700,22 @@ managers alike; customers cannot extend a booking themselves.
   day, an outage, a rain-out, the API) writes it on the list of counter money
   owed back, a row of its own by its method, settled there as the booking's
   own row is.
-- **Refused**: part-paid (a deposit or a friend's share; `EXTEND_PART_PAID`),
-  charged to a company or school account (`EXTEND_ACCOUNT`), held for payment
-  online or with a payment page open (`EXTEND_SETTLED`); the button is not
-  shown for the first two. Book the extra time as a booking of its own
-  ([known limitations](../roadmap/known-limitations.md#the-front-desk)).
-  A class, a lesson (its coach's time) and a booking whose open game has
+- **Refused**: held for payment online or with a payment page open
+  (`EXTEND_SETTLED`), and an account booking as above. A class, a lesson (its coach's time) and a booking whose open game has
   players are not extended here (`EXTEND_NOT_HERE`); a booking by the game
   takes *Add a game* ([booking](booking.md#by-the-game-and-a-lane-given-on-arrival)).
+- **Two at once**: the time and its price are added under the booking's row
+  lock and checked against what was read, so two extensions pressed together
+  add their time and price consistently, or the second is refused
+  (`RESCHEDULE_CHANGED` or `EXTEND_TAKEN`); never the time once and the price
+  twice.
 - In the activity log as `booking.extended` (minutes, the new end, the price
-  added, and for a paid booking the method and the receipt).
+  added and its lights; for a paid booking the method and the receipt; for a
+  part-paid one the totals before and after, what was paid and what is still
+  to pay; for an account one the account and the totals).
 
 Tests: `tests/booking-extensions.test.ts`, `tests/paid-booking-extensions.test.ts`,
-`tests/components/front-desk-day.test.tsx`.
+`tests/part-paid-account-extensions.test.ts`, `tests/components/front-desk-day.test.tsx`.
 
 ### Correcting a booking's details
 

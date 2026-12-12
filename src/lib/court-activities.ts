@@ -1,5 +1,6 @@
 import { activity, activityKeys } from "./activity-registry";
 import { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MAX_SPLIT_PARTS, type Court, type Sport } from "./types";
+import { peakLightsOn } from "./pricing";
 import { changeOn } from "./week-hours";
 
 /**
@@ -36,7 +37,8 @@ export function courtFor(court: Court, sport: Sport = court.sport): Court {
 /**
  * A court at the rates in force on `date` (ADR 0027): rates set from that
  * date or an earlier one replace its current rates, its other activities'
- * own rates with them. The date booked decides; a booking already made keeps
+ * own rates with them, and its own peak hours and lights fee where a set
+ * carries them (`peakLightsOn`). The date booked decides; a booking already made keeps
  * the price it was sold at, whatever is set later.
  */
 export function courtOn(court: Court, date: string): Court {
@@ -48,6 +50,8 @@ export function courtOn(court: Court, date: string): Court {
     peakRate: then.peakRate,
     memberOffPeakRate: then.memberOffPeakRate,
     memberPeakRate: then.memberPeakRate,
+    // Its own peak hours and lights then, where a set from then or before carries them (migration 0399).
+    ...peakLightsOn(court, date),
     activities: court.activities.map((a) => {
       const set = then.activities.find((x) => x.sport === a.sport);
       return set && a.sport !== court.sport ? { ...a, offPeakRate: set.offPeakRate, peakRate: set.peakRate } : a;

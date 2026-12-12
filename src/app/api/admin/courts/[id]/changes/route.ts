@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logAction } from "@/lib/activity";
 import { readJsonObject } from "@/lib/api";
-import { listCourtChanges, setCourtHoursChange } from "@/lib/dated-changes";
+import { listCourtChanges, previewCourtRates, setCourtHoursChange } from "@/lib/dated-changes";
 import { MAX_COURTS_TOGETHER, setDatedRatesTogether } from "@/lib/court-batches";
 import { getCourt } from "@/lib/store";
 import { courtScope, datedRefusal } from "@/lib/dated-changes-routes";
@@ -18,9 +18,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 /**
  * From a later date (managers), as a whole:
- * `{ kind: "rates", from, offPeakRate, peakRate, memberOffPeakRate?, memberPeakRate?, activities?, alsoCourtIds? }`, the court's
- * rates and its other activities' own rates; bookings already made keep their price. `alsoCourtIds` sets the same
- * for other courts of the venue in the same transaction, all or none, each as its own change (`changes`).
+ * `{ kind: "rates", from, offPeakRate, peakRate, memberOffPeakRate?, memberPeakRate?, activities?, peakLights?, alsoCourtIds? }`,
+ * the court's rates and its other activities' own rates, and with `peakLights: { ownPeak, lights }` its own peak hours and
+ * lights fee from then too (as `PATCH /api/admin/courts/:id` takes them; absent, they stay as they are); bookings already
+ * made keep their price. `alsoCourtIds` sets the same for other courts of the venue in the same transaction, all or none,
+ * each as its own change (`changes`). With `preview: true` (and `id` for a set being changed), nothing is saved: the
+ * answer is what an hour costs from then beside what it costs without it (lib/dated-changes.ts `previewCourtRates`).
  * `{ kind: "hours", from, weekHours }`, its own hours by weekday (null: the venue's), refused with every booking listed
  * while bookings already made on the dates it changes would fall outside them.
  */
@@ -37,6 +40,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ change: done.change }, { status: 201 });
   }
   if (body.kind !== "rates") return NextResponse.json({ error: "kind is rates or hours." }, { status: 400 });
+  if (body.preview === true) {
+    const shown = await previewCourtRates(court, {
+      id: typeof body.id === "number" ? body.id : undefined,
+      from: body.from,
+      offPeakRate: body.offPeakRate,
+      peakRate: body.peakRate,
+      memberOffPeakRate: body.memberOffPeakRate,
+      memberPeakRate: body.memberPeakRate,
+      activities: body.activities,
+      peakLights: body.peakLights,
+    });
+    if (!shown.ok) return datedRefusal(shown);
+    return NextResponse.json({ days: shown.days }, { headers: { "Cache-Control": "no-store" } });
+  }
   // The same rates for other courts of this venue too (every court of a sport), all or none (lib/court-batches.ts).
   const also = body.alsoCourtIds ?? [];
   if (!Array.isArray(also) || also.length >= MAX_COURTS_TOGETHER || !also.every((id) => Number.isInteger(id) && id > 0))
@@ -55,6 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     memberOffPeakRate: body.memberOffPeakRate,
     memberPeakRate: body.memberPeakRate,
     activities: body.activities,
+    peakLights: body.peakLights,
   });
   if (!done.ok) {
     const refused = datedRefusal({ ok: false, error: done.error });
