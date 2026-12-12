@@ -377,9 +377,11 @@ export async function sendCampaign(
     const people = await recipients(venueId, segment);
     if (people.length === 0)
       return { ok: false, error: segment.kind === "all" ? "Nobody has agreed to hear from this venue yet." : "Nobody who agreed to hear from this venue is in that group." };
+    // Sent now by the same clock the day's and the 30 days' checks above count from, not the database server's.
+    const sentAt = new Date().toISOString().replace("T", " ").slice(0, 19);
     const row = (await db
-      .prepare("INSERT INTO marketing_campaigns (venue_id, subject, body, admin_id, recipients, segment) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
-      .get(venueId, c.subject, c.body, adminId, people.length, segmentKey(segment))) as { id: number };
+      .prepare("INSERT INTO marketing_campaigns (venue_id, subject, body, admin_id, recipients, segment, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+      .get(venueId, c.subject, c.body, adminId, people.length, segmentKey(segment), sentAt)) as { id: number };
     for (const p of people)
       await sendOne(venueId, venue.name, { email: p.email, locale: p.locale && isLocale(p.locale) ? p.locale : "en", token: p.token }, c, `campaign:${row.id}:${p.token}`);
     return { ok: true, recipients: people.length, campaign: (await audience(venueId)).campaigns.find((x) => x.id === row.id) ?? null };
