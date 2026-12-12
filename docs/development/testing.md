@@ -1094,6 +1094,53 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 12 December 2026, commit `99cf0e2` (the owner's brief of 12 December: walk-ins booked from the schedule, special hours for one date, part-paid and account bookings extended, dated peak hours and lights, promo codes copied, first-time and across branches, counter refunds shown, favourite venues and next free times, renewal reminders, games organised again, titled, joined with a friend and filtered, a private list of who owes the booker, a class session's place given up, coach and competition filters, nearby discovery, news to a group of customers, booking links per activity, and the bottom bar on a phone; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`99cf0e2c685469c2241e9ddb680683e4951de026`, tree clean, source digest `4c1ea8be7e142559a191469ca765b1014fc07d4834ab5797e46d669ea4846edc` (the same before
+and after the run). Started 12:35 UTC on 12 December (20:35, Malaysian time), 15688 seconds, longer than usual: the acceptance scenarios began about 100
+minutes after the browser tests ended, with no output between them; the disk was 74.6% used at the start. Report:
+`artifacts/verify/99cf0e2c6854-1797078917187.json` (not committed). It verifies everything since `4a4bfec`, the owner's brief of 12 December, items 4 to 39
+and the top-level areas, with eleven new migrations, `0399_hours_for_one_date.sql` to `0409_game_pairs.sql`: a walk-in booked from a free schedule cell
+(`tests/components/schedule-book-from-cell.test.tsx`) and a pending class move withdrawn (`tests/class-move-requests.test.ts`); special hours for one date
+(`tests/date-hours.test.ts`); part-paid and account bookings extended (`tests/part-paid-account-extensions.test.ts`) and peak hours and lights changed from a
+date (`tests/dated-peak-lights.test.ts`); promo codes duplicated, for first-time customers, across branches and priced week by week (`tests/promo-copy.test.ts`,
+`tests/promo-first-time.test.ts`, `tests/promo-branches.test.ts`, `tests/promo-weeks.test.ts`); a counter refund's status kept on My Booking and the account
+(`tests/counter-refund-status.test.ts`) and a stopped booking request explained (`tests/booking-attempt-recovery.test.ts`); favourite venues and the next free
+time (`tests/favourites.test.ts`, `tests/next-free.test.ts`); renewal reminders (`tests/membership-renewal-reminders.test.ts`) and day passes in drop-in search
+(`tests/drop-in-offer.test.ts`); games organised again, with a title, format and what to bring, joined with a friend and filtered by price, places and venue
+(`tests/organise-again.test.ts`, `tests/game-details.test.ts`, `tests/game-pairs.test.ts`, `tests/game-filters.test.ts`), and games over their cap shown
+(`tests/places-per-booking.test.ts`); the booker's private list of who owes them (`tests/share-lists.test.ts`); one class session's place given up
+(`tests/class-place-releases.test.ts`); coaches by kind of lesson and teaching language (`tests/coach-finder.test.ts`, `tests/coach-teaching.test.ts`);
+competitions filtered and their status from the venue's date (`tests/competition-filters.test.tsx`, `tests/competition-status.test.ts`, B115 to B117 fixed);
+nearby discovery and recent searches (`tests/nearby-discovery.test.ts`, `tests/components/recent-searches.test.tsx`); news to a consenting group of
+customers (`tests/marketing-segments.test.ts`); booking links per activity and a button for a venue's website (`tests/booking-link.test.ts`); the bottom bar
+on a phone (`tests/components/bottom-nav.test.tsx`); a player's own record (`tests/past-record.test.ts`); and the games page fitting a phone (B174,
+`tests/uat/matchmaking.uat.ts`). New open defects: B158 to B173, B175 and B176; B174 and B177 were found and fixed in this round. Two full runs failed
+before it: `00aeb16` (two tests on PGlite, *Who owes you* answering a body that is not an object with a 500, B177, and the joining-with-a-friend emails
+named in the guide playbook's phrases; one acceptance scenario still looking for a raw date; and the Postgres stage blocked because the Docker daemon had
+stopped), fixed in `c3d4dec`; and `c3d4dec` (one test on PostgreSQL 19: a campaign's send time stamped by the database's clock while its once-a-day check
+counts from the app's), fixed in `99cf0e2`.
+Its build: `mysenam-build.tar.gz`, 30,947,034 bytes, SHA-256 `04c6ce72923ddefda9b7706509543fa7bedda741f4702e6ab6fe2699999ac7a4`, build digest
+`4f4eb942d5dbf883157fb9ac16982497d8986e6be4065a4b9228a50c653c8966`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**.
+
+| Step | Result |
+| ---- | ------ |
+| Type-check | Passed |
+| Lint (`--max-warnings 0`) | Passed |
+| Documentation checks | 214 of 214 passed |
+| Suite on PGlite | 9451 passed, 0 failed, 15 skipped (the 15 Postgres-only tests listed in `scripts/lib/expected-skips.mjs`), of 9466 |
+| Suite on PostgreSQL 19 | 9467 passed, 0 failed, **0 skipped**, of 9467; the server committed 3531 transactions during it (Postgres was used) |
+| Production build | Succeeded, and packed for deploying |
+| Browser end-to-end tests | 4 files; 21 of 21 passed |
+| Acceptance scenarios (UAT) | 30 files; 111 of 111 passed, none skipped |
+| CI | Not run: GitHub Actions workflows start only by hand |
+| Real services | None checked by this run: payments against the fake gateway and the Billplz stand-in, messages to the outbox only |
+
+Gaps: S38, S40, B129, B134, B150, B153, B154, B156, B158 to B173, B175 and B176 are open in [known limitations](../roadmap/known-limitations.md); no live integration has passed its check.
+
 #### 12 December 2026, commit `2c0769d` (owner decisions of 11 December: stopped booking requests finished automatically, places capped at players booked, a match between two of an account's sides listed once, phone numbers out of request addresses, coaches found by what they declare, captaincy accepted, children without a guardian in needs attention; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
