@@ -14,7 +14,8 @@ import type { T } from "@/lib/i18n";
 import { addDays, formatHour, slotStartsAt, todayISO } from "@/lib/time";
 import { type Sport } from "@/lib/types";
 import { useOfferedSports } from "@/components/OfferedSports";
-import type { GamePlayer, Level, OpenGame } from "@/lib/games";
+import type { AgainSettings, GamePlayer, Level, OpenGame } from "@/lib/games";
+import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, type GameFormat, type GameKit } from "@/lib/game-details";
 import type { MyMark } from "@/lib/no-show-marks";
 import { momentText, shortDate } from "@/lib/region";
 import type { Intensity } from "@/lib/player-profiles";
@@ -31,6 +32,7 @@ import { withSource } from "@/lib/booking-source";
 import { GAME_ACTION_KEY, GameCard, gameAction, gamePlaces, levelGap } from "@/components/games/GameCard";
 import { GameSummary } from "@/components/games/GameSummary";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
+import { BookAgain } from "@/components/BookAgain";
 import { CostExplained } from "@/components/games/CostExplained";
 import { gameFiltersSearch, narrowed, readGameFilters, rememberSport } from "@/components/games/game-filters";
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
@@ -234,8 +236,11 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
     announce(text);
   };
 
-  /** Do something to a game; with `at`, what came of it is said beside that game rather than at the top. */
-  async function act(url: string, body: object, done?: string, at?: string) {
+  /**
+   * Do something to a game; with `at`, what came of it is said beside that game rather than at the top. `done` may be
+   * worded from the server's answer (how many invitations went, on opening a game organised again).
+   */
+  async function act(url: string, body: object, done?: Done, at?: string) {
     setError(null);
     setNotice(null);
     setOutcome(null);
@@ -252,8 +257,9 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       window.location.href = data.url;
       return;
     }
-    if (done && at) setOutcome({ at, notice: done });
-    else if (done) tell(done);
+    const said = typeof done === "function" ? done(data) : done;
+    if (said && at) setOutcome({ at, notice: said });
+    else if (said) tell(said);
     // With no words of its own, the change shows on the game: a screen reader hears that it worked.
     else announce(t("ann.done"));
     await load();
@@ -503,6 +509,9 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
 
 /** What came of an action on one game: a refusal, or what was done. */
 type Outcome = { at: string; error?: string; notice?: string };
+
+/** What to say once an action is done: words, or words made from the server's answer. */
+type Done = string | ((answer: Record<string, unknown>) => string);
 
 type JoinProps = {
   t: T;
@@ -757,6 +766,7 @@ function MyGames({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium">
+              {g.title && <span className="block font-semibold text-slate-900">{g.title}</span>}
               {t("games.hosting")}: {g.venueName}, {when(g)} · {t("games.card.players", { in: gamePlaces(g).playing, of: gamePlaces(g).of })}
               {g.waiting > 0 && ` · ${t("games.waitingCount", { n: g.waiting })}`}
               {g.visibility === "private" && ` · ${t("games.private")}`}
@@ -770,6 +780,7 @@ function MyGames({
             )}
           </div>
           {g.status !== "cancelled" && <Glance t={t} g={g} />}
+          {g.overCap && g.status !== "cancelled" && !started(g) && <OverCap t={t} g={g} act={act} />}
           {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} act={act} />}
           {(g.players ?? []).length === 0 && (g.emailInvites ?? []).length === 0 ? (
             <p className="mt-1 text-slate-500">{g.rollCall && !g.rollCall.sentAt ? null : t("games.nobodyYet")}</p>
@@ -876,6 +887,12 @@ function MyGames({
             />
           )}
           {!started(g) && <HostTools t={t} g={g} act={act} refresh={refresh} />}
+          {/* Once it has been played: the same game again, its booking booked afresh and the form filled from it. */}
+          {started(g) && g.status !== "cancelled" && (
+            <div className="mt-2">
+              <BookAgain game={g.id} />
+            </div>
+          )}
           {g.status !== "cancelled" && <MessagesLink kind="game" id={g.id} what="game" />}
         </div>
   );
@@ -1283,7 +1300,7 @@ function OpenOne({
   sport = "",
 }: {
   t: T;
-  act: (url: string, body: object, done?: string) => Promise<void>;
+  act: (url: string, body: object, done?: Done) => Promise<void>;
   hosted: string[];
   /** The sport the list shows, for "Book a court to host". */
   sport?: Sport | "";
@@ -1301,6 +1318,14 @@ function OpenOne({
   const [intensity, setIntensity] = useState<Intensity>("any");
   const [adultsOnly, setAdultsOnly] = useState(false);
   const [weekly, setWeekly] = useState(false);
+  // Its title, format and what to bring (lib/game-details.ts): each optional, the choices the booking's activity offers.
+  const [title, setTitle] = useState("");
+  const [format, setFormat] = useState<GameFormat | "">("");
+  const [kit, setKit] = useState<GameKit[]>([]);
+  // Organised again from an old game (`?again=ID`, carried from *Organise again* through the booking): its settings, filled
+  // in once, and whether to invite its players again, which stays off until the host ticks it.
+  const [again, setAgain] = useState<AgainSettings | null>(null);
+  const [inviteAgain, setInviteAgain] = useState(false);
   // The group whose members are each invited and answer in or out (lib/roll-call.ts); "" none.
   const [groupId, setGroupId] = useState("");
   const groups = useMyGroups();
@@ -1323,6 +1348,29 @@ function OpenOne({
     // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
     const named = new URLSearchParams(window.location.search).get("booking");
     if (named) setCode(named.toUpperCase());
+    // Organising an old game again: its settings, never its share, players, invitations or results (lib/games.ts againSettings).
+    const againId = Number(new URLSearchParams(window.location.search).get("again"));
+    if (Number.isInteger(againId) && againId > 0)
+      fetch(`/api/games/${againId}/again?prefill=1`, { cache: "no-store" })
+        .then((r) => (r.ok ? readJson(r) : null))
+        .then((d) => {
+          const was = d?.settings as AgainSettings | undefined;
+          if (!was) return;
+          setAgain(was);
+          setSpots(was.spots);
+          setLevel(was.level ?? "");
+          setIntensity(was.intensity);
+          setAutoAccept(was.autoAccept);
+          setWaitlist(was.waitlist);
+          setVisibility(was.visibility);
+          setWhoCan(was.who);
+          setAdultsOnly(was.adultsOnly);
+          setNote(was.note ?? "");
+          setTitle(was.title ?? "");
+          setFormat(was.format ?? "");
+          setKit(was.equipment);
+        })
+        .catch(() => {});
     if (named || window.location.hash === "#open-game")
       window.setTimeout(() => document.getElementById("open-game")?.scrollIntoView?.({ block: "start" }), 300);
   }, []);
@@ -1341,6 +1389,14 @@ function OpenOne({
   const courtPaid = chosen?.paymentStatus === "paid";
   // Split the court evenly among everybody playing, to the 50 sen.
   const suggested = chosen && !courtPaid ? Math.ceil((chosen.totalPrice / (spots + 1)) * 2) / 2 : 0;
+  // The formats and kit the booking's activity offers; one chosen for another activity is not sent.
+  const formats = chosen ? gameFormatsFor(chosen.sport) : [];
+  const kits = chosen ? gameKitFor(chosen.sport) : [];
+  const formatSent = format && formats.includes(format) ? format : null;
+  const kitSent = kit.filter((k) => kits.includes(k));
+  // Never more places than this booking takes (B114, B151), whatever the old game had.
+  const spotsSent = chosen?.mostSpots ? Math.min(spots, chosen.mostSpots) : spots;
+  const invitingAgain = again !== null && again.players > 0 && inviteAgain && !(weekly && chosen?.seriesCode);
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
@@ -1356,7 +1412,7 @@ function OpenOne({
               weekly && chosen?.seriesCode ? "/api/games/series" : "/api/games",
               {
                 bookingCode: chosen!.code,
-                spots,
+                spots: spotsSent,
                 level: level || null,
                 share: courtPaid ? 0 : share === "" ? suggested : Number(share),
                 autoAccept,
@@ -1366,13 +1422,40 @@ function OpenOne({
                 waitlist,
                 intensity,
                 adultsOnly,
+                // Each only where said, so a game that says none of them is sent as before.
+                ...(title.trim() ? { title: title.trim() } : {}),
+                ...(formatSent ? { format: formatSent } : {}),
+                ...(kitSent.length > 0 ? { equipment: kitSent } : {}),
                 ...(groupId ? { groupId: Number(groupId) } : {}),
+                ...(invitingAgain ? { inviteFrom: again!.gameId } : {}),
               },
-              groupId ? t("games.rollCall.opened") : weekly && chosen?.seriesCode ? t("games.weeklyStarted") : t("games.opened")
+              groupId
+                ? t("games.rollCall.opened")
+                : weekly && chosen?.seriesCode
+                  ? t("games.weeklyStarted")
+                  : invitingAgain
+                    ? (answer) => `${t("games.opened")} ${t.plural("games.again.invited", Number(answer.invited ?? 0))}`
+                    : t("games.opened")
             );
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"
         >
+          {again && (
+            <p role="status" className="basis-full rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="organise-again-filled">
+              {t("games.again.filled", { date: shortDate(again.date, t.locale, true), venue: again.venueName })}
+            </p>
+          )}
+          <label className="flex basis-full flex-col text-xs text-slate-500 sm:basis-auto">
+            {t("games.titleField")}
+            <input
+              value={title}
+              maxLength={GAME_TITLE_MAX}
+              placeholder={t("games.titlePlaceholder")}
+              onChange={(e) => setTitle(e.target.value)}
+              className={`sm:w-72 ${input}`}
+              name="title"
+            />
+          </label>
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.booking")}
             <select value={chosen?.code} onChange={(e) => setCode(e.target.value)} className={input}>
@@ -1385,8 +1468,21 @@ function OpenOne({
           </label>
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.spots")}
-            <input type="number" min={1} max={chosen?.mostSpots ?? 10} value={spots} onChange={(e) => setSpots(Number(e.target.value))} className={`w-20 ${input}`} />
+            <input type="number" min={1} max={chosen?.mostSpots ?? 10} value={spotsSent} onChange={(e) => setSpots(Number(e.target.value))} className={`w-20 ${input}`} />
           </label>
+          {formats.length > 0 && (
+            <label className="flex flex-col text-xs text-slate-500">
+              {t("games.format")}
+              <select value={formatSent ?? ""} onChange={(e) => setFormat(e.target.value as GameFormat | "")} className={input} name="format">
+                <option value="">{t("games.format.none")}</option>
+                {formats.map((f) => (
+                  <option key={f} value={f}>
+                    {t(`games.format.${f}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="flex max-w-xs flex-col gap-1">
             <label className="flex flex-col text-xs text-slate-500">
               {t("games.levelWanted")}
@@ -1484,11 +1580,90 @@ function OpenOne({
             onChange={(e) => setNote(e.target.value)}
             className={`min-w-0 flex-1 ${input}`}
           />
-          {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spots} share={share === "" ? suggested : Number(share)} courtPaid={courtPaid} />}
-          <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">{t("games.openIt")}</button>
+          {kits.length > 0 && <KitChoice t={t} kits={kits} chosen={kitSent} onChange={setKit} open={kitSent.length > 0} />}
+          {again && again.players > 0 && !(weekly && chosen?.seriesCode) && (
+            <label className="flex basis-full items-start gap-1.5 text-slate-700" data-testid="organise-again-invite">
+              <input type="checkbox" checked={inviteAgain} onChange={(e) => setInviteAgain(e.target.checked)} name="inviteAgain" className="mt-1" />
+              <span>
+                {t.plural("games.again.invite", again.players)}
+                <span className="block text-xs text-slate-500">{t("games.again.inviteHint")}</span>
+              </span>
+            </label>
+          )}
+          {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spotsSent} share={share === "" ? suggested : Number(share)} courtPaid={courtPaid} />}
+          <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">
+            {invitingAgain ? t("games.again.openAndInvite") : t("games.openIt")}
+          </button>
         </form>
       )}
     </section>
   );
 }
 
+/**
+ * A game opened before B151 with more places than its booking's players (lib/games.ts `overCapOf`): said to its host, with
+ * what it means (it takes nobody beyond the booking's players; nobody in it is taken out, nothing more is charged) and,
+ * where nobody beyond them is in it, its places set to the booking's in one tap. The booking itself is never changed.
+ */
+function OverCap({ t, g, act }: { t: T; g: OpenGame; act: (url: string, body: object, done?: string) => Promise<void> }) {
+  const over = g.overCap!;
+  const most = Math.max(over.booked - 1, 0);
+  return (
+    <div role="note" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid={`over-cap-${g.id}`}>
+      <p>{t("games.overCap.line", { places: over.places, booked: over.booked })}</p>
+      <p className="mt-1 text-xs">{t("games.overCap.more")}</p>
+      {most >= 1 && over.inGame - 1 <= most && (
+        <button
+          onClick={() => void act(`/api/games/${g.id}`, { action: "fitToBooking" }, t("games.overCap.fitted"))}
+          className="mt-2 inline-flex min-h-11 items-center rounded-md border border-amber-300 bg-white px-3 text-sm font-medium hover:border-amber-500 sm:min-h-8"
+        >
+          {t("games.overCap.fit", { most })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What to bring, or what is there, for a game (lib/game-details.ts): the choices the activity offers, each a tick, folded
+ * away until asked for (or already chosen), so a host who says nothing about kit sees one line.
+ */
+export function KitChoice({
+  t,
+  kits,
+  chosen,
+  onChange,
+  open = false,
+}: {
+  t: T;
+  kits: GameKit[];
+  chosen: GameKit[];
+  onChange: (next: GameKit[]) => void;
+  /** Shown open: something is already chosen (filled in from an old game, or the game's own). */
+  open?: boolean;
+}) {
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) setShown(true);
+  }, [open]);
+  return (
+    <details className="basis-full text-sm" open={shown} onToggle={(e) => setShown(e.currentTarget.open)} data-testid="game-kit">
+      <summary className="inline-flex min-h-9 cursor-pointer items-center font-medium text-brand-700">
+        {chosen.length > 0 ? t("games.kitChosen", { n: chosen.length }) : t("games.kit")}
+      </summary>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        {kits.map((k) => (
+          <label key={k} className="flex min-h-9 items-center gap-1.5 text-slate-700">
+            <input
+              type="checkbox"
+              checked={chosen.includes(k)}
+              onChange={(e) => onChange(e.target.checked ? [...chosen, k] : chosen.filter((x) => x !== k))}
+              name={`kit-${k}`}
+            />
+            {t(`games.kit.${k}`)}
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}

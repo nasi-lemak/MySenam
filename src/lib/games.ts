@@ -19,6 +19,7 @@ import { blockedBetween, blockedInGame, related } from "./player-safety";
 import { declaredAdult, type Intensity } from "./player-profiles";
 import { contactDetail } from "./messages";
 import { gameSpotsOn, OPEN_GAME_SPOTS } from "./court-activities";
+import { cleanTitle, GAME_TITLE_MAX, gameFormatsFor, gameKitFor, isGameFormat, isGameKit, type GameDetails, type GameFormat, type GameKit } from "./game-details";
 import {
   claimInvitation,
   EMAIL_INVITES_TODAY,
@@ -187,6 +188,12 @@ export interface OpenGame {
   share: number;
   autoAccept: boolean;
   note: string | null;
+  /** The host's own name for it ("Friday night casual badminton"), or null (lib/game-details.ts). */
+  title?: string | null;
+  /** Singles, doubles, a friendly rotation, half court..., as the activity offers them; null: not said. */
+  format?: GameFormat | null;
+  /** What to bring, or what is there, as the activity offers them; empty: not said. */
+  equipment?: GameKit[];
   status: GameStatus;
   distanceKm?: number;
   /** For whoever is asking: their place in it, if any; `toConfirm` while a change of time waits for their answer. */
@@ -199,6 +206,12 @@ export interface OpenGame {
   players?: GamePlayer[];
   /** For its host: invitations by email not yet accepted, shown as "invited (email)", never who. */
   emailInvites?: EmailInvitation[];
+  /**
+   * For its host, on a court priced per player: a game opened before B151 with more places stored than the booking's
+   * players beyond the host (`places`, as stored; `booked`, the booking's players, the host included; `inGame`, the host
+   * and those in it or holding a place). Shown so it can be put right; nobody is taken out and nothing is charged.
+   */
+  overCap?: { places: number; booked: number; inGame: number } | null;
   /** Whether the venue takes shares online. */
   payOnline: boolean;
   /**
@@ -246,6 +259,9 @@ interface GameRow {
   share: number;
   auto_accept: number;
   note: string | null;
+  title: string | null;
+  format: string | null;
+  equipment: string[] | null;
   status: GameStatus;
   pay_online: boolean;
   court_paid: boolean;
@@ -273,7 +289,7 @@ const GAME_SELECT = `
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'offered') AS held,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'waitlisted') AS waiting,
          g.visibility, g.waitlist, g.intensity, g.adults_only, g.series_id,
-         g.share::float AS share, g.auto_accept, g.note, g.status,
+         g.share::float AS share, g.auto_accept, g.note, g.title, g.format, g.equipment, g.status,
          EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online,
          (b.payment_status = 'paid') AS court_paid
     FROM open_games g
@@ -316,6 +332,10 @@ function toGame(r: GameRow): OpenGame {
     share: Number(r.share),
     autoAccept: r.auto_accept === 1,
     note: r.note,
+    title: r.title ?? null,
+    // A format or kit no longer known is left out rather than shown as a key.
+    format: isGameFormat(r.format) ? r.format : null,
+    equipment: (r.equipment ?? []).filter(isGameKit),
     status: r.status,
     payOnline: Boolean(r.pay_online),
     courtPaid: Boolean(r.court_paid),
@@ -377,6 +397,40 @@ export type GameResult = { ok: true; game: OpenGame } | { ok: false; error: stri
 export const NOTE_CONTACT = "Leave phone numbers and email addresses out of the note: once you play together, you can talk in the app.";
 const noteRefusal = (note: string | null | undefined): GameResult | null =>
   note && contactDetail(note) ? { ok: false, error: NOTE_CONTACT, code: "NOTE_CONTACT", status: 400 } : null;
+
+export const GAME_TITLE_CONTACT = "Leave phone numbers and email addresses out of the title: once you play together, you can talk in the app.";
+const KIT_REFUSAL = "Choose what to bring from the list offered for this game.";
+
+/**
+ * A game's title, format and kit as the host gives them, checked for its activity (lib/game-details.ts): the title one
+ * line of at most GAME_TITLE_MAX characters, refused if it carries a phone number or an email address, by the rule a
+ * note has (`contactDetail`); the format one the activity offers; each thing to bring one it offers, said once and kept
+ * in the activity's order. Each is optional: nothing given is nothing kept.
+ */
+export function readGameDetails(
+  sport: Sport,
+  input: { title?: unknown; format?: unknown; equipment?: unknown }
+): { ok: true; details: GameDetails } | Extract<GameResult, { ok: false }> {
+  if (input.title !== undefined && input.title !== null && typeof input.title !== "string")
+    return { ok: false, error: `Keep the title to ${GAME_TITLE_MAX} characters.`, code: "GAME_TITLE", status: 400, vars: { most: GAME_TITLE_MAX } };
+  const title = cleanTitle(input.title);
+  if (title && title.length > GAME_TITLE_MAX)
+    return { ok: false, error: `Keep the title to ${GAME_TITLE_MAX} characters.`, code: "GAME_TITLE", status: 400, vars: { most: GAME_TITLE_MAX } };
+  if (title && contactDetail(title)) return { ok: false, error: GAME_TITLE_CONTACT, code: "GAME_TITLE_CONTACT", status: 400 };
+  const format = input.format === undefined || input.format === null || input.format === "" ? null : input.format;
+  if (format !== null && (!isGameFormat(format) || !gameFormatsFor(sport).includes(format)))
+    return { ok: false, error: "Choose one of the formats offered for this game.", code: "GAME_FORMAT", status: 400 };
+  const raw = input.equipment === undefined || input.equipment === null ? [] : input.equipment;
+  if (!Array.isArray(raw)) return { ok: false, error: KIT_REFUSAL, code: "GAME_KIT", status: 400 };
+  const offered = gameKitFor(sport);
+  const equipment: GameKit[] = [];
+  for (const k of raw) {
+    if (!isGameKit(k) || !offered.includes(k)) return { ok: false, error: KIT_REFUSAL, code: "GAME_KIT", status: 400 };
+    if (!equipment.includes(k)) equipment.push(k);
+  }
+  equipment.sort((a, b) => offered.indexOf(a) - offered.indexOf(b));
+  return { ok: true, details: { title, format: format as GameFormat | null, equipment } };
+}
 
 /**
  * On a resource with places, each player in a game takes one of the places the booking holds (B114,
@@ -536,6 +590,10 @@ export async function openGame(
     seriesId?: number | null;
     /** A community group of the host's whose members are each invited and answer in or out (lib/roll-call.ts). */
     rollCallGroupId?: number | null;
+    /** The host's own name for it, its format and what to bring (lib/game-details.ts); each optional. */
+    title?: string | null;
+    format?: string | null;
+    equipment?: string[];
   }
 ): Promise<GameResult> {
   const db = getDb();
@@ -554,6 +612,9 @@ export async function openGame(
     const badNote = noteRefusal(input.note);
     if (badNote) return badNote;
   }
+  const said = readGameDetails(booking.sport, { title: input.title, format: input.format, equipment: input.equipment });
+  if (!said.ok) return said;
+  const details = said.details;
   if (!Number.isFinite(input.share) || input.share < 0 || input.share > booking.total_price)
     return { ok: false, error: `Each share must be between ${money(0)} and the court's ${money(booking.total_price)}.` };
   if (booking.payment_status === "paid" && input.share > 0) return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
@@ -590,8 +651,8 @@ export async function openGame(
     const info = await db
       .prepare(
         `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id,
-                                 roll_call_group_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                 roll_call_group_id, title, format, equipment)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[])`
       )
       .run(
         booking.id,
@@ -607,7 +668,10 @@ export async function openGame(
         intensity,
         input.adultsOnly ? 1 : 0,
         input.seriesId ?? null,
-        groupId
+        groupId,
+        details.title,
+        details.format,
+        details.equipment
       );
     return { id: info.lastInsertRowid as number };
   });
@@ -836,7 +900,16 @@ export async function cancelGame(hostId: number, gameId: number): Promise<GameRe
 }
 
 /** What a host may change in a game once it is open (editGame). Anything left out stays as it is. */
-export type GameChanges = { spots?: number; share?: number; level?: Level | null; note?: string | null };
+export type GameChanges = {
+  spots?: number;
+  share?: number;
+  level?: Level | null;
+  note?: string | null;
+  /** The game's title, format and what to bring (lib/game-details.ts): null or empty clears each. */
+  title?: string | null;
+  format?: string | null;
+  equipment?: string[];
+};
 
 export type EditResult =
   | { ok: true; game: OpenGame; later: { changed: number; skipped: { date: string; reason: string }[] } }
@@ -910,6 +983,15 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
     const badNote = noteRefusal(note);
     if (badNote) return badNote;
   }
+  // The title, format and kit: each one changed is checked for the activity; one left as it was is kept as it is (as a note
+  // is), so a list that has changed since never stops the host changing something else.
+  const said = readGameDetails(game.sport, { title: changes.title ?? null, format: changes.format ?? null, equipment: changes.equipment ?? [] });
+  if (!said.ok) return said;
+  const details = {
+    title: changes.title === undefined ? game.title ?? null : said.details.title,
+    format: changes.format === undefined ? game.format ?? null : said.details.format,
+    equipment: changes.equipment === undefined ? game.equipment ?? [] : said.details.equipment,
+  };
   const shareChanged = share !== game.share;
   // A court paid in full takes no shares through the app (B113): its share may be changed only to nothing.
   if (shareChanged && share > 0 && court.payment_status === "paid") return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
@@ -936,8 +1018,8 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
         return { error: "Somebody has paid their share, or is paying it: the share stays as it is.", code: "GAME_EDIT_PAID" };
     }
     await db
-      .prepare("UPDATE open_games SET spots = COALESCE(?, spots), share = ?, level = ?, note = ? WHERE id = ?")
-      .run(sizeChanged ? spots : null, share, level, note, game.id);
+      .prepare("UPDATE open_games SET spots = COALESCE(?, spots), share = ?, level = ?, note = ?, title = ?, format = ?, equipment = ?::text[] WHERE id = ?")
+      .run(sizeChanged ? spots : null, share, level, note, details.title, details.format, details.equipment, game.id);
     const now = (await gameById(game.id))!;
     if (shareChanged) {
       const told = (await db
@@ -1799,14 +1881,16 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
     .all(since, userId)) as GameRow[]).map(toGame);
   const hostIds = hosting.map((g) => g.id);
   const allIds = [...hostIds, ...playing.map((g) => g.id)];
-  const [players, invites, moves, rollCalls, places] = await Promise.all([
+  const [players, invites, moves, rollCalls, places, overCap] = await Promise.all([
     playersOf(hostIds),
     emailInvitesOf(hostIds),
     movesOf(allIds),
     rollCallsOf(allIds),
     myPlaces(userId, playing.map((g) => g.id)),
+    overCapOf(hostIds),
   ]);
   for (const g of hosting) {
+    g.overCap = overCap.get(g.id) ?? null;
     g.players = players.get(g.id) ?? [];
     g.emailInvites = invites.get(g.id) ?? [];
     g.move = moves.get(g.id) ?? null;
@@ -1818,6 +1902,203 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
     if (g.mine?.status === "invited" || g.mine?.status === "left" || g.mine?.status === "accepted") g.rollCall = rollCalls.get(g.id) ?? null;
   }
   return { hosting, playing };
+}
+
+// ------------------------------------------------------------ over the booking's players (B151)
+
+/**
+ * A game on a court priced per player whose places, as stored, are more than its booking's players beyond the host: one
+ * opened before B151. SQL over `g`, `b` and `c` as in GAME_SELECT.
+ */
+const OVER_CAP_SQL = "c.per_player = 1 AND c.capacity <= 1 AND g.spots > GREATEST(b.players - 1, 0)";
+
+/** For the host's own games: those over their booking's players, with the places stored, the players booked and how many are in. */
+async function overCapOf(gameIds: number[]): Promise<Map<number, NonNullable<OpenGame["overCap"]>>> {
+  const out = new Map<number, NonNullable<OpenGame["overCap"]>>();
+  if (gameIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT g.id, g.spots, b.players,
+              1 + (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) AS in_game
+         FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id
+        WHERE g.id = ANY(?::int[]) AND ${OVER_CAP_SQL}`
+    )
+    .all(gameIds)) as { id: number; spots: number; players: number; in_game: number }[];
+  for (const r of rows) out.set(Number(r.id), { places: Number(r.spots), booked: Number(r.players), inGame: Number(r.in_game) });
+  return out;
+}
+
+/**
+ * Games still to come at these venues (all, for null) that are over their booking's players (B151): for staff's needs
+ * attention, so they know a booking has a game with more places than it was priced for. Nothing is changed or charged,
+ * and nobody is named but the booking's own code and the counts. At most `limit`, soonest first.
+ */
+export async function overCapGames(venueIds: number[] | null, limit = 20): Promise<
+  { gameId: number; bookingCode: string; venueId: number; venueName: string; courtName: string; date: string; startMin: number; places: number; booked: number; inGame: number }[]
+> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT g.id, b.code, v.id AS venue_id, v.name AS venue_name, c.name AS court_name, b.date, b.start_min, g.spots, b.players,
+              1 + (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status IN ('accepted', 'offered')) AS in_game
+         FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
+        WHERE ${OVER_CAP_SQL} AND g.status IN ('open', 'closed') AND b.status = 'confirmed' AND b.date >= ?
+          ${venueIds === null ? "" : "AND v.id = ANY(?::int[])"}
+        ORDER BY b.date, b.start_min, g.id LIMIT ?`
+    )
+    .all(...(venueIds === null ? [todayISO(), limit] : [todayISO(), venueIds, limit]))) as {
+    id: number; code: string; venue_id: number; venue_name: string; court_name: string; date: string; start_min: number; spots: number; players: number; in_game: number;
+  }[];
+  return rows.map((r) => ({
+    gameId: Number(r.id),
+    bookingCode: r.code,
+    venueId: Number(r.venue_id),
+    venueName: r.venue_name,
+    courtName: r.court_name,
+    date: r.date,
+    startMin: Number(r.start_min),
+    places: Number(r.spots),
+    booked: Number(r.players),
+    inGame: Number(r.in_game),
+  }));
+}
+
+/**
+ * The host putting right a game opened before B151 with more places than its booking's players: its places set to the
+ * booking's players beyond the host, under the game's row lock. Refused, and nothing changed, where more are already in
+ * it or hold a place than that (nobody is ever taken out, and nothing is charged), where it already fits, or where the
+ * booking is for the host alone. The booking itself is never changed: no workflow raises the players a booking was
+ * priced for, so the cap is kept (docs/features/matchmaking.md#how-many-a-game-looks-for).
+ */
+export async function fitGameToBooking(hostId: number, gameId: number): Promise<GameResult> {
+  const game = await gameById(gameId);
+  if (!game || game.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  if (game.status === "cancelled") return { ok: false, error: "That game is already called off." };
+  if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
+  const db = getDb();
+  const refused = await withTransaction(async (): Promise<Extract<GameResult, { ok: false }> | null> => {
+    const places = await lockPlaces(gameId);
+    if (!places || places.status === "cancelled") return { ok: false, error: "That game is already called off." };
+    const row = (await db
+      .prepare(
+        `SELECT g.spots, b.players, c.capacity, c.per_player, (${OVER_CAP_SQL}) AS over
+           FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id WHERE g.id = ?`
+      )
+      .get(gameId)) as { spots: number; players: number; capacity: number; per_player: number; over: boolean };
+    if (!row.over) return { ok: false, error: "Its places already fit your booking.", code: "GAME_FITS", status: 409 };
+    const most = Math.max(Number(row.players) - 1, 0);
+    if (most < 1) return oneOnlyRefusal(row);
+    if (places.taken > most)
+      return {
+        ok: false,
+        error: `${places.taken} players are in or hold a place, more than the ${most} your booking is for besides you: nobody is taken out, and the game takes nobody more.`,
+        code: "GAME_OVER_BOOKED",
+        status: 409,
+        vars: { n: places.taken, most },
+      };
+    await db.prepare("UPDATE open_games SET spots = ? WHERE id = ?").run(most, gameId);
+    return null;
+  });
+  if (refused) return refused;
+  return { ok: true, game: (await gameById(gameId))! };
+}
+
+// ------------------------------------------------------------ organising again
+
+/**
+ * What a new game takes from one its host organises again (docs/features/matchmaking.md#organise-again): its settings
+ * only. Never its price, share, payments, pass uses, players, invitations, attendance or results; the places are those
+ * it looks for now (B151), and the share is worked out afresh from the new booking's own price.
+ */
+export interface AgainSettings {
+  gameId: number;
+  sport: Sport;
+  venueName: string;
+  date: string;
+  spots: number;
+  level: Level | null;
+  intensity: Intensity;
+  autoAccept: boolean;
+  waitlist: boolean;
+  visibility: Visibility;
+  who: Who;
+  adultsOnly: boolean;
+  note: string | null;
+  title: string | null;
+  format: GameFormat | null;
+  equipment: GameKit[];
+  /** Players who were in it at the end and not marked as not coming: how many could be asked again, never who. */
+  players: number;
+}
+
+/** The old game's settings for its host, to fill the form for a new one; null if it is not theirs. */
+export async function againSettings(hostId: number, gameId: number): Promise<AgainSettings | null> {
+  const g = await gameById(gameId);
+  if (!g || g.hostId !== hostId) return null;
+  const n = (await getDb()
+    .prepare("SELECT COUNT(*)::int AS n FROM open_game_players WHERE game_id = ? AND status = 'accepted' AND no_show = 0")
+    .get(gameId)) as { n: number };
+  return {
+    gameId: g.id,
+    sport: g.sport,
+    venueName: g.venueName,
+    date: g.date,
+    spots: g.spots,
+    level: g.level,
+    intensity: g.intensity,
+    autoAccept: g.autoAccept,
+    waitlist: g.waitlist,
+    visibility: g.visibility,
+    who: g.who,
+    adultsOnly: g.adultsOnly,
+    note: g.note,
+    title: g.title ?? null,
+    format: g.format ?? null,
+    equipment: g.equipment ?? [],
+    players: Number(n.n),
+  };
+}
+
+/**
+ * Where *Organise again* takes the host: the old game's booking booked again (lib/store.ts `bookAgainLink`: the same
+ * court and time on the next day they are free, the same weekday first, else another court of the sport, else the venue),
+ * with as many players or places as it had where the court counts them, `host=1` so the confirmation leads on to opening
+ * the game, and `again` naming the old game so the form is filled from it. Only a link: the venue page quotes the price
+ * afresh and nothing is booked until the host books it. Null where the game is not theirs or its court is gone.
+ */
+export async function organiseAgainLink(hostId: number, gameId: number): Promise<string | null> {
+  const g = await gameById(gameId);
+  if (!g || g.hostId !== hostId) return null;
+  const { bookAgainLink } = await import("./store");
+  const base = await bookAgainLink(g.bookingCode);
+  if (!base) return null;
+  const b = (await getDb()
+    .prepare("SELECT b.players, c.capacity, c.per_player FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = ?")
+    .get(g.bookingId)) as { players: number; capacity: number; per_player: number } | undefined;
+  const counted = b && (b.capacity > 1 || b.per_player === 1) && Number(b.players) > 1;
+  return `${base}${base.includes("?") ? "&" : "?"}${counted ? `places=${Number(b!.players)}&` : ""}host=1&again=${g.id}`;
+}
+
+/**
+ * Invite the players of an old game to the new one its host has just opened, once the host has asked for it: those in it
+ * at the end and not marked as not coming, each through `invitePlayer`, so every rule an invitation has holds as it
+ * stands now (blocks either way, who takes invitations, a child only through a group both agreed to, adults only, the
+ * daily limit and the invitations a game may have waiting), and the new game's rule on who may join. Those who cannot be
+ * invited are passed over without saying who or why; the number invited is all that is said.
+ */
+export async function invitePrevious(hostId: number, fromGameId: number, toGameId: number): Promise<{ ok: true; invited: number } | { ok: false; error: string; status: number }> {
+  const [from, to] = await Promise.all([gameById(fromGameId), gameById(toGameId)]);
+  if (!from || !to || from.id === to.id || from.hostId !== hostId || to.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  const rows = (await getDb()
+    .prepare("SELECT user_id FROM open_game_players WHERE game_id = ? AND status = 'accepted' AND no_show = 0 ORDER BY id")
+    .all(fromGameId)) as { user_id: number }[];
+  let invited = 0;
+  for (const p of rows) {
+    if (await whoRefusal(p.user_id, to.who)) continue;
+    const sent = await invitePlayer(hostId, to.id, p.user_id);
+    if (sent.ok) invited++;
+    else if (sent.status === 429) break;
+  }
+  return { ok: true, invited };
 }
 
 // ------------------------------------------------------------ money

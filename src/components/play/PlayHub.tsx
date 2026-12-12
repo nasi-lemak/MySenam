@@ -5,12 +5,13 @@
  */
 import Link from "next/link";
 import { ActivityGlyph, Glyph, GlyphTile } from "@/components/Glyph";
-import type { Phrase, T } from "@/lib/i18n";
+import { sportLabel, type Phrase, type T } from "@/lib/i18n";
 import { StatusPill } from "@/components/StatusPill";
 import { formatMinute } from "@/lib/interval";
 import type { CompetitionPlace, PlayDashboard, PlayItem } from "@/lib/play-dashboard";
 import { shortDate } from "@/lib/region";
 import { addDays } from "@/lib/time";
+import { BookAgain } from "@/components/BookAgain";
 import { PLAY_MODES, playHref, type PlayMode } from "./play-hub";
 
 /** Where hosting starts: the form on /games for somebody signed in, else signing in first and coming back to it. */
@@ -185,7 +186,8 @@ export function placeChip(t: T, place: CompetitionPlace): string {
  */
 export function YourPlay({ t, dashboard, today }: { t: T; dashboard: PlayDashboard; today: string }) {
   const { items, waiting, competitions } = dashboard;
-  if (items.length === 0 && waiting.length === 0 && competitions.length === 0) return null;
+  const hosted = dashboard.lastHosted ?? null;
+  if (items.length === 0 && waiting.length === 0 && competitions.length === 0 && !hosted) return null;
   const shown = items.slice(0, YOUR_PLAY_SHOWN);
   // The rest, and everything else of theirs, where it already lives: games on /games, matches on the account page (only
   // when it has some, as it shows nothing without), else their competitions here.
@@ -231,6 +233,16 @@ export function YourPlay({ t, dashboard, today }: { t: T; dashboard: PlayDashboa
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {/* The last game they hosted, once played: the same game again, its booking booked afresh and the form filled from it. */}
+      {hosted && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-sm" data-testid="your-play-again">
+          <span className="flex min-w-0 items-center gap-2">
+            <ActivityGlyph sport={hosted.sport} size="1.25em" className="shrink-0" />
+            <span>{t("play.yours.lastHosted", { sport: sportLabel(t, hosted.sport), venue: hosted.venueName, date: shortDate(hosted.date, t.locale, true) })}</span>
+          </span>
+          <BookAgain game={hosted.gameId} />
         </div>
       )}
       {waiting.length > 0 && (

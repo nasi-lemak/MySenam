@@ -2,6 +2,7 @@
 
 import type { PeopleAttention as PeopleData } from "@/lib/people-attention";
 import { money } from "@/lib/region";
+import { formatHour } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
 
 /** How many lines the people block has, so the needs-attention panel knows whether it has anything to show. */
@@ -14,7 +15,8 @@ export function peopleLineCount(d: PeopleData | null | undefined): number {
     (d.low.length > 0 ? 1 : 0) +
     (d.strikes.length > 0 ? 1 : 0) +
     (d.coaches.length > 0 ? 1 : 0) +
-    ((d.noGuardian?.length ?? 0) > 0 ? 1 : 0)
+    ((d.noGuardian?.length ?? 0) > 0 ? 1 : 0) +
+    ((d.overCap?.length ?? 0) > 0 ? 1 : 0)
   );
 }
 
@@ -23,8 +25,9 @@ const EXPIRY_DAYS = 14;
 /**
  * What staff should look at about people (lib/people-attention.ts, ADR 0072): players' answers to hosts' no-show marks waiting for a
  * decision (decided in the No-show marks panel, `NoShowMarksPanel`), passes, memberships and vouchers about to end, passes nearly used,
- * strikes and numbers at the limit, coaches who cannot be told of their lessons, and (managers and the owner) children on teams whom
- * nobody acts for now, by team and since when, nothing of the child (ADR 0102).
+ * strikes and numbers at the limit, coaches who cannot be told of their lessons, (managers and the owner) children on teams whom
+ * nobody acts for now, by team and since when, nothing of the child (ADR 0102), and open games with more places than their
+ * booking's players (B151), by the booking's code.
  */
 export function PeopleAttention({ data }: { data: PeopleData }) {
   const t = useStaffT();
@@ -103,6 +106,28 @@ export function PeopleAttention({ data }: { data: PeopleData }) {
             ))}
           </ul>
           <p className="mt-0.5 text-xs">{t("ppls.ng.help")}</p>
+        </div>
+      )}
+      {(data.overCap?.length ?? 0) > 0 && (
+        <div data-testid="people-over-cap">
+          <p className="font-semibold">{t.plural("ppls.cap.title", data.overCap.length)}</p>
+          <ul className="mt-0.5 space-y-0.5 text-xs">
+            {data.overCap.map((x) => (
+              <li key={x.gameId}>
+                {t("ppls.cap.line", {
+                  code: x.bookingCode,
+                  venue: x.venueName,
+                  court: x.courtName,
+                  date: x.date,
+                  time: formatHour(x.startMin / 60, t.locale),
+                  inGame: x.inGame,
+                  booked: x.booked,
+                  places: x.places,
+                })}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-0.5 text-xs">{t("ppls.cap.help")}</p>
         </div>
       )}
     </div>

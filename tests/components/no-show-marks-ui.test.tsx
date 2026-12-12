@@ -104,13 +104,14 @@ describe("the people block of needs-attention", () => {
     strikes: [{ venueId: 1, venueName: "Arena One", name: "Gina", phone: "0125551001", strikes: 3, limit: 3, out: true, lastOn: "2026-11-06" }],
     coaches: [{ coachId: 5, coach: "Tala", venueId: 1, venueName: "Arena One", lessons: 4, firstDate: "2026-11-09", hasLink: false }],
     noGuardian: [{ teamId: 8, team: "Waris Juniors", venueName: "Arena One", since: "2026-12-01T10:00:00.000Z" }],
+    overCap: [],
     ...over,
   });
 
   it("counts its lines, and is empty with nothing to say", () => {
     expect(peopleLineCount(data())).toBe(1 + 1 + 1 + 1 + 1 + 1 + 1);
-    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [], noGuardian: null })).toBe(0);
-    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [], noGuardian: [] })).toBe(0);
+    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [], noGuardian: null, overCap: [] })).toBe(0);
+    expect(peopleLineCount({ noShow: null, expiring: [], low: [], strikes: [], coaches: [], noGuardian: [], overCap: [] })).toBe(0);
     expect(peopleLineCount(null)).toBe(0);
   });
 
