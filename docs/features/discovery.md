@@ -43,7 +43,10 @@ the page again for it, keeping where the page was.
 *Where* is a place typed (looked up on the map when *Find* is pressed; a
 place not found says so and goes nowhere) or *Near me*, the phone's
 location (where the phone will not say, the panel says so and a place can
-be typed instead). Either is handed over as `near`, `km` (10) and `where`.
+be typed instead). Either is handed over as `near`, `km` (10) and `where`;
+the phone's own position is written to two decimal places (about a
+kilometre), so an address passed on does not say exactly where its sender
+stood, and a place typed keeps the point it was found at.
 The choices are written into the front page's own address as they change
 (`for`, `sport`, `date`, `time`, `level`, `minutes`, beside the venue list's
 `area`, `near`, `km` and `has`), without a new history entry, so Back from a
@@ -53,13 +56,21 @@ venue list's own links (an area, a must-have, the next page) carry the same
 choices, so choosing one keeps them (`src/components/home/HomeLink.tsx`). This
 browser remembers the last way and a place (`localStorage`), used when the
 address names neither the way nor the activity; it does not remember an
-activity, which would scope the page unseen. The classes and games pages read `sport`, `date`, `level` and
+activity, which would scope the page unseen. It also keeps the last few
+searches made from the panel, to run again
+([recent searches](#recent-searches)). The classes and games pages read `sport`, `date`, `level` and
 `near`, `km`, `where` from their own address on arriving
 (`src/lib/list-start.ts`), so a search handed over, or a link, opens with
 them chosen.
 
 Below the search, only what is really there, each part drawn only when it
-has something (`src/components/home/HomeDiscovery.tsx`):
+has something (`src/components/home/HomeDiscovery.tsx`). Near a place the
+visitor chose (in the address, typed or their phone's: never one guessed for
+them), the games, the classes and the places to drop in are those within its
+distance, **nearest first**, each saying how far it is, as the venue list is;
+choosing *Near me* or a place on the venue list keeps the way in, the activity
+and the day chosen, and *See all* opens `/games` or `/classes` near the same
+place ([near somewhere](#near-somewhere)):
 
 - **Explore sports**: up to eight activities here, most popular first, each
   with its ways (*Book*, *Classes*, *Games*, *Drop in*) as links.
@@ -519,6 +530,44 @@ pin*). A venue with no pin is not found by distance. A live venue moving its
 pin more than 1 km is reported to the platform owner. Distances are worked out
 in SQL, inside a box drawn around the circle first, so a search near KL never
 looks at a venue in Johor.
+
+### Near somewhere
+
+A place is used only when the visitor chose it: typed, or *Near me* with the
+phone's permission, and always in the address. Nothing is inferred from an
+account, an earlier visit or the network, and a place chosen is never
+replaced by another. With one, each list is drawn by it through the search
+it already has (`readNear` in `src/lib/store.ts`, a box then the distance in
+SQL, no paid map service):
+
+| Where | Near a place |
+|---|---|
+| The front page's venue list | within the distance, nearest first |
+| The front page's games, classes and places to drop in | within the distance, nearest first, then the soonest (`findGames` with `nearestFirst`, `listClasses` and `dropInOffer` with `near`) |
+| `/games` and `/api/games` | within the distance, each day's games nearest first, then by time ([finding open games](matchmaking.md#finding-open-games)) |
+| `/classes` and `/api/classes` | within the distance, each day's classes nearest first, then by time |
+| Court search | within the distance, soonest first by default, *Nearest* one choice away (above) |
+
+Days stay in order on the game and class lists, so *nearest* never puts a
+game next month above one tonight; court search keeps *Soonest* as its
+default for the same reason. Tested in `tests/nearby-discovery.test.ts`.
+
+## Recent searches
+
+The front page's search panel keeps the last five searches made from it in
+**this browser only** (`localStorage`, `src/lib/recent-searches.ts`), shown
+under the panel as *Recent searches* for running again with one tap. Each is
+what was asked, never when for: the way in, the activity, the time of day,
+the length, the level and the place, so running one again searches from
+today. A place typed keeps its name and the point it was found at; the
+phone's own position is never kept, only that it was *near you*, and the
+phone is asked again when the search runs. The same search is kept once, the
+newest first. Each has a × that forgets it at once (the focus moves to the
+next one), and *Clear all* forgets every one; a line under them says they
+stay on this device. A search for a way in or an activity no longer offered
+here is not shown. Nothing is sent to the server or kept in the account, so
+another device, or a private window, shows none
+(`tests/components/recent-searches.test.tsx`).
 
 ## Facilities: what players compare
 

@@ -249,6 +249,7 @@ and are not counted below.
 | [Peak hours per court and lights](#peak-hours-per-court-and-lights): a pass covers the lights (decided); a receipt's *Lights from* time is the court's current one (B165); no UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; a UAT scenario |
 | [Special hours for one date](#special-hours-for-one-date) (B159, B160): a court's own hours changed later not checked against that court's special date's edges; a court out of service keeping its last day's late hours; no cancel-and-refund in the same step | 2 / 3 / 5 | Venue managers | Each row's test, then the fix; cancelling with refunds in the same step is the owner's decision |
 | [The next free time on a venue card](#booking-and-availability-b) (B164): the start court search offers, not the court's earliest; none for members-only venues, even to members; a start after midnight belonging to the day before not looked for | 1 / 2 / 5 | Customers | B164's test, then the fix |
+| [Nearby discovery, recent searches, groups of customers and the booking button](#nearby-discovery-recent-searches-groups-of-customers-and-the-booking-button) (B-NEW-discovery2-1, B-NEW-discovery2-2): recent searches seen on a shared device until cleared; a group matched by email or account only; email only and unverified live; no booking page inside a venue's website; no browser scenario | 5 / 3 / 6 / 2 / 4 | Customers on shared devices; venue managers sending news; venues with websites | Kept as decided; each row's test; the framed page on the [roadmap](roadmap.md) |
 | [Support cases and the platform overview](#support-cases-and-the-platform-overview): the support mailbox (hello@mysenam.com) not set up; answers by email do not come back into the app; no attachments; the emails' delivery is the unverified email integration; staff last seen to a day; no UAT scenario | 6 / 5 / 4 | Customers and venues' staff reporting a problem; the platform owner | The owner sets up the mailbox and `MYSENAM_SUPPORT_EMAIL`; reading answers back is proposed on the roadmap; a UAT scenario |
 | [Classes included in a membership](#classes-included-in-a-membership): the person's own place session by session (not a term, a pass or a code), the account's own number online, every branch, calendar months with nothing carried over; no UAT scenario | 5 / 4 | Gyms and their members | Kept as decided; a UAT scenario |
 | [A manager's week, message previews and class terms](#a-managers-week-message-previews-and-class-terms): a preview is not a delivery check and covers three messages; a series checks hours on each weekday's first date only | 1 / 5 | Venue managers | Kept |
@@ -522,6 +523,8 @@ code); scripts need the response's nonce (resolved below).
 | B158 | Found while showing a counter refund's status on My Booking and the account, 12 December 2026 ([what the customer sees of a counter refund](../features/payments-and-credit.md#what-the-customer-sees-of-a-counter-refund)). A booking paid at the counter and cancelled before migration 0346, not yet reviewed by a manager, shows no status (nothing on record says whether it was handed back); one reviewed shows what was recorded, without the remainder the manager recorded as not returned. Right after a customer cancels on My Booking the page shows the cancellation's own answer, and the status from the next time it is opened. No date is promised for a counter refund: the counter has no deadline configured | `src/lib/counter-refunds.ts` (`counterRefundStatus`), `src/app/my-booking/MyBookingClient.tsx` | A deadline for counter refunds, if the owner wants one, configured per venue and shown | P3 |
 | B164 | Found while building the next free time on venue cards, 12 December 2026. A card says the earliest start court search offers, which spaces starts (an hour's booking on the hour, half-hourly for 90 minutes), so a court free from 6:30 PM for an hour is said as *7:00 PM* though the venue's own board offers 6:30; a members-only venue's card has no time even for a member signed in (the answer is the same for everybody, and most who see it are not members); and a start after midnight that belongs to the business day before (a venue open until 2 AM, looked at at 12:30 AM) is not looked at, the search starting from the venue's calendar today. None says anything untrue: the time said is free, and *View availability* is said where none is | `src/lib/next-free.ts` (`nextFreeTimes`), `tests/next-free.test.ts` | Whether to look at each resource's own every start (the board's, at more cost per card), and to give a signed-in member their members-only venues' times (a request of their own, not the public one) | P3 |
 | B165 | Found while carrying lights by prices from a date, 12 December 2026. A booking's receipt says *Lights from* the court's current lights time (`courts.lights_from_min`, read live by `bookingSale`), not the time in force when it was sold: once a manager changes it, or a set from a date makes another current, an older booking's receipt names the new time. The amount (`bookings.lights_fee`) is as sold. Time added to a paid booking keeps its own (`booking_extensions.lights_from_min`, migration 0403) | `src/lib/documents.ts` (`bookingSale`) | A booking with lights from 19:00, the court's lights moved to 18:00: its receipt still says *Lights from 7:00 PM* | P3 |
+| B-NEW-discovery2-1 | Found while building recent searches, 12 December 2026 (brief item 36). The front page's recent searches are kept in the browser (`localStorage`) until cleared, so on a shared or borrowed device the next person sees the activities and places typed before; only the front page's panel records them, not a search changed later on `/search`, `/games` or `/classes` ([recent searches](../features/discovery.md#recent-searches)). Kept on purpose: no day and no phone position is stored, a line under them says they stay on this device, and each can be removed. | `src/lib/recent-searches.ts`, `src/app/HomeSearch.tsx` | A browser scenario: two searches, the page reopened, both shown, *Clear all*, none after reload | Low |
+| B-NEW-discovery2-2 | Found while building groups of customers for news, 12 December 2026 (brief item 37). A consenting customer is matched to their bookings and memberships by the email address they agreed with or the account it belongs to (`samePerson` in `src/lib/marketing.ts`); a booking made at the counter under a phone number only, or under another address, is not theirs, so somebody who came back that way can be counted as *not back* and sent a *we miss you*, and a regular as not one ([news from venues](../integrations/messaging.md#news-from-venues-marketing-email)). | `tests/marketing-segments.test.ts` matches by email and account only | A booking under the consenting person's phone number alone, matched through a confirmed number on their account | Low |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -2239,6 +2242,40 @@ not yet done:
 - **A tag is the venue's to keep clean.** It is checked for its
   shape only; the dashboard asks for a place, never a person.
 - **Tested** on PGlite and in jsdom; not on the Postgres run and with no
+  acceptance scenario or browser check.
+
+### Nearby discovery, recent searches, groups of customers and the booking button
+
+([Near somewhere](../features/discovery.md#near-somewhere),
+[recent searches](../features/discovery.md#recent-searches),
+[news from venues](../integrations/messaging.md#news-from-venues-marketing-email),
+[booking link](../features/booking.md#your-booking-link-and-qr-poster).)
+Built on 12 December 2026 (the owner's brief, items 36, 37 and 39); what follows
+is decided or not yet done:
+
+- **A place only when chosen.** Lists are ordered by distance only near a place
+  in the address (typed, or the phone's with its permission); nothing guesses
+  one. The search panel's place goes to the search it opens; the front page's
+  own lists follow the place chosen on its venue list (*Near me* there). Court
+  search keeps *Soonest* as its default; game and class lists keep their days
+  in order, nearest first within each.
+- **Recent searches stay on the device** until cleared (B-NEW-discovery2-1);
+  none follow an account to another device, on purpose.
+- **Groups of customers** are matched by email or account (B-NEW-discovery2-2),
+  among confirmed consents only. Email only: no WhatsApp or SMS to a group. An
+  offer is a promo code the venue makes and names in the words, the same code
+  for everyone in the group, never one per person. Opens and clicks are not
+  counted. The emails go through the email integration, not verified against
+  the real service ([integrations](#integrations-awaiting-live-verification-or-a-partner)).
+- **No booking page inside a venue's website.** Every page still refuses to
+  be framed; the booking button opens the booking page in a new tab. A framed
+  page for a venue's own recorded domain stays planned
+  ([roadmap](roadmap.md)). The button's code is not tried on a real website
+  builder.
+- **Tested** on PGlite and in jsdom (`tests/nearby-discovery.test.ts`,
+  `tests/components/recent-searches.test.tsx`, `tests/marketing-segments.test.ts`,
+  `tests/components/marketing-segments.test.tsx`, `tests/booking-link.test.ts`,
+  `tests/components/venue-links.test.tsx`); not on the Postgres run and with no
   acceptance scenario or browser check.
 
 ### Money (M)

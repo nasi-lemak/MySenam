@@ -824,6 +824,29 @@ adviser.
   unsubscribe link, in the customer's own language; the venue cannot remove
   it. At most 4 in 30 days per venue. The usual daily cap per recipient
   applies.
+- **To some of them.** *Send to* chooses who, among those who agreed and
+  have not unsubscribed, and only them (`segmentCount`, `sendCampaign`; the
+  choices in `src/lib/marketing-segments.ts`):
+  - *everyone who agreed*;
+  - *not back in 30, 60 or 90 days*: came before (a confirmed booking at
+    the venue, not marked no-show) and not since;
+  - *membership ending in 14 or 30 days*: an active membership at the venue
+    ending in that time that neither renews by itself nor already goes on
+    into a later one;
+  - *regulars of an activity*: three visits or more for one of the venue's
+    activities in the last 90 days.
+
+  A person is matched by the address they agreed with, or by the account it
+  belongs to; a phone number alone matches nobody. The panel says how many
+  would receive it before anything is sent, never who; nothing is sent until
+  *Send to N* is pressed and confirmed, and nothing is sent by itself on a
+  schedule. The same subject and words are refused a second time within a
+  day, and two presses at once send once (the venue's row is locked while it
+  is sent; each copy has its own key in the outbox). The campaign keeps the
+  group's name, never its list. The panel says it costs no message credit;
+  an offer is a [promo code](../features/pricing.md#promo-codes) the venue makes and
+  names in the words (`tests/marketing-segments.test.ts`,
+  `tests/components/marketing-segments.test.tsx`).
 - **Email only.** No WhatsApp: each message costs the venue, and in
   Singapore marketing messages to phone numbers fall under the Do Not Call
   registry.

@@ -169,7 +169,10 @@ export function homeSearchHref(c: HomeChoice, today: string): string {
   if (spec.fields.includes("level") && c.level) q.set("level", c.level);
   if (c.mode === "dropin") q.set("way", "walkIn");
   if (c.near) {
-    q.set("near", `${c.near.lat.toFixed(5)},${c.near.lng.toFixed(5)}`);
+    // The phone's own position to about a kilometre, as /games writes it, so an address passed on does not say exactly
+    // where its sender stood; a place typed keeps its point.
+    const places = c.near.where ? 5 : 2;
+    q.set("near", `${c.near.lat.toFixed(places)},${c.near.lng.toFixed(places)}`);
     q.set("km", String(c.near.km));
     if (c.near.where) q.set("where", c.near.where);
   }

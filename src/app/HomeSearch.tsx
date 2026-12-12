@@ -20,6 +20,8 @@ import {
 import { sportLabel } from "@/lib/i18n";
 import { lengthLabel } from "@/lib/length-label";
 import { readJson } from "@/lib/read-response";
+import { addRecent, clearRecent, readRecent, recentKey, removeRecent, type RecentSearch } from "@/lib/recent-searches";
+import { announce } from "@/components/ui/Announcer";
 import { intlTag } from "@/lib/region";
 import { addDays, todayISO } from "@/lib/time";
 import { useRouter } from "next/navigation";
@@ -109,6 +111,8 @@ export function HomeSearch({
   // one, or all): only a choice is carried to another way in; otherwise each way starts on the default again.
   const picked = useRef(start.sport !== undefined);
   const ids = useId();
+  // This browser's recent searches (lib/recent-searches.ts), read once arrived: the server has none to draw.
+  const [recent, setRecent] = useState<RecentSearch[]>([]);
 
   // On arriving (and on coming Back, when the page may be the one kept from before): the address first, then the way
   // and place this browser remembers, then the defaults: a court search, on all activities, or on a signed-in
@@ -127,6 +131,7 @@ export function HomeSearch({
     setChoice(next);
     setPlace(next.near?.where ?? "");
     if (next.minutes) setMore(true);
+    setRecent(readRecent());
     // Only the address read once; the choices write it from here on.
     wrote.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arriving
@@ -215,9 +220,66 @@ export function HomeSearch({
     const final = { ...choice, near };
     setChoice(final);
     remember(final);
+    setRecent(addRecent(final));
     setStatus(null);
     router.push(homeSearchHref(final, today));
   }
+
+  // A recent search run again from today: its choices in the panel, and its search. "Near you" asks the phone afresh,
+  // as its position was never kept.
+  function runAgain(r: RecentSearch) {
+    const spec = HOME_MODE_SPECS[r.mode];
+    const launch = (near: HomeNearChoice | null) => {
+      const final: HomeChoice = { mode: r.mode, sport: r.sport, date: "", time: r.time, minutes: r.minutes, level: r.level, near };
+      picked.current = true;
+      setChoice(final);
+      setPlace(near?.where ?? "");
+      remember(final);
+      setRecent(addRecent(final));
+      setStatus(null);
+      router.push(homeSearchHref({ ...final, sport: spec.fields.includes("activity") ? final.sport : "" }, today));
+    };
+    if (!r.place) return launch(null);
+    if ("where" in r.place) return launch({ lat: r.place.lat, lng: r.place.lng, km: r.place.km, where: r.place.where });
+    const km = r.place.km;
+    if (!navigator.geolocation) return setStatus("locationFailed");
+    setStatus("locating");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => launch({ lat: pos.coords.latitude, lng: pos.coords.longitude, km, where: null }),
+      () => setStatus("locationFailed"),
+      { timeout: 10_000 }
+    );
+  }
+
+  function forget(r: RecentSearch) {
+    const left = removeRecent(recentKey(r));
+    setRecent(left);
+    // The next one along takes the focus, else the panel's first field: the focus never falls off the page.
+    window.setTimeout(() => {
+      const next = document.querySelector<HTMLElement>(`[data-testid="home-recent"] button[data-run]`);
+      (next ?? document.getElementById(`${ids}-sport`))?.focus();
+    }, 0);
+  }
+
+  function forgetAll() {
+    setRecent(clearRecent());
+    announce(t("recent.cleared"));
+    window.setTimeout(() => document.getElementById(`${ids}-sport`)?.focus(), 0);
+  }
+
+  // Only what can be searched here now: a way still offered, an activity it still has.
+  const shownRecent = recent.filter((r) => enabled.includes(r.mode) && (r.sport === "" || offerFor(r.mode).includes(r.sport)));
+  const recentLabel = (r: RecentSearch) =>
+    [
+      enabled.length > 1 ? t(`home.mode.${r.mode}`) : null,
+      r.sport ? sportLabel(t, r.sport) : t("home.field.anyActivity"),
+      r.time !== "any" && HOME_MODE_SPECS[r.mode].fields.includes("time") ? t(`quick.time.${r.time}`) : null,
+      r.minutes && HOME_MODE_SPECS[r.mode].fields.includes("length") ? lengthLabel(t, r.minutes) : null,
+      r.level && HOME_MODE_SPECS[r.mode].fields.includes("level") ? t(`games.level.${r.level}`) : null,
+      r.place ? ("where" in r.place ? t("recent.near", { where: r.place.where }) : t("recent.nearYou")) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   const dayName = (d: string) =>
     new Date(`${d}T00:00:00Z`).toLocaleDateString(intlTag(t.locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -418,6 +480,46 @@ export function HomeSearch({
         )}
         {choice.mode === "dropin" && <p className="col-span-2 text-xs text-slate-600 lg:col-span-12">{t("home.dropin.note")}</p>}
       </form>
+
+      {shownRecent.length > 0 && (
+        <div className="mt-3 border-t border-slate-100 pt-2" data-testid="home-recent">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id={`${ids}-recent`} className="text-xs font-semibold text-slate-600">
+              {t("recent.title")}
+            </h2>
+            <button type="button" onClick={forgetAll} className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-brand-700 underline-offset-2 hover:underline">
+              {t("recent.clear")}
+            </button>
+          </div>
+          <ul className="flex flex-wrap gap-2" aria-labelledby={`${ids}-recent`}>
+            {shownRecent.map((r) => {
+              const label = recentLabel(r);
+              return (
+                <li key={recentKey(r)} className="flex max-w-full items-center rounded-full border border-slate-200 bg-white">
+                  <button
+                    type="button"
+                    data-run
+                    onClick={() => runAgain(r)}
+                    className="inline-flex min-h-11 min-w-0 items-center truncate rounded-l-full pl-3 pr-1 text-left text-xs font-medium text-slate-800 hover:text-brand-800"
+                  >
+                    <span className="truncate">{label}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => forget(r)}
+                    aria-label={t("recent.remove", { search: label })}
+                    title={t("recent.remove", { search: label })}
+                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-full text-sm text-slate-500 hover:text-danger"
+                  >
+                    ×
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-1 text-[11px] text-slate-500">{t("recent.note")}</p>
+        </div>
+      )}
     </div>
   );
 }

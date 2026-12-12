@@ -1646,10 +1646,13 @@ function withinReach(near: Near | undefined, at: { lat: number | null; lng: numb
 /**
  * Open games for these choices, soonest first, read and filtered in the database. `limit`: how many are wanted (at most
  * `GAME_ROWS`, sixty when not given). `perSport`: at most this many of each sport, each sport's soonest (the Play hub's
- * all-sports taste, so one busy sport does not hide the rest).
+ * all-sports taste, so one busy sport does not hide the rest). Near a place: each day's nearest first; with
+ * `nearestFirst`, the nearest first whatever the day (the front page's few, docs/features/discovery.md#near-somewhere).
  */
-export async function findGames(filter: GameFilter & { forUser?: number; limit?: number; perSport?: number }): Promise<OpenGame[]> {
-  const shown = await openGamesMatching(filter, Math.min(filter.limit ?? 60, GAME_ROWS), filter.perSport);
+export async function findGames(
+  filter: GameFilter & { forUser?: number; limit?: number; perSport?: number; nearestFirst?: boolean }
+): Promise<OpenGame[]> {
+  const shown = await openGamesMatching(filter, Math.min(filter.limit ?? 60, GAME_ROWS), filter.perSport, filter.nearestFirst);
   if (filter.forUser !== undefined) {
     // Where the viewer stands in each, in one query however many games are shown.
     const places = await myPlaces(filter.forUser, shown.map((g) => g.id));
@@ -1695,7 +1698,7 @@ export async function gameDays(filter: Omit<GameFilter, "date">): Promise<Record
 /** The ranking of each sport's games, soonest first, for `perSport`: added to the columns read. */
 const SPORT_RANK = ", row_number() OVER (PARTITION BY b.sport ORDER BY b.date, b.start_min, g.id) AS sport_rank, b.date AS sort_date, b.start_min AS sort_min";
 
-async function openGamesMatching(filter: GameFilter, limit: number, perSport?: number): Promise<OpenGame[]> {
+async function openGamesMatching(filter: GameFilter, limit: number, perSport?: number, nearestFirst = false): Promise<OpenGame[]> {
   const where = openGameClauses(filter);
   if (!where) return [];
   // With a place given, the circle is drawn after the read, so the read is the whole bound; else only what is wanted.
@@ -1718,7 +1721,10 @@ async function openGamesMatching(filter: GameFilter, limit: number, perSport?: n
     if (filter.near) game.distanceKm = km;
     games.push(game);
   }
-  if (filter.near) games.sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+  // Near a place, by how far within each day (or over all of them), then by the time.
+  const byDistance = (a: OpenGame, b: OpenGame) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0);
+  const byTime = (a: OpenGame, b: OpenGame) => a.date.localeCompare(b.date) || a.startHour - b.startHour;
+  if (filter.near) games.sort((a, b) => (nearestFirst ? byDistance(a, b) || byTime(a, b) : a.date.localeCompare(b.date) || byDistance(a, b) || byTime(a, b)) || a.id - b.id);
   return games.slice(0, limit);
 }
 

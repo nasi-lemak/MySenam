@@ -161,7 +161,9 @@ come; so a list can be reloaded and passed on. Other parameters (`game`,
 `link`, `booking`) are kept as they are. A place typed keeps its name and its
 point; the phone's own position (*Near me*) is written to two decimals, about
 a kilometre, so an address passed on does not say exactly where its sender
-stood.
+stood. Near a place, the games within its distance are listed day by day,
+each day's nearest first, then by time
+([near somewhere](discovery.md#near-somewhere)).
 
 **The sport.** With no `?sport=` in the address, `/games` opens on
 [the sport Play and Games open on](#the-sport-play-and-games-open-on), worked

@@ -128,6 +128,6 @@ describe("sending news by email", () => {
     expect(posts).toEqual([]);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Send to 12" })));
     await goAhead();
-    expect(posts).toEqual([{ url: "/api/admin/marketing", body: { venueId: 3, action: "send", subject: "Open day", body: "Come and play on Saturday." } }]);
+    expect(posts).toEqual([{ url: "/api/admin/marketing", body: { venueId: 3, action: "send", subject: "Open day", body: "Come and play on Saturday.", segment: "all" } }]);
   });
 });

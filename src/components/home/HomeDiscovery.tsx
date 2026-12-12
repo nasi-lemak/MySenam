@@ -143,7 +143,10 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
               <div className="mt-2 text-sm font-semibold text-slate-900">
                 {dayWord(t, c.date)} · {formatMinute(c.startMin, t.locale)}–{formatMinute(c.endMin, t.locale)}
               </div>
-              <div className="mt-0.5 text-sm text-slate-600">{t("classes.with", { instructor: c.instructor, venue: c.venueName, area: c.venueArea })}</div>
+              <div className="mt-0.5 text-sm text-slate-600">
+                {t("classes.with", { instructor: c.instructor, venue: c.venueName, area: c.venueArea })}
+                {c.distanceKm !== undefined && ` · ${t("near.away", { km: c.distanceKm })}`}
+              </div>
               {c.level && <div className="mt-1 text-xs font-semibold text-tile-studio-ink">{c.level === "all" ? t("cdt.level.all") : t(`games.level.${c.level}`)}</div>}
               <div className="mt-auto flex items-center justify-between pt-3 text-sm">
                 <span className="font-medium text-slate-700">{left > 0 ? t.plural("home.left", left) : t("home.classes.full")}</span>
@@ -171,7 +174,8 @@ export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOf
               <ActivityGlyph sport={w.sport} /> {w.venue.name}
             </div>
             <div className="mt-0.5 text-sm text-slate-600">
-              {w.venue.area} · {w.names.join(", ")}
+              {w.venue.area}
+              {w.distanceKm !== undefined && ` · ${t("near.away", { km: w.distanceKm })}`} · {w.names.join(", ")}
             </div>
             <div className="mt-2 text-sm text-slate-900">
               {dayWord(t, w.date)} · {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
