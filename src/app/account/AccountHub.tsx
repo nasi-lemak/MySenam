@@ -523,6 +523,8 @@ function PastBookings({ t, past }: { t: T; past: AccountBooking[] }) {
                         </a>
                       )}
                       {b.classId === null && <BookAgain code={b.code} />}
+                      {/* A game they opened on it: the same game again, booked afresh and the form filled from it. */}
+                      {b.classId === null && b.status === "confirmed" && b.openGameId ? <BookAgain game={b.openGameId} /> : null}
                     </span>
                   </td>
                 </tr>

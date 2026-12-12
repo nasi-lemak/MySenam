@@ -3,7 +3,8 @@
  * where (the venue, its area, how far when a place was chosen), the level, who may join, how many play and how many
  * places are left, the host's first name, the share each player pays the venue, and the way in, worded by what the
  * game really does: Join where the host lets everybody in, Ask to join where the host decides, Join the waiting list
- * where it is full. Only what the game holds is shown: no pictures of people, nothing made up.
+ * where it is full. The host's title for it, where it has one, and its format (doubles, half court...) are on the card;
+ * what to bring is on its summary. Only what the game holds is shown: no pictures of people, nothing made up.
  *
  * No hooks and no browser APIs, so a server page (the front page, /play) and the /games list draw the same card.
  * The whole card is one link (`href`, to the game's summary), or it carries the page's own action control (`action`).
@@ -154,6 +155,11 @@ export function GameCard({
           <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
             <ActivityGlyph sport={g.sport} /> {sportLabel(t, g.sport)}
           </div>
+          {g.title && (
+            <div className="mt-0.5 line-clamp-2 break-words font-semibold text-slate-900" data-testid={`game-title-${g.id}`}>
+              {g.title}
+            </div>
+          )}
           <div className="mt-1 font-semibold text-slate-900">
             {dayText(t, g.date)} · {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
           </div>
@@ -172,6 +178,7 @@ export function GameCard({
         {g.distanceKm !== undefined && ` · ${t("near.away", { km: g.distanceKm })}`}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
+        {g.format && <span className={`${badge} bg-brand-50 text-brand-800`} data-testid={`game-format-${g.id}`}>{t(`games.format.${g.format}`)}</span>}
         {g.who !== "anyone" && <span className={`${badge} bg-slate-100 text-slate-800`}>{t(`who.badge.${g.who}`)}</span>}
         {g.adultsOnly && <span className={`${badge} bg-slate-100 text-slate-700`}>{t("games.adultsOnly")}</span>}
         {full && g.intensity !== "any" && <span className={`${badge} bg-slate-100 text-slate-700`}>{t(`games.intensity.${g.intensity}`)}</span>}

@@ -12,7 +12,7 @@ import { createApiKey } from "../src/lib/api-keys";
 import { registerUser } from "../src/lib/auth";
 import { gamePlayersOf, gameSpotsOn, MOST_GAME_PLAYERS, mostPerBookingAllowed, mostSplitParts, mostSpots, placesPerBooking } from "../src/lib/court-activities";
 import { activity, allActivities, setActivities } from "../src/lib/activity-registry";
-import { askToJoin, decide, editGame, gameById, hostableBookings, notHostable, openGame, findGames } from "../src/lib/games";
+import { askToJoin, decide, editGame, fitGameToBooking, gameById, hostableBookings, myGames, notHostable, openGame, overCapGames, findGames } from "../src/lib/games";
 import { getDb } from "../src/lib/db";
 import { withdrawPlace } from "../src/lib/place-withdrawals";
 import { createActivity } from "../src/lib/activities";
@@ -388,5 +388,55 @@ describe("a game on a court priced per player (B151)", () => {
     await db.prepare("UPDATE open_games SET waitlist = 0 WHERE id = ?").run(id);
     expect((await findGames({ sport: "futsal", date })).map((g) => g.id)).not.toContain(id);
     expect(await askToJoin(await account("Before Rule Later"), id)).toEqual({ ok: false, error: "That game is full." });
+  });
+
+  it("shows a game over its booking's players to its host and to staff, and puts it right only without taking anybody out (B151)", async () => {
+    const host = await account("Over Cap Host");
+    const booking = await booked(host, 20, 4);
+    const before = await priceOf(booking.id);
+    const opened = await openGame(host.id, { bookingCode: booking.code, spots: 3, level: null, share: 0, autoAccept: true, waitlist: true });
+    if (!opened.ok) throw new Error(opened.error);
+    const id = opened.game.id;
+    const db = getDb();
+    // Within the booking's players: nothing to show.
+    expect((await myGames(host.id)).hosting.find((g) => g.id === id)?.overCap).toBeNull();
+    expect((await overCapGames(null)).map((x) => x.gameId)).not.toContain(id);
+    // As a game opened before the rule: ten places stored, four already in it (the host and four: one more than booked).
+    await db.prepare("UPDATE open_games SET spots = 10 WHERE id = ?").run(id);
+    const inIt = await Promise.all(["A", "B", "C", "D"].map((x) => account(`Over Cap ${x}`)));
+    for (const p of inIt) await db.prepare("INSERT INTO open_game_players (game_id, user_id, status) VALUES (?, ?, 'accepted')").run(id, p.id);
+    const shown = (await myGames(host.id)).hosting.find((g) => g.id === id)!;
+    expect(shown.overCap).toEqual({ places: 10, booked: 4, inGame: 5 });
+    expect(shown.spots).toBe(3);
+    // Staff see it at its venue, by the booking's code; nobody at another venue does.
+    const staff = await overCapGames([venueId]);
+    expect(staff.find((x) => x.gameId === id)).toMatchObject({ bookingCode: booking.code, places: 10, booked: 4, inGame: 5, date });
+    expect((await overCapGames([venueId + 9999])).map((x) => x.gameId)).not.toContain(id);
+    // More are in it than booked: putting it right is refused, nobody is taken out, nothing is charged.
+    expect(await fitGameToBooking(inIt[0].id, id)).toMatchObject({ ok: false, status: 404 });
+    expect(await fitGameToBooking(host.id, id)).toMatchObject({ ok: false, code: "GAME_OVER_BOOKED", vars: { n: 4, most: 3 } });
+    expect(await gameById(id)).toMatchObject({ joined: 4 });
+    expect(await priceOf(booking.id)).toEqual(before);
+    // One leaves: the host can now set its places to the booking's, and it is no longer shown.
+    await db.prepare("UPDATE open_game_players SET status = 'left' WHERE game_id = ? AND user_id = ?").run(id, inIt[3].id);
+    expect(await fitGameToBooking(host.id, id)).toMatchObject({ ok: true, game: { spots: 3, joined: 3 } });
+    expect(((await db.prepare("SELECT spots FROM open_games WHERE id = ?").get(id)) as { spots: number }).spots).toBe(3);
+    expect((await myGames(host.id)).hosting.find((g) => g.id === id)?.overCap).toBeNull();
+    expect((await overCapGames(null)).map((x) => x.gameId)).not.toContain(id);
+    expect(await fitGameToBooking(host.id, id)).toMatchObject({ ok: false, code: "GAME_FITS" });
+    expect(await priceOf(booking.id)).toEqual(before);
+  });
+
+  it("raises a booking's players by no path, so the cap stays: the one change to them only lowers them (B151)", async () => {
+    // Every write to bookings.players in the code: taking a person off a booking (lib/place-withdrawals.ts), which lowers
+    // it and is refused on a booking with a game. Nothing raises it, so no fresh quote or authorisation is needed yet.
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const writes: string[] = [];
+    for (const f of readdirSync("src/lib")) {
+      if (!f.endsWith(".ts")) continue;
+      const text = readFileSync(`src/lib/${f}`, "utf8");
+      for (const m of text.match(/UPDATE bookings SET[^"`]*\bplayers\s*=[^"`]*/g) ?? []) writes.push(`${f}: ${m}`);
+    }
+    expect(writes).toEqual(["place-withdrawals.ts: UPDATE bookings SET players = GREATEST(1, players - ?) WHERE id = ?"]);
   });
 });

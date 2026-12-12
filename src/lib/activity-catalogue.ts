@@ -141,6 +141,16 @@ export interface ActivityDefinition {
    * usual ten places and ten ways (docs/features/matchmaking.md#how-many-a-game-looks-for).
    */
   gamePlayers?: number;
+  /**
+   * The formats an open game of it may say it is (keys of lib/game-details.ts `GAME_FORMATS`), where its category's
+   * are not right for it (basketball's half and full court). Unset: its category's.
+   */
+  gameFormats?: string[];
+  /**
+   * What an open game of it may say about kit (keys of lib/game-details.ts `GAME_KIT`), where its category's are not
+   * right for it (badminton's shuttlecocks, table tennis's bat, football's boots). Unset: its category's.
+   */
+  gameKit?: string[];
   country: Partial<Record<string, CountryVariant>>;
 }
 
@@ -189,6 +199,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gameKit: ["own_racket", "rackets_to_borrow", "shuttles_provided", "indoor_shoes", "hire_at_venue"],
     country: {},
   },
   {
@@ -204,6 +215,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: COURT_FILTERS_ALL,
     support: "full",
     supportNote: null,
+    gameKit: ["own_racket", "rackets_to_borrow", "balls_provided", "hire_at_venue"],
     country: {},
   },
   {
@@ -265,6 +277,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     filters: INDOOR,
     support: "full",
     supportNote: null,
+    gameKit: ["own_bat", "balls_provided", "indoor_shoes", "hire_at_venue"],
     country: {},
   },
   // ------------------------------------------------------------ team
@@ -298,6 +311,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     support: "full",
     supportNote: null,
     gamePlayers: 22,
+    gameKit: ["balls_provided", "bibs_provided", "boots", "hire_at_venue"],
     country: {},
   },
   {
@@ -314,6 +328,7 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     support: "full",
     supportNote: null,
     gamePlayers: 15,
+    gameFormats: ["half_court", "full_court", "rotation", "drills"],
     country: {},
   },
   {
@@ -396,6 +411,8 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     support: "full",
     supportNote: null,
     gamePlayers: 22,
+    gameFormats: ["match", "small_sided", "drills"],
+    gameKit: ["own_kit", "kit_provided", "balls_provided", "hire_at_venue"],
     country: {},
   },
   // ------------------------------------------------------------ aquatic
@@ -428,6 +445,8 @@ export const BUILTIN_ACTIVITIES: ActivityDefinition[] = [
     support: "full",
     supportNote: null,
     gamePlayers: 14,
+    gameFormats: ["match", "small_sided", "drills"],
+    gameKit: ["swim_cap", "balls_provided", "hire_at_venue"],
     country: {},
   },
   // ------------------------------------------------------------ water (paddle and boats)

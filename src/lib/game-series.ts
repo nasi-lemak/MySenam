@@ -83,6 +83,10 @@ export type SeriesSettings = {
   waitlist?: boolean;
   intensity?: Intensity;
   adultsOnly?: boolean;
+  /** Each date's title, format and what to bring (lib/game-details.ts); the weekly game's title is its dates' title too. */
+  title?: string | null;
+  format?: string | null;
+  equipment?: string[];
 };
 
 /** The booking series a weekly game holds (game_series_codes), as SQL: one parameter, the weekly game. */
@@ -122,6 +126,9 @@ async function settingsOf(seriesId: number): Promise<SeriesSettings | null> {
     waitlist: game.waitlist,
     intensity: game.intensity,
     adultsOnly: game.adultsOnly,
+    title: game.title ?? null,
+    format: game.format ?? null,
+    equipment: game.equipment ?? [],
   };
 }
 

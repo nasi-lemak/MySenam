@@ -1343,9 +1343,15 @@ for the staff member's own venues (the owner's, all):
   labelled with one of their venues or entered in a live tournament, team league or ladder there. The line goes when a guardian is
   recorded or the child's place ends (the captain takes them off); nothing is deleted. Interim, pending legal and
   child-safeguarding review.
+- **An open game asking for more players than its booking** (every staff member of the venue; B151,
+  [how many a game looks for](matchmaking.md#how-many-a-game-looks-for)): one line per game still to come on a court priced per
+  player whose places, opened before the rule, are more than its booking's players: the booking's code, the venue, the court,
+  when, how many are in the game and the players booked, so the desk knows who may arrive. Nobody is taken out and nothing is
+  charged; the host is shown it on their game and can set its places to the booking's, and the line goes then.
 
 Not built: a second reminder close to the end, a voucher email, a campaign. Tests: `tests/standing-notices.test.ts`,
-`tests/coach-untold-and-payouts.test.ts`, `tests/team-no-guardian-attention.test.ts`.
+`tests/coach-untold-and-payouts.test.ts`, `tests/team-no-guardian-attention.test.ts`, `tests/places-per-booking.test.ts` (*B151*),
+`tests/components/game-details-ui.test.tsx` (the over-cap block).
 
 ## Who supervises a session
 

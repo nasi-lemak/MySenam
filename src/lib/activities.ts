@@ -111,14 +111,18 @@ function toActivity(r: Record<string, unknown>): Activity {
 
 /**
  * What the catalogue says of a built-in that the table does not hold: whether it is usually sold as entry
- * (`entrySuited`) and how many play one game of it (`gamePlayers`). Without this they were lost once the
+ * (`entrySuited`), how many play one game of it (`gamePlayers`) and its open games' formats and kit (`gameFormats`,
+ * `gameKit`). Without this they were lost once the
  * table was read (B84).
  */
-function codeOnly(key: string, builtin: boolean): Pick<Activity, "entrySuited" | "gamePlayers"> {
+function codeOnly(key: string, builtin: boolean): Pick<Activity, "entrySuited" | "gamePlayers" | "gameFormats" | "gameKit"> {
   const a = builtin ? BUILTIN_ACTIVITIES.find((x) => x.key === key) : undefined;
   return {
     ...(a?.entrySuited !== undefined ? { entrySuited: a.entrySuited } : {}),
     ...(a?.gamePlayers !== undefined ? { gamePlayers: a.gamePlayers } : {}),
+    // The formats and kit an open game of it offers, where it has its own (lib/game-details.ts).
+    ...(a?.gameFormats !== undefined ? { gameFormats: a.gameFormats } : {}),
+    ...(a?.gameKit !== undefined ? { gameKit: a.gameKit } : {}),
   };
 }
 

@@ -8,6 +8,7 @@ import {
   closeGame,
   createGameLink,
   editGame,
+  fitGameToBooking,
   gameForViewer,
   inviteByEmail,
   invitePlayer,
@@ -55,8 +56,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * confirming the venue's change; to say no, "leave"); "backIn" (somebody who
  * said they are out of a group's roll call saying they are in after all,
  * lib/roll-call.ts); for its host, "nudge" (remind, once, the members who
- * have not answered its roll call) and "edit" (`spots`, `share`, `level`,
- * `note`, each optional; `later`: a weekly game's later dates too).
+ * have not answered its roll call), "edit" (`spots`, `share`, `level`,
+ * `note`, `title`, `format`, `equipment`, each optional; `later`: a weekly game's later dates too) and "fitToBooking" (a game
+ * opened before B151 with more places than its booking's players set to them, nobody taken out).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -121,10 +123,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (body.share !== undefined) changes.share = Number(body.share);
     if (body.level !== undefined) changes.level = typeof body.level === "string" && body.level ? (body.level as Level) : null;
     if (body.note !== undefined) changes.note = typeof body.note === "string" ? body.note : null;
+    if (body.title !== undefined) changes.title = typeof body.title === "string" ? body.title : null;
+    if (body.format !== undefined) changes.format = typeof body.format === "string" ? body.format : null;
+    if (body.equipment !== undefined) changes.equipment = Array.isArray(body.equipment) ? (body.equipment as string[]) : [];
     const edited = await editGame(user.id, gameId, changes, { later: body.later === true });
     if (!edited.ok) return NextResponse.json({ error: edited.error, code: edited.code, vars: edited.vars }, { status: edited.status ?? 409 });
     await tickOutbox();
     return NextResponse.json({ game: edited.game, later: edited.later });
+  }
+  if (body.action === "fitToBooking") {
+    const fitted = await fitGameToBooking(user.id, gameId);
+    if (!fitted.ok) return NextResponse.json({ error: fitted.error, code: fitted.code, vars: fitted.vars }, { status: fitted.status ?? 409 });
+    return NextResponse.json({ game: fitted.game });
   }
     if (body.action === "inviteRegulars") {
     const limited = await rateLimit(req, "social");

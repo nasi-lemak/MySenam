@@ -2369,7 +2369,10 @@ with the same court and hours picked on the **next day they are free** — the
 same weekday first, since most regulars play the same night each week — else
 another court of the same sport. It is a link, not a booking: the customer
 still sees the price and taps *Book*. `/my-booking` has the same button for a
-booking looked up by code and phone.
+booking looked up by code and phone. A past booking that carried a game the
+customer hosted also has *Organise again*, the same link leading on to a new
+game filled in from the old one
+([organise again](matchmaking.md#organise-again)).
 
 ### Your usual
 

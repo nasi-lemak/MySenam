@@ -12,6 +12,7 @@ import type { Group } from "@/lib/groups";
 import { reasonText } from "./Suggested";
 import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
+import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, type GameFormat, type GameKit } from "@/lib/game-details";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
 
@@ -224,8 +225,9 @@ function CancelAsk({ t, g, act, close }: { t: T; g: OpenGame; act: Act; close: (
 }
 
 /**
- * Changing an open game's places, share, level or note (lib/games.ts editGame); for a weekly game's date, this date
- * only or this and later dates. The share cannot change once anybody has paid theirs: the field says so and stays as it
+ * Changing an open game's places, share, level, note, title, format or what to bring (lib/games.ts editGame); for a
+ * weekly game's date, this date only or this and later dates. Only what was changed is sent, so a title, format or kit
+ * left as it was is kept as it is. The share cannot change once anybody has paid theirs: the field says so and stays as it
  * is. What was saved, what the server refused, and what was left as it was on later dates, is said in the form.
  */
 function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promise<void> }) {
@@ -233,6 +235,11 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
   const [share, setShare] = useState(String(g.share));
   const [level, setLevel] = useState<Level | "">(g.level ?? "");
   const [note, setNote] = useState(g.note ?? "");
+  const [title, setTitle] = useState(g.title ?? "");
+  const [format, setFormat] = useState<GameFormat | "">(g.format ?? "");
+  const [kit, setKit] = useState<GameKit[]>(g.equipment ?? []);
+  const formats = gameFormatsFor(g.sport);
+  const kits = gameKitFor(g.sport);
   const [later, setLater] = useState(false);
   const [said, setSaid] = useState<{ error?: string; notice?: string } | null>(null);
   const paid = (g.players ?? []).some((p: GamePlayer) => p.paid);
@@ -244,7 +251,17 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
     const res = await fetch(`/api/games/${g.id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "edit", spots, share: Number(share), level: level || null, note, later }),
+      body: JSON.stringify({
+        action: "edit",
+        spots,
+        share: Number(share),
+        level: level || null,
+        note,
+        ...(title.trim() !== (g.title ?? "") ? { title: title.trim() || null } : {}),
+        ...((format || null) !== (g.format ?? null) ? { format: format || null } : {}),
+        ...(kit.join() !== (g.equipment ?? []).join() ? { equipment: kit } : {}),
+        later,
+      }),
     });
     const data = await readJson(res);
     if (!res.ok) return setSaid({ error: translateError(t, data) || data.error });
@@ -280,6 +297,34 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
         <LevelHint level={level} sport={g.sport} className="text-slate-500" />
       </div>
       <input placeholder={t("games.note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={`min-w-0 flex-1 ${input}`} name="note" />
+      <label className="flex basis-full flex-col text-slate-500 sm:basis-auto">
+        {t("games.titleField")}
+        <input value={title} maxLength={GAME_TITLE_MAX} placeholder={t("games.titlePlaceholder")} onChange={(e) => setTitle(e.target.value)} className={`sm:w-64 ${input}`} name="title" />
+      </label>
+      {formats.length > 0 && (
+        <label className="flex flex-col text-slate-500">
+          {t("games.format")}
+          <select value={format} onChange={(e) => setFormat(e.target.value as GameFormat | "")} className={input} name="format">
+            <option value="">{t("games.format.none")}</option>
+            {formats.map((f) => (
+              <option key={f} value={f}>
+                {t(`games.format.${f}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kits.length > 0 && (
+        <fieldset className="flex basis-full flex-wrap gap-x-3 gap-y-1 text-slate-600">
+          <legend className="text-slate-500">{t("games.sum.kit")}</legend>
+          {kits.map((k) => (
+            <label key={k} className="flex min-h-8 items-center gap-1">
+              <input type="checkbox" checked={kit.includes(k)} onChange={(e) => setKit(e.target.checked ? kits.filter((x) => x === k || kit.includes(x)) : kit.filter((x) => x !== k))} name={`kit-${k}`} />
+              {t(`games.kit.${k}`)}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {g.seriesId !== null && (
         <fieldset className="flex gap-3 text-slate-600">
           <label className="flex items-center gap-1">

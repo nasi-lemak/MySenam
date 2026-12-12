@@ -126,7 +126,8 @@ and only that (`src/lib/games.ts`).
 ### Finding open games
 
 `/games` lists public games as cards drawn by one component, the same on the
-front page and [Play](#play-the-hub): the sport, the day and the start and end
+front page and [Play](#play-the-hub): the sport and the game's title where
+it has one, the day and the start and end
 time, the venue and its area (the court too on `/games`), how far away when a
 place was chosen, the level, women or men only and 18+ where the game says
 so, *x of y players, host included* and the places left, the host's first name (with their
@@ -140,7 +141,10 @@ those accepted (`joined + 1` of `spots + 1`), and says so; the host's own
 card and the week at a glance count the same way. A place held for somebody
 counts as taken, and those waiting are said as *Full, n waiting*, never as
 in. Signed in, a card says where they stand in it (*Your game*, *You're in*,
-*Asked*, *On the waiting list*, *Invited*, *Place held*). A card shows only
+*Asked*, *On the waiting list*, *Invited*, *Place held*). The game's format
+(*Doubles*, *Small-sided game*) is one of its badges where the host gave one;
+what to bring is on the game's summary, not the card
+([a game's title, format and what to bring](#a-games-title-format-and-what-to-bring)). A card shows only
 what the game holds: no pictures of people, and never the booking's code
 (`src/components/games/GameCard.tsx`).
 
@@ -188,7 +192,8 @@ with *Host a game* and *Book a court*. No count of zero is shown
 
 A game named in the address (`/games?game=ID`, from a card, an email, a link
 or an invitation code) is shown on top with what it takes to decide
-(`src/components/games/GameSummary.tsx`): what is played and where, when it
+(`src/components/games/GameSummary.tsx`): its title where it has one, what
+is played and where, its format and what to bring where the host said, when it
 starts and ends, the host's first name and level, the level and kind of game,
 who can join (and 18 and over, as each player declares), the players and
 places left, and what each player pays: the share to the venue, online once
@@ -222,8 +227,8 @@ paid, on a resource with places holding more than the host's own
 ([below](#how-many-a-game-looks-for)), not already a game, not looking for an opposing team, and not split
 with friends. A booking used one way is not used another: a split refuses a
 booking with a game, and opening a game refuses a booking split with friends
-(`409 GAME_BOOKING_SPLIT`, B112). There is no *Organise again* from a past
-game: nothing prefills a new game from an old one.
+(`409 GAME_BOOKING_SPLIT`, B112). A past game the person hosted offers
+[*Organise again*](#organise-again).
 
 With no booking a game can be opened on, the form says why for each booking
 still to come that cannot take one, in the words opening a game on it would
@@ -262,6 +267,91 @@ written before the rule are left as they are: changing a game's places, share
 or level leaves its note alone, and only a note changed is checked
 ([known limitations](../roadmap/known-limitations.md#finding-an-opponent)).
 Tested in `tests/opponents.test.ts`.
+
+### A game's title, format and what to bring
+
+A host may give a game, none of them needed:
+
+- **A title** (*Title (optional)*, up to 80 characters, as a weekly game's
+  title): *Friday Night Casual Badminton*. It is shown on the card under the
+  sport and as the heading of the game's summary, and refused, as a note is,
+  if it carries a phone number or an email address (`GAME_TITLE_CONTACT`,
+  *Leave phone numbers and email addresses out of the title: once you play
+  together, you can talk in the app.*; `contactDetail`, [above](#a-games-note));
+  too long is `GAME_TITLE`. Control characters become spaces and runs of
+  spaces one.
+- **A format**, one of those offered for the game's activity: racket sports
+  *Singles*, *Doubles*, *Mixed doubles*, *Friendly rotation*; team sports
+  *Match*, *Small-sided game*, *Friendly rotation*, *Drills*; basketball
+  *Half court*, *Full court*, *Friendly rotation*, *Drills*; pools and
+  studios *Social* or *Training*. It is a badge on the card and a line on the
+  summary. *Not said* leaves it out.
+- **What to bring**, any of those offered for the activity: for badminton
+  *Bring your own racket*, *Rackets to borrow*, *Shuttlecocks provided*,
+  *Indoor non-marking shoes required*, *Equipment for hire at the venue*; for
+  football *Balls provided*, *Bibs provided*, *Boots or turf shoes*, the
+  same hire; for a pool *Swim cap required*, and so on. It is on the summary
+  (*What to bring*), not the card, and folded away on the form until opened.
+  *Equipment for hire at the venue* is the host's word, not the venue's hire
+  stock ([equipment hire](venue-operations.md#equipment-hire-and-deposits)).
+
+Which formats and what to bring each activity offers is data, never a branch
+on the sport: an activity's own `gameFormats` and `gameKit` in the activity
+catalogue (`src/lib/activity-catalogue.ts`), else its category's
+(`src/lib/game-details.ts`: racket, team, aquatic, water, fitness, studio,
+specialist), so racket words are offered only for racket sports. A format or
+item not offered for the game's activity is refused (`GAME_FORMAT`,
+`GAME_KIT`); the items are kept once each, in the activity's order, at most
+twelve. The note stays as it is beside them.
+
+The title, format and items are set on opening a game, on a weekly game
+(each date takes them), and under *Change details*, where only a field
+changed is checked: a game keeps what it was given if its activity's options
+later change, as a note written before its rule is kept. Games opened before
+these fields have none, and are shown as before. The title is in the host's
+data export (`db/migrations/0399_game_title_format_kit.sql`). Tested in
+`tests/game-details.test.ts` and `tests/components/game-details-ui.test.tsx`.
+
+### Organise again
+
+A game the person hosted, once started, offers *Organise again*: on its card
+under *Your games* on `/games` (games of the last seven days, as that list
+keeps them), beside the booking in the account page's past bookings, and on
+[Your play](#your-play) for the last game hosted in sixty days. It reuses
+*Book again* ([booking again](booking.md#booking-again)): `GET /api/games/{id}/again`
+(`organiseAgainLink` in `src/lib/games.ts`, the host's own game only, else
+404; limited as a booking lookup) asks the availability engine
+(`bookAgainLink`) for the next free time on the same weekday and court, else
+another court of the sport, else the venue's page, and leads to the venue's
+page with the sport, court, date, start, length, and, where the court counts
+players or places, as many as the old booking had, with `host=1&again=ID`. The
+person books there as any booking, at that day's price, quoted afresh: no
+payment, pass use, credit or discount of the old booking is copied. The
+booking's confirmation leads on to the game form with that booking chosen and
+`again=ID` (`src/components/BookingBoard.tsx`).
+
+The form then fills itself from the old game (`GET
+/api/games/{id}/again?prefill=1`, `againSettings`): places, level, casual or
+competitive, whether the host decides, the waiting list, who sees it, who can
+join, 18 and over, the note, the title, the format and what to bring, and
+says so (*Filled in from your last game. Check it before you open it.*). The
+places are cut to what the new booking holds. The share is not copied: it is
+suggested from the new booking's own price, as for any game. Nobody who
+played, asked, waited, was invited or held a place is copied, nor any
+attendance, no-show mark or result.
+
+**Invite the players again**, a box left unticked, offers *Also invite the
+{n} players from that game again*, n being those accepted who were not marked
+as not coming. Only once the host ticks it and presses *Open the game and send
+the invitations* does the server open the game, then invite each through
+`invitePlayer`, as one invitation by hand: nobody the host blocked or who
+blocked the host, nobody the rule on who may join refuses, a child only within
+a group both sides joined, an adult only one the host may invite (in a group
+together, invitable, findable or related), within the daily limit; it stops
+at the limit. The host is told how many were invited, never who was left out
+or why. A weekly game opened from it invites nobody
+([known limitations](../roadmap/known-limitations.md#booking-and-availability-b), B-NEW-games-1). Tested in
+`tests/organise-again.test.ts` and `tests/components/game-details-ui.test.tsx`.
 
 ### How many a game looks for
 
@@ -323,7 +413,16 @@ catalogue (`gamePlayers` in `src/lib/activity-catalogue.ts`):
   nobody more while the booking's players, besides the host, are in: it shows
   and looks for the booking's number, somebody asking joins its waiting list
   where it keeps one, and the host can still change its share, level or note,
-  its places left as they are. A court booked whole keeps the numbers above.
+  its places left as they are. Such a game is shown to its host under *Your
+  games* (*This game asks for n places, but the booking is for m players*),
+  with *Set its places to m-1* where everybody already in fits
+  (`fitGameToBooking`, the game's row lock; refused while more are in than
+  the booking holds, `GAME_OVER_BOOKED`), and to the venue's staff in *Needs
+  attention* (`overCapGames`, [people needing attention](venue-operations.md#people-needing-attention)); nobody is taken out and
+  nothing is charged. No change to a booking raises its players: the one
+  that changes them takes people off, and is refused on a booking with a
+  game, so no fresh quote is needed and the cap stays as it is. A court
+  booked whole keeps the numbers above.
 - **A bound on the data:** no activity's number counts above 30
   (`MOST_GAME_PLAYERS`), whatever the catalogue or an operator's own activity
   says. A venue that lets one booking take more (a pitch priced per player,
@@ -342,8 +441,9 @@ kayak place refused and not offered for hosting, one of four places taking
 three players at once and refusing a fourth; and *B151*: a futsal booking for
 four taking three players, refusing a fourth, its price unchanged, the last
 place to one of two asking at once, a booking for one refused and not offered,
-a size changed above the booking's players refused, and a game opened before
-the rule keeping its players and taking no more) and
+a size changed above the booking's players refused, a game opened before
+the rule keeping its players and taking no more, shown to its host and to
+staff and set to fit, and no change to a booking that raises its players) and
 `tests/components/games-screens.test.tsx` (the box stops at the booking's
 number).
 
@@ -379,7 +479,8 @@ stored levels and every rule comparing them are unchanged. Tested in
 
 ### Changing a game after it opens
 
-The host changes an open game's **places, share, level or note** under
+The host changes an open game's **places, share, level, note, title, format
+or what to bring** under
 *Change details* (`editGame` in `src/lib/games.ts`), until it starts; for a
 date of a weekly game, *this date only* or *this and later dates*, each later
 date checked on its own and any refused left as it was and said. Every change
@@ -398,7 +499,9 @@ runs under the game's row lock, as anything that takes or frees a place does:
   longer suits them; it is between zero and the court's price, as when opened.
 - **Level and note** change nothing anybody agreed to pay and are shown on the
   game; nobody is emailed. A note changed to carry a phone number or email is
-  refused ([a game's note](#a-games-note)). The time is changed only by
+  refused ([a game's note](#a-games-note)). A title, format and what to bring
+  change likewise, checked as on opening
+  ([above](#a-games-title-format-and-what-to-bring)). The time is changed only by
   [moving the game](#moving-a-game-to-another-time).
 - A weekly game's new dates take the settings of its newest date, so *this and
   later dates* also carries a change into the weeks opened afterwards.
@@ -1213,7 +1316,9 @@ withdraws what is outstanding between the two, so nothing across one is
 listed (`tests/play-dashboard.test.ts`). Invitations by email to a group, a
 team or a doubles place are tokens for an address, never matched to an
 account ([no account enumeration](../architecture/security.md#no-account-enumeration)),
-so they are not listed. [Play](#play-the-hub) shows it, the first four.
+so they are not listed. [Play](#play-the-hub) shows it, the first four, and
+the last game they hosted in the past sixty days with
+[*Organise again*](#organise-again).
 
 ## What is not here
 
@@ -1264,6 +1369,8 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | Finding an opponent for a booked pitch | `src/lib/opponents.ts`, `src/lib/splits.ts` (`splitForOpponent`, `closeSplit`), `src/lib/message-contexts.ts` (`opponent_match`), `src/components/Opponents.tsx`, `src/app/play/page.tsx`, `src/app/my-booking/page.tsx`, `src/app/api/opponents/`, `db/migrations/0374_opponent_requests.sql` | `tests/opponents.test.ts`, `tests/opponents-routes.test.ts`, `tests/components/opponents.test.tsx` |
 | How many a game looks for, by activity, on a booking sold by the place (B114) and on a court priced per player (B151) | `src/lib/court-activities.ts` (`mostSpots`, `gameSpotsOn`, `gamePlayersOf`), `src/lib/activity-catalogue.ts` (`gamePlayers`), `src/lib/games.ts` | `tests/places-per-booking.test.ts`, `tests/activities.test.ts`, `tests/components/games-screens.test.tsx` |
 | A court already paid in full takes no shares (B113) | `src/lib/games.ts` (`openGame`, `editGame`, `GAME_COURT_PAID`), `src/lib/payments.ts` (`startSharePayment`), `src/lib/play-dashboard.ts`, `src/components/games/` | `tests/games.test.ts`, `tests/play-dashboard.test.ts`, `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
+| A game's title, format and what to bring, offered by activity | `src/lib/game-details.ts`, `src/lib/activity-catalogue.ts` (`gameFormats`, `gameKit`), `src/lib/games.ts` (`readGameDetails`), `src/components/games/GameCard.tsx`, `src/components/games/GameSummary.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx`, `db/migrations/0399_game_title_format_kit.sql` | `tests/game-details.test.ts`, `tests/components/game-details-ui.test.tsx` |
+| Organise again: a new slot, the form filled in, the players invited again on request | `src/lib/games.ts` (`againSettings`, `organiseAgainLink`, `invitePrevious`), `src/app/api/games/[id]/again/route.ts`, `src/components/BookAgain.tsx`, `src/components/BookingBoard.tsx`, `src/lib/play-dashboard.ts` | `tests/organise-again.test.ts`, `tests/components/game-details-ui.test.tsx` |
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained, a level far from the player's own | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The bookings a game opens on (B112) and why the others cannot, *Book a court to host*, a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `notHostable`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx`, `src/components/BookingBoard.tsx` | `tests/games-play.test.ts`, `tests/components/games-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
@@ -1278,7 +1385,8 @@ Which parts are verified, and how, is in
   and Games comes from the server (D2, [above](#the-sport-play-and-games-open-on);
   each activity's own since the owner's decision of 11 December 2026, B122);
   the hub's layout and lists ([Play: the hub](#play-the-hub)); games
-  get no title, format or equipment fields in this round (D4); a wrong,
+  got no title, format or equipment fields in that round (D4; built since,
+  [above](#a-games-title-format-and-what-to-bring)); a wrong,
   withdrawn, run-out or closed invitation code keeps its one answer (D5,
   [ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md));
   no analytics are added (D6).
@@ -1289,7 +1397,9 @@ Which parts are verified, and how, is in
   the place each player takes one of its places (B114,
   [how many a game looks for](#how-many-a-game-looks-for)); on a court priced
   per player a game has at most the players the booking was priced for, the
-  host included, and nothing is charged again (B151, the same section). The
+  host included, and nothing is charged again (B151, the same section); a
+  game over that is shown to its host and staff to set right, and no change
+  to a booking raises its players. The
   owner kept the restriction on paid shares for courts paid in full and
   deferred a settlement model (11 December 2026,
   [roadmap](../roadmap/roadmap.md)).

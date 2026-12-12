@@ -139,7 +139,15 @@ export interface PlayDashboard {
   competitions: MyCompetition[];
   /** Whether the account page's *Your matches* has anything (so a link to it never leads to nothing). */
   hasMatches: boolean;
+  /**
+   * The last game they hosted that has been played (in the last AGAIN_DAYS days, not called off), for *Organise again*
+   * (docs/features/matchmaking.md#organise-again); absent when there is none.
+   */
+  lastHosted?: { gameId: number; sport: Sport; venueName: string; date: string } | null;
 }
+
+/** How far back *Your play* looks for a game they hosted, to organise again. */
+export const AGAIN_DAYS = 60;
 
 /** Most items shown, and most rows any one query reads. */
 export const PLAY_DASHBOARD_MAX = 8;
@@ -552,8 +560,27 @@ const byDay = (a: PlayItem, b: PlayItem) => dayOf(a).localeCompare(dayOf(b)) || 
  * team fixture), at most `PLAY_DASHBOARD_MAX` in all; what they wait on others for, apart; their places in competitions.
  * Empty when nothing waits and nothing is arranged.
  */
+/** The last game the person hosted that is over (before today, within AGAIN_DAYS), not called off: one row. */
+async function lastHosted(personId: number): Promise<PlayDashboard["lastHosted"]> {
+  const today = todayISO();
+  const row = (await getDb()
+    .prepare(
+      `SELECT ${GAME_COLUMNS} FROM ${GAME_FROM}
+        WHERE g.host_id = ? AND g.status <> 'cancelled' AND b.status = 'confirmed' AND b.class_id IS NULL AND b.date < ? AND b.date >= ?
+        ORDER BY b.date DESC, b.start_min DESC, g.id DESC LIMIT 1`
+    )
+    .get(personId, today, addDays(today, -AGAIN_DAYS))) as GameRow | undefined;
+  return row ? { gameId: Number(row.id), sport: row.sport, venueName: row.venue_name, date: row.date } : null;
+}
+
 export async function playDashboard(personId: number): Promise<PlayDashboard> {
-  const [games, competitions, groups, places] = await Promise.all([gameItems(personId), competitionItems(personId), groupItems(personId), myCompetitions(personId)]);
+  const [games, competitions, groups, places, hosted] = await Promise.all([
+    gameItems(personId),
+    competitionItems(personId),
+    groupItems(personId),
+    myCompetitions(personId),
+    lastHosted(personId),
+  ]);
   const all = [...games.items, ...competitions.items, ...groups];
   const attention = all.filter((i) => i.attention).sort(byDay);
   const next = all.filter((i) => !i.attention).sort(byDay);
@@ -564,5 +591,6 @@ export async function playDashboard(personId: number): Promise<PlayDashboard> {
     waiting: [...games.waiting, ...competitions.waiting].sort(byDay).slice(0, PLAY_DASHBOARD_MAX),
     competitions: places,
     hasMatches: competitions.any,
+    ...(hosted ? { lastHosted: hosted } : {}),
   };
 }

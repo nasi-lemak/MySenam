@@ -285,6 +285,16 @@ function canQueue(slot: CourtAvailability["slots"][number], date: string, zone: 
  * (docs/features/matchmaking.md#hosting-where-it-starts-and-what-it-costs).
  */
 const hostingIntent = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("host") === "1";
+/**
+ * Booked to organise an old game again (*Organise again*, `?again=ID` with `host=1`): the game it came from, carried on to the
+ * hosting form so it is filled from that game (docs/features/matchmaking.md#organise-again). Only a number: the form asks the
+ * server for that game's settings, which answers only its host.
+ */
+const againIntent = (): number | null => {
+  if (typeof window === "undefined" || !hostingIntent()) return null;
+  const id = Number(new URLSearchParams(window.location.search).get("again"));
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
 
 export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null, source = null }: Props) {
   const t = useT();
@@ -2760,7 +2770,7 @@ function ConfirmationModal({
         {/* The court booked on the account: a tap from finding players or inviting a group, each answering in or out. */}
         {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (
           <a
-            href={`/games?booking=${encodeURIComponent(booking.code)}`}
+            href={`/games?booking=${encodeURIComponent(booking.code)}${againIntent() ? `&again=${againIntent()}` : ""}`}
             className={`mt-4 block rounded-lg px-3 py-2 text-center text-sm font-semibold ${
               // Booked to host a game ("Book a court to host" on /games, `?host=1`): the way on, said as such.
               hostingIntent() ? "min-h-11 bg-primary text-white hover:bg-primary-hover" : "border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"

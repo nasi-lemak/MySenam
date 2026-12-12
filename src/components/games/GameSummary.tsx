@@ -1,6 +1,7 @@
 /**
  * One game summed up for somebody deciding whether to join (`/games?game=ID`, a link or a code; docs/features/matchmaking.md
- * #a-games-summary): what is played, where, when it starts and ends, the host's first name, the level, who can join,
+ * #a-games-summary): the host's title for it, what is played, where, when it starts and ends, the host's first name, the
+ * level and format, who can join, what to bring,
  * how many play and the places left, what each player pays the venue and how, how joining works, and what happens if
  * you leave, if it is called off or if it does not fill. Every line comes from the game's own fields and the rules
  * as they stand (lib/games.ts, lib/payments.ts); nothing about anybody's contact, and never the booking's code.
@@ -46,7 +47,12 @@ export function GameSummary({
       <h2 id={`game-summary-${g.id}`} className="text-sm font-semibold text-brand-900">
         {heading}
       </h2>
-      <p className="mt-1 text-lg font-bold text-slate-900">
+      {g.title && (
+        <p className="mt-1 break-words text-lg font-bold text-slate-900" data-testid="game-summary-title">
+          {g.title}
+        </p>
+      )}
+      <p className={g.title ? "text-base font-semibold text-slate-800" : "mt-1 text-lg font-bold text-slate-900"}>
         <ActivityGlyph sport={g.sport} /> {sportLabel(t, g.sport)} · {g.venueName}
       </p>
       <dl className={`mt-2 text-sm ${row}`} data-testid="game-summary">
@@ -76,11 +82,23 @@ export function GameSummary({
           {g.level ? t(`games.level.${g.level}`) : t("games.allLevels")}
           {g.intensity !== "any" && ` · ${t(`games.intensity.${g.intensity}`)}`}
         </dd>
+        {g.format && (
+          <>
+            <dt className={label}>{t("games.format")}</dt>
+            <dd data-testid="game-summary-format">{t(`games.format.${g.format}`)}</dd>
+          </>
+        )}
         <dt className={label}>{t("games.sum.who")}</dt>
         <dd>
           {who}
           {g.adultsOnly && ` · ${t("games.sum.adults")}`}
         </dd>
+        {(g.equipment ?? []).length > 0 && (
+          <>
+            <dt className={label}>{t("games.sum.kit")}</dt>
+            <dd data-testid="game-summary-kit">{(g.equipment ?? []).map((k) => t(`games.kit.${k}`)).join(" · ")}</dd>
+          </>
+        )}
         <dt className={label}>{t("games.sum.players")}</dt>
         <dd>
           <PlacesLine t={t} g={g} />

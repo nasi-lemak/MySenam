@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ bookingCode, title?, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly?, groupId? }`:
- * make one of your weekly bookings a weekly game, a game on each upcoming date; with `groupId`, a group you are in gets
+ * `{ bookingCode, title?, format?, equipment?, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly?, groupId? }`:
+ * make one of your weekly bookings a weekly game, a game on each upcoming date (the title its dates' title too); with `groupId`, a group you are in gets
  * each week's roll call (lib/roll-call.ts).
  */
 export async function POST(req: NextRequest) {
@@ -47,6 +47,8 @@ export async function POST(req: NextRequest) {
     waitlist: body.waitlist === true,
     intensity: typeof body.intensity === "string" ? (body.intensity as Intensity) : undefined,
     adultsOnly: body.adultsOnly === true,
+    format: typeof body.format === "string" ? body.format : null,
+    equipment: Array.isArray(body.equipment) ? (body.equipment as string[]) : undefined,
     groupId: body.groupId === undefined || body.groupId === null ? null : (body.groupId as number),
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status ?? 400 });

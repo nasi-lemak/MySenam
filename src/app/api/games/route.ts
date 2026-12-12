@@ -4,9 +4,10 @@ import { isWho, type Who } from "@/lib/who";
 import { phoneRefusal } from "@/lib/phone-check";
 import { jsonObject, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
-import { findGames, gameDays, LEVELS, openGame, type Level } from "@/lib/games";
+import { findGames, gameDays, invitePrevious, LEVELS, openGame, type Level } from "@/lib/games";
 import type { Intensity } from "@/lib/player-profiles";
 import { rateLimit } from "@/lib/rate-limit";
+import { tickOutbox } from "@/lib/notify";
 import { readNear } from "@/lib/store";
 import { storefrontForRequest } from "@/lib/storefront";
 import { isValidDateString } from "@/lib/time";
@@ -44,8 +45,10 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * `{ bookingCode, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly?, groupId? }` —
- * open one of your bookings to other players; with `groupId`, a group you are in gets its roll call (lib/roll-call.ts).
+ * `{ bookingCode, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly?, groupId?, title?,
+ * format?, equipment?, inviteFrom? }` — open one of your bookings to other players; with `groupId`, a group you are in gets its
+ * roll call (lib/roll-call.ts); with `inviteFrom`, an old game of yours organised again, whose players the host asked to
+ * invite (lib/games.ts `invitePrevious`): answered with `invited`, how many were.
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
@@ -76,7 +79,18 @@ export async function POST(req: NextRequest) {
     intensity: typeof body.intensity === "string" ? (body.intensity as Intensity) : undefined,
     adultsOnly: body.adultsOnly === true,
     rollCallGroupId: body.groupId === undefined || body.groupId === null ? null : (body.groupId as number),
+    title: typeof body.title === "string" ? body.title : null,
+    format: typeof body.format === "string" ? body.format : null,
+    equipment: Array.isArray(body.equipment) ? (body.equipment as string[]) : undefined,
   });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code, vars: result.vars }, { status: result.status ?? 400 });
+  // Only once the game is open, and only where the host ticked it: the old game's players, each by the invitation rules.
+  if (Number.isInteger(body.inviteFrom)) {
+    const sent = await invitePrevious(user.id, body.inviteFrom as number, result.game.id);
+    if (sent.ok) {
+      await tickOutbox();
+      return NextResponse.json({ game: result.game, invited: sent.invited }, { status: 201 });
+    }
+  }
   return NextResponse.json({ game: result.game }, { status: 201 });
 }

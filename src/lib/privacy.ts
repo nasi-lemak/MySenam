@@ -923,6 +923,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     games: await all(
       `SELECT b.date, b.start_min, v.name AS venue, b.sport,
               CASE WHEN g.host_id = ? THEN 'host' ELSE p.status END AS role,
+              CASE WHEN g.host_id = ? THEN g.title END AS title,
               g.share, p.paid_at AS share_paid_at, p.no_show, p.no_show_status, p.no_show_scope, p.no_show_reason, p.no_show_at,
               p.no_show_dispute_note, p.no_show_review_note
          FROM open_games g
@@ -932,6 +933,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
          LEFT JOIN open_game_players p ON p.game_id = g.id AND p.user_id = ?
         WHERE g.host_id = ? OR p.user_id = ?
         ORDER BY b.date DESC`,
+      userId,
       userId,
       userId,
       userId,

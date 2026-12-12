@@ -68,6 +68,10 @@ const en = {
   "ppls.ng.line": "A child on {team}: nobody has acted for them since {date}.",
   "ppls.ng.lineVenue": "A child on {team} ({venue}): nobody has acted for them since {date}.",
   "ppls.ng.help": "Their guardians' authority ended (revoked, paused for review, or their account closed). They stay on the team and are picked for nothing new; nothing of them is shown here. The team's captain can take them off, or a guardian can be recorded for them (Venues → Participants); the line then goes. Nothing is deleted. Interim, pending legal and child-safeguarding review.",
+  "ppls.cap.title_one": "{n} game has more places than its booking's players",
+  "ppls.cap.title_other": "{n} games have more places than their booking's players",
+  "ppls.cap.line": "{code} · {venue}, {court}, {date} {time}: {inGame} in the game, the booking is for {booked} ({places} places asked for).",
+  "ppls.cap.help": "Opened before a game was limited to the players its booking is for. It takes nobody more; nobody already in it is taken out and nothing is charged. The host is shown it on their game and can set its places to the booking's.",
   // The coach report: lessons not yet held
   "ppls.cpay.scheduled": "Still to come",
   "ppls.cpay.scheduledNote": "Lessons in the period that have not ended yet are counted apart, under Still to come: they are booked, not delivered, and owe the coach nothing yet.",

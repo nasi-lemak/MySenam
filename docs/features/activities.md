@@ -31,7 +31,7 @@ An activity has:
 | `filters` | Which court filters mean something for it in search (air-con for badminton; floodlit for football; none for kayaks) |
 | `country` | Per-country names, aliases and filters: *Takraw* in Thailand, *Sipa* in the Philippines |
 | `support` | How far MySenam supports it: full, basic or specialised ([support matrix](#support-matrix)) |
-| `entrySuited`, `gamePlayers` | Built-ins only, kept in the code rather than the table and given back with each built-in read from it: whether it is usually sold as entry with no set time ([below](#selling-units-by-time-or-by-the-game)); how many play one game of a team sport, which sets how many an open game looks for and how many ways its cost can be split ([how many](matchmaking.md#how-many-a-game-looks-for)) |
+| `entrySuited`, `gamePlayers`, `gameFormats`, `gameKit` | Built-ins only, kept in the code rather than the table and given back with each built-in read from it: whether it is usually sold as entry with no set time ([below](#selling-units-by-time-or-by-the-game)); how many play one game of a team sport, which sets how many an open game looks for and how many ways its cost can be split ([how many](matchmaking.md#how-many-a-game-looks-for)); which formats and what to bring an open game of it offers, where its category's defaults do not suit it, and an operator's own activity takes its category's ([title, format and what to bring](matchmaking.md#a-games-title-format-and-what-to-bring)) |
 
 The 32 built-in activities live in `src/lib/activity-catalogue.ts` and are
 written to the table at every start (`syncActivities`), so a release can add
