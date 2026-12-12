@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { bookCourt, freeSlot, gone, scenario, signUp, url, type Actor, type Scenario } from "./harness";
+import { bookCourt, fitsScreen, freeSlot, gone, scenario, signUp, url, type Actor, type Scenario } from "./harness";
 
 /**
  * Matchmaking, through the games page, with several people at once:
@@ -42,6 +42,10 @@ describe("matchmaking", () => {
 
     await s.step(host, "opens their booking to players: intermediate, casual, two places", async () => {
       await games(host);
+      // The form fits a phone's width: the booking picker is not as wide as its longest booking's name.
+      await host.page.setViewportSize({ width: 390, height: 844 });
+      expect(await fitsScreen(host.page)).toBeLessThanOrEqual(0);
+      await host.page.setViewportSize({ width: 1280, height: 860 });
       const form = host.page.locator("form").filter({ has: host.page.getByRole("button", { name: "Find players" }) });
       await form.locator("select").filter({ has: host.page.locator(`option[value="${booking.code}"]`) }).selectOption(booking.code);
       await form.getByLabel("Players wanted").fill("2");

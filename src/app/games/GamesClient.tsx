@@ -1450,9 +1450,10 @@ function OpenOne({
               name="title"
             />
           </label>
-          <label className="flex flex-col text-xs text-slate-500">
+          {/* min-w-0 and max-w-full: a select is as wide as its longest option (venue, court, day and hour), wider than a phone. */}
+          <label className="flex min-w-0 max-w-full flex-col text-xs text-slate-500">
             {t("games.booking")}
-            <select value={chosen?.code} onChange={(e) => setCode(e.target.value)} className={input}>
+            <select value={chosen?.code} onChange={(e) => setCode(e.target.value)} className={`max-w-full ${input}`}>
               {upcoming.map((b) => (
                 <option key={b.code} value={b.code}>
                   {b.venueName}, {b.courtName}, {shortDate(b.date, t.locale, true)} {formatHour(b.startHour, t.locale)}
