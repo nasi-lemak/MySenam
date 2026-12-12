@@ -160,7 +160,10 @@ const ROUTES: { route: string; entries: string[]; budget: number }[] = [
   { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1025 },
   { route: "/login", entries: ["src/app/login/page.tsx"], budget: 675 },
   { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
-  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 950 },
+  // Raised from 950 on 12 December 2026: the English dictionary every page carries grew 13 kB with the owner's brief of that day
+  // (refund status, special hours, promo codes, favourites, games, class places), the bottom bar on a phone adds 5 kB to every
+  // page, and the coach filters added kinds of lesson and the list of teaching languages (4 kB); 975 kB measured.
+  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 1000 },
   { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 950 },
   { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1925 },
 ];
