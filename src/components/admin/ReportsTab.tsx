@@ -168,6 +168,7 @@ export function ReportsTab({
   const together = owner ? owned : business && venues.length > 1 ? [business] : [];
   const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venues[0]?.id ?? 1)));
   const [data, setData] = useState<{
+    requestKey?: string;
     report: VenueReport;
     /** The period before, of the same length (lib/reports.ts `headlineFigures`). */
     previous?: HeadlineFigures | null;
@@ -203,7 +204,7 @@ export function ReportsTab({
       const body = await readJson(res);
       if (mine !== asked.current) return;
       if (!res.ok) throw new Error(t.err(body, t("rpt.failed")));
-      setData(body);
+      setData({ ...body, requestKey: `${venueId}:${range.from}:${range.to}` });
     } catch (err) {
       if (mine !== asked.current) return;
       setError(err instanceof Error ? err.message : t("rpt.failed"));
@@ -217,14 +218,16 @@ export function ReportsTab({
     load();
   }, [load]);
 
-  const report = data?.report;
+  const requestKey = `${venueId}:${range.from}:${range.to}`;
+  const currentData = data?.requestKey === requestKey ? data : null;
+  const report = currentData?.report;
   const peakHour = report
     ? report.byHour.reduce((best, h) => (h.hours > best.hours ? h : best), report.byHour[0])
     : null;
   const hourPeak = report ? Math.max(1, ...report.byHour.map((h) => h.hours)) : 1;
   const perHour = around(t, "rpt.perHour", "amount");
   const sharedFloors = around(t, "rpt.sharedFloors", "pct");
-  const previous = data?.previous ?? null;
+  const previous = currentData?.previous ?? null;
   // What changed since the period before of the same length, under each figure at the top.
   const before = (now: number, was: number, show: (n: number) => string, withShare = true) =>
     previous && report ? (
@@ -297,7 +300,7 @@ export function ReportsTab({
 
       {allOf !== null ? (
         <AllBranchesReport businessId={allOf} from={range.from} to={range.to} grid={(cells) => <WeekGrid cells={cells} />} trend={(months) => <MonthTrend months={months} range={range} />} />
-      ) : busy && !report ? (
+      ) : (busy || (data !== null && currentData === null)) && !report ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("rpt.working")}
         </div>
@@ -492,7 +495,7 @@ export function ReportsTab({
                     `${report.liabilities.membershipsActive}`,
                     t("rpt.lapsing", { n: report.liabilities.membershipsExpiringSoon }),
                   ],
-                  ...(data?.venueCredit
+                  ...(currentData?.venueCredit
                     ? ([
                         [
                           t("rpt.venueCredit"),
@@ -501,7 +504,7 @@ export function ReportsTab({
                         ],
                       ] as [string, string, string][])
                     : ([] as [string, string, string][])),
-                  ...(data?.wallet
+                  ...(currentData?.wallet
                     ? ([
                         [
                           data.venueCredit ? t("rpt.walletAny") : t("rpt.walletAll"),
@@ -513,8 +516,8 @@ export function ReportsTab({
                   // Customers below nothing after a chargeback: what they owe, kept apart, never netted or counted as income.
                   ...(
                     [
-                      [data?.venueCredit, t("rpt.owedHere")],
-                      [data?.wallet, data?.venueCredit ? t("rpt.owedAny") : t("rpt.owed")],
+                      [currentData?.venueCredit, t("rpt.owedHere")],
+                      [currentData?.wallet, currentData?.venueCredit ? t("rpt.owedAny") : t("rpt.owed")],
                     ] as [CreditPosition | null | undefined, string][]
                   )
                     .filter(([c]) => !!c && c.overdrawn.customers > 0)
@@ -562,7 +565,8 @@ export function ReportsTab({
           {!busy && report.venueId === venueId && report.from === range.from && report.to === range.to && (
             <VenueOpportunities key={`${venueId}:${range.from}:${range.to}`} report={report} today={venueToday(venues, venueId)} onHistory={() => {
               const today = venueToday(venues, venueId);
-              setRange({ from: addDays(today, -56), to: addDays(today, -1) });
+              const end = addDays(mondayOf(today), -1);
+              setRange({ from: addDays(end, -55), to: end });
             }} />
           )}
 
@@ -716,8 +720,8 @@ export function MonthTrend({ months, range }: { months: MonthLine[]; range?: { f
                 <div className="mt-2 text-xs font-medium">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>
                 {range && monthIsPartial(m.month, range) && <div className="text-[11px] text-slate-500">{t("rpt.viz.partial")}</div>}
                 <dl className="mt-1 space-y-0.5 text-[11px] tabular-nums">
-                  <div><dt className="sr-only">{t("rpt.col.booked")}</dt><dd className="text-slate-600">{ringgit(m.expected)}</dd></div>
-                  <div><dt className="sr-only">{t("rpt.collected")}</dt><dd className="font-semibold text-brand-700">{ringgit(m.collected)}</dd></div>
+                  <div><dt className="inline text-slate-500">{t("rpt.col.booked")}: </dt><dd className="inline text-slate-600">{ringgit(m.expected)}</dd></div>
+                  <div><dt className="inline text-slate-500">{t("rpt.collected")}: </dt><dd className="inline font-semibold text-brand-700">{ringgit(m.collected)}</dd></div>
                 </dl>
               </div>
             ))}

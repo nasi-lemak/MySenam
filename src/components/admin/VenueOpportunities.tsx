@@ -15,7 +15,7 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
   const insights = venueOpportunities(report.byWeekdayHour ?? [], range, today);
   const low = insights.find((i) => i.kind === "low");
   const number = (n: number) => n.toLocaleString(intlTag(t.locale), { maximumFractionDigits: 2 });
-  const validScenario = low && extra.trim() !== "" && price.trim() !== "" && Number.isFinite(Number(extra)) && Number.isFinite(Number(price)) && Number(extra) >= 0 && Number(extra) <= low.unsoldHours && Number(price) >= 0;
+  const validScenario = low && extra.trim() !== "" && price.trim() !== "" && Number.isFinite(Number(extra)) && Number.isFinite(Number(price)) && Number(extra) >= 0 && Number(extra) <= low.unsoldHours && Number(price) >= 0 && Number.isFinite(Number(extra) * Number(price) * 100);
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="venue-opportunities">
       <h3 className="text-sm font-semibold">{t("rpt.viz.opportunities")}</h3>

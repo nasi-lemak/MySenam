@@ -262,7 +262,7 @@ owed to customers; and the four figures at the top for the period before.
 - **The week's grid** is the branches' cells added: every branch's courts
   together, each hour in that branch's own time. **By activity** and **by where
   bookings came from** (each channel, and each tag by its words) are added the
-  same way. **Money by month** (booked, collected and still owed, once the
+  same way. **Money by month** (booked and collected amounts shown separately, once the
   period spans two months or more) is the branches' months added, month by month
   (`MonthTrend` in `src/components/admin/ReportsTab.tsx`, the chart one branch's
   report draws). Each court, the hours of the day, customers, coach pay,
