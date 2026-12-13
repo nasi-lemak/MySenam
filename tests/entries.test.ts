@@ -415,7 +415,10 @@ describe("what every admission asks, as a booking does", () => {
     const row = (await getDb().prepare("SELECT takes_part_as, participant_id, user_id FROM entries WHERE id = ?").get(made.ok ? made.id : 0)) as Record<string, unknown>;
     expect(row).toEqual({ takes_part_as: "participant", participant_id: kid, user_id: null });
     // Through the desk's screen: the child appears on the guardian's number with their own options.
+    const legacy = await deskRoute.GET(req(`/api/admin/entries?venueId=${venueId}&courtId=${wall}&phone=${guardian.phone}`, { cookie: deskCookie }));
+    expect(legacy.status).toBe(400);
     const found = await deskRoute.GET(req(`/api/admin/entries?venueId=${venueId}&courtId=${wall}`, { cookie: deskCookie, headers: { "X-Booking-Phone": encodeURIComponent(guardian.phone) } }));
+    expect(found.headers.get("Cache-Control")).toBe("private, no-store");
     const body = await found.json();
     expect(body.participants.map((p: { id: number }) => p.id)).toContain(kid);
   });
