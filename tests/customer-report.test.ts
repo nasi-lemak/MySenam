@@ -54,6 +54,25 @@ describe("the customer report", () => {
     expect(r).toMatchObject({ customers: 2, newCustomers: 1, returning: 1, repeatCustomers: 2, perCustomer: 2.5 });
   });
 
+  it("counts the same customers in consecutive completed periods without assuming attendance", async () => {
+    const r = await customerReport(venueId, addDays(today, -109), addDays(today, -90));
+    expect(r.retention).toMatchObject({ previousCustomers: 1, currentCustomers: 1, retained: 1 });
+    expect(r.retention?.current).toEqual({ from: addDays(today, -109), to: addDays(today, -90) });
+    expect(r.retention?.previous).toEqual({ from: addDays(today, -129), to: addDays(today, -110) });
+  });
+
+  it("counts first-known bookings and next-month returns in mature cohorts", async () => {
+    const first = addDays(today, -128);
+    const month = first.slice(0, 7);
+    const dates = [100, 107, 114, 121, 128].map((d) => addDays(today, -d));
+    const r = await customerReport(venueId, addDays(today, -29), today);
+    const cohort = r.retention?.cohorts.find((c) => c.from.startsWith(month));
+    expect(cohort).toBeDefined();
+    expect(cohort?.acquired).toBe(1);
+    expect(cohort?.returned).toBe(dates.some((d) => d >= cohort!.followupFrom && d <= cohort!.followupTo) ? 1 : 0);
+    expect(r.retention?.current.to).toBe(addDays(today, -1));
+  });
+
   it("puts the best customers first, with what they spent and since when", async () => {
     const r = await customerReport(venueId, addDays(today, -29), today);
     expect(r.top.map((c) => c.name)).toEqual(["Ben", "Aisyah"]);

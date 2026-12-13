@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { CustomerReport } from "@/lib/customer-report";
 import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { CustomerRetentionPanel } from "./CustomerRetentionPanel";
 
 /**
  * Who the customers were in the period (lib/customer-report.ts): how many,
@@ -78,6 +79,8 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
           )}
         </div>
       )}
+
+      {report.retention && <CustomerRetentionPanel retention={report.retention} />}
 
       {report.top.length > 0 && (
         <div>

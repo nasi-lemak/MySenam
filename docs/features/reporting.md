@@ -423,3 +423,7 @@ The monthly chart presents booked value and collected amounts independently: out
 ### Customer mix and booking source comparisons
 
 Customer mix separates first-ever bookers from customers who booked before the selected period. Repeat customers are those with at least two confirmed bookings during that period, not cross-period cohort retention or actual attendance. Source shares use all confirmed bookings in the reported sources, including unrecorded attribution; they are not conversion rates. Branch comparisons show court-floor utilisation and booked value per sellable floor-hour, retaining the detailed financial table. No shared-resource or cross-sport performance ranking is inferred.
+
+### Cross-period customer retention
+
+The customer report compares distinct identified customers with confirmed bookings in the selected completed dates against the immediately preceding interval of the same length, excluding today's and future booking dates in the venue's time zone. Overlap is the numerator and previous-period customers are the denominator. A missing return is not proof of churn. The six latest first-known-booking calendar-month cohorts with a fully observed following month show next-month booking counts; acquisition months may precede the selected start. Small denominators (fewer than five) show counts but no rate. The existing customer exclusions and venue scoping apply to each query; no additional identifying data leaves the server. Anonymisation can change the earliest known booking date, and these are bookings, not actual attendance.
