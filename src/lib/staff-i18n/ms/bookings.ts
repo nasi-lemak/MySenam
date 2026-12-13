@@ -1267,6 +1267,21 @@ const ms: Record<keyof typeof en, string> = {
   "hrd.cx.current": "Tempahan ini dibuat sebelum terma disimpan, jadi terma semasa pusat ditunjukkan.",
   "hrd.cx.arrived": "Pelanggan sudah mendaftar masuk. Mereka tidak boleh membatalkannya dalam talian: membatalkan di sini ialah keputusan anda, dan log akan menyatakan mereka telah mendaftar masuk.",
   "hrd.cx.codeShown": "Kod pintu telah ditunjukkan kepada pelanggan. Itu tidak menghalang mereka membatalkan mengikut terma tempahan.",
+  "attemptReview.title": "Permintaan tempahan terhenti",
+  "attemptReview.help": "Semak tempahan serta langkah atau bayaran yang belum selesai dengan rekod asal. Penyelarasan hanya merekodkan semakan anda; ia tidak membetulkan bayaran, bayaran balik atau tempahan.",
+  "attemptReview.unknownPlan": "Pelan tempahan asal tidak diketahui.",
+  "attemptReview.missing": "Tarikh tidak ditempah: {dates}",
+  "attemptReview.recorded": "Harga tempahan direkodkan {total}; bahagian/deposit direkodkan {shares}",
+  "attemptReview.method": "Kaedah bayaran direkodkan: {method}",
+  "attemptReview.onlinePaid": "Direkodkan sebagai dibayar dalam talian.",
+  "attemptReview.account": "Dicaj kepada akaun; semak invoisnya.",
+  "attemptReview.online": "Bayaran dalam talian telah dimulakan; sahkan status semasa dengan rekod bayaran atau penyedia.",
+  "attemptReview.hold": "Had masa pegangan belum bayar direkodkan; semak tempahan.",
+  "attemptReview.done": "Tandakan sudah disemak",
+  "attemptReview.confirm": "Selaraskan permintaan ini?",
+  "attemptReview.ack": "Saya telah menyemak rekod tempahan dan bayaran serta menyelesaikan isu tertunggak melalui proses biasa. Ini hanya menutup semakan, tanpa membuat, membatalkan atau membayar tempahan.",
+  "attemptReview.changed": "Permintaan berubah atau sudah disemak. Semak senarai yang dikemas kini.",
+  "attemptReview.more": "Memaparkan 20 permintaan pertama. Permintaan lain akan muncul selepas semakan.",
 };
 
 export default ms;

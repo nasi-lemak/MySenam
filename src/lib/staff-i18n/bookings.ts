@@ -1285,6 +1285,21 @@ const en = {
   "hrd.cx.current": "This booking was made before its terms were kept, so the venue's present terms are shown.",
   "hrd.cx.arrived": "The customer has checked in. They cannot cancel this online: cancelling here is your decision, and the log will say they had checked in.",
   "hrd.cx.codeShown": "The door code was shown to the customer. That does not stop them cancelling on the booking's terms.",
+  "attemptReview.title": "Interrupted booking requests",
+  "attemptReview.help": "Review the bookings and verify any unfinished steps or payment with the original records. Reconciliation records your review only; it does not fix a payment, refund or booking.",
+  "attemptReview.unknownPlan": "The original booking plan is not known.",
+  "attemptReview.missing": "Dates not booked: {dates}",
+  "attemptReview.recorded": "Recorded booking price {total}; shares/deposit recorded {shares}",
+  "attemptReview.method": "Recorded payment method: {method}",
+  "attemptReview.onlinePaid": "Recorded as paid online.",
+  "attemptReview.account": "Charged to an account; check its invoice.",
+  "attemptReview.online": "Online payment was started; verify its current status with the payment records or provider.",
+  "attemptReview.hold": "An unpaid hold deadline is recorded; check the booking.",
+  "attemptReview.done": "Mark reviewed",
+  "attemptReview.confirm": "Reconcile this request?",
+  "attemptReview.ack": "I checked the booking and payment records and resolved any outstanding issues through the normal workflows. This only closes the review, without making, cancelling or paying any booking.",
+  "attemptReview.changed": "This request changed or was already reviewed. Review the refreshed list.",
+  "attemptReview.more": "Showing the first 20 requests. More will appear as these are reviewed.",
 } satisfies Record<string, string>;
 
 export default en;

@@ -2041,6 +2041,15 @@ first) and names no other booking.
 
 #### A request that stopped after booking
 
+**Venue review worklist (B150, draft).** Managers see flagged interrupted requests under Needs attention, up to
+20 at a time, oldest first. Each has its linked booking codes, dates, recorded payment states and reason
+for review. No contact information or retry key is returned. Managers verify the records using normal booking,
+payment and refund workflows, then acknowledge one request. Reconciliation only closes the review and
+records the manager's action; it does not change bookings or payments. The server rechecks venue authority,
+current displayed evidence and the unresolved state in one transaction. Legacy unlinked or mixed-venue requests
+remain with the platform owner; the existing platform alert workflow is unchanged. Release tests pending.
+
+
 A request that made its bookings and then stopped (the process killed, the
 database gone mid-request) is found two minutes after it was last heard from,
 by the scheduler each minute or at once by a retry of it (`recoverStoppedAttempt`,

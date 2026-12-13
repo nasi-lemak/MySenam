@@ -10,6 +10,7 @@ import { isLocale, type Locale } from "./i18n";
 import { tellVenueStaffEach } from "./owner-alerts";
 import { englishOf, said, type StaffText } from "./staff-text";
 import type { Booking } from "./types";
+import { atBranch, roleAt, type Admin } from "./admin-auth";
 
 /**
  * A booking sent twice books once, and a request that stops part-way is said as it is (docs/features/booking.md#a-booking-sent-twice;
@@ -798,4 +799,100 @@ async function tellVenueManagers(key: string, reason: StopReason): Promise<void>
   } catch (err) {
     console.error("[mysenam] could not tell a venue's managers of a booking request stopped part-way:", err instanceof Error ? err.name : "unknown");
   }
+}
+
+/** A staff worklist contains only booking references and current recorded state, never the retry key or customer contacts. */
+export interface StoppedAttemptReview {
+  bookingId: number;
+  venueId: number;
+  venue: string;
+  reason: StaffText;
+  missing: string[] | null;
+  bookings: {
+    id: number; code: string; date: string; startMin: number; endMin: number;
+    status: Booking["status"]; paymentStatus: Booking["paymentStatus"];
+    total: number; sharesPaid: number; paidVia: Booking["paidVia"];
+    paymentStarted: boolean; onlinePaid: boolean; account: boolean; holdUntil: string | null;
+  }[];
+  revision: string;
+}
+export interface StoppedAttemptWorklist { items: StoppedAttemptReview[]; more: boolean }
+
+interface ReviewCandidate { key: string; booking_id: number; venue_id: number; plan: string | null; stop_reason: string | null }
+
+/** Entire attempt must belong to one manageable venue. No guessing for legacy unlinked or mixed-venue attempts. */
+async function reviewCandidates(admin: Admin, bookingId?: number): Promise<ReviewCandidate[]> {
+  if (admin.role === "desk" || admin.venueIds?.length === 0) return [];
+  const scope = admin.venueIds === null ? "" : ` AND MIN(c.venue_id) IN (${admin.venueIds.map(() => "?").join(",")})`;
+  const specific = bookingId === undefined ? "" : " AND MIN(l.booking_id) = ?";
+  const rows = (await getDb().prepare(
+    `SELECT a.key, a.plan, a.stop_reason, MIN(l.booking_id) AS booking_id, MIN(c.venue_id) AS venue_id
+       FROM booking_attempts a JOIN booking_attempt_bookings l ON l.attempt_key = a.key
+       JOIN bookings b ON b.id = l.booking_id JOIN courts c ON c.id = b.court_id
+      WHERE a.flagged_at IS NOT NULL AND a.resolved_at IS NULL AND a.booking_ids IS NULL AND a.settled_at IS NULL
+      GROUP BY a.key, a.plan, a.stop_reason, a.flagged_at
+     HAVING MIN(c.venue_id) = MAX(c.venue_id)${scope}${specific}
+      ORDER BY a.flagged_at, a.key LIMIT 21`
+  ).all(...(admin.venueIds ?? []), ...(bookingId === undefined ? [] : [bookingId]))) as ReviewCandidate[];
+  return rows.map(r => ({ ...r, booking_id: Number(r.booking_id), venue_id: Number(r.venue_id) }))
+    .filter(r => roleAt(admin, r.venue_id) === "manager");
+}
+
+async function reviewView(row: ReviewCandidate): Promise<StoppedAttemptReview | null> {
+  const { bookings, madeFor } = await linked(row.key);
+  const states = await stoppedBookings(row.key);
+  if (!bookings.length || bookings.length !== states.length || states.some(b => b.venue_id !== row.venue_id)
+    || bookings[0].id !== row.booking_id) return null;
+  const venue = await getVenue(row.venue_id);
+  if (!venue) return null;
+  const plan = planOf(row);
+  const view = {
+    bookingId: row.booking_id, venueId: row.venue_id, venue: venue.name,
+    reason: said(WHY[whyOf(row.stop_reason)]),
+    missing: plan ? notMade(plan, madeFor) : null,
+    bookings: bookings.map(b => ({
+      id: b.id, code: b.code, date: b.date, startMin: b.startMin, endMin: b.endMin,
+      status: b.status, paymentStatus: b.paymentStatus, total: b.totalPrice, sharesPaid: b.sharesPaid,
+      paidVia: b.paidVia ?? null,
+      paymentStarted: states.some(s => s.id === b.id && s.payment_started), onlinePaid: b.paidOnline === true,
+      account: b.accountId != null, holdUntil: b.holdUntil ?? null,
+    })),
+  };
+  return { ...view, revision: crypto.createHash("sha256").update(JSON.stringify(view)).digest("hex") };
+}
+
+export async function stoppedAttemptWorklist(admin: Admin): Promise<StoppedAttemptWorklist> {
+  return getDb().transaction(async () => {
+    const rows = await reviewCandidates(admin);
+    const items: StoppedAttemptReview[] = [];
+    for (const row of rows.slice(0, 20)) {
+      const view = await reviewView(row);
+      if (view) items.push(view);
+    }
+    return { items, more: rows.length > 20 };
+  })();
+}
+
+/** A manager confirms one reviewed attempt, not a financial action. Recheck the venue and the displayed evidence. */
+export async function reconcileVenueAttempt(admin: Admin, bookingId: number, revision: string): Promise<"done" | "not_found" | "changed"> {
+  const db = getDb();
+  return db.transaction(async () => {
+    const [row] = await reviewCandidates(admin, bookingId);
+    if (!row) return "not_found" as const;
+    const acting = atBranch(admin, row.venue_id);
+    if (!acting || acting.role !== "manager") return "not_found" as const;
+    const current = await reviewView(row);
+    if (!current || current.revision !== revision) return "changed" as const;
+    const done = await db.prepare(
+      `UPDATE booking_attempts SET resolved_at = now(), resolved_how = 'manager'
+        WHERE key = ? AND ${unreconciled}`
+    ).run(row.key);
+    if (done.changes !== 1) return "changed" as const;
+    // Write the audit in the same transaction. A failed audit must not lose this review.
+    await db.prepare(
+      "INSERT INTO staff_actions (admin_id, admin_name, venue_id, booking_code, action, detail, acting_role) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    ).run(acting.id, acting.name, row.venue_id, current.bookings[0].code, "booking.attempt_reconciled",
+      `Reviewed interrupted request; ${current.bookings.length} linked booking(s). No booking or payment changed by reconciliation.`, "manager");
+    return "done" as const;
+  })();
 }
