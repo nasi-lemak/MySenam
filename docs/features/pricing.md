@@ -1352,6 +1352,8 @@ charges every 3 months), on the venue's own account:
 
 #### Where a renewal stands
 
+B168 (draft): on resuming a subscription after a venue suspension, record the provider's billing-period end if available (migration 0414). An expired term is not active, but before the next billing date plus grace it is not described as unpaid. Where the provider cannot confirm a date, show an unconfirmed schedule and suppress inferred unpaid reminders for that term. The provider's date is a schedule, not a promise of successful collection; no backfill of old resumes, card changes or billing mutations. Real gateway and release tests pending.
+
 Each membership of an account says, on the account page under its benefits,
 where it stands on renewing, worked out from what is already recorded and
 never stored (the owner's brief of 12 December 2026, item 13;

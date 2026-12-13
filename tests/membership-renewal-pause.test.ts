@@ -32,6 +32,7 @@ let planId: number;
 let n = 0;
 let sent: { url: string; method: string; form: URLSearchParams | null }[] = [];
 let refuse: number | null = null;
+const nextPeriodEnd = Math.floor(Date.now() / 1000) + 10 * 86400;
 
 function fakeStripe() {
   vi.stubGlobal(
@@ -40,7 +41,7 @@ function fakeStripe() {
       sent.push({ url, method: init.method ?? "GET", form: init.body ? new URLSearchParams(init.body) : null });
       if (url.includes("/subscriptions/")) {
         if (refuse !== null) return Response.json({ error: { message: "no" } }, { status: refuse });
-        return Response.json({ id: url.split("/").pop(), object: "subscription", status: "active" });
+        return Response.json({ id: url.split("/").pop(), object: "subscription", status: "active", items: { data: [{ current_period_end: nextPeriodEnd }], has_more: false } });
       }
       const id = `cs_test_pause${++n}`;
       return Response.json({ id, url: `https://checkout.stripe.com/c/pay/${id}` });
@@ -118,6 +119,9 @@ describe("a subscription at a suspended venue", () => {
     expect(resume).toHaveLength(1);
     expect(resume[0].form!.get("pause_collection")).toBe("");
     expect(await pausedAt("sub_pause_a")).toBeNull();
+    const billing = await getDb().prepare("SELECT resumed_at, next_billing_at FROM membership_subscriptions WHERE subscription_id = ?").get("sub_pause_a") as { resumed_at: string | null; next_billing_at: string | Date };
+    expect(billing.resumed_at).not.toBeNull();
+    expect(new Date(billing.next_billing_at).toISOString()).toBe(new Date(nextPeriodEnd * 1000).toISOString());
     // The member's membership was never touched: pausing charges nothing and changes no term.
     expect(((await getDb().prepare("SELECT status FROM membership_subscriptions WHERE subscription_id = 'sub_pause_a'").get()) as { status: string }).status).toBe("active");
   });

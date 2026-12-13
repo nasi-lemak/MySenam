@@ -2807,7 +2807,7 @@ export async function settleSubscription(provider: string, event: SubscriptionEv
     membership_id: number | null;
   };
   if (made.membership_id !== null)
-    await db.prepare("UPDATE membership_subscriptions SET membership_id = ? WHERE id = ?").run(made.membership_id, sub.id);
+    await db.prepare("UPDATE membership_subscriptions SET membership_id = ?, resumed_at = NULL, next_billing_at = NULL WHERE id = ?").run(made.membership_id, sub.id);
 }
 
 /** Why a renewal was stopped here (migration 0406): the member, the venue, a charge that bought nothing, a dispute. */
@@ -2854,32 +2854,36 @@ export async function reconcileRenewalPauses(): Promise<{ paused: number; resume
   const out = { paused: 0, resumed: 0, failed: 0 };
   const rows = (await db
     .prepare(
-      `SELECT s.id, s.venue_id, s.provider, s.subscription_id, v.name AS venue_name, v.suspended_at
+      `SELECT s.id, s.venue_id, s.provider, s.subscription_id, s.membership_id, v.name AS venue_name, v.suspended_at
          FROM membership_subscriptions s JOIN venues v ON v.id = s.venue_id
         WHERE s.status = 'active'
           AND ((v.suspended_at IS NOT NULL AND s.paused_at IS NULL) OR (v.suspended_at IS NULL AND s.paused_at IS NOT NULL))
         ORDER BY s.id LIMIT 500`
     )
-    .all()) as { id: number; venue_id: number; provider: string; subscription_id: string; venue_name: string; suspended_at: string | null }[];
+    .all()) as { id: number; venue_id: number; provider: string; subscription_id: string; membership_id: number | null; venue_name: string; suspended_at: string | null }[];
   const failures = new Map<string, { venue: string; venueId: number; pausing: boolean; why: string }>();
   for (const row of rows) {
     const pausing = row.suspended_at !== null;
     const gateway = gatewayFor(row.provider);
     const account = await accountRow(row.venue_id);
     const key = account && account.provider === row.provider ? readAccount(account) : null;
+    let nextBillingAt: string | null = null;
     const why = !gateway?.pauseSubscription
       ? `${gateway?.name ?? row.provider} cannot pause a subscription from here.`
       : !key
         ? `The venue's ${gateway.name} keys cannot be used. Pause or resume the subscription in ${gateway.name}.`
-        : await gateway.pauseSubscription(key, row.subscription_id, pausing);
+        : await gateway.pauseSubscription(key, row.subscription_id, pausing, (at) => { nextBillingAt = at; });
     if (why) {
       out.failed++;
       failures.set(`${row.venue_id}:${pausing}`, { venue: row.venue_name, venueId: row.venue_id, pausing, why });
       continue;
     }
     await db
-      .prepare(`UPDATE membership_subscriptions SET paused_at = ${pausing ? "datetime('now')" : "NULL"} WHERE id = ? AND status = 'active'`)
-      .run(row.id);
+      .prepare(`UPDATE membership_subscriptions SET paused_at = ${pausing ? "datetime('now')" : "NULL"},
+        resumed_at = CASE WHEN membership_id IS NOT DISTINCT FROM ? THEN ${pausing ? "NULL" : "datetime('now')"} ELSE resumed_at END,
+        next_billing_at = CASE WHEN membership_id IS NOT DISTINCT FROM ? THEN ?::timestamptz ELSE next_billing_at END
+        WHERE id = ? AND status = 'active'`)
+      .run(row.membership_id, row.membership_id, pausing ? null : nextBillingAt, row.id);
     if (pausing) out.paused++;
     else out.resumed++;
   }

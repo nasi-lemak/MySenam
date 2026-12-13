@@ -84,6 +84,8 @@ interface Invoice {
 interface Subscription {
   id: string;
   object: "subscription";
+  current_period_end?: number;
+  items?: { data?: { current_period_end?: number }[]; has_more?: boolean };
   /** Why it ended (`customer.subscription.deleted`): `payment_failed` when its payments kept failing. */
   cancellation_details?: { reason?: string | null } | null;
 }
@@ -348,12 +350,21 @@ export const stripe: PaymentGateway = {
     }
   },
 
-  async pauseSubscription(account, subscriptionId, paused) {
+  async pauseSubscription(account, subscriptionId, paused, billing) {
     try {
       // Paused: invoices made meanwhile are voided, so nothing is charged and nothing is owed afterwards for the time paused; the
       // billing dates themselves do not move. Resumed: the field is cleared (Stripe takes an empty value as unsetting it).
       const form = new URLSearchParams(paused ? { "pause_collection[behavior]": "void" } : { pause_collection: "" });
-      await call<Subscription>(account, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}`, form);
+      const sub = await call<Subscription>(account, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}`, form);
+      if (!paused && billing) {
+        // Stripe API versions can report periods at subscription or item level.
+        // MySenam sells one recurring item. Do not guess a date for mixed or incomplete periods.
+        const items = sub.items?.data;
+        const end = items && items.length > 0
+          ? (!sub.items?.has_more && items.every(i => i.current_period_end === items[0].current_period_end) ? items[0].current_period_end : undefined)
+          : sub.current_period_end;
+        billing(typeof end === "number" && Number.isSafeInteger(end) && end > 0 && end < 253402300800 ? new Date(end * 1000).toISOString() : null);
+      }
       return null;
     } catch (err) {
       if (err instanceof StripeError && err.status === 404) return null; // already gone
