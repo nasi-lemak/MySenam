@@ -22,7 +22,7 @@ const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 function cell(value: unknown): string {
   let text = value === null || value === undefined ? "" : String(value);
   const number = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && PLAIN_NUMBER.test(text));
-  if (!number && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (!number && (/^\s*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text))) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 

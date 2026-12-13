@@ -9,6 +9,7 @@ import { addDays, isValidDateString, todayISO } from "@/lib/time";
 import type { Court, Venue } from "@/lib/types";
 import type { OccupancyReport } from "@/lib/store";
 import { intlTag } from "@/lib/region";
+import { occupancyPercent } from "@/lib/report-visuals";
 import { useStaffT } from "./StaffLanguage";
 
 /* ---------------- Occupancy tab ---------------- */
@@ -26,7 +27,9 @@ export function OccupancyTab({
     return zone ? todayISO(zone) : todayISO();
   };
   const [start, setStart] = useState(today);
-  const [report, setReport] = useState<OccupancyReport | null>(null);
+  const [response, setResponse] = useState<{ key: string; report: OccupancyReport } | null>(null);
+  const key = `${venueId}:${start}`;
+  const report = response?.key === key ? response.report : null;
   const [error, setError] = useState<string | null>(null);
 
   // The latest week asked for: an answer for one asked for earlier that arrives later is dropped.
@@ -41,13 +44,13 @@ export function OccupancyTab({
       const data = await readJson(res);
       if (mine !== asked.current) return;
       if (!res.ok) throw new Error(t.err(data, t("occ.loadFailed")));
-      setReport(data);
+      setResponse({ key, report: data });
     } catch (err) {
       if (mine !== asked.current) return;
       setError(err instanceof Error ? err.message : t("occ.loadFailed"));
-      setReport(null);
+      setResponse(null);
     }
-  }, [venueId, start, t]);
+  }, [venueId, start, t, key]);
 
   useEffect(() => {
     load();
@@ -146,14 +149,14 @@ export function OccupancyTab({
                     const booked = cell?.booked ?? 0;
                     // What could have been sold, after places taken out of service (lib/store.ts, getOccupancy).
                     const places = cell?.sellable ?? report.totalSlotsPerDay * court.capacity;
-                    const pct = places > 0 ? Math.round((booked / places) * 100) : 0;
+                    const pct = places > 0 ? booked / places * 100 : 0;
                     return (
                       <td key={d.date} className="p-1 text-center">
                         <div
                           className={`rounded-md py-1.5 text-xs font-semibold ${places > 0 ? heat(pct) : "bg-slate-100 text-slate-500"}`}
                           title={cell?.blocked ? t("occ.cellBlocked", { booked, places, out: cell.blocked }) : t("occ.cell", { booked, places })}
                         >
-                          {places > 0 ? `${pct}%` : "—"}
+                          {places > 0 ? occupancyPercent(pct / 100, intlTag(t.locale)) : "—"}
                           {cell?.blocked ? <span className="ml-0.5">⛔</span> : null}
                         </div>
                         {/* People let in with no booking that day (lib/entries.ts): a count, apart from the hours booked. */}

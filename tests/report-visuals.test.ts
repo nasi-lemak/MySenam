@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDomain, monthIsPartial, venueOpportunities, opportunityScenario, summariseOpportunityDates, opportunityPromoWindow } from "../src/lib/report-visuals";
+import { chartDomain, monthIsPartial, venueOpportunities, opportunityScenario, summariseOpportunityDates, opportunityPromoWindow, occupancyPercent } from "../src/lib/report-visuals";
 
 describe("report visualisation accuracy", () => {
   it("retains a zero baseline and supports negative collections", () => {
@@ -69,5 +69,15 @@ describe("recurring opportunities", () => {
   });
   it("does not return infinite hypothetical revenue", () => {
     expect(opportunityScenario(100, 100, Number.MAX_VALUE)).toBe(0);
+  });
+});
+
+describe("honest occupancy labels", () => {
+  it("distinguishes small positive, nearly full and invalid ratios", () => {
+    expect(occupancyPercent(0, "en")).toBe("0%");
+    expect(occupancyPercent(0.001, "en")).toBe("<1%");
+    expect(occupancyPercent(0.999, "en")).toBe(">99%");
+    expect(occupancyPercent(1, "en")).toBe("100%");
+    expect(occupancyPercent(1.1, "en")).toBe("—");
   });
 });

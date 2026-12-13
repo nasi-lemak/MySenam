@@ -63,3 +63,12 @@ describe("a spreadsheet", () => {
     expect((await GET(new NextRequest(`http://localhost/api/admin/export?venueId=${venue.id}&from=${date}&to=2020-01-01`, { headers: { cookie } }))).status).toBe(400);
   });
 });
+
+describe("spreadsheet formula protection", () => {
+  it("neutralises whitespace-prefixed formulas and leading line breaks without changing real negative amounts", () => {
+    const csv = toCsv(["A", "B", "C"], [["  =1+1", "\n@SUM(1)", -40.5]]);
+    expect(csv).toContain("\"'  =1+1\"");
+    expect(csv).toContain("\"'\n@SUM(1)\"");
+    expect(csv).toContain('"-40.5"');
+  });
+});

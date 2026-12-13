@@ -258,12 +258,12 @@ export function addBranches(columns: BranchColumn[]): BranchesTotal {
 }
 
 /** Each branch's period report and the total of them, for a business `branchesToReport` let this member of staff see. */
-export async function businessReport(business: ReportedBusiness, from: string, to: string): Promise<BusinessReport> {
+export async function businessReport(business: ReportedBusiness, from: string, to: string, options: { extended?: boolean } = {}): Promise<BusinessReport> {
   const before = previousPeriod(from, to);
   const branches: BranchColumn[] = [];
   // One branch after another: each report is a few dozen queries of its own, and capped at MAX_BRANCHES.
   for (const b of business.branches) {
-    const report = await venueReport(b.id, from, to);
+    const report = await venueReport(b.id, from, to, options);
     if (!report) continue;
     branches.push({ report, previous: await headlineFigures(b.id, before.from, before.to) });
   }

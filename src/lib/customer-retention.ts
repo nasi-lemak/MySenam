@@ -33,7 +33,7 @@ export function retentionWindows(from: string, to: string, today: string): { cur
   const end = to < today ? to : addDays(today, -1);
   if (end < from) return null;
   const days = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000) + 1;
-  if (days > 401) return null; // same bound as the report endpoint
+  if (days > 400) return null; // same bound as the report endpoint
   const [y, m] = end.split("-").map(Number);
   const month = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1)).toISOString().slice(0, 10);
   const lastCompleteMonth = end === addDays(month(1), -1) ? 0 : -1;

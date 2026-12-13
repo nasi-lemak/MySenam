@@ -66,7 +66,7 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-medium">
                   <a className="text-brand-700 underline" href={schedule}>{t("rpt.opp.schedule")}</a>
                   {may("courtChange") && <a className="text-brand-700 underline" href={pricing}>{t("rpt.opp.pricing")}</a>}
-                  {i.kind === "low" && promo && may("promos") && <a className="text-brand-700 underline" href={promoHref}>{t("rpt.opp.promo")}</a>}
+                  {i.kind === "low" && i.evidence && promo && may("promos") && <a className="text-brand-700 underline" href={promoHref}>{t("rpt.opp.promo")}</a>}
                   <button type="button" className="text-slate-600 underline" onClick={() => saveHidden({ ...hidden, [idOf(i)]: Date.now() + 7 * 86400000 })}>{t("rpt.opp.snooze")}</button>
                 </div>
               </article>

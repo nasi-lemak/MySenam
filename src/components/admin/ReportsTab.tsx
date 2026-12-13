@@ -23,7 +23,7 @@ import { VenueOpportunities } from "./VenueOpportunities";
 import { ActivityReportPanel } from "./ActivityReportPanel";
 import { DemandReportPanel } from "./DemandReportPanel";
 import { ManagementPrint } from "./ManagementPrint";
-import { chartDomain, monthIsPartial } from "@/lib/report-visuals";
+import { chartDomain, monthIsPartial, occupancyPercent } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag } from "@/lib/region";
 
@@ -770,7 +770,7 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
       <h3 className="text-sm font-semibold">{t("mgr.rpt.weekGrid")}</h3>
       <p className="mt-0.5 text-xs text-slate-500">{t("mgr.rpt.weekGridIntro")}</p>
       <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]" aria-label={t("rpt.viz.occupancyLegend")}>
-        {[["0%", 0], ["1–24%", 0.1], ["25–49%", 0.3], ["50–74%", 0.6], ["75–100%", 0.8]].map(([label, value]) => <span key={label} className={"rounded px-2 py-1 " + shade(Number(value))}>{label}</span>)}
+        {[["0%", 0], ["<25%", 0.1], ["25–<50%", 0.3], ["50–<75%", 0.6], ["75–100%", 0.8]].map(([label, value]) => <span key={label} className={"rounded px-2 py-1 " + shade(Number(value))}>{label}</span>)}
         <span className="rounded bg-slate-50 px-2 py-1 text-slate-500">– {t("rpt.viz.closed")}</span>
       </div>
       <div className="mt-3 overflow-x-auto">
@@ -780,7 +780,7 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
               <th />
               {hours.map((h) => (
                 <th key={h} scope="col" className="px-0.5 font-medium text-slate-500">
-                  {formatHour(h % 24, t.locale)}
+                  {formatHour(h % 24, t.locale)}{h >= 24 ? " +1" : ""}
                 </th>
               ))}
             </tr>
@@ -807,7 +807,7 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
                       title={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}
                       className={`min-w-[2.25rem] rounded py-1 text-center font-semibold tabular-nums ${shade(fraction)}`}
                     >
-                      <button type="button" className="block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{Math.round(fraction * 100)}%</button>
+                      <button type="button" className="block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
                     </td>
                   );
                 })}

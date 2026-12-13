@@ -1015,7 +1015,8 @@ export async function headlineFigures(venueId: number, from: string, to: string)
  * number rather than folded into revenue, so a month that looks thin can be
  * read as either "we sold less" or "they cancelled".
  */
-export async function venueReport(venueId: number, from: string, to: string): Promise<VenueReport | null> {
+export async function venueReport(venueId: number, from: string, to: string, options: { extended?: boolean } = {}): Promise<VenueReport | null> {
+  const extended = options.extended !== false;
   const db = getDb();
   const read = await readUse(venueId, from, to);
   if (!read) return null;
@@ -1237,7 +1238,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
 
   const exclusive = courts.filter((c) => c.capacity === 1).map((c) => c.id);
   const floorTakings = byCourt.filter((c) => exclusive.includes(c.courtId)).reduce((n, c) => n + Number(c.expected), 0);
-  const daily = days >= 28 && to < todayISO(zone) ? new Map<string, OpportunityDate>() : undefined;
+  const daily = extended && days >= 28 && to < todayISO(zone) ? new Map<string, OpportunityDate>() : undefined;
   const byWeekdayHour = fullnessByWeekdayHour(records, daysOf(from, to), daily);
   const { floor } = floorOf(records.cover);
   const activityUse = resourceActivityUse(courts.map((c) => ({ id: c.id, sport: c.sport, capacity: c.capacity, ...use.perCourt.get(c.id)! })), floor);
@@ -1276,16 +1277,18 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
       floorTakings: Math.round(floorTakings * 100) / 100,
     },
     bySport,
-    activityUse,
-    hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
-    programmes: await programmeActivity(venueId, from, to),
-    demand: await demandReport(venueId, from, to),
+    ...(extended ? {
+      activityUse,
+      hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
+      programmes: await programmeActivity(venueId, from, to),
+      demand: await demandReport(venueId, from, to),
+      opportunityEvidence: daily ? summariseOpportunityDates([...daily.values()]) : [],
+    } : {}),
     ...(await bookingSources(venueId, from, to, money)),
     byCourt,
     byMonth,
     byHour,
     byWeekdayHour,
-    opportunityEvidence: daily ? summariseOpportunityDates([...daily.values()]) : [],
     liabilities: {
       passEntriesUnspent,
       passesLive,

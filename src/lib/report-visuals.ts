@@ -96,3 +96,13 @@ export function opportunityScenario(unsold: number, extra: number, price: number
   const cents = extra * price * 100;
   return Number.isFinite(cents) ? Math.round(cents) / 100 : 0;
 }
+
+
+/** Avoid labelling small positive utilisation as empty or a nearly full slot
+ * as completely full. Use a bounded display, not invented bar heights. */
+export function occupancyPercent(fraction: number, locale: string): string {
+  if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) return "—";
+  if (fraction > 0 && fraction < 0.005) return "<1%";
+  if (fraction < 1 && fraction >= 0.995) return ">99%";
+  return fraction.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+}
