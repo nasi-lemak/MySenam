@@ -894,7 +894,7 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
         .prepare("UPDATE online_payments SET status = 'paid', paid_at = datetime('now') WHERE id = ? AND status = 'pending'")
         .run(row.id);
       if (claimed.changes !== 1) return;
-      const made = await makePaidMembership(row);
+      const made = await makePaidMembership(row, result.paidAt);
       if (made !== null) await db.prepare("UPDATE online_payments SET membership_id = ? WHERE id = ?").run(made, row.id);
       // The plan went, the account went, or a second payment for the same
       // months came in: nothing to give for it, so it is owed back.
@@ -2593,12 +2593,13 @@ export async function oweBackMembership(membershipId: number, amount?: number): 
  * when the page was opened, so a renewal paid late still runs on from the
  * old one. Null when there is nothing it can buy any more.
  */
-async function makePaidMembership(row: PaymentRow): Promise<number | null> {
+async function makePaidMembership(row: PaymentRow, paidAt: string | null): Promise<number | null> {
   // A plan retired while they paid still gives what they paid for; for whom its purchase
   // (or, renewing by itself, the membership it runs on from) names (lib/membership-purchases.ts).
   return membershipForPayment(
     { ...row, amount: roundMoney(row.amount) },
-    paidVia("online", gatewayFor(row.provider)?.name) ?? undefined
+    paidVia("online", gatewayFor(row.provider)?.name) ?? undefined,
+    paidAt
   );
 }
 
