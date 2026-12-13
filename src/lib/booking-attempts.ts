@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import { attemptKeyCanStart, isAttemptKeyFormat } from "./attempt-key";
+export { ATTEMPT_REPLAY_DAYS } from "./attempt-key";
 import { getDb } from "./db";
 import { findBookingsByIds, getCourt, getVenue, payBookingFromWallet, payBookingWithPasses } from "./store";
 import { customerCourtName } from "./lanes";
@@ -56,10 +58,10 @@ import type { Booking } from "./types";
  * B124 as the owner decided 11 December 2026).
  */
 
-/** A key as the form makes them (`crypto.randomUUID()`), or anything else of letters, digits and dashes, 16 to 100 long. */
+/** A versioned key as the form makes them, or a legacy key of letters, digits and dashes, 16 to 100 long. */
 export function readAttemptKey(raw: unknown): { ok: true; key: string | null } | { ok: false } {
   if (raw === undefined || raw === null) return { ok: true, key: null };
-  if (typeof raw !== "string" || !/^[A-Za-z0-9-]{16,100}$/.test(raw)) return { ok: false };
+  if (typeof raw !== "string" || !isAttemptKeyFormat(raw)) return { ok: false };
   return { ok: true, key: raw };
 }
 
@@ -117,8 +119,6 @@ export function attemptFingerprint(body: unknown): string {
 export const ATTEMPT_STALE_MS = 20_000;
 /** How long a request that has booked must have been quiet before a retry, or the scheduler, takes it to have stopped part-way. */
 export const ATTEMPT_ABANDONED_MS = 120_000;
-/** How long an answered or finished attempt is kept to be answered again (B124, decided 11 December 2026), and a reconciled one kept after it was. */
-export const ATTEMPT_REPLAY_DAYS = 7;
 /** How long an attempt with nothing standing under it is kept. */
 export const ATTEMPT_EMPTY_DAYS = 2;
 /** How many times the app takes a stopped attempt over to finish it before leaving it to a person. */
@@ -223,6 +223,8 @@ export type Claim =
   | { state: "foreign" }
   /** The key is this caller's, for a booking with other material choices. */
   | { state: "mismatch" }
+  /** A replay record was pruned, or a versioned key is too old (or too far in the future) to start another booking. */
+  | { state: "expired" }
   /** Stopped part-way: these bookings stand, of `of` meant; `missing` the dates not booked. */
   | { state: "partial"; bookings: Booking[]; of: number; missing: string[] }
   /** Stopped after making its bookings, its steps after booking not known to be done: these stand. */
@@ -245,20 +247,37 @@ export async function claimAttempt(
   const staleMs = opts.staleMs ?? ATTEMPT_STALE_MS;
   const abandonedMs = opts.abandonedMs ?? ATTEMPT_ABANDONED_MS;
   const started = Date.now();
+  const digest = crypto.createHash("sha256").update(key).digest("hex");
+  const db = getDb();
   for (;;) {
     const claim = newClaim();
-    const put = await getDb()
-      .prepare("INSERT INTO booking_attempts (key, caller, claim, fingerprint) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO NOTHING")
-      .run(key, caller, claim, fingerprint);
-    if (put.changes === 1) return { state: "claimed", claim };
+    const canStart = attemptKeyCanStart(key);
+    // Use the same serializable database discipline as retention: the absence of a marker and the insert
+    // must agree, even if retention is removing the existing full row on another server.
+    const put = await db.transaction(async () => {
+      const retired = await db.prepare("SELECT 1 FROM booking_attempt_tombstones WHERE key_digest = ?").get(digest);
+      if (retired) return "expired" as const;
+      if (!canStart) return "not_inserted" as const;
+      const result = await db
+        .prepare("INSERT INTO booking_attempts (key, caller, claim, fingerprint) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO NOTHING")
+        .run(key, caller, claim, fingerprint);
+      return result.changes === 1 ? "claimed" as const : "not_inserted" as const;
+    })();
+    if (put === "expired") return { state: "expired" };
+    if (put === "claimed") return { state: "claimed", claim };
     const row = await attemptRow(key, staleMs, abandonedMs);
-    // Given back between the insert and the read (the first was refused): claim it again.
-    if (!row) continue;
+    // A retained answer can still be replayed even if its creation key is old. But an old key
+    // without a row must never start a new booking.
+    if (!row) {
+      if (!canStart) return { state: "expired" };
+      continue;
+    }
     if (row.caller !== caller) return { state: "foreign" };
     const state = stateOf(row);
     // The first failed with nothing standing: take the key over, only as it was read. Should it still be at work, its
     // next booking finds the claim changed and is undone (lib/attempt-fence.ts).
     if (state === "failed") {
+      if (!attemptKeyCanStart(key)) return { state: "expired" };
       const took = await getDb()
         .prepare(
           `UPDATE booking_attempts SET claim = ?, fingerprint = ?, plan = NULL, keep_until = NULL, created_at = now(), touched_at = now(),

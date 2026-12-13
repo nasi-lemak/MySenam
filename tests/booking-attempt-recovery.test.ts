@@ -13,6 +13,7 @@ import { createAdmin } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { pruneOldData } from "../src/lib/privacy";
+import { newAttemptKey, attemptKeyCanStart, isAttemptKeyFormat } from "../src/lib/attempt-key";
 import { createCourt, createVenue, getPass, getWalletBalance, issuePass, payBookingFromWallet, topUpWallet } from "../src/lib/store";
 import {
   ATTEMPT_MAX_RECOVERIES,
@@ -992,10 +993,10 @@ describe("the clean-up (B124: seven days to replay, a stopped one kept until rec
       )
       .run(days, days, days, days, days, attemptKey);
 
-  it("an answered attempt is answered again six days on; once seven days old it is deleted, and the same request sent after that is a new one, refused by its own booking", async () => {
+  it("an answered legacy attempt replays at six days; after pruning, even an any-court retry is refused", async () => {
     const phone = guestPhone();
     const attemptKey = key();
-    const body = { courtId: courts[3], sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Lina Test", phone, attemptKey };
+    const body = { venueId, sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Lina Test", phone, attemptKey };
     const first = await post(body);
     expect(first.status).toBe(201);
     await age(attemptKey, 6);
@@ -1007,10 +1008,55 @@ describe("the clean-up (B124: seven days to replay, a stopped one kept until rec
     await age(attemptKey, 2);
     await pruneOldData();
     expect(await attemptRow(attemptKey)).toBeUndefined();
-    // Past the window the key means nothing: the request is checked as any new one, and the court is its own booking's.
+    // The full replay row is gone, but a minimal retirement marker blocks even a new allocation.
     const after = await post(body);
     expect(after.status).toBe(409);
+    expect(after.body.code).toBe("ATTEMPT_KEY_EXPIRED");
+    expect(after.body.booking).toBeUndefined();
+    const marker = await getDb().prepare("SELECT expires_at > now() AS live FROM booking_attempt_tombstones WHERE key_digest = encode(sha256(convert_to(?, 'UTF8')), 'hex')").get(attemptKey);
+    expect(marker).toMatchObject({ live: true });
+    const repeats = await Promise.all([post(body), post(body)]);
+    expect(repeats.map((r) => r.body.code)).toEqual(["ATTEMPT_KEY_EXPIRED", "ATTEMPT_KEY_EXPIRED"]);
     expect(await countFor(phone)).toBe(1);
+  });
+
+  it("rejects expired or implausibly future versioned keys even without a stored attempt", async () => {
+    const phone = guestPhone();
+    const body = { venueId, sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Lina Test", phone };
+    const old = `v1-${Date.now() - 8 * 86_400_000}-${key()}`;
+    const future = `v1-${Date.now() + 86_400_000}-${key()}`;
+    for (const attemptKey of [old, future]) {
+      const after = await post({ ...body, attemptKey });
+      expect(after.status).toBe(409);
+      expect(after.body.code).toBe("ATTEMPT_KEY_EXPIRED");
+      expect(await attemptRow(attemptKey)).toBeUndefined();
+    }
+    expect(await countFor(phone)).toBe(0);
+  });
+
+  it("keeps the existing replay and refuses a versioned key after the full record is pruned", async () => {
+    const phone = guestPhone();
+    const attemptKey = newAttemptKey();
+    const body = { venueId, sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Lina Test", phone, attemptKey };
+    const first = await post(body);
+    expect(first.status).toBe(201);
+    expect((await post(body)).body.booking.code).toBe(first.body.booking.code);
+    await age(attemptKey, 8);
+    await pruneOldData();
+    expect(await attemptRow(attemptKey)).toBeUndefined();
+    expect((await post(body)).body.code).toBe("ATTEMPT_KEY_EXPIRED");
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("versioned keys accept the seven-day boundary and five-minute clock allowance, but not malformed versions", () => {
+    const now = 1_800_000_000_000;
+    const issued = (ms: number) => `v1-${ms}-abcdefghijklmnop`;
+    expect(attemptKeyCanStart(issued(now - 7 * 86_400_000), now)).toBe(true);
+    expect(attemptKeyCanStart(issued(now - 7 * 86_400_000 - 1), now)).toBe(false);
+    expect(attemptKeyCanStart(issued(now + 300_000), now)).toBe(true);
+    expect(attemptKeyCanStart(issued(now + 300_001), now)).toBe(false);
+    expect(isAttemptKeyFormat("v1-invalid-abcdefghijklmnop")).toBe(false);
+    expect(isAttemptKeyFormat(newAttemptKey())).toBe(true);
   });
 
   it("a finished one is kept seven days from when it was finished, however long ago it was made", async () => {

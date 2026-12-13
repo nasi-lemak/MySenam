@@ -4132,6 +4132,7 @@ const EN = {
   "err.ATTEMPT_KEY_TAKEN": "This booking was already sent with other details. Check My Booking before booking again.",
   "err.ATTEMPT_BUSY": "This booking is still being made. Check My Booking in a minute before trying again.",
   "err.ATTEMPT_KEY_REUSED": "This booking was already sent with other choices (the day, time, court, people, extras or how to pay). Nothing more was booked. Check My Booking first; to make another booking, close this form and choose the time again.",
+  "err.ATTEMPT_KEY_EXPIRED": "This booking request has expired. Nothing more was booked. Check My Booking first. If you still need a booking, close this form and choose a time again.",
   "err.ATTEMPT_PARTIAL": "Only {made} of the {of} bookings you asked for were made: {codes}. They stand, and are on My Booking. Not booked: {missing}. Nothing more is booked from this request: to book those dates, choose them again as a new booking. We have been told and will check the payment.",
   "err.ATTEMPT_UNRESOLVED": "Your booking was made ({codes}), but the request stopped before we could confirm the rest, such as payment, a pass, extras or a coach. It stands and is on My Booking: do not book it again. We have been told and will check it.",
   "q8b.contact.call": "Call {venue}:",

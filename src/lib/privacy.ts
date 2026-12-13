@@ -585,15 +585,26 @@ export async function pruneOldData(): Promise<PruneResult> {
     // them; their links to bookings go with them.
     await db
       .prepare(
-        `DELETE FROM booking_attempts a
+        `WITH removed AS (DELETE FROM booking_attempts a
           WHERE ((a.booking_ids IS NOT NULL OR a.settled_at IS NOT NULL)
                   AND COALESCE(a.answered_at, a.settled_at, a.created_at) < now() - interval '${ATTEMPT_REPLAY_DAYS} days')
              OR (a.booking_ids IS NULL AND a.settled_at IS NULL AND a.created_at < now() - interval '${ATTEMPT_EMPTY_DAYS} days'
                   AND NOT EXISTS (SELECT 1 FROM booking_attempt_bookings l WHERE l.attempt_key = a.key) AND NOT (a.made > 0 AND a.plan IS NULL))
              OR (a.booking_ids IS NULL AND a.settled_at IS NULL AND a.resolved_at < now() - interval '${ATTEMPT_REPLAY_DAYS} days'
-                  AND (a.keep_until IS NULL OR a.keep_until < CURRENT_DATE))`
+                  AND (a.keep_until IS NULL OR a.keep_until < CURRENT_DATE))
+          RETURNING a.key, a.booking_ids, a.settled_at, a.resolved_at, a.keep_until
+        )
+        INSERT INTO booking_attempt_tombstones (key_digest, expires_at)
+          SELECT encode(sha256(convert_to(key, 'UTF8')), 'hex'),
+                 CASE WHEN key LIKE 'v1-%' THEN now() + interval '1 day'
+                      ELSE GREATEST(now() + interval '400 days', keep_until::timestamptz) END
+            FROM removed
+           WHERE booking_ids IS NOT NULL OR settled_at IS NOT NULL OR resolved_at IS NOT NULL
+        ON CONFLICT (key_digest) DO UPDATE SET expires_at = GREATEST(booking_attempt_tombstones.expires_at, EXCLUDED.expires_at)`
       )
       .run();
+    // B154: prune only the minimal retirement markers once their separate retention window ends.
+    await db.prepare("DELETE FROM booking_attempt_tombstones WHERE expires_at < now()").run();
     // The sales pages' daily totals (lib/venue-sales-counts.ts): nothing personal in them, kept 400 days to compare a month with last year's.
     await (await import("./venue-sales-counts")).pruneSalesCounts(today);
     // A guest let into a private venue until a date is not on its list after it.
