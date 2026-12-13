@@ -540,19 +540,26 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
                 {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
                 {w.level && <span className="text-slate-600"> · {t("nbk.now", { level: t(`busy.${w.level}`) })}</span>}
               </div>
-              {w.dayPass && (
-                <div className="mt-1 text-sm" data-testid={`walk-in-day-pass-${w.venue.id}`}>
-                  <span className="font-medium text-fg">{t("nbk.dayPass", { name: w.dayPass.name, price: money(w.dayPass.price) })}</span>
-                  <span className="block text-xs text-slate-600">
-                    {w.dayPass.validDays > 1 ? t("walkin.dayPassHow", { n: w.dayPass.validDays }) : t("walkin.dayPassHowOne")}
-                    {w.price !== null && ` ${t("walkin.vsWalkIn")}`}
-                  </span>
-                  <Link
-                    href={`/venue/${w.venue.id}?${sourceQuery("marketplace")}#passes`}
-                    className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700 underline"
-                  >
-                    {t("walkin.dayPassBuy")}
-                  </Link>
+              {(Boolean(w.dayPasses?.length) || Boolean(w.dayPass)) && (
+                <div className="mt-2" data-testid={`walk-in-day-pass-${w.venue.id}`}>
+                  <ul className="space-y-2">
+                    {(w.dayPasses?.length ? w.dayPasses : w.dayPass ? [w.dayPass] : []).map((p) => (
+                      <li key={p.productId} className="text-sm">
+                        <span className="font-medium text-fg">{t("nbk.dayPass", { name: p.name, price: money(p.price) })}</span>
+                        <span className="block text-xs text-slate-600">
+                          {p.validDays > 1 ? t("walkin.dayPassHow", { n: p.validDays }) : t("walkin.dayPassHowOne")}
+                        </span>
+                        <Link
+                          href={`/venue/${w.venue.id}?pass=${p.productId}&${sourceQuery("marketplace")}#passes`}
+                          aria-label={`${t("walkin.dayPassBuy")}: ${p.name}`}
+                          className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700 underline"
+                        >
+                          {t("walkin.dayPassBuy")}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {w.price !== null && <p className="text-xs text-slate-600">{t("walkin.vsWalkIn")}</p>}
                 </div>
               )}
             </div>
