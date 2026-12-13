@@ -325,7 +325,8 @@ export async function setDateHours(
   venueId: number,
   input: DateHoursAsked
 ): Promise<{ ok: true; saved: DateHours[]; preview: DateHoursPreview; offersLetGo: number } | DateHoursRefusal> {
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof setDateHours>>>([venueId], async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: NO_VENUE };
     const zone = venueZoneOf(row);
@@ -367,7 +368,8 @@ export async function removeDateHours(
   venueId: number,
   ids: number[]
 ): Promise<{ ok: true; removed: DateHours[]; preview: DateHoursPreview | null } | DateHoursRefusal> {
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof removeDateHours>>>([venueId], async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: NO_VENUE };
     const zone = venueZoneOf(row);
