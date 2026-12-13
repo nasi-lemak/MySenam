@@ -221,21 +221,21 @@ describe("a captain asking a member to take the team on", () => {
   });
 
   it("refuses a captaincy that would give one account two teams in the same active league (B156)", async () => {
-    const cap = await adult("League Captain");
-    const other = await adult("Other Captain");
-    const mate = await adult("League Mate");
-    const rivalMate = await adult("Other Mate");
-    const t = await team(cap);
-    const rival = await team(other);
+    const cap = await adult("Arun Captain");
+    const other = await adult("Bela Captain");
+    const mate = await adult("Chen Mate");
+    const rivalMate = await adult("Dina Mate");
+    const t = await team(cap, "Arun League Team");
+    const rival = await team(other, "Bela League Team");
     await join(t, cap, other);
     await join(t, cap, mate);
     await join(rival, other, rivalMate);
     const lg = await createTeamLeague({ venueId, name: `Fair Captaincy League ${n}`, sport: "badminton", startsOn: addDays(todayISO(), 40), endsOn: addDays(todayISO(), 200), courtIds: courts, rosterMin: 1 }, ownerId);
     if (!lg.ok) throw new Error(lg.error);
-    const first = await enterTeam(cap.id, lg.value.id, { teamId: t.id, memberIds: [await idOf(t, cap, "League Mate")] });
-    const second = await enterTeam(other.id, lg.value.id, { teamId: rival.id, memberIds: [await idOf(rival, other, "Other Mate")] });
+    const first = await enterTeam(cap.id, lg.value.id, { teamId: t.id, memberIds: [await idOf(t, cap, "Chen")] });
+    const second = await enterTeam(other.id, lg.value.id, { teamId: rival.id, memberIds: [await idOf(rival, other, "Dina")] });
     if (!first.ok || !second.ok) throw new Error("league entries");
-    expect((await proposeCaptain(cap.id, t.id, await idOf(t, cap, "Other Captain"))).ok).toBe(true);
+    expect((await proposeCaptain(cap.id, t.id, await idOf(t, cap, "Bela"))).ok).toBe(true);
     expect(await answerCaptainProposal(other.id, t.id, true)).toMatchObject({ ok: false, code: "TL_CAPTAIN_TWICE" });
     expect(await captainOf(t)).toBe(cap.id);
     expect(await captainOf(rival)).toBe(other.id);
