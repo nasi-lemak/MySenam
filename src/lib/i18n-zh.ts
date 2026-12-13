@@ -967,6 +967,7 @@ export const ZH: Record<Phrase, string> = {
   "quote.loading": "正在计算价格…",
   "quote.fees": "含{cur}{amount}准备及清洁费",
   "lt.quote.lights": "含灯光费 {amount}",
+  "board.lightsNote": "时段价格包含单次预订适用的照明费（按人数收费时以一人为例）。照明费按每次预订收取一次；最终报价取决于完整的预订选择。",
   "lt.rcpt.lights": "灯光（{time}起）",
   "quote.billed": "按{len}计费",
   "form.override": "在此场地规则之外预订（仅限经理；记入操作日志）",
