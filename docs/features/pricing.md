@@ -1361,7 +1361,7 @@ plan or a charge.
 
 | Where it stands | What the member reads | What they can do |
 | --------------- | --------------------- | ---------------- |
-| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, also what the next term gives (*From 23 Dec 2026 it gives: 20% off courts*), since a renewal takes the plan as it is then ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)) | *Stop or change it on the venue's page* |
+| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, also what the next term gives (*From 23 Dec 2026 it gives: 20% off courts*), subject to the advance notice protection described below ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)) | *Stop or change it on the venue's page* |
 | **Renewal paused** | The venue is suspended, so its renewal is paused at the gateway and nothing is charged meanwhile ([ADR 0063](../architecture/decisions/0063-a-suspended-venue-tells-its-customers-sells-nothing-new-and-an-overdue-one-can-be-given-time.md)) | Nothing |
 | **Not paid yet** (action required) | It renews by itself, ended two days or more ago (`RENEWAL_LATE_DAYS`), and no charge has made the next term: *Renewal not paid yet… Ask the venue if it does not come through.* Shown for 30 days after it ended, with the card in amber | The venue's page |
 | **Failed** | Stripe ended its renewal because the card payment kept failing; nothing more is charged. Shown while it runs and for 30 days after | Renew by hand, as below |
@@ -1382,8 +1382,8 @@ never at a suspended or closing venue; each once under a key of its own.
 
 - **Before it renews by itself**, within 14 days of its end: the date, the
   amount the card is charged, that nothing needs doing, and how to stop it.
-  Where the plan has changed since the term was sold, what the next term
-  gives. One more only if the venue changes the plan's benefits again before
+  Where the plan has changed since the term was sold, the proposed benefits,
+  subject to the advance notice protection below. One more only if the venue changes the plan's benefits again before
   then (the key carries what the next term gives); none for a term under a
   week old or suspended today.
 - **Not paid yet**: once, from two days after it ended until 14 days after.
@@ -1393,6 +1393,19 @@ never at a suspended or closing venue; each once under a key of its own.
   ([what ends soon](../integrations/messaging.md#no-show-marks-and-what-ends-soon))
   names the venue's page to renew it on where the venue sells a plan for it
   online, and asks the venue otherwise.
+
+**Draft advance notice protection (B169).** For automatic renewals with a known
+sold or backfilled benefits snapshot, a changed snapshot is applied only when
+the most recent notice sent to the account before the actual provider-reported
+payment matches the exact proposed benefits and was sent at least seven days
+before that payment. Otherwise the previous snapshot and its version carry
+into the next term. This includes improvements as well as reductions, so mixed
+changes cannot be silently imposed. A queued notice is not enough; missing
+payment time, old notice keys and removed evidence fail closed to the previous
+snapshot. A historical term without a snapshot cannot be reconstructed. No
+Stripe charge is paused or altered; family-limit and replacement policies are
+separate from this snapshot and remain outside this draft. The date shown on
+the account is an estimate, not the actual charge time.
 
 Tested in `tests/membership-renewal-reminders.test.ts` (the states and the
 reminders, on PGlite) and `tests/membership-renewal.test.ts` (why it stopped,
@@ -1429,11 +1442,11 @@ set under *Credit → Plans and tiers*:
   (and the venue's outer window, which reaches as far as any running term's
   does), entry at the desk and a suspension's extension. **Editing a tier
   changes terms sold from then on**, a **renewal** included (it takes the tier
-  as it is when it is sold, and the tier's `version` goes up on each edit that
+  as it is when it is sold, subject to the automatic-renewal notice rule above, and the tier's `version` goes up on each edit that
   changes a benefit a membership carries); the term already paid for runs out
   with the benefits it had, in either direction, and bookings already made keep
-  their price. Nothing tells a member that a renewal will come on changed
-  terms: no message exists for an upcoming renewal ([known limitations](../roadmap/known-limitations.md)).
+  their price. The account and renewal reminders describe proposed changed terms, subject
+  to the draft advance notice rule above.
   The membership list shows a staff member, under each term's plan, the
   benefits that term has, the version, and that the plan has been edited since.
   Terms sold before this was kept were given their tier's benefits as they stood
