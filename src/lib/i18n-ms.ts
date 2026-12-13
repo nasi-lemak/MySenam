@@ -5882,6 +5882,7 @@ export const MS: Record<Phrase, string> = {
   "err.LD_NOT_ON": "Pemain itu tidak berada dalam tangga.",
   "err.LD_NOT_YOURS": "Itu bukan tempat anda.",
   "err.LD_SELF": "Anda tidak boleh mencabar diri sendiri.",
+  "err.LD_SHARED_ACCOUNT": "Kedua-dua tempat diwakili oleh akaun anda. Minta pihak venue menguruskan perlawanan ini.",
   "err.LD_FROZEN_ME": "Anda dibekukan sehingga {date}: anda tidak boleh mencabar sesiapa.",
   "err.LD_FROZEN_THEM": "{name} dibekukan sehingga {date} dan tidak boleh dicabar.",
   "err.LD_NOT_ABOVE": "Anda hanya boleh mencabar pemain yang berada di atas anda.",
