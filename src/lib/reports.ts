@@ -13,6 +13,8 @@ import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
 import { hireDepositsHeld } from "./hire-deposits";
 import { BOOKING_CHANNELS, type BookingChannel } from "./booking-source";
 import { summariseOpportunityDates, type OpportunityDate, type OpportunityEvidence } from "./report-visuals";
+import { resourceActivityUse, hourlyFloorUse, type ActivityUse, type HourlyFloorUse, type ProgrammeActivity } from "./activity-report-math";
+import { programmeActivity } from "./programme-report";
 
 /**
  * Reporting for the person who pays for the software.
@@ -204,6 +206,10 @@ export interface VenueReport {
     floorTakings: number;
   };
   bySport: SportLine[];
+  /** Configured primary activity and actual resource model, not a claim of sport-exclusive capacity. */
+  activityUse?: ActivityUse[];
+  hourlyFloorUse?: HourlyFloorUse[];
+  programmes?: ProgrammeActivity[];
   /** Bookings by where they came from: each channel with any, in the order of `BOOKING_CHANNELS`, then those not recorded. */
   bySource: SourceLine[];
   /** The venue's own link's bookings by campaign tag, most booked first; untagged ones are only in `bySource`. */
@@ -1231,6 +1237,8 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
   const floorTakings = byCourt.filter((c) => exclusive.includes(c.courtId)).reduce((n, c) => n + Number(c.expected), 0);
   const daily = days >= 28 && to < todayISO(zone) ? new Map<string, OpportunityDate>() : undefined;
   const byWeekdayHour = fullnessByWeekdayHour(records, daysOf(from, to), daily);
+  const { floor } = floorOf(records.cover);
+  const activityUse = resourceActivityUse(courts.map((c) => ({ id: c.id, sport: c.sport, capacity: c.capacity, ...use.perCourt.get(c.id)! })), floor);
 
   return {
     venueId,
@@ -1266,6 +1274,9 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
       floorTakings: Math.round(floorTakings * 100) / 100,
     },
     bySport,
+    activityUse,
+    hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
+    programmes: await programmeActivity(venueId, from, to),
     ...(await bookingSources(venueId, from, to, money)),
     byCourt,
     byMonth,

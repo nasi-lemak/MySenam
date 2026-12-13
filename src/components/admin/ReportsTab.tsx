@@ -20,6 +20,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import { AllBranchesReport } from "./AllBranchesReport";
 import { BookingSources } from "./BookingSources";
 import { VenueOpportunities } from "./VenueOpportunities";
+import { ActivityReportPanel } from "./ActivityReportPanel";
 import { chartDomain, monthIsPartial } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag } from "@/lib/region";
@@ -569,6 +570,8 @@ export function ReportsTab({
               setRange({ from: addDays(end, -55), to: end });
             }} />
           )}
+
+          <ActivityReportPanel activityUse={report.activityUse ?? []} hourly={report.hourlyFloorUse ?? []} programmes={report.programmes ?? []} />
 
           {/* Per court: a ratio against a limit, so a meter each. */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
