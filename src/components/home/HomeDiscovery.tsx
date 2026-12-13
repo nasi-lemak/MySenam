@@ -168,8 +168,8 @@ export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOf
   return (
     <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-dropins">
       {places.map((w) => (
-        <li key={w.venue.id}>
-          <Link href={`/venue/${w.venue.id}?date=${w.date}&sport=${w.sport}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#entry`} className={`${card} h-full`}>
+        <li key={w.venue.id} className={`${card} h-full`}>
+          <Link href={`/venue/${w.venue.id}?date=${w.date}&sport=${w.sport}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#entry`} className="flex flex-1 flex-col rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700">
             <div className="flex items-center gap-2 text-sm font-bold">
               <ActivityGlyph sport={w.sport} /> {w.venue.name}
             </div>
@@ -190,6 +190,22 @@ export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOf
               )}
             </div>
           </Link>
+          {w.dayPass && (
+            <div className="mt-3 border-t border-slate-200 pt-3 text-sm" data-testid={`home-day-pass-${w.venue.id}`}>
+              <div className="font-semibold">{t("nbk.dayPass", { name: w.dayPass.name, price: money(w.dayPass.price) })}</div>
+              <p className="mt-1 text-xs text-slate-600">
+                {w.dayPass.validDays > 1 ? t("walkin.dayPassHow", { n: w.dayPass.validDays }) : t("walkin.dayPassHowOne")}
+                {w.price !== null && ` ${t("walkin.vsWalkIn")}`}
+              </p>
+              <Link
+                href={`/venue/${w.venue.id}?pass=${w.dayPass.productId}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#passes`}
+                aria-label={`${t("walkin.dayPassBuy")}: ${w.dayPass.name}`}
+                className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline"
+              >
+                {t("walkin.dayPassBuy")}
+              </Link>
+            </div>
+          )}
         </li>
       ))}
     </ul>
