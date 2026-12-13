@@ -150,7 +150,7 @@ describe("participants: children apart from the account that books for them", ()
     }
     const mgr = await staffApi(await s.actor("Manager API"), range.manager.email);
     for (const child of ["Alya", "Bilal"]) {
-      const known = (await mgr.api("GET", `/api/admin/participants?venueId=${range.venueId}&phone=${encodeURIComponent(parent.phone)}`)).body.participants as { id: number; displayName: string }[];
+      const known = (await mgr.api("GET", `/api/admin/participants?venueId=${range.venueId}`, undefined, { "X-Booking-Phone": encodeURIComponent(parent.phone) })).body.participants as { id: number; displayName: string }[];
       const id = known.find((p) => p.displayName === child)!.id;
       const inducted = await mgr.api("POST", "/api/admin/inductions", { venueId: range.venueId, phone: parent.phone, participantId: id });
       expect(inducted.status, JSON.stringify(inducted.body)).toBeLessThan(300);
@@ -348,7 +348,7 @@ describe("participants: children apart from the account that books for them", ()
       // Since 27 October 2026 the desk sees the participants panel by a guardian's number (to invite another adult, and to act
       // for a guardian recorded by name and number), without the managers' corrections, which the server refuses it too.
       await page.getByRole("heading", { name: "Participants: guardians and own logins" }).waitFor();
-      const known = (await desk.api("GET", `/api/admin/participants?venueId=${range.venueId}&phone=${guardian.phone}`)).body.participants as { id: number }[];
+      const known = (await desk.api("GET", `/api/admin/participants?venueId=${range.venueId}`, undefined, { "X-Booking-Phone": encodeURIComponent(guardian.phone) })).body.participants as { id: number }[];
       const correction = await desk.api("PATCH", `/api/admin/participants/${known[0].id}`, { venueId: range.venueId, action: "link", email: "someone@uat.mysenam.test", reason: "asked at the desk" });
       expect(correction.status).toBe(403);
     });
