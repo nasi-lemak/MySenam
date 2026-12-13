@@ -995,6 +995,7 @@ export const MS: Record<Phrase, string> = {
   "quote.fees": "Termasuk {cur}{amount} untuk persediaan dan pembersihan",
   "lt.quote.lights": "Termasuk {amount} untuk lampu",
   "lt.rcpt.lights": "Lampu dari {time}",
+  "lt.rcpt.lightsOnly": "Lampu",
   "quote.billed": "Dicaj sebagai {len}",
   "form.override": "Tempah di luar peraturan gelanggang ini (pengurus; direkodkan dalam log aktiviti)",
   "form.passOptionTime": "{name} · tinggal {len}",

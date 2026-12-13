@@ -1063,6 +1063,7 @@ const EN = {
   "quote.fees": "Includes {cur}{amount} setup and cleanup",
   "lt.quote.lights": "Includes {amount} for the lights",
   "lt.rcpt.lights": "Lights from {time}",
+  "lt.rcpt.lightsOnly": "Lights",
   "quote.billed": "Charged as {len}",
   "form.override": "Book outside this court's rules (managers; recorded in the activity log)",
   "form.passOptionTime": "{name} · {len} left",

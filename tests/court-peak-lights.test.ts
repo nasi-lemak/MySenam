@@ -145,6 +145,27 @@ describe("a lights fee", () => {
     expect((await venueReport(venueId, date, date))!.lights).toEqual({ bookings: 0, amount: 0 });
   });
 
+  it("keeps the sold lights threshold after the court changes it, without guessing legacy values (B165)", async () => {
+    const made = await createBooking({ courtId: own.id, date: weekday(3), start: H(19), end: H(20), name: "Lights history", phone: phone() });
+    if (!made.ok) throw new Error(made.error);
+    const db = getDb();
+    expect(await db.prepare("SELECT lights_from_min FROM bookings WHERE id = ?").get(made.booking.id)).toMatchObject({ lights_from_min: H(19) });
+    try {
+      expect((await setCourtLights(own.id, { perHour: 10, fromMin: H(18) })).ok).toBe(true);
+      const sale = (await bookingSale(made.booking.id))!;
+      expect(sale.lines.find(l => l.lights)).toMatchObject({ amount: 10, description: "Lights from 7:00 PM", lights: { fromMin: H(19) } });
+      expect(sale.lines.reduce((sum, l) => sum + l.amount, 0)).toBe(made.booking.totalPrice);
+      // A pre-migration booking has no trustworthy threshold.
+      await db.prepare("UPDATE bookings SET lights_from_min = NULL WHERE id = ?").run(made.booking.id);
+      const legacy = (await bookingSale(made.booking.id))!.lines.find(l => l.lights)!;
+      expect(legacy).toMatchObject({ amount: 10, description: "Lights", lights: { fromMin: null } });
+      expect(receiptLineText(translator("ms"), legacy)).toBe("Lampu");
+      expect(receiptLineText(translator("en"), legacy)).toBe("Lights");
+    } finally {
+      await setCourtLights(own.id, { perHour: 10, fromMin: H(19) });
+    }
+  });
+
   it("is not discounted by a promo code, which is for the court rate", async () => {
     const made = await createBooking({ courtId: own.id, date: weekday(0), start: H(18), end: H(20), name: "Pak Promo", phone: phone() });
     if (!made.ok) throw new Error(made.error);

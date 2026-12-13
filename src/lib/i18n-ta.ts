@@ -971,6 +971,7 @@ export const TA: Record<Phrase, string> = {
   "quote.fees": "தயாரிப்பு மற்றும் சுத்தம் செய்ய {cur}{amount} உட்பட",
   "lt.quote.lights": "விளக்குகளுக்கு {amount} உட்பட",
   "lt.rcpt.lights": "{time} முதல் விளக்குகள்",
+  "lt.rcpt.lightsOnly": "விளக்குக் கட்டணம்",
   "quote.billed": "{len} ஆகக் கட்டணம்",
   "form.override": "இந்த கோர்ட்டின் விதிகளுக்கு வெளியே முன்பதிவு செய்யவும் (மேலாளர்கள்; செயல்பாட்டுப் பதிவில் பதியப்படும்)",
   "form.passOptionTime": "{name} · {len} மீதம்",

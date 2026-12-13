@@ -180,6 +180,9 @@ change of them can be set ahead [from a date](#prices-from-a-date).
 
 ### Lights
 
+**Receipt lighting threshold (B165, draft).** The threshold used in the quote is saved with the booking, including the applicable dated rate on each week. An unpaid repriced move updates it; a settled move keeps the sold threshold. Paid extensions retain their separate receipt. An unpaid extension combining different thresholds, or a pre-migration booking with no reliable historical threshold, shows the generic lighting label rather than inventing a time. Amounts and existing issued receipts are unchanged. Release tests pending.
+
+
 Decided by the team on 23 November 2026. A court may have a **lights fee**: so
 much an hour for the part of a booking at or after a time of day (RM10 an hour
 from 19:00), set beside its peak hours (`courts.lights_fee`,
