@@ -4,8 +4,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { cancelBooking } from "@/lib/store";
 import { currentLocale } from "@/lib/locale";
 import { notifyBookingCancelled, tickOutbox } from "@/lib/notify";
-import { refundCancelled } from "@/lib/payments";
-import { counterRefundLines, previewCustomerCancel } from "@/lib/counter-refunds";
+import { refundCancelled, refundStatusFor } from "@/lib/payments";
+import { counterRefundLines, counterRefundStatus, previewCustomerCancel } from "@/lib/counter-refunds";
 
 export const dynamic = "force-dynamic";
 
@@ -39,5 +39,11 @@ export async function POST(req: NextRequest) {
   // A cancellation is what frees a place, so it is also what makes an
   // offer worth telling somebody about.
   await tickOutbox();
-  return NextResponse.json({ booking: result.booking, kept: result.kept ?? null, refunds });
+  // A read failure must not make an already successful cancellation look like it failed.
+  const states = await Promise.allSettled([counterRefundStatus([result.booking.id]), refundStatusFor([result.booking.id])]);
+  return NextResponse.json({
+    booking: result.booking, kept: result.kept ?? null, refunds,
+    ...(states[0].status === "fulfilled" ? { counterRefund: states[0].value[0] ?? null } : {}),
+    ...(states[1].status === "fulfilled" ? { refundStatuses: states[1].value } : {}),
+  });
 }

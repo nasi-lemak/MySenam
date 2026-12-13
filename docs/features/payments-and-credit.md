@@ -902,8 +902,7 @@ agreed to another), given as credit, still owed; and each credit note with its s
 cancellation and not the refund. The price line on My Booking agrees (*paid, refund owed*; *paid, refunded*; *paid, kept by the venue*).
 "Refunded" is never said for money only recorded as owed. No date is promised: the counter has no deadline to keep (unlike an online
 refund's, which shows its own state: owed by a date, requested, processing, failed or refunded; [refunds made by hand](#refunds-made-by-hand)).
-A booking paid at the counter and cancelled before the obligation was written (migration 0346), not yet reviewed, shows nothing rather
-than a guess ([cancellations from before the obligation was written](#cancellations-from-before-the-obligation-was-written)). A player's own
+A booking paid at the counter and cancelled before the obligation was written (migration 0346), identified as an unreviewed historical cancellation, shows an unverified status, not an assertion of money owed. A recorded historical remainder is shown as not returned, without the private staff reason. The ordinary cancellation response also includes fresh refund status when available (B158, draft; release tests pending). Other missing evidence is not guessed ([cancellations from before the obligation was written](#cancellations-from-before-the-obligation-was-written)). A player's own
 extras are theirs and are not in the booker's figures. No member of staff is named.
 
 Tested in `tests/counter-refund-status.test.ts` (each state from the records, a late share, a cheaper move then a cancellation, staff

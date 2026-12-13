@@ -2464,6 +2464,11 @@ export const ZH: Record<Phrase, string> = {
   "refund.failed": "支付服务商未能退款 {amount}。场馆已获通知并将重新退款；如未收到消息，请联系场馆。",
   // Persistent counter-refund status (My Booking, the account) and a booking request stopped part-way (B150)
   "crf.owed.title": "应退还给您：{amount}",
+  "crf.notReturned": "未退还（历史记录）",
+  "crf.unverified.title": "柜台退款尚未核实",
+  "crf.unverified.status": "场馆尚未核实这笔较早的取消是否已退款。请联系场馆查询。这并不表示确认仍有欠款。",
+  "crf.reviewed.title": "历史退款已核查",
+  "crf.reviewed.status": "场馆已记录退还及未退还的金额。如需说明，请联系场馆。",
   "crf.owed.status": "等待柜台退款。场馆尚未记录这笔退款已付出。请联系场馆安排领取。",
   "crf.partly.title": "退款已部分结清：已退还 {settled}，仍欠您 {amount}",
   "crf.partly.status": "余额等待在柜台退还。场馆尚未记录这部分已付出。请联系场馆安排领取。",

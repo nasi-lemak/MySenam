@@ -197,6 +197,15 @@ export async function historicalCandidates(venueIds: number[] | null): Promise<H
   return rows.map(toCandidate);
 }
 
+/** Booking ids only, restricted to the caller's authorized bookings. */
+export async function unreviewedCancellationIds(bookingIds: number[]): Promise<number[]> {
+  if (!bookingIds.length) return [];
+  const rows = await getDb().prepare(
+    `SELECT booking_id FROM (${candidatesSql(`cand.kind = 'cancellation' AND cand.booking_id IN (${bookingIds.map(() => "?").join(",")})`)}) found`
+  ).all(...bookingIds) as { booking_id: number }[];
+  return rows.map(r => Number(r.booking_id));
+}
+
 async function candidateByNote(creditNoteId: number): Promise<HistoricalCandidate | null> {
   const row = (await getDb().prepare(candidatesSql("cand.note_id = ?")).get(creditNoteId)) as CandidateRow | undefined;
   return row ? toCandidate(row) : null;
