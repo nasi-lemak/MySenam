@@ -613,6 +613,11 @@ an hour), the whole venue or some courts, and a reason if they like.
 - **Removing** special hours returns the date to its usual hours; it is refused the same way while something booked
   under them would fall outside the usual hours. Changing the usual hours later never changes a date with hours of
   its own, and bookings on such a date are not counted against the change.
+- **Later hours edits** (usual hours, dated hours, court rules, and removal of special hours) also check the effective
+  boundaries of special dates for each court, even if nothing is booked. An edit that introduces or worsens an overlap
+  is refused. An edit that exposes new unclaimed late minutes of an outage is refused in the same transaction, without
+  cancelling bookings or silently changing the outage. Existing gaps remain on the outage repair worklist. The new
+  regression cases in `tests/date-hours.test.ts` await execution before these fixes are considered verified.
 - Managers only; the front desk sees the list. Each save and removal is in the activity log (`hours.date_set`,
   `hours.date_removed`) with the date, the courts or *the whole venue*, the hours and the reason. Tested in
   `tests/date-hours.test.ts` and `tests/components/date-hours.test.tsx`.
