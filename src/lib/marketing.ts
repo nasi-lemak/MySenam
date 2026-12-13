@@ -183,9 +183,25 @@ function samePerson(alias: string, withEmail: boolean): string {
           OR ${alias}.user_id IN (SELECT u.id FROM users u WHERE lower(u.email) = c.email_key))))`;
 }
 
+/**
+ * An anonymous counter/guest booking may also belong to the consenting account
+ * by its currently verified number. Do not override an explicit account or
+ * another email, use an unverified/previous number, or infer a household's
+ * identity from a shared number. Consent remains tied to its original email.
+ */
+const BOOKING_PERSON = `(${samePerson("b", true)} OR (
+  b.user_id IS NULL AND NULLIF(trim(b.email), '') IS NULL AND b.phone_key <> ''
+  AND EXISTS (SELECT 1 FROM users u
+    WHERE lower(u.email) = c.email_key AND (c.user_id IS NULL OR c.user_id = u.id)
+      AND u.verified_phone IS NOT NULL AND u.phone_verified_at IS NOT NULL
+      AND phone_key(u.phone) = b.phone_key AND phone_key(u.verified_phone) = b.phone_key
+      AND NOT EXISTS (SELECT 1 FROM users other
+        WHERE other.id <> u.id AND other.verified_phone IS NOT NULL
+          AND phone_key(other.verified_phone) = b.phone_key))))`;
+
 /** A visit by the person of consent `c` here: a confirmed booking at the venue, not a no-show. */
 const VISIT = `SELECT 1 FROM bookings b JOIN courts ct ON ct.id = b.court_id
-                WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${samePerson("b", true)}`;
+                WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${BOOKING_PERSON}`;
 
 /** The condition a segment adds to the consents, with its parameters; `today` is the venue's own date. */
 function segmentClause(s: Segment, today: string): { sql: string; params: (string | number)[] } {
@@ -210,7 +226,7 @@ function segmentClause(s: Segment, today: string): { sql: string; params: (strin
     case "regulars":
       return {
         sql: ` AND (SELECT COUNT(*) FROM bookings b JOIN courts ct ON ct.id = b.court_id
-                     WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${samePerson("b", true)}
+                     WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${BOOKING_PERSON}
                        AND COALESCE(b.sport, ct.sport) = ? AND b.date >= ? AND b.date < ?) >= ${REGULAR_VISITS}`,
         params: [s.sport, addDays(today, -REGULAR_WINDOW_DAYS), today],
       };
