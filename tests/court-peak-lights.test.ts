@@ -26,6 +26,7 @@ import {
   createVenue,
   findBookingByCode,
   getCourt,
+  getAvailability,
   quoteFor,
   rescheduleBooking,
   setPaymentStatus,
@@ -103,6 +104,17 @@ describe("a court's own peak hours", () => {
 });
 
 describe("a lights fee", () => {
+  it("includes mandatory lights once in the grid cell price, not just in the final quote", async () => {
+    const date = weekday();
+    const grid = (await getAvailability(venueId, date, "badminton")).find((row) => row.court.id === own.id)!;
+    const before = grid.slots.find((s) => s.minute === H(18))!;
+    const after = grid.slots.find((s) => s.minute === H(19))!;
+    expect(before.available).toBe(true);
+    expect(after.available).toBe(true);
+    expect(before.rate).toBe(40 * grid.grid / 60);
+    expect(after.rate).toBe(50 * grid.grid / 60);
+  });
+
   it("is charged for the part of a booking at or after its time, as a line of its own, not per player", () => {
     const q = priceBooking({ court: own, date: weekday(), span: { start: H(18), end: H(20) }, rules: { ...DEFAULT_PEAK, weekdayFrom: H(18), weekdayUntil: H(24) } });
     expect(q.lights).toBe(10);
