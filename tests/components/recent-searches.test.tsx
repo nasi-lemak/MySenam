@@ -124,6 +124,23 @@ describe("on the front page", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Activity"));
   });
 
+  it("refreshes chips after another tab clears them and when a cached page is restored", async () => {
+    addRecent(choice());
+    await show();
+    expect(screen.getByTestId("home-recent")).toBeTruthy();
+    clearRecent();
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent("storage", { key: RECENT_KEY, newValue: null }));
+    });
+    expect(screen.queryByTestId("home-recent")).toBeNull();
+    addRecent(choice({ sport: "futsal" }));
+    await act(async () => { window.dispatchEvent(new Event("pageshow")); });
+    expect(screen.getByTestId("home-recent").textContent).toContain("Futsal");
+    clearRecent();
+    await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: null })); });
+    expect(screen.queryByTestId("home-recent")).toBeNull();
+  });
+
   it("asks the phone again for a search made near it, and never shows one this page cannot run now", async () => {
     addRecent(choice({ mode: "game", sport: "futsal", near: { lat: 3.1, lng: 101.6, km: 10, where: null } }));
     addRecent(choice({ mode: "dropin", sport: "gym" }));
