@@ -461,9 +461,14 @@ async function bookingFlow(page, rec) {
   const slot = page.locator("main table button:not([disabled])").filter({ hasText: /^\d/ }).first();
   const t0 = await now();
   const before = rec.list().length;
+  const nav = page.getByTestId("bottom-nav");
+  flow.bottomNavBeforeSlot = await nav.isVisible();
   await slot.tap();
   await page.getByTestId("booking-form").waitFor({ timeout: 60_000 });
   flow.formMs = Math.round((await now()) - t0);
+  // The page's own booking controls must take precedence over the customer bar.
+  await nav.waitFor({ state: "hidden", timeout: 5_000 });
+  flow.bottomNavHiddenWithSlot = true;
   const name = page.getByLabel("Name", { exact: true });
   const change = page.getByRole("button", { name: "Change details" });
   await name.or(change).first().waitFor({ timeout: 60_000 });

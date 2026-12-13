@@ -22,6 +22,7 @@ import { DICTIONARIES } from "../../src/lib/i18n";
 afterEach(() => {
   cleanup();
   pathname = "/";
+  vi.unstubAllGlobals();
 });
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -129,6 +130,52 @@ describe("where the bar is off", async () => {
     expect(css).toContain("@media (height <= 30rem) { [data-bottom-nav] { display: none; } }");
     // A control given the focus scrolls clear of it (WCAG 2.4.11).
     expect(css).toMatch(/html:has\(\[data-bottom-nav="bar"\]\):not\(:has\(\[data-bottom-action\]\)\) \{ scroll-padding-bottom: calc\(/);
+  });
+
+  it("B167: falls back on browsers without :has(), including late and already open actions", async () => {
+    vi.stubGlobal("CSS", { supports: () => false });
+    const root = document.documentElement;
+    const action = document.createElement("div");
+    action.setAttribute("data-bottom-action", "");
+    document.body.appendChild(action);
+    try {
+      await bar();
+      expect(root.getAttribute("data-bottom-nav-legacy")).toBe("blocked");
+      await act(async () => { action.removeAttribute("data-bottom-action"); });
+      expect(root.getAttribute("data-bottom-nav-legacy")).toBe("ready");
+      await act(async () => { action.setAttribute("data-bottom-action", ""); });
+      expect(root.getAttribute("data-bottom-nav-legacy")).toBe("blocked");
+      await act(async () => { action.remove(); });
+      expect(root.getAttribute("data-bottom-nav-legacy")).toBe("ready");
+      cleanup();
+      expect(root.hasAttribute("data-bottom-nav-legacy")).toBe(false);
+    } finally {
+      action.remove();
+    }
+  });
+
+  it("B167: the legacy fallback tracks editing focus, but not checkbox focus", async () => {
+    vi.stubGlobal("CSS", { supports: () => false });
+    await bar();
+    const input = document.createElement("input");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    document.body.append(input, checkbox);
+    try {
+      await act(async () => { input.focus(); });
+      expect(document.documentElement.getAttribute("data-bottom-nav-legacy")).toBe("typing");
+      await act(async () => { checkbox.focus(); });
+      expect(document.documentElement.getAttribute("data-bottom-nav-legacy")).toBe("ready");
+    } finally {
+      input.remove();
+      checkbox.remove();
+    }
+  });
+
+  it("B167: does not add the fallback observer in a browser supporting :has()", async () => {
+    vi.stubGlobal("CSS", { supports: () => true });
+    await bar();
+    expect(document.documentElement.hasAttribute("data-bottom-nav-legacy")).toBe(false);
   });
 
   it("is told by every customer sheet or bar held at the foot of the screen (`data-bottom-action`)", async () => {

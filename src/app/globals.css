@@ -245,6 +245,34 @@ body {
  * off on a screen too short for it (a phone on its side). A control given the focus scrolls clear of it (WCAG 2.4.11).
  * Unlayered, so these hold over the bar's own utilities.
  */
+/* Safe before hydration, and when a browser cannot evaluate :has().
+ * Use separate screen rules: printing must never reveal the fixed bar.
+ * Conventional media queries also work in browsers without range syntax. */
+[data-bottom-nav] {
+  display: none;
+}
+@media screen and (width < 64rem) and (height > 30rem) {
+  @supports selector(:has(*)) {
+    [data-bottom-nav] {
+      display: grid;
+    }
+  }
+}
+@media screen and (max-width: 63.99rem) and (min-height: 30.01rem) {
+  html[data-bottom-nav-legacy="ready"] [data-bottom-nav],
+  html[data-bottom-nav-legacy="typing"] [data-bottom-nav] {
+    display: grid;
+  }
+  html[data-bottom-nav-legacy="ready"],
+  html[data-bottom-nav-legacy="typing"] {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  @media (pointer: coarse) {
+    html[data-bottom-nav-legacy="typing"] [data-bottom-nav="bar"] {
+      display: none;
+    }
+  }
+}
 body:has([data-bottom-action]) [data-bottom-nav] {
   display: none;
 }
