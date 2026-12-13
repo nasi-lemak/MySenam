@@ -23,7 +23,7 @@ export function ActivityReportPanel({ activityUse, hourly, programmes }: { activ
   };
   const sport = (key: string) => <span className="inline-flex items-center gap-1.5"><ActivityGlyph sport={key} />{sportLabel(t.customer, key)}</span>;
   return (
-    <section className="space-y-4" data-testid="activity-report">
+    <section className="space-y-4" data-testid={activityUse.length || hourly.length ? "activity-report" : "programme-report"}>
       {activityUse.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold">{t("rpt.activity.title")}</h3>
         <p className="mt-1 text-xs text-slate-500">{t("rpt.activity.note")}</p>

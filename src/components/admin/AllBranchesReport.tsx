@@ -12,6 +12,7 @@ import { useStaffT } from "./StaffLanguage";
 import { percent } from "./shared";
 import { BookingSources } from "./BookingSources";
 import { ManagementPrint } from "./ManagementPrint";
+import { ReportDisclosure } from "./ReportDisclosure";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -175,12 +176,17 @@ export function AllBranchesReport({
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">{t("rpt.working")}</div>
       ) : data ? (
         <>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="text-sm font-semibold">{t("brx.title", { business: data.business.name, from: data.from, to: data.to })}</h3>
             <p className="mt-0.5 text-xs text-slate-500">{t("brx.intro")}</p>
             <p className="mt-0.5 text-xs text-slate-500">{t("brx.currency", { currency: data.currency })}</p>
             {!busy && <div className="mt-2"><ManagementPrint business={data} /></div>}
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="branch-headlines">
+              {[[t("rpt.collected"),ringgit(data.total.revenue.collected)],[t("rpt.stillOwed"),ringgit(data.total.revenue.outstanding)],[t("rpt.howFull"),data.total.utilisation.courts.sellableHours>0?percent(data.total.utilisation.courts.percent):"—"],[t("rpt.cancelledNoShows"),number(data.total.bookings.cancelled+data.total.bookings.noShows)]].map(([label,value])=><div key={label} className="border-t border-slate-200 pt-2"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></div>)}
+            </div>
+          </div>
+          <ReportDisclosure id="report-branch-details" title={t("rpt.layout.branchDetails")} description={t("rpt.layout.branchDetailsNote")}>
+            <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.total")}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -224,7 +230,7 @@ export function AllBranchesReport({
                 ))}
               </table>
             </div>
-          </div>
+          </ReportDisclosure>
 
           {data.branches.length > 1 && (
             <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="branch-utilisation-comparison">
@@ -253,6 +259,7 @@ export function AllBranchesReport({
             </div>
           )}
 
+          <ReportDisclosure id="report-branch-analysis" title={t("rpt.layout.branchAnalysis")} description={t("rpt.layout.branchAnalysisNote")}>
           {data.total.byWeekdayHour.length > 0 && (
             <div className="space-y-1">
               {grid(data.total.byWeekdayHour)}
@@ -261,7 +268,7 @@ export function AllBranchesReport({
           )}
 
           {data.total.bySport.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.bySport")}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -290,6 +297,7 @@ export function AllBranchesReport({
           )}
 
           <BookingSources bySource={data.total.bySource ?? []} byTag={data.total.byTag ?? []} all />
+          </ReportDisclosure>
         </>
       ) : null}
       <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">{t("brx.perBranch")}</p>
