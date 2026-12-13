@@ -9692,7 +9692,8 @@ export async function createPromoCode(input: {
   branchIds?: number[];
   adminId: number;
 }): Promise<PromoEditResult> {
-  return withTransaction(async () => {
+  try {
+    return await withTransaction(async () => {
     const db = getDb();
     if (!await db.prepare("SELECT id FROM venues WHERE id = ?").get(input.venueId))
       return refuse("VENUE_NOT_FOUND");
@@ -9759,9 +9760,21 @@ export async function createPromoCode(input: {
         window.days === null ? null : window.days.join(","), window.fromMin, window.untilMin, input.firstTime === true
       );
     const id = Number(info.lastInsertRowid);
-    for (const b of branchIds) await db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(id, b);
+    for (const b of branchIds.sort((a, b) => a - b)) await db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(id, b);
     return { ok: true, promo: (await promoById(id))! };
-  });
+    });
+  } catch (err) {
+    // A racing creation can win after the friendly pre-check. The database
+    // reservation rejects the loser and the entire transaction is rolled back.
+    const e = err as { code?: string; constraint?: string; message?: string } | null;
+    if (e?.code === "23505" && (isUniqueViolation(err, "promo_venue_names") ||
+        isUniqueViolation(err, "promo_codes") || `${e.constraint ?? ""} ${e.message ?? ""}`.includes("promo_venue_names_pkey"))) {
+      const code = input.code.trim().toUpperCase();
+      if (await getPromoCode(input.venueId, code)) return { ok: false, error: `${code} already exists at this venue.` };
+      return { ok: false, error: `${code} already exists at another branch it would cover.` };
+    }
+    throw err;
+  }
 }
 
 /**

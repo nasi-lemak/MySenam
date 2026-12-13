@@ -521,6 +521,8 @@ from the brief's item 9b, by the most conservative reading:
 
 ### A code for several branches
 
+B163 (draft): the database reserves the normalized name at every venue covered, including its owning venue. Competing inserts either commit the whole scope or fail with a duplicate-name response. Withdrawn and expired names remain reserved, as before. Migration 0413 refuses pre-existing overlaps rather than silently picking a winner; review historical collisions before deployment. Release tests pending.
+
 A manager of more than one branch of a business may make a code that is also
 good at other branches they manage (*Also good at*, `promo_code_branches`,
 migration 0400). It is found, checked and claimed at each branch named through
