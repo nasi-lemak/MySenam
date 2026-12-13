@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { renewalTermsKey } from "./membership-renewal-notice";
 import { getDb } from "./db";
 import { cancelPolicy, strikesFor } from "./cancel-policy";
 import { isLocale, translator, type Locale } from "./i18n";
@@ -331,8 +331,7 @@ function renewalNotice(r: RenewalStanding, today: string): string | null {
   if (s.kind === "scheduled") {
     // Before it renews, once a term; again only if the plan's benefits change again before then (`next` changes).
     if (r.expiresOn < today || r.young || r.suspended) return null;
-    const terms = s.next ? createHash("sha256").update(JSON.stringify(s.next)).digest("hex").slice(0, 12) : "same";
-    return `renewing:${r.membershipId}:${r.expiresOn}:${terms}`;
+    return renewalTermsKey(r.membershipId, r.expiresOn, s.next);
   }
   if (s.kind === "due") return r.expiresOn >= addDays(today, -EXPIRY_DAYS) ? `renewal-due:${r.membershipId}:${r.expiresOn}` : null;
   if (s.kind === "failed") return r.stoppedRecently && r.subscriptionId !== null ? `renewal-failed:${r.subscriptionId}` : null;
