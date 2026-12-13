@@ -9,7 +9,7 @@ import { accountAgenda } from "../src/lib/agenda-reads";
 import { registerUser, type User } from "../src/lib/auth";
 import { guardianEntrant, isEntrantRefusal, type Entrant } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
-import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, report as reportLadder } from "../src/lib/ladders";
+import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, ladderHousekeeping, ranksOf, report as reportLadder } from "../src/lib/ladders";
 import { confirmResult as confirmLeague, createLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
 import { addManaged } from "../src/lib/managed-people";
 import { matchFeed } from "../src/lib/match-feed";
@@ -115,11 +115,24 @@ async function ladderOf(top: User | Entrant, low: User | Entrant, by: { top: Use
   };
   const a = await place(top);
   const b = await place(low);
-  const c = await challenge(by.low.id, l.value.id, b, a, opts.pending || opts.noTime ? {} : { onDate: addDays(today, 5), minute: 19 * 60 });
+  const proposal = opts.pending || opts.noTime ? {} : { onDate: addDays(today, 5), minute: 19 * 60 };
+  const c = await challenge(by.low.id, l.value.id, b, a, proposal);
+  // Preserve the B149 read-path fixture for pre-B156 data, explicitly seeded rather than
+  // allowing new conflicted challenges through the ordinary player action.
+  if (by.top.id === by.low.id) {
+    expect(c).toMatchObject({ ok: false, code: "LD_SHARED_ACCOUNT" });
+    const season = l.value.season!.id;
+    const ranks = await ranksOf(season);
+    const row = (await getDb().prepare(
+      `INSERT INTO ladder_challenges (ladder_id, season_id, challenger, challenged, challenger_rank, challenged_rank, proposed_on, proposed_min, proposed_by, created_on, respond_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+    ).get(l.value.id, season, b, a, ranks.find((r) => r.playerId === b)!.rank, ranks.find((r) => r.playerId === a)!.rank,
+      proposal.onDate ?? null, proposal.minute ?? null, proposal.onDate ? b : null, today, addDays(today, 3))) as { id: number };
+    if (!opts.pending) await getDb().prepare("UPDATE ladder_challenges SET status = 'accepted', agreed_on = proposed_on, agreed_min = proposed_min WHERE id = ?").run(row.id);
+    return { id: l.value.id, challengeId: row.id, top: a, low: b };
+  }
   if (!c.ok) throw new Error(c.error);
-  // One guardian on both sides (two children of theirs) answers for neither: accepted as the venue would.
-  if (!opts.pending && by.top.id === by.low.id) await getDb().prepare("UPDATE ladder_challenges SET status = 'accepted', agreed_on = proposed_on, agreed_min = proposed_min WHERE id = ?").run(c.value.id);
-  else if (!opts.pending) {
+  if (!opts.pending) {
     const accepted = await answer(by.top.id, c.value.id, { accept: true });
     if (!accepted.ok) throw new Error(accepted.error);
   }
@@ -531,6 +544,16 @@ describe("a match between two sides one account answers for (B149)", () => {
     expect((await myMatches(capQ.id)).find((m) => m.key === `team_league-${f.id}`)!.action.kind).toBe("confirm");
     expect(await confirmFixture(capQ.id, f.id)).toMatchObject({ ok: true });
     for (const who of mine) expect(await myMatches(who.id)).toEqual(await myMatchesByDetail(who.id));
+  });
+
+  it("a legacy same-account pending challenge lapses without a forfeit or rank movement (B156)", async () => {
+    const { season_id } = (await getDb().prepare("SELECT season_id FROM ladder_challenges WHERE id = ?").get(pending.challengeId)) as { season_id: number };
+    const before = await ranksOf(season_id);
+    await getDb().prepare("UPDATE ladder_challenges SET respond_by = ? WHERE id = ?").run(addDays(today, -1), pending.challengeId);
+    await ladderHousekeeping();
+    const after = await getDb().prepare("SELECT status, winner, forfeit FROM ladder_challenges WHERE id = ?").get(pending.challengeId);
+    expect(after).toMatchObject({ status: "lapsed", winner: null, forfeit: false });
+    expect((await ranksOf(season_id)).map((r) => [r.playerId, r.rank])).toEqual(before.map((r) => [r.playerId, r.rank]));
   });
 });
 
