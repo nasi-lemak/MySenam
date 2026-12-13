@@ -21,6 +21,7 @@ import { AllBranchesReport } from "./AllBranchesReport";
 import { BookingSources } from "./BookingSources";
 import { VenueOpportunities } from "./VenueOpportunities";
 import { ActivityReportPanel } from "./ActivityReportPanel";
+import { DemandReportPanel } from "./DemandReportPanel";
 import { chartDomain, monthIsPartial } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag } from "@/lib/region";
@@ -655,6 +656,7 @@ export function ReportsTab({
 
           {/* Where the period's bookings came from, and the venue's own link's by tag (lib/booking-source.ts). */}
           <BookingSources bySource={report.bySource ?? []} byTag={report.byTag ?? []} />
+          {report.demand && <DemandReportPanel demand={report.demand} venueId={report.venueId} />}
         </>
       ) : null}
       {/* For the accountant: every booking, and every payment taken online, as a spreadsheet; for all branches, one file of each with a Branch column. */}

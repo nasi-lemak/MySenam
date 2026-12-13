@@ -15,6 +15,7 @@ import { BOOKING_CHANNELS, type BookingChannel } from "./booking-source";
 import { summariseOpportunityDates, type OpportunityDate, type OpportunityEvidence } from "./report-visuals";
 import { resourceActivityUse, hourlyFloorUse, type ActivityUse, type HourlyFloorUse, type ProgrammeActivity } from "./activity-report-math";
 import { programmeActivity } from "./programme-report";
+import { demandReport, type DemandReport } from "./demand-report";
 
 /**
  * Reporting for the person who pays for the software.
@@ -210,6 +211,7 @@ export interface VenueReport {
   activityUse?: ActivityUse[];
   hourlyFloorUse?: HourlyFloorUse[];
   programmes?: ProgrammeActivity[];
+  demand?: DemandReport;
   /** Bookings by where they came from: each channel with any, in the order of `BOOKING_CHANNELS`, then those not recorded. */
   bySource: SourceLine[];
   /** The venue's own link's bookings by campaign tag, most booked first; untagged ones are only in `bySource`. */
@@ -1277,6 +1279,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
     activityUse,
     hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
     programmes: await programmeActivity(venueId, from, to),
+    demand: await demandReport(venueId, from, to),
     ...(await bookingSources(venueId, from, to, money)),
     byCourt,
     byMonth,
