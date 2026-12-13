@@ -190,16 +190,19 @@ availability*, to the venue's page, never that there is none
 (`src/lib/next-free.ts`, `src/components/home/NextFreeLine.tsx`,
 `GET /api/venues/next-free`).
 
-- **Which time**: the earliest start [court search](#search-defaults-and-empty-results)
-  offers for the activity the page is about, else the first activity the card
+- **Which time**: the earliest publicly bookable board start, using the same
+  [court search](#search-defaults-and-empty-results) checks but not its display cadence,
+  for the activity the page is about, else the first activity the card
   prices (then named: *Badminton · Next available …*); an activity sold only as
   classes has none. Its length is the one asked in the front page's *More
   options*, else an hour; the resource is the cheapest free then. So the
   venue's hours that day and each resource's own, closures, each resource's
   rules (lengths, how far ahead and how much notice, launch windows,
   supervision), buffers, bookings, blocks and holds, and places left are the
-  search's own, as are the starts it offers (an hour's booking on the hour):
-  nothing is worked out twice.
+  search's own. Card mode stops at the first eligible start of each resource
+  and compares them, including a late business-date start with the next
+  calendar date's own starts. Ordinary search keeps its existing cadence.
+  A prior business date is not offered while checkout rejects that date.
 - **Not offered**: a time that needs a sign-off or a certification (not
   everybody may book it) is passed over; a venue open to members only, or
   private, has none (its times are its members' or residents', and the card
@@ -207,7 +210,7 @@ availability*, to the venue's page, never that there is none
   has none.
 - **Bounded**: the cards of a page ask together, in one request (24 cards at
   most); the server searches once for each activity and day over every venue
-  still without a time, so a page whose venues all have a time today costs one
+  still without a settled time, so a page whose venues all have a time today costs one
   search, the same as three cards, and never more than 14 searches whatever is
   asked (`NEXT_FREE_MAX_SEARCHES`). The line keeps its height while it asks,
   so nothing below it moves. Measured on the test database (PGlite): a page of

@@ -9,12 +9,12 @@ import { updatePolicy } from "../src/lib/booking-policy";
 import { getDb } from "../src/lib/db";
 import { NEXT_FREE_DAYS, NEXT_FREE_MAX_SEARCHES, NEXT_FREE_MAX_VENUES, nextFreeTimes } from "../src/lib/next-free";
 import { createResources } from "../src/lib/resources";
-import { blockSlots, closeVenueDay, createBooking, createVenue } from "../src/lib/store";
+import { blockSlots, closeVenueDay, createBooking, createVenue, searchAvailability } from "../src/lib/store";
 import { addDays } from "../src/lib/time";
 
 /**
  * The next free time on a venue card (lib/next-free.ts, `/api/venues/next-free`,
- * docs/features/discovery.md#the-next-free-time-on-a-card): the earliest start court search offers for the activity and
+ * docs/features/discovery.md#the-next-free-time-on-a-card): the earliest publicly bookable board start for the activity and
  * length, from the venue's own today over a week, after its hours, notice, buffers, bookings and blocks and closures;
  * none for a members-only or private venue; null (said *View availability*) when nothing is free in the days looked at;
  * a bounded number of venues and searches whatever is asked, the same queries for a page of cards as for a few.
@@ -96,6 +96,32 @@ describe("the next free time for a venue card", () => {
     expect(found.get(open.id)).toMatchObject({ date: TODAY, startMin: at(11), endMin: at(12), courtId: open.courts.badminton, totalPrice: 20, days: 0, clockMin: at(11), startsOn: TODAY, sport: "badminton" });
     // Opening at 4 PM: then, never earlier.
     expect(found.get(afternoon.id)).toMatchObject({ date: TODAY, startMin: at(16), days: 0 });
+  });
+
+  it("B164: finds a half-hour board start without changing ordinary search cadence", async () => {
+    clock();
+    const hall = await venue("Half Hour Hall");
+    ok(await updatePolicy({ court: hall.courts.badminton }, { startEvery: 30 }));
+    expect((await nextFreeTimes([bad(hall.id)])).get(hall.id)).toMatchObject({ date: TODAY, startMin: at(10.5), endMin: at(11.5) });
+    const ordinary = await searchAvailability({ sport: "badminton", date: TODAY, venueIds: [hall.id], minutes: 60 });
+    expect(ordinary[0]).toMatchObject({ startMin: at(11) });
+  });
+
+  it("B164: excludes restricted resources before picking the venue's earliest public start", async () => {
+    clock();
+    const hall = await venue("Mixed Eligibility Hall", { sports: [] });
+    const made = await createResources({ venueId: hall.id, sport: "badminton", count: 2, offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const [restricted, publicCourt] = made.courts;
+    ok(await updatePolicy({ court: restricted.id }, { signOff: true, startEvery: 30 }));
+    ok(await updatePolicy({ court: publicCourt.id }, { startEvery: 30 }));
+    expect((await nextFreeTimes([bad(hall.id)])).get(hall.id)).toMatchObject({ courtId: publicCourt.id, startMin: at(10.5) });
+  });
+
+  it("B164: does not offer a past business date that checkout cannot book", async () => {
+    clock(new Date("2027-03-02T16:30:00Z"));
+    const hall = await venue("Late Hall", { openMin: at(18), closeMin: at(26) });
+    expect((await nextFreeTimes([bad(hall.id)])).get(hall.id)).toMatchObject({ date: TODAY, startMin: at(18), days: 0 });
   });
 
   it("keeps the notice the venue asks for, and steps round bookings, their buffers and blocks", async () => {

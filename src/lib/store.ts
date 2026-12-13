@@ -1976,7 +1976,9 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
   return inReach;
 }
 
-export async function searchAvailability(input: SearchInput): Promise<SearchResult[]> {
+export async function searchAvailability(input: SearchInput, mode?: "venue-card"): Promise<SearchResult[]> {
+  // Internal card mode: the board's first eligible start per court, not the paginated search cadence.
+  const venueCard = mode === "venue-card";
   // As long as any court may be booked; each court's own policy is applied below.
   const length = Math.min(Math.max(input.minutes ?? minutesOf(input.duration ?? 1), 1), MAX_COURT_HOURS * 60);
   // The window of starts asked for, clamped per court below to its own hours.
@@ -2059,9 +2061,11 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
     const byGame = soldByGame(day.policy);
     const held1 = byGame ? gameHold(day.policy, 1) : length;
     // A booking of `length` must still finish by the court's close.
+    const needs = needsOf(day.policy);
+    if (venueCard && needs !== null) continue;
     let shownUpTo = -Infinity;
     for (const start of startsWithin(day.policy, Math.max(wantFrom, day.openMin), Math.min(wantTo, day.closeMin - held1) + 1)) {
-      if (start < shownUpTo + apart || start % apart !== 0) continue;
+      if (!venueCard && (start < shownUpTo + apart || start % apart !== 0)) continue;
       const ahead = minutesUntil(input.date, start, zone);
       if (ahead <= 0 || ahead < day.policy.noticeMinutes) continue;
       const span = { start, end: start + held1 };
@@ -2079,13 +2083,14 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
         totalPrice: priceBooking({ court, date: input.date, span, rules: rulesOf.get(row.v_id), pricing: day.policy.pricing, at: Date.now(), ...(byGame ? { games: 1 } : { players: people }) }).total,
         alsoFree: 0,
         pricesVary: false,
-        needs: needsOf(day.policy),
+        needs,
         groups: [],
         ...(distanceKm !== undefined ? { distanceKm } : {}),
         ...(byGame ? { games: 1 } : {}),
         ...(day.policy.laneOnArrival ? { laneOnArrival: true as const } : {}),
         ...(!byGame && people > 1 && pricedByQuantity(court) ? { forPeople: people } : {}),
       });
+      if (venueCard) break;
     }
   }
 
@@ -2098,6 +2103,14 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
       a.venue.name.localeCompare(b.venue.name) ||
       a.court.name.localeCompare(b.court.name)
   );
+
+  // The card needs only one public candidate per venue, never a later page of starts.
+  // Sorted above by start and then price, so a restricted cheaper court cannot hide it.
+  if (venueCard) {
+    const first = new Map<number, SearchResult>();
+    for (const r of results) if (!first.has(r.venue.id)) first.set(r.venue.id, r);
+    return [...first.values()].slice(0, limit);
+  }
 
   // One result per venue per start time — its cheapest court — before the
   // limit, not after. Otherwise a venue with a hundred courts fills every
