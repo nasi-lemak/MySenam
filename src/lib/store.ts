@@ -9348,6 +9348,8 @@ export async function sellMembership(input: {
   covers?: number[];
   /** A price or term other than the plan's, or no plan: a manager's, with the reason (lib/counter-prices.ts), kept with the sale. */
   priceOverride?: CounterPriceOverride | null;
+  /** Internal automatic-renewal settlement only: the protected terms to sell. */
+  renewalBenefits?: { benefits: MembershipBenefits; version: number | null };
 }): Promise<MembershipResult> {
   const covers = [...new Set(input.covers ?? [])];
   if (input.holderParticipantId && covers.includes(input.holderParticipantId))
@@ -9432,7 +9434,7 @@ export async function sellMembership(input: {
         input.startsOn, input.expiresOn, input.price, input.adminId ?? null, input.planId ?? null,
         tierId,
         participantHolder === null ? "customer" : "participant", participantHolder,
-        JSON.stringify(tier ? benefitsOf(tier) : PLAIN_BENEFITS), tier?.version ?? null,
+        JSON.stringify(input.renewalBenefits?.benefits ?? (tier ? benefitsOf(tier) : PLAIN_BENEFITS)), input.renewalBenefits ? input.renewalBenefits.version : (tier?.version ?? null),
         // The term as sold: days given back or a suspension's extension move `expires_on`, never the months it was sold for (lib/membership-refunds.ts).
         input.expiresOn
       );
