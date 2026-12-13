@@ -970,6 +970,16 @@ export async function answerCaptainProposal(userId: number, teamId: number, acce
     if (n >= MAX_TEAMS_PER_CAPTAIN) return teamRefusal("TM_TOO_MANY", { n: MAX_TEAMS_PER_CAPTAIN });
     if (await db.prepare("SELECT 1 FROM teams WHERE captain_user_id = ? AND status = 'active' AND lower(name) = lower(?) AND id <> ?").get(userId, team.name, teamId))
       return teamRefusal("TM_NAME_TAKEN");
+    // The same captain must not control opposing sides in an active team league (B156).
+    // League entry and acceptance are serializable; both read the relevant entry/captain rows.
+    const conflict = await db.prepare(
+      `SELECT 1 FROM team_league_teams mine
+        JOIN team_leagues l ON l.id = mine.league_id
+        JOIN team_league_teams other ON other.league_id = mine.league_id AND other.team_id <> mine.team_id AND other.status = 'entered'
+        JOIN teams t ON t.id = other.team_id
+        WHERE mine.team_id = ? AND mine.status = 'entered' AND l.status IN ('forming', 'scheduled') AND t.captain_user_id = ? LIMIT 1`
+    ).get(teamId, userId);
+    if (conflict) return teamRefusal("TL_CAPTAIN_TWICE");
     await db.prepare("UPDATE team_members SET role = 'member' WHERE team_id = ? AND role = 'captain' AND status = 'member'").run(teamId);
     await db.prepare("UPDATE team_members SET role = 'captain' WHERE id = ?").run(open.memberId);
     await db.prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(userId, teamId);
