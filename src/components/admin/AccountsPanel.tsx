@@ -183,7 +183,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                     type="button"
                     aria-label={t("acc.takeOff", { name: b.name })}
                     onClick={() =>
-                      send(`/api/admin/accounts/bookers?venueId=${venueId}&accountId=${a.id}&phone=${encodeURIComponent(b.phone)}`, "DELETE")
+                      send("/api/admin/accounts/bookers", "DELETE", { venueId, accountId: a.id, phone: b.phone })
                     }
                     className="text-slate-500 hover:text-red-600"
                   >
