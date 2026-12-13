@@ -20,6 +20,7 @@ import {
 import { bookingsTable, paymentsTable, tableCsv, type CsvTable } from "./export";
 import { addTotals, journalTable, journalTotals, summaryTable } from "./accounting";
 import { BOOKING_CHANNELS } from "./booking-source";
+import { businessManagementCsv } from "./management-report-csv";
 
 /**
  * Every branch of a business at once (docs/features/reporting.md#all-branches-at-once): the period report of each
@@ -277,7 +278,7 @@ export async function businessReport(business: ReportedBusiness, from: string, t
   };
 }
 
-export const BRANCH_EXPORTS = ["bookings", "payments", "journal", "summary"] as const;
+export const BRANCH_EXPORTS = ["bookings", "payments", "journal", "summary", "management"] as const;
 export type BranchExport = (typeof BRANCH_EXPORTS)[number];
 
 /** The name every row of a branch carries in the first column; the summary's added rows carry this instead. */
@@ -292,6 +293,7 @@ export const ALL_BRANCHES = "All branches";
  * so this is the same writer, and the install has no zip library; one file also opens in Excel as it is.
  */
 export async function branchesCsv(kind: BranchExport, business: ReportedBusiness, from: string, to: string): Promise<string> {
+  if (kind === "management") return businessManagementCsv(await businessReport(business, from, to));
   const tables: { branch: string; table: CsvTable }[] = [];
   if (kind === "summary") {
     const each = [];

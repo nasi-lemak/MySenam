@@ -22,6 +22,7 @@ import { BookingSources } from "./BookingSources";
 import { VenueOpportunities } from "./VenueOpportunities";
 import { ActivityReportPanel } from "./ActivityReportPanel";
 import { DemandReportPanel } from "./DemandReportPanel";
+import { ManagementPrint } from "./ManagementPrint";
 import { chartDomain, monthIsPartial } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag } from "@/lib/region";
@@ -664,7 +665,7 @@ export function ReportsTab({
         <span className="font-semibold">
           {allOf !== null ? t("brx.download", { from: range.from, to: range.to }) : t("rpt.download", { from: range.from, to: range.to })}
         </span>
-        {(["bookings", "payments", "journal", "summary"] as const).map((kind) => (
+        {(["bookings", "payments", "journal", "summary", "management"] as const).map((kind) => (
           <a
             key={kind}
             href={
@@ -677,6 +678,7 @@ export function ReportsTab({
             {t(`rpt.export.${kind}`)}
           </a>
         ))}
+        {allOf === null && report && !busy && <ManagementPrint report={report} />}
       </div>
       {/* Customers, coach pay, accounting and the activity log stay per branch (AllBranchesReport says so). */}
       {allOf === null && (

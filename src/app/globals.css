@@ -263,3 +263,41 @@ body:has([data-bottom-action]) [data-bottom-nav] {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
+
+
+/* A separate, aggregate-only management summary. Printing never includes
+ * customer lists, staff controls, credentials, dashboard navigation or dialogs.
+ * The ancestor selectors preserve normal document flow for pagination. */
+.management-print { display: none; }
+@media print {
+  body:has([data-management-print]) *:not([data-management-print]):not([data-management-print] *):not(:has([data-management-print])) {
+    display: none !important;
+  }
+  body:has([data-management-print]),
+  body:has([data-management-print]) :has([data-management-print]) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  [data-management-print] { display: block !important; color: #111; background: white; font: 10pt/1.4 system-ui, sans-serif; padding: 8mm; }
+  [data-management-print] h1 { font-size: 19pt; font-weight: 700; margin: 3mm 0; }
+  [data-management-print] h2 { font-size: 13pt; font-weight: 600; margin: 3mm 0; break-after: avoid; }
+  [data-management-print] p { margin: 2mm 0; }
+  [data-management-print] table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-variant-numeric: tabular-nums; }
+  [data-management-print] th, [data-management-print] td { padding: 1.5mm 2mm; border-bottom: 1px solid #bbb; text-align: left; }
+  [data-management-print] td, [data-management-print] thead th:last-child { text-align: right; }
+  [data-management-print] tbody th { font-weight: 400; }
+  [data-management-print] thead { display: table-header-group; }
+  [data-management-print] tr { break-inside: avoid; }
+  [data-management-print] header { break-inside: avoid; }
+}

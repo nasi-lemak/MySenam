@@ -11,6 +11,7 @@ import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { percent } from "./shared";
 import { BookingSources } from "./BookingSources";
+import { ManagementPrint } from "./ManagementPrint";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -178,6 +179,7 @@ export function AllBranchesReport({
             <h3 className="text-sm font-semibold">{t("brx.title", { business: data.business.name, from: data.from, to: data.to })}</h3>
             <p className="mt-0.5 text-xs text-slate-500">{t("brx.intro")}</p>
             <p className="mt-0.5 text-xs text-slate-500">{t("brx.currency", { currency: data.currency })}</p>
+            {!busy && <div className="mt-2"><ManagementPrint business={data} /></div>}
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.total")}>
                 <thead>
