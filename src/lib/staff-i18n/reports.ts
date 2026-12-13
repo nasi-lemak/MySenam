@@ -63,6 +63,7 @@ const en = {
   "rpt.opp.snooze": "Snooze 7 days",
   "rpt.opp.draftNote": "Suggested day and hour from Venue Opportunities. Review the venue, dates, discount and all conditions before creating a promotion. Nothing has been saved.",
   "rpt.opp.clearDraft": "Clear suggested hours",
+  "rpt.opp.threshold": "A recurring pattern requires at least four eligible dates, with at least 75% matching the utilisation threshold.",
   // Classes
   "cls.loadFailed": "Failed to load classes",
   "cls.scheduleFailed": "Could not schedule the class",

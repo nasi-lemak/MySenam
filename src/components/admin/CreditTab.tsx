@@ -39,7 +39,7 @@ import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter
 import { PassProducts, productTerms } from "./PassProducts";
 import { useStaffRole } from "./useStaffRole";
 import { useAnnounce } from "./useAnnounce";
-import { placeParam, useAddressed } from "./place";
+import { placeParam, setPlaceParams, useAddressed } from "./place";
 import { opportunityPromoWindow } from "@/lib/report-visuals";
 
 /* ---------------- Credit tab ---------------- */
@@ -895,7 +895,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const [opportunityDraft, setOpportunityDraft] = useState(() => {
     const day = placeParam("oppDay"), hour = placeParam("oppHour");
     const target = Number(placeParam("venue"));
-    return may("promos") && day !== null && hour !== null && target === venueId && venues.some((v) => v.id === target) ? opportunityPromoWindow(Number(day), Number(hour)) : null;
+    return may("promos") && day !== null && hour !== null && /^\d+$/.test(day) && /^\d+$/.test(hour) && target === venueId && venues.some((v) => v.id === target) ? opportunityPromoWindow(Number(day), Number(hour)) : null;
   });
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -928,6 +928,13 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     // Other branches of the business where it is also good.
     branchIds: [] as number[],
   });
+  // Consume the draft parameters once so visiting Credit later does not resurrect them.
+  useEffect(() => {
+    if (placeParam("oppDay") !== null || placeParam("oppHour") !== null) setPlaceParams({ oppDay: null, oppHour: null });
+    if (opportunityDraft) document.getElementById("venue-promotions")?.scrollIntoView?.({ block: "start" });
+    // The draft is intentionally consumed only on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Whether a concession price and a code go together at this venue: never (one discount at a time), or where the code allows.
   const [stacking, setStacking] = useState<"never" | "promotion">("never");
   // The business's other branches this member of staff manages: a new code may also cover them.
@@ -951,6 +958,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
 
   /** A new code's form filled from this one, for checking before it is created (lib/promo-math.ts `promoCopyForm`). */
   function duplicate(p: PromoCode) {
+    setOpportunityDraft(null);
     setError(null);
     setForm(promoCopyForm(p, todayLocal(), promos.map((c) => c.code), branches.map((b) => b.id)));
     setCopiedFrom(p.code);
@@ -999,6 +1007,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("cr.promoCreateFailed")));
       setNotice(t("cr.promoLive", { code: data.promo.code }));
+      setOpportunityDraft(null);
       setCopiedFrom(null);
       setForm({ ...form, code: "", description: "" });
       await load();
@@ -1080,7 +1089,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             {t("c.venue")}
             <select
               value={venueId}
-              onChange={(e) => setVenueId(Number(e.target.value))}
+              onChange={(e) => { setVenueId(Number(e.target.value)); if (opportunityDraft) { setOpportunityDraft(null); setForm((old) => ({ ...old, days: [], fromTime: "", untilTime: "" })); } }}
               className={`mt-1 w-52 ${inputClass}`}
             >
               {venues.map((v) => (

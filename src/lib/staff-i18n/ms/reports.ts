@@ -62,6 +62,7 @@ const ms: Record<keyof typeof en, string> = {
   "rpt.opp.snooze": "Tunda 7 hari",
   "rpt.opp.draftNote": "Hari dan jam cadangan daripada Peluang Venue. Semak venue, tarikh, diskaun dan semua syarat sebelum membuat promosi. Tiada apa-apa telah disimpan.",
   "rpt.opp.clearDraft": "Kosongkan jam cadangan",
+  "rpt.opp.threshold": "Corak berulang memerlukan sekurang-kurangnya empat tarikh layak, dengan sekurang-kurangnya 75% memenuhi ambang penggunaan.",
   // Classes
   "cls.loadFailed": "Gagal memuatkan kelas",
   "cls.scheduleFailed": "Kelas tidak dapat dijadualkan",

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MonthTrend, WeekGrid } from "../../src/components/admin/ReportsTab";
 import { VenueOpportunities } from "../../src/components/admin/VenueOpportunities";
 import type { VenueReport } from "../../src/lib/reports";
+import { StaffMayProvider } from "../../src/components/admin/StaffMay";
 
 afterEach(cleanup);
 
@@ -43,5 +44,30 @@ describe("report visuals", () => {
     expect(panel.getByText(/Hypothetical additional booked value: RM300/)).toBeTruthy();
     fireEvent.change(panel.getByLabelText("Additional hours sold"), { target: { value: "65" } });
     expect(panel.getByText(/Enter a non-negative price/)).toBeTruthy();
+  });
+});
+
+
+describe("opportunity actions", () => {
+  const report = { venueId: 57, from: "2026-10-01", to: "2026-10-31", byWeekdayHour: [
+    { weekday: 0, hour: 14, bookedHours: 16, openHours: 80 },
+  ], opportunityEvidence: [{ weekday: 0, hour: 14, openDates: 4, lowDates: 3, highDates: 0 }] } as VenueReport;
+  it("links to the selected venue and supports snoozing and restoring", () => {
+    window.localStorage.clear();
+    render(<VenueOpportunities report={report} today="2026-11-01" onHistory={() => {}} />);
+    expect(screen.getByText(/3 of 4 eligible dates/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Review schedule and waitlist" }).getAttribute("href")).toContain("venue=57&date=2026-11-02");
+    expect(screen.getByRole("link", { name: "Prepare promotion" }).getAttribute("href")).toContain("venue=57&oppDay=0&oppHour=14");
+    fireEvent.click(screen.getByRole("button", { name: "Snooze 7 days" }));
+    expect(screen.queryByRole("link", { name: "Prepare promotion" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show again" }));
+    expect(screen.getByRole("link", { name: "Prepare promotion" })).toBeTruthy();
+    window.localStorage.clear();
+  });
+  it("does not offer pricing or promotion actions without permission", () => {
+    window.localStorage.clear();
+    render(<StaffMayProvider may={{ courtChange: false, promos: false }}><VenueOpportunities report={report} today="2026-11-01" onHistory={() => {}} /></StaffMayProvider>);
+    expect(screen.queryByRole("link", { name: "Prepare promotion" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Review court pricing" })).toBeNull();
   });
 });

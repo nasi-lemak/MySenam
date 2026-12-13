@@ -62,6 +62,7 @@ const zh: Record<keyof typeof en, string> = {
   "rpt.opp.snooze": "暂缓7天",
   "rpt.opp.draftNote": "经营机会提供的建议星期及时间。创建促销前，请检查场馆、日期、折扣及所有条件。尚未保存任何内容。",
   "rpt.opp.clearDraft": "清除建议时段",
+  "rpt.opp.threshold": "重复模式至少需要四个符合条件的日期，其中至少75%达到使用率阈值。",
   // Classes
   "cls.loadFailed": "无法加载课程",
   "cls.scheduleFailed": "无法安排课程",

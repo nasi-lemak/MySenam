@@ -22,12 +22,12 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
     try {
       const value: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "{}");
       if (value && typeof value === "object" && !Array.isArray(value)) {
-        setHidden(Object.fromEntries(Object.entries(value).filter(([k, expiry]) => /^(low|high):[0-6]:\d+$/.test(k) && typeof expiry === "number" && Number.isFinite(expiry))));
+        setHidden(Object.fromEntries(Object.entries(value).filter(([k, expiry]) => /^(low|high):[0-6]:\d+$/.test(k) && typeof expiry === "number" && Number.isFinite(expiry) && expiry > Date.now())));
       } else setHidden({});
     } catch { setHidden({}); }
   }, [storageKey]);
   const idOf = (i: typeof insights[number]) => `${i.kind}:${i.cell.weekday}:${i.cell.hour}`;
-  const visible = insights.filter((i) => !(hidden[idOf(i)] > Date.now()));
+  const visible = insights.filter((i) => hidden[idOf(i)] === undefined);
   const saveHidden = (value: Record<string, number>) => {
     setHidden(value);
     try { window.localStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* still hidden for this view */ }
@@ -39,6 +39,7 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
     <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="venue-opportunities">
       <h3 className="text-sm font-semibold">{t("rpt.viz.opportunities")}</h3>
       <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.evidence", range)}</p>
+      {report.opportunityEvidence !== undefined && <p className="mt-1 text-xs text-slate-500">{t("rpt.opp.threshold")}</p>}
       {insights.length !== visible.length && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{t("rpt.opp.hidden", { n: insights.length - visible.length })}</span><button type="button" className="text-brand-700 underline" onClick={() => saveHidden({})}>{t("rpt.opp.restore")}</button></div>}
       {!insights.length ? (
         <div className="mt-3 text-sm text-slate-600">
