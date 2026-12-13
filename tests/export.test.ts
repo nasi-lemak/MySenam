@@ -45,11 +45,21 @@ describe("a spreadsheet", () => {
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toContain("attachment");
     expect((await GET(new NextRequest(`${url}&kind=payments`, { headers: { cookie } }))).status).toBe(200);
+    const management = await GET(new NextRequest(`${url}&kind=management`, { headers: { cookie } }));
+    expect(management.status).toBe(200);
+    expect(management.headers.get("cache-control")).toBe("no-store");
+    expect(management.headers.get("content-disposition")).toContain("management-");
+    const csv = await management.text();
+    expect(csv).toContain('"Scope","Scope ID","Scope name"');
+    expect(csv).toContain('"summary","","booked"');
+    expect(csv).not.toContain("Siti Aminah");
+    expect(csv).not.toContain("0171112222");
 
     const desk = await createAdmin({ name: "Desk", email: "csv-desk@venue.my", password: "desk-password-1", venueId: venue.id, role: "desk" });
     if (!desk.ok) throw new Error(desk.error);
     const deskCookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(desk.admin.id)).token}`;
     expect((await GET(new NextRequest(url, { headers: { cookie: deskCookie } }))).status).toBe(403);
+    expect((await GET(new NextRequest(`${url}&kind=management`, { headers: { cookie: deskCookie } }))).status).toBe(403);
     expect((await GET(new NextRequest(`http://localhost/api/admin/export?venueId=${venue.id}&from=${date}&to=2020-01-01`, { headers: { cookie } }))).status).toBe(400);
   });
 });

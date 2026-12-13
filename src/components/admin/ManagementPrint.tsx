@@ -6,6 +6,7 @@ import { managementSummary } from "@/lib/management-report";
 import { intlTag, region } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 export function ManagementPrint({ report, business }: { report?: VenueReport; business?: BusinessReport }) {
   const t = useStaffT();
@@ -17,8 +18,8 @@ export function ManagementPrint({ report, business }: { report?: VenueReport; bu
   const columns = business ? [...business.branches.map(({ report: r }) => ({ key: r.venueId, name: r.venueName, data: r })), { key: "total", name: t("rpt.print.total"), data: business.total }] : [{ key: report!.venueId, name, data: report! }];
   const format = (value: number | null, unit: string) => value === null ? "—" : value.toLocaleString(intlTag(t.locale), unit.startsWith("currency") ? { style: "currency", currency } : unit === "fraction" ? { style: "percent", maximumFractionDigits: 1 } : { maximumFractionDigits: 2 });
   return <>
-    <button type="button" onClick={() => { setPrepared(new Date().toISOString()); window.print(); }} className="rounded-md border border-slate-300 px-3 py-1 text-sm font-medium text-brand-700" data-testid="print-management">{t("rpt.print.button")}</button>
-    <section data-management-print className="management-print" aria-label={t("rpt.print.title")}>
+    <button type="button" onClick={() => { flushSync(() => setPrepared(new Date().toISOString())); window.print(); }} className="rounded-md border border-slate-300 px-3 py-1 text-sm font-medium text-brand-700" data-testid="print-management">{t("rpt.print.button")}</button>
+    <section hidden data-management-print className="management-print" aria-label={t("rpt.print.title")}>
       <header>
         <p>MySenam</p>
         <h1>{t("rpt.print.title")}</h1>
