@@ -41,7 +41,9 @@ export function AllBranchesReport({
   trend: (months: MonthLine[]) => ReactNode;
 }) {
   const t = useStaffT();
-  const [data, setData] = useState<BusinessReport | null>(null);
+  const [response, setResponse] = useState<{ key: string; report: BusinessReport } | null>(null);
+  const key = `${businessId}:${from}:${to}`;
+  const data = response?.key === key ? response.report : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,16 +59,16 @@ export function AllBranchesReport({
         const body = await readJson(res);
         if (mine !== asked.current) return;
         if (!res.ok) throw new Error(t.err(body, t("rpt.failed")));
-        setData(body.report);
+        setResponse({ key, report: body.report });
       } catch (err) {
         if (mine !== asked.current) return;
         setError(err instanceof Error ? err.message : t("rpt.failed"));
-        setData(null);
+        setResponse(null);
       } finally {
         if (mine === asked.current) setBusy(false);
       }
     })();
-  }, [businessId, from, to, t]);
+  }, [businessId, from, to, t, key]);
 
   const number = (n: number) => (Math.round(n * 100) / 100).toLocaleString(intlTag(t.locale));
   const columns: Column[] = data ? [...data.branches.map((b) => b.report), data.total] : [];
@@ -221,6 +223,25 @@ export function AllBranchesReport({
               </table>
             </div>
           </div>
+
+          {data.branches.length > 1 && (
+            <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="branch-utilisation-comparison">
+              <h3 className="text-sm font-semibold">{t("rpt.viz.branchComparison")}</h3>
+              <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.branchNote")}</p>
+              <div className="mt-3 divide-y divide-slate-100">
+                {data.branches.map(({ report: r }) => {
+                  const floor = r.utilisation.courts;
+                  return <div key={r.venueId} className="space-y-1 py-2">
+                    <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{r.venueName}</span><span className="tabular-nums">{floor.sellableHours > 0 ? percent(floor.percent) : "—"}</span></div>
+                    {floor.sellableHours > 0 ? <>
+                      <div className="h-2 bg-slate-100" aria-hidden="true"><div className="h-full bg-brand-600" style={{ width: Math.max(0, Math.min(100, floor.percent * 100)) + "%" }} /></div>
+                      <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500 tabular-nums"><span>{t("rpt.floor", { sold: number(floor.soldHours), sellable: number(floor.sellableHours) })}</span><span>{t("rpt.viz.bookedPerHour", { amount: ringgit(r.utilisation.revenuePerHour) })}</span></div>
+                    </> : <p className="text-xs text-slate-500">{t("rpt.viz.noFloor")}</p>}
+                  </div>;
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Every branch's months added, month by month (lib/business-reports.ts `addBranches`); a chart once there are two. */}
           {data.total.byMonth.length > 1 && (

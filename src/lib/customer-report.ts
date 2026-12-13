@@ -39,6 +39,8 @@ export interface CustomerReport {
   /** Booked here for the first time ever in the period. */
   newCustomers: number;
   returning: number;
+  /** Customers with two or more confirmed bookings in the selected period, not a cohort retention rate. */
+  repeatCustomers?: number;
   /** Bookings per customer in the period. */
   perCustomer: number;
   /** Of bookings in the period that have been played (or not): marked no-show. */
@@ -85,10 +87,11 @@ export async function customerReport(venueId: number, from: string, to: string):
           GROUP BY b.phone_key
        )
        SELECT COUNT(*)::int AS customers, COALESCE(SUM(p.n), 0)::int AS bookings,
-              COUNT(*) FILTER (WHERE f.first >= ?)::int AS new_customers
+              COUNT(*) FILTER (WHERE f.first >= ?)::int AS new_customers,
+              COUNT(*) FILTER (WHERE p.n >= 2)::int AS repeat_customers
          FROM period p JOIN firsts f ON f.phone_key = p.phone_key`
     )
-    .get(venueId, from, to, venueId, from)) as { customers: number; bookings: number; new_customers: number };
+    .get(venueId, from, to, venueId, from)) as { customers: number; bookings: number; new_customers: number; repeat_customers: number };
 
   const today = todayISO();
   const shows = (await db
@@ -133,6 +136,7 @@ export async function customerReport(venueId: number, from: string, to: string):
     customers: people.customers,
     newCustomers: people.new_customers,
     returning: people.customers - people.new_customers,
+    repeatCustomers: people.repeat_customers,
     perCustomer: people.customers === 0 ? 0 : Math.round((people.bookings / people.customers) * 10) / 10,
     noShows: shows.no_shows,
     noShowRate: shows.played === 0 ? 0 : Math.round((shows.no_shows / shows.played) * 1000) / 10,

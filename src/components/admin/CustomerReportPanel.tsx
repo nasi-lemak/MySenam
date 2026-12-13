@@ -3,7 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { CustomerReport } from "@/lib/customer-report";
-import { money } from "@/lib/region";
+import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 
 /**
@@ -13,18 +13,20 @@ import { useStaffT } from "./StaffLanguage";
  */
 export function CustomerReportPanel({ venueId, from, to }: { venueId: number; from: string; to: string }) {
   const t = useStaffT();
-  const [report, setReport] = useState<CustomerReport | null>(null);
+  const [response, setResponse] = useState<{ key: string; report: CustomerReport } | null>(null);
+  const key = `${venueId}:${from}:${to}`;
+  const report = response?.key === key ? response.report : null;
 
   useEffect(() => {
     let live = true;
     fetch(`/api/admin/reports/customers?venueId=${venueId}&from=${from}&to=${to}`, { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
-      .then((data) => live && setReport(data?.report ?? null))
-      .catch(() => live && setReport(null));
+      .then((data) => live && setResponse(data?.report ? { key, report: data.report } : null))
+      .catch(() => live && setResponse(null));
     return () => {
       live = false;
     };
-  }, [venueId, from, to]);
+  }, [venueId, from, to, key]);
 
   if (!report) return null;
   const tile = "rounded-lg border border-slate-200 bg-white px-3 py-2";
@@ -53,10 +55,34 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
         </div>
       </div>
 
+      {report.customers > 0 && (
+        <div className="rounded-lg border border-slate-200 bg-white p-3" data-testid="customer-mix">
+          <h4 className="text-sm font-semibold">{t("rpt.viz.customerMix")}</h4>
+          <div className="mt-3 flex h-3 overflow-hidden rounded-sm bg-slate-100" aria-hidden="true">
+            <div className="bg-brand-600" style={{ width: (report.newCustomers / report.customers * 100) + "%" }} />
+            <div className="bg-slate-400" style={{ width: (report.returning / report.customers * 100) + "%" }} />
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs tabular-nums">
+            <span>{t("rpt.viz.newCount", { n: report.newCustomers })}</span>
+            <span>{t("rpt.viz.returnCount", { n: report.returning })}</span>
+          </div>
+          {report.repeatCustomers !== undefined && (
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                <span>{t("rpt.viz.repeatBooking")}</span>
+                <strong className="tabular-nums">{(report.repeatCustomers / report.customers).toLocaleString(intlTag(t.locale), { style: "percent", maximumFractionDigits: 1 })}</strong>
+              </div>
+              <div className="mt-1 h-2 bg-slate-100" aria-hidden="true"><div className="h-full bg-brand-600" style={{ width: (report.repeatCustomers / report.customers * 100) + "%" }} /></div>
+              <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.repeatNote", { n: report.repeatCustomers, total: report.customers })}</p>
+            </div>
+          )}
+        </div>
+      )}
+
       {report.top.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("cust.best")}</h4>
-          <table className="mt-1 w-full text-sm">
+          <div className="overflow-x-auto"><table className="mt-1 w-full min-w-[480px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                 <th className="py-1 pr-2 font-medium">{t("cust.col.customer")}</th>
@@ -79,7 +105,7 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 

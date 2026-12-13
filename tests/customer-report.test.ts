@@ -51,7 +51,7 @@ beforeAll(async () => {
 describe("the customer report", () => {
   it("counts customers by number, new and returning", async () => {
     const r = await customerReport(venueId, addDays(today, -29), today);
-    expect(r).toMatchObject({ customers: 2, newCustomers: 1, returning: 1, perCustomer: 2.5 });
+    expect(r).toMatchObject({ customers: 2, newCustomers: 1, returning: 1, repeatCustomers: 2, perCustomer: 2.5 });
   });
 
   it("puts the best customers first, with what they spent and since when", async () => {

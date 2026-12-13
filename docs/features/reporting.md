@@ -419,3 +419,7 @@ Single-venue reports can identify aggregate underused and highly booked court-fl
 The optional scenario calculator multiplies additional hours (bounded by the observed unsold capacity) by an operator-entered price. It is hypothetical booked value, not profit or a forecast, and makes no automatic changes.
 
 The monthly chart presents booked value and collected amounts independently: outstanding cannot be derived by subtraction because adjustments, passes and late cancellation receipts affect the figures. Partial months are marked, negative values are supported and zero has no positive bar height. The weekday/hour grid includes a colour scale and touch/keyboard detail inspection.
+
+### Customer mix and booking source comparisons
+
+Customer mix separates first-ever bookers from customers who booked before the selected period. Repeat customers are those with at least two confirmed bookings during that period, not cross-period cohort retention or actual attendance. Source shares use all confirmed bookings in the reported sources, including unrecorded attribution; they are not conversion rates. Branch comparisons show court-floor utilisation and booked value per sellable floor-hour, retaining the detailed financial table. No shared-resource or cross-sport performance ranking is inferred.
