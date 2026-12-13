@@ -108,7 +108,7 @@ export function AllBranchesReport({
           [
             row(t("brx.row.bookings"), (c) => number(c.bookings.confirmed)),
             row(t("brx.row.hours"), (c) => number(c.bookings.hours)),
-            row(t("rpt.howFull"), (c) => percent(c.utilisation.courts.percent), { strong: true }),
+            row(t("rpt.howFull"), (c) => c.utilisation.courts.sellableHours > 0 ? percent(c.utilisation.courts.percent) : "—", { strong: true }),
             row(t("brx.row.shared"), (c) => (c.utilisation.shared.sellableHours > 0 ? percent(c.utilisation.shared.percent) : "—")),
             row(t("brx.row.perHour"), (c) => (c.utilisation.courts.sellableHours > 0 ? ringgit(c.utilisation.revenuePerHour) : "—")),
             row(t("brx.row.cancelled"), (c) => number(c.bookings.cancelled)),
@@ -118,7 +118,7 @@ export function AllBranchesReport({
         [
           t("brx.group.owe"),
           [
-            row(t("rpt.passEntries"), (c) => t("rpt.passHours", { n: number(c.liabilities.passEntriesUnspent) })),
+            row(t("rpt.passEntries"), (c) => c.liabilities.passBalances ? [t("rpt.ops.minutes", { n: number(c.liabilities.passBalances.minutes) }), t("rpt.ops.entries", { n: number(c.liabilities.passBalances.entries) })].join(" · ") : "—"),
             row(t("rpt.memberships"), (c) => number(c.liabilities.membershipsActive)),
             row(t("brx.row.lapsing"), (c) => number(c.liabilities.membershipsExpiringSoon)),
             row(t("fx5.rpt.owedVouchers"), (c) => ringgit(c.liabilities.owed.giftVouchers)),

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_DAYS = 400;
 
-/** `?venueId&from&to&kind=bookings|payments|journal|summary` → a CSV download, for managers. */
+/** `?venueId&from&to&kind=bookings|payments|journal|summary|management` → a CSV download, for managers. */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   const make = { bookings: bookingsCsv, payments: paymentsCsv, journal: journalCsv, summary: summaryCsv, management: managementCsv }[kind];
   const csv = await make(venueId, from, to);
   if (csv === null) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
-  // Customers' names and numbers left the building: worth knowing who took them.
+  // Audit all downloads, including aggregate-only management exports.
   await logAction(admin, { venueId, action: "export", detail: `${kind}, ${from} to ${to}` });
   return new NextResponse(csv, {
     headers: {

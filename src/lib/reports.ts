@@ -230,8 +230,10 @@ export interface VenueReport {
   operationalOpportunities?: OperationalOpportunities;
   competitionAttendance?: CompetitionAttendanceReport;
   liabilities: {
-    /** Entries sold and not yet spent on live passes: hours the venue owes. */
+    /** Legacy raw sum of heterogeneous pass units. Do not display as hours. */
     passEntriesUnspent: number;
+    /** Unexpired active pass balances, separated by unit. */
+    passBalances?: { minutes: number; entries: number };
     passesLive: number;
     membershipsActive: number;
     membershipsExpiringSoon: number;
@@ -1221,10 +1223,12 @@ export async function venueReport(venueId: number, from: string, to: string, opt
 
   // --- what the venue still owes people -----------------------------------
   const today = todayISO(zone);
-  const { passEntriesUnspent, passesLive, passesValue } = await db
+  const { passEntriesUnspent, passesLive, passesValue, unusedMinutes, unusedEntries } = await db
     .prepare(`
       SELECT
         COALESCE(SUM(p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0)), 0) AS "passEntriesUnspent",
+        COALESCE(SUM(GREATEST(0, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0))) FILTER (WHERE p.kind = 'time'), 0)::float AS "unusedMinutes",
+        COALESCE(SUM(GREATEST(0, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0))) FILTER (WHERE p.kind = 'session'), 0)::float AS "unusedEntries",
         COUNT(*) AS "passesLive",
         COALESCE(SUM(CASE WHEN p.entries > 0
                           THEN p.price * GREATEST(0, LEAST(p.entries, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0))) / p.entries
@@ -1232,7 +1236,7 @@ export async function venueReport(venueId: number, from: string, to: string, opt
       FROM passes p
       WHERE p.venue_id = ? AND p.status = 'active' AND p.expires_on >= ?
     `)
-    .get(venueId, today) as { passEntriesUnspent: number; passesLive: number; passesValue: number };
+    .get(venueId, today) as { passEntriesUnspent: number; passesLive: number; passesValue: number; unusedMinutes: number; unusedEntries: number };
 
   const { membershipsActive } = await db
     .prepare(`
@@ -1326,6 +1330,7 @@ export async function venueReport(venueId: number, from: string, to: string, opt
     byWeekdayHour,
     liabilities: {
       passEntriesUnspent,
+      passBalances: { minutes: unusedMinutes, entries: unusedEntries },
       passesLive,
       membershipsActive,
       membershipsExpiringSoon,

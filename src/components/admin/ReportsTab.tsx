@@ -144,7 +144,10 @@ export function ReportsTab({
   owner?: boolean;
 }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useState(() => {
+    const returnedVenue = Number(placeParam("venue"));
+    return placeParam("xero") && venues.some(v => v.id === returnedVenue) ? returnedVenue : venues[0]?.id ?? 1;
+  });
   // The accounting return parameters are consumed by the existing mounted panel.
   const [accountingReturn] = useState(() => Boolean(placeParam("xero")));
   // A business whose branches are shown together (*All branches*), instead of one venue.
@@ -173,7 +176,7 @@ export function ReportsTab({
     };
   }, [owner]);
   const together = owner ? owned : business && venues.length > 1 ? [business] : [];
-  const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venues[0]?.id ?? 1)));
+  const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venueId)));
   const [data, setData] = useState<{
     requestKey?: string;
     report: VenueReport;
@@ -466,7 +469,7 @@ export function ReportsTab({
                 {[
                   [
                     t("rpt.passEntries"),
-                    t("rpt.passHours", { n: report.liabilities.passEntriesUnspent }),
+                    report.liabilities.passBalances ? [t("rpt.ops.minutes", { n: report.liabilities.passBalances.minutes }), t("rpt.ops.entries", { n: report.liabilities.passBalances.entries })].join(" · ") : "—",
                     t("rpt.acrossPasses", { n: report.liabilities.passesLive }),
                   ],
                   [

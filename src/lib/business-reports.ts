@@ -228,6 +228,10 @@ export function addBranches(columns: BranchColumn[]): BranchesTotal {
     ).sort((a, b) => a.weekday - b.weekday || a.hour - b.hour),
     liabilities: {
       passEntriesUnspent: add(of((r) => Number(r.liabilities.passEntriesUnspent))),
+      ...(reports.every(r => r.liabilities.passBalances !== undefined) ? { passBalances: {
+        minutes: add(of(r => r.liabilities.passBalances!.minutes)),
+        entries: add(of(r => r.liabilities.passBalances!.entries)),
+      } } : {}),
       passesLive: add(of((r) => Number(r.liabilities.passesLive))),
       membershipsActive: add(of((r) => Number(r.liabilities.membershipsActive))),
       membershipsExpiringSoon: add(of((r) => Number(r.liabilities.membershipsExpiringSoon))),

@@ -49,6 +49,10 @@ export function managementRows(r: Data, c: Context, customer?: CustomerReport): 
     testTakings: "Paid standing test bookings, reported separately.",
   };
   for (const m of managementSummary(r)) add("summary", "", m.key, m.value, m.unit, definitions[m.key] ?? "Same definition as the period dashboard.");
+  if (r.liabilities?.passBalances) {
+    add("current_liabilities", "", "unused_pass_minutes", r.liabilities?.passBalances.minutes, "minutes", "Current unexpired active time-pass balances, not period revenue.");
+    add("current_liabilities", "", "unused_pass_entries", r.liabilities?.passBalances.entries, "entries", "Current unexpired active session-pass balances, not hours or period revenue.");
+  }
   for (const m of r.byMonth) {
     const note = monthIsPartial(m.month, c) ? "Partial calendar month in selected period." : "Full calendar month in selected period.";
     add("month", m.month, "booked", m.expected, "currency", note);
