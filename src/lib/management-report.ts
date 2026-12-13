@@ -97,6 +97,15 @@ export function managementRows(r: Data, c: Context, customer?: CustomerReport): 
       for (const status of ["waiting", "offered", "claimed", "expired", "cancelled"] as const)
         add("waitlist", q.courtId + ":" + q.kind + ":" + q.courtName, status, q[status], "entries", "Current status of retained rows; may include setup; not unique people or lost sales.");
     }
+    if (r.competitionAttendance) {
+      const c = r.competitionAttendance;
+      for (const event of c.competitions) for (const metric of ["events","cancelled","entries","waiting","withdrawn","fixtures","results","administrative","pending","disputed"] as const)
+        add("competition",event.kind+":"+event.sport,metric,event[metric],"count","Events starting in selected period; current whole-event records, not unique people or played matches. Byes/void excluded; cancelled tournaments excluded from entry/fixture totals.");
+      for (const b of c.bookings) for (const metric of ["bookings","checkedIn","noShow","unrecorded"] as const)
+        add("booking_attendance",b.sport,metric,b[metric],"bookings","Confirmed non-test bookings through "+c.attendanceThrough+"; retained check-in/no-show evidence only, not headcount.");
+      for (const r of c.registers) for (const metric of ["sessions","markedSessions","present","late","absent","excused","customerExcused"] as const)
+        add("register",r.kind+":"+r.sport,metric,r[metric],metric==="sessions"||metric==="markedSessions"?"sessions":"marks","Current marks for sessions through "+c.attendanceThrough+"; declarations, not verified attendance. Unknown/unmarked people not classified absent.");
+    }
     if (r.operationalOpportunities) {
       const o = r.operationalOpportunities;
       add("operational_review", o.asOf, "completed_date_outstanding", o.collections?.amount ?? 0, "currency", "Current unpaid balance for selected completed booking dates, not necessarily overdue.");

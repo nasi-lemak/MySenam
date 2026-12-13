@@ -88,7 +88,10 @@ const outLabel = (t: StaffT, reason: OutReason): string =>
 export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const target = Number(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("venue"));
+    return venues.some(v=>v.id===target) ? target : venues[0]?.id ?? 0;
+  });
   const [list, setList] = useState<Tournament[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [catalog, setCatalog] = useState<{ templates: CompetitionTemplate[]; venueTemplates: VenueTemplate[] }>({ templates: [], venueTemplates: [] });

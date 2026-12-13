@@ -22,6 +22,7 @@ import { BookingSources } from "./BookingSources";
 import { VenueOpportunities } from "./VenueOpportunities";
 import { ActivityReportPanel } from "./ActivityReportPanel";
 import { DemandReportPanel } from "./DemandReportPanel";
+import { CompetitionAttendancePanel } from "./CompetitionAttendancePanel";
 import { ManagementPrint } from "./ManagementPrint";
 import { chartDomain, monthIsPartial, occupancyPercent } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
@@ -574,6 +575,7 @@ export function ReportsTab({
           )}
 
           <ActivityReportPanel activityUse={report.activityUse ?? []} hourly={report.hourlyFloorUse ?? []} programmes={report.programmes ?? []} />
+          {report.competitionAttendance && <CompetitionAttendancePanel data={report.competitionAttendance} venueId={report.venueId} />}
 
           {/* Per court: a ratio against a limit, so a meter each. */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

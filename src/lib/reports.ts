@@ -17,6 +17,8 @@ import { resourceActivityUse, hourlyFloorUse, type ActivityUse, type HourlyFloor
 import { programmeActivity } from "./programme-report";
 import { demandReport, type DemandReport } from "./demand-report";
 import { resourceOpportunity, completedCollections, type OperationalOpportunities } from "./operational-opportunities";
+import { competitionAttendanceReport } from "./competition-report";
+import type { CompetitionAttendanceReport } from "./competition-report-math";
 
 /**
  * Reporting for the person who pays for the software.
@@ -226,6 +228,7 @@ export interface VenueReport {
   /** Distinct open dates and qualifying dates per weekday/hour; only for completed periods. */
   opportunityEvidence?: OpportunityEvidence[];
   operationalOpportunities?: OperationalOpportunities;
+  competitionAttendance?: CompetitionAttendanceReport;
   liabilities: {
     /** Entries sold and not yet spent on live passes: hours the venue owes. */
     passEntriesUnspent: number;
@@ -1305,6 +1308,7 @@ export async function venueReport(venueId: number, from: string, to: string, opt
       hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
       programmes: await programmeActivity(venueId, from, to),
       demand: await demandReport(venueId, from, to),
+      competitionAttendance: await competitionAttendanceReport(venueId, from, to, today),
       opportunityEvidence: daily ? summariseOpportunityDates([...daily.values()]) : [],
       operationalOpportunities: {
         asOf: today,
