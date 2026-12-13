@@ -20,7 +20,7 @@ import { playDashboard } from "../src/lib/play-dashboard";
 import { saveProfile } from "../src/lib/player-profiles";
 import { authorise } from "../src/lib/public-name-consents";
 import { createBooking, createCourt, createVenue, listUserBookings } from "../src/lib/store";
-import { confirmFixture, createTeamLeague, enterTeam, generateFixtures, reportFixture, teamLeagueById, teamLeagueDetail } from "../src/lib/team-leagues";
+import { confirmFixture, createTeamLeague, enterTeam, generateFixtures, reportFixture, teamLeagueById, teamLeagueDetail, teamLeagueHousekeeping } from "../src/lib/team-leagues";
 import { acceptInvitation, createInviteLink, createTeam, teamView } from "../src/lib/teams";
 import { addDays, todayISO } from "../src/lib/time";
 import { createTournament, enter, enterAs, makeDraw, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
@@ -550,10 +550,29 @@ describe("a match between two sides one account answers for (B149)", () => {
     const { season_id } = (await getDb().prepare("SELECT season_id FROM ladder_challenges WHERE id = ?").get(pending.challengeId)) as { season_id: number };
     const before = await ranksOf(season_id);
     await getDb().prepare("UPDATE ladder_challenges SET respond_by = ? WHERE id = ?").run(addDays(today, -1), pending.challengeId);
+    await getDb().prepare("UPDATE ladder_challenges SET reported_at = datetime('now', '-10 days') WHERE id = ?").run(ladder.challengeId);
     await ladderHousekeeping();
+    expect(await getDb().prepare("SELECT status FROM ladder_challenges WHERE id = ?").get(ladder.challengeId)).toMatchObject({ status: "reported" });
     const after = await getDb().prepare("SELECT status, winner, forfeit FROM ladder_challenges WHERE id = ?").get(pending.challengeId);
     expect(after).toMatchObject({ status: "lapsed", winner: null, forfeit: false });
     expect((await ranksOf(season_id)).map((r) => [r.playerId, r.rank])).toEqual(before.map((r) => [r.playerId, r.rank]));
+  });
+
+  it("does not auto-confirm a reported fixture when legacy captaincy puts both sides under one account (B156)", async () => {
+    const f = captainsLeague.fixtures[0];
+    const other = f.home.name === "Kids Q" ? f.home.id : f.away.id;
+    const { team_id } = (await getDb().prepare("SELECT team_id FROM team_league_teams WHERE id = ?").get(other)) as { team_id: number };
+    // Re-use the valid previously reported fixture and its rubbers, modelling legacy data.
+    await getDb().prepare("UPDATE team_fixtures SET status = 'reported', reported_at = datetime('now', '-10 days') WHERE id = ?").run(f.id);
+    await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(parent.id, team_id);
+    try {
+      expect(await confirmFixture(parent.id, f.id)).toMatchObject({ ok: false });
+      await teamLeagueHousekeeping();
+      expect(await getDb().prepare("SELECT status FROM team_fixtures WHERE id = ?").get(f.id)).toMatchObject({ status: "reported" });
+    } finally {
+      await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(capQ.id, team_id);
+      await getDb().prepare("UPDATE team_fixtures SET status = 'confirmed' WHERE id = ?").run(f.id);
+    }
   });
 });
 
