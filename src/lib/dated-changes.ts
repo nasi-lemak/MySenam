@@ -635,30 +635,6 @@ async function courtHoursOnDates(
   return out;
 }
 
-/** Compare special-date boundaries under the authoritative court hours, not just the venue's defaults.
- * Read both neighbours; ignore an unchanged legacy overlap, so unrelated corrections remain possible.
- */
-async function specialBoundaryClash(court: Court, before: CourtHoursChange[], after: CourtHoursChange[], today: string): Promise<string | null> {
-  const row = await venueRow(court.venueId);
-  if (!row) return null;
-  const dateHours = await dateHoursFrom(court.venueId, addDays(today, -1)) ?? [];
-  const boundaries = [...new Set(dateHours.filter((d) => d.courtId === null || d.courtId === court.id).flatMap((d) => [d.date, addDays(d.date, 1)]))].filter((d) => d >= today);
-  if (boundaries.length === 0) return null;
-  const dates = [...new Set(boundaries.flatMap((d) => [addDays(d, -1), d]))];
-  const venue = { ...storedOf(row), dateHours };
-  const was = await courtHoursOnDates(court, before, venue, dates);
-  const now = await courtHoursOnDates(court, after, venue, dates);
-  const overlap = (hours: typeof was, date: string) => {
-    const eve = hours.get(addDays(date, -1))!;
-    const morning = hours.get(date)!;
-    return eve.closed || morning.closed ? 0 : Math.max(0, eve.closeMin - 1440 - morning.openMin);
-  };
-  for (const date of boundaries) {
-    if (overlap(now, date) > overlap(was, date)) return `The evening before ${date} runs past that day's opening on ${court.name}. Close earlier, or open later.`;
-  }
-  return null;
-}
-
 /** Bookings to come on a court inside its hours as `before` sets them and outside them as `after` does. */
 async function strandedOnCourt(court: Court, before: CourtHoursChange[], after: CourtHoursChange[], today: string): Promise<StrandedBooking[]> {
   const rows = (await getDb()
@@ -717,8 +693,6 @@ export async function setCourtHoursChange(
     if (before.some((c) => c.from === from && c.id !== input.id)) return { ok: false, error: `There is already a change from ${from}. Change that one instead.` };
     const change: CourtHoursChange = { id: input.id ?? -1, from, weekHours: week.week };
     const after = [...before.filter((c) => c.id !== input.id), change].sort((a, b) => a.from.localeCompare(b.from));
-    const clash = await specialBoundaryClash(court, before, after, today);
-    if (clash) return { ok: false, error: clash };
     const stranded = await strandedOnCourt(court, before, after, today);
     if (stranded.length > 0) return strandedRefusal(stranded);
     const db = getDb();
@@ -744,8 +718,6 @@ export async function withdrawCourtChange(court: Court, id: number): Promise<{ o
     if (change.kind === "hours") {
       const before = all.filter((c): c is { kind: "hours" } & CourtHoursChange => c.kind === "hours").map(({ kind: _kind, ...c }) => c);
       const after = before.filter((c) => c.id !== id);
-      const clash = await specialBoundaryClash(court, before, after, today);
-      if (clash) return { ok: false, error: clash };
       const stranded = await strandedOnCourt(court, before, after, today);
       if (stranded.length > 0) return strandedRefusal(stranded);
     }
@@ -773,10 +745,9 @@ export async function updatePolicyKeepingBookings(
   // transaction (`createBookingSeries`). Serializable, so never neither; one of them is run again.
   try {
     const { guardHoursEdit } = await import("./outages");
-    return await guardHoursEdit<Awaited<ReturnType<typeof updatePolicyMeasured>>>(venueIds, () => updatePolicyMeasured(scope, changes, venueIds));
+    return await guardHoursEdit<Awaited<ReturnType<typeof updatePolicyMeasured>>>(changes.weekHours !== undefined ? venueIds : [], () => updatePolicyMeasured(scope, changes, venueIds));
   } catch (err) {
     if (err instanceof StrandedUndo) return strandedRefusal(err.stranded);
-    if (err instanceof SpecialBoundaryUndo) return { ok: false, error: err.message };
     throw err;
   }
 }
@@ -787,37 +758,6 @@ class StrandedUndo extends Error {
     super("stranded");
   }
 }
-
-/** The effective overlaps at every future special-date boundary, for policy edits.
- * Read from the same transaction as the edit, including courts without bookings.
- */
-async function policySpecialOverlaps(venueIds: number[], todays: Map<number, string>): Promise<Map<string, { minutes: number; message: string }>> {
-  const { venueCourtHours } = await import("./store");
-  const result = new Map<string, { minutes: number; message: string }>();
-  for (const venueId of venueIds) {
-    const today = todays.get(venueId)!;
-    const specials = await dateHoursFrom(venueId, addDays(today, -1)) ?? [];
-    const dates = [...new Set(specials.flatMap((d) => [d.date, addDays(d.date, 1)]))].filter((d) => d >= today);
-    const days = new Map<string, Awaited<ReturnType<typeof venueCourtHours>>>();
-    const day = async (date: string) => {
-      if (!days.has(date)) days.set(date, await venueCourtHours(venueId, date));
-      return days.get(date)!;
-    };
-    for (const date of dates) {
-      const eve = await day(addDays(date, -1));
-      const morning = new Map((await day(date)).map((h) => [h.court.id, h]));
-      for (const h of eve) {
-        const next = morning.get(h.court.id);
-        if (!next || h.closed || next.closed) continue;
-        const minutes = Math.max(0, h.closeMin - 1440 - next.openMin);
-        if (minutes > 0) result.set(`${venueId}:${h.court.id}:${date}`, { minutes, message: `The evening before ${date} runs past that day's opening on ${h.court.name}. Close earlier, or open later.` });
-      }
-    }
-  }
-  return result;
-}
-
-class SpecialBoundaryUndo extends Error {}
 
 async function updatePolicyMeasured(
   scope: Parameters<typeof updatePolicy>[0],
@@ -837,7 +777,7 @@ async function updatePolicyMeasured(
     .all(...venueIds, earliest)) as { code: string; date: string; start_min: number; end_min: number; court_id: number; sport: string; court: string; venue_id: number }[]).filter(
     (r) => r.date >= (todays.get(r.venue_id) ?? earliest)
   );
-  const beforeBoundaries = await policySpecialOverlaps(venueIds, todays);
+  if (rows.length === 0) return updatePolicy(scope, changes);
   const { getCourt } = await import("./store");
   const courts = new Map<number, Court>();
   for (const id of new Set(rows.map((r) => r.court_id))) {
@@ -868,9 +808,6 @@ async function updatePolicyMeasured(
   const before = await hoursNow();
   const saved = await updatePolicy(scope, changes);
   if (!saved.ok) return saved;
-  for (const [key, overlap] of await policySpecialOverlaps(venueIds, todays)) {
-    if (overlap.minutes > (beforeBoundaries.get(key)?.minutes ?? 0)) throw new SpecialBoundaryUndo(overlap.message);
-  }
   const after = await hoursNow();
   const stranded = rows
     .filter((r, i) => {
