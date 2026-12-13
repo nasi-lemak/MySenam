@@ -282,10 +282,14 @@ export function BookingsTab({
   // A booking's name, number or email being corrected.
   const [correcting, setCorrecting] = useState<{ b: AdminBookingRow; name: string; phone: string; email: string; scope: CorrectionScope } | null>(null);
   // The day list's filters: unpaid, not checked in, one court, one venue.
-  const [onlyUnpaid, setOnlyUnpaid] = useState(false);
+  const [onlyUnpaid, setOnlyUnpaid] = useState(() => placeParam("unpaid") === "1");
   const [onlyNotIn, setOnlyNotIn] = useState(false);
   const [courtFilter, setCourtFilter] = useState("");
-  const [venueFilter, setVenueFilter] = useState("");
+  const [venueFilter, setVenueFilter] = useState(() => {
+    const target = placeParam("venue");
+    return placeParam("unpaid") === "1" && venues.some((v) => String(v.id) === target) ? target! : "";
+  });
+  useEffect(() => { if (placeParam("unpaid") === "1") setPlaceParams({ unpaid: null }); }, []);
   // The staff booking sheet (OPS-9): open under *Today* or under the day's toolbar, whichever opened it.
   const [walkIn, setWalkIn] = useState<"today" | "list" | null>(null);
 

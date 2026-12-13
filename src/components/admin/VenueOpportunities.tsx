@@ -7,6 +7,7 @@ import { intlTag, money } from "@/lib/region";
 import { addDays, dayOfWeek, formatHour } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
+import { OperationalReview } from "./OperationalReview";
 
 export function VenueOpportunities({ report, today, onHistory }: { report: VenueReport; today: string; onHistory: () => void }) {
   const t = useStaffT();
@@ -38,7 +39,8 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="venue-opportunities">
       <h3 className="text-sm font-semibold">{t("rpt.viz.opportunities")}</h3>
-      <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.evidence", range)}</p>
+      {report.operationalOpportunities && <OperationalReview review={report.operationalOpportunities} venueId={report.venueId} />}
+      <p className="mt-3 text-xs text-slate-500">{t("rpt.viz.evidence", range)}</p>
       {report.opportunityEvidence !== undefined && <p className="mt-1 text-xs text-slate-500">{t("rpt.opp.threshold")}</p>}
       {insights.length !== visible.length && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{t("rpt.opp.hidden", { n: insights.length - visible.length })}</span><button type="button" className="text-brand-700 underline" onClick={() => saveHidden({})}>{t("rpt.opp.restore")}</button></div>}
       {!insights.length ? (

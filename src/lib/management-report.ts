@@ -97,6 +97,18 @@ export function managementRows(r: Data, c: Context, customer?: CustomerReport): 
       for (const status of ["waiting", "offered", "claimed", "expired", "cancelled"] as const)
         add("waitlist", q.courtId + ":" + q.kind + ":" + q.courtName, status, q[status], "entries", "Current status of retained rows; may include setup; not unique people or lost sales.");
     }
+    if (r.operationalOpportunities) {
+      const o = r.operationalOpportunities;
+      add("operational_review", o.asOf, "completed_date_outstanding", o.collections?.amount ?? 0, "currency", "Current unpaid balance for selected completed booking dates, not necessarily overdue.");
+      add("operational_review", o.asOf + "/" + o.expiryThrough, "memberships_expiring", o.membershipsExpiring, "memberships", "Current active status, expiry window independent of selected booking dates.");
+      add("operational_review", o.asOf + "/" + o.expiryThrough, "passes_expiring_with_balance", o.passes.passes, "passes", "Current active passes with positive remaining balance.");
+      add("operational_review", o.asOf + "/" + o.expiryThrough, "unused_minutes", o.passes.minutes, "minutes", "Time pass units only.");
+      add("operational_review", o.asOf + "/" + o.expiryThrough, "unused_entries", o.passes.entries, "entries", "Session pass units only.");
+      if (o.resource) {
+        add("resource_review", String(o.resource.id), "utilisation", o.resource.fraction, "fraction", "Completed-period resource utilisation.");
+        add("resource_review", String(o.resource.id), "peer_utilisation", o.resource.peerFraction, "fraction", "Weighted comparison of same activity/capacity and similar available hours.");
+      }
+    }
     for (const e of r.opportunityEvidence ?? []) {
       const key = e.weekday + ":" + e.hour;
       for (const metric of ["openDates", "lowDates", "highDates"] as const)

@@ -264,7 +264,10 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const target = Number(placeParam("venue"));
+    return placeParam("review") === "passes" && venues.some((v) => v.id === target) ? target : venues[0]?.id ?? 0;
+  });
   const [passes, setPasses] = useState<Pass[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -305,7 +308,12 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [priceReason, setPriceReason] = useState("");
   const [via, setVia] = useState<CounterMethod | "">("");
   // Found by code, name or number, by status, a page at a time (X1-7).
-  const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);
+  const [query, setQuery] = useState<ListQuery>(() => placeParam("review") === "passes" && Number(placeParam("venue")) === venueId ? { ...FIRST_PAGE, status: "lapsing" } : FIRST_PAGE);
+  useEffect(() => {
+    if (placeParam("review") !== "passes") return;
+    setPlaceParams({ review: null });
+    document.getElementById("venue-passes")?.scrollIntoView?.({ block: "start" });
+  }, []);
   const [more, setMore] = useState(false);
 
   const venue = venues.find((v) => v.id === venueId) ?? null;
@@ -457,7 +465,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
     "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="border-t border-slate-200 pt-6">
+    <section id="venue-passes" className="scroll-mt-4 border-t border-slate-200 pt-6">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("cr.passesTitle")}</h2>
         <HelpTip place="credit.passes" venueId={venueId} />
@@ -1399,7 +1407,10 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
 function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [askDialog, askText] = useAskText();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const target = Number(placeParam("venue"));
+    return placeParam("review") === "memberships" && venues.some((v) => v.id === target) ? target : venues[0]?.id ?? 0;
+  });
   const [members, setMembers] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1434,7 +1445,12 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [priceReason, setPriceReason] = useState("");
   const [via, setVia] = useState<CounterMethod | "">("");
   // Found by code, name or number, by status ("lapsing within 30 days" among them), a page at a time (X1-7).
-  const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);
+  const [query, setQuery] = useState<ListQuery>(() => placeParam("review") === "memberships" && Number(placeParam("venue")) === venueId ? { ...FIRST_PAGE, status: "lapsing" } : FIRST_PAGE);
+  useEffect(() => {
+    if (placeParam("review") !== "memberships") return;
+    setPlaceParams({ review: null });
+    document.getElementById("venue-memberships")?.scrollIntoView?.({ block: "start" });
+  }, []);
   const [more, setMore] = useState(false);
   const plan = tiers.find((p) => String(p.id) === form.tierId) ?? null;
   const ownTerms = !plan || otherTerms;
@@ -1526,7 +1542,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
     "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="border-t border-slate-200 pt-6">
+    <section id="venue-memberships" className="scroll-mt-4 border-t border-slate-200 pt-6">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("cr.membershipsTitle")}</h2>
         <HelpTip place="credit.memberships" venueId={venueId} />
