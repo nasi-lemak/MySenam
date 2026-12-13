@@ -455,6 +455,9 @@ discount ever exceeds the price, so a total cannot go negative.
 
 ### Checked before booking
 
+B163 (draft): a weekly price preview also supplies per-date price ceilings for whole-booking all-day concessions and any-court bookings. The latter is not a promise of a specific court: a higher actual price is refused before settlement. Missing or duplicate booked dates cannot bypass an explicit weekly preview. A concession refusal still prevents immediate settlement; off-peak and individual-place concessions need a more detailed server preview. A customer who explicitly accepts a revised total uses the existing retry contract. Tests pending.
+
+
 The booking form checks a code as it is typed, with the price
 (`GET /api/quote?…&promoCode=`, `quotePromo` in `src/lib/store.ts`): valid,
 it says what the code takes off and the total on *Book* includes it, by the

@@ -1432,6 +1432,7 @@ function BookingForm({
       : null;
   const weekTotals = weekLines ? weekLines.map((l) => l.total) : null;
   const seriesTotal = weekTotals ? Math.round(weekTotals.reduce((sum, w) => sum + w, 0) * 100) / 100 : null;
+  const seriesPriceKey = weekLines?.map(l => `${l.date}:${Math.round(l.total * 100)}`).join(",") ?? "";
   const seriesPromoOff = weekLines ? Math.round(weekLines.reduce((sum, l) => sum + l.off, 0) * 100) / 100 : 0;
   // What the credit ticked pays of those weeks: week by week in order, each whole or not at all; null where no credit is used.
   const creditUsed = chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet && balance !== null && balance > 0;
@@ -1539,7 +1540,7 @@ function BookingForm({
     setCounterOffer(null);
     setCounterExtra({});
     setAcceptedTotal(null);
-  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, concession?.id, withExtras]);
+  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, concession?.id, withExtras, seriesPriceKey, skipConflicts, peopleKey, concessionPerson, players]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1612,8 +1613,10 @@ function BookingForm({
               ? { expectedTotal: Math.round(withExtras * 100) }
               : {}),
           // A weekly booking: each week's price as shown, by date, so that no week is charged above it (a code that does not
-          // cover a week was shown so). Not for a court picked for them or a concession, as above.
-          ...(weeks > 1 && court.id !== ANY_COURT && !concession && weekLines
+          // cover a week was shown so). The any-court quote is a price ceiling, not a court guarantee.
+          // Whole-booking, all-day concessions use the same rounding as the server; off-peak and
+          // individual-place concessions still need a date/person-specific server preview.
+          ...(weeks > 1 && (!concession || (!onePlace && !concession.offPeakOnly)) && weekLines
             ? { expectedWeeks: Object.fromEntries(weekLines.map((l) => [l.date, Math.round(l.total * 100)])) }
             : {}),
           // On an account, paid on its invoice: not from credit or a pass.

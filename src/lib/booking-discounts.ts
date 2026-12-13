@@ -2,6 +2,7 @@ import { applyConcession, applyPlaceConcession } from "./concessions";
 import { placeFor, refuse } from "./entitlements";
 import { applyPromo, getBookingById } from "./store";
 import type { Booking, Refusal } from "./types";
+import { isValidDateString } from "./time";
 
 /**
  * The discounts a booking just made asks for, put on in the one order
@@ -117,7 +118,7 @@ export function readExpectedWeeks(value: unknown): Map<string, number> | null | 
   if (entries.length === 0 || entries.length > 60) return undefined;
   const weeks = new Map<string, number>();
   for (const [date, cents] of entries) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+    if (!isValidDateString(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return undefined;
     const one = readExpectedTotal(cents);
     if (one === null || one === undefined) return undefined;
     weeks.set(date, one);
@@ -146,15 +147,26 @@ export function priceRefusal(
   // with it makes that week dearer, so the request is refused with the price now, which pressing Book again accepts
   // (`expectedTotal` then, the whole). A week skipped (taken meanwhile) is not charged. A concession refused still
   // refuses, as below.
-  if (expectedWeeks && bookings.length > 0 && bookings.every((b) => b.date !== undefined && expectedWeeks.has(b.date))) {
+  if (expectedWeeks && bookings.length > 0) {
     if (settlesNow && discounts.concessionError)
       return refuse("DISCOUNT_NOT_APPLIED", { reason: discounts.concessionError.error });
     const now = Math.round(bookings.reduce((sum, b) => sum + b.totalPrice, 0) * 100);
+    const changed = () => refuse("PRICE_CHANGED", { amount: (now / 100).toFixed(2), cents: now });
+    // A provided per-date preview must cover every booked date; never silently fall
+    // back to an unchecked price because a date is missing. A weekly preview has
+    // exactly one booking per date, not a group of courts on the same date.
+    const dates = new Set<string>();
+    for (const b of bookings) {
+      if (!b.date || !expectedWeeks.has(b.date) || dates.has(b.date)) return changed();
+      dates.add(b.date);
+    }
+    // Explicit acceptance of a revised total after a price-change refusal retains
+    // the existing retry contract. Otherwise the ceiling is independent per date.
     const shown =
       expectedCents !== null
         ? Math.abs(now - expectedCents) <= bookings.length
         : bookings.every((b) => Math.round(b.totalPrice * 100) <= expectedWeeks.get(b.date!)! + 1);
-    return shown ? null : refuse("PRICE_CHANGED", { amount: (now / 100).toFixed(2), cents: now });
+    return shown ? null : changed();
   }
   if (settlesNow && (discounts.promoError || discounts.concessionError))
     return refuse("DISCOUNT_NOT_APPLIED", { reason: discounts.promoError ?? discounts.concessionError?.error ?? "" });
