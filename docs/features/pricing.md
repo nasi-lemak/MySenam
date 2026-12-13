@@ -187,6 +187,10 @@ from 19:00), set beside its peak hours (`courts.lights_fee`,
 `priceBooking` (`src/lib/pricing.ts`): a booking 18:00–20:00 pays an hour of
 lights, RM10; 19:00–20:30 pays RM15; one ending by 19:00 pays none.
 
+- **Grid prices** include mandatory lights for the displayed interval, for a
+  single booking (one person or place where pricing is by quantity). Fixed
+  per-booking fees and minimum charges are still settled in the full quote;
+  lighting is never multiplied by participant count.
 - **Its own line** in the quote (`lights`, and a `lights` line), on the booking
   form (*Includes RM10.00 for the lights*), on the receipt (*Lights from 7:00
   PM*, in the reader's language) and in the period report (*Lights*), kept with
