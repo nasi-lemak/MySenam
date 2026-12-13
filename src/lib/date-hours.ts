@@ -160,6 +160,38 @@ async function venueRow(venueId: number): Promise<{ id: number; time_zone: strin
     | undefined;
 }
 
+/** Effective overlaps at special-date boundaries, including court overrides and courts with no bookings.
+ * Called before and after an hours edit, within its transaction.
+ */
+export async function specialHoursOverlaps(venueIds: number[]): Promise<Map<string, { minutes: number; message: string }>> {
+  const result = new Map<string, { minutes: number; message: string }>();
+  if (venueIds.length === 0) return result;
+  const { venueCourtHours } = await import("./store");
+  for (const venueId of venueIds) {
+    const row = await venueRow(venueId);
+    if (!row) continue;
+    const today = todayISO(venueZoneOf(row));
+    const specials = (await readDateHours([venueId], addDays(today, -1), "9999-12-30")).get(venueId) ?? [];
+    const dates = [...new Set(specials.flatMap((d) => [d.date, addDays(d.date, 1)]))].filter((d) => d >= today);
+    const days = new Map<string, Awaited<ReturnType<typeof venueCourtHours>>>();
+    const day = async (date: string) => {
+      if (!days.has(date)) days.set(date, await venueCourtHours(venueId, date));
+      return days.get(date)!;
+    };
+    for (const date of dates) {
+      const eve = await day(addDays(date, -1));
+      const morning = new Map((await day(date)).map((h) => [h.court.id, h]));
+      for (const h of eve) {
+        const next = morning.get(h.court.id);
+        if (!next || h.closed || next.closed) continue;
+        const minutes = Math.max(0, h.closeMin - DAY_MINUTES - next.openMin);
+        if (minutes > 0) result.set(`${venueId}:${h.court.id}:${date}`, { minutes, message: `The evening before ${date} runs past that day's opening on ${h.court.name}. Close earlier, or open later.` });
+      }
+    }
+  }
+  return result;
+}
+
 /** The request read and checked, short of what is on the day. */
 async function readAsked(venueId: number, input: DateHoursAsked, today: string): Promise<Asked | DateHoursRefusal> {
   if (typeof input.date !== "string" || !isValidDateString(input.date)) return { ok: false, error: "A valid date is required." };
