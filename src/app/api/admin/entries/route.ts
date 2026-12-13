@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { jsonObject, refusal } from "@/lib/api";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
  *
  * `?venueId`: the venue's resources taking entries, each with how full it is
  * now (people in on entries, places bookings hold now, against its places),
- * and everybody in now. `?venueId&courtId&phone`: what could let the person
+ * and everybody in now. `?venueId&courtId&` with `X-Booking-Phone`: what could let the person
  * on that number in there (a membership that admits, passes and day passes,
  * a walk-in at the resource's price), for themself and for each participant
  * the venue knows with a guardian on it, and a name the venue already holds
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
 
   const courtParam = req.nextUrl.searchParams.get("courtId");
-  const phone = (req.nextUrl.searchParams.get("phone") ?? "").trim();
+  const phone = (bookingPhone(req) ?? "").trim();
   if (courtParam !== null) {
     const resource = await entryResource(Number(courtParam));
     if (!resource || resource.venueId !== venueId) return NextResponse.json({ error: "That resource takes no entries here." }, { status: 404 });
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
     const participants = [];
     for (const p of await participantsForVenue(venueId, phone))
       participants.push({ id: p.id, name: p.displayName, options: await entryOptions(resource, { participantId: p.id, name: p.displayName, phone }, "desk") });
-    return NextResponse.json({ resource, knownName: known?.name ?? null, customer, participants });
+    return NextResponse.json({ resource, knownName: known?.name ?? null, customer, participants }, { headers: PRIVATE_ANSWER });
   }
 
   const resources = await entryResources(venueId);
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     resources: resources.map((r, i) => ({ ...r, count: counts[i] })),
     inNow: resources.length > 0 ? await openEntries(venueId) : [],
-  });
+  }, { headers: PRIVATE_ANSWER });
 }
 
 /**
