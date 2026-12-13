@@ -499,17 +499,17 @@ export function ReportsTab({
                     ? ([
                         [
                           t("rpt.venueCredit"),
-                          ringgit(data.venueCredit.balance),
-                          t("rpt.venueCreditNote", { n: data.venueCredit.customers }),
+                          ringgit(currentData.venueCredit.balance),
+                          t("rpt.venueCreditNote", { n: currentData.venueCredit.customers }),
                         ],
                       ] as [string, string, string][])
                     : ([] as [string, string, string][])),
                   ...(currentData?.wallet
                     ? ([
                         [
-                          data.venueCredit ? t("rpt.walletAny") : t("rpt.walletAll"),
-                          ringgit(data.wallet.balance),
-                          t("rpt.heldBy", { n: data.wallet.customers }),
+                          currentData.venueCredit ? t("rpt.walletAny") : t("rpt.walletAll"),
+                          ringgit(currentData.wallet.balance),
+                          t("rpt.heldBy", { n: currentData.wallet.customers }),
                         ],
                       ] as [string, string, string][])
                     : ([] as [string, string, string][])),
