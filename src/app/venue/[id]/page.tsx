@@ -180,6 +180,12 @@ export default async function VenuePage({
   // Passes sold online (lib/pass-purchases.ts): a private venue's only to the people on its list.
   const passProducts =
     online && (viewer.userId === null ? access.access !== "private" : await mayBuyAt(venue.id, viewer.userId)) ? await listOnlinePassProducts(venue.id) : [];
+  // A discovery link only highlights a currently offered pass from this venue.
+  // Nothing is bought or reserved, and the purchase API still checks eligibility.
+  const passId = typeof query.pass === "string" && /^\d+$/.test(query.pass) ? Number(query.pass) : null;
+  const featuredPass = passProducts.find((p) => p.id === passId && p.dayPass);
+  const displayedPasses = featuredPass ? [featuredPass, ...passProducts.filter((p) => p.id !== featuredPass.id)] : passProducts;
+  const passReturn = `/venue/${venue.id}${featuredPass ? `?pass=${featuredPass.id}${cameFrom ? `&${cameFrom}` : ""}` : cameFrom ? `?${cameFrom}` : ""}#passes`;
   const passStanding: PassStanding = viewer.userId === null ? "signIn" : (await accountPhone(viewer.userId)) ? "ok" : "noPhone";
   const passPeople =
     viewer.userId !== null && passProducts.some((p) => p.scope === "participant")
@@ -569,7 +575,7 @@ export default async function VenuePage({
       )}
       {passProducts.length > 0 && (
         <div id="passes" className="scroll-mt-20">
-          <BuyPass venueId={venue.id} products={passProducts} standing={passStanding} people={passPeople} />
+          <BuyPass venueId={venue.id} products={displayedPasses} standing={passStanding} people={passPeople} featuredId={featuredPass?.id} returnHref={passReturn} />
         </div>
       )}
       {coaches.length > 0 && (
