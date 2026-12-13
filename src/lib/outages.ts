@@ -511,19 +511,26 @@ export async function refuseNewOutageGaps(venueIds: number[], before: Map<number
   }
 }
 
-/** Apply an hours edit and its outage safety check atomically. The caller must not
- * catch a refusal inside a larger transaction that would commit the tentative edit.
- */
+class NewHoursOverlap extends Error {}
+
+/** Apply an hours edit and its boundary and outage safety checks atomically. */
 export async function guardHoursEdit<T extends { ok: boolean }>(venueIds: number[], edit: () => Promise<T>): Promise<T | { ok: false; error: string }> {
   try {
     return await withTransaction(async () => {
+      const { specialHoursOverlaps } = await import("./date-hours");
       const before = await lateOutageGapsBefore(venueIds);
+      const boundaries = await specialHoursOverlaps(venueIds);
       const saved = await edit();
-      if (saved.ok) await refuseNewOutageGaps(venueIds, before);
+      if (saved.ok) {
+        for (const [key, overlap] of await specialHoursOverlaps(venueIds)) {
+          if (overlap.minutes > (boundaries.get(key)?.minutes ?? 0)) throw new NewHoursOverlap(overlap.message);
+        }
+        await refuseNewOutageGaps(venueIds, before);
+      }
       return saved;
     });
   } catch (err) {
-    if (err instanceof NewOutageGap) return { ok: false, error: err.message };
+    if (err instanceof NewOutageGap || err instanceof NewHoursOverlap) return { ok: false, error: err.message };
     throw err;
   }
 }
