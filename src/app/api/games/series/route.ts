@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { mySeries, startSeries, weeklyBookings } from "@/lib/game-series";
-import type { Level } from "@/lib/games";
+import { invitePrevious, type Level } from "@/lib/games";
+import { tickOutbox } from "@/lib/notify";
+import { slotStartsAt } from "@/lib/time";
 import type { Intensity } from "@/lib/player-profiles";
 import { phoneRefusal } from "@/lib/phone-check";
 import { refusal } from "@/lib/api";
@@ -23,7 +25,8 @@ export async function GET(req: NextRequest) {
 /**
  * `{ bookingCode, title?, format?, equipment?, spots, level, share, autoAccept, note?, who?, visibility?, waitlist?, intensity?, adultsOnly?, groupId? }`:
  * make one of your weekly bookings a weekly game, a game on each upcoming date (the title its dates' title too); with `groupId`, a group you are in gets
- * each week's roll call (lib/roll-call.ts).
+ * each week's roll call (lib/roll-call.ts). With inviteFrom, invite eligible previous players only to the first game;
+ * current members of the roll-call group receive its ordinary roll call instead.
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
@@ -52,5 +55,19 @@ export async function POST(req: NextRequest) {
     groupId: body.groupId === undefined || body.groupId === null ? null : (body.groupId as number),
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status ?? 400 });
+  // Only after a successful new series creation: never on carry-on, scheduler extension or a rejected retry.
+  // The first actual game, not necessarily the booking code picked by the host.
+  if (Number.isInteger(body.inviteFrom)) {
+    const first = [...result.series.games].sort((a, b) =>
+      slotStartsAt(a.date, a.startHour, a.timeZone).getTime() - slotStartsAt(b.date, b.startHour, b.timeZone).getTime() || a.id - b.id
+    )[0];
+    if (first) {
+      const sent = await invitePrevious(user.id, body.inviteFrom as number, first.id, { weeklyFirst: true });
+      if (sent.ok) {
+        await tickOutbox();
+        return NextResponse.json({ series: result.series, skipped: result.skipped, invited: sent.invited }, { status: 201 });
+      }
+    }
+  }
   return NextResponse.json({ series: result.series, skipped: result.skipped }, { status: 201 });
 }

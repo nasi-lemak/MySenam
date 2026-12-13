@@ -513,6 +513,8 @@ export const MS: Record<Phrase, string> = {
   "games.again.invite_other": "Jemput juga {n} pemain daripada permainan itu sekali lagi",
   "games.again.inviteHint": "Setiap seorang dihantar jemputan setelah permainan dibuka, mengikut peraturan biasa: sesiapa yang tidak boleh dijemput sekarang, atau tidak boleh menyertai permainan ini, dilangkau.",
   "games.again.openAndInvite": "Buka permainan dan hantar jemputan",
+  "games.again.weeklyInviteHint": "Jemput pemain terdahulu yang layak untuk permainan pertama sahaja. Ahli semasa kumpulan yang dipilih menerima panggilan kehadiran biasa kumpulan itu. Tiada sesiapa menyertai secara automatik.",
+  "games.again.openWeeklyAndInvite": "Mulakan permainan mingguan dan jemput",
   "games.again.invited_one": "{n} jemputan dihantar.",
   "games.again.invited_other": "{n} jemputan dihantar.",
   "games.overCap.line": "Permainan ini dibuka dengan {places} tempat, lebih daripada tempahan anda: {booked} pemain, termasuk anda. Ia tidak menerima sesiapa melebihi itu, tiada sesiapa yang sudah ada dikeluarkan, dan tiada caj tambahan.",

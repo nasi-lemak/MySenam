@@ -247,6 +247,24 @@ describe("the hosting form", () => {
     expect(posts("/api/games")[0].body).not.toHaveProperty("inviteFrom");
   });
 
+  it("B166: weekly repeat offers first-game invitations, unchecked by default", async () => {
+    routes["/api/my/bookings"] = { body: { bookings: [booking({ seriesCode: "SERIES1" })] } };
+    routes["/api/games/44/again"] = { body: { settings: { gameId: 44, sport: "badminton", venueName: "Arena PJ", date: day, spots: 2, level: null, intensity: "any", autoAccept: false, waitlist: true, visibility: "public", who: "anyone", adultsOnly: false, note: null, title: null, format: null, equipment: [], players: 2 } } };
+    routes["POST /api/games/series"] = { body: { series: { games: [] }, invited: 1 } };
+    window.history.replaceState(null, "", "/games?booking=MS-NEW1&again=44");
+    render(<GamesPage />);
+    await settle();
+    await settle();
+    fireEvent.click(document.querySelector('input[name="weekly"]')!);
+    const invite = within(screen.getByTestId("organise-again-invite")).getByRole("checkbox") as HTMLInputElement;
+    expect(invite.checked).toBe(false);
+    expect(screen.getByTestId("organise-again-invite").textContent).toContain("first game only");
+    fireEvent.click(invite);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start the weekly game and invite" })));
+    expect(posts("/api/games/series")[0].body).toMatchObject({ bookingCode: "MS-NEW1", inviteFrom: 44 });
+    expect(screen.getByText("Weekly game set up: a game on each date of the booking. 1 invitation sent.")).toBeTruthy();
+  });
+
   it("offers Organise again on a game played, which finds the next free time and goes there", async () => {
     mine.hosting = [game({ id: 30, yours: true, date: addDays(todayISO(), -2), players: [] })];
     routes["/api/games/30/again"] = { body: { url: "/venue/1?date=2026-12-18&sport=badminton&court=3&start=1200&minutes=120&host=1&again=30" } };

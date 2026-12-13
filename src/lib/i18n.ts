@@ -578,6 +578,8 @@ const EN = {
   "games.again.invite_other": "Also invite the {n} players from that game again",
   "games.again.inviteHint": "Each is sent an invitation once the game is open, by the usual rules: anybody who cannot be invited now, or cannot join this game, is passed over.",
   "games.again.openAndInvite": "Open the game and send the invitations",
+  "games.again.weeklyInviteHint": "Invite eligible previous players to the first game only. Current members of the selected group receive its usual roll call instead. Nobody is automatically joined.",
+  "games.again.openWeeklyAndInvite": "Start the weekly game and invite",
   "games.again.invited_one": "{n} invitation sent.",
   "games.again.invited_other": "{n} invitations sent.",
   "games.overCap.line": "This game was opened with {places} places, more than your booking is for: {booked} players, you included. It takes nobody beyond that, nobody already in it is taken out, and nothing more is charged.",

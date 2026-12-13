@@ -14,7 +14,7 @@ import { againSettings, gameById, gamePlayers, openGame, organiseAgainLink } fro
 import { playDashboard } from "../src/lib/play-dashboard";
 import { blockPlayer } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
-import { createBooking, listVenues } from "../src/lib/store";
+import { createBooking, createBookingSeries, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 
 /**
@@ -217,6 +217,29 @@ describe("organising a game again", () => {
     for (const p of [blocker, noShow, child, leaver]) expect(rows.find((r) => r.userId === p.id)).toBeUndefined();
     // The old game is left exactly as it was.
     expect(await gameById(game.id)).toMatchObject({ joined: game.joined, status: game.status });
+  });
+
+  it("B166: a weekly series invites eligible previous players only to its first game, and a retry does not invite again", async () => {
+    const { host, game, came, alsoCame } = await playedGame(14);
+    const booked = await createBookingSeries({ courtId: courts[0], date: addDays(todayISO(), 5), weeks: 2, hours: [14], name: host.name, phone: host.phone, userId: host.id });
+    if (!booked.ok) throw new Error(booked.error);
+    const route = await import("../src/app/api/games/series/route");
+    const body = { bookingCode: booked.bookings[1].code, spots: 5, level: null, share: 0, inviteFrom: game.id };
+    const open = () => route.POST(req("http://localhost/api/games/series", host.cookie, body));
+    const res = await open();
+    expect(res.status).toBe(201);
+    const answer = await res.json();
+    expect(answer.invited).toBe(2);
+    expect(answer.series.games).toHaveLength(2);
+    const [first, later] = answer.series.games;
+    expect(first.date < later.date).toBe(true);
+    const players = await gamePlayers(first.id);
+    expect(players.map((p) => p.userId).sort()).toEqual([came.id, alsoCame.id].sort());
+    expect(players.every((p) => p.status === "invited" && !p.paid)).toBe(true);
+    expect(await gamePlayers(later.id)).toEqual([]);
+    expect((await open()).status).toBe(400);
+    expect(await gamePlayers(first.id)).toHaveLength(2);
+    expect(await gamePlayers(later.id)).toEqual([]);
   });
 
   it("invites nobody from a game that is not the host's own", async () => {
