@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDomain, monthIsPartial, venueOpportunities, opportunityScenario } from "../src/lib/report-visuals";
+import { chartDomain, monthIsPartial, venueOpportunities, opportunityScenario, summariseOpportunityDates, opportunityPromoWindow } from "../src/lib/report-visuals";
 
 describe("report visualisation accuracy", () => {
   it("retains a zero baseline and supports negative collections", () => {
@@ -43,5 +43,31 @@ describe("venue opportunities", () => {
     expect(opportunityScenario(64, -1, 15)).toBe(0);
     expect(opportunityScenario(64, 20, -1)).toBe(0);
     expect(opportunityScenario(64, 20, Infinity)).toBe(0);
+  });
+});
+
+
+describe("recurring opportunities", () => {
+  const range = { from: "2026-10-01", to: "2026-10-31" };
+  const cells = [{ weekday: 0, hour: 14, openHours: 80, bookedHours: 16 }];
+  it("counts distinct open dates, not court rows", () => {
+    const dates = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"];
+    const evidence = summariseOpportunityDates(dates.flatMap((date, i) => [
+      { date, weekday: 0, hour: 14, openHours: 10, bookedHours: i === 3 ? 8 : 0 },
+      { date, weekday: 0, hour: 14, openHours: 10, bookedHours: i === 3 ? 8 : 0 },
+    ]));
+    expect(evidence).toEqual([{ weekday: 0, hour: 14, openDates: 4, lowDates: 3, highDates: 0 }]);
+    expect(venueOpportunities(cells, range, "2026-11-01", evidence)).toHaveLength(1);
+    expect(venueOpportunities(cells, range, "2026-11-01", [{ ...evidence[0], lowDates: 2 }])).toEqual([]);
+    expect(venueOpportunities(cells, range, "2026-11-01", [])).toEqual([]);
+  });
+  it("limits promotion suggestions to validated ordinary hours and maps Monday to 1", () => {
+    expect(opportunityPromoWindow(0, 14)).toEqual({ days: [1], fromTime: "14:00", untilTime: "15:00" });
+    expect(opportunityPromoWindow(6, 22)?.days).toEqual([0]);
+    expect(opportunityPromoWindow(0, 24)).toBeNull();
+    expect(opportunityPromoWindow(-1, 14)).toBeNull();
+  });
+  it("does not return infinite hypothetical revenue", () => {
+    expect(opportunityScenario(100, 100, Number.MAX_VALUE)).toBe(0);
   });
 });

@@ -39,6 +39,8 @@ import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter
 import { PassProducts, productTerms } from "./PassProducts";
 import { useStaffRole } from "./useStaffRole";
 import { useAnnounce } from "./useAnnounce";
+import { placeParam, useAddressed } from "./place";
+import { opportunityPromoWindow } from "@/lib/report-visuals";
 
 /* ---------------- Credit tab ---------------- */
 
@@ -889,7 +891,12 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const [confirmDialog, ask] = useConfirm();
   // Making, withdrawing and combining promo codes are a manager's (lib/roles.ts).
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 0, (id) => venues.some((v) => v.id === id));
+  const [opportunityDraft, setOpportunityDraft] = useState(() => {
+    const day = placeParam("oppDay"), hour = placeParam("oppHour");
+    const target = Number(placeParam("venue"));
+    return may("promos") && day !== null && hour !== null && target === venueId && venues.some((v) => v.id === target) ? opportunityPromoWindow(Number(day), Number(hour)) : null;
+  });
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -913,9 +920,9 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     // Not with a concession price unless said (lib/discounts.ts).
     combinable: false,
     // An off-peak code: no days ticked is any day; no times is all day (the venue's time).
-    days: [] as number[],
-    fromTime: "",
-    untilTime: "",
+    days: opportunityDraft?.days ?? [],
+    fromTime: opportunityDraft?.fromTime ?? "",
+    untilTime: opportunityDraft?.untilTime ?? "",
     // Only for a customer's first booking here (or at any branch, for a code that covers others).
     firstTime: false,
     // Other branches of the business where it is also good.
@@ -1037,7 +1044,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="border-t border-slate-200 pt-6">
+    <section id="venue-promotions" className="scroll-mt-4 border-t border-slate-200 pt-6">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("cr.promosTitle")}</h2>
         <HelpTip place="credit.promos" venueId={venueId} />
@@ -1058,6 +1065,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       )}
 
       <ManagerOnly may="promos">
+        {opportunityDraft && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600" data-testid="opportunity-promo-draft"><span>{t("rpt.opp.draftNote")}</span><button type="button" className="text-brand-700 underline" onClick={() => { setOpportunityDraft(null); setForm((old) => ({ ...old, days: [], fromTime: "", untilTime: "" })); }}>{t("rpt.opp.clearDraft")}</button></div>}
       {copiedFrom && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900" data-testid="promo-copy-note">
           <span>{t("cr.promoCopyNote", { code: copiedFrom })}</span>

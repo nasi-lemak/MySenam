@@ -12,6 +12,7 @@ import { venueZoneOf } from "./zones";
 import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
 import { hireDepositsHeld } from "./hire-deposits";
 import { BOOKING_CHANNELS, type BookingChannel } from "./booking-source";
+import { summariseOpportunityDates, type OpportunityDate, type OpportunityEvidence } from "./report-visuals";
 
 /**
  * Reporting for the person who pays for the software.
@@ -213,6 +214,8 @@ export interface VenueReport {
   byHour: HourLine[];
   /** How full each hour of each weekday was on the courts' floor; only hours some court was open or booked. */
   byWeekdayHour: SlotFullness[];
+  /** Distinct open dates and qualifying dates per weekday/hour; only for completed periods. */
+  opportunityEvidence?: OpportunityEvidence[];
   liabilities: {
     /** Entries sold and not yet spent on live passes: hours the venue owes. */
     passEntriesUnspent: number;
@@ -502,7 +505,7 @@ function intoHours(spans: Span[], into: Map<number, number>): void {
  * the week was: an empty Tuesday afternoon reads as empty, not as missing.
  * Shared facilities are measured in places elsewhere and are not in it.
  */
-export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<string>): SlotFullness[] {
+export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<string>, daily?: Map<string, OpportunityDate>): SlotFullness[] {
   const on = new Set(dates);
   const { spacesOf, floor } = floorOf(records.cover);
   const pieces = records.courts.filter((c) => floor.has(c.id)).map((c) => c.id);
@@ -539,6 +542,13 @@ export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<strin
       intoHours(booked, bookedBy);
       for (const [hour, minutes] of openBy) cell(weekday, hour).openHours += minutes / 60;
       for (const [hour, minutes] of bookedBy) cell(weekday, hour).bookedHours += minutes / 60;
+      if (daily) for (const [hour, minutes] of openBy) {
+        const key = `${date}:${hour}`;
+        const entry = daily.get(key) ?? { date, weekday, hour, bookedHours: 0, openHours: 0 };
+        entry.openHours += minutes / 60;
+        entry.bookedHours += (bookedBy.get(hour) ?? 0) / 60;
+        daily.set(key, entry);
+      }
     }
   }
   return [...cells.values()].sort((a, b) => a.weekday - b.weekday || a.hour - b.hour);
@@ -1219,6 +1229,8 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
 
   const exclusive = courts.filter((c) => c.capacity === 1).map((c) => c.id);
   const floorTakings = byCourt.filter((c) => exclusive.includes(c.courtId)).reduce((n, c) => n + Number(c.expected), 0);
+  const daily = days >= 28 && to < todayISO(zone) ? new Map<string, OpportunityDate>() : undefined;
+  const byWeekdayHour = fullnessByWeekdayHour(records, daysOf(from, to), daily);
 
   return {
     venueId,
@@ -1258,7 +1270,8 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
     byCourt,
     byMonth,
     byHour,
-    byWeekdayHour: fullnessByWeekdayHour(records, daysOf(from, to)),
+    byWeekdayHour,
+    opportunityEvidence: daily ? summariseOpportunityDates([...daily.values()]) : [],
     liabilities: {
       passEntriesUnspent,
       passesLive,
