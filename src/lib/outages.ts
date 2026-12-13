@@ -493,6 +493,24 @@ export async function outagesMissingLateHours(venueIds: number[] | null): Promis
   return out;
 }
 
+/** Snapshot the uncovered late minutes before an hours edit. Existing historical gaps remain on the repair worklist. */
+export async function lateOutageGapsBefore(venueIds: number[]): Promise<Map<number, Span[]>> {
+  return new Map((await outagesMissingLateHours(venueIds)).map(({ outage, gaps }) => [outage.id, gaps]));
+}
+
+/** A new gap must not become bookable. Call after the tentative hours write, in the same
+ * serializable transaction; throw to undo the edit, not to cancel any existing commitment.
+ * Existing gaps may still be repaired with the established outage repair workflow.
+ */
+export class NewOutageGap extends Error {}
+
+export async function refuseNewOutageGaps(venueIds: number[], before: Map<number, Span[]>): Promise<void> {
+  for (const { outage, gaps } of await outagesMissingLateHours(venueIds)) {
+    if (gaps.some((gap) => freeWithin(gap, before.get(outage.id) ?? []).length > 0))
+      throw new NewOutageGap(`The new hours on ${outage.endsOn} would leave part of the outage on ${outage.courtName} open for booking. Keep the existing hours, or review the outage before changing them.`);
+  }
+}
+
 /** What is in the way in those hours: bookings and classes to list, and anything else that holds them. */
 async function inTheWay(held: Occupant[], outageId: number, gaps: Span[]): Promise<{ list: Affected[]; busy: Span[] }> {
   const db = getDb();
