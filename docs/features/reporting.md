@@ -410,3 +410,12 @@ and one's own password, the platform owner's running of the install itself
 storefronts, venue applications, the platform's invoices), a draft branch
 added, and the set-up checklist. `tests/activity-labels.test.ts` fails for a
 kind of entry without words, including one chosen by `? :`.
+
+
+## Evidence-based venue opportunities
+
+Single-venue reports can identify aggregate underused and highly booked court-floor slots using the existing weekday/hour report. The observation window must contain at least 28 completed calendar days, end before the venue's local today, and each candidate slot must have at least 20 available court-hours. Low utilisation is at most 25% with at least 15 unsold hours; high utilisation is at least 90%. At most one of each is shown. These are aggregate observations, not proof of recurring demand, causation or attendance. No separate data collection, external AI, background job or automatic action is introduced.
+
+The optional scenario calculator multiplies additional hours (bounded by the observed unsold capacity) by an operator-entered price. It is hypothetical booked value, not profit or a forecast, and makes no automatic changes.
+
+The monthly chart presents booked value and collected amounts independently: outstanding cannot be derived by subtraction because adjustments, passes and late cancellation receipts affect the figures. Partial months are marked, negative values are supported and zero has no positive bar height. The weekday/hour grid includes a colour scale and touch/keyboard detail inspection.

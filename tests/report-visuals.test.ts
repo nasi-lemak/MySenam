@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { chartDomain, monthIsPartial, venueOpportunities, opportunityScenario } from "../src/lib/report-visuals";
+
+describe("report visualisation accuracy", () => {
+  it("retains a zero baseline and supports negative collections", () => {
+    expect(chartDomain([100, 200])).toEqual({ min: 0, max: 200 });
+    expect(chartDomain([100, -20])).toEqual({ min: -20, max: 100 });
+    expect(chartDomain([-20])).toEqual({ min: -20, max: 0 });
+    expect(chartDomain([0])).toEqual({ min: 0, max: 1 });
+  });
+  it("marks partial calendar months, including leap years", () => {
+    expect(monthIsPartial("2028-02", { from: "2028-02-01", to: "2028-02-29" })).toBe(false);
+    expect(monthIsPartial("2028-02", { from: "2028-02-01", to: "2028-02-28" })).toBe(true);
+    expect(monthIsPartial("2028-02", { from: "2028-02-02", to: "2028-03-01" })).toBe(true);
+  });
+});
+
+describe("venue opportunities", () => {
+  const range = { from: "2026-10-01", to: "2026-10-31" };
+  const today = "2026-11-01";
+  const cells = [
+    { weekday: 0, hour: 14, openHours: 80, bookedHours: 16 },
+    { weekday: 1, hour: 14, openHours: 5, bookedHours: 0 },
+    { weekday: 5, hour: 19, openHours: 40, bookedHours: 38 },
+    { weekday: 6, hour: 19, openHours: 40, bookedHours: 45 },
+  ];
+  it("selects evidence-backed low and high utilisation slots only", () => {
+    const result = venueOpportunities(cells, range, today);
+    expect(result.map((r) => r.kind)).toEqual(["low", "high"]);
+    expect(result[0].unsoldHours).toBe(64);
+    expect(result[0].fraction).toBe(0.2);
+    expect(result[1].fraction).toBe(0.95);
+  });
+  it("suppresses incomplete, future, short and sparse periods", () => {
+    expect(venueOpportunities(cells, range, "2026-10-31")).toEqual([]);
+    expect(venueOpportunities(cells, range, "2026-10-30")).toEqual([]);
+    expect(venueOpportunities(cells, { ...range, from: "2026-10-15" }, today)).toEqual([]);
+    expect(venueOpportunities([cells[1]], range, today)).toEqual([]);
+  });
+  it("bounds hypothetical revenue by unsold hours and rejects invalid inputs", () => {
+    expect(opportunityScenario(64, 20, 15)).toBe(300);
+    expect(opportunityScenario(64, 65, 15)).toBe(0);
+    expect(opportunityScenario(64, -1, 15)).toBe(0);
+    expect(opportunityScenario(64, 20, -1)).toBe(0);
+    expect(opportunityScenario(64, 20, Infinity)).toBe(0);
+  });
+});

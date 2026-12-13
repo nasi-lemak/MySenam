@@ -5,6 +5,29 @@
 import type en from "../reports";
 
 const zh: Record<keyof typeof en, string> = {
+  // Reporting visualisation and evidence-based opportunities
+  "rpt.viz.monthNote": "预订金额和实收金额是独立指标，并非付款构成。次卡、调整和取消订单的收款可能导致两者不同。",
+  "rpt.viz.partial": "非完整月份",
+  "rpt.viz.values": "查看各小时准确数值",
+  "rpt.viz.hour": "小时",
+  "rpt.viz.occupancyLegend": "使用率色阶",
+  "rpt.viz.closed": "关闭",
+  "rpt.viz.opportunities": "场馆经营机会",
+  "rpt.viz.evidence": "所选期间：{from} 至 {to}。场地预订使用率，并非实际出席率。至少需要28个完整日及每时段20个可售场地小时。",
+  "rpt.viz.noOpportunity": "所选期间没有符合条件的机会。请选择具有足够可售小时的完整历史期间。",
+  "rpt.viz.history": "查看过去8个完整星期",
+  "rpt.viz.low": "使用率低：{day}，{hour}",
+  "rpt.viz.high": "使用率高：{day}，{hour}",
+  "rpt.viz.observation": "预订率 {pct}% — 所选期间内 {open} 个可售场地小时中已预订 {booked} 个。",
+  "rpt.viz.lowAction": "可考虑非高峰价格、课程或促销；先检查当地需求和运营成本。",
+  "rpt.viz.highAction": "调整价格或容量前，先查看候补名单和需求。",
+  "rpt.viz.scenario": "新增预订金额情景",
+  "rpt.viz.unsold": "所选期间此时段有 {n} 个未售场地小时。",
+  "rpt.viz.extraHours": "新增售出小时",
+  "rpt.viz.hourPrice": "每小时价格",
+  "rpt.viz.scenarioValue": "假设新增预订金额：{amount}",
+  "rpt.viz.invalidScenario": "请输入非负价格，且新增小时不得超过观察到的未售容量。",
+  "rpt.viz.scenarioNote": "仅为情景示例，并非预测或利润。假设新增预订而非替代现有销售；不含新增成本。",
   // Classes
   "cls.loadFailed": "无法加载课程",
   "cls.scheduleFailed": "无法安排课程",
@@ -199,7 +222,7 @@ const zh: Record<keyof typeof en, string> = {
   "brx.row.cancelledNoShows": "取消与未到场",
   "brx.bySport": "按活动，所有分店",
   "brx.weekGridNote": "所有分店的场地合计，每个小时按该分店的当地时间。",
-  "brx.trendNote": "所有分店的月份相加：每根柱为各分店该月的预订额、已收款和仍欠款之和。",
+  "brx.trendNote": "各分店每月合计：预订金额与实收金额分别显示。",
   "brx.perBranch": "客户、教练报酬、会计、操作记录、各场地及每日各时段按分店显示：请选择一家分店查看。",
   "brx.download": "为所有分店下载（{from} 至 {to}），每类一个文件，带分店列：",
 

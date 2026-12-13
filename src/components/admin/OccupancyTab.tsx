@@ -150,10 +150,10 @@ export function OccupancyTab({
                     return (
                       <td key={d.date} className="p-1 text-center">
                         <div
-                          className={`rounded-md py-1.5 text-xs font-semibold ${heat(pct)}`}
+                          className={`rounded-md py-1.5 text-xs font-semibold ${places > 0 ? heat(pct) : "bg-slate-100 text-slate-500"}`}
                           title={cell?.blocked ? t("occ.cellBlocked", { booked, places, out: cell.blocked }) : t("occ.cell", { booked, places })}
                         >
-                          {booked > 0 ? `${pct}%` : "·"}
+                          {places > 0 ? `${pct}%` : "—"}
                           {cell?.blocked ? <span className="ml-0.5">⛔</span> : null}
                         </div>
                         {/* People let in with no booking that day (lib/entries.ts): a count, apart from the hours booked. */}

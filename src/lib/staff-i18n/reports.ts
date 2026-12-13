@@ -6,6 +6,29 @@
 // (`dreq.`).
 
 const en = {
+  // Reporting visualisation and evidence-based opportunities
+  "rpt.viz.monthNote": "Booked value and collected money are separate measures, not a payment breakdown. Passes, adjustments and cancellation receipts can make them differ.",
+  "rpt.viz.partial": "Partial month",
+  "rpt.viz.values": "View exact hourly values",
+  "rpt.viz.hour": "Hour",
+  "rpt.viz.occupancyLegend": "Occupancy colour scale",
+  "rpt.viz.closed": "Closed",
+  "rpt.viz.opportunities": "Venue opportunities",
+  "rpt.viz.evidence": "Selected period: {from} to {to}. Court-floor booking utilisation, not attendance. Requires at least 28 completed days and 20 available court-hours per slot.",
+  "rpt.viz.noOpportunity": "No qualifying opportunity in this period. Select a completed historical period with enough available hours.",
+  "rpt.viz.history": "Review last 8 completed weeks",
+  "rpt.viz.low": "Underused: {day}, {hour}",
+  "rpt.viz.high": "High utilisation: {day}, {hour}",
+  "rpt.viz.observation": "{pct}% booked — {booked} of {open} available court-hours across the selected period.",
+  "rpt.viz.lowAction": "Consider off-peak pricing, classes or a promotion; check local demand and operating costs first.",
+  "rpt.viz.highAction": "Review waitlists and demand before considering changes to pricing or capacity.",
+  "rpt.viz.scenario": "Additional booked value scenario",
+  "rpt.viz.unsold": "{n} unsold court-hours in this slot during the selected period.",
+  "rpt.viz.extraHours": "Additional hours sold",
+  "rpt.viz.hourPrice": "Price per hour",
+  "rpt.viz.scenarioValue": "Hypothetical additional booked value: {amount}",
+  "rpt.viz.invalidScenario": "Enter a non-negative price and hours within the observed unsold capacity.",
+  "rpt.viz.scenarioNote": "Illustration only, not a forecast or profit. Assumes additional bookings rather than displaced existing sales; excludes incremental costs.",
   // Classes
   "cls.loadFailed": "Failed to load classes",
   "cls.scheduleFailed": "Could not schedule the class",
@@ -203,7 +226,7 @@ const en = {
   "brx.row.cancelledNoShows": "Cancelled and no-shows",
   "brx.bySport": "By activity, all branches",
   "brx.weekGridNote": "Every branch's courts together, each hour in the branch's own time.",
-  "brx.trendNote": "Every branch's months added together: each bar is the branches' booked, collected and still owed for that month.",
+  "brx.trendNote": "Every branch's months added together: booked value and collected money are shown separately.",
   "brx.perBranch": "Customers, coach pay, accounting, the activity log, each court and the hours of the day are shown per branch: choose a branch to see them.",
   "brx.download": "Download for all branches ({from} to {to}), one file of each with a Branch column:",
 

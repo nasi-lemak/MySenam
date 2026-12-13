@@ -5,6 +5,29 @@
 import type en from "../reports";
 
 const ms: Record<keyof typeof en, string> = {
+  // Reporting visualisation and evidence-based opportunities
+  "rpt.viz.monthNote": "Nilai tempahan dan wang dikutip ialah ukuran berasingan, bukan pecahan bayaran. Pas, pelarasan dan resit pembatalan boleh menyebabkan perbezaan.",
+  "rpt.viz.partial": "Sebahagian bulan",
+  "rpt.viz.values": "Lihat nilai tepat setiap jam",
+  "rpt.viz.hour": "Jam",
+  "rpt.viz.occupancyLegend": "Skala warna penggunaan",
+  "rpt.viz.closed": "Tutup",
+  "rpt.viz.opportunities": "Peluang venue",
+  "rpt.viz.evidence": "Tempoh dipilih: {from} hingga {to}. Penggunaan tempahan ruang gelanggang, bukan kehadiran. Memerlukan sekurang-kurangnya 28 hari lengkap dan 20 jam gelanggang tersedia setiap slot.",
+  "rpt.viz.noOpportunity": "Tiada peluang yang memenuhi syarat dalam tempoh ini. Pilih tempoh lampau yang lengkap dengan jam tersedia mencukupi.",
+  "rpt.viz.history": "Semak 8 minggu lengkap terakhir",
+  "rpt.viz.low": "Kurang digunakan: {day}, {hour}",
+  "rpt.viz.high": "Penggunaan tinggi: {day}, {hour}",
+  "rpt.viz.observation": "{pct}% ditempah — {booked} daripada {open} jam gelanggang tersedia dalam tempoh dipilih.",
+  "rpt.viz.lowAction": "Pertimbangkan harga luar waktu puncak, kelas atau promosi; semak permintaan dan kos operasi dahulu.",
+  "rpt.viz.highAction": "Semak senarai menunggu dan permintaan sebelum mengubah harga atau kapasiti.",
+  "rpt.viz.scenario": "Senario nilai tempahan tambahan",
+  "rpt.viz.unsold": "{n} jam gelanggang belum dijual dalam slot ini sepanjang tempoh dipilih.",
+  "rpt.viz.extraHours": "Jam tambahan dijual",
+  "rpt.viz.hourPrice": "Harga sejam",
+  "rpt.viz.scenarioValue": "Anggaran hipotesis nilai tempahan tambahan: {amount}",
+  "rpt.viz.invalidScenario": "Masukkan harga bukan negatif dan jam dalam kapasiti yang belum dijual.",
+  "rpt.viz.scenarioNote": "Ilustrasi sahaja, bukan ramalan atau keuntungan. Mengandaikan tempahan tambahan, bukan menggantikan jualan sedia ada; tidak termasuk kos tambahan.",
   // Classes
   "cls.loadFailed": "Gagal memuatkan kelas",
   "cls.scheduleFailed": "Kelas tidak dapat dijadualkan",
@@ -199,7 +222,7 @@ const ms: Record<keyof typeof en, string> = {
   "brx.row.cancelledNoShows": "Dibatalkan dan tidak hadir",
   "brx.bySport": "Mengikut aktiviti, semua cawangan",
   "brx.weekGridNote": "Gelanggang semua cawangan bersama, setiap jam mengikut waktu tempatan cawangan itu.",
-  "brx.trendNote": "Bulan semua cawangan dicampurkan: setiap bar ialah jumlah tempahan, kutipan dan baki tertunggak cawangan untuk bulan itu.",
+  "brx.trendNote": "Jumlah setiap bulan semua cawangan: nilai tempahan dan wang dikutip ditunjukkan secara berasingan.",
   "brx.perBranch": "Pelanggan, bayaran jurulatih, perakaunan, log aktiviti, setiap gelanggang dan jam dalam sehari ditunjukkan mengikut cawangan: pilih satu cawangan untuk melihatnya.",
   "brx.download": "Muat turun untuk semua cawangan ({from} hingga {to}), satu fail bagi setiap jenis dengan lajur Cawangan:",
 
