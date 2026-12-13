@@ -53,8 +53,8 @@ async function child() {
 
 const lookup = (cookie: string, venueId: number, ph: string) =>
   participantsRoute.GET(
-    new NextRequest(`http://localhost/api/admin/participants?venueId=${venueId}&phone=${encodeURIComponent(ph)}`, {
-      headers: { cookie, "x-forwarded-for": `10.77.${++n % 250}.1` },
+    new NextRequest(`http://localhost/api/admin/participants?venueId=${venueId}`, {
+      headers: { cookie, "X-Booking-Phone": encodeURIComponent(ph), "x-forwarded-for": `10.77.${++n % 250}.1` },
     })
   );
 
