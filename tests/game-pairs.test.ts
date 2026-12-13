@@ -16,6 +16,7 @@ import {
   expireHolds,
   findGames,
   gameById,
+  gameTimeChanged,
   gameForViewer,
   joinWithFriend,
   leaveGame,
@@ -324,22 +325,33 @@ describe("a pair where the host decides", () => {
 });
 
 describe("the rules on who may play apply to the friend", () => {
-  it("refuses a friend who may not be invited, or may not play in the game, in the words of any invitation that cannot be used", async () => {
+  it("accepts a declared adult friend’s own consent without changing discovery preferences, but refuses blocked friends and releases their place", async () => {
     // Not opted in to invitations, and never come across the requester: a stranger to them here (ADR 0016).
     const a = await hostGame({ spots: 3 });
     const me = await person({ adult: true });
     const stranger = await person({ adult: true });
     expect(await joinWithFriend(me, a.game.id, stranger.email)).toMatchObject({ ok: true });
-    expect(await acceptPlayerInvitation(stranger, await tokenFor(stranger.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
+    const before = await getDb().prepare("SELECT discoverable, invitable FROM player_profiles WHERE user_id = ?").get(stranger.id);
+    expect(await acceptPlayerInvitation(stranger, await tokenFor(stranger.email))).toMatchObject({ ok: true, status: "accepted" });
+    expect(await getDb().prepare("SELECT discoverable, invitable FROM player_profiles WHERE user_id = ?").get(stranger.id)).toEqual(before);
+    expect(await places(a.game.id)).toMatchObject({ joined: 2, held: 0 });
 
     // Blocked by the host.
-    const c = await hostGame({ spots: 3 });
+    const c = await hostGame({ spots: 2, waitlist: true });
     const me3 = await person({ adult: true });
     const blocked = await friendly();
     await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(c.host.id, blocked.id);
     expect(await joinWithFriend(me3, c.game.id, blocked.email)).toMatchObject({ ok: true });
-    expect(await acceptPlayerInvitation(blocked, await tokenFor(blocked.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
-    // A refused friend changes nothing: their place is still kept until it is withdrawn, declined or runs out.
+    const waiting = await person({ adult: true });
+    await askToJoin(waiting, c.game.id);
+    const token = await tokenFor(blocked.email);
+    expect(await acceptPlayerInvitation(waiting, token)).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
+    expect(await statusOf(c.game.id, waiting.id)).toBe("waitlisted");
+    const refused = await Promise.all([acceptPlayerInvitation(blocked, token), acceptPlayerInvitation(blocked, token)]);
+    for (const result of refused) expect(result).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
+    expect(await statusOf(c.game.id, waiting.id)).toBe("offered");
+    expect(await statusOf(c.game.id, blocked.id)).toBeUndefined();
+    expect((await gameForViewer(c.game.id, me3.id))?.mine?.friend).toMatchObject({ state: "ended" });
     expect(await places(c.game.id)).toMatchObject({ joined: 1, held: 1 });
   });
 
@@ -350,6 +362,7 @@ describe("the rules on who may play apply to the friend", () => {
     const child = await person({ adult: false });
     expect(await joinWithFriend(me, game.id, child.email)).toMatchObject({ ok: true });
     expect(await acceptPlayerInvitation(child, await tokenFor(child.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
+    expect(await places(game.id)).toMatchObject({ joined: 1, held: 0 });
     await leaveGame(me.id, game.id);
 
     const group = await createGroup(me.id, { name: "Juniors pair", sport });
@@ -372,6 +385,25 @@ describe("the rules on who may play apply to the friend", () => {
     expect(await blockPlayer(game.hostId, me.id, { related: true })).toMatchObject({ ok: true });
     expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: false });
     expect(await mailsTo(friend.email)).toEqual([]);
+  });
+});
+
+describe("pair invitation expiry after a time change (B176)", () => {
+  it("carries a live shortened hold to a later start, capped at the original 24 hours, and never revives expired holds", async () => {
+    const { game } = await hostGame({ spots: 3 });
+    const me = await person({ adult: true });
+    const friend = await friendly();
+    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    const inv = (await invitationOf(game.id, me.id))!;
+    const db = getDb();
+    // Simulate the earlier start having shortened the original invitation deadline.
+    await db.prepare("UPDATE player_invitations SET expires_at = datetime('now', '+10 minutes') WHERE id = ?").run(inv.id);
+    await gameTimeChanged(game.id);
+    expect(await db.prepare("SELECT expires_at = datetime(created_at, '+24 hours') AS full_window FROM player_invitations WHERE id = ?").get(inv.id)).toMatchObject({ full_window: true });
+    await db.prepare("UPDATE player_invitations SET expires_at = datetime('now', '-1 minute') WHERE id = ?").run(inv.id);
+    await gameTimeChanged(game.id);
+    expect(await db.prepare("SELECT expires_at < datetime('now') AS expired FROM player_invitations WHERE id = ?").get(inv.id)).toMatchObject({ expired: true });
+    expect(await acceptPlayerInvitation(friend, await tokenFor(friend.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
   });
 });
 
