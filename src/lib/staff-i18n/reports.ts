@@ -89,7 +89,7 @@ const en = {
   "rpt.demand.bookedValue": "Booked value",
   "rpt.demand.topCodes": "Showing {shown} of {total} codes, ranked by booking count.",
   "rpt.demand.queues": "Recorded waitlist demand",
-  "rpt.demand.queueNote": "Current status of retained queue entries for selected service dates, not a historical snapshot or unique customers. Claimed does not mean paid or attended; expired does not prove lost sales. Retention and unrecorded enquiries limit coverage.",
+  "rpt.demand.queueNote": "Current status of retained queue entries for selected service dates, not a historical snapshot or unique customers. Claimed does not mean paid or attended; expired does not prove lost sales. Retention and unrecorded enquiries limit coverage; setup entries may be included.",
   "rpt.demand.noQueues": "No retained waitlist entries for these dates.",
   "rpt.demand.waiting": "Waiting",
   "rpt.demand.offered": "Offered",

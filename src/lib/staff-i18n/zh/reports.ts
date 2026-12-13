@@ -88,7 +88,7 @@ const zh: Record<keyof typeof en, string> = {
   "rpt.demand.bookedValue": "预订金额",
   "rpt.demand.topCodes": "按预订数排序，显示 {total} 个码中的 {shown} 个。",
   "rpt.demand.queues": "已记录的候补需求",
-  "rpt.demand.queueNote": "所选服务日期内保留的候补记录当前状态，并非历史快照或独立客户数。已领取并非已付款或出席；过期并不证明销售损失。数据保留期限及未记录咨询限制统计范围。",
+  "rpt.demand.queueNote": "所选服务日期内保留的候补记录当前状态，并非历史快照或独立客户数。已领取并非已付款或出席；过期并不证明销售损失。数据保留期限及未记录咨询限制统计范围；可能包含设置阶段的记录。",
   "rpt.demand.noQueues": "所选日期无保留的候补记录。",
   "rpt.demand.waiting": "等待中",
   "rpt.demand.offered": "已发出邀请",

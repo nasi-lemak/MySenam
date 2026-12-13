@@ -88,7 +88,7 @@ const ms: Record<keyof typeof en, string> = {
   "rpt.demand.bookedValue": "Nilai tempahan",
   "rpt.demand.topCodes": "Menunjukkan {shown} daripada {total} kod, mengikut bilangan tempahan.",
   "rpt.demand.queues": "Permintaan senarai menunggu direkodkan",
-  "rpt.demand.queueNote": "Status semasa entri yang masih disimpan bagi tarikh perkhidmatan dipilih, bukan rekod sejarah atau pelanggan unik. Dituntut tidak bermakna dibayar atau hadir; tamat tempoh tidak membuktikan jualan hilang. Pengekalan data dan pertanyaan tidak direkodkan mengehadkan liputan.",
+  "rpt.demand.queueNote": "Status semasa entri yang masih disimpan bagi tarikh perkhidmatan dipilih, bukan rekod sejarah atau pelanggan unik. Dituntut tidak bermakna dibayar atau hadir; tamat tempoh tidak membuktikan jualan hilang. Pengekalan data dan pertanyaan tidak direkodkan mengehadkan liputan; entri persediaan mungkin disertakan.",
   "rpt.demand.noQueues": "Tiada entri senarai menunggu yang masih disimpan untuk tarikh ini.",
   "rpt.demand.waiting": "Menunggu",
   "rpt.demand.offered": "Ditawarkan",
