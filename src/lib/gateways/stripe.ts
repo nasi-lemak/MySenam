@@ -76,6 +76,7 @@ interface Invoice {
   object: "invoice";
   billing_reason?: string;
   amount_paid?: number;
+  status_transitions?: { paid_at?: number | null } | null;
   /** Where API versions before 2025 put it. */
   subscription?: string | null;
   parent?: { subscription_details?: { subscription?: string | null } | null } | null;
@@ -431,7 +432,6 @@ export const stripe: PaymentGateway = {
       // A first charge is its checkout session's; and the venue's other Stripe business is not ours.
       if (!subscriptionId || (object.object === "invoice" && object.billing_reason !== "subscription_cycle"))
         return { billId: null, ignored: true, verify: async () => null };
-      const created = event.created;
       return {
         billId: null,
         subscriptionId,
@@ -440,12 +440,14 @@ export const stripe: PaymentGateway = {
           if (!stripeSignatureValid(body, signature, account.credentials.webhookSecret)) return null;
           if (object.object === "subscription")
             return { kind: "ended", subscriptionId, failed: object.cancellation_details?.reason === "payment_failed" };
+          const paid = object.status_transitions?.paid_at;
+          const paidAt = typeof paid === "number" && Number.isSafeInteger(paid) && paid > 0 && paid <= Math.floor(Date.now() / 1000) ? new Date(paid * 1000).toISOString() : null;
           return {
             kind: "renewed",
             subscriptionId,
             chargeId: object.id,
             amountMinor: object.amount_paid ?? 0,
-            paidAt: created ? new Date(created * 1000).toISOString() : null,
+            paidAt,
           };
         },
       };
