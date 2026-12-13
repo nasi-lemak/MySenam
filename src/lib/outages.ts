@@ -511,6 +511,23 @@ export async function refuseNewOutageGaps(venueIds: number[], before: Map<number
   }
 }
 
+/** Apply an hours edit and its outage safety check atomically. The caller must not
+ * catch a refusal inside a larger transaction that would commit the tentative edit.
+ */
+export async function guardHoursEdit<T extends { ok: boolean }>(venueIds: number[], edit: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await withTransaction(async () => {
+      const before = await lateOutageGapsBefore(venueIds);
+      const saved = await edit();
+      if (saved.ok) await refuseNewOutageGaps(venueIds, before);
+      return saved;
+    });
+  } catch (err) {
+    if (err instanceof NewOutageGap) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
 /** What is in the way in those hours: bookings and classes to list, and anything else that holds them. */
 async function inTheWay(held: Occupant[], outageId: number, gaps: Span[]): Promise<{ list: Affected[]; busy: Span[] }> {
   const db = getDb();
