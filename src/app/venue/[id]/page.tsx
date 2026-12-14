@@ -563,11 +563,10 @@ export default async function VenuePage({
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
       <div id="book" className="scroll-mt-20">
         <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
-        {/* Under the board, not above it: a permission for staff at the counter, which nobody booking online needs. */}
-        {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <div className="mt-4"><CounterPromoProof venueId={venue.id} /></div>}
       </div>
-      {/* Booking at the counter with a first-time code instead (docs/features/pricing.md, B162): after the grid, which comes first. */}
-      {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <CounterPromoProof venueId={venue.id} />}
+      {/* Booking at the counter with a first-time code instead (docs/features/pricing.md, B162): under the board, not above
+          it, a permission for staff at the counter, which nobody booking online needs. */}
+      {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <div className="mt-4"><CounterPromoProof venueId={venue.id} /></div>}
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (
