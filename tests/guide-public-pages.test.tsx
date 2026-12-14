@@ -66,7 +66,7 @@ describe("the picker page", () => {
     expect(d.querySelectorAll("h1").length).toBe(1);
     expect(d.querySelector("h1")!.textContent).toBe("Run your venue. We'll handle the bookings.");
     // The sales page's sections, in order (docs/features/venue-guide.md#the-sales-page).
-    expect([...d.querySelectorAll("h2")].map((h) => h.id)).toEqual(["fit-h", "everything-h", "see-it-h", "pricing-h", "get-started-h", "integrations-h", "ai-h", "faq-h", "final-h"]);
+    expect([...d.querySelectorAll("h2")].map((h) => h.id)).toEqual(["fit-h", "everything-h", "interactive-demo-h", "see-it-h", "pricing-h", "get-started-h", "integrations-h", "ai-h", "faq-h", "final-h"]);
     const boxes = [...d.querySelectorAll('input[name="types"]')] as HTMLInputElement[];
     expect(boxes.map((b) => b.value)).toEqual([...BUSINESS_TYPE_IDS]);
     expect(boxes.some((b) => b.hasAttribute("checked"))).toBe(false);

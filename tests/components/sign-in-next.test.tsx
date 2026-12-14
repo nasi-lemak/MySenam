@@ -133,7 +133,8 @@ describe("a venue's pass or membership, with no phone on the account", () => {
   it("adds the phone and comes back to the venue", async () => {
     const pass = { id: 1, venueId: 4, name: "Ten entries", sport: null, coachId: null, coachName: null, kind: "session", entries: 10, entryMinutes: null, maxMinutes: null, scope: "booking", price: 100, validDays: 90, soldOnline: true, dayPass: false } as PassProduct;
     await show(<BuyPass venueId={4} products={[pass]} standing="noPhone" />);
-    expect(screen.getByRole("link", { name: /phone/i }).getAttribute("href")).toBe("/account/phone?next=%2Fvenue%2F4");
+    // Back to the venue's passes (its `#passes` part, day-pass discovery), the anchor encoded with the rest of `next`.
+    expect(screen.getByRole("link", { name: /phone/i }).getAttribute("href")).toBe("/account/phone?next=%2Fvenue%2F4%23passes");
     cleanup();
     const plans = [{ id: 7, venueId: 4, name: "Quarterly", months: 3, price: 120 }] as MembershipPlan[];
     await show(<JoinMembership venueId={4} plans={plans} standing={{ kind: "noPhone" }} />);
