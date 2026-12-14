@@ -25,14 +25,14 @@ export function standingGroupBooking(row: Pick<BookingMatch, "status" | "payment
 }
 
 /** A direct owner, exact proposed time and public venue are required. Do not infer ownership from a phone or email. */
-export async function linkGroupBooking(id: string, ownerId: number, scope?: number[]): Promise<boolean> {
+export async function linkGroupBooking(id: string, ownerId: number, scope?: number[], revision = 0): Promise<boolean> {
   if (!validPlanToken(id)) return false;
   return withTransaction(async () => {
     const db = getDb();
     const plan = await db.prepare(`
       SELECT choices, dates, selected_option, proposed_venue_id, proposed_court_id, proposed_start_min, booking_linked_at, linked_booking_id
-      FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() FOR UPDATE
-    `).get(id, ownerId) as {
+      FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND recovery_revision = ? FOR UPDATE
+    `).get(id, ownerId, revision) as {
       choices: string; dates: string; selected_option: number | null; proposed_venue_id: number | null;
       proposed_court_id: number | null; proposed_start_min: number | null; booking_linked_at: string | null; linked_booking_id: number | null;
     } | undefined;
