@@ -8,7 +8,7 @@ import { venueZoneOf } from "./zones";
 
 /**
  * The next free time on a venue card (docs/features/discovery.md#the-next-free-time-on-a-card): for each venue on a
- * page, the earliest start court search offers for one activity and one length, looked for over the venue's own today
+ * page, the earliest publicly bookable board start for one activity and one length, looked for over the venue's own today
  * and the days after it, so a card can say *Next available today 6:30 PM* and open the booking form with it picked.
  *
  * Nothing of its own: each answer is `searchAvailability`'s, so opening hours, closures, each court's hours, rules,
@@ -18,7 +18,7 @@ import { venueZoneOf } from "./zones";
  * so neither gets one. Nothing is held: the booking form checks the time again, as it does every time.
  *
  * Bounded: at most `NEXT_FREE_MAX_VENUES` venues and `NEXT_FREE_MAX_SEARCHES` searches a call, each search over every
- * venue still without a time for one activity and day, so a page of cards costs a few searches, not one a card.
+ * venue still without a settled time for one activity and day, so a page of cards costs a few searches, not one a card.
  */
 
 /** How many days are looked at: the venue's today and the six after it, each said as today, tomorrow or its weekday. */
@@ -27,8 +27,6 @@ export const NEXT_FREE_DAYS = 7;
 export const NEXT_FREE_MAX_VENUES = 24;
 /** The most searches one call makes, whatever was asked; a venue not reached by then has no time to say. */
 export const NEXT_FREE_MAX_SEARCHES = 14;
-/** A search returns at most this many venue-and-start results; a full answer is asked again for the venues it left out. */
-const SEARCH_LIMIT = 200;
 
 export interface NextFreeAsk {
   venueId: number;
@@ -86,18 +84,34 @@ export async function nextFreeTimes(asks: NextFreeAsk[], opts: { minutes?: numbe
 
   let searches = 0;
   for (const g of groups.values()) {
-    for (let day = 0; day < NEXT_FREE_DAYS; day++) {
+    let checkedThrough: string | null = null;
+    for (let day = 0; day < NEXT_FREE_DAYS && searches < NEXT_FREE_MAX_SEARCHES; day++) {
       const date = addDays(g.today, day);
-      let left = g.ids.filter((id) => out.get(id) === null);
-      while (left.length > 0 && searches < NEXT_FREE_MAX_SEARCHES) {
-        searches++;
-        const found = await searchAvailability({ sport: g.sport, date, venueIds: left, minutes, limit: SEARCH_LIMIT });
-        for (const r of found) if (out.get(r.venue.id) === null && r.needs === null) out.set(r.venue.id, said(r, g.sport, date, day));
-        // A full answer may have stopped short of some venues' times that day: those are asked again, the rest move on.
-        const reached = new Set(found.map((r) => r.venue.id));
-        left = found.length < SEARCH_LIMIT ? [] : left.filter((id) => out.get(id) === null && !reached.has(id));
+      // A late start on the previous business date can fall on this calendar
+      // date. Compare it with this date's own starts (possibly on other courts).
+      const left = g.ids.filter((id) => {
+        const current = out.get(id);
+        return !current || current.startsOn >= date;
+      });
+      if (left.length === 0) break;
+      searches++;
+      const found = await searchAvailability({ sport: g.sport, date, venueIds: left, minutes, limit: NEXT_FREE_MAX_VENUES }, "venue-card");
+      for (const r of found) {
+        const candidate = said(r, g.sport, date, day);
+        const current = out.get(r.venue.id);
+        if (!current || candidate.startsOn < current.startsOn ||
+            (candidate.startsOn === current.startsOn && (candidate.clockMin < current.clockMin ||
+              (candidate.clockMin === current.clockMin && candidate.totalPrice < current.totalPrice)))) {
+          out.set(r.venue.id, candidate);
+        }
       }
-      if (searches >= NEXT_FREE_MAX_SEARCHES || g.ids.every((id) => out.get(id) !== null)) break;
+      checkedThrough = date;
+    }
+    // Don't call a provisional overnight candidate the earliest if its own
+    // calendar day was outside the horizon or wasn't searched within the cap.
+    for (const id of g.ids) {
+      const current = out.get(id);
+      if (current && (!checkedThrough || current.startsOn > checkedThrough)) out.set(id, null);
     }
   }
   return out;
