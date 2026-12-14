@@ -1449,6 +1449,8 @@ export async function getAvailability(
       slots.push({
         minute,
         hour: hoursOf(minute),
+        // A column's price: its time at the court's rates with any lights in it, without fixed prices, minimum charges or
+        // fees, which belong to whole bookings; what `/api/v1` and the AI assistants say a slot costs too.
         rate: priceBooking({ court, date, span: cell, member, rules, pricing: timeOnly, at: now }).total,
         ...(lastMinute > 0 ? { lastMinute } : {}),
         ...(isPeakMinute(date, minute, own) ? { peak: true } : {}),

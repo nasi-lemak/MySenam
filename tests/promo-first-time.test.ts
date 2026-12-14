@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser } from "../src/lib/auth";
-import { issueCounterPromoProof, counterPromoUser, COUNTER_PROMO_MINUTES } from "../src/lib/counter-promo-proof";
+import { issueCounterPromoProof, counterPromoUser, COUNTER_PROMO_MINUTES, offersCounterPromoProof } from "../src/lib/counter-promo-proof";
 import { phoneNumber } from "../src/lib/phone-check";
 import { groupIntoBusiness } from "../src/lib/branches";
 import { getDb } from "../src/lib/db";
@@ -238,6 +238,17 @@ describe("customer-authorized counter promo (B162)", () => {
     const second = await createBooking({ courtId: court[lone], date: day(12), hours: [11], name: me.name, phone: me.phone, by: "staff" });
     if (!second.ok) throw new Error(second.error);
     expect(await applyPromo(second.booking.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_FIRST_TIME_ONLY" });
+  });
+
+  it("is offered on a venue's page only where a first-time code is good there now", async () => {
+    const plain = await venueWithCourt("Plain Hall", "0312340109");
+    expect(await offersCounterPromoProof(plain)).toBe(false);
+    await code(plain, "ANYONE5", { firstTime: false });
+    expect(await offersCounterPromoProof(plain)).toBe(false);
+    await code(plain, "FIRST5");
+    expect(await offersCounterPromoProof(plain)).toBe(true);
+    // Past its last date it offers nothing.
+    expect(await offersCounterPromoProof(plain, day(91))).toBe(false);
   });
 
   it("does not accept counter proof on a customer booking or a different phone", async () => {
