@@ -281,7 +281,9 @@ never delay or prevent exit. Entry is online only; no offline allow-list.
 No customer names, scan values or API tokens are returned in CLI decisions,
 but the cloud retains its existing audit events. The local process does not
 maintain a credential database. Use the real controller vendor's certified
-hardware and installer. No physical access integration has been commissioned.
+hardware and installer. Five focused access tests passed in isolated Node 22 with hash-matched source
+and mocked HTTP responses. Full edge/app regression and real controller
+commissioning remain outstanding.
 
 ## Tests and limitations
 
