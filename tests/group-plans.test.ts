@@ -11,6 +11,9 @@ vi.mock("next/headers", () => ({
 import { POST as create } from "../src/app/api/plans/route";
 import { POST as propose } from "../src/app/api/plans/[id]/court/route";
 import { POST as shareBooking } from "../src/app/api/plans/[id]/booking/route";
+import { GET as calendar } from "../src/app/api/plans/[id]/calendar/route";
+import { GET as host } from "../src/app/api/plans/[id]/host/route";
+import { groupPlanGoogleCalendar, groupPlanIcs } from "../src/lib/group-plan-calendar";
 import { linkGroupBooking, standingGroupBooking } from "../src/lib/group-plan-booking";
 import { groupCourtProposal, proposeGroupCourt, readCourtProposal } from "../src/lib/group-plan-court";
 import { createBooking, createCourt, createVenue } from "../src/lib/store";
@@ -204,16 +207,53 @@ describe("group date polls", () => {
     expect(publicPlan.linked).toBe(true);
     expect(publicPlan).not.toHaveProperty("linked_booking_id");
     const shared = await groupCourtProposal(publicPlan);
-    expect(shared).toEqual({ venueName: "Group booking arena", courtName: "Court B", startMin: 1080, endMin: 1140, state: "confirmed", path: null });
+    expect(shared).toEqual({ venueName: "Group booking arena", courtName: "Court B", startMin: 1080, endMin: 1140, state: "confirmed", calendarAvailable: true, path: null });
     expect(JSON.stringify(shared)).not.toContain(booking.code);
     expect(JSON.stringify(shared)).not.toContain(booking.phone);
+    const calendarPath = `/api/plans/${id}/calendar`;
+    const event = await calendar(request(calendarPath, "GET"), context);
+    expect(event.status).toBe(200);
+    expect(event.headers.get("content-type")).toContain("text/calendar");
+    expect(event.headers.get("cache-control")).toContain("no-store");
+    const ics = await event.text();
+    expect(ics).toContain("SUMMARY:Court B @ Group booking arena");
+    for (const secret of [booking.code, booking.phone, id]) expect(ics).not.toContain(secret);
+    const google = await calendar(request(calendarPath + "?format=google", "GET"), context);
+    expect(google.status).toBe(303);
+    expect(new URL(google.headers.get("location")!).hostname).toBe("calendar.google.com");
+    expect(google.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(google.headers.get("location")).not.toContain(id);
+
+    const hostPath = `/api/plans/${id}/host`;
+    expect((await host(request(hostPath, "GET"), context)).status).toBe(404);
+    expect((await host(request(hostPath, "GET", undefined, other.cookie), context)).status).toBe(404);
+    const handoff = await host(request(hostPath, "GET", undefined, organiser.cookie), context);
+    expect(handoff.status).toBe(303);
+    expect(handoff.headers.get("location")).toBe(`/games?booking=${encodeURIComponent(booking.code)}&groupPlan=1`);
     expect((await propose(request(`/api/plans/${id}/court`, "POST", { ...choice, startMin: 1140 }, organiser.cookie), context)).status).toBe(409);
 
     await getDb().prepare("UPDATE bookings SET user_id = ? WHERE id = ?").run(other.id, booking.id);
     expect((await groupCourtProposal(publicPlan))?.state).toBe("unavailable");
     await getDb().prepare("UPDATE bookings SET user_id = ?, status = 'cancelled' WHERE id = ?").run(organiser.id, booking.id);
     expect((await groupCourtProposal(publicPlan))?.state).toBe("unavailable");
+    expect((await calendar(request(calendarPath, "GET"), context)).status).toBe(404);
+    expect((await host(request(hostPath, "GET", undefined, organiser.cookie), context)).status).toBe(404);
     await getDb().prepare("UPDATE venues SET access = 'private' WHERE id = ?").run(venue.venue.id);
     expect(await groupCourtProposal(publicPlan)).toBeNull();
+  });
+  it("exports a timezone-correct calendar without a raw link or injected calendar fields", () => {
+    const details = { date: "2027-01-10", timeZone: "Asia/Kuala_Lumpur", venueName: "Arena, PJ",
+      courtName: "Court; A", venueAddress: "Street\rATTENDEE:someone@example.com", startMin: 1080, endMin: 1140 };
+    const id = "a".repeat(36);
+    const file = groupPlanIcs(id, details, new Date("2027-01-01T00:00:00Z"));
+    expect(file).toContain("DTSTART:20270110T100000Z");
+    expect(file).toContain("DTEND:20270110T110000Z");
+    expect(file).toContain("DTSTAMP:20270101T000000Z");
+    expect(file).not.toContain("\r\nATTENDEE:");
+    expect(file).not.toContain(id);
+    expect(file.split("\r\n").every(line => Buffer.byteLength(line) <= 75)).toBe(true);
+    const url = new URL(groupPlanGoogleCalendar(details));
+    expect(url.searchParams.get("dates")).toBe("20270110T100000Z/20270110T110000Z");
+    expect(url.searchParams.has("details")).toBe(false);
   });
 });
