@@ -1318,6 +1318,7 @@ export const TA: Record<Phrase, string> = {
   "classes.full": "நிரம்பியது",
   "classes.left": "{capacity} இல் {left} மீதம்",
   "classes.joinWaitlist": "காத்திருப்புப் பட்டியலில் சேர்",
+  "classes.checkPromo": "குறியீட்டைச் சரிபார்க்கவும்",
   "classes.enrol": "சேர்",
   "classes.queuedTitle": "நீங்கள் காத்திருப்புப் பட்டியலில் உள்ளீர்கள்",
   "classes.queuedBody": "{name} க்கான வரிசையில் எண் {position}.",
