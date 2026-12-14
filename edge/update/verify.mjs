@@ -18,7 +18,7 @@ export function allowedPath(p){
 }
 export function sha256(bytes){return createHash("sha256").update(bytes).digest("hex")}
 function decode(v,max){
-  check(typeof v==="string"&&v.length<=Math.ceil(max/3)*4&&/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(v),"update-base64");
+  check(typeof v==="string"&&v.length<=Math.ceil(max/3)*4&&v.length%4===0&&/^[A-Za-z0-9+/]*={0,2}$/.test(v),"update-base64");
   const b=Buffer.from(v,"base64");check(b.length<=max&&b.toString("base64")===v,"update-base64");return b;
 }
 export function manifestOf(text,policy,now){
