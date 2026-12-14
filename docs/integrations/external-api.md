@@ -545,6 +545,83 @@ to real people. A payment taken on one at the counter makes it real, as for any 
 booking at a live venue. The key list marks it *test key*, and its making is in the
 activity log.
 
+
+### Venue-side multi-brand lighting bridge
+
+The optional standalone Node 22 process in `scripts/iot-bridge.mjs` polls the
+venue's existing read-only occupancy API over outbound HTTPS. A local Home
+Assistant adapter maps physical lighting circuits to approved `light.*` and
+`switch.*` entities; it reads state, sends explicit on/off (never toggle), and
+reads state again. A reported state is not proof of actual illumination.
+
+**Setup (no inbound internet port):**
+
+1. Run Home Assistant and the bridge on a dedicated venue-side host or isolated
+   IoT network. Do not expose Home Assistant to the internet. Use a separate,
+   non-admin Home Assistant account and long-lived token; its permissions may
+   still cover other entities, so dedicate the instance to ordinary court
+   lighting rather than sharing it with door, alarm or building-safety controls.
+2. Create a venue-owned **occupancy** API key. Copy
+   `deploy/iot-bridge.example.json` to a private configuration file. Set
+   the actual venue id, HTTPS MySenam origin, local Home Assistant origin
+   (HTTP only on loopback, otherwise HTTPS with trusted certificate), and
+   map each physical lighting entity to the relevant MySenam court ids.
+   Map every whole/part court that uses the same circuit; do not use a
+   booking-controlled output for walk-in facilities. Create a Home Assistant
+   input_boolean override for each circuit. Turning it on pauses automation;
+   the bridge never changes this override. Do not share a physical output with
+   another controller. Do not put credentials in the JSON or Git.
+3. Set environment variables `MYSENAM_IOT_KEY` and `MYSENAM_HA_TOKEN` via a
+   protected service environment. Run
+   `node scripts/iot-bridge.mjs /path/to/private-config.json --once` to inspect
+   the dry-run logs, then run continuously without `--once` to observe a full
+   booking cycle. Dry-run is the default. Add `--apply` only after the venue
+   approves each mapped lighting circuit. Start with automatic off disabled;
+   enable `autoOff: true` individually only after on-site verification.
+   Run under a dedicated unprivileged account and restart on failure via the
+   local service supervisor. Do not run multiple instances for one circuit.
+4. The bridge reads adjacent business days, pages both booking and occupancy
+   snapshots, checks the venue id and mapped courts, and uses UTC instants
+   with configurable lead/tail minutes. Firm confirmed bookings (including
+   unpaid bookings made on trust), active classes and competitions can
+   request light. Holds, cancellations, test bookings, no-shows, ordinary
+   blocks and outages do not request light. Overlapping sessions keep a
+   shared circuit on. Missing/malformed/stale snapshots send no commands
+   and clear the empty counter. Off requires two consecutive empty
+   successful polls and explicit per-circuit opt-in. Unknown device state
+   or override state means no command. Network failure leaves the current
+   light state alone; it does not use a stale schedule to switch off.
+   There is no guarantee a cloud booking snapshot and local manual control
+   cannot race; physical override, independent safety lighting, staff and
+   on-site verification remain necessary.
+
+**Compatibility, not certification:** the bridge works at the Home Assistant
+light/switch entity boundary. The exact supported models and capabilities
+depend on the installed Home Assistant integration, hub, firmware and network.
+
+| Brand / ecosystem | Integration path to the bridge |
+| --- | --- |
+| Shelly relays and Pro devices | [Shelly](https://www.home-assistant.io/integrations/shelly/) |
+| TP-Link Tapo / Kasa | [TP-Link](https://www.home-assistant.io/integrations/tplink/) |
+| Tuya / Smart Life / compatible OEM | [Tuya](https://www.home-assistant.io/integrations/tuya/) (some cloud-dependent) |
+| SONOFF, Aqara, IKEA and other supported Zigbee switches | [ZHA](https://www.home-assistant.io/integrations/zha/) or [Zigbee2MQTT](https://www.zigbee2mqtt.io/guide/usage/integrations/home_assistant.html) |
+| Philips Hue | [Hue](https://www.home-assistant.io/integrations/hue/) |
+| SwitchBot, Aqara, IKEA, Hue and other supported Matter bridges | [Matter](https://www.home-assistant.io/integrations/matter/) |
+| ESPHome, Tasmota and compatible MQTT controllers | Home Assistant integrations / [MQTT](https://www.home-assistant.io/integrations/mqtt/) |
+| KNX, Modbus, BACnet/PLC systems | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
+
+No native vendor-cloud clients, device discovery in MySenam, lock/PIN
+provisioning, entry relay actuation, HVAC, power metering, emergency lighting,
+fire systems, gate/turnstile control or remote firmware updates are provided by
+this bridge. Do not connect them to switch entities on this controller.
+Commercial lighting circuits require qualified electrical installation and
+appropriately rated contactors and manual controls. The separate entry API
+remains the only MySenam authorization path for integrators; egress must
+never depend on it. No live vendor hardware has been verified. The stand-in
+tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
+suite, runtime and real-hardware commissioning remain outstanding.
+
+
 ## Reserve with Google (readiness only)
 
 Google's Reserve with Google puts a *Book* button on a venue's Google listing,

@@ -103,3 +103,7 @@ The owner delegated five further decisions about devices to the team, which took
 - Webhook addresses added before the amendment must be ticked by a manager to receive the new events.
 - The feed gives a read key the booking as it is when read, not as it was at the event; the webhook gives it as it was.
 - An integrator can try a live venue's API without messaging or charging anybody, and the venue clears what they made.
+
+## Amendment (14 December 2026): optional venue-side lighting bridge
+
+The cloud still sends no hardware commands. A separate, opt-in local process uses the occupancy key to poll and translates fresh snapshots into Home Assistant ordinary lighting commands with manual override and dry-run default. The adapter does not accept door, alarm or other safety-critical entities; a switch entity must still be physically verified. No new server route or credential storage is introduced. See [setup and limits](../../integrations/external-api.md#venue-side-multi-brand-lighting-bridge). Physical integration is not yet verified.
