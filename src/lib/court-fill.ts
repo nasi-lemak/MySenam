@@ -70,7 +70,15 @@ export async function courtFillOffers(admin: Admin, venueId: number, sport: stri
   const out = [];
   for (const row of rows) {
     const p = await promoById(row.promo_id);
-    if (p) out.push({ date: row.play_date, sport: row.sport, startMin: row.start_min, code: p.code, percent: p.value, used: Number(p.used), limit: p.maxUses, status: p.status });
+    if (!p) continue;
+    const activity = await getDb().prepare(`
+      SELECT COUNT(*)::int AS n, COALESCE(SUM(b.total_price), 0)::float AS value,
+             COALESCE(SUM(u.discount), 0)::float AS discount
+      FROM promo_uses u JOIN bookings b ON b.id = u.booking_id JOIN courts c ON c.id = b.court_id
+      WHERE u.promo_id = ? AND c.venue_id = ? AND b.status = 'confirmed' AND b.hold_until IS NULL AND b.test IS NOT TRUE
+    `).get(row.promo_id, venueId) as { n: number; value: number; discount: number };
+    out.push({ date: row.play_date, sport: row.sport, startMin: row.start_min, code: p.code, percent: p.value, used: Number(p.used), limit: p.maxUses, status: p.status,
+      confirmedBookings: Number(activity.n), bookingValue: Number(activity.value), discountGiven: Number(activity.discount) });
   }
   return out;
 }
