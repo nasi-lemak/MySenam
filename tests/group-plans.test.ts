@@ -299,6 +299,29 @@ describe("group date polls", () => {
     expect((await groupCourtProposal((await groupPlan(id, null))!))?.state).toBe("confirmed");
     expect(await getDb().prepare("SELECT status, payment_status FROM bookings WHERE id = ?").get(booking.id))
       .toEqual({ status: "cancelled", payment_status: "paid" });
+    const freshDates = [addDays(todayISO(), 4), addDays(todayISO(), 5)];
+    expect((await recover(request(recoveryPath, "POST", { dates: freshDates, revision: 1 }, organiser.cookie), context)).status).toBe(409);
+    await getDb().prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(replacement.booking.id);
+    expect((await recover(request(recoveryPath, "POST", { dates: freshDates, revision: 1 }, other.cookie), context)).status).toBe(409);
+    expect((await recover(request(recoveryPath, "POST", { dates: [freshDates[0], freshDates[0]], revision: 1 }, organiser.cookie), context)).status).toBe(409);
+    expect((await recover(request(recoveryPath, "POST", { dates: [addDays(todayISO(), -1), freshDates[1]], revision: 1 }, organiser.cookie), context)).status).toBe(409);
+    expect((await recover(request(recoveryPath, "POST", { dates: freshDates, revision: 1, option: 0 }, organiser.cookie), context)).status).toBe(400);
+    expect(await recoverGroupPlan(id, organiser.id, freshDates, 1, [])).toBe(false);
+    expect((await recover(request(recoveryPath, "POST", { dates: freshDates, revision: 1 }, organiser.cookie), context)).status).toBe(200);
+    const repoll = (await groupPlan(id, null))!;
+    expect(repoll).toMatchObject({ id, linked: false, selected: null, revision: 2, pollRevision: 2, closed: false, voted: null });
+    expect(repoll.options.map(o => o.date)).toEqual(freshDates);
+    expect(repoll.options.map(o => o.votes)).toEqual([0, 0]);
+    expect(await getDb().prepare("SELECT dates, vote_totals FROM group_plan_poll_history WHERE plan_id = ? AND poll_revision = 0").get(id))
+      .toEqual({ dates: JSON.stringify(values.dates), vote_totals: JSON.stringify(publicPlan.options.map(o => o.votes)) });
+    expect(await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id)).toEqual(expiry);
+    const pollPath = `/api/plans/${id}`;
+    expect((await vote(request(pollPath, "POST", { option: 0 }), context)).status).toBe(409);
+    expect((await vote(request(pollPath, "POST", { option: 0, revision: 1 }), context)).status).toBe(409);
+    expect((await close(request(pollPath, "PATCH", { option: 0, revision: 1 }, organiser.cookie), context)).status).toBe(404);
+    expect((await vote(request(pollPath, "POST", { option: 1, revision: 2 }), context)).status).toBe(200);
+    expect((await close(request(pollPath, "PATCH", { option: 1, revision: 2 }, organiser.cookie), context)).status).toBe(200);
+    expect((await groupPlan(id, null))?.options.map(o => o.votes)).toEqual([0, 1]);
   });
   it("exports a timezone-correct calendar without a raw link or injected calendar fields", () => {
     const details = { date: "2027-01-10", timeZone: "Asia/Kuala_Lumpur", venueName: "Arena, PJ",

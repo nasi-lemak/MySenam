@@ -17,12 +17,17 @@ export async function POST(req: NextRequest, { params }: Context) {
   if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
-  const { option, revision } = body;
-  if (typeof option !== "number" || !Number.isInteger(option) || option < 0 || option > 2 ||
-      typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647)
-    return NextResponse.json({ error: "Choose a date and current revision." }, { status: 400, headers });
+  const { option, dates, revision } = body;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647)
+    return NextResponse.json({ error: "Choose a current revision." }, { status: 400, headers });
+  let selection: number | string[];
+  if (dates !== undefined && option === undefined && Array.isArray(dates) && dates.length >= 2 && dates.length <= 3 &&
+      dates.every((date): date is string => typeof date === "string")) selection = dates;
+  else if (dates === undefined && typeof option === "number" && Number.isInteger(option) && option >= 0 && option <= 2)
+    selection = option;
+  else return NextResponse.json({ error: "Choose one original date or two to three fresh dates." }, { status: 400, headers });
   const { id } = await params;
-  if (!(await recoverGroupPlan(id, user.id, option, revision, (await storefrontForRequest(req))?.venueIds)))
+  if (!(await recoverGroupPlan(id, user.id, selection, revision, (await storefrontForRequest(req))?.venueIds)))
     return NextResponse.json({ error: "This plan cannot be restarted. Check the previous booking and refresh." }, { status: 409, headers });
   return NextResponse.json({ ok: true }, { headers });
 }

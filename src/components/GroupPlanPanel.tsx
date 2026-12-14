@@ -31,14 +31,17 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
 
   const [recoverError, setRecoverError] = useState(false);
 
-  async function restart(option: number) {
+  const [newDates, setNewDates] = useState(["", "", ""]);
+  const freshDates = newDates.filter(Boolean);
+
+  async function restart(option: number | string[]) {
     if (!window.confirm(t("poll.restartConfirm"))) return;
     setBusy(true);
     setRecoverError(false);
     try {
       const response = await fetch(`/api/plans/${plan.id}/recover`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ option, revision: plan.revision }),
+        body: JSON.stringify({ ...(Array.isArray(option) ? { dates: option } : { option }), revision: plan.revision }),
       });
       if (!response.ok) throw new Error();
       router.refresh();
@@ -134,8 +137,8 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch(`/api/plans/${plan.id}`, option === null ? { method: "PATCH" } : {
-        method: finalise ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ option }),
+      const res = await fetch(`/api/plans/${plan.id}`, {
+        method: finalise || option === null ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ option, revision: plan.revision }),
       });
       if (!res.ok) throw new Error();
       router.refresh();
@@ -161,7 +164,7 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
         {plan.options.map((option, index) => (
           <li key={option.date} className={`space-y-2 rounded-xl border bg-white p-4 ${plan.selected === index ? "border-brand-600" : "border-slate-200"}`}>
             <h2 className="font-semibold">{shortDate(option.date, t.locale, true)}</h2>
-            <p className="text-sm text-slate-600">{t(plan.revision > 0 ? "poll.originalVotes" : "poll.votes", { n: option.votes })}</p>
+            <p className="text-sm text-slate-600">{t(plan.revision > plan.pollRevision ? "poll.originalVotes" : "poll.votes", { n: option.votes })}</p>
             {plan.selected === index && <p className="text-sm font-semibold text-brand-700">{t("poll.selected")}</p>}
             {!option.past && option.date in prices && (
               <p className="text-sm text-slate-700">
@@ -225,7 +228,23 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
                     </button>
                   ))}
                   {recoverError && <p role="alert" className="text-sm text-red-700">{t("poll.restartError")}</p>}
-                  <Link href="/search" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.recoverOther")}</Link>
+                  <form className="space-y-2 border-t border-slate-200 pt-3" onSubmit={e => {
+                    e.preventDefault();
+                    if (freshDates.length >= 2 && new Set(freshDates).size === freshDates.length) void restart(freshDates);
+                  }}>
+                    <h4 className="font-semibold">{t("poll.freshTitle")}</h4>
+                    <p className="text-sm text-slate-600">{t("poll.freshExplain")}</p>
+                    {newDates.map((date, index) => (
+                      <label key={index} className="block text-sm">
+                        {t(index === 2 ? "poll.freshOptionalDate" : "poll.freshDate", { n: index + 1 })}
+                        <input type="date" required={index < 2} value={date} disabled={busy}
+                          onChange={e => setNewDates(previous => previous.map((value, i) => i === index ? e.target.value : value))}
+                          className="block min-h-11 w-full rounded-lg border border-slate-300 px-3" />
+                      </label>
+                    ))}
+                    <button type="submit" disabled={busy || !newDates[0] || !newDates[1] || new Set(freshDates).size !== freshDates.length}
+                      className="min-h-11 rounded-lg bg-brand-600 px-4 font-medium text-white disabled:opacity-60">{t("poll.freshStart")}</button>
+                  </form>
                 </div>
               )}
             </div>

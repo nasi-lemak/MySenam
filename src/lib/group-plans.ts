@@ -10,7 +10,7 @@ export const PLAN_VOTER_COOKIE = "mysenam_plan_voter";
 
 type SharedChoices = Pick<SearchChoices, "sport" | "area" | "fromHour" | "toHour" | "minutes" | "people">;
 interface PlanInput { choices: SharedChoices; dates: string[] }
-interface PlanRow { owner_id: number; choices: string; dates: string; closed: boolean; selected_option: number | null; linked: boolean; recovery_revision: number }
+interface PlanRow { owner_id: number; choices: string; dates: string; closed: boolean; selected_option: number | null; linked: boolean; recovery_revision: number; poll_revision: number }
 
 export interface GroupPlanView {
   id: string;
@@ -20,6 +20,7 @@ export interface GroupPlanView {
   selected: number | null;
   linked: boolean;
   revision: number;
+  pollRevision: number;
   owner: boolean;
   voted: number | null;
 }
@@ -63,7 +64,7 @@ export async function groupPlan(id: string, userId: number | null, voter?: strin
   if (!validPlanToken(id)) return null;
   // The ballot count and the caller's choice come from the same snapshot.
   const db = getDb();
-  const rows = await db.prepare(`SELECT p.owner_id, p.choices, p.dates, p.closed_at IS NOT NULL AS closed, p.selected_option, p.booking_linked_at IS NOT NULL AS linked, p.recovery_revision,
+  const rows = await db.prepare(`SELECT p.owner_id, p.choices, p.dates, p.closed_at IS NOT NULL AS closed, p.selected_option, p.booking_linked_at IS NOT NULL AS linked, p.recovery_revision, p.poll_revision,
       v.option_index, COUNT(v.option_index)::int AS n,
       COALESCE(bool_or(v.voter_key = ?), false) AS mine
     FROM group_plans p LEFT JOIN group_plan_votes v ON v.plan_id = p.id
@@ -74,7 +75,7 @@ export async function groupPlan(id: string, userId: number | null, voter?: strin
   const choices = JSON.parse(row.choices) as SharedChoices;
   const dates = JSON.parse(row.dates) as string[];
   return {
-    id, choices, closed: row.closed, selected: row.selected_option, linked: row.linked, revision: row.recovery_revision, owner: userId === row.owner_id,
+    id, choices, closed: row.closed, selected: row.selected_option, linked: row.linked, revision: row.recovery_revision, pollRevision: row.poll_revision, owner: userId === row.owner_id,
     voted: rows.find(r => r.mine)?.option_index ?? null,
     options: dates.map((date, index) => ({
       date, votes: rows.find(r => r.option_index === index)?.n ?? 0, past: isPastSlot(date, choices.toHour),
@@ -83,13 +84,13 @@ export async function groupPlan(id: string, userId: number | null, voter?: strin
   };
 }
 
-export async function voteOnPlan(id: string, voter: string, option: number): Promise<boolean> {
-  if (!validPlanToken(id) || !validPlanToken(voter) || !integer(option, 0, 2)) return false;
+export async function voteOnPlan(id: string, voter: string, option: number, revision = 0): Promise<boolean> {
+  if (!validPlanToken(id) || !validPlanToken(voter) || !integer(option, 0, 2) || !integer(revision, 0, 2147483647)) return false;
   return withTransaction(async () => {
     const db = getDb();
     const plan = await db.prepare(
-      "SELECT choices, dates FROM group_plans WHERE id = ? AND expires_at > now() AND closed_at IS NULL FOR UPDATE"
-    ).get(id) as Pick<PlanRow, "choices" | "dates"> | undefined;
+      "SELECT choices, dates FROM group_plans WHERE id = ? AND expires_at > now() AND closed_at IS NULL AND recovery_revision = ? FOR UPDATE"
+    ).get(id, revision) as Pick<PlanRow, "choices" | "dates"> | undefined;
     if (!plan) return false;
     const date = (JSON.parse(plan.dates) as string[])[option];
     const { toHour } = JSON.parse(plan.choices) as SharedChoices;
@@ -100,13 +101,13 @@ export async function voteOnPlan(id: string, voter: string, option: number): Pro
   });
 }
 
-export async function closeGroupPlan(id: string, ownerId: number, option: number | null = null): Promise<boolean> {
-  if (!validPlanToken(id) || (option !== null && !integer(option, 0, 2))) return false;
+export async function closeGroupPlan(id: string, ownerId: number, option: number | null = null, revision = 0): Promise<boolean> {
+  if (!validPlanToken(id) || (option !== null && !integer(option, 0, 2)) || !integer(revision, 0, 2147483647)) return false;
   return withTransaction(async () => {
     const db = getDb();
     const plan = await db.prepare(
-      "SELECT choices, dates, closed_at IS NOT NULL AS closed, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() FOR UPDATE"
-    ).get(id, ownerId) as Pick<PlanRow, "choices" | "dates" | "closed" | "selected_option"> | undefined;
+      "SELECT choices, dates, closed_at IS NOT NULL AS closed, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND recovery_revision = ? FOR UPDATE"
+    ).get(id, ownerId, revision) as Pick<PlanRow, "choices" | "dates" | "closed" | "selected_option"> | undefined;
     if (!plan) return false;
     // A retry is safe, but a closed poll cannot be silently changed.
     if (plan.closed) return plan.selected_option === option;
