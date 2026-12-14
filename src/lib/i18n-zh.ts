@@ -5770,6 +5770,7 @@ export const ZH: Record<Phrase, string> = {
   "err.LD_NOT_ON": "该球员不在天梯上。",
   "err.LD_NOT_YOURS": "那不是您的位置。",
   "err.LD_SELF": "您不能挑战自己。",
+  "err.LD_SHARED_ACCOUNT": "双方均由您的账户代表。请联系场馆处理这场比赛。",
   "err.LD_FROZEN_ME": "您已冻结至 {date}：不能挑战任何人。",
   "err.LD_FROZEN_THEM": "{name} 已冻结至 {date}，不能被挑战。",
   "err.LD_NOT_ABOVE": "您只能挑战排名在您之上的球员。",

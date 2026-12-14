@@ -5947,6 +5947,7 @@ const EN = {
   "err.LD_NOT_ON": "That player is not on the ladder.",
   "err.LD_NOT_YOURS": "That is not your place.",
   "err.LD_SELF": "You cannot challenge yourself.",
+  "err.LD_SHARED_ACCOUNT": "Both places are represented by your account. Ask the venue to handle this match.",
   "err.LD_FROZEN_ME": "You are frozen until {date}: you cannot challenge anybody.",
   "err.LD_FROZEN_THEM": "{name} is frozen until {date} and cannot be challenged.",
   "err.LD_NOT_ABOVE": "You can only challenge players ranked above you.",
