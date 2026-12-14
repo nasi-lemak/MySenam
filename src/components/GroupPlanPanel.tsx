@@ -173,6 +173,16 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
               <p role="status" className="font-medium text-sm">
                 {t(proposal?.state === "confirmed" ? "poll.bookingConfirmed" : "poll.bookingUnavailable")}
               </p>
+              {proposal?.calendarAvailable && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <a href={`/api/plans/${plan.id}/calendar?format=ics`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.calendarDownload")}</a>
+                  <a href={`/api/plans/${plan.id}/calendar?format=google`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.googleCalendar")}</a>
+                </div>
+              )}
+              {proposal?.calendarAvailable && <p className="text-sm text-slate-600">{t("poll.calendarSnapshot")}</p>}
+              {plan.owner && proposal?.calendarAvailable && (
+                <a href={`/api/plans/${plan.id}/host`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.hostGame")}</a>
+              )}
               {plan.owner && <Link href="/my-booking" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.manageBooking")}</Link>}
             </div>
           ) : (
