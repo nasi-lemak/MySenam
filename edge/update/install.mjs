@@ -70,7 +70,10 @@ async function stage(root,release,pointer){
       let d=dir;while(d!==tmp){dirs.add(d);d=dirname(d);}
       await writeNew(target,body);
     }
-    for(const dir of [...dirs].sort((a,b)=>b.length-a.length))await syncDir(dir);
+    for(const dir of [...dirs].sort((a,b)=>b.length-a.length)){
+      const handle=await open(dir,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);
+      try{await handle.chmod(0o755);await handle.sync();}finally{await handle.close();}
+    }
     const dest=releasePath(root,pointer);
     // No overwrite or reuse of a release directory; orphan recovery is manual.
     try{await lstat(dest);throw Error("update-release-exists");}catch(e){if(e.code!=="ENOENT")throw e;}
