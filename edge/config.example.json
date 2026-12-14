@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "venueId": 123,
+  "mysenamUrl": "https://mysenam.example",
+  "pollSeconds": 30,
+  "leadMinutes": 5,
+  "tailMinutes": 10,
+  "adapters": [
+    {
+      "id": "court-relay",
+      "kind": "shelly",
+      "url": "http://192.168.50.10",
+      "deviceId": "shellypro4pm-000000000000",
+      "passwordEnv": "MYSENAM_EDGE_SHELLY_PASSWORD"
+    },
+    {
+      "id": "local-mqtt",
+      "kind": "mqtt",
+      "port": 1883,
+      "configDir": "/etc/mysenam-edge/mqtt"
+    },
+    {
+      "id": "optional-ha",
+      "kind": "home-assistant",
+      "url": "http://127.0.0.1:8123",
+      "tokenEnv": "MYSENAM_EDGE_HA_TOKEN"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "court-1",
+      "adapter": "court-relay",
+      "output": 0,
+      "override": 0,
+      "courtIds": [
+        101
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-2",
+      "adapter": "local-mqtt",
+      "output": {
+        "stateTopic": "venue/court2/state",
+        "commandTopic": "venue/court2/set",
+        "format": "plain"
+      },
+      "override": "venue/court2/manual",
+      "courtIds": [
+        102
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-3",
+      "adapter": "optional-ha",
+      "output": "switch.court_3",
+      "override": "input_boolean.court_3_manual",
+      "courtIds": [
+        103
+      ],
+      "autoOff": false
+    }
+  ]
+}

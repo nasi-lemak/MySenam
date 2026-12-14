@@ -1,0 +1,92 @@
+import { assert, integer, origin, configOf, jsonClient, entityPattern, overridePattern } from "./core.mjs";
+import { homeAssistant } from "./adapters/home-assistant.mjs";
+import { shelly, shellyOrigin, shellyRequest } from "./adapters/shelly.mjs";
+import { mqttAdapter, mqttOutput, topicOf } from "./adapters/mqtt.mjs";
+import { runTool } from "./run-tool.mjs";
+
+const name = /^[a-z][a-z0-9_-]{0,47}$/;
+function secret(env, key) {
+  assert(typeof key === "string" && /^MYSENAM_EDGE_[A-Z0-9_]+$/.test(key), "edge-secret-env-name");
+  const value = env[key];
+  assert(typeof value === "string" && value.length > 0 && !/[\x00-\x1f\x7f]/.test(value), "edge-secret-required");
+  return value;
+}
+export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool } = {}) {
+  // Preserve the earlier HA-only config and command during migration.
+  if (raw?.version === undefined) {
+    const config = configOf(raw, env);
+    return { config, adapter: homeAssistant(jsonClient(config.ha, config.token, fetcher)) };
+  }
+  assert(raw.version === 2 && integer(raw.venueId, 1, 2147483647), "edge-config-version-or-venue");
+  assert(/^ms_o_[A-Za-z0-9_-]{32}$/.test(env.MYSENAM_IOT_KEY ?? ""), "occupancy-key-required");
+  const pollSeconds = raw.pollSeconds ?? 30, leadMinutes = raw.leadMinutes ?? 5, tailMinutes = raw.tailMinutes ?? 10;
+  assert(integer(pollSeconds, 15, 300) && integer(leadMinutes, 0, 30) && integer(tailMinutes, 0, 60), "edge-timing");
+  assert(Array.isArray(raw.adapters) && raw.adapters.length > 0 && raw.adapters.length <= 32, "edge-adapters-required");
+  assert(Array.isArray(raw.outputs) && raw.outputs.length > 0 && raw.outputs.length <= 64, "outputs-required");
+  const drivers = new Map(), identities = new Set(), routes = new Map(), endpoints = new Set(), writes = new Set(), reads = new Set();
+  for (const a of raw.adapters) {
+    assert(name.test(a.id) && !drivers.has(a.id), "duplicate-or-invalid-adapter-id");
+    let driver, identity;
+    if (a.kind === "home-assistant") {
+      const base = origin(a.url, true);
+      identity = "ha:" + base;
+      driver = homeAssistant(jsonClient(base, secret(env, a.tokenEnv), fetcher));
+    } else if (a.kind === "shelly") {
+      const base = shellyOrigin(a.url);
+      assert(typeof a.deviceId === "string" && /^shelly[a-z0-9-]+$/.test(a.deviceId), "shelly-device-id");
+      identity = "shelly:" + base;
+      driver = shelly(shellyRequest(base, secret(env, a.passwordEnv), run), a.deviceId);
+    } else if (a.kind === "mqtt") {
+      identity = "mqtt:" + (a.port ?? 1883);
+      driver = mqttAdapter(a, run);
+    } else throw new Error("unsupported-adapter");
+    assert(!identities.has(identity), "duplicate-adapter-endpoint");
+    identities.add(identity);
+    drivers.set(a.id, { driver, kind: a.kind, identity });
+  }
+  const outputs = raw.outputs.map((o) => {
+    assert(name.test(o.id) && !routes.has(o.id), "duplicate-or-invalid-output-id");
+    assert(Array.isArray(o.courtIds) && o.courtIds.length > 0 && o.courtIds.every((id) => integer(id, 1, 2147483647)), "court-ids-required");
+    assert(o.autoOff === undefined || typeof o.autoOff === "boolean", "invalid-auto-off");
+    const a = drivers.get(o.adapter);
+    assert(a, "missing-adapter");
+    let target, override, physical, command, state, manual;
+    if (a.kind === "home-assistant") {
+      assert(entityPattern.test(o.output) && overridePattern.test(o.override), "ha-output-or-override");
+      target = o.output; override = o.override; physical = target;
+    } else if (a.kind === "shelly") {
+      assert(integer(o.output, 0, 31) && integer(o.override, 0, 31), "shelly-channel");
+      target = { kind: "switch", channel: o.output }; override = { kind: "input", channel: o.override };
+      physical = "switch:" + o.output;
+    } else {
+      target = mqttOutput(o.output);
+      override = { kind: "override", stateTopic: topicOf(o.override), format: "plain" };
+      command = a.identity + ":" + target.commandTopic;
+      state = a.identity + ":" + target.stateTopic;
+      manual = a.identity + ":" + override.stateTopic;
+      assert(state !== manual && command !== manual && !reads.has(command) && !writes.has(state) &&
+        !writes.has(manual) && !writes.has(command) && !reads.has(state), "mqtt-topic-collision");
+      writes.add(command); reads.add(state); reads.add(manual);
+      physical = target.commandTopic;
+    }
+    const endpoint = a.identity + ":" + physical;
+    assert(!endpoints.has(endpoint), "duplicate-physical-output");
+    endpoints.add(endpoint);
+    // ':' cannot occur in configured IDs, preventing output/override aliasing.
+    routes.set(o.id, { driver: a.driver, target, writable: true });
+    routes.set(o.id + ":override", { driver: a.driver, target: override, writable: false });
+    return { entity: o.id, override: o.id + ":override", courtIds: [...new Set(o.courtIds)], autoOff: o.autoOff === true };
+  });
+  return {
+    config: { venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY, pollSeconds, leadMinutes, tailMinutes, outputs },
+    adapter: {
+      async read(id) {
+        const r = routes.get(id); assert(r, "unknown-output"); return r.driver.read(r.target);
+      },
+      async set(id, on) {
+        const r = routes.get(id); assert(r?.writable && typeof on === "boolean", "not-a-light-output");
+        return r.driver.set(r.target, on);
+      },
+    },
+  };
+}

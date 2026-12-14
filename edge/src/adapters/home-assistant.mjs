@@ -1,0 +1,16 @@
+import { assert, entityPattern, overridePattern } from "../core.mjs";
+
+export function homeAssistant(request) {
+  return {
+    async read(entity) {
+      assert(entityPattern.test(entity) || overridePattern.test(entity), "invalid-entity");
+      const result = await request("/api/states/" + entity);
+      assert(result?.entity_id === entity && ["on", "off"].includes(result.state), "unknown-device-state");
+      return result.state === "on";
+    },
+    async set(entity, on) {
+      assert(entityPattern.test(entity) && typeof on === "boolean", "invalid-light-command");
+      await request("/api/services/" + entity.split(".")[0] + "/turn_" + (on ? "on" : "off"), { entity_id: entity });
+    },
+  };
+}
