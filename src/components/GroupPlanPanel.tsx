@@ -44,12 +44,12 @@ export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
     }
   }
 
-  async function change(option: number | null) {
+  async function change(option: number | null, finalise = false) {
     setBusy(true);
     setError(false);
     try {
       const res = await fetch(`/api/plans/${plan.id}`, option === null ? { method: "PATCH" } : {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ option }),
+        method: finalise ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ option }),
       });
       if (!res.ok) throw new Error();
       router.refresh();
@@ -67,12 +67,13 @@ export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
       <p className="text-sm text-slate-700">
         {[choices.area, `${formatHour(choices.fromHour, t.locale)} – ${formatHour(choices.toHour, t.locale)}`, t("poll.players", { n: choices.people })].filter(Boolean).join(" · ")}
       </p>
-      <p className="text-sm text-slate-600">{t(plan.closed ? "poll.closed" : "poll.explain")}</p>
+      <p className="text-sm text-slate-600">{t(plan.selected !== null ? "poll.finalised" : plan.closed ? "poll.closed" : "poll.explain")}</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {plan.options.map((option, index) => (
-          <li key={option.date} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+          <li key={option.date} className={`space-y-2 rounded-xl border bg-white p-4 ${plan.selected === index ? "border-brand-600" : "border-slate-200"}`}>
             <h2 className="font-semibold">{shortDate(option.date, t.locale, true)}</h2>
             <p className="text-sm text-slate-600">{t("poll.votes", { n: option.votes })}</p>
+            {plan.selected === index && <p className="text-sm font-semibold text-brand-700">{t("poll.selected")}</p>}
             {!option.past && option.date in prices && (
               <p className="text-sm text-slate-700">
                 {prices[option.date] === null ? t("poll.noQuote") : t("poll.price", { price: money(prices[option.date]!) })}
@@ -84,7 +85,10 @@ export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
                 {t(plan.voted === index ? "poll.voted" : "poll.vote")}
               </button>
             )}
-            {!option.past && <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" href={option.path}>{t("poll.check")}</Link>}
+            {!option.past && <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" href={option.path}>{t(plan.owner && plan.selected === index ? "poll.findCourt" : "poll.check")}</Link>}
+            {plan.owner && !plan.closed && !option.past && (
+              <button type="button" className="block min-h-11 text-sm font-medium text-brand-700 underline disabled:opacity-60" disabled={busy} onClick={() => void change(index, true)}>{t("poll.finalise")}</button>
+            )}
           </li>
         ))}
       </ul>
