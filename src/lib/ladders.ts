@@ -193,7 +193,7 @@ export const DEFAULT_SETTINGS: LadderSettings = { reach: 3, respondDays: 3, play
 export const remindLead = (s: Pick<LadderSettings, "respondDays" | "remindDays">): number => s.remindDays ?? Math.max(1, Math.ceil(s.respondDays / 2));
 
 /** Why one player may not challenge another, or null. The code is the refusal's. */
-export type NotAllowed = { code: "LD_SELF" | "LD_NOT_ON" | "LD_FROZEN_ME" | "LD_FROZEN_THEM" | "LD_NOT_ABOVE" | "LD_REACH" | "LD_BUSY_ME" | "LD_BUSY_THEM" | "LD_COOLDOWN"; vars?: Record<string, string | number> };
+export type NotAllowed = { code: "LD_SELF" | "LD_SHARED_ACCOUNT" | "LD_NOT_ON" | "LD_FROZEN_ME" | "LD_FROZEN_THEM" | "LD_NOT_ABOVE" | "LD_REACH" | "LD_BUSY_ME" | "LD_BUSY_THEM" | "LD_COOLDOWN"; vars?: Record<string, string | number> };
 
 export function mayChallenge(
   ranks: ReplayRow[],
@@ -1342,10 +1342,8 @@ export async function myPlayer(userId: number, playerId: number): Promise<Player
   return row ?? null;
 }
 
-/** The places this account holds on a ladder (its own and those it holds for people it acts for). */
-export async function myPlaces(userId: number, ladderId: number): Promise<MyPlace[]> {
-  const ladder = await ladderById(ladderId);
-  if (!ladder?.season) return [];
+/** The ids of the places this account holds and acts for on a ladder now, as `myPlayer` decides each. */
+async function heldOn(userId: number, ladderId: number): Promise<number[]> {
   const rows = (await getDb()
     .prepare(
       `SELECT lp.id FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id LEFT JOIN teams tm ON tm.id = lp.team_id
@@ -1353,8 +1351,16 @@ export async function myPlaces(userId: number, ladderId: number): Promise<MyPlac
           AND ((lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})) OR (lp.team_id IS NOT NULL AND tm.captain_user_id = ? AND tm.status = 'active')) ORDER BY lp.id`
     )
     .all(ladderId, userId, userId, userId, userId)) as { id: number }[];
+  return rows.map((r) => r.id);
+}
+
+/** The places this account holds on a ladder (its own and those it holds for people it acts for). */
+export async function myPlaces(userId: number, ladderId: number): Promise<MyPlace[]> {
+  const ladder = await ladderById(ladderId);
+  if (!ladder?.season) return [];
   const out: MyPlace[] = [];
-  for (const r of rows) {
+  for (const id of await heldOn(userId, ladderId)) {
+    const r = { id };
     const place = await placeOf(ladder, r.id, userId);
     // A pair's own place (not a team's, not on a junior ladder, which invites no partner): its partner invitation.
     const pairs = ladder.kind === "players" && ladder.teamSize === 2 && ladder.audience === "adults";
@@ -1393,10 +1399,17 @@ async function placeOf(ladder: Ladder, playerId: number, viewerId: number): Prom
   const busy = await busyPlayers(season.id);
   const today = await venueToday(ladder.venueId);
   const together = await lastTogether(season.id);
+  // A place this account also answers for (a guardian's other child) is not offered as a challenge: nobody could answer it (B156).
+  const alsoMine = me ? new Set(await heldOn(viewerId, ladder.id)) : new Set<number>();
   const targets = me
     ? ranks
         .filter((r) => r.rank < me.rank && me.rank - r.rank <= ladder.settings.reach)
-        .map((r) => ({ playerId: r.playerId, name: names.get(r.playerId) ?? "", rank: r.rank, not: mayChallenge(ranks, ladder.settings, playerId, r.playerId, { today, busy, lastTogether: together, names }) }))
+        .map((r) => ({
+          playerId: r.playerId,
+          name: names.get(r.playerId) ?? "",
+          rank: r.rank,
+          not: alsoMine.has(r.playerId) ? ({ code: "LD_SHARED_ACCOUNT" } as NotAllowed) : mayChallenge(ranks, ladder.settings, playerId, r.playerId, { today, busy, lastTogether: together, names }),
+        }))
     : [];
   const open: MyPlace["open"] = [];
   const holdsOf = await holdViews(challenges.map((c) => c.id));
