@@ -113,7 +113,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const now = t("mkt.now", { n: "\u0000" }).split("\u0000");
   const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
-    <section>
+    <section id="venue-marketing" className="scroll-mt-20">
       {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("mkt.title")}</h2>
