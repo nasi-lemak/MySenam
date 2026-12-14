@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "venueId": 123,
+  "mysenamUrl": "https://mysenam.example",
+  "publicScheduleApproved": false,
+  "heading": "Arena MySenam",
+  "locale": "en",
+  "pollSeconds": 30,
+  "port": 8787,
+  "courts": [
+    {
+      "id": 101,
+      "label": "Court 1",
+      "fixedAssignmentApproved": false
+    },
+    {
+      "id": 102,
+      "label": "Court 2",
+      "fixedAssignmentApproved": false
+    }
+  ],
+  "announcement": "Please return equipment after your session."
+}
