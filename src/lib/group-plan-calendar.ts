@@ -9,11 +9,11 @@ const start = (details: CalendarDetails) => toUtcStamp(details.date, details.sta
 const end = (details: CalendarDetails) => toUtcStamp(details.date, details.endMin / 60, details.timeZone);
 
 /** A standalone calendar snapshot. No booking reference, amount, participant or private plan URL. */
-export function groupPlanIcs(planId: string, details: CalendarDetails, now = new Date()): string {
+export function groupPlanIcs(planId: string, details: CalendarDetails, now = new Date(), revision = 0): string {
   const uid = createHash("sha256").update("group-plan-calendar:" + planId).digest("hex");
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MySenam//Group plan//EN", "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT", `UID:${uid}@mysenam`,
+    "BEGIN:VEVENT", `UID:${uid}@mysenam`, `SEQUENCE:${revision}`, 
     `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
     `DTSTART:${start(details)}`, `DTEND:${end(details)}`,
     `SUMMARY:${safeText(title(details))}`,
