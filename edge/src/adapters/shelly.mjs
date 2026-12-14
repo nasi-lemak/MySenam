@@ -42,8 +42,8 @@ export function shelly(request, deviceId) {
     },
     async set(target, on) {
       assert(target?.kind === "switch" && integer(target.channel, 0, 31) && typeof on === "boolean", "shelly-invalid-command");
-      // Identity and authentication were checked on the immediately preceding
-      // override read. No toggle or configuration-changing methods are exposed.
+      // Recheck identity before any write, including direct adapter calls.
+      await identity();
       const result = await request("Switch.Set", { id: target.channel, on });
       assert(typeof result.was_on === "boolean", "shelly-unconfirmed-command");
     },

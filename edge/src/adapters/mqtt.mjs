@@ -22,7 +22,7 @@ export function mqttAdapter({ port = 1883, configDir }, run = runTool) {
       // Ignore old retained state, including retained publications while subscribed.
       // Requires a live periodic non-retained state feed; silence means unknown.
       const raw = await run("mosquitto_sub", [...args, "-t", topic, "-R",
-        "--retain-as-published", "--retain-handling", "never", "-C", "1", "-W", "2"],
+        "--retain-as-published", "-C", "1", "-W", "2"],
       { configDir, timeout: 3000 });
       const value = target.format === "json-state" ? JSON.parse(raw).state : raw.trim();
       assert(value === "ON" || value === "OFF", "mqtt-unknown-state");

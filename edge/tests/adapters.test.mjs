@@ -57,7 +57,7 @@ test("MQTT exact topics, fresh non-retained read, bounded non-retained explicit 
   const target = mqttOutput({ stateTopic: "court/state", commandTopic: "court/set", format: "json-state" });
   assert.equal(await adapter.read(target), true);
   assert.equal(calls[0].program, "mosquitto_sub");
-  assert.ok(calls[0].args.includes("-R") && calls[0].args.includes("--retain-handling"));
+  assert.ok(calls[0].args.includes("-R") && calls[0].args.includes("--retain-as-published"));
   await adapter.set(target, false);
   assert.equal(calls[1].program, "mosquitto_pub");
   assert.ok(calls[1].args.includes('{"state":"OFF"}') && calls[1].args.includes("message-expiry-interval"));

@@ -548,7 +548,9 @@ activity log.
 
 ### Venue-side multi-brand lighting bridge
 
-The optional standalone Node 22 process in `scripts/iot-bridge.mjs` polls the
+**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5 or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
+
+The optional standalone Node 22 process in `edge/src/main.mjs` polls the
 venue's existing read-only occupancy API over outbound HTTPS. A local Home
 Assistant adapter maps physical lighting circuits to approved `light.*` and
 `switch.*` entities; it reads state, sends explicit on/off (never toggle), and

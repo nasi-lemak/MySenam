@@ -107,3 +107,7 @@ The owner delegated five further decisions about devices to the team, which took
 ## Amendment (14 December 2026): optional venue-side lighting bridge
 
 The cloud still sends no hardware commands. A separate, opt-in local process uses the occupancy key to poll and translates fresh snapshots into Home Assistant ordinary lighting commands with manual override and dry-run default. The adapter does not accept door, alarm or other safety-critical entities; a switch entity must still be physically verified. No new server route or credential storage is introduced. See [setup and limits](../../integrations/external-api.md#venue-side-multi-brand-lighting-bridge). Physical integration is not yet verified.
+
+## Amendment (14 December 2026): independent edge runtime
+
+The edge service is separately packaged within the same repository. Native Shelly Gen2+ RPC and MQTT 5 lighting adapters implement the same read/set interface as optional Home Assistant. No separate cloud runtime or database connection is introduced. Hardware access is only local; MQTT is broker-local with exact ACL topics and fresh non-retained state. Remote fleet administration and access control actuation remain out of scope. See [edge commissioning](../../edge/README.md).

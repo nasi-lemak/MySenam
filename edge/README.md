@@ -1,0 +1,120 @@
+# MySenam Edge
+
+A separately deployable venue-side Node 22 lighting controller. It uses the cloud's
+venue-owned read-only occupancy key and outbound HTTPS only. No Next.js, DB credentials,
+inbound cloud port, Home Assistant requirement or remote command channel. See
+[the external API](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge)
+and [ADR 0090](../docs/architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md).
+
+## Commissioning
+
+Install Node 22, curl (for Shelly), and Mosquitto 2.x clients (for MQTT) from trusted OS
+packages. No npm dependencies. Set up a dedicated Linux account `mysenam-edge`,
+copy only this directory to `/opt/mysenam-edge`, and install the provided unit after
+reviewing it. Put the config in `/etc/mysenam-edge/config.json`, and secrets in
+`/etc/mysenam-edge/secrets.env` (root-owned, mode 0600; systemd reads it). Protect
+the config and installation against writes by the service user. It needs only read
+access to configuration and the local device network. Do not put keys in Git.
+
+Copy `config.example.json` and remove unused adapters/outputs; it deliberately
+illustrates three different drivers, not a default installation. Set the actual
+venue ID and court IDs, occupancy key `MYSENAM_IOT_KEY`, and the specified
+adapter-specific environment variables. A v2 secret reference must start
+`MYSENAM_EDGE_`. Do not use read/write or entry keys. Map only ordinary court
+lighting circuits, including every linked whole/part court. Never map emergency
+lighting, doors, gates, alarms or equipment requiring a safety controller.
+
+Run a one-shot dry-run under the service account with its protected environment:
+
+```sh
+node src/main.mjs /etc/mysenam-edge/config.json --once
+```
+
+Run continuously in dry-run for a full booking cycle and verify every manual
+override, booking boundary and loss-of-network case on site. The provided
+`deploy/mysenam-edge.service` starts in dry-run. Install it in the systemd unit
+directory and enable it only once its dependencies, account and secrets exist.
+After commissioning, use a reviewed systemd drop-in to replace ExecStart with
+the same command plus `--apply`. Automatic off remains disabled unless explicitly
+enabled per output and approved on site. Use independent physical override and
+safety lighting. Manual override checks are not an atomic electrical interlock.
+
+For a container, build with `docker build -t mysenam-edge:0.1.0 edge` from the
+repository root. Mount only the private configuration and broker credential files
+read-only, pass environment secrets securely, and use an appropriate local
+network configuration (loopback broker/HA requires host networking on Linux or a
+suitable locally configured alternative; host networking reduces isolation).
+The image defaults to dry-run, runs as an unprivileged user and does not publish
+ports. The Dockerfile currently installs OS dependencies during build; pin the
+approved image digest and OS package versions for a production release.
+
+## Adapters
+
+Each adapter translates the same read/set contract. Multiple adapters can be
+configured in one venue; output IDs are distinct, duplicates of the same configured
+physical endpoint are refused. The installer must prevent cross-protocol aliases
+to the same physical circuit and multiple processes controlling it.
+
+| Adapter | Interface | Setup |
+| --- | --- | --- |
+| Shelly | Gen2+ Switch.GetStatus, Switch.Set, Input.GetStatus, device identity | Static RFC1918 IP; expected device ID; enabled Digest authentication; physical maintained switch input for override |
+| MQTT | MQTT 5 exact state/command topics, plain ON/OFF or JSON state | Local Mosquitto broker, ACL credentials, fresh periodic non-retained state and override feeds |
+| Home Assistant | REST state and light/switch services | Optional local HTTPS or loopback HTTP, dedicated token and input_boolean override |
+
+Shelly uses curl's Digest implementation, with password via stdin rather than
+argv. It checks device identity, generation and enabled authentication. HTTP
+Digest authenticates but does not encrypt device commands; isolate the IoT VLAN
+and use trusted HTTPS when supported. Configure the input as a maintained,
+independent override switch; confirm its actual on/off semantics in commissioning.
+Only switch-mode outputs and boolean input state are supported. Gen1, cover/roller
+mode, unsupported profiles and unknown state are not supported.
+
+For MQTT, run a broker on the gateway's loopback address, optionally using a
+separate LAN/TLS listener for hardware. The bridge itself does not expose any
+listener. Give it a dedicated ACL with read permission only for mapped state and
+override topics and write only for mapped command topics. Each file
+`/etc/mysenam-edge/mqtt/mosquitto_pub` and `mosquitto_sub` must contain only
+two options (separate lines, no whitespace in credentials):
+
+```text
+-u edge-venue
+-P replace-with-private-password
+```
+
+Protect these files (0600 or 0640, not writable by group or readable by others).
+No wildcard topics, retained commands, persistent sessions or other config
+options. Reads ignore retained messages and require a current non-retained
+publication within two seconds. Configure device or a local translator to
+publish actual state and override at least once a second on their dedicated
+topics (not optimistic desired state or stale cache). An absent or malformed
+publication prevents commands. MQTT QoS 1 is a broker acknowledgement, not a
+hardware acknowledgement; commands expire after three seconds and a separate
+readback is required. QoS 1 can duplicate delivery, so receivers must implement
+explicit idempotent state-setting, not toggle, and reject stale commands. Do not
+use persistent offline command queues on devices. This is a generic MQTT
+adapter, not a tested native integration for every Tasmota, SONOFF, Zigbee2MQTT
+or PLC model. A translator may be needed for live state and payload semantics.
+
+Home Assistant is optional; legacy config without a version still works through
+`node scripts/iot-bridge.mjs` from the repository root. Do not expose it publicly
+or share its token with the cloud. See the [existing HA instructions](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge).
+
+## Tests and limitations
+
+From this directory run `npm test` (Node's built-in test runner, no booking
+database). Root regression tests still import the compatibility entry point.
+Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway
+reports local cycle success/degradation to its supervisor logs, not to a cloud
+dashboard. Failed/stale snapshots send no commands; no cached offline schedule
+or durable command queue. Circuit checks are sequential with a rotating starting
+point and bounded snapshot freshness; large or slow installations need tuning
+and load testing. Automatic off is conservative, not proof nobody is present.
+No firmware updates, remote administration, doors, HVAC or energy meters in
+this release. Hardware, container and systemd commissioning remain outstanding.
+
+Vendor references: [Shelly RPC](https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/),
+[authentication](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/),
+[Switch](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/),
+[Input](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Input/),
+[Mosquitto publish](https://mosquitto.org/man/mosquitto_pub-1.html),
+[subscribe](https://mosquitto.org/man/mosquitto_sub-1.html).

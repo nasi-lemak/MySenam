@@ -25,7 +25,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
   assert(Array.isArray(raw.outputs) && raw.outputs.length > 0 && raw.outputs.length <= 64, "outputs-required");
   const drivers = new Map(), identities = new Set(), routes = new Map(), endpoints = new Set(), writes = new Set(), reads = new Set();
   for (const a of raw.adapters) {
-    assert(name.test(a.id) && !drivers.has(a.id), "duplicate-or-invalid-adapter-id");
+    assert(typeof a.id === "string" && name.test(a.id) && !drivers.has(a.id), "duplicate-or-invalid-adapter-id");
     let driver, identity;
     if (a.kind === "home-assistant") {
       const base = origin(a.url, true);
@@ -45,7 +45,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     drivers.set(a.id, { driver, kind: a.kind, identity });
   }
   const outputs = raw.outputs.map((o) => {
-    assert(name.test(o.id) && !routes.has(o.id), "duplicate-or-invalid-output-id");
+    assert(typeof o.id === "string" && name.test(o.id) && !routes.has(o.id), "duplicate-or-invalid-output-id");
     assert(Array.isArray(o.courtIds) && o.courtIds.length > 0 && o.courtIds.every((id) => integer(id, 1, 2147483647)), "court-ids-required");
     assert(o.autoOff === undefined || typeof o.autoOff === "boolean", "invalid-auto-off");
     const a = drivers.get(o.adapter);
