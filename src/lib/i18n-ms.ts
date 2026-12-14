@@ -1012,6 +1012,8 @@ export const MS: Record<Phrase, string> = {
   "pmatch.title": "Cari pemain yang serasi",
   "pmatch.explain": "MySenam boleh mencadangkan gelanggang awam dan waktu yang sesuai untuk dua pemain solo yang bersetuju. Butiran hubungan tidak dikongsi.",
   "pmatch.waiting": "Sedang mencari permintaan yang serasi. Semak semula untuk kemas kini.",
+  "pmatch.paused": "Cadangan ini telah tamat atau tidak lagi tersedia. Hentikan padanan, kemudian hidupkan semula jika anda masih mahu bermain.",
+  "pmatch.gameLinked": "Permainan telah dipautkan. Semak butiran semasanya.",
   "pmatch.off": "Padanan dimatikan. Hidupkan pada permintaan tersimpan yang layak di bawah.",
   "pmatch.quote": "Anggaran gelanggang: jumlah {total}, tertakluk pada pembayaran.",
   "pmatch.waitOther": "Anda telah bersetuju. Menunggu pemain lain.",
