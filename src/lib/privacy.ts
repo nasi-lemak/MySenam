@@ -983,7 +983,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     placePartners: await (await import("./place-partners")).placePartnersExport(userId),
     playerMessages: await (await import("./message-privacy")).messagesExport(userId),
     groupPlanFollows: await all("SELECT f.followed_at, p.choices, p.dates, p.expires_at FROM group_plan_followers f JOIN group_plans p ON p.id = f.plan_id WHERE f.user_id = ?", userId),
-    playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, match_opted_at FROM play_intents WHERE user_id = ?", userId),
+    playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, match_opted_at, match_consumed_at FROM play_intents WHERE user_id = ?", userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(
       `SELECT r.kind, r.number, r.issued_at, r.total, r.lines, r.paid_via, r.customer_name, r.customer_phone, v.name AS venue
