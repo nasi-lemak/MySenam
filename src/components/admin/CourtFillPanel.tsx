@@ -9,6 +9,9 @@ import { money, shortDate } from "@/lib/region";
 import type { FillReport, FillSlot } from "@/lib/court-fill";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
+import { useAnnounce } from "./useAnnounce";
+import { readJson } from "@/lib/read-response";
 
 type Offer = { date: string; sport: string; startMin: number; code: string; used: number; limit: number | null; status: string; percent: number; confirmedBookings: number; bookingValue: number; discountGiven: number };
 type Data = FillReport & { offers: Offer[] };
@@ -30,35 +33,42 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
   const [confirmed, setConfirmed] = useState(false);
   const [social, setSocial] = useState<FillSlot | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const time = (m: number) => formatMinute(m, t.locale) + "–" + formatMinute(m + 60, t.locale);
-  const clear = () => { setData(null); setSelected(null); setSocial(null); setConfirmed(false); setError(false); setCreated(null); };
+  const clear = () => { setData(null); setSelected(null); setSocial(null); setConfirmed(false); setError(null); setCreated(null); };
+  // The outcome, refused or the offer made, is shown in a line below and said here once (docs/development/design-system.md#announcing).
+  const createdLine = created ? t("fill.created", { code: created }) : null;
+  useAnnounce(error);
+  useAnnounce(createdLine);
+  // What a refused answer said (thrown below), or the panel's own line where the request never reached the app.
+  const refusal = (e: unknown) => (e instanceof Error && !(e instanceof TypeError) && e.message ? e.message : t("fill.error"));
 
   async function load() {
     const res = await fetch("/api/admin/court-fill?" + new URLSearchParams({ venueId: String(venueId), sport, date }), { cache: "no-store" });
-    if (!res.ok) throw new Error();
-    setData(await res.json() as Data);
+    const body = await readJson(res);
+    if (!res.ok) throw new Error(t.err(body, t("fill.error")));
+    setData(body as Data);
   }
   async function scan() {
     clear();
     setBusy(true);
-    try { await load(); } catch { setError(true); } finally { setBusy(false); }
+    try { await load(); } catch (e) { setError(refusal(e)); } finally { setBusy(false); }
   }
   async function approve() {
     if (!selected || !confirmed || busy) return;
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       const res = await fetch("/api/admin/court-fill", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueId, sport, date, startMin: selected.startMin, percent: Number(percent), expectedTotal: selected.total, confirmed: true }) });
-      if (!res.ok) throw new Error();
-      const made = await res.json() as { code: string };
+      const made = await readJson(res);
+      if (!res.ok) throw new Error(t.err(made, t("fill.error")));
       setCreated(made.code);
       setSelected(null);
       setConfirmed(false);
       await load();
-    } catch { setError(true); } finally { setBusy(false); }
+    } catch (e) { setError(refusal(e)); } finally { setBusy(false); }
   }
 
   if (listed.length === 0) return null;
@@ -84,12 +94,13 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
       </label>
       <label className="flex flex-col gap-1 text-sm">{t("fill.date")}
         <input required type="date" className={field} value={date} min={today} max={addDays(today, 6)} disabled={busy} onChange={e => { setDate(e.target.value); clear(); }} />
+        <StaffDateWords value={date} />
       </label>
       <button type="submit" disabled={busy || !sport || !venue} className={button}>{t("fill.scan")}</button>
     </form>
     {busy && <p role="status" className="text-sm">{t("fill.loading")}</p>}
-    {error && <p role="alert" className="text-sm text-red-700">{t("fill.error")}</p>}
-    {created && <p role="status" className="text-sm font-semibold text-brand-700">{t("fill.created", { code: created })}</p>}
+    {error && <p className="text-sm text-red-700">{error}</p>}
+    {createdLine && <p className="text-sm font-semibold text-brand-700">{createdLine}</p>}
     {data && <>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-slate-200 p-3">
@@ -130,7 +141,7 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
       </div>}
       {social && <div className="space-y-2 rounded-lg border border-slate-200 p-4">
         <h3 className="font-semibold">{t("fill.socialDraft")}</h3>
-        <textarea readOnly rows={4} className={field + " w-full"} value={t("fill.socialText", { sport: sportLabel(t.customer, sport), venue: venue?.name ?? "", date: shortDate(date, t.locale, true), time: time(social.startMin) })}/>
+        <textarea aria-label={t("fill.socialDraft")} readOnly rows={4} className={field + " w-full"} value={t("fill.socialText", { sport: sportLabel(t.customer, sport), venue: venue?.name ?? "", date: shortDate(date, t.locale, true), time: time(social.startMin) })}/>
         <p className="text-sm text-slate-600">{t("fill.socialNote")}</p>
       </div>}
       <h3 className="font-semibold">{t("fill.history")}</h3>

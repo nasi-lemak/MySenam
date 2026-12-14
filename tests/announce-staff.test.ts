@@ -27,6 +27,10 @@ const READ_ALREADY: Record<string, { why: string; holds: RegExp }> = {
     holds: /onBooked\([\s\S]*<FormError/,
   },
   "src/components/admin/FacilitiesEditor.tsx": { why: "saves through VenuesTab's onSave, which says the outcome", holds: /onSave\(/ },
+  "src/components/admin/VenueArrivalEditor.tsx": {
+    why: "saves through VenuesTab's onSave, which says the outcome; a draft it refuses before sending is a role=alert line",
+    holds: /onSave\([\s\S]*role="alert"/,
+  },
   "src/components/admin/OwedRefunds.tsx": { why: "says the outcome through BookingsTab's onDone and onError, which are read", holds: /onDone\([\s\S]*onError\(/ },
   "src/components/admin/HistoricalRefunds.tsx": { why: "says the outcome through BookingsTab's onDone and onError, which are read", holds: /onDone\([\s\S]*onError\(/ },
   "src/components/admin/SessionMessages.tsx": { why: "sends through the shared SessionMessageBox, whose outcome is role=status or role=alert", holds: /<SessionMessageBox/ },

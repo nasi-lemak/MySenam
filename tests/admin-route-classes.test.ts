@@ -166,6 +166,9 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/counter-sales": "desk",
   "POST /api/admin/counter-sales": "desk",
   "POST /api/admin/counter-sales/[id]/void": "manager",
+  // Fill My Empty Courts: a manager scans demand and approves a discount code (lib/court-fill.ts); the route checks the role too.
+  "GET /api/admin/court-fill": "manager",
+  "POST /api/admin/court-fill": "manager",
   "GET /api/admin/court-links": "desk",
   "POST /api/admin/court-links": "manager",
   "POST /api/admin/courts": "manager",
@@ -188,6 +191,9 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/personas": "owner",
   "GET /api/admin/document-policy": "desk",
   "POST /api/admin/document-policy": "owner",
+  // Edge gateway health: registering a venue's occupancy key as a gateway is integration set-up, a manager's as API keys are.
+  "GET /api/admin/edge-gateways": "manager",
+  "POST /api/admin/edge-gateways": "manager",
   "GET /api/admin/einvoicing": "manager",
   "POST /api/admin/einvoicing": "manager",
   "GET /api/admin/enquiries": "desk",
