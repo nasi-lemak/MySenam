@@ -28,6 +28,7 @@ import { ReportDisclosure } from "./ReportDisclosure";
 import { chartDomain, monthIsPartial, occupancyPercent } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag, hourHeading } from "@/lib/region";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /* ---------------- Reports tab ---------------- */
 
@@ -861,7 +862,7 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
                       title={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}
                       className={`rounded text-center font-semibold tabular-nums ${shade(fraction)}`}
                     >
-                      <button type="button" className="block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
+                      <button type="button" className={`block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 ${STAFF_TAP}`} aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
                     </td>
                   );
                 })}
