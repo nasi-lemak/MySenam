@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { addDays } from "@/lib/time";
+import { shortDate } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 import type { SearchChoices } from "@/app/search/search-address";
 
@@ -43,9 +44,9 @@ export function CreateGroupPlan({ t, choices, returnPath }: { t: T; choices: Sea
         <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
           {path ? <Link href={path} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("poll.open")}</Link> : (
             <>
-              <p className="text-slate-600">{t("poll.start", { date: choices.date })}</p>
+              <p className="text-slate-600">{t("poll.start", { date: shortDate(choices.date, t.locale, true) })}</p>
               <label className="block">{t("poll.alternate")}
-                <input className="ml-2 rounded-md border border-slate-300 p-2" type="date" value={alternate || addDays(choices.date, 1)} onChange={e => setAlternate(e.target.value)} />
+                <input className="block min-h-11 w-full max-w-xs rounded-md border border-slate-300 p-2" type="date" value={alternate || addDays(choices.date, 1)} onChange={e => setAlternate(e.target.value)} />
               </label>
               {status === "signIn" ? (
                 <Link className="inline-flex min-h-11 items-center font-medium text-brand-700 underline" href={`/login?next=${encodeURIComponent(returnPath)}`}>
