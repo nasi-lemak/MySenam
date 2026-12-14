@@ -14,6 +14,7 @@ import { isPastSlot, slotStartsAt } from "./time";
 import { accountLocale, baseUrl, enqueue } from "./outbox";
 import { linkIn } from "./link-locale";
 import { withSource } from "./booking-source";
+import { gameSpotsOn } from "./court-activities";
 
 interface RequestRow {
   id: string; user_id: number; sport: string; area: string; play_date: string;
@@ -86,6 +87,13 @@ async function venueAllowed(a: RequestRow, b: RequestRow, venueId: number): Prom
   return !x && !y && m < MAX_NO_SHOWS && n < MAX_NO_SHOWS;
 }
 
+/** Avoid proposing the same overlapping court time to multiple pairs. This is not a booking hold. */
+async function alreadySuggested(courtId: number, date: string, startMin: number, minutes: number): Promise<boolean> {
+  return !!await getDb().prepare(`SELECT 1 FROM play_match_proposals m JOIN play_intents i ON i.id = m.a_intent
+    WHERE m.court_id = ? AND i.play_date = ? AND m.expires_at > now()
+      AND m.start_min < ? AND m.start_min + i.minutes > ? LIMIT 1`).get(courtId, date, startMin + minutes, startMin);
+}
+
 /** Bounded first-fit proposal search. No money, booking, place hold, or identity is shared. */
 export async function proposePlayMatches(): Promise<number> {
   if (!isMarketplace()) return 0;
@@ -118,10 +126,11 @@ export async function proposePlayMatches(): Promise<number> {
       let chosen: typeof options[number] | undefined;
       for (const option of options) {
         if (option.venue.access !== "public" || option.needs || option.games || option.laneOnArrival ||
-            option.court.capacity !== 1 || option.court.perPlayer || option.court.unmanned || !courtFitsBudget(option.totalPrice, common) ||
+            option.court.capacity !== 1 || option.court.perPlayer || option.court.unmanned || gameSpotsOn(option.court, common.sport, 2) < 1 || !courtFitsBudget(option.totalPrice, common) ||
             option.startMin > 1380 || isPastSlot(common.date, option.startHour, option.venue.timeZone) ||
             slotStartsAt(common.date, option.startHour, option.venue.timeZone).getTime() - Date.now() < 60 * 60_000) continue;
-        if (await venueAllowed(a, b, option.venue.id)) { chosen = option; break; }
+        if (!await alreadySuggested(option.court.id, common.date, option.startMin, common.minutes) &&
+            await venueAllowed(a, b, option.venue.id)) { chosen = option; break; }
       }
       if (!chosen) continue;
       const slot = chosen;
@@ -134,7 +143,8 @@ export async function proposePlayMatches(): Promise<number> {
         const left = first.id === a.id ? first : second;
         const right = first.id === a.id ? second : first;
         const current = await compatible(left, right);
-        if (!current || !courtFitsBudget(slot.totalPrice, current) || !await venueAllowed(left, right, slot.venue.id)) return false;
+        if (!current || !courtFitsBudget(slot.totalPrice, current) || !await venueAllowed(left, right, slot.venue.id) ||
+            await alreadySuggested(slot.court.id, current.date, slot.startMin, current.minutes)) return false;
         if (await db.prepare("SELECT 1 FROM play_intents WHERE id IN (?, ?) AND match_consumed_at IS NOT NULL").get(...ids)) return false;
         if (await db.prepare("SELECT 1 FROM play_match_proposals WHERE a_intent IN (?, ?) OR b_intent IN (?, ?)").get(...ids, ...ids)) return false;
         const expiry = new Date(Math.min(Date.now() + 24 * 3600_000, slotStartsAt(current.date, slot.startHour, slot.venue.timeZone).getTime() - 30 * 60_000));
@@ -246,7 +256,7 @@ export async function acceptPlayMatch(userId: number, id: string): Promise<boole
       fromMin: p.start_min, toMin: p.start_min, minutes: common.minutes, places: 2, limit: 10 });
     const exact = available.find(c => c.court.id === p.court_id && c.startMin === p.start_min &&
       c.venue.access === "public" && !c.needs && !c.games && !c.laneOnArrival && c.court.capacity === 1 &&
-      !c.court.perPlayer && !c.court.unmanned && courtFitsBudget(c.totalPrice, common));
+      !c.court.perPlayer && !c.court.unmanned && gameSpotsOn(c.court, common.sport, 2) >= 1 && courtFitsBudget(c.totalPrice, common));
     if (!exact || Math.round(exact.totalPrice * 100) !== Math.round(Number(p.quoted_total) * 100)) return false;
     const otherAccepted = userId === a.user_id ? p.b_accepted : p.a_accepted;
     if (otherAccepted) {
