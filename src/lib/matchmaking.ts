@@ -269,7 +269,7 @@ export async function recommendGames(
         continue;
       }
     }
-    if (profile.maxShare !== null && game.share > profile.maxShare) {
+    if (profile.maxShare !== null && (opts.intent && game.courtPaid ? 0 : game.share) > profile.maxShare) {
       leaveOut("OVER_BUDGET");
       continue;
     }
