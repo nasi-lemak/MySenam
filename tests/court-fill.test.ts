@@ -14,6 +14,7 @@ import { savePlayIntent, removePlayIntent } from "../src/lib/play-intents";
 import { demandBand, setVenueDemandConsent, venueDemandBand } from "../src/lib/court-fill-demand";
 import { approveFillOffer, courtFillOffers, courtFillReport, fillDateAllowed } from "../src/lib/court-fill";
 import { createVenue, createCourt, createBooking, quotePromo } from "../src/lib/store";
+import { createOutage } from "../src/lib/outages";
 import { addDays, dayOfWeek, todayISO } from "../src/lib/time";
 import type { PlayIntent } from "../src/lib/play-intent";
 
@@ -67,27 +68,45 @@ describe("Fill My Empty Courts", () => {
       const venueId = v.venue.id;
       const c = await createCourt({ venueId, name: "Court A", sport, offPeakRate: 40, peakRate: 60 });
       if (!c.ok) throw new Error(c.error);
+      const cheaper = await createCourt({ venueId, name: "Court B", sport, offPeakRate: 35, peakRate: 55 });
+      if (!cheaper.ok) throw new Error(cheaper.error);
+      const shut = await createCourt({ venueId, name: "Court C", sport, offPeakRate: 30, peakRate: 50 });
+      if (!shut.ok) throw new Error(shut.error);
       const manager = await createAdmin({ name: "Fill manager", email: "fill-manager@example.my", password: "example password", venueId });
       if (!manager.ok) throw new Error(manager.error);
       const admin = manager.admin;
+      // A court out of use that day is neither free nor open (the booking board's own outage rule).
+      expect((await createOutage({ courtId: shut.court.id, startsOn: date, endsOn: date, adminId: admin.id })).ok).toBe(true);
       expect(await courtFillReport({ ...admin, role: "desk" }, venueId, sport, date)).toBeNull();
       expect(await courtFillReport({ ...admin, venueIds: [] }, venueId, sport, date)).toBeNull();
       const report = (await courtFillReport(admin, venueId, sport, date))!;
       expect(report.demand).toBe("5–9");
-      expect(report.sampledHours).toBeGreaterThan(0);
+      // Every free court-hour, not one result per start: two open courts from 08:00 to 23:00.
+      expect(report.bookable).toBe(true);
+      expect(report.openCourtHours).toBe(2 * 15);
+      expect(report.freeCourtHours).toBe(2 * report.slots.length);
+      expect(report.slots.every(s => s.freeCourts === 2)).toBe(true);
       expect(JSON.stringify(report)).not.toContain(users[0].email);
       expect(JSON.stringify(report)).not.toContain(users[0].request);
       const slot = report.slots.find(s => s.offPeak)!;
       expect(slot).toBeTruthy();
-      const input = { venueId, sport, date, startMin: slot.startMin, percent: 10, expectedTotal: slot.total };
+      // The cheapest free court is quoted, as the board prices it.
+      expect(slot.courtName).toBe("Court B");
+      expect(slot.total).toBe(35);
+      expect(report.slots.find(s => !s.offPeak)?.total).toBe(55);
+      const input = { venueId, sport, date, startMin: slot.startMin, percent: 10, expectedTotal: slot.total! };
       expect(await approveFillOffer({ ...admin, role: "desk" }, input)).toBeNull();
       expect(await approveFillOffer(admin, { ...input, percent: 100 })).toBeNull();
-      expect(await approveFillOffer(admin, { ...input, expectedTotal: slot.total + 1 })).toBeNull();
+      expect(await approveFillOffer(admin, { ...input, expectedTotal: slot.total! + 1 })).toBeNull();
+      const peakSlot = report.slots.find(s => !s.offPeak)!;
+      expect(await approveFillOffer(admin, { ...input, startMin: peakSlot.startMin, expectedTotal: peakSlot.total! })).toBeNull();
       const messagesBefore = await db.prepare("SELECT COUNT(*)::int AS n FROM marketing_campaigns").get();
       const offer = (await approveFillOffer(admin, input))!;
       expect(offer.code).toMatch(/^FILL-/);
+      // Good for as many bookings as courts were free, one each.
+      expect(offer.maxUses).toBe(2);
       expect(await approveFillOffer(admin, input)).toBeNull();
-      const q = { venueId, code: offer.code, sport, date, hours: 1, startMin: slot.startMin, endMin: slot.startMin + 60, price: slot.total };
+      const q = { venueId, code: offer.code, sport, date, hours: 1, startMin: slot.startMin, endMin: slot.startMin + 60, price: slot.total! };
       expect((await quotePromo(q)).ok).toBe(true);
       expect((await quotePromo({ ...q, startMin: q.startMin + 60, endMin: q.endMin + 60 })).ok).toBe(false);
       expect((await quotePromo({ ...q, date: addDays(date, 1) })).ok).toBe(false);
@@ -95,6 +114,11 @@ describe("Fill My Empty Courts", () => {
       const u = users[0];
       const booking = await createBooking({ courtId: c.court.id, date, start: slot.startMin, minutes: 60, userId: u.id, name: u.name, phone: u.phone, email: u.email });
       expect(booking.ok).toBe(true);
+      const after = (await courtFillReport(admin, venueId, sport, date))!;
+      expect(after.freeCourtHours).toBe(report.freeCourtHours - 1);
+      expect(after.slots.find(s => s.startMin === slot.startMin)).toMatchObject({ freeCourts: 1, courtName: "Court B", offer: { code: offer.code } });
+      const second = await createBooking({ courtId: cheaper.court.id, date, start: slot.startMin, minutes: 60, userId: users[1].id, name: users[1].name, phone: users[1].phone, email: users[1].email });
+      expect(second.ok).toBe(true);
       expect((await courtFillReport(admin, venueId, sport, date))!.slots.some(s => s.startMin === slot.startMin)).toBe(false);
       expect((await courtFillOffers(admin, venueId, sport, date))[0].code).toBe(offer.code);
       await removePlayIntent(users[4].id, users[4].request);

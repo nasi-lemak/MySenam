@@ -214,11 +214,14 @@ export async function recommendGames(
     clauses.push(`v.id IN (${opts.venueIds.map(() => "?").join(",")})`);
     params.push(...opts.venueIds);
   }
-  if (profile.near) {
+  // An explicit request (Make It Happen) names its own area and budget: the profile's point and most per share give way to it.
+  const near = opts.intent ? null : profile.near;
+  const maxShare = opts.intent ? opts.intent.maxShare : profile.maxShare;
+  if (near) {
     const dLat = profile.maxKm / 111;
-    const dLng = profile.maxKm / (111 * Math.max(Math.cos((profile.near.lat * Math.PI) / 180), 0.01));
+    const dLng = profile.maxKm / (111 * Math.max(Math.cos((near.lat * Math.PI) / 180), 0.01));
     clauses.push("v.lat BETWEEN ? AND ? AND v.lng BETWEEN ? AND ?");
-    params.push(profile.near.lat - dLat, profile.near.lat + dLat, profile.near.lng - dLng, profile.near.lng + dLng);
+    params.push(near.lat - dLat, near.lat + dLat, near.lng - dLng, near.lng + dLng);
   }
   const rows = (await getDb()
     .prepare(
@@ -262,14 +265,14 @@ export async function recommendGames(
       continue;
     }
     let km: number | null = null;
-    if (profile.near && r.lat !== null && r.lng !== null) {
-      km = Math.round(distanceM(profile.near, { lat: Number(r.lat), lng: Number(r.lng) }) / 100) / 10;
+    if (near && r.lat !== null && r.lng !== null) {
+      km = Math.round(distanceM(near, { lat: Number(r.lat), lng: Number(r.lng) }) / 100) / 10;
       if (km > profile.maxKm) {
         leaveOut("TOO_FAR");
         continue;
       }
     }
-    if (profile.maxShare !== null && (opts.intent && game.courtPaid ? 0 : game.share) > profile.maxShare) {
+    if (maxShare !== null && (opts.intent && game.courtPaid ? 0 : game.share) > maxShare) {
       leaveOut("OVER_BUDGET");
       continue;
     }
@@ -301,7 +304,7 @@ export async function recommendGames(
       reasons.push({ code: "IN_YOUR_AREA", points: WEIGHTS.area, vars: { area: game.area } });
     whenAndHow(reasons, profile, game);
     if (game.share === 0) reasons.push({ code: "FREE", points: WEIGHTS.withinBudget });
-    else if (profile.maxShare !== null) reasons.push({ code: "WITHIN_BUDGET", points: WEIGHTS.withinBudget, vars: { share: game.share } });
+    else if (maxShare !== null) reasons.push({ code: "WITHIN_BUDGET", points: WEIGHTS.withinBudget, vars: { share: game.share } });
     if (full) reasons.push({ code: "WAITLIST_ONLY", points: WEIGHTS.waitlistOnly });
     else if (game.spots - game.joined - game.held === 1) reasons.push({ code: "LAST_PLACE", points: 0 });
     if (!game.autoAccept) reasons.push({ code: "HOST_APPROVES", points: 0 });

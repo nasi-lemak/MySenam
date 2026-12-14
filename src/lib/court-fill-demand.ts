@@ -30,7 +30,7 @@ export async function venueDemandBand(area: string, sport: string, date: string)
     SELECT COUNT(DISTINCT i.user_id)::int AS n
     FROM play_intents i JOIN users u ON u.id = i.user_id JOIN player_profiles p ON p.user_id = i.user_id
     WHERE i.area = ? AND i.sport = ? AND i.play_date = ? AND i.expires_at > now()
-      AND i.venue_demand_opted_at IS NOT NULL AND i.match_consumed_at IS NULL
+      AND i.venue_demand_opted_at IS NOT NULL
       AND u.email_confirmed_at IS NOT NULL AND p.adult = 1
   `).get(area, sport, date) as { n: number };
   return demandBand(Number(row.n));

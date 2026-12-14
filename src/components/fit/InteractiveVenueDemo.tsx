@@ -3,6 +3,7 @@
 import { useReducer, useState } from "react";
 import { demoPrice, demoReducer, demoTotals, initialSlots, type Role, type Action } from "@/lib/venue-demo";
 import type { DemoText } from "./venue-demo-text";
+import { ctaCount } from "@/lib/venue-sales-events";
 
 const roles: Role[] = ["customer", "desk", "owner"];
 const actionStyle = "min-h-11 rounded-lg border border-brand-600 px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -31,8 +32,8 @@ export default function InteractiveVenueDemo({ text: t, currency }: { text: Demo
       </div>
       <p className="mt-4 text-sm text-slate-700">{t[role === "customer" ? "customerHelp" : role === "desk" ? "deskHelp" : "ownerHelp"]}</p>
       {role === "owner" && (
-        <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-          {[[t.booked, totals.booked + "/" + totals.capacity], [t.takings, money(totals.paid)], [t.arrivals, totals.arrived]].map(([label, value]) => (
+        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[[t.booked, totals.booked + "/" + totals.capacity], [t.occupancy, Math.round((totals.booked / totals.capacity) * 100) + "%"], [t.takings, money(totals.paid)], [t.arrivals, totals.arrived]].map(([label, value]) => (
             <div key={label} className="rounded-lg border border-slate-200 p-3">
               <dt className="text-sm text-slate-600">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
             </div>
@@ -53,6 +54,8 @@ export default function InteractiveVenueDemo({ text: t, currency }: { text: Demo
               <p className="text-sm text-slate-700">{t[slot.status]}</p>
               <p className="font-semibold tabular-nums">{slot.discount && <del className="mr-2 text-sm font-normal text-slate-600">{money(slot.price)}</del>}{money(demoPrice(slot))}</p>
               {slot.discount && <p className="text-sm text-brand-800">{t.discount}</p>}
+              {/* What the lighting automation would do, as text only: the sample controls no device. */}
+              <p className="text-xs text-slate-600">{slot.status === "free" ? t.lightsOff : t.lightsOn}</p>
               {action && <button type="button" className={actionStyle + " mt-auto"} onClick={() => act({ type: action, id: slot.id })} aria-label={t[action] + " · " + name}>{t[action]}</button>}
             </article>
           );
@@ -60,7 +63,7 @@ export default function InteractiveVenueDemo({ text: t, currency }: { text: Demo
       </div>
       <p aria-live="polite" aria-atomic="true" className="mt-3 min-h-5 text-sm text-slate-700">{updates > 0 && <span key={updates}>{t.updated}</span>}</p>
       <button type="button" className={actionStyle} onClick={() => { act({ type: "reset" }); setRole("customer"); }}>{t.reset}</button>
-      <p className="mt-4 text-sm"><a href="/list-your-venue" className="font-semibold text-brand-800 underline">{t.ready}</a></p>
+      <p className="mt-4 text-sm"><a href="/list-your-venue" data-count={ctaCount("demo-setup")} className="font-semibold text-brand-800 underline">{t.ready}</a></p>
     </section>
   );
 }

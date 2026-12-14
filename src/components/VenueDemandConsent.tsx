@@ -27,7 +27,7 @@ export function VenueDemandConsent({ id, on }: { id: string; on: boolean }) {
       {t(on ? "fillDemand.stop" : "fillDemand.enable")}
     </button>
     {on && <p className="text-sm">{t("fillDemand.on")}</p>}
-    {done && <p role="status" className="text-sm">{t("pmatch.updated")}</p>}
+    {done && <p role="status" className="text-sm">{t("intent.updated")}</p>}
     {error && <p role="alert" className="text-sm text-red-700">{t("fillDemand.error")}</p>}
   </div>;
 }

@@ -12,7 +12,8 @@ import { openGame } from "../src/lib/games";
 import { makeItHappen } from "../src/lib/make-it-happen";
 import { courtFitsBudget, intentCourtSearch, intentFromQuery, intentQuery, readPlayIntent } from "../src/lib/play-intent";
 import { myPlayIntents, prunePlayIntents, removePlayIntent, savePlayIntent } from "../src/lib/play-intents";
-import { createBooking, createCourt, createVenue } from "../src/lib/store";
+import { createBooking, createClassSessions, createCourt, createVenue } from "../src/lib/store";
+import { saveProfile } from "../src/lib/player-profiles";
 import { addDays, todayISO } from "../src/lib/time";
 
 const sport = "badminton";
@@ -82,8 +83,17 @@ describe("Make It Happen", () => {
     await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(booked.booking.id);
     const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: 3, level: null, share: 0, autoAccept: false, visibility: "public" });
     if (!game.ok) throw new Error(JSON.stringify(game));
+    const hall = await createCourt({ venueId: venue.venue.id, name: "Hall", sport, offPeakRate: 5, peakRate: 8, capacity: 6 });
+    if (!hall.ok) throw new Error("hall");
+    const lesson = await createClassSessions({ courtId: hall.court.id, name: "Intent clinic", instructor: "Coach", date: intent.date, start: 19 * 60, end: 20 * 60, capacity: 6, price: 20 });
+    if (!lesson.ok) throw new Error(JSON.stringify(lesson));
     const found = await makeItHappen(intent, null, [venue.venue.id]);
     expect(found.games.map(g => g.id)).toContain(game.game.id);
+    // Classes come from the classes listing, narrowed to the request.
+    expect(found.classes).toEqual([expect.objectContaining({ id: lesson.classes[0].id, price: 20, places: 6, href: `/classes?class=${lesson.classes[0].id}` })]);
+    expect((await makeItHappen({ ...intent, maxShare: 10 }, null, [venue.venue.id])).classes).toEqual([]);
+    expect((await makeItHappen({ ...intent, people: 7 }, null, [venue.venue.id])).classes).toEqual([]);
+    expect((await makeItHappen({ ...intent, area: "Elsewhere" }, null, [venue.venue.id])).classes).toEqual([]);
     expect(found.courts.length).toBeGreaterThan(0);
     expect(found.courts.every(c => c.total <= 50)).toBe(true);
     expect(found.venues.map(v => v.id)).toContain(venue.venue.id);
@@ -96,6 +106,9 @@ describe("Make It Happen", () => {
     const tooMany = await makeItHappen({ ...intent, people: 4 }, null, [venue.venue.id]);
     expect(tooMany.games).toEqual([]);
     const viewer = await user(4);
+    expect((await makeItHappen(intent, viewer.id, [venue.venue.id])).games.map(g => g.id)).toContain(game.game.id);
+    // The request names its own area and budget: a profile's far-away point and lower most-per-share do not hide the game.
+    expect((await saveProfile(viewer.id, { near: { lat: 1.35, lng: 103.82 }, maxKm: 5, maxShare: 0 })).ok).toBe(true);
     expect((await makeItHappen(intent, viewer.id, [venue.venue.id])).games.map(g => g.id)).toContain(game.game.id);
     await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(host.id, viewer.id);
     expect((await makeItHappen(intent, viewer.id, [venue.venue.id])).games).toEqual([]);

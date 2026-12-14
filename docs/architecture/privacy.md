@@ -303,6 +303,7 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Phone check codes and links | 1 day | deleted |
 | Sign-up requests, and the addresses sign-up emails went to (with each link's keyed hash) | until worked through (a request), 1 day (what was sent) | deleted ([signing up](authentication.md#signing-up)) |
 | Settled waiting-list entries | 90 days | deleted |
+| A saved Make It Happen request ([above](#make-it-happen-requests)) | until its latest start, or removed sooner | deleted |
 | A conversation between players, with its messages and read marks | 90 days after its game, team, group or fixture ended (`MESSAGE_RETENTION_DAYS`) | deleted ([below](#messages-between-players)) |
 | A report of a message between players in an ordinary (adults') conversation, with the copy of the conversation frozen with it | 365 days after it was dealt with (`MESSAGE_REPORT_RETENTION_DAYS`); open ones until dealt with | deleted |
 | A report in a **youth thread**, its case actions, and the safeguarding event store | **no period**: kept unless the install sets `SAFEGUARDING_EVIDENCE_RETENTION_DAYS` (closed cases only); the owner is prompted to decide about what is kept long ([below](#youth-messaging-evidence)) | not deleted by default |
@@ -1026,6 +1027,28 @@ A booker looking for an opposing team, and the captains who ask
   and go with it, or with either account.
 - **Nothing leaves the country:** no listing or request goes anywhere but the
   install's own database and backups ([backups held abroad](#backups-held-abroad)).
+
+### Make It Happen requests
+
+A player's saved request to play
+([Make It Happen](../features/matchmaking.md#make-it-happen); `play_intents`,
+migrations 0424 and 0426).
+
+- **What is held:** the account, an activity, an area from the list, a date,
+  an earliest and latest start, a length, how many are coming, the most each
+  will pay if given, when it ends, and whether it counts in venues' demand. No
+  point, address, contact, free text or other person.
+- **Who sees what:** only the account. A venue's manager sees a band of how many
+  distinct accounts let a request count for its area, activity and date
+  (nothing under five), never which, nor their times or budgets
+  ([Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour));
+  that band is suppression, not anonymity (S-NEW-play-1 in
+  [known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts)).
+  Counting is a separate yes per request, for declared adults with a confirmed
+  email; it is not consent to marketing.
+- **Export:** in *Download my data* (`playIntents`).
+- **Erasure and retention:** deleted at its latest start (the outbox tick and
+  each save), by its owner at any time, and with the account.
 
 ### Ratings
 

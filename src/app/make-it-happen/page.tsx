@@ -5,10 +5,8 @@ import { notFound } from "next/navigation";
 import { PlayIntentAction } from "@/components/PlayIntentAction";
 import { VenueDemandConsent } from "@/components/VenueDemandConsent";
 import { myVenueDemandConsents } from "@/lib/court-fill-demand";
-import { PlayMatchAction } from "@/components/PlayMatchAction";
-import { PlayMatchPanel } from "@/components/PlayMatchPanel";
-import { myMatchConsent, myPlayMatches } from "@/lib/play-matches";
-import { matchableIntent } from "@/lib/play-match-rules";
+import { TellMeWhen } from "@/components/play/TellMeWhen";
+import { ButtonLink, buttonClass } from "@/components/ui/Button";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { serverT } from "@/lib/locale";
 import { sportLabel } from "@/lib/i18n";
@@ -32,10 +30,8 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   if (!isMarketplace() || await currentStorefront()) notFound();
   const q = await searchParams;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const user = token ? await getUserByToken(token) : null;
+  const user = token ? await getUserByToken(token).catch(() => null) : null;
   const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(undefined, { courtsOnly: true }), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
-  const [matches, consent] = user ? await Promise.all([myPlayMatches(user.id), myMatchConsent(user.id)]) : [[], null] as [Awaited<ReturnType<typeof myPlayMatches>>, null];
-  const consentId = consent?.id ?? null;
   const demandConsents = new Set(user ? await myVenueDemandConsents(user.id) : []);
   const intent = intentFromQuery(q, sports, areas);
   const run = q.run === "1";
@@ -89,7 +85,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
       </div>
       <p className="text-sm text-slate-600">{t("intent.budgetExplain")}</p>
       {run && !intent && <p role="alert" className="text-sm text-red-700">{t("intent.invalid")}</p>}
-      <button type="submit" className="min-h-11 w-full rounded-lg bg-brand-600 px-4 font-semibold text-white">{t("intent.search")}</button>
+      <button type="submit" className={buttonClass({ full: true })}>{t("intent.search")}</button>
     </form>
     {result && intent && <>
       <p className="text-sm text-slate-600">{t("intent.liveExplain")}</p>
@@ -105,6 +101,17 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         </ul>}
       </section>
       <section className={card}>
+        <h2 className="text-xl font-bold">{t("intent.classTitle")}</h2>
+        <p className="text-sm text-slate-600">{t("intent.classExplain")}</p>
+        {result.classes.length === 0 ? <p>{t("intent.noClasses")}</p> : <ul className="divide-y divide-slate-200">
+          {result.classes.map(c => <li key={c.id} className="space-y-1 py-3">
+            <p className="font-semibold">{c.name} · {c.venue}</p>
+            <p className="text-sm">{time(c.start, c.end)} · {t("intent.classPrice", { price: money(c.price), n: c.places })}</p>
+            <Link href={c.href} className={action}>{t("intent.reviewClass")}</Link>
+          </li>)}
+        </ul>}
+      </section>
+      <section className={card}>
         <h2 className="text-xl font-bold">{t("intent.courtTitle")}</h2>
         <p className="text-sm text-slate-600">{t("intent.courtExplain")}</p>
         {result.tooBroad ? <p>{t("intent.tooBroad")}</p> : result.courts.length === 0 ? <p>{t("intent.noCourts")}</p> : <ul className="divide-y divide-slate-200">
@@ -116,7 +123,6 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         </ul>}
         <div className="flex flex-wrap gap-4">
           <Link href={result.courtSearch} className={action}>{t("intent.allCourts")}</Link>
-          <Link href={result.hostSearch} className={action}>{t("intent.host")}</Link>
         </div>
       </section>
       {result.venues.length > 0 && <section className={card}>
@@ -126,13 +132,20 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
       </section>}
       <section className={card}>
         <h2 className="font-semibold">{t("intent.notFound")}</h2>
-        {user ? <PlayIntentAction key={intentQuery(intent)} intent={intent}/> : <>
+        {/* Other players are found only by the ways that already exist (ADR 0016): a game hosted and opened to them,
+            the suggested-game emails a player turns on, and being suggested to hosts, which is opt-in for adults. */}
+        <p className="text-sm">{t("intent.hostExplain")}</p>
+        <ButtonLink href={result.hostSearch} variant="secondary">{t("intent.host")}</ButtonLink>
+        {user ? <>
+          <TellMeWhen sport={intent.sport} />
+          <p className="text-sm text-slate-600">{t("intent.beFound")} <Link href="/games/preferences" className="font-semibold text-brand-700 underline">{t("games.preferences")}</Link></p>
+          <PlayIntentAction key={intentQuery(intent)} intent={intent}/>
+        </> : <>
           <p className="text-sm">{t("intent.saveExplain")}</p>
           <Link href={`/login?next=${encodeURIComponent("/make-it-happen?run=1&" + intentQuery(intent))}`} className={action}>{t("auth.signIn")}</Link>
         </>}
       </section>
     </>}
-    {user && <PlayMatchPanel t={t} matches={matches} consentId={consentId} paused={consent?.consumed === true && matches.length === 0} />}
     {user && <section id="saved" className={card}>
       <h2 className="text-xl font-bold">{t("intent.savedTitle")}</h2>
       {saved.length === 0 ? <p className="text-sm">{t("intent.savedEmpty")}</p> : <ul className="divide-y divide-slate-200">
@@ -140,11 +153,6 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
           <p className="font-semibold">{sportLabel(t, s.sport)} · {s.area}</p>
           <p className="text-sm">{shortDate(s.date, t.locale, true)} · {time(s.fromHour, s.toHour)} · {t("intent.people")}: {s.people}</p>
           <Link href={"/make-it-happen?run=1&" + intentQuery(s)} className={action}>{t("intent.searchAgain")}</Link>
-          {matchableIntent(s) && consentId === null && <>
-            <p className="text-sm text-slate-600">{t("pmatch.consentExplain")}</p>
-            <PlayMatchAction key={s.id + ":on"} label="pmatch.enable" command={{ action: "consent", id: s.id, on: true }} />
-          </>}
-          {consentId === s.id && <p className="text-sm font-semibold">{t("pmatch.enabled")}</p>}
           <VenueDemandConsent key={s.id + ":" + demandConsents.has(s.id)} id={s.id} on={demandConsents.has(s.id)} />
           <PlayIntentAction removeId={s.id} />
         </li>)}

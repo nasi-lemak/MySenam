@@ -735,11 +735,6 @@ export async function dueMessages(limit = 25): Promise<OutboxMessage[]> {
  */
 async function staleReason(message: OutboxMessage): Promise<string | null> {
   const db = getDb();
-  if (message.dedupeKey?.startsWith("play-match:")) {
-    const { playMatchNoticeStillAllowed } = await import("./play-matches");
-    return message.channel === "email" && await playMatchNoticeStillAllowed(message.dedupeKey, message.recipient)
-      ? null : "Not sent: the play match is no longer applicable.";
-  }
   if (message.dedupeKey?.startsWith("groupplan-notice:")) {
     const { groupPlanNoticeStillAllowed } = await import("./group-plan-notices");
     return message.channel === "email" && await groupPlanNoticeStillAllowed(message.dedupeKey, message.recipient)

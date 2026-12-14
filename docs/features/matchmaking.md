@@ -1227,6 +1227,75 @@ hourly email, up to three). Each game is told once ever (`match_notices`), and
 the scheduler works through players in the order they were last looked at,
 25 at a time. Each email carries a key, so a run on two servers sends one.
 
+## Make It Happen
+
+`/make-it-happen` (on the marketplace only: a venue's own storefront and a
+single-venue install answer 404), linked under the home page's search and from
+Play. A player says what they want once: an activity, an area, a date in the
+next 14 days, an earliest and a latest start, a length (30 minutes to three
+hours), how many are coming with them included (1 to 12) and, if they like,
+the most each will pay. The form is a plain `GET`, so the request is in the
+address, can be shared and works without script; nothing is kept unless the
+player saves it.
+
+What comes back is read through the searches that already exist
+(`src/lib/make-it-happen.ts`), up to four of each, each linking to where it is
+done:
+
+- **Games to join.** For a signed-in player, the
+  [suggestion rules](#suggested-games-and-players) narrowed to the request
+  before ranking: the request's area and budget take the place of the
+  profile's point, distance and most per share, and every other hard
+  constraint stays. For a guest, public open games anybody may join that are
+  not for adults only (`findGames`). A game must start in the window, last at
+  least the length asked and have places nobody holds for the whole party; a
+  court paid in full takes no share.
+- **Classes.** That day's scheduled classes of the activity in the area,
+  starting in the window, with places for the whole party and a price per
+  person within the budget (`listClasses`). The class's own rules (who, ages,
+  level) are its enrolment's to check, as on the classes page.
+- **Courts.** Timed public starts from court search (`searchAvailability`, held
+  places past their time released first) whose total fits the party (the most
+  each will pay times the people). A court that needs a sign-off, is sold by
+  the game or gives its lane on arrival is left to the full search, which is
+  linked; with more courts in reach than search reads at once, only the link
+  is shown.
+- **Venues** offering the activity in the area, which says nothing about a free
+  time.
+
+Nothing is held, booked, joined or charged here: booking, joining and enrolling
+check eligibility, price and availability again.
+
+**Other players are found by the ways that already exist**, never by a pairing
+of strangers of its own ([ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md)):
+*Find a court to host a game* (court search for hosting, then the
+[players suggested to hosts](#suggested-games-and-players), discoverable
+declared adults who answer an invitation); *Tell me when a game opens*
+([emails of suggested games](#emails-of-suggested-games), opt-in); and the
+player's own preferences, to be suggested to hosts themselves (opt-in, declared
+adults only). Nobody is told that somebody else made a request.
+
+**Saved requests.** A signed-in player may keep a request for later (*Remember
+my play request*): the activity, area, date, times, length, party size and
+budget only, never a point, a contact or free text (`src/lib/play-intents.ts`,
+`POST /api/my/play-intents`). Up to ten active per account; saving the same one
+again keeps the one saved. Only its owner sees, runs again or removes it, on
+this page and from a link on their account page. A request ends at its latest
+start and is deleted by the scheduler (the outbox tick) and before each save;
+deleting the account deletes them, and the data export holds them. Saving one
+contacts nobody.
+
+**Counted in venues' demand only if the player agrees.** For each saved request
+separately, a declared adult with a confirmed email may let it count in the
+band venues see in
+[Fill My Empty Courts](pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour):
+only as one of at least five distinct accounts for that area, activity and
+date, never with a name, contact, times or budget (`src/lib/court-fill-demand.ts`).
+Turning it off, removing the request or the request ending takes it out. It is
+not consent to marketing, which stays each venue's own.
+
+The page is private: never cached, indexed or sent as a referrer.
+
 ## Play: the hub
 
 `/play` (*Play* in the menu, on a phone in its menu) is where somebody finds a
@@ -1472,6 +1541,7 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained, a level far from the player's own | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The bookings a game opens on (B112) and why the others cannot, *Book a court to host*, a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `notHostable`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx`, `src/components/BookingBoard.tsx` | `tests/games-play.test.ts`, `tests/components/games-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
+| Make It Happen: one request across games, classes and courts; saved requests and the demand they may share | `src/lib/make-it-happen.ts`, `src/lib/play-intent.ts`, `src/lib/play-intents.ts`, `src/lib/court-fill-demand.ts`, `src/app/make-it-happen/page.tsx`, `src/app/api/my/play-intents/route.ts`, `db/migrations/0424_play_intents.sql` | `tests/play-intents.test.ts`, `tests/court-fill.test.ts` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |
 
 Which parts are verified, and how, is in
