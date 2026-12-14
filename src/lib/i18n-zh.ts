@@ -1019,7 +1019,7 @@ export const ZH: Record<Phrase, string> = {
   "pmatch.enable": "帮我寻找球友",
   "pmatch.enabled": "此需求已开启匹配",
   "fillDemand.explain": "可选：允许场馆仅在至少五位同意的成年用户组成的地区、运动及日期需求区间中看到此需求。不会显示姓名、联系方式、个人时间范围或预算。这并非接收优惠的授权。须申报年满18岁且邮箱已验证。",
-  "fillDemand.enable": "分享匿名需求信号",
+  "fillDemand.enable": "分享汇总需求信号",
   "fillDemand.stop": "停止分享需求",
   "fillDemand.on": "此需求有效期间将纳入汇总需求。",
   "fillDemand.error": "无法更改此设置。请检查账户后重试。",
