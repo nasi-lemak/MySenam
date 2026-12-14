@@ -1477,8 +1477,8 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
 - **What a code did is not measured:** the history shows uses and recorded
   booking value, not bookings that would not have happened anyway; nothing
   compares hours with and without a code.
-- **Not checked in a browser or on Postgres:** the libraries are tested on
-  PGlite; the Make It Happen page, the save and demand buttons and the staff
+- **Not checked in a browser scenario:** the libraries are tested on PGlite
+  and on Postgres 19; the Make It Happen page, the save and demand buttons and the staff
   panel have no component, browser or acceptance test. Handing a code out goes
   through the venue's marketing email, whose live delivery is the email
   [integration](#integrations-awaiting-live-verification-or-a-partner).
