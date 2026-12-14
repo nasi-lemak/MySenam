@@ -1080,6 +1080,8 @@ const EN = {
   "pmatch.title": "Find a compatible player",
   "pmatch.explain": "MySenam can propose a public court and time that fits two consenting solo players. No contact details are shared.",
   "pmatch.waiting": "Looking for a compatible request. Check back for updates.",
+  "pmatch.paused": "This proposal ended or is no longer available. Stop matching, then enable it again if you still want to play.",
+  "pmatch.gameLinked": "A game has been linked. Review its current details.",
   "pmatch.off": "Matching is off. Enable it on an eligible saved request below.",
   "pmatch.quote": "Court quote: {total} total, subject to checkout.",
   "pmatch.waitOther": "You accepted. Waiting for the other player.",
