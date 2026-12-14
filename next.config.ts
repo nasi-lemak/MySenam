@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
       { source: STAFF_CAMERA_SOURCE, headers: staffCameraHeaders() },
       { source: PRIVATE_PAGE_SOURCE, headers: privatePageHeaders() },
       { source: "/plan/:id", headers: privatePageHeaders() },
+      { source: "/my-plans", headers: privatePageHeaders() },
     ];
   },
   // Every dictionary but English leaves the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).
