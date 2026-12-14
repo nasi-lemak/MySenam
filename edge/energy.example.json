@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "venueId": 123,
+  "pollSeconds": 60,
+  "meters": [
+    {
+      "id": "court-1-lighting",
+      "kind": "shelly-switch",
+      "url": "http://192.168.50.10",
+      "deviceId": "shellypro4pm-000000000000",
+      "channel": 0,
+      "secretEnv": "MYSENAM_EDGE_SHELLY_PASSWORD",
+      "scope": "court",
+      "courtIds": [
+        101
+      ],
+      "maxKw": 2,
+      "importOnlyConfirmed": true
+    },
+    {
+      "id": "shared-cooling",
+      "kind": "home-assistant",
+      "url": "http://127.0.0.1:8123",
+      "sensor": "sensor.cooling_import_energy",
+      "secretEnv": "MYSENAM_EDGE_HA_TOKEN",
+      "scope": "shared",
+      "courtIds": [
+        101,
+        102
+      ],
+      "maxKw": 20,
+      "importOnlyConfirmed": true
+    }
+  ]
+}
