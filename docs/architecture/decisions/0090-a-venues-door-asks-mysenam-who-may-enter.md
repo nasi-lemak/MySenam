@@ -127,3 +127,7 @@ The optional configurable REST driver maps explicitly approved local ordinary li
 ## Amendment (14 December 2026): narrow BACnet/IP demand integration
 
 A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary lighting demand, independent physical feedback and maintained override Binary Inputs. The edge verifies device instance, status flags, and absence of priority-array and relinquish-default; it does not write Binary Outputs or take a command priority. The BMS retains responsibility for local controls, independent safety, and loss-of-supervision policy; a demand may persist on loss of the gateway. Classic BACnet/IP is unauthenticated and requires isolation. See [commissioning](../../../edge/README.md#bacnetip-lighting-demand). No general BMS or safety-control channel.
+
+## Amendment (14 December 2026): separate access preview
+
+A local standalone access reader package previews online decisions at one fixed court with a dedicated entry key and record false. It never actuates, caches grants, records attendance or gates exit. The key remains venue-scoped at the server. Explicit invalid exit mappings do not mutate attendance; booking QR exits respect the requested court. Egress stays independent. See [access preview](../../../edge/access/README.md). Vendor-issued offline credentials remain blocked.

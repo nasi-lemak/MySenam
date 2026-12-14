@@ -166,6 +166,11 @@ describe("an entry with no set time at the door", () => {
     const again = await check(p, { credential: code, door: p.gym, record: true });
     expect(again.body).toMatchObject({ allow: true, reason: "already_in", recorded: false });
     expect(await openEntries(p.venueId)).toHaveLength(1);
+    // An invalid explicit door never expands an exit into a venue-wide checkout.
+    const other = await place("Wrong Exit Gym");
+    const wrong = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: code, door: other.gym }));
+    expect(await wrong.json()).toEqual({ allow: true, reason: "not_in" });
+    expect(await openEntries(p.venueId)).toHaveLength(1);
     // Out by the door: the entry closes, so occupancy is right without the longest stay.
     const out = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: code, door: p.gym }));
     expect(await out.json()).toEqual({ allow: true, reason: "checked_out" });
@@ -312,6 +317,8 @@ describe("a booking at the door", () => {
     expect((await check(p, { credential: booking.checkInToken!, door: court })).body).toEqual({ allow: false, reason: "over" });
     // Out by the door.
     vi.setSystemTime(new Date(`${today}T12:50:00+08:00`));
+    const wrongExit = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: booking.checkInToken!, door: p.gym }));
+    expect(await wrongExit.json()).toEqual({ allow: true, reason: "unknown_credential" });
     const out = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: booking.checkInToken! }));
     expect(await out.json()).toEqual({ allow: true, reason: "checked_out" });
   });

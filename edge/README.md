@@ -6,6 +6,9 @@ inbound cloud port, Home Assistant requirement or remote command channel. See
 [the external API](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge)
 and [ADR 0090](../docs/architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md).
 
+For access control, see the separate [access decision preview](access/README.md).
+It is not a lighting adapter or a door controller and uses a different key and OS identity.
+
 ## Commissioning
 
 Install Node 22, curl (for Shelly), and Mosquitto 2.x clients (for MQTT) from trusted OS

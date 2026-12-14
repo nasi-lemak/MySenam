@@ -546,6 +546,18 @@ booking at a live venue. The key list marks it *test key*, and its making is in 
 activity log.
 
 
+### Local access decision preview
+
+The separate [access preview package](../../edge/access/README.md) offers a
+local one-shot reader/library for supervised online eligibility checks at a
+fixed court/resource. It accepts a dedicated entry key only and sends
+`record: false`; it strips names and returns a bounded advisory result.
+No actuation, attendance recording, cached grant, exit gating or vendor PIN
+provisioning. Use synthetic credentials and a separate protected OS identity.
+An explicitly invalid exit door is a no-op for attendance records, and a
+booking QR exit at another court does not close that booking. Physical egress
+is always independent of MySenam.
+
 ### Venue-side multi-brand lighting bridge
 
 **Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST, BACnet/IP or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
