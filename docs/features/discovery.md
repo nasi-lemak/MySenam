@@ -749,3 +749,22 @@ desk's tablet, add the site to its home screen and open it full screen in the
 brand's sky blue. The icon is drawn at `/app-icon/192` and `/app-icon/512` from the
 first letter of `SITE_NAME`, in ink on sky blue, so an install under its own name gets its own
 initial with no image files to make.
+
+### Getting here
+
+A venue manager can publish an arrival note and up to six labelled parking areas,
+entrances or drop-off points. Each point has its own map pin or written
+instructions. A manager can include charges, access hours and walking directions
+in the instructions. These details are public venue information. Keep door codes
+and private contacts out of them. Venues without this information can still offer
+directions to their venue pin or address.
+
+The venue page, My Booking and successful payment return show the arrival
+details. A new branch starts with its own location and blank arrival details.
+
+### Sharing a search with friends
+
+Search can share the activity, date, time window, duration, area, headcount and
+facility filters as a link. Each recipient sees current availability under their
+own access. The shared link omits the selected map pin, named participants and
+host-booking mode. Sharing the link creates no booking or hold.

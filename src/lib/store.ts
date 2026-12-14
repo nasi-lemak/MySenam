@@ -1,3 +1,4 @@
+import { storedVenueArrival, type VenueArrival } from "./venue-arrival";
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
 import { courtFor, courtOffers, courtOn, gameSpotsOn, groupByHeading, mostPerBookingAllowed, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
@@ -231,6 +232,7 @@ function courtActivitiesOf(r: Pick<CourtRow, "sport" | "activities">): CourtActi
 }
 
 interface VenueRow {
+  arrival?: string | null;
   id: number;
   name: string;
   area: string;
@@ -295,6 +297,7 @@ function toVenue(r: VenueRow): Venue {
     lat: r.lat,
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
+    arrival: storedVenueArrival(r.arrival),
     access: r.access ?? "public",
   };
 }
@@ -5630,6 +5633,7 @@ export async function updateVenue(
     emergencyInfo?: string | null;
     /** Customers may message the venue's number on WhatsApp (migration 0249). */
     phoneWhatsapp?: boolean;
+    arrival?: VenueArrival | null;
   }
 ): Promise<VenueEditResult> {
   const db = getDb();
@@ -5681,7 +5685,7 @@ export async function updateVenue(
   await db.prepare(
     `UPDATE venues SET name = ?, area = ?, address = ?, phone = ?, cancel_cutoff_hours = ?,
                        open_min = ?, close_min = ?, week_hours = ?, staffed_from_min = ?, staffed_to_min = ?,
-                       partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ? WHERE id = ?`
+                       partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ?, arrival = ? WHERE id = ?`
   ).run(
     changes.name?.trim() ?? current.name,
     changes.area?.trim() ?? current.area,
@@ -5701,6 +5705,7 @@ export async function updateVenue(
       ? nullIfBlank(changes.emergencyInfo)
       : current.emergencyInfo,
     changes.phoneWhatsapp ?? current.phoneWhatsapp === true,
+    changes.arrival === undefined ? row.arrival ?? null : changes.arrival === null ? null : JSON.stringify(changes.arrival),
     venueId
   );
   return {

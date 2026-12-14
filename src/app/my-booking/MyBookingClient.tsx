@@ -43,10 +43,14 @@ import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/devic
 import { rememberedGuest } from "@/lib/guest-memory";
 import type { MyBookingStart } from "@/lib/my-booking-view";
 
+import { GettingHere } from "@/components/GettingHere";
+import type { VenueArrival } from "@/lib/venue-arrival";
+import { replacementSearchPath } from "@/app/search/search-address";
+
 interface Result {
   booking: Booking;
   court: Court;
-  venue: { name: string; area: string; address: string; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
+  venue: { name: string; area: string; address: string; lat?: number | null; lng?: number | null; arrival?: VenueArrival | null; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
   payOnline?: boolean;
   /** On an unmanned resource: the door code or the counter, for the booking's whole time. */
   door?: { by: "code" | "counter"; partly: boolean } | null;
@@ -576,6 +580,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               </div>
             ))}
           </dl>
+          {b.status === "confirmed" && <div className="mt-4"><GettingHere t={t} venue={result.venue} /></div>}
           {/* Need help? The venue first: its number, for whatever here says to call it (audit R8 X2-10), and its cancellation terms;
               then reporting a problem to the platform's operator (components/BookingHelp.tsx, lib/support.ts). */}
           <BookingHelp
@@ -599,6 +604,15 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               ★ {t("review.rate")}
             </a>
           )}
+          {b.status === "cancelled" && b.classId === null && !b.coachId && !result.coachName &&
+            hoursUntilSlot(b.date, b.startHour, result.venue.timeZone ?? region().timeZone) > 0 && (
+              <div className="mt-4 rounded-xl border border-slate-200 p-3">
+                <Link href={replacementSearchPath(b, result.venue.area)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">
+                  {t("plan.replacement")}
+                </Link>
+                <p className="text-sm text-slate-600">{t("plan.replacementTerms")}</p>
+              </div>
+            )}
           {b.classId === null && (
             <div className="mt-3">
               <BookAgain code={b.code} phone={phone} />

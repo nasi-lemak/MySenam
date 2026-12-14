@@ -22,6 +22,8 @@ import { listOutages } from "@/lib/outages";
 import { listDateHours } from "@/lib/date-hours";
 import { publishedWindows } from "@/lib/launch-worklist";
 import PinMap from "@/components/PinMap";
+import { GettingHere } from "@/components/GettingHere";
+import { directionsUrl } from "@/lib/booking-links";
 import { VenueFacilities } from "@/components/VenueFacilities";
 import { VenueGallery } from "@/components/VenueGallery";
 import { NoticeBar } from "@/components/NoticeBar";
@@ -314,6 +316,8 @@ export default async function VenuePage({
       })
     : null;
 
+  const directions = directionsUrl(venue);
+
   return (
     <div className="space-y-6">
       {jsonLd && (
@@ -342,11 +346,11 @@ export default async function VenuePage({
               </span>
             </>
           )}
-          {venue.lat !== null && venue.lng !== null && (
+          {directions && (
             <>
               {" · "}
               <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`}
+                href={directions}
                 target="_blank"
                 rel="noopener"
                 className="font-medium text-brand-700 underline"
@@ -355,6 +359,7 @@ export default async function VenuePage({
               </a>
             </>
           )}
+          {venue.arrival && <>{" · "}<a href="#getting-here" className="font-medium text-brand-700 underline">{t("arrival.title")}</a></>}
         </p>
         {rating && (
           <a href="#reviews" className="mt-1 inline-block text-sm text-slate-700 hover:underline">
@@ -698,6 +703,7 @@ export default async function VenuePage({
         <VenueFacilities t={t} venue={venue} />
         {venue.lat !== null && venue.lng !== null && <PinMap pin={{ lat: venue.lat, lng: venue.lng }} height={180} />}
       </div>
+      <GettingHere t={t} venue={venue} open={!!venue.arrival} />
       <VenueReviews t={t} locale={await currentLocale()} venueName={venue.name} rating={rating} reviews={reviews} />
       <HireEnquiry venueId={venue.id} venueName={venue.name} />
     </div>

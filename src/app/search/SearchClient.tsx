@@ -27,7 +27,8 @@ import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
-import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
+import { ShareSearch } from "@/components/ShareSearch";
+import { DURATIONS, MOST_PEOPLE, groupSearchPath, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
 
@@ -416,6 +417,7 @@ export default function SearchClient({
           })}
         </div>
         {signedIn && <TakingPicker t={t} people={people} chosen={chosen} onChange={setChosen} />}
+        {sport && <ShareSearch t={t} path={groupSearchPath({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice, host })} />}
       </div>
 
       {error && (

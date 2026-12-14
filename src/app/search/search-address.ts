@@ -1,7 +1,7 @@
 // What a court search is, as its address carries it: written as the choices
 // change (SearchClient), read back by the page (page.tsx), so Back from a
 // venue, a refresh or a shared link opens the same search. Client-safe.
-import { MAX_COURT_HOURS } from "@/lib/types";
+import { CLOSE_HOUR, MAX_COURT_HOURS, OPEN_HOUR } from "@/lib/types";
 
 /** Lengths to search for, in minutes; each court's own rules decide whether it takes one. */
 export const DURATIONS = [30, 45, 60, 75, 90, 120, 150, 180, ...Array.from({ length: MAX_COURT_HOURS - 3 }, (_, i) => (i + 4) * 60)];
@@ -89,4 +89,22 @@ export function readSearchExtras(q: Record<string, string | undefined>): { minut
     ...((WAYS as readonly string[]).includes(q.way ?? "") ? { way: q.way as Way } : {}),
     ...(q.host === "1" ? { host: true as const } : {}),
   };
+}
+
+/** A link for friends to reopen the search under their own account and see current availability. */
+export function groupSearchPath(choices: SearchChoices): string {
+  const { sport, date, fromHour, toHour, minutes, area, has, sort, people, way } = choices;
+  return `/search?${searchQuery({ sport, date, fromHour, toHour, minutes, area, near: null, has, sort: sort === "nearest" ? "soonest" : sort, people, way })}`;
+}
+
+/** Recheck court availability near the slot a guest lost. The cancelled booking is untouched. */
+export function replacementSearchPath(booking: { sport: string; date: string; startHour: number; endHour: number; players?: number | null }, area: string): string {
+  const duration = Math.round((booking.endHour - booking.startHour) * 60);
+  const minutes = DURATIONS.reduce((best, next) => Math.abs(next - duration) < Math.abs(best - duration) ? next : best, 60);
+  return groupSearchPath({
+    sport: booking.sport, date: booking.date,
+    fromHour: Math.max(OPEN_HOUR, Math.min(CLOSE_HOUR - 2, Math.floor(booking.startHour) - 1)),
+    toHour: Math.min(CLOSE_HOUR - 1, Math.ceil(booking.endHour) + 1),
+    minutes, area, near: null, has: [], sort: "soonest", people: Math.min(MOST_PEOPLE, booking.players ?? 1), way: "times",
+  });
 }

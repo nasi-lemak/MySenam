@@ -57,6 +57,9 @@ export async function myBookingView(booking: Booking) {
       name: venue.name,
       area: venue.area,
       address: venue.address,
+      lat: venue.lat,
+      lng: venue.lng,
+      arrival: venue.arrival ?? null,
       // This sport's own, where the venue gave it rules of its own (lib/sport-rules.ts).
       cancelCutoffHours: terms.cutoffHours,
       timeZone: venue.timeZone,

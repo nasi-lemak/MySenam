@@ -13,6 +13,7 @@ import {
   summariseCourts,
 } from "../src/lib/facilities";
 import { getVenue, listVenuePage, listVenues, searchAvailability, setCourtFeatures, setVenueAmenities } from "../src/lib/store";
+import { arrivalDirections } from "../src/lib/venue-arrival";
 import { addDays, todayISO } from "../src/lib/time";
 
 /** What venues offer and what their courts are like: shown, compared and searched by. */
@@ -138,6 +139,31 @@ describe("staff", () => {
     expect((await ok.json()).venue.amenities).toEqual(["showers", "wifi"]);
     await setVenueAmenities(lakeside.id, []);
     expect((await getVenue(lakeside.id))?.amenities).toEqual([]);
+  });
+
+  it("saves separately navigable arrival points and clears them explicitly", async () => {
+    const venues = await import("../src/app/api/admin/venues/[id]/route");
+    const venue = (await listVenues())[0];
+    const path = `/api/admin/venues/${venue.id}`;
+    const arrival = {
+      note: "Use the north stairs.",
+      points: [
+        { kind: "parking", name: "Car park B", note: "RM3 after 6 pm", lat: 3.1, lng: 101.6 },
+        { kind: "entrance", name: "North entrance", note: "Opposite the lift.", lat: null, lng: null },
+      ],
+    };
+    expect((await patch(path, venues, venue.id, { arrival })).status).toBe(200);
+    expect((await getVenue(venue.id))?.arrival).toEqual(arrival);
+    expect(arrivalDirections(arrival.points[0]).map(l => new URL(l.href).hostname)).toEqual(["www.google.com", "maps.apple.com", "waze.com"]);
+    expect(new URL(arrivalDirections(arrival.points[0])[1].href).searchParams.get("destination")).toBe("3.1,101.6");
+    expect(arrivalDirections(arrival.points[1])).toEqual([]);
+    expect(arrivalDirections({ address: "1 Jalan A & B" }).map(l => new URL(l.href).hostname)).toEqual(["www.google.com", "maps.apple.com"]);
+    expect((await patch(path, venues, venue.id, { arrival: { ...arrival, points: [{ ...arrival.points[0], lat: 91 }] } })).status).toBe(400);
+    expect((await getVenue(venue.id))?.arrival).toEqual(arrival);
+    expect((await patch(path, venues, venue.id, { phoneWhatsapp: true })).status).toBe(200);
+    expect((await getVenue(venue.id))?.arrival).toEqual(arrival);
+    expect((await patch(path, venues, venue.id, { arrival: null })).status).toBe(200);
+    expect((await getVenue(venue.id))?.arrival).toBeNull();
   });
 
   it("say what each court is like", async () => {

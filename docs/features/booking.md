@@ -2854,3 +2854,11 @@ pages leave for the gateway, which refuses to be framed. The button is the
 way in from a website; a framed booking page stays on the
 [roadmap](../roadmap/roadmap.md) (`tests/booking-link.test.ts`,
 `tests/components/venue-links.test.tsx`).
+
+### Finding a replacement court
+
+My Booking offers **Find a replacement court** for a cancelled court booking
+whose start time is still ahead. The link searches current availability using
+the activity, date, approximate time and duration, area and headcount. The
+customer chooses and books a new slot through the normal flow. Opening this
+search does not affect the cancellation, its refund or the original booking.
