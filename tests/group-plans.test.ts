@@ -10,8 +10,10 @@ vi.mock("next/headers", () => ({
 
 import { POST as create } from "../src/app/api/plans/route";
 import { POST as propose } from "../src/app/api/plans/[id]/court/route";
+import { POST as shareBooking } from "../src/app/api/plans/[id]/booking/route";
+import { linkGroupBooking, standingGroupBooking } from "../src/lib/group-plan-booking";
 import { groupCourtProposal, proposeGroupCourt, readCourtProposal } from "../src/lib/group-plan-court";
-import { createCourt, createVenue } from "../src/lib/store";
+import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { PATCH as close, POST as vote } from "../src/app/api/plans/[id]/route";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
@@ -151,5 +153,67 @@ describe("group date polls", () => {
     await getDb().prepare("UPDATE venues SET access = 'private' WHERE id = ?").run(venue.venue.id);
     expect(await groupCourtProposal(plan)).toBeNull();
     expect((await propose(request(path, "POST", choice, organiser.cookie), context)).status).toBe(409);
+  });
+  it("does not treat an unpaid temporary hold as confirmed", () => {
+    const held = { status: "confirmed", payment_status: "unpaid", deposit_paid: 0, hold_until: "2027-01-01 00:00:00" };
+    expect(standingGroupBooking(held)).toBe(false);
+    expect(standingGroupBooking({ ...held, payment_status: "paid" })).toBe(true);
+    expect(standingGroupBooking({ ...held, deposit_paid: "10.00" })).toBe(true);
+    expect(standingGroupBooking({ ...held, hold_until: null })).toBe(true);
+    expect(standingGroupBooking({ ...held, status: "cancelled", payment_status: "paid" })).toBe(false);
+  });
+
+  it("links only a matching standing booking of the organiser and stops reporting confirmation if it moves or is cancelled", async () => {
+    const organiser = await user(8);
+    const other = await user(9);
+    const venue = await createVenue({ name: "Group booking arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Court B", sport: "badminton", offPeakRate: 30, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const values = input();
+    const created = await create(request("/api/plans", "POST", values, organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const path = `/api/plans/${id}/booking`;
+    const choice = { venueId: venue.venue.id, courtId: court.court.id, startMin: 1080 };
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    expect((await propose(request(`/api/plans/${id}/court`, "POST", choice, organiser.cookie), context)).status).toBe(200);
+    expect((await shareBooking(request(path, "POST", {}), context)).status).toBe(401);
+    expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(409);
+
+    const made = await createBooking({ courtId: court.court.id, date: values.dates[0], start: 1080, minutes: 60,
+      name: "Organiser 9", phone: "0175550009", email: "group-planner-9@example.my", userId: other.id });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    const booking = made.booking;
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(booking.id);
+    expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(409);
+    expect((await shareBooking(request(path, "POST", {}, other.cookie), context)).status).toBe(409);
+    // Arrange a directly owned matching row for the remaining state transitions.
+    await getDb().prepare("UPDATE bookings SET user_id = ?, payment_status = 'unpaid', hold_until = datetime('now', '+15 minutes') WHERE id = ?")
+      .run(organiser.id, booking.id);
+    expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(409);
+    await getDb().prepare("UPDATE bookings SET hold_until = NULL WHERE id = ?").run(booking.id);
+    expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(409);
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(booking.id);
+    expect(await linkGroupBooking(id, organiser.id, [])).toBe(false);
+    expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(200);
+    expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(200);
+
+    const publicPlan = (await groupPlan(id, null))!;
+    expect(publicPlan.linked).toBe(true);
+    expect(publicPlan).not.toHaveProperty("linked_booking_id");
+    const shared = await groupCourtProposal(publicPlan);
+    expect(shared).toEqual({ venueName: "Group booking arena", courtName: "Court B", startMin: 1080, endMin: 1140, state: "confirmed", path: null });
+    expect(JSON.stringify(shared)).not.toContain(booking.code);
+    expect(JSON.stringify(shared)).not.toContain(booking.phone);
+    expect((await propose(request(`/api/plans/${id}/court`, "POST", { ...choice, startMin: 1140 }, organiser.cookie), context)).status).toBe(409);
+
+    await getDb().prepare("UPDATE bookings SET user_id = ? WHERE id = ?").run(other.id, booking.id);
+    expect((await groupCourtProposal(publicPlan))?.state).toBe("unavailable");
+    await getDb().prepare("UPDATE bookings SET user_id = ?, status = 'cancelled' WHERE id = ?").run(organiser.id, booking.id);
+    expect((await groupCourtProposal(publicPlan))?.state).toBe("unavailable");
+    await getDb().prepare("UPDATE venues SET access = 'private' WHERE id = ?").run(venue.venue.id);
+    expect(await groupCourtProposal(publicPlan)).toBeNull();
   });
 });
