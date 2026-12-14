@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
+import { readJsonObject } from "@/lib/api";
+import { isMarketplace } from "@/lib/mode";
+import { listAreas, sportsOfferedAt } from "@/lib/store";
+import { storefrontForRequest } from "@/lib/storefront";
+import { rateLimitSubject } from "@/lib/rate-limit";
+import { readPlayIntent } from "@/lib/play-intent";
+import { removePlayIntent, savePlayIntent } from "@/lib/play-intents";
+
+const headers = { "Cache-Control": "private, no-store" };
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser(req);
+  if (!user) return NextResponse.json({ error: "Sign in." }, { status: 401, headers });
+  if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
+    return NextResponse.json({ error: "Expected JSON." }, { status: 415, headers });
+  const limited = await rateLimitSubject("planCreate", `play-intent:${user.id}`);
+  if (limited) return limited;
+  const body = await readJsonObject(req);
+  if (body instanceof NextResponse) return body;
+  if (body.action === "remove" && typeof body.id === "string") {
+    await removePlayIntent(user.id, body.id);
+    return NextResponse.json({ ok: true }, { headers });
+  }
+  if (body.action !== "save" || body.consent !== true || !isMarketplace() || await storefrontForRequest(req))
+    return NextResponse.json({ error: "Explicit consent required on the marketplace." }, { status: 400, headers });
+  const [sports, areas] = await Promise.all([sportsOfferedAt(), listAreas()]);
+  const intent = readPlayIntent(body, sports, areas);
+  if (!intent) return NextResponse.json({ error: "Choose valid play preferences." }, { status: 400, headers });
+  const id = await savePlayIntent(user.id, intent);
+  if (!id) return NextResponse.json({ error: "Up to ten active requests." }, { status: 409, headers });
+  return NextResponse.json({ id }, { status: 201, headers });
+}
