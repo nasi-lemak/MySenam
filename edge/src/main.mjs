@@ -21,7 +21,7 @@ export async function main(args = process.argv.slice(2)) {
       const ok = await tick();
       console.log(ok ? "edge cycle completed" : "edge cycle degraded");
       if (config.reportHealth && report) {
-        try { await cloud("/api/v1/edge/heartbeat", { version: "0.2.0", mode: dryRun ? "dry_run" : "apply", pollSeconds: config.pollSeconds, ...report }); }
+        try { await cloud("/api/v1/edge/heartbeat", { version: "0.3.0", mode: dryRun ? "dry_run" : "apply", pollSeconds: config.pollSeconds, ...report }); }
         catch { console.log("edge health report not accepted; check registration/network"); }
       }
       if (args.includes("--once")) { if (!ok) process.exitCode = 1; break; }

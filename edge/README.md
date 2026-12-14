@@ -16,6 +16,43 @@ reviewing it. Put the config in `/etc/mysenam-edge/config.json`, and secrets in
 the config and installation against writes by the service user. It needs only read
 access to configuration and the local device network. Do not put keys in Git.
 
+### Guided local setup
+
+In the manager dashboard, create a venue-owned occupancy key dedicated to this
+gateway. Store it as `MYSENAM_IOT_KEY` in the local protected environment;
+register it for monitoring only if desired. Obtain the venue ID from the
+manager and verify the trusted HTTPS origin before any credential is sent.
+Use the local interactive setup (under the intended service environment, with
+adapter secrets already supplied as protected environment variables):
+
+```sh
+node src/setup.mjs init /path/to/new-private-config.json
+node src/setup.mjs check /path/to/new-private-config.json
+```
+
+The wizard lists courts returned by the authenticated venue API, identifies
+walk-in facilities and linked floors, and collects explicit known adapter
+endpoints, channels, override inputs and court mappings. It does not scan the
+network, request a secret value, write hardware, start a service or send a
+heartbeat. It uses the same validation as the gateway and creates a new
+0600 file exclusively; it never overwrites existing config or follows a
+destination symlink. Automatic off starts disabled, monitoring is opt-in.
+Use a trusted private parent directory; the file owner must be the intended
+installer, and the service must have read access. Review before installing it
+as the root-owned service config. The CLI is in English.
+
+`check` verifies the venue identity, booking/occupancy snapshot and read-only
+output and override states for each configured circuit, including overridden
+ones. Missing linked mappings are shown (and automatic off with an incomplete
+mapping is not ready). It returns nonzero for failed checks. The output is
+a local diagnostic, not physical certification; there is no automatic
+actuation or activation. Manually verify both positions of each independent
+override by repeating the check on site, restore the original setting, and
+observe a full dry-run booking cycle before any approved apply-mode change.
+The check does not prove MQTT command ACL/write delivery or actual illumination.
+
+### Manual configuration (alternative)
+
 Copy `config.example.json` and remove unused adapters/outputs; it deliberately
 illustrates three different drivers, not a default installation. Set the actual
 venue ID and court IDs, occupancy key `MYSENAM_IOT_KEY`, and the specified
@@ -39,7 +76,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.2.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.3.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a

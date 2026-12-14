@@ -1,0 +1,155 @@
+import { writeFile } from "node:fs/promises";
+
+const validId = id => Number.isSafeInteger(id) && id > 0 && id <= 2147483647;
+const need = (ok, message) => { if (!ok) throw new Error(message); };
+const name = /^[a-z][a-z0-9_-]{0,47}$/;
+const envName = /^MYSENAM_EDGE_[A-Z0-9_]+$/;
+const plain = text => String(text ?? "").replace(/[\p{C}]/gu, "").slice(0, 100);
+
+export function venueOf(response, expectedId) {
+  const venue = response?.venue;
+  need(validId(expectedId) && venue?.id === expectedId && Array.isArray(venue.courts), "venue-mismatch");
+  const seen = new Set();
+  for (const court of venue.courts) {
+    need(validId(court?.id) && !seen.has(court.id) && Array.isArray(court.sharesFloorWith) &&
+      court.sharesFloorWith.every(validId), "invalid-court-list");
+    seen.add(court.id);
+  }
+  return venue;
+}
+
+export function courtSelection(venue, input) {
+  const ids = input.split(",").map(x => x.trim());
+  need(ids.length > 0 && ids.every(x => /^[1-9]\d*$/.test(x)), "court-ids-required");
+  const result = [...new Set(ids.map(Number))];
+  need(result.every(id => validId(id) && venue.courts.some(c => c.id === id && !c.entry)), "court-not-eligible");
+  return result;
+}
+
+export function missingLinks(venue, ids) {
+  return [...new Set(venue.courts.filter(c => ids.includes(c.id)).flatMap(c => c.sharesFloorWith))]
+    .filter(id => !ids.includes(id)).sort((a, b) => a - b);
+}
+
+export async function wizard({ ask, show, getVenue, normalizeOrigin, validate }) {
+  const answer = async (label, fallback) => {
+    const value = (await ask(label + (fallback === undefined ? "" : " [" + fallback + "]") + ": ")).trim();
+    return value || (fallback ?? "");
+  };
+  const choice = async (label, values, fallback) => {
+    const value = await answer(label, fallback);
+    need(values.includes(value), "invalid-choice");
+    return value;
+  };
+  const numeric = async (label, min, max, fallback) => {
+    const value = await answer(label, fallback === undefined ? undefined : String(fallback));
+    need(/^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max, "invalid-number");
+    return Number(value);
+  };
+  const identifier = async (label, fallback) => {
+    const value = await answer(label, fallback);
+    need(name.test(value), "invalid-identifier");
+    return value;
+  };
+  const secretRef = async (fallback) => {
+    const value = await answer("Environment variable NAME (not its value)", fallback);
+    need(envName.test(value), "invalid-secret-reference");
+    return value;
+  };
+
+  show("Setup is local and read-only. Do not enter passwords or API keys at these prompts.");
+  const mysenamUrl = normalizeOrigin(await answer("Trusted MySenam HTTPS origin"));
+  show("The occupancy key will be sent to " + mysenamUrl + " only.");
+  need(await choice("Confirm this is your trusted installation (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+  const venueId = await numeric("Expected venue ID", 1, 2147483647);
+  const venue = venueOf(await getVenue(mysenamUrl), venueId);
+  show("Verified venue: " + plain(venue.name) + " (#" + venueId + ")");
+  for (const c of venue.courts) {
+    show("#" + c.id + " " + plain(c.name) + (c.entry ? " (walk-in, unsupported)" : "") +
+      (c.sharesFloorWith.length ? " linked: " + c.sharesFloorWith.join(",") : ""));
+  }
+  const adapters = [], outputs = [];
+  do {
+    need(adapters.length < 32, "too-many-adapters");
+    const kind = await choice("Adapter (shelly/mqtt/home-assistant)", ["shelly", "mqtt", "home-assistant"]);
+    const id = await identifier("Adapter ID", "adapter-" + (adapters.length + 1));
+    need(!adapters.some(a => a.id === id), "duplicate-adapter");
+    let adapter;
+    if (kind === "shelly") {
+      adapter = { id, kind, url: await answer("Known private Shelly origin"), deviceId: await answer("Expected Shelly device ID from its label or trusted local UI"),
+        passwordEnv: await secretRef("MYSENAM_EDGE_SHELLY_" + (adapters.length + 1)) };
+    } else if (kind === "mqtt") {
+      adapter = { id, kind, port: await numeric("Loopback broker port", 1, 65535, 1883),
+        configDir: await answer("Protected Mosquitto client config directory", "/etc/mysenam-edge/mqtt") };
+    } else {
+      adapter = { id, kind, url: await answer("Known Home Assistant origin", "http://127.0.0.1:8123"),
+        tokenEnv: await secretRef("MYSENAM_EDGE_HA_" + (adapters.length + 1)) };
+    }
+    adapters.push(adapter);
+    do {
+      need(outputs.length < 64, "too-many-outputs");
+      const outputId = await identifier("Opaque lighting circuit ID", "circuit-" + (outputs.length + 1));
+      need(!outputs.some(o => o.id === outputId), "duplicate-circuit");
+      const courtIds = courtSelection(venue, await answer("Court IDs served by this physical circuit (comma separated)"));
+      const links = missingLinks(venue, courtIds);
+      if (links.length) {
+        show("Review additional linked court IDs: " + links.join(",") + ". They are not automatically mapped.");
+        need(await choice("Have you reviewed this physical mapping (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+      }
+      let output, override;
+      if (kind === "shelly") {
+        output = await numeric("Switch channel", 0, 31);
+        override = await numeric("Independent maintained override input channel", 0, 31);
+      } else if (kind === "mqtt") {
+        output = { stateTopic: await answer("Live actual state topic"), commandTopic: await answer("Explicit command topic"),
+          format: await choice("Payload (plain/json-state)", ["plain", "json-state"], "plain") };
+        override = await answer("Live manual override topic (plain ON/OFF)");
+      } else {
+        output = await answer("Ordinary light/switch entity");
+        override = await answer("Manual override input_boolean entity");
+      }
+      outputs.push({ id: outputId, adapter: id, output, override, courtIds, autoOff: false });
+    } while (outputs.length < 64 && await choice("Add another circuit on this adapter (yes/no)", ["yes", "no"], "no") === "yes");
+  } while (adapters.length < 32 && outputs.length < 64 && await choice("Add another adapter (yes/no)", ["yes", "no"], "no") === "yes");
+  const reportHealth = await choice("Enable optional monitoring (key must be registered in MySenam) (yes/no)", ["yes", "no"], "no") === "yes";
+  const config = { version: 2, venueId, mysenamUrl, reportHealth, pollSeconds: 30, leadMinutes: 5, tailMinutes: 10, adapters, outputs };
+  validate(config); // Same validation as the service; no hardware writes.
+  show("All automatic-off flags are disabled. No service will be started.");
+  need(await choice("Save ordinary-lighting configuration only (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+  return config;
+}
+
+// Exclusive create; neither a previous configuration nor a symlink can be overwritten.
+export async function writeNewConfig(path, config) {
+  await writeFile(path, JSON.stringify(config, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+}
+
+// A separate read-only check; never uses an adapter's set function, never sends heartbeat.
+export async function commission({ config, readVenue, readSnapshot, desiredLights, read, clock = Date.now }) {
+  const report = { snapshot: "unavailable", circuits: [], readyForDryRun: false };
+  let venue, desired;
+  try {
+    venue = venueOf(await readVenue(), config.venueId);
+    const started = clock();
+    const snapshot = await readSnapshot(started);
+    const now = clock();
+    need(now >= started && now - started <= 20000, "stale-snapshot");
+    desired = desiredLights(snapshot, config, now);
+    report.snapshot = "ok";
+  } catch { return report; }
+  for (const o of desired) {
+    const result = { id: o.entity, demand: o.on, actual: null, override: null, missingLinkedCourts: [], status: "fault" };
+    try {
+      need(o.courtIds.every(id => venue.courts.some(c => c.id === id && !c.entry)), "court-not-eligible");
+      result.missingLinkedCourts = missingLinks(venue, o.courtIds);
+      // Read both, even when override is on; do not exercise actuators.
+      result.override = await read(o.override);
+      result.actual = await read(o.entity);
+      need(typeof result.actual === "boolean" && typeof result.override === "boolean", "unknown-state");
+      result.status = o.autoOff && result.missingLinkedCourts.length ? "fault" : "checked";
+    } catch { /* Only fixed state is reported; raw exception may contain credentials. */ }
+    report.circuits.push(result);
+  }
+  report.readyForDryRun = report.circuits.length > 0 && report.circuits.every(c => c.status === "checked");
+  return report;
+}

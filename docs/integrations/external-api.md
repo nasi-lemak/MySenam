@@ -624,6 +624,17 @@ tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
 suite, runtime and real-hardware commissioning remain outstanding.
 
 
+### Guided local gateway setup
+
+Use the [edge commissioning guide](../../edge/README.md#guided-local-setup).
+The installer provides a dedicated occupancy key through the protected local
+environment, confirms the trusted cloud origin and expected venue, maps
+explicit known devices to the authenticated court list, and saves a new private
+v2 config. The local read-only check validates the schedule and reads output
+and override states, but never writes a relay or enables automation. Automatic
+off is disabled in generated configurations. No subnet discovery, pairing token,
+remote provisioning, device credentials stored in cloud, or certification.
+
 ### Edge gateway monitoring
 
 Managers register a dedicated venue-owned occupancy key per gateway under API and webhooks. A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`. Only the registered exact occupancy scope is accepted; the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
