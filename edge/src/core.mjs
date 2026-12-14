@@ -157,12 +157,16 @@ export function controller({ config, cloud, adapter, dryRun = true, hvacApply = 
   const empty = new Map();
   const dwell = hvacDwell({ maxGapMs: config.pollSeconds * 1000 + 40000 });
   let offset = 0;
+  const maxObservationGap = config.pollSeconds * 1000 + 40000;
   return async () => {
     let desired, windows;
     const health = new Map(config.outputs.map(o => [o.entity, "not_checked"]));
     const emit = (snapshot) => onHealth({ snapshot, circuits: [...health].map(([id, state]) => ({ id, state })) });
-    const start = clock();
-    const fresh = () => clock() >= start && clock() - start <= 20000;
+    const start = clock(), startedMono = monotonic();
+    const fresh = () => {
+      const elapsed = monotonic() - startedMono, wall = clock() - start;
+      return elapsed >= 0 && elapsed <= 20000 && wall >= 0 && wall <= 20000 && Math.abs(wall - elapsed) <= 2000;
+    };
     try {
       const data = await snapshot(cloud, config, start);
       const now = clock();
@@ -189,8 +193,9 @@ export function controller({ config, cloud, adapter, dryRun = true, hvacApply = 
         assert(typeof current === "boolean" && fresh(), "unknown-or-stale-device-state");
         health.set(o.entity, "checked");
         const on = demandAt(windows, config, o, clock());
-        const count = on ? 0 : (empty.get(o.entity) ?? 0) + 1;
-        empty.set(o.entity, count);
+        const observed = monotonic(), prior = empty.get(o.entity);
+        const count = on ? 0 : (prior && observed >= prior.at && observed - prior.at <= maxObservationGap ? prior.count : 0) + 1;
+        empty.set(o.entity, { count, at: observed });
         if (o.hvac) dwell.observe(o.entity, current, monotonic());
         if (current === on || (!on && (!o.autoOff || count < 2))) continue;
         if (o.hvac && !dwell.ready(o.entity, current, o.hvac, monotonic())) { log(o.entity + " HVAC demand dwell"); continue; }
