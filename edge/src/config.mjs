@@ -4,6 +4,7 @@ import { shelly, shellyOrigin, shellyRequest } from "./adapters/shelly.mjs";
 import { mqttAdapter, mqttOutput, topicOf } from "./adapters/mqtt.mjs";
 import { modbusAdapter, modbusOutput, bitTarget } from "./adapters/modbus.mjs";
 import { restAdapter, restOutput } from "./adapters/rest.mjs";
+import { bacnetAdapter, bacnetOutput } from "./adapters/bacnet.mjs";
 import { runTool } from "./run-tool.mjs";
 
 const name = /^[a-z][a-z0-9_-]{0,47}$/;
@@ -40,6 +41,10 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       assert(typeof a.deviceId === "string" && /^shelly[a-z0-9-]+$/.test(a.deviceId), "shelly-device-id");
       identity = "shelly:" + base;
       driver = shelly(shellyRequest(base, secret(env, a.passwordEnv), run), a.deviceId);
+    } else if (a.kind === "bacnet-ip") {
+      driver = bacnetAdapter(a);
+      const e = driver.endpoint;
+      identity = "bacnet:" + e.host + ":" + e.port;
     } else if (a.kind === "http-rest") {
       driver = restAdapter(a, a.auth === "bearer" ? secret(env, a.tokenEnv) : undefined, fetcher);
       identity = "rest:" + driver.base;
@@ -70,6 +75,14 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       assert(integer(o.output, 0, 31) && integer(o.override, 0, 31), "shelly-channel");
       target = { kind: "switch", channel: o.output }; override = { kind: "input", channel: o.override };
       physical = "switch:" + o.output;
+    } else if (a.kind === "bacnet-ip") {
+      target = bacnetOutput(o.output, o.override);
+      override = target.override;
+      physical = "demand:" + target.demand;
+      const feedback = a.identity + ":input:" + target.feedback.instance;
+      manual = a.identity + ":input:" + override.instance;
+      assert(!reads.has(feedback) && !writes.has(feedback) && !writes.has(manual), "bacnet-input-collision");
+      writes.add(feedback); reads.add(manual);
     } else if (a.kind === "http-rest") {
       target = restOutput(o.output, o.override);
       override = target.override;

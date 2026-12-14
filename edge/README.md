@@ -54,7 +54,7 @@ The check does not prove MQTT command ACL/write delivery or actual illumination.
 ### Manual configuration (alternative)
 
 Copy `config.example.json` and remove unused adapters/outputs; it deliberately
-illustrates five different drivers, not a default installation. Set the actual
+illustrates six different drivers, not a default installation. Set the actual
 venue ID and court IDs, occupancy key `MYSENAM_IOT_KEY`, and the specified
 adapter-specific environment variables. A v2 secret reference must start
 `MYSENAM_EDGE_`. Do not use read/write or entry keys. Map only ordinary court
@@ -76,7 +76,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.5.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.6.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
@@ -98,6 +98,7 @@ to the same physical circuit and multiple processes controlling it.
 | MQTT | MQTT 5 exact state/command topics, plain ON/OFF or JSON state | Local Mosquitto broker, ACL credentials, fresh periodic non-retained state and override feeds |
 | Modbus TCP | Single coil read/write, independent feedback and override discrete inputs | Static RFC1918 address, explicit unit ID, isolated network, vendor address map |
 | Local HTTP/REST | Fixed JSON state, override, identity GETs and explicit PUT/POST command | Private IPv4, isolated network, trusted TLS for bearer authentication |
+| BACnet/IP | Direct unicast binary demand value, feedback and override inputs | BMS engineer-approved non-commandable demand point, isolated private IPv4 |
 | Home Assistant | REST state and light/switch services | Optional local HTTPS or loopback HTTP, dedicated token and input_boolean override |
 
 Shelly uses curl's Digest implementation, with password via stdin rather than
@@ -107,6 +108,41 @@ and use trusted HTTPS when supported. Configure the input as a maintained,
 independent override switch; confirm its actual on/off semantics in commissioning.
 Only switch-mode outputs and boolean input state are supported. Gen1, cover/roller
 mode, unsupported profiles and unknown state are not supported.
+
+### BACnet/IP lighting demand
+
+This narrow direct unicast BACnet/IP adapter uses UDP (default 47808) and
+confirmed ReadProperty/WriteProperty. It is intended for a BMS engineer
+to expose a dedicated, writable **non-commandable Binary Value** as an
+ordinary lighting demand input. The BMS itself owns the physical contactor,
+interlocks, timeouts, local control, and fail-safe policy. Do not map
+Binary Outputs, emergency systems, HVAC, or shared operational points.
+Use separate Binary Input points for actual feedback and maintained manual
+override (active means override). Device Object_Identifier and zero
+Status_Flags are checked. Priority_Array and Relinquish_Default must each
+return the exact unknown-property error before writes; a commandable point
+is refused, not seized at a priority. Only Present_Value of the approved
+Binary Value can be written, using active/inactive enumerations, and the
+scheduler checks demand versus independent feedback. A 2xx-style BACnet
+acknowledgement is not proof of physical switching. A non-commandable
+value may persist after gateway loss: the local BMS must provide its own
+approved loss-of-supervision/occupancy policy, independent of MySenam.
+There is no automatic relinquish, heartbeat to the BMS or safety guarantee.
+
+Use a dedicated isolated IoT network and allowlisted private IPv4 peer;
+classic BACnet/IP is not authenticated or encrypted. The expected device
+instance is a consistency check, not cryptographic identity. Only direct
+unicast, unsegmented replies with normal network priority are accepted.
+Each request uses a short-lived UDP socket with an ephemeral source port;
+verify that the target supports replies to that port. No broadcast discovery,
+BBMD, routing, foreign-device registration, MS/TP, BACnet/SC, priority
+writes, subscription, or general object access. No within-request retry.
+The installer must verify status and point semantics using the manufacturer's
+PICS and BMS documentation; many devices will not expose this contract.
+Start with read-only commissioning and keep auto-off disabled until reviewed.
+References: [BACnet International](https://bacnetinternational.org/),
+[Binary Value properties](https://www.bacnetstack.com/documentation/objects/binary-value/).
+No BACnet conformance or physical hardware certification.
 
 ### Local HTTP/REST lighting APIs
 

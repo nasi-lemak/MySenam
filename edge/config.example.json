@@ -46,6 +46,16 @@
       "identityField": "device.id",
       "deviceId": "example-relay",
       "timeoutMs": 2000
+    },
+    {
+      "id": "bms",
+      "kind": "bacnet-ip",
+      "host": "192.168.50.40",
+      "port": 47808,
+      "deviceInstance": 100,
+      "isolatedNetwork": true,
+      "bmsDemandOnly": true,
+      "timeoutMs": 1000
     }
   ],
   "outputs": [
@@ -122,6 +132,19 @@
       },
       "courtIds": [
         105
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-6",
+      "adapter": "bms",
+      "output": {
+        "demandInstance": 1,
+        "feedbackInstance": 2
+      },
+      "override": 3,
+      "courtIds": [
+        106
       ],
       "autoOff": false
     }

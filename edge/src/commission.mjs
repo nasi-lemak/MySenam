@@ -88,13 +88,18 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
   const adapters = [], outputs = [];
   do {
     need(adapters.length < 32, "too-many-adapters");
-    const kind = await choice("Adapter (shelly/mqtt/modbus-tcp/http-rest/home-assistant)", ["shelly", "mqtt", "modbus-tcp", "http-rest", "home-assistant"]);
+    const kind = await choice("Adapter (shelly/mqtt/modbus-tcp/http-rest/bacnet-ip/home-assistant)", ["shelly", "mqtt", "modbus-tcp", "http-rest", "bacnet-ip", "home-assistant"]);
     const id = await identifier("Adapter ID", "adapter-" + (adapters.length + 1));
     need(!adapters.some(a => a.id === id), "duplicate-adapter");
     let adapter;
     if (kind === "shelly") {
       adapter = { id, kind, url: await answer("Known private Shelly origin"), deviceId: await answer("Expected Shelly device ID from its label or trusted local UI"),
         passwordEnv: await secretRef("MYSENAM_EDGE_SHELLY_" + (adapters.length + 1)) };
+    } else if (kind === "bacnet-ip") {
+      show("BACnet/IP is unauthenticated. Only BMS-owned non-commandable lighting demand values, not direct outputs, are supported.");
+      need(await choice("Confirm isolated network and BMS engineer-approved demand mapping (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+      adapter = { id, kind, host: await answer("Known private IPv4 address"), port: await numeric("BACnet UDP port", 1, 65535, 47808),
+        deviceInstance: await numeric("Expected BACnet device instance", 0, 4194302), isolatedNetwork: true, bmsDemandOnly: true, timeoutMs: 1000 };
     } else if (kind === "http-rest") {
       need(await choice("Confirm approved isolated lighting API (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
       const url = await answer("Known private IPv4 HTTP(S) origin");
@@ -129,6 +134,10 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
       if (kind === "shelly") {
         output = await numeric("Switch channel", 0, 31);
         override = await numeric("Independent maintained override input channel", 0, 31);
+      } else if (kind === "bacnet-ip") {
+        output = { demandInstance: await numeric("Non-commandable lighting demand Binary Value instance", 0, 4194302),
+          feedbackInstance: await numeric("Independent actual-state Binary Input instance", 0, 4194302) };
+        override = await numeric("Maintained override Binary Input instance", 0, 4194302);
       } else if (kind === "http-rest") {
         output = { state: await readMapping("Actual lighting state"), command: {
           path: await answer("Explicit lighting command path"), method: await choice("Command method (PUT/POST)", ["PUT", "POST"], "PUT"),

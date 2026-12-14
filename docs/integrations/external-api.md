@@ -548,7 +548,7 @@ activity log.
 
 ### Venue-side multi-brand lighting bridge
 
-**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
+**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST, BACnet/IP or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
 
 The optional standalone Node 22 process in `edge/src/main.mjs` polls the
 venue's existing read-only occupancy API over outbound HTTPS. A local Home
@@ -611,7 +611,8 @@ depend on the installed Home Assistant integration, hub, firmware and network.
 | SwitchBot, Aqara, IKEA, Hue and other supported Matter bridges | [Matter](https://www.home-assistant.io/integrations/matter/) |
 | ESPHome, Tasmota and compatible MQTT controllers | Home Assistant integrations / [MQTT](https://www.home-assistant.io/integrations/mqtt/) |
 | Modbus TCP lighting relays and compatible RTU gateways | Native narrow coil/discrete-input adapter, see [Modbus](#native-industrial-lighting-via-modbus-tcp); commissioning required |
-| KNX, BACnet/PLC systems without a supported Modbus mapping | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
+| BACnet/IP with a BMS-approved non-commandable lighting demand point | Native narrow demand adapter, see [BACnet](#native-bacnetip-lighting-demand); commissioning required |
+| KNX or other BMS/PLC systems without supported mapping | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
 
 No native vendor-cloud clients, device discovery in MySenam, lock/PIN
 provisioning, entry relay actuation, HVAC, power metering, emergency lighting,
@@ -624,6 +625,16 @@ never depend on it. No live vendor hardware has been verified. The stand-in
 tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
 suite, runtime and real-hardware commissioning remain outstanding.
 
+
+### Native BACnet/IP lighting demand
+
+A bounded direct-unicast adapter reads device identity, binary inputs and
+binary demand values. Only approved non-commandable Binary Value lighting
+demand points are writable; priority-array and relinquish-default must be
+absent, with independent manual override, physical feedback and BMS-owned
+safety/loss-of-supervision controls. Traditional BACnet/IP requires isolation.
+See [BACnet commissioning](../../edge/README.md#bacnetip-lighting-demand).
+No general BMS writes, discovery, routing, BACnet/SC or certification.
 
 ### Configurable local HTTP/REST lighting APIs
 
