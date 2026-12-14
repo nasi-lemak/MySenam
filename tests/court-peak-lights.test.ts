@@ -24,6 +24,7 @@ import {
   createCourt,
   createPromoCode,
   createVenue,
+  extendBooking,
   findBookingByCode,
   getCourt,
   getAvailability,
@@ -175,6 +176,23 @@ describe("a lights fee", () => {
       expect(receiptLineText(translator("en"), legacy)).toBe("Lights");
     } finally {
       await setCourtLights(own.id, { perHour: 10, fromMin: H(19) });
+    }
+  });
+
+  it("adds lights in fractions of the currency to an unpaid booking's extension, keeping the sold threshold (B165)", async () => {
+    // RM7.50 an hour for an hour more: a fractional amount the extension's own SQL must accept as it is.
+    expect((await setCourtLights(plain.id, { perHour: 7.5, fromMin: H(19) })).ok).toBe(true);
+    try {
+      const made = await createBooking({ courtId: plain.id, date: weekday(1), start: H(19), end: H(20), name: "Lit extension", phone: phone() });
+      if (!made.ok) throw new Error(made.error);
+      const extended = await extendBooking(made.booking.code, 60);
+      expect(extended).toMatchObject({ ok: true, until: H(21) });
+      const row = (await getDb().prepare("SELECT lights_fee::float AS lights, lights_from_min FROM bookings WHERE id = ?").get(made.booking.id)) as { lights: number; lights_from_min: number | null };
+      expect(row).toEqual({ lights: 15, lights_from_min: H(19) });
+      const sale = (await bookingSale(made.booking.id))!;
+      expect(sale.lines.find((l) => l.lights)).toMatchObject({ amount: 15, description: "Lights from 7:00 PM" });
+    } finally {
+      await setCourtLights(plain.id, null);
     }
   });
 

@@ -164,7 +164,8 @@ export async function receiptExtension(extensionId: number): Promise<{ number: s
               {
                 description: e.lights_from_min !== null ? `Lights from ${formatMinute(e.lights_from_min)}` : "Lights",
                 amount: roundMoney(Number(e.lights)),
-                lights: { fromMin: Number(e.lights_from_min ?? 0) },
+                // Unknown (an extension recorded before its time was kept): plain *Lights*, never a time made up (lib/receipts.ts).
+                lights: { fromMin: e.lights_from_min === null ? null : Number(e.lights_from_min) },
               },
             ]
           : []),
