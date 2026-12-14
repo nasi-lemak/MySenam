@@ -18,7 +18,7 @@ export default async function FollowedPlansPage() {
   const t = await serverT();
   const plans = await followedPlans(user.id);
   return <section className="mx-auto max-w-2xl space-y-4">
-    <Link href="/account" className="text-sm font-medium text-brand-700 underline">{t("nav.account")}</Link>
+    <Link href="/account" className="text-sm font-medium text-brand-700 underline">{t("poll.backAccount")}</Link>
     <h1 className="text-2xl font-bold">{t("poll.followedPlans")}</h1>
     <p className="text-sm text-slate-600">{t("poll.followExplain")}</p>
     {plans.length === 0 ? <p>{t("poll.followEmpty")}</p> : <ul className="space-y-2">
