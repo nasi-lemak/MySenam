@@ -7,6 +7,8 @@ import { groupPlan, PLAN_VOTER_COOKIE } from "@/lib/group-plans";
 import { groupCourtProposal } from "@/lib/group-plan-court";
 import { currentStorefront } from "@/lib/storefront";
 import { groupPlanPaymentShare } from "@/lib/group-plan-payment-share";
+import { planFollowStatus } from "@/lib/group-plan-notices";
+import { PlanFollow } from "@/components/PlanFollow";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -21,5 +23,9 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   const scope = (await currentStorefront())?.venueIds;
   const proposal = await groupCourtProposal(plan, scope, userId);
   const paymentShare = await groupPlanPaymentShare(plan, scope);
-  return <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} />;
+  const follow = await planFollowStatus(id, userId);
+  return <>
+    <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} />
+    <div className="mx-auto max-w-2xl"><PlanFollow key={id} id={id} status={follow} /></div>
+  </>;
 }
