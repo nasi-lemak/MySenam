@@ -777,3 +777,5 @@ headcount. Friends vote without signing in, and can change their vote in the
 same browser. The organiser can close voting without a choice or select a future date and close voting in one action. Friends see the selected date, and the organiser can open live availability for that date. A selected date is not a confirmed court reservation and cannot be changed after closure. Use **Check current prices** to compare the lowest current price returned by
 search for each date. Each date also links to its live list of courts. Voting
 creates no hold, booking or charge.
+
+After the date is finalised, the organiser can request up to eight of the cheapest ordinary public whole-court results and propose one to the group. The server checks the chosen time and court against live search before saving. Friends see the proposal; the organiser can open the ordinary venue booking flow with the date, court, start, duration and group size prefilled. The proposal may be replaced and does not reserve inventory, guarantee a price, or confirm a booking. Unlisted or private venues are not shown. Other inventory types and a linked booking-confirmation state are not included.
