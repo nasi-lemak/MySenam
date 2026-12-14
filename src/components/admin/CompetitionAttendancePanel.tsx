@@ -33,7 +33,7 @@ export function CompetitionAttendancePanel({ data, venueId }: {data:CompetitionA
       <h3 className="text-sm font-semibold">{t("rpt.event.checkins")}</h3>
       <p className="mt-1 text-xs text-slate-500">{t("rpt.event.checkNote",{date:data.attendanceThrough??"—"})}</p>
       <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-sm tabular-nums">
-        <thead><tr className="border-b border-slate-200 text-xs text-slate-500">{(["sport","total","checked","noShow","unknown"] as const).map(k=><th key={k} scope="col" className={k==="sport"?"py-2 text-left":"px-1 py-2 text-right"}>{t("rpt.event."+k)}</th>)}</tr></thead>
+        <thead><tr className="border-b border-slate-200 text-xs text-slate-500">{(["sport","total","checked","noShow","unknown"] as const).map(k=><th key={k} scope="col" className={k==="sport"?"py-2 text-left":"px-1 py-2 text-right"}>{t(`rpt.event.${k}`)}</th>)}</tr></thead>
         <tbody>{data.bookings.map(r=><tr key={r.sport} className="border-b border-slate-100"><th scope="row" className="py-2 text-left font-medium">{sportLabel(t.customer,r.sport)}</th>{[r.bookings,r.checkedIn,r.noShow,r.unrecorded].map((v,i)=><td key={i} className="px-1 py-2 text-right">{n(v)}</td>)}</tr>)}</tbody>
       </table></div>
     </div>}

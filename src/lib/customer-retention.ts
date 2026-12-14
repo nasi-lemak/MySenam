@@ -29,7 +29,7 @@ export function retentionRate(returned: number, eligible: number): number | null
  * The cohort trend deliberately looks back before the selected start date.
  */
 export function retentionWindows(from: string, to: string, today: string): { current: Period; previous: Period; cohorts: CohortWindow[] } | null {
-  if (![from, to, today].every(isValidDateString) || to < from) return null;
+  if (![from, to, today].every((date) => isValidDateString(date) && addDays(date, 0) === date) || to < from) return null;
   const end = to < today ? to : addDays(today, -1);
   if (end < from) return null;
   const days = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000) + 1;
