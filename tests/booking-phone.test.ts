@@ -217,6 +217,18 @@ describe("the phone in its header", () => {
     expect(res.status).toBe(200);
   });
 
+  it("answers a signed-in lookup without a phone the same for another's code as for no code at all", async () => {
+    const theirs = await booked();
+    const user = await registerUser({ name: "Nurul", email: `nurul${++n}@header.test`, phone: phone(), password: "a long enough password" });
+    if (!user.ok) throw new Error(user.error);
+    const cookie = `${SESSION_COOKIE}=${(await createSession(user.user.id)).token}`;
+    const other = await lookup(get(`/api/bookings?code=${theirs.code}`, { cookie }));
+    const none = await lookup(get(`/api/bookings?code=MS-NOWHERE1`, { cookie }));
+    expect([other.status, none.status]).toEqual([404, 404]);
+    expect(await other.json()).toEqual(await none.json());
+    expect(other.headers.get("Cache-Control")).toBe(none.headers.get("Cache-Control"));
+  });
+
   it("still gives way to the booking's link on the lookup, and to the account on booking again", async () => {
     const b = await booked();
     const t = bookingLinkToken(b.code, b.date);

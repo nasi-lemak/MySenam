@@ -915,17 +915,16 @@ export async function GET(req: NextRequest) {
     phone = opened.phone;
   }
   const booking = phone ? await findBooking(code, phone) : await findBookingByCode(code);
-  if (!booking)
-    return NextResponse.json(
-      { error: "Booking not found. Check the code and phone number." },
-      { status: 404 }
-    );
+  // One answer for a code that does not exist and one that is not the asker's: a signed-in lookup without a phone must
+  // not tell which codes exist.
+  const notFound = () => NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404, headers: PRIVATE_ANSWER });
+  if (!booking) return notFound();
 
   // What My Booking shows, drawn the same on the server (lib/my-booking-view.ts, B98), and this booking's own link: for the
   // address bar and to share with nobody but the booker (lib/booking-access.ts).
   if (!(await mayManageBooking(req, booking, link))) {
     // Never return a booking object, receipt, entry token, email or signed link to a weak lookup.
-    if (!phone) return NextResponse.json({ error: "Booking not found." }, { status: 404, headers: PRIVATE_ANSWER });
+    if (!phone) return notFound();
     const court = await getCourt(booking.courtId);
     const venue = court ? await getVenue(court.venueId) : null;
     return NextResponse.json({ recoveryRequired: true, code: booking.code,
