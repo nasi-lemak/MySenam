@@ -1423,6 +1423,7 @@ const EN = {
   "classes.full": "Full",
   "classes.left": "{left} of {capacity} left",
   "classes.joinWaitlist": "Join waitlist",
+  "classes.checkPromo": "Check code",
   "classes.enrol": "Enrol",
   "classes.queuedTitle": "You're on the waitlist",
   "classes.queuedBody": "Number {position} in the queue for {name}.",
