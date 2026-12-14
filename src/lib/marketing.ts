@@ -184,20 +184,25 @@ function samePerson(alias: string, withEmail: boolean): string {
 }
 
 /**
- * An anonymous counter/guest booking may also belong to the consenting account
- * by its currently verified number. Do not override an explicit account or
- * another email, use an unverified/previous number, or infer a household's
- * identity from a shared number. Consent remains tied to its original email.
+ * The number the consenting person's account has verified now, by its key (B173), where no other account holds the
+ * same key verified: the account the consent was given with, or the one its address belongs to. Read once per consent,
+ * not per booking (it names only `c`). A number not verified, or verified but not the account's number now, is nobody's.
  */
-const BOOKING_PERSON = `(${samePerson("b", true)} OR (
-  b.user_id IS NULL AND NULLIF(trim(b.email), '') IS NULL AND b.phone_key <> ''
-  AND EXISTS (SELECT 1 FROM users u
+const VERIFIED_KEY = `(SELECT phone_key(u.verified_phone) FROM users u
     WHERE lower(u.email) = c.email_key AND (c.user_id IS NULL OR c.user_id = u.id)
       AND u.verified_phone IS NOT NULL AND u.phone_verified_at IS NOT NULL
-      AND phone_key(u.phone) = b.phone_key AND phone_key(u.verified_phone) = b.phone_key
+      AND phone_key(u.phone) = phone_key(u.verified_phone) AND phone_key(u.verified_phone) <> ''
       AND NOT EXISTS (SELECT 1 FROM users other
-        WHERE other.id <> u.id AND other.verified_phone IS NOT NULL
-          AND phone_key(other.verified_phone) = b.phone_key))))`;
+        WHERE other.id <> u.id AND other.verified_phone IS NOT NULL AND phone_key(other.verified_phone) = phone_key(u.verified_phone))
+    LIMIT 1)`;
+
+/**
+ * A booking of the person of consent `c`: theirs by account or address (`samePerson`), or a booking with neither an
+ * account nor an address, made under the number their account has verified now (`VERIFIED_KEY`; a booking at the
+ * counter by phone alone). A booking under another account or address stays that one's; consent stays the address's.
+ */
+const BOOKING_PERSON = `(${samePerson("b", true)} OR (
+  b.user_id IS NULL AND NULLIF(trim(b.email), '') IS NULL AND b.phone_key = ${VERIFIED_KEY}))`;
 
 /** A visit by the person of consent `c` here: a confirmed booking at the venue, not a no-show. */
 const VISIT = `SELECT 1 FROM bookings b JOIN courts ct ON ct.id = b.court_id
