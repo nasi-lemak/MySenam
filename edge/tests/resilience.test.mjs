@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {controller,readAll} from "../src/core.mjs";
+import {controller,readAll,jsonClient,CLOUD_CLOCK_SKEW_MS} from "../src/core.mjs";
 const epoch=Date.parse("2026-12-14T15:55:00Z"); // local 23:55
 const iso=(m)=>new Date(epoch+m*60000).toISOString();
 const booking=(id,lo=-20,hi=30)=>({courtId:id,status:"confirmed",test:false,noShow:false,holdUntil:null,startsAt:iso(lo),endsAt:iso(hi)});
@@ -77,4 +77,50 @@ test("adjacent venue business days and complete pagination",async()=>{
  const rows=await readAll(async()=>{n++;return n===1?{items:[1],next:"opaque"}:{items:[2],next:null};},"/items","items",{});
  assert.deepEqual(rows,[1,2]);
  await assert.rejects(()=>readAll(async()=>({items:[],next:"repeat"}),"/items","items",{}));
+});
+test("a session cancelled, marked a no-show or moved while in progress keeps its lights until its end",async()=>{
+ // Booking -20..30 minutes around the start; tail 0. Cancelled mid-session at +5 minutes.
+ const r=rig();r.data.bookings=[booking(1)];
+ await r.cycle();assert.deepEqual(r.writes,[["light1",true]]);
+ r.advance(300000);r.data.bookings=[];
+ for(let i=0;i<40;i++){await r.cycle();r.advance(30000);} // until +25 minutes: still before its end
+ assert.deepEqual(r.writes,[["light1",true]]);
+ while(r.opts.clock()<epoch+30*60000){await r.cycle();r.advance(30000);}
+ assert.deepEqual(r.writes,[["light1",true]]);
+ await r.cycle();assert.deepEqual(r.writes,[["light1",true],["light1",false]]);
+});
+test("a booking cancelled before it started never holds lights, and a restart forgets a hold",async()=>{
+ const r=rig({initial:true});r.data.bookings=[];
+ await r.cycle();r.advance(30000);await r.cycle();
+ assert.equal(r.writes.length,3); // already on with nothing booked: off after two empty observations
+ const s=rig();s.data.bookings=[booking(1)];await s.cycle();s.data.bookings=[];
+ s.restart();s.advance(30000);await s.cycle();s.advance(30000);await s.cycle();
+ assert.deepEqual(s.writes,[["light1",true],["light1",false]]);
+});
+test("a cloud reply from a host whose clock is off by more than two minutes is refused",async()=>{
+ const at=Date.parse("2026-12-14T10:00:00Z");
+ const reply=date=>async()=>new Response("{}",{headers:{"content-type":"application/json",...(date?{date}:{})}});
+ const client=(date,now)=>jsonClient("https://booking.example","k",reply(date),{maxClockSkewMs:CLOUD_CLOCK_SKEW_MS,now:()=>now});
+ assert.deepEqual(await client(new Date(at).toUTCString(),at+CLOUD_CLOCK_SKEW_MS)("/api/v1/venue"),{});
+ await assert.rejects(client(new Date(at).toUTCString(),at+CLOUD_CLOCK_SKEW_MS+1000)("/api/v1/venue"),/clock-skew/);
+ await assert.rejects(client(new Date(at).toUTCString(),at-CLOUD_CLOCK_SKEW_MS-1000)("/api/v1/venue"),/clock-skew/);
+ await assert.rejects(client(undefined,at)("/api/v1/venue"),/clock-skew/);
+ // Without the option (a local Home Assistant), no Date header is needed.
+ assert.deepEqual(await jsonClient("http://127.0.0.1:8123","t",reply(undefined))("/api/states/x"),{});
+});
+test("the configuration must not be writable by others, nor in apply mode by the service account",async()=>{
+ const {mkdtemp,writeFile,chmod,rm}=await import("node:fs/promises");
+ const {join}=await import("node:path");const {tmpdir}=await import("node:os");
+ const {checkConfigFile}=await import("../src/main.mjs");
+ const dir=await mkdtemp(join(tmpdir(),"edge-config-"));const file=join(dir,"config.json");
+ try{
+   await writeFile(file,"{}",{mode:0o600});
+   const owner=(await import("node:fs")).statSync(file).uid;
+   await checkConfigFile(file,{apply:false,uid:owner});
+   await assert.rejects(checkConfigFile(file,{apply:true,uid:owner}),/config-writable-by-service|apply-as-root-refused/);
+   await assert.rejects(checkConfigFile(file,{apply:true,uid:0}),/apply-as-root-refused/);
+   await checkConfigFile(file,{apply:true,uid:owner+1});
+   await chmod(file,0o664);
+   await assert.rejects(checkConfigFile(file,{apply:false,uid:owner+1}),/config-writable-by-others/);
+ }finally{await rm(dir,{recursive:true,force:true});}
 });

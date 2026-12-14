@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
-import { assert, origin, jsonClient, snapshot, desiredLights } from "./core.mjs";
+import { assert, origin, jsonClient, snapshot, desiredLights, CLOUD_CLOCK_SKEW_MS } from "./core.mjs";
 import { prepare } from "./config.mjs";
 import { wizard, writeNewConfig, commission } from "./commission.mjs";
 
@@ -17,7 +17,7 @@ export async function main(args = process.argv.slice(2)) {
         ask: prompt => rl.question(prompt),
         show: text => console.log(text),
         normalizeOrigin: raw => origin(raw),
-        getVenue: base => jsonClient(base, process.env.MYSENAM_IOT_KEY)("/api/v1/venue"),
+        getVenue: base => jsonClient(base, process.env.MYSENAM_IOT_KEY, fetch, { maxClockSkewMs: CLOUD_CLOCK_SKEW_MS })("/api/v1/venue"),
         validate: raw => prepare(raw),
       });
       await writeNewConfig(path, raw);
@@ -26,7 +26,7 @@ export async function main(args = process.argv.slice(2)) {
   } else {
     const raw = JSON.parse(await readFile(path, "utf8"));
     const { config, adapter } = prepare(raw);
-    const cloud = jsonClient(config.cloud, config.key);
+    const cloud = jsonClient(config.cloud, config.key, fetch, { maxClockSkewMs: CLOUD_CLOCK_SKEW_MS });
     const report = await commission({
       // The checker reports incomplete linked mappings individually; it cannot actuate.
       config, readVenue: () => cloud("/api/v1/venue"), readSnapshot: now => snapshot(cloud, {

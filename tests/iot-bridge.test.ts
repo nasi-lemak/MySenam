@@ -60,13 +60,17 @@ describe("venue lighting bridge", () => {
     };
     const adapter = { read: async (id: string) => id.startsWith("input_boolean") ? override : on,
       set: async (_: string, value: boolean) => { commands.push(value); on = value; } };
-    const options = { config: cfg, cloud, adapter, log: () => {}, clock: () => now };
+    let time = now;
+    const options = { config: cfg, cloud, adapter, log: () => {}, clock: () => time };
     await controller(options)();
     expect(commands).toEqual([]);
     const tick = controller({ ...options, dryRun: false });
     override = true; await tick(); expect(commands).toEqual([]);
     override = false; await tick(); expect(commands).toEqual([true]);
-    bookings = []; await tick(); expect(commands).toEqual([true]);
+    // Cancelled while in progress: the circuit stays on until the session's end and tail (11:10).
+    bookings = []; await tick(); await tick(); expect(commands).toEqual([true]);
+    time = Date.parse("2026-12-14T11:10:00Z");
+    // An outage clears the count of empty observations: two new ones are needed after it.
     fail = true; expect(await tick()).toBe(false);
     fail = false; await tick(); expect(commands).toEqual([true]);
     await tick(); expect(commands).toEqual([true, false]);
