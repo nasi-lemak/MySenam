@@ -8277,8 +8277,12 @@ async function enrolPeopleOnce(input: {
   ages?: ClassAgeAnswers;
   /** A manager at the counter enrolling during a next term's window, with the reason (lib/class-entry.ts `readPriorityOverride`); the route logs it. */
   priorityOverride?: { reason: string; adminId: number };
+  /** A checked code for one paid drop-in place, and the displayed class fee in cents (extras separate). */
+  promotion?: { code: string; expectedCents: number };
 }): Promise<EnrolPeopleResult> {
   if (input.people.length === 0) return refuse("PLAYERS_RANGE", { max: 1 });
+  if (input.promotion && (input.people.length !== 1 || input.makeup || input.membershipIncluded === false || input.madeOn === "staff"))
+    return { ok: false, error: "A promo code is for one paid drop-in class place booked online." };
   if (input.makeup && input.people.length !== 1) return refuse("PLAYERS_RANGE", { max: 1 });
   const makeups = input.makeup ? await import("./class-makeups") : null;
   return withTransaction(async () => {
@@ -8356,6 +8360,7 @@ async function enrolPeopleOnce(input: {
           participantId: person?.id ?? null,
           booker: { phone: input.phone, userId: input.userId ?? null, by: input.madeOn ?? "customer" },
         }));
+      if (included && input.promotion) throw new EnrolRefused(refuse("MCI_INCLUDED"));
       const price = input.makeup || included ? 0 : session.price;
       await getDb()
         .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0, lights_fee = 0 WHERE id = ?")
@@ -8365,6 +8370,14 @@ async function enrolPeopleOnce(input: {
       const verdict = ages?.verdicts[i];
       if (verdict) await entry.recordAgeCheckTx(session, { bookingId: result.bookings[0].id }, person?.id ?? null, verdict);
       bookings.push({ ...result.bookings[0], totalPrice: price, feeAmount: 0 });
+    }
+    if (input.promotion) {
+      // The same discount engine as court bookings, inside the enrolment transaction.
+      // A refused code or a changed price rolls back the place, allowance and promo use together.
+      const { applyAskedDiscounts, priceRefusal } = await import("./booking-discounts");
+      const discounts = await applyAskedDiscounts(bookings, { promoCode: input.promotion.code });
+      const wrong = priceRefusal(bookings, input.promotion.expectedCents, discounts, true);
+      if (wrong) throw new EnrolRefused(wrong);
     }
     return { ok: true as const, bookings, ...(priorityOverridden ? { priorityOverridden: true } : {}) };
   }).catch((err: unknown) => {
