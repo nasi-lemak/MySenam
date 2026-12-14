@@ -35,13 +35,13 @@ export function readCourtProposal(body: Record<string, unknown>): CourtProposalI
 }
 
 /** Only ordinary public, timed, whole-court results, not named-participant, game or arrival-assigned inventory. */
-export async function proposeGroupCourt(id: string, ownerId: number, input: CourtProposalInput, scope?: number[]): Promise<boolean> {
+export async function proposeGroupCourt(id: string, ownerId: number, input: CourtProposalInput, scope?: number[], revision = 0): Promise<boolean> {
   if (!validPlanToken(id) || !readCourtProposal({ ...input }) || (scope && !scope.includes(input.venueId))) return false;
   return withTransaction(async () => {
     const db = getDb();
     const plan = await db.prepare(
-      "SELECT choices, dates, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND closed_at IS NOT NULL AND booking_linked_at IS NULL FOR UPDATE"
-    ).get(id, ownerId) as { choices: string; dates: string; selected_option: number | null } | undefined;
+      "SELECT choices, dates, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND closed_at IS NOT NULL AND booking_linked_at IS NULL AND recovery_revision = ? FOR UPDATE"
+    ).get(id, ownerId, revision) as { choices: string; dates: string; selected_option: number | null } | undefined;
     if (!plan || plan.selected_option === null) return false;
     const choices = JSON.parse(plan.choices) as GroupPlanView["choices"];
     const date = (JSON.parse(plan.dates) as string[])[plan.selected_option];
@@ -76,8 +76,8 @@ async function readGroupPlanCourt(plan: GroupPlanView, scope?: number[]) {
     LEFT JOIN bookings b ON b.id = p.linked_booking_id AND b.user_id = p.owner_id AND b.court_id = c.id
       AND b.date = ? AND b.sport = ? AND b.start_min = p.proposed_start_min
       AND b.end_min = p.proposed_start_min + ?
-    WHERE p.id = ? AND p.expires_at > now() AND ${LISTED_PUBLICLY} AND v.access = 'public'
-  `).get(date, plan.choices.sport, plan.choices.minutes, plan.id) as { venue_id: number; venue_name: string; court_id: number; court_name: string;
+    WHERE p.id = ? AND p.recovery_revision = ? AND p.expires_at > now() AND ${LISTED_PUBLICLY} AND v.access = 'public'
+  `).get(date, plan.choices.sport, plan.choices.minutes, plan.id, plan.revision) as { venue_id: number; venue_name: string; court_id: number; court_name: string;
     time_zone: string | null; lat: number | null; lng: number | null; start_min: number; venue_address: string; booking_code: string | null; booking_id: number | null;
     linked: boolean; status: string | null; payment_status: string | null; deposit_paid: number | string | null; hold_until: string | null } | undefined;
   if (!row || (scope && !scope.includes(row.venue_id))) return null;
