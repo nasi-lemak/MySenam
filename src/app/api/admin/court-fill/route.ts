@@ -35,13 +35,13 @@ export async function POST(req: NextRequest) {
   if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") return json({ error: "Expected JSON." }, 415);
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
-  const { venueId, sport, date, startMin, percent, confirmed } = body;
+  const { venueId, sport, date, startMin, percent, expectedTotal, confirmed } = body;
   if (typeof venueId !== "number" || !Number.isSafeInteger(venueId) || venueId <= 0 || typeof sport !== "string" || typeof date !== "string" ||
-      typeof startMin !== "number" || typeof percent !== "number" || confirmed !== true) return json({ error: "Review and approve a valid offer." }, 400);
+      typeof startMin !== "number" || typeof percent !== "number" || typeof expectedTotal !== "number" || confirmed !== true) return json({ error: "Review and approve a valid offer." }, 400);
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
   const limited = await rateLimitSubject("planCreate", "court-fill-approve:" + admin.id);
   if (limited) return limited;
-  const result = await approveFillOffer(admin, { venueId, sport, date, startMin, percent });
+  const result = await approveFillOffer(admin, { venueId, sport, date, startMin, percent, expectedTotal });
   return result ? json(result, 201) : json({ error: "The opportunity changed, is not off-peak, or already has an offer." }, 409);
 }
