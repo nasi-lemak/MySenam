@@ -155,15 +155,21 @@ const kilobytes = (modules: string[]) => Math.round(modules.reduce((sum, m) => s
  * budget is raised here with the reason in the same change.
  */
 const ROUTES: { route: string; entries: string[]; budget: number }[] = [
-  { route: "/", entries: ["src/app/page.tsx"], budget: 800 },
+  // Raised on 15 December 2026 (/ from 800, /my-booking from 1025, /classes from 1000): the English dictionary every page carries
+  // grew 17.5 kB with the text of the features integrated that day (group plans and date polls, Make it happen, the sales page's
+  // sample venue, getting here, the counter authorization, guest booking recovery), and the bottom bar's sticky actions 2 kB.
+  // What only some pages need was kept off the rest: the directions links are lib/arrival-directions.ts, not the arrival checks
+  // (lib/venue-arrival.ts). Measured: / 819 kB, /my-booking 1035 kB (also guest recovery and the replacement search), /classes
+  // 1010 kB (also a paid class's promo code). Splitting the English dictionary by page is the way to bring these down again.
+  { route: "/", entries: ["src/app/page.tsx"], budget: 845 },
   { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1250 },
-  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1025 },
+  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1060 },
   { route: "/login", entries: ["src/app/login/page.tsx"], budget: 675 },
   { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
   // Raised from 950 on 12 December 2026: the English dictionary every page carries grew 13 kB with the owner's brief of that day
   // (refund status, special hours, promo codes, favourites, games, class places), the bottom bar on a phone adds 5 kB to every
   // page, and the coach filters added kinds of lesson and the list of teaching languages (4 kB); 975 kB measured.
-  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 1000 },
+  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 1035 },
   { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 950 },
   { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1925 },
 ];

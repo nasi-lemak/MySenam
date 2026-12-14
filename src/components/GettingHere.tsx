@@ -1,5 +1,6 @@
 import type { T } from "@/lib/i18n";
-import { arrivalDirections, type VenueArrival } from "@/lib/venue-arrival";
+import { arrivalDirections } from "@/lib/arrival-directions";
+import type { VenueArrival } from "@/lib/venue-arrival";
 
 type Destination = Parameters<typeof arrivalDirections>[0];
 

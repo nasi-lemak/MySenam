@@ -23,7 +23,7 @@ import { myBookingView, type MyBookingStart } from "../src/lib/my-booking-view";
 import { createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { LanguageProvider } from "../src/components/Language";
-import { PRIVATE_PAGE_SOURCE, privatePageHeaders } from "../src/lib/security-headers";
+import { PRIVATE_PAGE_SOURCES, privatePageHeaders } from "../src/lib/security-headers";
 import MyBookingPage, * as page from "../src/app/my-booking/page";
 import * as bookingsRoute from "../src/app/api/bookings/route";
 
@@ -239,7 +239,7 @@ describe("never kept, never passed on", () => {
   });
 
   it("sends Cache-Control: private, no-store and Referrer-Policy: no-referrer, after the headers every page gets", async () => {
-    expect(PRIVATE_PAGE_SOURCE).toBe("/my-booking");
+    expect(PRIVATE_PAGE_SOURCES).toContain("/my-booking");
     const sent = new Map(privatePageHeaders().map((h) => [h.key, h.value]));
     expect(sent.get("Cache-Control")).toBe("private, no-store");
     expect(sent.get("Referrer-Policy")).toBe("no-referrer");

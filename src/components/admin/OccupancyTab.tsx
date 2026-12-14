@@ -153,7 +153,7 @@ export function OccupancyTab({
                     return (
                       <td key={d.date} className="p-1 text-center">
                         <div
-                          className={`rounded-md py-1.5 text-xs font-semibold ${places > 0 ? heat(pct) : "bg-slate-100 text-slate-500"}`}
+                          className={`rounded-md py-1.5 text-xs font-semibold ${places > 0 ? heat(pct) : "bg-slate-100 text-slate-600"}`}
                           title={cell?.blocked ? t("occ.cellBlocked", { booked, places, out: cell.blocked }) : t("occ.cell", { booked, places })}
                         >
                           {places > 0 ? occupancyPercent(pct / 100, intlTag(t.locale)) : "—"}

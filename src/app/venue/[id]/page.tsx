@@ -562,9 +562,10 @@ export default async function VenuePage({
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
       <div id="book" className="scroll-mt-20">
-        {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <CounterPromoProof venueId={venue.id} />}
         <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
       </div>
+      {/* Booking at the counter with a first-time code instead (docs/features/pricing.md, B162): after the grid, which comes first. */}
+      {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <CounterPromoProof venueId={venue.id} />}
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (

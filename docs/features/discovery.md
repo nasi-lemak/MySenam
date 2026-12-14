@@ -773,7 +773,8 @@ destination's note carries its own: charges, access hours, the walk from
 there. All of it is public venue information, so door codes and private
 contacts stay out of it. Nothing is filled in for a venue: a venue without
 these details offers directions to its own pin, or its address when it has
-no pin, and nothing else (`src/lib/venue-arrival.ts`).
+no pin, and nothing else (`src/lib/venue-arrival.ts`; the links are
+`src/lib/arrival-directions.ts`).
 
 A destination's pin must be in the install's country and within 2 km of the
 venue's own pin, so swapped or mistyped numbers are refused rather than

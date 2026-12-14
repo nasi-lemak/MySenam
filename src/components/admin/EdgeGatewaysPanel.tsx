@@ -5,6 +5,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { readJson } from "@/lib/read-response";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { announce } from "@/components/ui/Announcer";
 
 const tone = { reporting: "text-emerald-800", degraded: "text-amber-800", stale: "text-rose-800", waiting: "text-slate-600", disabled: "text-slate-600" };
 export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
@@ -43,6 +44,8 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
       if (!res.ok) throw Error("change");
       setSelected("");
       await load();
+      // The row that appears or goes is all that shows: said as done (docs/development/design-system.md#announcing).
+      announce(t.customer("ann.done"));
     } catch { setError(true); }
     finally { setBusy(false); }
   }

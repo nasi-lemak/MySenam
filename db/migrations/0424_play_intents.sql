@@ -1,4 +1,4 @@
-CREATE TABLE play_intents (
+CREATE TABLE IF NOT EXISTS play_intents (
   id TEXT PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   sport TEXT NOT NULL,
@@ -12,5 +12,5 @@ CREATE TABLE play_intents (
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX play_intents_user ON play_intents(user_id, expires_at);
-CREATE INDEX play_intents_expiry ON play_intents(expires_at);
+CREATE INDEX IF NOT EXISTS play_intents_user ON play_intents(user_id, expires_at);
+CREATE INDEX IF NOT EXISTS play_intents_expiry ON play_intents(expires_at);

@@ -70,12 +70,17 @@ export function staffCameraHeaders(): { key: string; value: string }[] {
 }
 
 /**
- * My Booking (`/my-booking`, B98): drawn on the server for whoever proves the booking is theirs, by its signed link in the
- * address or by their account, so never kept by a browser's or a shared cache, and its address (which may carry that
- * link) never sent on as a referrer, not even to this site. Sent after `securityHeaders`, so it replaces that one
- * header there.
+ * Pages drawn on the server for one person, never kept by a browser's or a shared cache, and whose address is never sent
+ * on as a referrer, not even to this site. Sent after `securityHeaders`, so it replaces that one header there.
+ *
+ * - My Booking (`/my-booking`, B98), for whoever proves the booking is theirs, by its signed link in the address or by
+ *   their account.
+ * - A group plan (`/plan/:id`): its address is the plan's link, which is what lets somebody vote on it
+ *   (docs/features/group-planning.md); drawn with the visitor's own vote and follow switch.
+ * - The account's plans (`/my-plans`) and *Make it happen* (`/make-it-happen`), drawn with the signed-in account's own
+ *   plans, saved searches and venue-demand consents.
  */
-export const PRIVATE_PAGE_SOURCE = "/my-booking";
+export const PRIVATE_PAGE_SOURCES = ["/my-booking", "/plan/:id", "/my-plans", "/make-it-happen"] as const;
 
 export function privatePageHeaders(): { key: string; value: string }[] {
   return [

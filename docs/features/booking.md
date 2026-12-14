@@ -2541,8 +2541,10 @@ with the heart and listed beside it on the account page.
 
 The booking grid comes straight after the venue's details and whatever changes
 what can be booked (access notes, launch windows, entries, house rules, the
-notice, closures, outages, approval offers); what else the venue sells or shows
-(memberships, passes, coaches, gift vouchers, rankings, photos) follows it.
+notice, closures, outages, approval offers), the grid alone at the `#book`
+anchor; the [counter authorization](pricing.md#first-time-codes) for a first-time code and what
+else the venue sells or shows (memberships, passes, coaches, gift vouchers,
+rankings, photos) follow it (`tests/venue-page-order.test.ts`).
 
 Under the venue's details, **What you can do here** lists only what the venue
 has, each a jump to its part of the page: each activity with its price in its

@@ -1,4 +1,4 @@
-CREATE TABLE group_plan_followers (
+CREATE TABLE IF NOT EXISTS group_plan_followers (
   id TEXT PRIMARY KEY,
   plan_id TEXT NOT NULL REFERENCES group_plans(id) ON DELETE CASCADE,
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -7,4 +7,4 @@ CREATE TABLE group_plan_followers (
   followed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (plan_id, user_id)
 );
-CREATE INDEX group_plan_followers_user ON group_plan_followers(user_id);
+CREATE INDEX IF NOT EXISTS group_plan_followers_user ON group_plan_followers(user_id);

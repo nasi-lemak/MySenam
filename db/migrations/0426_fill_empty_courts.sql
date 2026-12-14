@@ -1,7 +1,7 @@
-ALTER TABLE play_intents ADD COLUMN venue_demand_opted_at TIMESTAMPTZ;
-CREATE INDEX play_intents_venue_demand ON play_intents(area, sport, play_date) WHERE venue_demand_opted_at IS NOT NULL;
+ALTER TABLE play_intents ADD COLUMN IF NOT EXISTS venue_demand_opted_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS play_intents_venue_demand ON play_intents(area, sport, play_date) WHERE venue_demand_opted_at IS NOT NULL;
 
-CREATE TABLE court_fill_offers (
+CREATE TABLE IF NOT EXISTS court_fill_offers (
   venue_id BIGINT NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
   sport TEXT NOT NULL,
   play_date TEXT NOT NULL,
