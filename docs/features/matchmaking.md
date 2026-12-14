@@ -227,17 +227,6 @@ with *Host a game* and *Book a court*. No count of zero is shown
 
 ### Joining with a friend
 
-**Pair invitation consent and expiry (B175/B176, draft).** An explicit acceptance of the addressed link by a
-declared adult invited by another declared adult counts as consent to this invitation only; it does not
-change the account's discoverability or general invitation preference. Blocks, community-group requirements
-for minors and undeclared ages, private-game rules and every game eligibility check remain. A verified recipient's
-refused acceptance releases a pair invitation and passes its place on under the game lock, without sending
-the inviter the reason. Phone verification and a pending game move remain retryable. A live pair invitation
-moves to the earlier of the new game start and 24 hours after its original issue; expired, withdrawn and
-used invitations are never revived. Ordinary emailed invitations may be shortened, never extended.
-An invitation email already queued or sent is not reissued by this change. Release tests pending.
-
-
 Beside *Join* or *Ask to join* on a public game with two places free, *Join
 with a friend* (or *Ask to join with a friend*) opens a short form: *Two
 places · RM15 per person · Your friend must confirm their own
@@ -255,15 +244,23 @@ player and one friend, never a group (`joinWithFriend` in `src/lib/games.ts`,
   address is never looked up, and the link works once, for the account
   signed in with it. Nobody is put in a game, or charged, for somebody else:
   the friend accepts on their own and pays any share themselves, to the venue,
-  as any player does. Who may be invited, the game's rule on who may join,
-  adults only, blocks and a phone number are checked for the friend when they
-  accept, as for any invitation; a child is invited only within a community
-  group both belong to.
+  as any player does. The game's rule on who may join, adults only, blocks
+  and a phone number are checked for the friend when they accept, as for any
+  invitation, and so is who may be invited, except that a declared adult who
+  accepts a declared adult's invitation sent to their own address has agreed
+  to that one (B175): it changes nothing of whether they can be found or
+  invited otherwise. A child is invited only within a community group both
+  belong to. An acceptance the rules refuse ends the invitation and passes
+  the kept place on at once, and the player is not told why (B176); a phone
+  number still to check, or a move of the game being decided, leaves it to
+  try again.
 - **Where the host lets everybody in**, the player is in at once and the
   friend's place is kept with theirs: it counts as taken until the friend
   accepts (they are then in, the place being theirs), turns it down (*I can't
   play* on the link), the invitation is withdrawn, the player leaves, or it
-  runs out, after 24 hours or at the game's start. A kept place that ends is
+  runs out, after 24 hours or at the game's start (a game moved to another
+  time moves that end to the new start, never past 24 hours from when the
+  invitation was sent, and never brings back one that ended). A kept place that ends is
   passed on as any freed place is (the waiting list first), and the player is
   emailed when their friend turns it down.
 - **Where the host decides**, the two are one request: nothing is held while
@@ -443,12 +440,12 @@ blocked the host, nobody the rule on who may join refuses, a child only within
 a group both sides joined, an adult only one the host may invite (in a group
 together, invitable, findable or related), within the daily limit; it stops
 at the limit. The host is told how many were invited, never who was left out
-or why. A weekly game opened from it offers the same unchecked option: only
-its first successfully opened game receives these invitations, not later dates
-or carry-on bookings. Current members of the chosen roll-call group receive
-its normal roll call instead, and the count is of additional direct invitations.
-No invitation is a place or payment, and a rejected series retry does not invite
-again. Tested in
+or why. A weekly game opened from it (*Every week*) offers the same box,
+unticked, and invites them to its first game only (B166): later dates, and a
+weekly game carried on into the next weekly booking, copy no invitations, and
+anybody in the group given each week's roll call gets that roll call instead,
+so the count is of the others. An invitation is neither a place nor a payment;
+a second try the server refuses invites nobody. Tested in
 `tests/organise-again.test.ts` and `tests/components/game-details-ui.test.tsx`.
 
 ### How many a game looks for
