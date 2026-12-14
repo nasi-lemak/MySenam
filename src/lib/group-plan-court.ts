@@ -5,6 +5,7 @@ import { searchAvailability } from "./store";
 import { isPastSlot } from "./time";
 import { venueZoneOf } from "./zones";
 import { withSource } from "./booking-source";
+import { standingGroupBooking } from "./group-plan-booking";
 
 export interface CourtProposalInput {
   venueId: number;
@@ -17,6 +18,7 @@ export interface CourtProposalView {
   startMin: number;
   endMin: number;
   path: string | null;
+  state: "proposed" | "confirmed" | "unavailable";
 }
 
 export function readCourtProposal(body: Record<string, unknown>): CourtProposalInput | null {
@@ -34,7 +36,7 @@ export async function proposeGroupCourt(id: string, ownerId: number, input: Cour
   return withTransaction(async () => {
     const db = getDb();
     const plan = await db.prepare(
-      "SELECT choices, dates, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND closed_at IS NOT NULL FOR UPDATE"
+      "SELECT choices, dates, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND closed_at IS NOT NULL AND booking_linked_at IS NULL FOR UPDATE"
     ).get(id, ownerId) as { choices: string; dates: string; selected_option: number | null } | undefined;
     if (!plan || plan.selected_option === null) return false;
     const choices = JSON.parse(plan.choices) as GroupPlanView["choices"];
@@ -58,16 +60,26 @@ export async function proposeGroupCourt(id: string, ownerId: number, input: Cour
 /** Never expose a proposal for a venue that has since stopped being publicly listed. */
 export async function groupCourtProposal(plan: GroupPlanView, scope?: number[]): Promise<CourtProposalView | null> {
   if (plan.selected === null) return null;
+  const date = plan.options[plan.selected]?.date;
+  if (!date) return null;
   const row = await getDb().prepare(`
     SELECT v.id AS venue_id, v.name AS venue_name, c.id AS court_id, c.name AS court_name,
-      v.time_zone, v.lat, v.lng, p.proposed_start_min AS start_min
+      v.time_zone, v.lat, v.lng, p.proposed_start_min AS start_min,
+      p.booking_linked_at IS NOT NULL AS linked,
+      b.status, b.payment_status, b.deposit_paid, b.hold_until
     FROM group_plans p JOIN venues v ON v.id = p.proposed_venue_id
       JOIN courts c ON c.id = p.proposed_court_id AND c.venue_id = v.id
+    LEFT JOIN bookings b ON b.id = p.linked_booking_id AND b.user_id = p.owner_id AND b.court_id = c.id
+      AND b.date = ? AND b.sport = ? AND b.start_min = p.proposed_start_min
+      AND b.end_min = p.proposed_start_min + ?
     WHERE p.id = ? AND p.expires_at > now() AND ${LISTED_PUBLICLY} AND v.access = 'public'
-  `).get(plan.id) as { venue_id: number; venue_name: string; court_id: number; court_name: string;
-    time_zone: string | null; lat: number | null; lng: number | null; start_min: number } | undefined;
-  const date = plan.options[plan.selected]?.date;
-  if (!row || !date || (scope && !scope.includes(row.venue_id))) return null;
+  `).get(date, plan.choices.sport, plan.choices.minutes, plan.id) as { venue_id: number; venue_name: string; court_id: number; court_name: string;
+    time_zone: string | null; lat: number | null; lng: number | null; start_min: number;
+    linked: boolean; status: string | null; payment_status: string | null; deposit_paid: number | string | null; hold_until: string | null } | undefined;
+  if (!row || (scope && !scope.includes(row.venue_id))) return null;
+  const state = !row.linked ? "proposed" : row.status !== null && row.payment_status !== null &&
+    standingGroupBooking({ status: row.status, payment_status: row.payment_status, deposit_paid: row.deposit_paid ?? 0, hold_until: row.hold_until })
+    ? "confirmed" : "unavailable";
   const past = isPastSlot(date, row.start_min / 60, venueZoneOf(row));
   const query = new URLSearchParams({ date, sport: plan.choices.sport, court: String(row.court_id),
     start: String(row.start_min), minutes: String(plan.choices.minutes) });
@@ -75,6 +87,6 @@ export async function groupCourtProposal(plan: GroupPlanView, scope?: number[]):
   return {
     venueName: row.venue_name, courtName: row.court_name, startMin: row.start_min,
     endMin: row.start_min + plan.choices.minutes,
-    path: past ? null : withSource(`/venue/${row.venue_id}?${query}`, "shared"),
+    state, path: past || state !== "proposed" ? null : withSource(`/venue/${row.venue_id}?${query}`, "shared"),
   };
 }
