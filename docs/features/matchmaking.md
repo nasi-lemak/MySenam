@@ -227,6 +227,17 @@ with *Host a game* and *Book a court*. No count of zero is shown
 
 ### Joining with a friend
 
+**Pair invitation consent and expiry (B175/B176, draft).** An explicit acceptance of the addressed link by a
+declared adult invited by another declared adult counts as consent to this invitation only; it does not
+change the account's discoverability or general invitation preference. Blocks, community-group requirements
+for minors and undeclared ages, private-game rules and every game eligibility check remain. A verified recipient's
+refused acceptance releases a pair invitation and passes its place on under the game lock, without sending
+the inviter the reason. Phone verification and a pending game move remain retryable. A live pair invitation
+moves to the earlier of the new game start and 24 hours after its original issue; expired, withdrawn and
+used invitations are never revived. Ordinary emailed invitations may be shortened, never extended.
+An invitation email already queued or sent is not reissued by this change. Release tests pending.
+
+
 Beside *Join* or *Ask to join* on a public game with two places free, *Join
 with a friend* (or *Ask to join with a friend*) opens a short form: *Two
 places · RM15 per person · Your friend must confirm their own
