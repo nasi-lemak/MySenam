@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 // Fixed binaries/argv only; no shell, no inherited cloud or hardware credentials,
 // no child stderr in logs. Bound output and execution time.
-export async function runTool(program, args, { input = "", configDir, timeout = 4000 } = {}) {
+export async function runTool(program, args, { input = "", configDir, timeout = 4000, fresh = () => true } = {}) {
   if (program === "mosquitto_pub" || program === "mosquitto_sub") {
     // Mosquitto config can otherwise introduce retained commands, persistent sessions,
     // extra topics, or remote hosts. Only local ACL credentials are accepted.
@@ -14,6 +14,7 @@ export async function runTool(program, args, { input = "", configDir, timeout = 
     const lines = (await readFile(file, "utf8")).split(/\r?\n/).filter((line) => line.trim() && !line.startsWith("#"));
     if (lines.length !== 2 || !lines.some((line) => /^-u [^\s]+$/.test(line)) || !lines.some((line) => /^-P [^\s]+$/.test(line))) throw new Error("mqtt-config-credentials-only");
   }
+  if (!fresh()) throw new Error("stale-snapshot");
   return new Promise((resolve, reject) => {
     const env = { PATH: "/usr/bin:/bin", LANG: "C", HOME: "/nonexistent",
       XDG_CONFIG_HOME: configDir ?? "/nonexistent" };

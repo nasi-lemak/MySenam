@@ -40,10 +40,11 @@ export function shelly(request, deviceId) {
       assert(result.id === target.channel && typeof state === "boolean", "shelly-unknown-state");
       return state;
     },
-    async set(target, on) {
+    async set(target, on, fresh = () => true) {
       assert(target?.kind === "switch" && integer(target.channel, 0, 31) && typeof on === "boolean", "shelly-invalid-command");
       // Recheck identity before any write, including direct adapter calls.
       await identity();
+      assert(fresh(), "stale-snapshot");
       const result = await request("Switch.Set", { id: target.channel, on });
       assert(typeof result.was_on === "boolean", "shelly-unconfirmed-command");
     },

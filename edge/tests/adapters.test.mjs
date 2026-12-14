@@ -36,6 +36,9 @@ test("Shelly checks identity and auth, reads switch/input, writes explicit state
   await driver.set({ kind: "switch", channel: 1 }, false);
   assert.deepEqual(calls.at(-1), ["Switch.Set", { id: 1, on: false }]);
   await assert.rejects(driver.set({ kind: "input", channel: 0 }, true));
+  const before = calls.filter(([method]) => method === "Switch.Set").length;
+  await assert.rejects(driver.set({ kind: "switch", channel: 1 }, true, () => false));
+  assert.equal(calls.filter(([method]) => method === "Switch.Set").length, before);
   await assert.rejects(shelly(async () => ({ id: "other", gen: 2, auth_en: true }), "shellypro4pm-abc").read({ kind: "switch", channel: 1 }));
   await assert.rejects(shelly(async () => ({ id: "shellypro4pm-abc", gen: 2, auth_en: false }), "shellypro4pm-abc").read({ kind: "switch", channel: 1 }));
 });

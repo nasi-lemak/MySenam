@@ -154,7 +154,7 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
         // Check again immediately before a command. Do not toggle or retry a write blindly.
         if (await adapter.read(o.override)) { empty.delete(o.entity); continue; }
         assert(fresh(), "stale-snapshot");
-        await adapter.set(o.entity, o.on);
+        await adapter.set(o.entity, o.on, fresh);
         const actual = await adapter.read(o.entity);
         assert(actual === o.on, "unconfirmed-device-state");
         log(o.entity + " reported " + (actual ? "on" : "off"));

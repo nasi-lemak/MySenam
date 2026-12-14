@@ -8,8 +8,9 @@ export function homeAssistant(request) {
       assert(result?.entity_id === entity && ["on", "off"].includes(result.state), "unknown-device-state");
       return result.state === "on";
     },
-    async set(entity, on) {
+    async set(entity, on, fresh = () => true) {
       assert(entityPattern.test(entity) && typeof on === "boolean", "invalid-light-command");
+      assert(fresh(), "stale-snapshot");
       await request("/api/services/" + entity.split(".")[0] + "/turn_" + (on ? "on" : "off"), { entity_id: entity });
     },
   };

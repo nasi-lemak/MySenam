@@ -110,4 +110,4 @@ The cloud still sends no hardware commands. A separate, opt-in local process use
 
 ## Amendment (14 December 2026): independent edge runtime
 
-The edge service is separately packaged within the same repository. Native Shelly Gen2+ RPC and MQTT 5 lighting adapters implement the same read/set interface as optional Home Assistant. No separate cloud runtime or database connection is introduced. Hardware access is only local; MQTT is broker-local with exact ACL topics and fresh non-retained state. Remote fleet administration and access control actuation remain out of scope. See [edge commissioning](../../edge/README.md).
+The edge service is separately packaged within the same repository. Native Shelly Gen2+ RPC and MQTT 5 lighting adapters implement the same read/set interface as optional Home Assistant. No separate cloud runtime or database connection is introduced. Hardware access is only local; MQTT is broker-local with exact ACL topics and fresh non-retained state. Remote fleet administration and access control actuation remain out of scope. See [edge commissioning](../../../edge/README.md).

@@ -28,14 +28,15 @@ export function mqttAdapter({ port = 1883, configDir }, run = runTool) {
       assert(value === "ON" || value === "OFF", "mqtt-unknown-state");
       return value === "ON";
     },
-    async set(target, on) {
+    async set(target, on, fresh = () => true) {
       assert(target.kind === "output" && typeof on === "boolean", "mqtt-invalid-command");
       const value = on ? "ON" : "OFF";
       const payload = target.format === "json-state" ? JSON.stringify({ state: value }) : value;
       // QoS 1 acknowledges the broker only; core separately reads live state.
       // No retained command, clean session, short MQTT 5 expiry.
+      assert(fresh(), "stale-snapshot");
       await run("mosquitto_pub", [...args, "-t", topicOf(target.commandTopic), "-m", payload,
-        "-D", "publish", "message-expiry-interval", "3"], { configDir, timeout: 3500 });
+        "-D", "publish", "message-expiry-interval", "3"], { configDir, timeout: 3500, fresh });
     },
   };
 }

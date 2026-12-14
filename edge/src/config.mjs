@@ -83,9 +83,9 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       async read(id) {
         const r = routes.get(id); assert(r, "unknown-output"); return r.driver.read(r.target);
       },
-      async set(id, on) {
+      async set(id, on, fresh = () => true) {
         const r = routes.get(id); assert(r?.writable && typeof on === "boolean", "not-a-light-output");
-        return r.driver.set(r.target, on);
+        return r.driver.set(r.target, on, fresh);
       },
     },
   };
