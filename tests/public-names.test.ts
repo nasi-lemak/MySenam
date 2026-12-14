@@ -522,7 +522,8 @@ describe("rankings, the public API and the assistants' tools never list a child"
     expect(/tournament|league|ladder|entrant|participant/i.test(tools.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/description:\s*(?:\n\s*)?"[^"]*"/g, ""))).toBe(false);
     // `entry` is a venue's door asking whether somebody may come in: it names nobody beyond a first name and initial (ADR 0090).
     // `occupancy` and `changes` are a court's times and states for lights and doors, naming nobody (ADR 0090).
-    expect(fs.readdirSync(path.join(__dirname, "..", "src/app/api/v1")).sort()).toEqual(["availability", "bookings", "changes", "entry", "occupancy", "venue", "waitlist"]);
+    // `edge` is a venue gateway's health report: opaque circuit ids and states in, `{ ok }` out, naming nobody.
+    expect(fs.readdirSync(path.join(__dirname, "..", "src/app/api/v1")).sort()).toEqual(["availability", "bookings", "changes", "edge", "entry", "occupancy", "venue", "waitlist"]);
   });
 
   it("has no page metadata, structured data or share link that names an entrant", () => {
