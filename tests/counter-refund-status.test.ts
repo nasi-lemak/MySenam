@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { GET as lookup } from "../src/app/api/bookings/route";
 import { createAdmin } from "../src/lib/admin-auth";
 import { registerUser } from "../src/lib/auth";
@@ -78,9 +79,9 @@ async function writes() {
   };
 }
 
-const look = async (code: string, ph: string) => {
+const look = async (code: string, ph: string, date?: string) => {
   const res = await lookup(
-    new NextRequest(`http://localhost/api/bookings?code=${encodeURIComponent(code)}`, { headers: { "X-Booking-Phone": ph, "x-forwarded-for": `203.0.113.${++ip % 250}` } })
+    new NextRequest(`http://localhost/api/bookings?code=${encodeURIComponent(code)}`, { headers: { "X-Booking-Phone": ph, ...(date ? { "X-Booking-Link": bookingLinkToken(code, date) } : {}), "x-forwarded-for": `203.0.113.${++ip % 250}` } })
   );
   return { status: res.status, body: (await res.json()) as Record<string, unknown> & { counterRefund: CounterRefundStatus | null } };
 };
@@ -230,13 +231,13 @@ describe("on My Booking, the lookup by code and phone, and the account", () => {
     expect((await settleOwed(owed, "back", manager)).ok).toBe(true);
     const view = await myBookingView((await findBooking(a.booking.code, ph))!);
     expect(view.counterRefund).toMatchObject({ bookingId: a.booking.id, state: "owed", owed: 20 });
-    const found = await look(a.booking.code, ph);
+    const found = await look(a.booking.code, ph, a.booking.date);
     expect(found.status).toBe(200);
     expect(found.body.counterRefund).toMatchObject({ bookingId: a.booking.id, state: "owed" });
     // Nothing of the same number's other booking, and nobody at the venue named.
     expect(JSON.stringify(found.body)).not.toContain(other.booking.code);
     expect(JSON.stringify(found.body)).not.toContain("Mona");
-    const theOther = await look(other.booking.code, ph);
+    const theOther = await look(other.booking.code, ph, other.booking.date);
     expect(theOther.body.counterRefund).toMatchObject({ bookingId: other.booking.id, state: "refunded" });
     expect(JSON.stringify(theOther.body)).not.toContain("Mona");
     // A wrong number opens nothing, the status included.
@@ -250,7 +251,7 @@ describe("on My Booking, the lookup by code and phone, and the account", () => {
     expect((await cancelBooking(b.booking.code, b.phone)).ok).toBe(true);
     const before = await writes();
     for (let i = 0; i < 3; i++) {
-      await look(b.booking.code, b.phone);
+      await look(b.booking.code, b.phone, b.booking.date);
       await myBookingView((await findBooking(b.booking.code, b.phone))!);
       await counterRefundStatus([b.booking.id]);
     }

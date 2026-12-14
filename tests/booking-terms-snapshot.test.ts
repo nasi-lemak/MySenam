@@ -10,6 +10,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { GET as lookup } from "../src/app/api/bookings/route";
 import { bookingTerms } from "../src/lib/booking-terms";
 import { bookingCancelTerms, readStoredTerms, setCancelPolicy } from "../src/lib/cancel-policy";
@@ -166,7 +167,7 @@ describe("a policy edit after booking changes nothing already sold", () => {
     const b = await book(court.id);
     await terms({ cutoff: FAR, keep: 90 });
 
-    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${b.code}`), b.who));
+    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${b.code}&t=${bookingLinkToken(b.code, todayISO())}`), b.who));
     expect(res.status).toBe(200);
     expect((await res.json()).venue).toMatchObject({ cancelCutoffHours: NEAR, lateCancelKeep: 40 });
 

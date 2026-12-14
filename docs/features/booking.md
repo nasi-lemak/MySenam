@@ -2597,7 +2597,7 @@ same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
-the code and phone as before and says that signing in lists the bookings made
+the code and phone and shows the venue contact and an option to email a recovery link. The link lasts 30 minutes and goes to the address already on the booking. If no email is available, the customer can use the original signed link or contact the venue. Signing in lists the bookings made
 with the account or with the email address it confirmed (a booking by phone
 alone is never tied to an account). The account's list comes with the page
 ([drawn on the server](#my-booking-drawn-on-the-server)), so the page asks
@@ -2668,13 +2668,13 @@ claim and a class enrolment links to it directly:
 opens with it [drawn on the server](#my-booking-drawn-on-the-server), without
 the code and phone being typed, and every action there
 (pay, change the time, split the cost, cancel) then works as with them typed.
-Looked up by code and phone, the page puts the booking's link in the address,
-so a refresh or the Back button keeps it; the phone is never in the address,
+An opened signed link stays in the address for refresh and the Back button. A
+code-and-phone lookup does not issue a signed link. The phone is never in the address,
 nor in the address of any request the page makes: a read by code sends it in
 a header, a change in its body
 ([security](../architecture/security.md#a-bookings-phone-never-in-an-address)).
 The link runs out 30 days after the booking's day (`Q8A_LINK_EXPIRED`: type
-the code and phone instead). A series' and a group's messages link to their
+the code and phone to request recovery). A series' and a group's messages link to their
 first booking.
 
 ### Bookings on the account

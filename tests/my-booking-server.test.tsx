@@ -26,7 +26,6 @@ import { LanguageProvider } from "../src/components/Language";
 import { PRIVATE_PAGE_SOURCE, privatePageHeaders } from "../src/lib/security-headers";
 import MyBookingPage, * as page from "../src/app/my-booking/page";
 import * as bookingsRoute from "../src/app/api/bookings/route";
-import { withPhone } from "./helpers/booking-phone";
 
 /**
  * My Booking drawn on the server (B98; lib/my-booking-view.ts, src/app/my-booking/page.tsx): the booking is in the page
@@ -123,9 +122,9 @@ describe("drawn with the booking, where the request proves it", () => {
     expect(list.html).toContain('data-testid="my-booking-to-account"');
   });
 
-  it("what it shows of the booking is what the lookup by code and phone answers, but the link", async () => {
+  it("what it shows of the booking is what the signed-link lookup answers, but the link", async () => {
     const res = await bookingsRoute.GET(
-      withPhone(new NextRequest(`http://localhost/api/bookings?code=${encodeURIComponent(code)}`, { headers: { "x-forwarded-for": "10.97.0.1" } }), PHONE)
+      new NextRequest(`http://localhost/api/bookings?code=${encodeURIComponent(code)}&t=${new URL(bookingLinkPath(code, day(3)), "https://book.example.my").searchParams.get("t")}`, { headers: { "x-forwarded-for": "10.97.0.1" } })
     );
     const { link, ...answered } = (await res.json()) as Record<string, unknown>;
     expect(typeof link).toBe("string");

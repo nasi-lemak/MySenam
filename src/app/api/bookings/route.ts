@@ -5,6 +5,8 @@ import { concessionById } from "@/lib/concessions";
 import { applyAskedDiscounts, priceRefusal, readExpectedTotal, readExpectedWeeks } from "@/lib/booking-discounts";
 import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
+import { mayManageBooking } from "@/lib/booking-management";
+import { venueContact } from "@/lib/venue-contact";
 import { phoneRefusal } from "@/lib/phone-check";
 import { phoneKey } from "@/lib/phone";
 import { attemptFingerprint, callerDigest, claimAttempt, describeStopped, keepAnswer, readAttemptKey, releaseAttempt } from "@/lib/booking-attempts";
@@ -15,7 +17,7 @@ import { getSessionUser } from "@/lib/auth";
 import { canAccessVenue, getActingStaff, twoFactorRefusal } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { breachMessage } from "@/lib/booking-rules";
-import { createBookingOnAnyCourt, createBookingSeries, createGroupBooking, findBooking, inductionStillNeeded, getCourt, getPass, getVenue, payBookingFromWallet, payBookingWithPasses, policyForCourt, requestedSpan, setPaymentStatus } from "@/lib/store";
+import { createBookingOnAnyCourt, createBookingSeries, createGroupBooking, findBooking, findBookingByCode, inductionStillNeeded, getCourt, getPass, getVenue, payBookingFromWallet, payBookingWithPasses, policyForCourt, requestedSpan, setPaymentStatus } from "@/lib/store";
 import { attachCoach, coachById, coachWorks, discardBooking, type Coach } from "@/lib/coaching";
 import { assignLessonCoach, coachChoice, lessonRefusal, lessonSports } from "@/lib/lesson-coaches";
 import { guestSurge, policyCheck } from "@/lib/limits";
@@ -884,14 +886,14 @@ export async function GET(req: NextRequest) {
   // The phone, in its header and never the address (lib/booking-phone.ts, B152), or the signed link a message or this
   // route handed out (lib/booking-access.ts) in its place.
   let phone = bookingPhone(req);
-  const link = params.get("t");
-  if (!code || (!phone && !link))
+  const link = req.headers.get("X-Booking-Link") ?? params.get("t");
+  if (!code || (!phone && !link && !(await getSessionUser(req))))
     return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
 
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
 
-  if (!phone && link) {
+  if (link) {
     const opened = await phoneForLink(code, link);
     if ("refused" in opened)
       return opened.refused === "expired"
@@ -899,7 +901,7 @@ export async function GET(req: NextRequest) {
         : NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404 });
     phone = opened.phone;
   }
-  const booking = await findBooking(code, phone!);
+  const booking = phone ? await findBooking(code, phone) : await findBookingByCode(code);
   if (!booking)
     return NextResponse.json(
       { error: "Booking not found. Check the code and phone number." },
@@ -908,5 +910,18 @@ export async function GET(req: NextRequest) {
 
   // What My Booking shows, drawn the same on the server (lib/my-booking-view.ts, B98), and this booking's own link: for the
   // address bar and to share with nobody but the booker (lib/booking-access.ts).
-  return NextResponse.json({ ...(await myBookingView(booking)), link: bookingLinkPath(booking.code, booking.date) }, { headers: PRIVATE_ANSWER });
+  if (!(await mayManageBooking(req, booking, link))) {
+    // Never return a booking object, receipt, entry token, email or signed link to a weak lookup.
+    if (!phone) return NextResponse.json({ error: "Booking not found." }, { status: 404, headers: PRIVATE_ANSWER });
+    const court = await getCourt(booking.courtId);
+    const venue = court ? await getVenue(court.venueId) : null;
+    return NextResponse.json({ recoveryRequired: true, code: booking.code,
+      venue: venue ? { name: venue.name, contact: venueContact(venue) } : null },
+      { headers: PRIVATE_ANSWER });
+  }
+  // Never extend the lifetime of an existing bearer link merely by opening it.
+  const managementLink = link
+    ? `/my-booking?code=${encodeURIComponent(booking.code)}&t=${encodeURIComponent(link)}`
+    : `/my-booking?code=${encodeURIComponent(booking.code)}`;
+  return NextResponse.json({ ...(await myBookingView(booking)), link: managementLink }, { headers: PRIVATE_ANSWER });
 }

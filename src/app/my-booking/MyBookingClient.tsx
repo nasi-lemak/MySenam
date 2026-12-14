@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { withBookingPhone } from "@/lib/booking-phone";
+import { withBookingPhone, withBookingManagement } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
@@ -94,6 +94,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // The booking's number, once it is found (typed, or answered with it): every action after sends it. Never in the address.
   const [phone, setPhone] = useState(start.found?.booking.phone ?? "");
   const [result, setResult] = useState<Result | null>(start.found);
+  const [managementToken, setManagementToken] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState<{ code: string; phone: string; venue: { name: string; contact: VenueContactInfo | null } | null } | null>(null);
+  const [recoverySent, setRecoverySent] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   // Signed in: the account's bookings, listed so nobody types a code (null signed out), read with the page.
   const mine: UserBookingRow[] | null = start.mine;
   const signedIn = start.signedIn;
@@ -137,6 +141,9 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       setBusy(true);
       setError(null);
       setResult(null);
+      setManagementToken(null);
+      setRecovery(null);
+      setRecoverySent(false);
       setKept(null);
       setRefunded([]);
       setJustCancelled([]);
@@ -144,10 +151,14 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         const res = await fetch(`/api/bookings?code=${encodeURIComponent(by.code)}`, withBookingPhone(by.phone));
         const data = await readJson(res);
         if (!res.ok) throw new Error(translateError(t, data) || t("mine.lookupFailed"));
+        if (data.recoveryRequired === true) {
+          setRecovery({ code: data.code, phone: by.phone, venue: data.venue ?? null });
+          return;
+        }
         setResult(data);
         // The code as it is, whatever was typed (lib/booking-code.ts): every action after uses it.
         if (typeof data.booking?.code === "string") setCode(data.booking.code);
-        if (typeof data.link === "string" && data.booking?.date)
+        if (typeof data.link === "string" && data.booking?.date && !signedIn)
           rememberBooking({ code: data.booking.code, date: data.booking.date, link: data.link, venue: data.venue?.name });
         if (typeof data.link === "string") {
           try {
@@ -164,7 +175,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         setBusy(false);
       }
     },
-    [t]
+    [t, signedIn]
   );
 
   // A guest: the bookings this device knows, and the number it last booked with, so nothing is typed twice (kept in this
@@ -182,6 +193,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     const found = start.found;
     if (start.via !== "link" || !found) return;
     const token = new URLSearchParams(window.location.search).get("t");
+    if (token) setManagementToken(token);
     if (token)
       rememberBooking({
         code: found.booking.code,
@@ -202,6 +214,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   /** Back from one booking to the account's list. */
   function backToList() {
     setResult(null);
+    setRecovery(null);
+    setManagementToken(null);
     setError(null);
     setKept(null);
     setRefunded([]);
@@ -211,6 +225,22 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     } catch {
       // An address that cannot be changed: the list shows all the same.
     }
+  }
+
+  async function requestRecovery() {
+    if (!recovery) return;
+    setRecoveryBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/bookings/recover", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: recovery.code, phone: recovery.phone }),
+      });
+      if (!res.ok) throw new Error(translateError(t, await readJson(res)) || t("mine.lookupFailed"));
+      setRecoverySent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("mine.lookupFailed"));
+    } finally { setRecoveryBusy(false); }
   }
 
   async function lookup(e: React.FormEvent) {
@@ -267,7 +297,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       const seen = await fetch("/api/bookings/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, phone, preview: true }),
+        body: JSON.stringify({ code, phone, token: managementToken, preview: true }),
       });
       if (seen.ok) preview = ((await readJson(seen)) as { preview?: CustomerCancelPreview }).preview ?? null;
     } catch {
@@ -295,7 +325,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       const res = await fetch("/api/bookings/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, phone }),
+        body: JSON.stringify({ code, phone, token: managementToken }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("mine.cancelFailed"));
@@ -469,6 +499,17 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         </div>
       )}
 
+      {recovery && !result && (
+        <section className="rounded-xl border border-brand-200 bg-white p-4 space-y-3" aria-label={t("mine.recoveryTitle")}>
+          <h2 className="font-semibold">{t("mine.recoveryTitle")}</h2>
+          <p className="font-mono text-sm">{recovery.code}</p>
+          <p className="text-sm text-slate-700">{t("mine.recoveryNote")}</p>
+          {recoverySent ? <p role="status" className="text-sm text-slate-700">{t("mine.recoverySent")}</p> :
+            <button type="button" disabled={recoveryBusy} onClick={() => void requestRecovery()} className="min-h-11 rounded-lg bg-brand-600 px-4 font-semibold text-white disabled:opacity-50">{t("mine.recoverySend")}</button>}
+          {recovery.venue && <VenueContact t={t} venue={recovery.venue.name} contact={recovery.venue.contact} code={recovery.code} className="text-sm" />}
+        </section>
+      )}
+
       {result && b && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -507,7 +548,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               who={b.participantName ?? null}
               onDone={async (message) => {
                 setChanged(message);
-                const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
+                const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingManagement(phone, managementToken));
                 if (res.ok) setResult(await readJson(res));
               }}
             />
@@ -641,7 +682,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   offer={result.movedLesson}
                   zone={result.venue.timeZone ?? region().timeZone}
                   cancel={() =>
-                    fetch("/api/bookings/cancel-moved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, phone }) })
+                    fetch("/api/bookings/cancel-moved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, phone, token: managementToken }) })
                   }
                   onCancelled={(booking, refunds) => {
                     setResult({ ...result, booking, movedLesson: null });
@@ -827,7 +868,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                         setChanging(false);
                         setChanged(message);
                         // Read it back whole: the court, the price and the check-in code go with it.
-                        const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
+                        const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingManagement(phone, managementToken));
                         if (res.ok) setResult(await readJson(res));
                       }}
                       onClose={() => setChanging(false)}
@@ -855,7 +896,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   onDone={async (message) => {
                     setChanged(message);
                     // A place moved to another session (components/PlaceMover.tsx): read it back at its new date and time.
-                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
+                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingManagement(phone, managementToken));
                     if (res.ok) setResult(await readJson(res));
                   }}
                 />
@@ -866,7 +907,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   source={{ code, phone }}
                   onDone={async (_booking, message) => {
                     setChanged(message);
-                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingPhone(phone));
+                    const res = await fetch(`/api/bookings?code=${encodeURIComponent(code)}`, withBookingManagement(phone, managementToken));
                     if (res.ok) setResult(await readJson(res));
                   }}
                 />

@@ -41,12 +41,19 @@ export function bookingLinkPath(code: string, date: string, now = Date.now()): s
   return `/my-booking?code=${encodeURIComponent(code.trim().toUpperCase())}&t=${bookingLinkToken(code, date, now)}`;
 }
 
+/** Recovery links sent to the booking's existing email, not returned by the lookup. */
+export function bookingRecoveryPath(code: string, now = Date.now()): string {
+  const expires = Math.floor((now + 30 * 60_000) / 1000);
+  return `/my-booking?code=${encodeURIComponent(code.trim().toUpperCase())}&t=${expires.toString(36)}.${sign(code, expires)}`;
+}
+
 export type LinkCheck = "ok" | "expired" | "invalid";
 
 /** Is this the booking's own link, still working? */
 export function checkBookingLink(code: string, token: string, now = Date.now()): LinkCheck {
-  const [stamp, signature] = token.split(".");
-  if (!stamp || !signature || !/^[0-9a-z]{1,12}$/.test(stamp)) return "invalid";
+  const parts = token.split(".");
+  const [stamp, signature] = parts;
+  if (parts.length !== 2 || !stamp || !signature || !/^[0-9a-z]{1,12}$/.test(stamp) || !/^[a-f0-9]{32}$/.test(signature)) return "invalid";
   const expires = parseInt(stamp, 36);
   const expected = sign(code, expires);
   if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return "invalid";

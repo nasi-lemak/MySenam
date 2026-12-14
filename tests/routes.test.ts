@@ -320,7 +320,7 @@ describe("a refused request says which refusal it was", () => {
     expect(body.error).toBe(`Maximum ${MAX_HOURS_PER_BOOKING} hours per booking.`);
   });
 
-  it("names a refusal that quotes nothing, and sends no empty vars", async () => {
+  it("refuses unauthorised guest cancellation without extra details", async () => {
     const mod = await import("../src/app/api/bookings/cancel/route");
     const res = await mod.POST(
       req("/api/bookings/cancel", {
@@ -328,9 +328,9 @@ describe("a refused request says which refusal it was", () => {
         body: { code: "MS-NOPE00", phone: "0123456789" },
       })
     );
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(403);
     const body = await res.json();
-    expect(body.code).toBe("BOOKING_NOT_FOUND_CODE");
+    expect(body.code).toBe("BOOKING_MANAGEMENT_REQUIRED");
     expect(body.vars).toBeUndefined();
   });
 });

@@ -13,6 +13,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { POST as settleRoute } from "../src/app/api/admin/bookings/owed/route";
 import { GET as dayRoute } from "../src/app/api/admin/bookings/route";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { POST as cancelRoute } from "../src/app/api/bookings/cancel/route";
 import { POST as cancelSeriesRoute } from "../src/app/api/bookings/cancel-series/route";
 import { POST as myCancelRoute } from "../src/app/api/my/bookings/cancel/route";
@@ -311,13 +312,13 @@ describe("a customer cancelling a booking paid at the counter", () => {
 describe("what a customer is told before cancelling on My Booking (round 11's follow-ups)", () => {
   it("previews the figures the cancellation then uses: all of it back in time, nothing on an unpaid one, the kept share when late; nothing is written", async () => {
     const paid = await paidAtCounter({}, "cash");
-    const seen = await post(cancelRoute, "/api/bookings/cancel", null, { code: paid.booking.code, phone: paid.phone, preview: true });
+    const seen = await post(cancelRoute, "/api/bookings/cancel", null, { code: paid.booking.code, phone: paid.phone, token: bookingLinkToken(paid.booking.code, paid.booking.date), preview: true });
     expect(seen.status).toBe(200);
     expect(((await seen.json()) as { preview: unknown }).preview).toMatchObject({ refund: 20, kept: 0, late: false, how: "counter" });
     // Nothing written by asking.
     expect(await status(paid.booking.id)).toBe("confirmed");
     expect(await owedRows(paid.booking.id)).toEqual([]);
-    const done = await post(cancelRoute, "/api/bookings/cancel", null, { code: paid.booking.code, phone: paid.phone });
+    const done = await post(cancelRoute, "/api/bookings/cancel", null, { code: paid.booking.code, phone: paid.phone, token: bookingLinkToken(paid.booking.code, paid.booking.date) });
     expect(((await done.json()) as { refunds: { amount: number }[] }).refunds).toEqual([{ how: "counter", amount: 20 }]);
 
     const unpaid = await book({});
@@ -341,7 +342,7 @@ describe("what a customer is told before cancelling on My Booking (round 11's fo
 describe("the customer is told honestly", () => {
   it("the cancel route says the venue will return the money at the counter, and the message the same; the obligation records it was told", async () => {
     const b = await paidAtCounter({}, "cash");
-    const res = await post(cancelRoute, "/api/bookings/cancel", null, { code: b.booking.code, phone: b.phone });
+    const res = await post(cancelRoute, "/api/bookings/cancel", null, { code: b.booking.code, phone: b.phone, token: bookingLinkToken(b.booking.code, b.booking.date) });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { refunds: { how: string; amount: number }[] };
     expect(body.refunds).toEqual([{ how: "counter", amount: 20 }]);
@@ -355,7 +356,7 @@ describe("the customer is told honestly", () => {
 
   it("no address to write to: the obligation says the customer was not told, so staff tell them", async () => {
     const b = await paidAtCounter({ email: null }, "cash");
-    const res = await post(cancelRoute, "/api/bookings/cancel", null, { code: b.booking.code, phone: b.phone });
+    const res = await post(cancelRoute, "/api/bookings/cancel", null, { code: b.booking.code, phone: b.phone, token: bookingLinkToken(b.booking.code, b.booking.date) });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { refunds: unknown[] }).refunds).toEqual([{ how: "counter", amount: 20 }]);
     expect((await owedRows(b.booking.id))[0].customer_notified_at).toBeNull();

@@ -349,7 +349,7 @@ it is fixed, and moves to *fixed since the audit* with that test.
 
 | ID | Defect | Evidence | Test to write first | Priority |
 | -- | ------ | -------- | ------------------- | -------- |
-| S38 | Found by the same audit. Anybody holding a booking's code and phone (`GET /api/bookings?code=&phone=`) is shown the booker's name, email and check-in token, and may cancel: the customer's own way back to a guest booking, kept as it is, but the phone is weak as a second factor where others know it | `src/app/api/bookings/route.ts` | Once decided: what a code-and-phone lookup shows and allows | P3 |
+| S38 | Guest lookup gives the booking code and venue contact and can request a recovery email. Full My Booking details and individual cancellations require a signed link or the booking’s account. Other code-and-phone operations, links for guests without email, and live delivery of recovery email still need review. | `src/app/api/bookings/route.ts`, `src/app/api/bookings/recover/route.ts`, `src/app/api/bookings/cancel/route.ts` | `tests/booking-phone.test.ts`, `tests/q8a-booking-flows.test.ts` | P3 |
 | S40 | Found on 10 December 2026: match decision, void and clearance emails disclosed another family's declared minor's full name. Draft PR changes holder notices to use the existing public naming rule for other places, retains the current holder's own name, and checks current authority before sending to a managed participant's holder. Awaiting execution of regression and acceptance tests; not yet closed. | `src/lib/leagues.ts` (`tellDecision`, `tellPlace`) | `tests/public-names.test.ts`, `tests/uat/round5.uat.ts` (Competition S) | P2 |
 
 Also: an email the mail server accepted is recorded as sent; that is not

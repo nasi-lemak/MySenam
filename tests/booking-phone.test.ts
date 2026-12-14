@@ -28,6 +28,9 @@ import { resetRateLimits } from "../src/lib/rate-limit";
 import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { GET as lookup } from "../src/app/api/bookings/route";
+import { POST as cancel } from "../src/app/api/bookings/cancel/route";
+import { POST as recover } from "../src/app/api/bookings/recover/route";
+import { bookingLinkToken, bookingRecoveryPath, checkBookingLink } from "../src/lib/booking-access";
 import { GET as extras } from "../src/app/api/bookings/extras/route";
 import { GET as makeups } from "../src/app/api/bookings/makeups/route";
 import { GET as withdraw } from "../src/app/api/bookings/withdraw/route";
@@ -59,7 +62,7 @@ const get = (url: string, headers: Record<string, string> = {}, address = from()
   new NextRequest(`http://localhost${url}`, { headers: { "x-forwarded-for": address, ...headers } });
 const header = (p: string) => ({ [BOOKING_PHONE_HEADER]: encodeURIComponent(p) });
 
-async function booked(opts: { userId?: number } = {}) {
+async function booked(opts: { userId?: number; email?: string } = {}) {
   const who = phone();
   const made = await createBooking({ courtId, date: addDays(todayISO(), 3 + Math.floor(slot / 12)), hours: [8 + (slot++ % 12)], name: "Nurul", phone: who, ...opts });
   if (!made.ok) throw new Error(made.error);
@@ -124,8 +127,10 @@ describe("the phone in its header", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const found = await res.json();
-    expect(found.booking).toMatchObject({ code: b.code, phone: b.phone });
-    expect(found.link).not.toContain(b.phone);
+    expect(found).toMatchObject({ recoveryRequired: true, code: b.code });
+    expect(found.booking).toBeUndefined();
+    expect(found.link).toBeUndefined();
+    expect(JSON.stringify(found)).not.toContain(b.phone);
     expect((await lookup(get(`/api/bookings?code=${b.code}`, header("0100000000")))).status).toBe(404);
     expect((await lookup(get(`/api/bookings?code=${b.code}`))).status).toBe(400);
   });
@@ -158,11 +163,13 @@ describe("the phone in its header", () => {
 
   it("still gives way to the booking's link on the lookup, and to the account on booking again", async () => {
     const b = await booked();
-    const link = (await (await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone)))).json()).link as string;
-    const t = new URL(link, "http://x").searchParams.get("t")!;
+    const t = bookingLinkToken(b.code, b.date);
     const byLink = await lookup(get(`/api/bookings?code=${b.code}&t=${t}`));
     expect(byLink.status).toBe(200);
     expect(byLink.headers.get("Cache-Control")).toBe("private, no-store");
+    const full = await byLink.json();
+    expect(full.booking).toMatchObject({ code: b.code, phone: b.phone });
+    expect(new URL(full.link, "http://x").searchParams.get("t")).toBe(t);
 
     const user = await registerUser({ name: "Nurul", email: `nurul${++n}@header.test`, phone: phone(), password: "a long enough password" });
     if (!user.ok) throw new Error(user.error);
@@ -259,5 +266,75 @@ describe("no page asks with the phone in the address", () => {
     };
     walk(path.join(process.cwd(), "src"));
     expect(found).toEqual([]);
+  });
+});
+
+
+describe("S38 booking management proof", () => {
+  const post = (body: unknown, cookie?: string) => new NextRequest("http://localhost/api/bookings/cancel", {
+    method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": from(), ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+
+  it("never exposes personal details or mints a link using the phone alone; requires proof for cancellation", async () => {
+    const b = await booked();
+    const weak = await (await lookup(get(`/api/bookings?code=${b.code}`, header(b.phone)))).json();
+    expect(Object.keys(weak).sort()).toEqual(["code", "recoveryRequired", "venue"]);
+    expect((await cancel(post({ code: b.code, phone: b.phone, preview: true }))).status).toBe(403);
+    expect((await cancel(post({ code: b.code, phone: b.phone }))).status).toBe(403);
+    const token = bookingLinkToken(b.code, b.date);
+    expect((await cancel(post({ code: b.code, phone: b.phone, token, preview: true }))).status).toBe(200);
+    const other = await booked();
+    expect((await cancel(post({ code: other.code, phone: other.phone, token, preview: true }))).status).toBe(403);
+  });
+
+  it("permits the owning account but not another signed-in customer", async () => {
+    const own = await registerUser({ name: "Owner", email: `own${++n}@header.test`, phone: phone(), password: "a long enough password" });
+    const other = await registerUser({ name: "Other", email: `other${++n}@header.test`, phone: phone(), password: "a long enough password" });
+    if (!own.ok || !other.ok) throw new Error("account");
+    const b = await booked({ userId: own.user.id });
+    const ownerCookie = `${SESSION_COOKIE}=${(await createSession(own.user.id)).token}`;
+    const otherCookie = `${SESSION_COOKIE}=${(await createSession(other.user.id)).token}`;
+    const view = await (await lookup(get(`/api/bookings?code=${b.code}`, { cookie: ownerCookie }))).json();
+    expect(view.booking.code).toBe(b.code);
+    const weak = await (await lookup(get(`/api/bookings?code=${b.code}`, { cookie: otherCookie, ...header(b.phone) }))).json();
+    expect(weak.recoveryRequired).toBe(true);
+    expect((await cancel(post({ code: b.code, phone: b.phone, preview: true }, otherCookie))).status).toBe(403);
+    expect((await cancel(post({ code: b.code, phone: b.phone, preview: true }, ownerCookie))).status).toBe(200);
+  });
+
+  it("emails only the address on the booking and deduplicates repeated recovery requests", async () => {
+    const email = "booked-address@header.test";
+    const booking = await booked({ email });
+    const withoutEmail = await booked();
+    const request = (code: string, phone: string) => new NextRequest("http://localhost/api/bookings/recover", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": from() },
+      body: JSON.stringify({ code, phone, email: "ignored-address@header.test" }),
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const [code, number] of [
+        [booking.code, phone()], [withoutEmail.code, withoutEmail.phone],
+        [booking.code, booking.phone], [booking.code, booking.phone],
+      ]) {
+        const response = await recover(request(code, number));
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ ok: true });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    const messages = await getDb().prepare("SELECT recipient FROM messages WHERE dedupe_key LIKE 'booking-recovery:%'").all();
+    expect(messages).toEqual([{ recipient: email }]);
+  });
+
+  it("uses a thirty-minute recovery link, and malformed signatures are refused without throwing", () => {
+    const now = Date.now();
+    const token = new URL(bookingRecoveryPath("MS-ABC123", now), "http://x").searchParams.get("t")!;
+    expect(checkBookingLink("MS-ABC123", token, now)).toBe("ok");
+    expect(checkBookingLink("MS-ABC123", token, now + 31 * 60_000)).toBe("expired");
+    expect(checkBookingLink("MS-ABC123", token + ".extra", now)).toBe("invalid");
+    expect(checkBookingLink("MS-ABC123", token.split(".")[0] + "." + "é".repeat(32), now)).toBe("invalid");
   });
 });
