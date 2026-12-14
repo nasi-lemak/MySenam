@@ -495,16 +495,17 @@ A code may be **for a first booking only** (*First booking only* when it is made
 `promo_codes.first_time`, migration 0400): `NEWBIE5`. Decided 12 December 2026,
 from the brief's item 9b, by the most conservative reading:
 
-- **Who.** A signed-in account only (`bookings.user_id`). A number typed without
-  an account is never enough: a guest, a booking at the counter and one through a
-  venue's API key are refused with *This code is for a first booking: sign in to
-  use it* (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
+- **Who.** A signed-in account, or a customer's explicit counter promotion
+  authorization (draft B162 below). A number typed without an account is never
+  enough: guests, unauthorised counter bookings and bookings through a venue's
+  API key are refused (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
   verified where the install checks numbers
   ([checking a customer's phone number](../architecture/authentication.md#checking-a-customers-phone-number)).
 - **First.** In the code's scope — its venue, or **every branch of the business**
   for a code that covers other branches — there is no booking that is not
   cancelled, and no pass or membership that is not void, by the account or with
-  its number or the number booked with, apart from the bookings of this same
+  its number or the number booked with, or a named participant whose own account
+  is linked to that participant, apart from the bookings of this same
   request (its other weeks, its other courts). A cancelled booking never
   happened; a pass bought counts as having been there. Otherwise *This code is
   only for a first booking here* (`PROMO_FIRST_TIME_ONLY`).
@@ -518,6 +519,23 @@ from the brief's item 9b, by the most conservative reading:
   refusal in the customer's language where it does not apply. Checked before
   booking and again in the claim's transaction (`firstTimeRefusal` in
   `src/lib/store.ts`).
+
+**Draft counter authorization (B162).** A signed-in customer with a currently
+verified phone opens the venue's page, enters its first-time promo code and
+explicitly generates an encrypted, ten-minute authorization. Staff at that
+venue paste it into the full booking form. Quote headers and the booking
+request body carry the proof, not the URL. The claim rechecks the account's
+current verified phone, venue, code and expiry and uses the existing account
+first-time key. It never links the booking to the account or grants staff access
+to its wallet, passes or other records. One chosen court, one date, the
+customer's own booking, no concessions or account/credit/pass payment; a
+refused proof or changed total refuses the booking before payment. The code's
+usual cancellation and usage limits still apply. The venue API remains
+ineligible without a customer identity. Where phone verification is unavailable,
+customers must use their own signed-in online booking. A new account and new
+number with no linked history cannot reliably be identified as a returning
+person; no identity-document collection is added. The copy/paste handoff and
+its tests require review before release.
 
 ### A code for several branches
 
