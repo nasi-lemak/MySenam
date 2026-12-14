@@ -38,6 +38,7 @@ const en = {
   "fill.socialText": "Beginner-friendly {sport} social session — {venue}, {date}, {time}. Proposed only. Confirm court, organiser, capacity, safety requirements and price before publishing.",
   "fill.socialNote": "Copy and adapt this draft. Nothing is scheduled and no message is sent. Use your normal booking or programme workflow.",
   "fill.history": "Offer activity · recent 30 days and upcoming",
+  "fill.observed": "{n} confirmed, unheld bookings · recorded booking value {value} · recorded discount {discount}",
   "fill.historyNote": "Code uses are observed redemptions, not proof of additional bookings or net revenue.",
   "fill.noOffers": "No tracked offers yet.",
   "fill.uses": "{n} of {max} uses",
