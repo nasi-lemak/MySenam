@@ -1315,6 +1315,7 @@ export const ZH: Record<Phrase, string> = {
   "classes.full": "已满",
   "classes.left": "剩余 {left}/{capacity} 个名额",
   "classes.joinWaitlist": "加入候补",
+  "classes.checkPromo": "检查优惠码",
   "classes.enrol": "报名",
   "classes.queuedTitle": "您已加入候补名单",
   "classes.queuedBody": "{name} 候补第 {position} 位。",
