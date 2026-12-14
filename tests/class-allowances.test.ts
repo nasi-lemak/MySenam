@@ -39,6 +39,7 @@ import {
 import type { ClassesIncluded } from "../src/lib/types";
 import * as includedRoute from "../src/app/api/classes/included/route";
 import * as enrolRoute from "../src/app/api/classes/enrol/route";
+import * as promoRoute from "../src/app/api/classes/promo/route";
 
 /**
  * Classes included in a membership (lib/class-allowances.ts; docs/features/pricing.md#classes-included-in-a-membership; the
@@ -410,4 +411,21 @@ it("refuses a promo on an included class place without consuming the allowance (
   expect(denied).toMatchObject({ ok: false, code: "MCI_INCLUDED" });
   expect((await getClass(session.id))?.enrolled).toBe(0);
   expect((await enrol(session.id, u)).totalPrice).toBe(0);
+});
+
+
+it("returns the class promo quote refusal for invalid and unmanaged participants", async () => {
+  const u = await adult();
+  const [session] = await classOn(addDays(today(), 6));
+  const quote = (participantIds: unknown) => promoRoute.POST(req("http://localhost/api/classes/promo", u.cookie, {
+    classId: session.id, phone: u.phone, promoCode: "CLASS20", participantIds,
+  }));
+
+  const invalid = await quote("bad");
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toMatchObject({ code: "PBK_PARTICIPANTS" });
+
+  const unmanaged = await quote([999999]);
+  expect(unmanaged.status).toBe(404);
+  expect(await unmanaged.json()).toMatchObject({ code: "GUARD_NOT_FOUND" });
 });

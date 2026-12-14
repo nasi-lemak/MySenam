@@ -4,12 +4,16 @@ import { getSessionUser } from "@/lib/auth";
 import { includedFor } from "@/lib/class-allowances";
 import { refuse } from "@/lib/entitlements";
 import { mayShowVenue } from "@/lib/listing";
-import { isRefusal } from "@/lib/participants";
+import { isRefusal, type ParticipantRefusal } from "@/lib/participants";
 import { readSelection, selectionForAccount } from "@/lib/participant-bookings";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClass, getCourt, quotePromo } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+
+function refusedPeople({ error, code, vars, status }: ParticipantRefusal) {
+  return NextResponse.json({ error, code, ...(vars ? { vars } : {}) }, { status });
+}
 
 /** Advisory price for a single drop-in place; the enrolment claims it again atomically. */
 export async function POST(req: NextRequest) {
@@ -29,10 +33,10 @@ export async function POST(req: NextRequest) {
   if (session.status !== "scheduled") return refusal(refuse("CLASS_CANCELLED"));
   if (session.enrolled >= session.capacity) return refusal(refuse("CLASS_FULL"));
   const asked = readSelection(body);
-  if (asked && isRefusal(asked)) return refusal(asked, asked.status);
+  if (asked && isRefusal(asked)) return refusedPeople(asked);
   if (asked && !user) return NextResponse.json({ error: "Sign in to book for another person." }, { status: 403 });
   const selection = asked && user ? await selectionForAccount(user.id, asked.ids, asked.customerTakesPart) : null;
-  if (selection && isRefusal(selection)) return refusal(selection, selection.status);
+  if (selection && isRefusal(selection)) return refusedPeople(selection);
   const people = [...(!selection || selection.customerTakesPart ? [null] : []), ...(selection?.participants.map((p) => p.id) ?? [])];
   if (people.length !== 1) return NextResponse.json({ error: "A promo code is for one paid drop-in class place booked online." }, { status: 409 });
   const included = await includedFor(session, people[0], { phone: phone.trim(), userId: user?.id ?? null, by: "customer" });
