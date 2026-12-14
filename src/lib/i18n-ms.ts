@@ -1355,6 +1355,7 @@ export const MS: Record<Phrase, string> = {
   "classes.full": "Penuh",
   "classes.left": "tinggal {left} daripada {capacity}",
   "classes.joinWaitlist": "Masuk senarai menunggu",
+  "classes.checkPromo": "Semak kod",
   "classes.enrol": "Daftar",
   "classes.queuedTitle": "Anda dalam senarai menunggu",
   "classes.queuedBody": "Nombor {position} dalam giliran untuk {name}.",
