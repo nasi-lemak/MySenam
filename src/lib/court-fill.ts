@@ -35,7 +35,6 @@ export async function courtFillReport(admin: Admin, venueId: number, sport: stri
   if (!scope) return null;
   const { venue, courts } = scope;
   const rules = await peakRules(venueId);
-  await releaseExpiredHolds();
   const [results, demand, offers] = await Promise.all([
     searchAvailability({ venueIds: [venueId], sport, date, fromMin: 0, toMin: 1380, minutes: 60, limit: 48 }),
     venueDemandBand(venue.area, sport, date),
@@ -53,7 +52,7 @@ export async function courtFillReport(admin: Admin, venueId: number, sport: stri
     byStart.set(c.startMin, { courtId: c.court.id, courtName: c.court.name, startMin: c.startMin, total: c.totalPrice, offPeak, offer: null });
   }
   const sampledHours = byStart.size;
-  // Keep tracked offers visible even after the hour sells out; code-use count is not incrementality.
+  // Tag free starts with their already-approved offers; the separate history includes sold-out hours.
   for (const o of offers) {
     const promo = await promoById(o.promo_id);
     if (!promo) continue;
@@ -64,12 +63,14 @@ export async function courtFillReport(admin: Admin, venueId: number, sport: stri
 }
 
 export async function courtFillOffers(admin: Admin, venueId: number, sport: string, date: string) {
-  if (!await venueFor(admin, venueId, sport, date)) return [];
-  const rows = await getDb().prepare("SELECT start_min, promo_id FROM court_fill_offers WHERE venue_id = ? AND sport = ? AND play_date = ? ORDER BY start_min").all(venueId, sport, date) as { start_min: number; promo_id: number }[];
+  const scope = await venueFor(admin, venueId, sport, date);
+  if (!scope) return [];
+  const today = todayISO(scope.venue.timeZone);
+  const rows = await getDb().prepare("SELECT sport, play_date, start_min, promo_id FROM court_fill_offers WHERE venue_id = ? AND play_date BETWEEN ? AND ? ORDER BY play_date DESC, start_min LIMIT 100").all(venueId, addDays(today, -30), addDays(today, 6)) as { sport: string; play_date: string; start_min: number; promo_id: number }[];
   const out = [];
   for (const row of rows) {
     const p = await promoById(row.promo_id);
-    if (p) out.push({ startMin: row.start_min, code: p.code, percent: p.value, used: Number(p.used), limit: p.maxUses, status: p.status });
+    if (p) out.push({ date: row.play_date, sport: row.sport, startMin: row.start_min, code: p.code, percent: p.value, used: Number(p.used), limit: p.maxUses, status: p.status });
   }
   return out;
 }
@@ -79,6 +80,7 @@ export async function approveFillOffer(admin: Admin, input: { venueId: number; s
   if (!Number.isInteger(input.startMin) || input.startMin < 0 || input.startMin > 1380 || input.startMin % 60 !== 0 ||
       !Number.isInteger(input.percent) || input.percent < 5 || input.percent > 30) return null;
   if (!await venueFor(admin, input.venueId, input.sport, input.date)) return null;
+  await releaseExpiredHolds();
   return withTransaction(async () => {
     const db = getDb();
     await db.prepare("SELECT id FROM venues WHERE id = ? FOR UPDATE").get(input.venueId);
