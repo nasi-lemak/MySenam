@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { GroupPlanView } from "@/lib/group-plans";
 import type { CourtProposalView } from "@/lib/group-plan-court";
+import type { GroupPlanPaymentShareView } from "@/lib/group-plan-payment-share";
 import type { SearchResult } from "@/lib/store";
 import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
 import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 
-export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; proposal: CourtProposalView | null }) {
+export function GroupPlanPanel({ plan, proposal, paymentShare = { published: false, canEnable: false, canDisable: false } }: { plan: GroupPlanView; proposal: CourtProposalView | null; paymentShare?: GroupPlanPaymentShareView }) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,24 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
   const [linkingError, setLinkingError] = useState(false);
 
   const [recoverError, setRecoverError] = useState(false);
+  const [paymentShareError, setPaymentShareError] = useState(false);
+
+  async function changePaymentShare(enabled: boolean) {
+    setBusy(true);
+    setPaymentShareError(false);
+    try {
+      const res = await fetch(`/api/plans/${plan.id}/payment-share`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled, revision: plan.revision }),
+      });
+      if (!res.ok) throw new Error();
+      router.refresh();
+    } catch {
+      setPaymentShareError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const [newDates, setNewDates] = useState(["", "", ""]);
   const freshDates = newDates.filter(Boolean);
@@ -218,6 +237,26 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
                   <p className="text-sm text-slate-600">{t("poll.sharesExplain")}</p>
                 </div>
               ) : <Link href="/my-booking" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.manageBooking")}</Link>)}
+              {paymentShare.published && proposal?.calendarAvailable && (
+                <div className="space-y-1 rounded-lg border border-slate-200 p-3">
+                  <a href={`/api/plans/${plan.id}/payment-share`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.sharePaymentOpen")}</a>
+                  <p className="text-sm text-slate-600">{t("poll.sharePaymentFriend")}</p>
+                </div>
+              )}
+              {plan.owner && (proposal?.calendarAvailable || paymentShare.canDisable) && (
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  {paymentShare.canEnable || paymentShare.canDisable ? (
+                    <>
+                      <p className="text-sm text-slate-600">{t("poll.sharePaymentExplain")}</p>
+                      <div className="flex flex-wrap gap-3">
+                        {paymentShare.canEnable && <button type="button" disabled={busy} onClick={() => void changePaymentShare(true)} className="min-h-11 rounded-lg border border-brand-600 px-3 font-medium text-brand-700 disabled:opacity-60">{t("poll.publishPayment")}</button>}
+                        {paymentShare.canDisable && <button type="button" disabled={busy} onClick={() => void changePaymentShare(false)} className="min-h-11 text-sm font-medium text-brand-700 underline disabled:opacity-60">{t("poll.unpublishPayment")}</button>}
+                      </div>
+                    </>
+                  ) : <p className="text-sm text-slate-600">{t("poll.sharePaymentSetup")}</p>}
+                  {paymentShareError && <p role="alert" className="text-sm text-red-700">{t("poll.sharePaymentError")}</p>}
+                </div>
+              )}
               {plan.owner && proposal?.state !== "confirmed" && (
                 <div className="space-y-2 border-t border-slate-200 pt-3">
                   <h3 className="font-semibold">{t("poll.recover")}</h3>
