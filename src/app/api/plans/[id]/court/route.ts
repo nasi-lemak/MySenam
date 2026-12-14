@@ -17,12 +17,15 @@ export async function POST(req: NextRequest, { params }: Context) {
   if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
+  const revision = body.revision ?? 0;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || revision > 2147483647)
+    return NextResponse.json({ error: "Invalid revision." }, { status: 400 });
   const input = readCourtProposal(body);
   if (!input) return NextResponse.json({ error: "Choose a court and time." }, { status: 400 });
   const { id } = await params;
   const scope = (await storefrontForRequest(req))?.venueIds;
   await releaseExpiredHolds();
-  if (!(await proposeGroupCourt(id, user.id, input, scope)))
+  if (!(await proposeGroupCourt(id, user.id, input, scope, revision)))
     return NextResponse.json({ error: "That proposal could not be saved. Check live courts again." }, { status: 409 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
 }
