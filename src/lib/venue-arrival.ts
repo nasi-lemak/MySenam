@@ -62,15 +62,30 @@ export function storedVenueArrival(value: string | null | undefined): VenueArriv
   }
 }
 
+/** How far a destination may be from the venue's own pin: a car park across the road, not a typo or swapped numbers. */
+export const ARRIVAL_POINT_MAX_M = 2000;
+
+/** Points whose pin is further than that from the venue's pin, in order: refused when staff save them. */
+export function arrivalPointsTooFar(arrival: VenueArrival, venue: { lat: number | null; lng: number | null }, distance: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number): string[] {
+  if (venue.lat === null || venue.lng === null) return [];
+  const pin = { lat: venue.lat, lng: venue.lng };
+  return arrival.points.filter(p => p.lat !== null && p.lng !== null && distance(pin, { lat: p.lat, lng: p.lng }) > ARRIVAL_POINT_MAX_M).map(p => p.name);
+}
+
+/**
+ * Turn-by-turn links to one destination: its own pin when it has one, else the venue's address (never a guessed pin).
+ * Google Maps' directions URL, Apple Maps' `daddr` (which every Apple Maps version opens as directions) and, for a
+ * pin only, Waze's `ll` with `navigate=yes`; a pin is written as plain decimal degrees, which all three read.
+ */
 export function arrivalDirections(destination: { lat?: number | null; lng?: number | null; address?: string | null }) {
   const { lat, lng } = destination;
   const pin = coordinate(lat, 90) && coordinate(lng, 180) ? `${lat},${lng}` : null;
   const location = pin ?? destination.address?.trim();
   if (!location) return [];
-  const encoded = encodeURIComponent(location);
+  const encoded = pin ?? encodeURIComponent(location);
   return [
     { label: "Google Maps", href: `https://www.google.com/maps/dir/?api=1&destination=${encoded}` },
-    { label: "Apple Maps", href: `https://maps.apple.com/directions?destination=${encoded}` },
-    ...(pin ? [{ label: "Waze", href: `https://waze.com/ul?ll=${encoded}&navigate=yes` }] : []),
+    { label: "Apple Maps", href: `https://maps.apple.com/?daddr=${encoded}` },
+    ...(pin ? [{ label: "Waze", href: `https://waze.com/ul?ll=${pin}&navigate=yes` }] : []),
   ];
 }
