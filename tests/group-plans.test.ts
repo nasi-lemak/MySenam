@@ -13,6 +13,8 @@ import { POST as propose } from "../src/app/api/plans/[id]/court/route";
 import { POST as shareBooking } from "../src/app/api/plans/[id]/booking/route";
 import { GET as calendar } from "../src/app/api/plans/[id]/calendar/route";
 import { GET as host } from "../src/app/api/plans/[id]/host/route";
+import { POST as recover } from "../src/app/api/plans/[id]/recover/route";
+import { recoverGroupPlan } from "../src/lib/group-plan-recovery";
 import { GET as game } from "../src/app/api/plans/[id]/game/route";
 import { GET as payment } from "../src/app/api/plans/[id]/payment/route";
 import { openGame } from "../src/lib/games";
@@ -206,6 +208,10 @@ describe("group date polls", () => {
     expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(200);
     expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(200);
 
+    const recoveryPath = `/api/plans/${id}/recover`;
+    expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }), context)).status).toBe(401);
+    expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }, other.cookie), context)).status).toBe(409);
+    expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }, organiser.cookie), context)).status).toBe(409);
     const publicPlan = (await groupPlan(id, null))!;
     expect(publicPlan.linked).toBe(true);
     expect(publicPlan).not.toHaveProperty("linked_booking_id");
@@ -271,6 +277,28 @@ describe("group date polls", () => {
     expect((await payment(request(paymentPath, "GET", undefined, organiser.cookie), context)).status).toBe(404);
     await getDb().prepare("UPDATE venues SET access = 'private' WHERE id = ?").run(venue.venue.id);
     expect(await groupCourtProposal(publicPlan)).toBeNull();
+    expect(await recoverGroupPlan(id, organiser.id, 1, 0, [])).toBe(false);
+    await getDb().prepare("UPDATE venues SET access = 'public' WHERE id = ?").run(venue.venue.id);
+    const expiry = await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id);
+    expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }, organiser.cookie), context)).status).toBe(200);
+    const restarted = (await groupPlan(id, null))!;
+    expect(restarted).toMatchObject({ id, linked: false, selected: 1, revision: 1, closed: true });
+    expect(restarted.options.map(o => o.votes)).toEqual(publicPlan.options.map(o => o.votes));
+    expect(await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id)).toEqual(expiry);
+    expect(await groupCourtProposal(publicPlan)).toBeNull();
+    expect(await groupCourtProposal(restarted)).toBeNull();
+    expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }, organiser.cookie), context)).status).toBe(409);
+    expect(await proposeGroupCourt(id, organiser.id, choice)).toBe(false);
+    expect(await linkGroupBooking(id, organiser.id)).toBe(false);
+    expect(await proposeGroupCourt(id, organiser.id, choice, undefined, 1)).toBe(true);
+    const replacement = await createBooking({ courtId: court.court.id, date: values.dates[1], start: 1080, minutes: 60,
+      name: "Organiser 8", phone: "0175550008", email: "group-planner-8@example.my", userId: organiser.id });
+    if (!replacement.ok) throw new Error(JSON.stringify(replacement));
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(replacement.booking.id);
+    expect(await linkGroupBooking(id, organiser.id, undefined, 1)).toBe(true);
+    expect((await groupCourtProposal((await groupPlan(id, null))!))?.state).toBe("confirmed");
+    expect(await getDb().prepare("SELECT status, payment_status FROM bookings WHERE id = ?").get(booking.id))
+      .toEqual({ status: "cancelled", payment_status: "paid" });
   });
   it("exports a timezone-correct calendar without a raw link or injected calendar fields", () => {
     const details = { date: "2027-01-10", timeZone: "Asia/Kuala_Lumpur", venueName: "Arena, PJ",
