@@ -1,6 +1,5 @@
 -- B163: every name has at most one owner at each venue it covers, including
 -- withdrawn and expired codes (the existing application does not reuse names).
--- Fail rather than choose an arbitrary winner if historical data already overlaps.
 CREATE TABLE IF NOT EXISTS promo_venue_names (
   venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
   code TEXT NOT NULL,
@@ -9,11 +8,18 @@ CREATE TABLE IF NOT EXISTS promo_venue_names (
 );
 CREATE INDEX IF NOT EXISTS idx_promo_venue_names_promo ON promo_venue_names(promo_id);
 
+-- Names that already overlap (two managers racing before this table existed)
+-- are not refused, which would stop the upgrade: each venue's name goes to the
+-- code that venue already resolves it to (`getPromoCode`: its own code first,
+-- then the oldest), so no booking or quote changes which code it finds.
 INSERT INTO promo_venue_names (venue_id, code, promo_id)
-SELECT venue_id, upper(trim(code)), id FROM promo_codes
-UNION ALL
-SELECT b.venue_id, upper(trim(p.code)), p.id
-  FROM promo_code_branches b JOIN promo_codes p ON p.id = b.promo_id;
+SELECT DISTINCT ON (venue_id, code) venue_id, code, promo_id
+  FROM (SELECT venue_id, upper(trim(code)) AS code, id AS promo_id, 0 AS rank FROM promo_codes
+        UNION ALL
+        SELECT b.venue_id, upper(trim(p.code)), p.id, 1
+          FROM promo_code_branches b JOIN promo_codes p ON p.id = b.promo_id) named
+ ORDER BY venue_id, code, rank, promo_id
+ON CONFLICT DO NOTHING;
 
 -- The owner and any branches reserve names in the same transaction as the
 -- code. A unique-index conflict rolls back the entire creation, not just one
