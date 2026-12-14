@@ -28,6 +28,8 @@ export interface AskedDiscounts {
   placeConcessions?: { participantId: number | null; concessionId: number }[];
   /** A promo code, as typed. */
   promoCode?: unknown;
+  /** Verified by the counter route; rechecked at claim, never a booking owner. */
+  counterPromoProof?: string;
 }
 
 export interface DiscountOutcome {
@@ -82,7 +84,7 @@ export async function applyAskedDiscounts(bookings: Booking[], asked: AskedDisco
   let discount = 0;
   if (typeof asked.promoCode === "string" && asked.promoCode.trim() !== "") {
     for (const booking of bookings) {
-      const applied = await applyPromo(booking.id, asked.promoCode);
+      const applied = await applyPromo(booking.id, asked.promoCode, asked.counterPromoProof);
       if (!applied.ok) {
         if (!promoError) {
           promoError = applied.error;
