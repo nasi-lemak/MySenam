@@ -13,8 +13,8 @@ it stays as the record of what was found; open items are carried to the
 | --- | --- |
 | Integration branch | `claude/integration-dec2026` |
 | Base | release `1fbc785` (the last verified release, `99cf0e2` plus its record) |
-| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer and a security sweep merged; a rendered review of the screens under way |
-| Next action | Merge the rendered-screen review, give the new limitations their numbers, run the full release check (`node scripts/verify.mjs release --pg docker`), record it |
+| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer, a security sweep and a rendered review of the screens merged; new limitations numbered B178 to B189 and S43 to S48 |
+| Next action | Run the full release check (`node scripts/verify.mjs release --pg docker`) on the integration head, record it |
 
 ## What each verification word means here
 
@@ -154,6 +154,15 @@ are the known-limitations numbers where one was given.
 | Play (#37) | A parallel matchmaking system contrary to ADR 0016 | P2 | Removed | — |
 | Play (#39) | Demo untranslated; its own test file broken | P3 | Translated, fixed, extended | `tests/for-venues-sales.test.tsx` |
 | Play (#36) | Make It Happen ignored the area and budget asked for, when signed in | P3 | Uses the request's values | `tests/play-intents.test.ts` |
+| Screens (rendered review) | Reports' liabilities list scrolled sideways at 390 px; its `<dl>` was invalid | P2 | Wrapping `dt`/`dd` rows | report component tests; measured live |
+| Screens | Fill My Empty Courts' review opened below a long list, off screen | P2 | Opens inside the chosen row, focus moved in | `tests/components/court-fill-panel.test.tsx` |
+| Screens | Group plan: "1 players", sharing at the bottom, *Book this court* a text link under a filled secondary action | P2 | Plurals, sharing at the top, emphasis corrected | `tests/components/group-plan-panel.test.tsx`, `tests/uat/group-plans.uat.ts` |
+| Screens | Contrast short on the home page's Make It Happen link, the games empty text, the emerald pay and freeze buttons, pass labels, API code chips | P2 | Tokens or a darker shade | axe on the rendered pages |
+| Screens | Make It Happen nested a `<main>`; its form hid the results on a phone | P3 | `div`; the form folds into a summary | axe on the rendered page |
+| Screens | My Booking repeated the lookup over a shown booking; a failed link said "check the code and phone" when nothing was typed | P3 | Lookup folds; own message (the server's answer is unchanged) | `tests/my-booking-server.test.tsx`, `tests/uat/round8.uat.ts` |
+| Screens | ISO dates and audit wording in Reports and the operational review | P3 | Written dates; plain notes | report component tests |
+| Screens | Tap targets under 44 px (Book again, Booking as → Change, My plans' links) | P3 | `min-h-11` | `tests/components/tap-targets.test.tsx` |
+| Screens | Tables that scroll inside a box cannot be reached by keyboard; schedule cells named unlike their count; grey staff labels short of contrast | P3 | Not fixed: shared change across many staff files | B187, B188, B189 |
 | Defects (#15) | The phone bottom bar never showed on Safari 15.4–16.3 (media range syntax) | P2 | `min-`/`max-` media queries | design-system CSS test |
 | Defects (#5) | Removing a company account's booker checked the phone before staff access and logged the request body | P2 | Access checked first; only the account id logged | `tests/booking-phone.test.ts` |
 | Defects (#3) | B160 fix refused any hours change that opened late minutes on an outage's last day | P3 | Those minutes stay closed for the outage; refused only if a booking or claim holds them | `tests/date-hours.test.ts` |
@@ -194,6 +203,8 @@ Collected as the review finds them; each says what the default is meanwhile.
 | D14 | S38: code and phone no longer manage a booking on any route; a guest without an email who lost the link can only ask the venue | Conservative reading kept |
 | D15 | Migration 0413 keeps the code customers already get where two shared a name (the PR would have refused the upgrade) | As corrected |
 | D16 | Reports: lapsed unpaid holds counted apart from cancellations; a running hold still counts as booked; opportunity thresholds are starting values | As built |
+| D17 | Customer and staff screens stay light under a dark preference ([design system](../development/design-system.md#dark-mode)); the rendered review found no screen half dark | Light only |
+| D18 | B188: the schedule's shared-court cells keep their deliberate accessible name (OPS-13) rather than the visible count | Unchanged |
 | D4 | B153: staff send a customer's phone in a request header, not the address | As built |
 
 ## External verification still required
