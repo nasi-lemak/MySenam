@@ -6,6 +6,7 @@ import { listAreas, sportsOfferedAt } from "@/lib/store";
 import { storefrontForRequest } from "@/lib/storefront";
 import { rateLimitSubject } from "@/lib/rate-limit";
 import { readPlayIntent } from "@/lib/play-intent";
+import { setVenueDemandConsent } from "@/lib/court-fill-demand";
 import { removePlayIntent, savePlayIntent } from "@/lib/play-intents";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -19,6 +20,11 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
+  if (body.action === "demand" && typeof body.id === "string" && typeof body.on === "boolean") {
+    if (body.on && (!isMarketplace() || await storefrontForRequest(req))) return NextResponse.json({ error: "Unavailable." }, { status: 404, headers });
+    const ok = await setVenueDemandConsent(user.id, body.id, body.on);
+    return NextResponse.json({ ok }, { status: ok ? 200 : 409, headers });
+  }
   if (body.action === "remove" && typeof body.id === "string") {
     await removePlayIntent(user.id, body.id);
     return NextResponse.json({ ok: true }, { headers });
