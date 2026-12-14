@@ -39,7 +39,7 @@ stands between the two is in [known limitations](../roadmap/known-limitations.md
 | ------ | ------------ |
 | IMPLEMENTED_AND_TESTED | 515 |
 | INTEGRATION_VERIFICATION_REQUIRED | 34 |
-| IMPLEMENTED_UNTESTED | 7 |
+| IMPLEMENTED_UNTESTED | 18 |
 | PARTIALLY_IMPLEMENTED | 3 |
 | BLOCKED | 2 |
 | UNSUPPORTED | 1 |

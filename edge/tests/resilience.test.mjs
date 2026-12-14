@@ -74,7 +74,7 @@ test("adjacent venue business days and complete pagination",async()=>{
  const r=rig();await r.cycle();
  assert.ok(r.queries.some(p=>p.includes("from=2026-12-13")&&p.includes("to=2026-12-15")));
  let n=0;
- const rows=await readAll(async p=>{n++;return n===1?{items:[1],next:"opaque"}:{items:[2],next:null};},"/items","items",{});
+ const rows=await readAll(async()=>{n++;return n===1?{items:[1],next:"opaque"}:{items:[2],next:null};},"/items","items",{});
  assert.deepEqual(rows,[1,2]);
  await assert.rejects(()=>readAll(async()=>({items:[],next:"repeat"}),"/items","items",{}));
 });

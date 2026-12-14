@@ -1,4 +1,4 @@
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { DAY_MINUTES, formatMinute, instantOf, merge, type Span } from "./interval";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { venueZoneOf } from "./zones";

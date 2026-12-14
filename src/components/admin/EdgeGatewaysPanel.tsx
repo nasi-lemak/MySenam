@@ -28,9 +28,10 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
   }, [venueId]);
   useEffect(() => {
     const ctrl = new AbortController();
+    const gen = generation;
     void load(ctrl.signal);
     const timer = setInterval(() => void load(ctrl.signal), 30000);
-    return () => { generation.current++; ctrl.abort(); clearInterval(timer); };
+    return () => { gen.current++; ctrl.abort(); clearInterval(timer); };
   }, [load]);
   async function change(action: "register" | "remove", keyId: number) {
     if (busy) return;

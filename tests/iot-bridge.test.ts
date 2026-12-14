@@ -3,7 +3,7 @@ import { configOf, controller, desiredLights, homeAssistant, jsonClient, readAll
 
 const cfg = configOf({ venueId: 9, mysenamUrl: "https://booking.example", homeAssistantUrl: "http://127.0.0.1:8123",
   outputs: [{ entity: "switch.court", courtIds: [1, 2], override: "input_boolean.manual", autoOff: true }] },
-  { MYSENAM_IOT_KEY: "ms_o_" + "a".repeat(32), MYSENAM_HA_TOKEN: "fake" });
+  { MYSENAM_IOT_KEY: "ms_o_" + "a".repeat(32), MYSENAM_HA_TOKEN: "fake" } as unknown as NodeJS.ProcessEnv);
 const now = Date.parse("2026-12-14T10:00:00Z");
 const booking = { courtId: 1, status: "confirmed", test: false, noShow: false, holdUntil: null,
   startsAt: "2026-12-14T10:00:00Z", endsAt: "2026-12-14T11:00:00Z" };
