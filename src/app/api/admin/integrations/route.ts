@@ -5,6 +5,7 @@ import { aiPersonalData, setAiPersonalData } from "@/lib/ai-personal-data";
 import { createApiKey, listApiKeys, reassignApiKey, revokeApiKey, rotateApiKey, stopOldApiKey } from "@/lib/api-keys";
 import { googleReserveOn, setGoogleReserve } from "@/lib/google-feeds";
 import { RETENTION } from "@/lib/privacy";
+import { courtsOfVenues } from "@/lib/store";
 import {
   MAX_ATTEMPTS,
   REDELIVER_AT_MOST,
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest) {
     // Whose account is asking, so the screen can offer "take it over" for what is the venue's.
     me: admin.id,
     keys: await listApiKeys(venueId),
+    // The courts and resources a door's key may be bound to (migration 0460), by id and name only.
+    doors: (await courtsOfVenues([venueId])).map((c) => ({ id: c.id, name: c.name })),
     endpoints: await listEndpoints(venueId),
     // What the failed-deliveries panel says: tries before giving up, days a delivery is kept.
     webhookRetry: { tries: MAX_ATTEMPTS, days: RETENTION.webhookDeliveryDays, most: REDELIVER_AT_MOST },
@@ -46,8 +49,9 @@ export async function GET(req: NextRequest) {
 /**
  * `{ venueId, action }`: `key` with `name`, `scope` (`availability`,
  * `occupancy`, `read`, `write` or `entry`), `ownership` (`venue`, or the
- * maker's own, the default) and `test` (a write key's bookings are test
- * bookings; migration 0380; the key is in the answer, this once); `revoke`
+ * maker's own, the default), `test` (a write key's bookings are test
+ * bookings; migration 0380; the key is in the answer, this once) and `door`
+ * (an entry key bound to that one court or resource; migration 0460); `revoke`
  * with `id`; `webhook` with `url`, `ownership` and `deviceEvents` (false: bookings'
  * four events only; its signing secret in the answer, this once); `deviceEvents`
  * with `id` and `on` (an address is sent arrivals, no-shows and court occupancy
@@ -78,10 +82,10 @@ export async function POST(req: NextRequest) {
   const log = (detail: string) => logAction(admin, { venueId, action: "integration.changed", detail });
   switch (body.action) {
     case "key": {
-      const made = await createApiKey(venueId, { name: body.name, scope: body.scope, ownership: body.ownership, test: body.test }, admin.id);
+      const made = await createApiKey(venueId, { name: body.name, scope: body.scope, ownership: body.ownership, test: body.test, door: body.door }, admin.id);
       if (!made.ok) return NextResponse.json({ error: made.error }, { status: 400 });
       await log(
-        `API key made: ${made.record.name} (${made.record.scope}${made.record.test ? ", a test key: what it books is a test booking" : ""}), ${made.record.ownership === "venue" ? "the venue's" : `${admin.name}'s`}`
+        `API key made: ${made.record.name} (${made.record.scope}${made.record.test ? ", a test key: what it books is a test booking" : ""}${made.record.entryCourtId ? `, for door ${made.record.entryCourtId} only` : ""}), ${made.record.ownership === "venue" ? "the venue's" : `${admin.name}'s`}`
       );
       return NextResponse.json({ key: made.key, record: made.record, keys: await listApiKeys(venueId) });
     }

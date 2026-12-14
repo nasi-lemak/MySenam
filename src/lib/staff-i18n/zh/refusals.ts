@@ -278,6 +278,8 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Name it, as customers will see it: Student, Senior (60+).": "请填写顾客看到的名称：学生、乐龄人士（60 岁以上）。",
   "Name the holiday, such as Hari Raya Aidilfitri.": "请填写假期名称，例如开斋节（Hari Raya Aidilfitri）。",
   "Name the key after what will use it.": "请按使用此密钥的系统命名。",
+  "Only a key for a door or turnstile can be bound to a door.": "只有门禁或闸机的密钥才能绑定到一个门。",
+  "That door is not one of this venue's courts or resources.": "该门不是本场馆的场地或资源。",
   "Name who reviewed it: the accountant or tax adviser, and their firm.": "请注明审核人：会计师或税务顾问，以及其所属事务所。",
   "Name your partner.": "请填写您的搭档。",
   "Name your team.": "请为您的队伍命名。",

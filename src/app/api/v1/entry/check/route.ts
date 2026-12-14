@@ -21,6 +21,6 @@ export async function POST(req: NextRequest) {
   if (typeof body.credential !== "string" || body.credential.trim() === "" || body.credential.length > 512)
     return NextResponse.json({ error: "credential is required: the entry code or the booking's QR code as scanned." }, { status: 400 });
   if (body.record !== undefined && typeof body.record !== "boolean") return NextResponse.json({ error: "record is true or false." }, { status: 400 });
-  const answer = await entryCheck({ venueId: caller.venueId, keyId: caller.keyId, credential: body.credential, door: body.door, record: body.record });
+  const answer = await entryCheck({ venueId: caller.venueId, keyId: caller.keyId, credential: body.credential, door: body.door, boundDoor: caller.entryCourtId, record: body.record });
   return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
 }

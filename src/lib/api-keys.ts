@@ -61,6 +61,8 @@ export interface ApiKey {
   oldKeyUntil: string | null;
   /** A test key (a write key only): what it books is a test booking, never messaged and left out of the venue's figures (migration 0380). */
   test: boolean;
+  /** An entry key bound to one door (migration 0460): the court or resource it answers for, whatever a request names; null answers venue-wide. */
+  entryCourtId: number | null;
 }
 
 const hash = (key: string) => crypto.createHash("sha256").update(key, "utf8").digest("hex");
@@ -83,6 +85,7 @@ interface Row {
   old_prefix?: string | null;
   old_until_live?: string | null;
   test?: boolean;
+  entry_court_id?: number | null;
 }
 
 const toKey = (r: Row): ApiKey => ({
@@ -102,6 +105,7 @@ const toKey = (r: Row): ApiKey => ({
   oldPrefix: r.old_until_live ? (r.old_prefix ?? null) : null,
   oldKeyUntil: r.old_until_live ?? null,
   test: r.test === true,
+  entryCourtId: r.entry_court_id ?? null,
 });
 
 /** The columns a key is listed with: who owns it, who made it, and whether its owner still has the authority. */
@@ -119,7 +123,7 @@ export async function listApiKeys(venueId: number): Promise<ApiKey[]> {
 /** A new key: the whole of it returned this once. */
 export async function createApiKey(
   venueId: number,
-  input: { name: unknown; scope: unknown; ownership?: unknown; test?: unknown },
+  input: { name: unknown; scope: unknown; ownership?: unknown; test?: unknown; door?: unknown },
   adminId: number | null
 ): Promise<{ ok: true; key: string; record: ApiKey } | { ok: false; error: string }> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 60) : "";
@@ -137,6 +141,15 @@ export async function createApiKey(
   // A test key is for trying an integration at a live venue: only a key that books has anything to make a test of.
   const test = input.test === true;
   if (test && scope !== "write") return { ok: false, error: "Only a read and write key can be a test key: it is what it books that is a test." };
+  // A door's key may be bound to that one door: it then lets nobody in anywhere else, whatever a request names (migration 0460).
+  let door: number | null = null;
+  if (input.door !== undefined && input.door !== null && input.door !== "") {
+    if (scope !== "entry") return { ok: false, error: "Only a key for a door or turnstile can be bound to a door." };
+    const id = typeof input.door === "number" ? input.door : typeof input.door === "string" && /^\d{1,9}$/.test(input.door) ? Number(input.door) : NaN;
+    const court = Number.isInteger(id) && id > 0 ? ((await getDb().prepare("SELECT id FROM courts WHERE id = ? AND venue_id = ?").get(id, venueId)) as { id: number } | undefined) : undefined;
+    if (!court) return { ok: false, error: "That door is not one of this venue's courts or resources." };
+    door = court.id;
+  }
   const live = (await getDb().prepare("SELECT COUNT(*) AS n FROM venue_api_keys WHERE venue_id = ? AND revoked_at IS NULL").get(venueId)) as {
     n: number | string;
   };
@@ -146,9 +159,9 @@ export async function createApiKey(
   const ownership: Ownership = input.ownership === "venue" || adminId === null ? "venue" : "person";
   const row = (await getDb()
     .prepare(
-      "INSERT INTO venue_api_keys (venue_id, name, prefix, key_hash, scope, admin_id, ownership, owner_admin_id, test) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
+      "INSERT INTO venue_api_keys (venue_id, name, prefix, key_hash, scope, admin_id, ownership, owner_admin_id, test, entry_court_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
     )
-    .get(venueId, name, key.slice(0, 10), hash(key), scope, adminId, ownership, ownership === "person" ? adminId : null, test)) as { id: number };
+    .get(venueId, name, key.slice(0, 10), hash(key), scope, adminId, ownership, ownership === "person" ? adminId : null, test, door)) as { id: number };
   const listed = (await listApiKeys(venueId)).find((k) => k.id === row.id)!;
   return { ok: true, key, record: listed };
 }
@@ -251,6 +264,8 @@ export interface ApiCaller {
   suspended?: boolean;
   /** A test key: what it books is a test booking, and it touches no real one (migration 0380). */
   test?: boolean;
+  /** An entry key bound to one door (migration 0460): it answers for that court or resource only. */
+  entryCourtId?: number | null;
 }
 
 /**
@@ -271,11 +286,13 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
   // manages the venue is no key at all, the moment that changed (ADR 0064), and a suspended venue's or business's keys may not write.
   const row = (await getDb()
     .prepare(
-      `SELECT k.id, k.venue_id, k.scope, k.last_used_at, k.test, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
+      `SELECT k.id, k.venue_id, k.scope, k.last_used_at, k.test, k.entry_court_id, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
          FROM venue_api_keys k JOIN venues v ON v.id = k.venue_id LEFT JOIN businesses b ON b.id = v.business_id
         WHERE (k.key_hash = ? OR (k.old_key_hash = ? AND k.old_key_until > datetime('now'))) AND k.revoked_at IS NULL AND ${OWNER_CURRENT("k")}`
     )
-    .get(hash(key), hash(key))) as { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; test: boolean; suspended: boolean } | undefined;
+    .get(hash(key), hash(key))) as
+    | { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; test: boolean; entry_court_id: number | null; suspended: boolean }
+    | undefined;
   if (!row) return NextResponse.json({ error: "That API key is not valid, or was revoked." }, { status: 401 });
   if (row.suspended && need === "write")
     return NextResponse.json({ error: "This venue is suspended, so nothing new can be booked through its keys. Reading still works." }, { status: 403 });
@@ -301,7 +318,7 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
   // Written at most once a minute, so a busy integration does not write on every call.
   if (!row.last_used_at || Date.parse(`${row.last_used_at.replace(" ", "T")}Z`) < Date.now() - 60_000)
     await getDb().prepare("UPDATE venue_api_keys SET last_used_at = datetime('now') WHERE id = ?").run(row.id);
-  return { keyId: row.id, venueId: row.venue_id, scope: row.scope, suspended: row.suspended === true, test: row.test === true };
+  return { keyId: row.id, venueId: row.venue_id, scope: row.scope, suspended: row.suspended === true, test: row.test === true, entryCourtId: row.entry_court_id ?? null };
 }
 
 /** One person taking a place on a booking, as the API gives it. */
