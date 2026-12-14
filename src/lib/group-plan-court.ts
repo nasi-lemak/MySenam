@@ -6,6 +6,8 @@ import { isPastSlot } from "./time";
 import { venueZoneOf } from "./zones";
 import { withSource } from "./booking-source";
 import { standingGroupBooking } from "./group-plan-booking";
+import { gameForViewer, openGameOn } from "./games";
+import { blockedInGame } from "./player-safety";
 
 export interface CourtProposalInput {
   venueId: number;
@@ -20,6 +22,7 @@ export interface CourtProposalView {
   path: string | null;
   state: "proposed" | "confirmed" | "unavailable";
   calendarAvailable: boolean;
+  gameAvailable: boolean;
 }
 
 export function readCourtProposal(body: Record<string, unknown>): CourtProposalInput | null {
@@ -89,14 +92,39 @@ async function readGroupPlanCourt(plan: GroupPlanView, scope?: number[]) {
   const view: CourtProposalView = {
     venueName: row.venue_name, courtName: row.court_name, startMin: row.start_min,
     endMin: row.start_min + plan.choices.minutes,
-    state, calendarAvailable: state === "confirmed" && !past,
+    state, calendarAvailable: state === "confirmed" && !past, gameAvailable: false,
     path: past || state !== "proposed" ? null : withSource(`/venue/${row.venue_id}?${query}`, "shared"),
   };
   return { view, date, timeZone, venueAddress: row.venue_address, bookingCode: row.booking_code, bookingId: row.booking_id };
 }
 
-export async function groupCourtProposal(plan: GroupPlanView, scope?: number[]): Promise<CourtProposalView | null> {
-  return (await readGroupPlanCourt(plan, scope))?.view ?? null;
+async function visiblePlanGame(bookingId: number, viewerId: number | null): Promise<number | null> {
+  // A plan link is not a game invitation, not even for a signed-in visitor.
+  if (viewerId === null) return null;
+  const gameId = await openGameOn(bookingId);
+  if (gameId === null) return null;
+  const game = await gameForViewer(gameId, viewerId);
+  if (!game || game.status === "cancelled") return null;
+  // Existing accepted players keep access to their own place (including any
+  // payment or refund); do not use the plan to suggest a blocked game.
+  if (!game.yours && game.mine?.status !== "accepted" && await blockedInGame(viewerId, gameId)) return null;
+  return gameId;
+}
+
+export async function groupCourtProposal(plan: GroupPlanView, scope?: number[], viewerId: number | null = null): Promise<CourtProposalView | null> {
+  const found = await readGroupPlanCourt(plan, scope);
+  if (!found) return null;
+  if (found.view.calendarAvailable && found.bookingId !== null) {
+    found.view.gameAvailable = (await visiblePlanGame(found.bookingId, viewerId)) !== null;
+  }
+  return found.view;
+}
+
+export async function groupPlanGame(plan: GroupPlanView, viewerId: number | null, scope?: number[]): Promise<number | null> {
+  if (viewerId === null) return null;
+  const found = await readGroupPlanCourt(plan, scope);
+  if (!found?.view.calendarAvailable || found.bookingId === null) return null;
+  return visiblePlanGame(found.bookingId, viewerId);
 }
 
 /** Calendar data is deliberately independent of the booking code, price and plan link. */
