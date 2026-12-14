@@ -180,10 +180,30 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
                 </div>
               )}
               {proposal?.calendarAvailable && <p className="text-sm text-slate-600">{t("poll.calendarSnapshot")}</p>}
-              {plan.owner && proposal?.calendarAvailable && (
+              {proposal?.gameAvailable && (
+                <a href={`/api/plans/${plan.id}/game`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.openGame")}</a>
+              )}
+              {plan.owner && proposal?.calendarAvailable && !proposal.gameAvailable && (
                 <a href={`/api/plans/${plan.id}/host`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.hostGame")}</a>
               )}
-              {plan.owner && <Link href="/my-booking" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.manageBooking")}</Link>}
+              {plan.owner && (proposal?.calendarAvailable ? (
+                <div className="space-y-1">
+                  <a href={`/api/plans/${plan.id}/payment`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.manageShares")}</a>
+                  <p className="text-sm text-slate-600">{t("poll.sharesExplain")}</p>
+                </div>
+              ) : <Link href="/my-booking" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.manageBooking")}</Link>)}
+              {plan.owner && proposal?.state !== "confirmed" && (
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <h3 className="font-semibold">{t("poll.recover")}</h3>
+                  <p className="text-sm text-slate-600">{t("poll.recoverExplain")}</p>
+                  {plan.options.filter(o => !o.past).map(o => (
+                    <Link key={o.date} href={o.path} className="flex min-h-11 items-center font-medium text-brand-700 underline">
+                      {t("poll.recoverDate", { date: shortDate(o.date, t.locale, true) })}
+                    </Link>
+                  ))}
+                  <Link href="/search" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.recoverOther")}</Link>
+                </div>
+              )}
             </div>
           ) : (
             <>
