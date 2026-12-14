@@ -841,7 +841,11 @@ adviser.
     activities in the last 90 days.
 
   A person is matched by the address they agreed with, or by the account it
-  belongs to; a phone number alone matches nobody. The panel says how many
+  belongs to. A phone-only booking with no account or email can also match
+  the consenting address's account through its current verified number, unless
+  the number has another verified owner. An explicitly different email or
+  account is not overridden. This does not prove historical number ownership;
+  memberships still match by account. The panel says how many
   would receive it before anything is sent, never who; nothing is sent until
   *Send to N* is pressed and confirmed, and nothing is sent by itself on a
   schedule. The same subject and words are refused a second time within a
