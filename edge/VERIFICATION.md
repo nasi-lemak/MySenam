@@ -21,8 +21,8 @@ npm run check
 
 No hardware is needed for the Node test suite. The mixed-brand test injects mock HTTP and command
 transports for HA, Shelly and MQTT. The resilience test injects time, cloud snapshots and circuit
-feedback. Neither establishes transport compatibility with physical equipment. Run the application
-regression suite separately using the repository's supported test database configuration. Record
+feedback. Neither establishes transport compatibility with physical equipment. From the repository
+root, `npm test` runs these tests too (`tests/edge-package.test.ts`) with the application suite. Record
 actual exit codes and CI links. Never mark a test passed merely because it is present.
 
 ## Lab and venue commissioning matrix
@@ -36,13 +36,13 @@ apply mode; any non-applicable row needs a reason. Test each physical mapping in
 | NET-01 | Network | Dedicated VLAN/ACL, only approved endpoints reachable, no public inbound listeners, customer and office segments isolated |
 | NET-02 | Identity | Wrong endpoint/device identity and revoked occupancy key fail closed; no credential printed |
 | NET-03 | Connectivity | WAN loss, DNS failure, packet loss and reconnect: no stale queued commands, no false successful heartbeat |
-| NET-04 | Time | NTP sync, clock discontinuity, midnight/overnight and long sleep: fresh scheduling required |
+| NET-04 | Time | NTP sync, clock discontinuity, midnight/overnight and long sleep: fresh scheduling required; a gateway clock set more than two minutes off is refused as a clock fault and sends nothing |
 | CFG-01 | Mapping | Confirm correct venue, every linked floor, actual circuit, manual override and allowed equipment |
 | CFG-02 | Exclusions | No emergency lighting, safety PLC, alarms or direct compressor/lock power; separate physical safety controls |
 | CTL-01 | Dry run | Full booking cycle with no physical writes; verify actual relay/BMS state independently |
 | CTL-02 | Demand | Confirm lead/tail boundaries, overlapping bookings and shared circuits; exclude cancelled/test/no-show/payment holds |
 | CTL-03 | Override | Both positions of maintained manual override, including change during command preparation |
-| CTL-04 | Auto-off | Disabled until approved; two fresh consecutive empty observations after fault/restart/long gap |
+| CTL-04 | Auto-off | Disabled until approved; two fresh consecutive empty observations after fault/restart/long gap; a booking cancelled during play keeps its lights until its original end |
 | CTL-05 | Feedback | Simulate unconfirmed state with test equipment; report fault and do not blindly retry |
 | CTL-06 | Mixed devices | Run concurrent configured brands; one fault must not cause an unrelated output to receive a wrong command |
 | HA-01 | Home Assistant | Verify exact entity, dedicated credential permissions, unknown/unavailable state and actual physical feedback |
