@@ -388,3 +388,97 @@ node edge/src/signage-cli.mjs /etc/mysenam-edge/signage.json
 The separate loopback-only service fetches adjacent business days of occupancy and bookings using the existing privacy-restricted key. Browser responses contain only court labels and generic time intervals, no credentials, booking IDs, names, contact details, arrival/payment status or staff notes. Blocks/outages take priority, holds/test/no-shows are generic reservations, and linked floor claims are reflected. It is a schedule, not live attendance, admission authorization or availability: closed hours, policy, capacity, holds not exposed by occupancy and actual check-in may differ. The display says no scheduled session rather than available; countdown means next observed schedule boundary, not guaranteed release. On fetch failure or expiry the schedule is hidden and staff consultation shown. No stale booking data is persisted. Clock sync on host is required; kiosk sleep and browser recovery should be tested.
 
 Loopback prevents direct access from other devices: attach TV by HDMI, or run browser on the same host. Android TVs/tablets without a local Node host, remote pairing, LAN access, HTTPS reverse proxy, remote management, dynamic multilingual announcements and booking/check-in QR are not included; do not expose this service on an untrusted network. No verified public QR target was wired in this pilot. The kiosk cannot perform bookings or check-ins. No cloud changes, physical display testing or browser end-to-end verification yet.
+
+
+## Signed software updates (operator-controlled Linux pilot)
+
+This is an optional managed installation, not a replacement for the existing
+systemd deployment or Docker image workflow. Install a reviewed copy of
+`edge/update/install.mjs` and `verify.mjs` outside the replaceable release
+directories (e.g. `/usr/local/lib/mysenam-edge-update/`), root-owned and not
+writable by the service account. The installer never downloads, executes a
+bundle, runs npm, modifies configuration, restarts services or writes hardware.
+Use a trusted local operator or separately approved administrative workflow.
+
+### Release build and trust
+
+In a trusted offline release environment generate an Ed25519 signing key with
+a protected key-management process; never ship the private key to a venue,
+commit it, or pass it as command-line contents. Distribute the authentic
+public key out of band. Example signing command:
+
+```sh
+node edge/update/pack.mjs edge /secure/release-private.pem pilot 42 2026-12-28T00:00:00.000Z release-42.json
+```
+
+Use a fresh UTC expiry (maximum 30 days after issuance), correct channel and
+strictly increasing release sequence. The JSON bundle signs the exact UTF-8
+manifest, including product, channel, sequence, package version, expiration,
+and each relative path, byte length and SHA-256 digest. Payloads are canonical
+base64. Only source modules, signage assets and package metadata are installed;
+no archives, symlinks, arbitrary paths, dependency installation, unit changes,
+or shell hooks. The publisher must sign the entire tested edge release, not
+hand-selected partial files. Sequence is authoritative for replay protection;
+a signer can deliberately issue older code with a new sequence. A valid
+signature proves publisher authorization, not code safety.
+
+On a new trusted Linux gateway, create root-owned mode 0755 directories
+`/opt/mysenam-edge-managed` and `/opt/mysenam-edge-managed/releases`.
+Install root-owned non-writable-by-group/others `release-public.pem` and
+`policy.json` in that root. Policy is e.g.
+`{"channel":"pilot","minimumSequence":42}`. Set the minimum acceptable
+sequence from a trusted provisioning record; do not derive it from a
+downloaded bundle. Keep the system clock synchronized. Initialize once:
+
+```sh
+sudo node /usr/local/lib/mysenam-edge-update/install.mjs init --new-install
+sudo node /usr/local/lib/mysenam-edge-update/install.mjs verify release-42.json
+```
+
+Use separate policies for pilot and stable sites. This is an operator-managed
+channel mechanism, not a cloud rollout controller. Key rotation, threshold
+signatures, revocation and compromise recovery are not automated; a trusted
+operator must handle them out of band. Preserve the state and its high-water
+mark when recovering the host; restoring an old disk snapshot or deleting
+state defeats local replay protection. Never run init to repair state.
+
+### Maintenance and recovery
+
+Arrange a venue-approved maintenance window, verify independent local BMS,
+lighting override and access policy, and stop **all** affected edge services
+before installing. The flag acknowledges that the operator did this; it does
+not inspect or stop processes.
+
+```sh
+sudo node /usr/local/lib/mysenam-edge-update/install.mjs install release-42.json --services-stopped
+node /usr/local/lib/mysenam-edge-update/install.mjs active-path
+node /usr/local/lib/mysenam-edge-update/install.mjs status
+```
+
+Review the selected immutable release directory and run read-only commissioning
+with the existing protected local service configuration. Configure reviewed
+systemd commands to use that specific path; the original unit continues to
+use its original path until changed. Do not run release code as root. Restart
+only approved services and monitor health in dry-run before restoring approved
+apply mode. Service config/secrets and persistent telemetry remain outside the
+release. The installer does not assert compatibility of configuration or
+hardware, or that the new release is healthy.
+
+After a failed rollout, stop services and explicitly select the previous
+installed release with `rollback --services-stopped`, then repeat validation
+and service-path selection. Only one rollback pointer is retained; rollback
+does not lower the sequence high-water mark or allow replay of the failed
+release. State is replaced atomically after staging and syncing the release,
+using a same-filesystem rename; the old release is retained. This is not
+automatic service rollback or a guarantee against filesystem failure.
+
+An interrupted operation may leave a root-only update lock or unreferenced
+staging/release directory. Do not remove the lock while an installer is running.
+A trusted operator must inspect state, verify no writer is running and remove
+only confirmed orphan files before retrying; never delete active/previous
+directories or reset sequence state. If state is missing or corrupt, stop
+and recover using a trusted sequence record, not automatic initialization.
+Plan disk-space management and preserve active and previous releases.
+No cloud download, fleet orchestration, health-gated activation, automatic
+maintenance scheduling, container updates, or on-device deployment testing
+is included in this pilot.
