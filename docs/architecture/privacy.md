@@ -1604,3 +1604,13 @@ each country an install serves (and, for the documents, the venue's adviser):
 How much data an install accumulates, and why bookings stay in plain Postgres
 rather than TimescaleDB, is in
 [ADR 0004](decisions/0004-plain-postgres-not-timescaledb.md).
+
+### Date polls
+
+Anyone with a plan link can see its activity, proposed dates, hours, broad area,
+headcount and vote totals. Voters provide no account or contact details. A
+first-party, HTTP-only browser cookie identifies a ballot for seven days. The
+stored ballot key is hashed separately for each plan. Only totals and the
+current browser's choice are shown. Plans expire after seven days and scheduled
+pruning deletes expired plans and their ballots. Deleting the organiser's
+account deletes their plans.

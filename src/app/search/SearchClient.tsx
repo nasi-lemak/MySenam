@@ -27,6 +27,7 @@ import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
+import { CreateGroupPlan } from "@/components/CreateGroupPlan";
 import { ShareSearch } from "@/components/ShareSearch";
 import { DURATIONS, MOST_PEOPLE, groupSearchPath, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
@@ -218,6 +219,9 @@ export default function SearchClient({
       // An address that cannot be changed: the search works the same.
     }
   }, [sport, date, fromHour, toHour, duration, area, near, has, sort, counted, party, wayChoice, host]);
+
+  const shareChoices = { sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice };
+  const publicSearchPath = groupSearchPath(shareChoices);
 
   // Ways on from an empty search, each one tap: the next day, the whole day, further out, or anywhere.
   const nextDay = addDays(date, 1);
@@ -417,7 +421,12 @@ export default function SearchClient({
           })}
         </div>
         {signedIn && <TakingPicker t={t} people={people} chosen={chosen} onChange={setChosen} />}
-        {sport && <ShareSearch t={t} path={groupSearchPath({ sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice, host })} />}
+        {sport && (
+          <div className="flex flex-wrap items-start gap-x-6">
+            <ShareSearch t={t} path={publicSearchPath} />
+            {way === "times" && <CreateGroupPlan t={t} choices={shareChoices} returnPath={publicSearchPath} />}
+          </div>
+        )}
       </div>
 
       {error && (

@@ -768,3 +768,12 @@ Search can share the activity, date, time window, duration, area, headcount and
 facility filters as a link. Each recipient sees current availability under their
 own access. The shared link omits the selected map pin, named participants and
 host-booking mode. Sharing the link creates no booking or hold.
+
+### Date polls for friends
+
+A signed-in customer can create a date poll from a court search. The current
+and alternate dates use the same search time window, duration, area and
+headcount. Friends vote without signing in, and can change their vote in the
+same browser. The organiser can close voting. Use **Check current prices** to compare the lowest current price returned by
+search for each date. Each date also links to its live list of courts. Voting
+creates no hold, booking or charge.

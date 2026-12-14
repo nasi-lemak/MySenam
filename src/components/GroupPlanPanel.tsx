@@ -1,0 +1,113 @@
+"use client";
+
+import Link from "next/link";
+import { readJson } from "@/lib/read-response";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { GroupPlanView } from "@/lib/group-plans";
+import { useT } from "@/components/Language";
+import { sportLabel } from "@/lib/i18n";
+import { money, shortDate } from "@/lib/region";
+import { formatHour } from "@/lib/time";
+
+export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
+  const t = useT();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [manualLink, setManualLink] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [prices, setPrices] = useState<Record<string, number | null>>({});
+
+  async function compare() {
+    setChecking(true);
+    try {
+      const estimates = await Promise.all(plan.options.filter(o => !o.past).map(async option => {
+        try {
+          const query = new URL(option.path, window.location.origin).searchParams;
+          query.set("sort", "cheapest");
+          const response = await fetch(`/api/search?${query}`, { cache: "no-store" });
+          const data = await readJson(response);
+          if (!response.ok || !Array.isArray(data.results)) return [option.date, null] as const;
+          const totals = data.results
+            .map((result: { totalPrice?: unknown }) => result.totalPrice)
+            .filter((price: unknown): price is number => typeof price === "number" && Number.isFinite(price) && price >= 0);
+          return [option.date, totals.length ? Math.min(...totals) : null] as const;
+        } catch {
+          return [option.date, null] as const;
+        }
+      }));
+      setPrices(Object.fromEntries(estimates));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function change(option: number | null) {
+    setBusy(true);
+    setError(false);
+    try {
+      const res = await fetch(`/api/plans/${plan.id}`, option === null ? { method: "PATCH" } : {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ option }),
+      });
+      if (!res.ok) throw new Error();
+      router.refresh();
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const { choices } = plan;
+  return (
+    <section className="mx-auto max-w-2xl space-y-4 py-4">
+      <h1 className="text-2xl font-bold">{t("poll.title", { sport: sportLabel(t, choices.sport) })}</h1>
+      <p className="text-sm text-slate-700">
+        {[choices.area, `${formatHour(choices.fromHour, t.locale)} – ${formatHour(choices.toHour, t.locale)}`, t("poll.players", { n: choices.people })].filter(Boolean).join(" · ")}
+      </p>
+      <p className="text-sm text-slate-600">{t(plan.closed ? "poll.closed" : "poll.explain")}</p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {plan.options.map((option, index) => (
+          <li key={option.date} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold">{shortDate(option.date, t.locale, true)}</h2>
+            <p className="text-sm text-slate-600">{t("poll.votes", { n: option.votes })}</p>
+            {!option.past && option.date in prices && (
+              <p className="text-sm text-slate-700">
+                {prices[option.date] === null ? t("poll.noQuote") : t("poll.price", { price: money(prices[option.date]!) })}
+              </p>
+            )}
+            {!plan.closed && !option.past && (
+              <button type="button" aria-pressed={plan.voted === index} disabled={busy || plan.voted === index}
+                onClick={() => void change(index)} className="mr-3 min-h-11 rounded-lg border border-brand-600 px-3 text-sm font-medium text-brand-700 disabled:opacity-60">
+                {t(plan.voted === index ? "poll.voted" : "poll.vote")}
+              </button>
+            )}
+            {!option.past && <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" href={option.path}>{t("poll.check")}</Link>}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-4 text-sm font-medium">
+        {plan.options.some(option => !option.past) && (
+          <button type="button" className="min-h-11 text-brand-700 underline" disabled={checking} onClick={() => void compare()}>
+            {t(checking ? "poll.checkingPrices" : "poll.checkPrices")}
+          </button>
+        )}
+        <button type="button" className="min-h-11 text-brand-700 underline" onClick={async () => {
+          const url = window.location.origin + `/plan/${plan.id}`;
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+          } catch {
+            setManualLink(url);
+          }
+        }}>{t("plan.copy")}</button>
+        {plan.owner && !plan.closed && <button type="button" className="min-h-11 text-brand-700 underline" disabled={busy} onClick={() => void change(null)}>{t("poll.close")}</button>}
+      </div>
+      {manualLink && <input aria-label={t("plan.link")} className="w-full rounded-md border border-slate-300 p-2 text-sm" readOnly value={manualLink} onFocus={e => e.target.select()} />}
+      {copied && <p role="status" className="text-sm text-slate-600">{t("plan.copied")}</p>}
+      {error && <p role="alert" className="text-sm text-red-700">{t("poll.error")}</p>}
+    </section>
+  );
+}

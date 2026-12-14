@@ -269,6 +269,7 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
   try {
     // The retention policy, once a day: not left to whenever staff next open the dashboard.
     await pruneIfDue();
+    await (await import("./group-plans")).pruneGroupPlans();
   } catch (err) {
     console.error("[mysenam] applying the retention policy failed:", err);
     await raiseAlert("scheduler:retention-failed", failed("srv.work.retention"), err instanceof Error ? err.stack ?? err.message : String(err));
