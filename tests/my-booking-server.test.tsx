@@ -247,6 +247,12 @@ describe("never kept, never passed on", () => {
     const mine = rules.findIndex((r) => r.source === "/my-booking");
     expect(mine).toBeGreaterThan(rules.findIndex((r) => r.source === "/:path*"));
     expect(rules[mine].headers).toEqual(privatePageHeaders());
+    // So do the pages whose address is a link's secret, and the account's own plans and requests.
+    for (const source of ["/plan/:id", "/split/:token", "/checkin/:token", "/my-plans", "/make-it-happen"]) {
+      const rule = rules.findIndex((r) => r.source === source);
+      expect(rule, source).toBeGreaterThan(rules.findIndex((r) => r.source === "/:path*"));
+      expect(rules[rule].headers, source).toEqual(privatePageHeaders());
+    }
   });
 
   it("the session cookie's name is the one the page reads", () => {

@@ -1,4 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
+
+// A database of its own in memory, never the development one on disk (data/pglite), so a second run starts clean.
+process.env.MYSENAM_DB = ":memory:";
 import { NextRequest } from "next/server";
 import { createApiKey, revokeApiKey } from "../src/lib/api-keys";
 import { edgeGateways, edgeStatus, parseEdgeReport, registerEdgeGateway, removeEdgeGateway } from "../src/lib/edge-health";
@@ -55,5 +58,32 @@ describe("edge heartbeat monitoring", () => {
     expect(await registerEdgeGateway(venue, made.record.id)).toBe(false);
     expect((await call(made.key)).status).toBe(403);
     expect((await call("invalid")).status).toBe(401);
+  });
+});
+
+describe("the dashboard's gateway list", () => {
+  it("is a manager's, for their own venue only: the desk and another venue's manager are refused, and a key of another venue is never registered", async () => {
+    const { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } = await import("../src/lib/admin-auth");
+    const { GET, POST: change } = await import("../src/app/api/admin/edge-gateways/route");
+    const cookieOf = async (venueId: number, role: "manager" | "desk", n: string) => {
+      const made = await createAdmin({ name: "Gateway " + n, email: `gateway-${n}@example.my`, password: "example password", venueId, role });
+      if (!made.ok) throw new Error(made.error);
+      return `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(made.admin.id)).token}`;
+    };
+    const manager = await cookieOf(venue, "manager", "manager");
+    const desk = await cookieOf(venue, "desk", "desk");
+    const list = (cookie: string, venueId: number) => GET(new NextRequest(`http://localhost/api/admin/edge-gateways?venueId=${venueId}`, { headers: { cookie } }));
+    const post = (cookie: string, payload: unknown) => change(new NextRequest("http://localhost/api/admin/edge-gateways", {
+      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(payload),
+    }));
+    expect((await list(manager, venue)).status).toBe(200);
+    expect((await list(manager, other)).status).toBe(403);
+    expect((await list(desk, venue)).status).toBe(403);
+    const theirs = await createApiKey(other, { name: "Other venue's gateway", scope: "occupancy", ownership: "venue" }, null);
+    if (!theirs.ok) throw new Error(theirs.error);
+    expect((await post(manager, { venueId: other, keyId: theirs.record.id, action: "register" })).status).toBe(403);
+    // Naming its own venue does not reach another venue's key either.
+    expect((await post(manager, { venueId: venue, keyId: theirs.record.id, action: "register" })).status).toBe(409);
+    expect((await post(desk, { venueId: venue, keyId: theirs.record.id, action: "register" })).status).toBe(403);
   });
 });

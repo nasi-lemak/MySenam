@@ -70,17 +70,17 @@ export function staffCameraHeaders(): { key: string; value: string }[] {
 }
 
 /**
- * Pages drawn on the server for one person, never kept by a browser's or a shared cache, and whose address is never sent
- * on as a referrer, not even to this site. Sent after `securityHeaders`, so it replaces that one header there.
+ * Pages drawn on the server for one person, or whose address is a link's secret: never kept by a browser's or a shared
+ * cache, and their address never sent on as a referrer, not even to this site, where a proxy's log could keep it. Sent
+ * after `securityHeaders`, so they replace that one header there.
  *
- * - My Booking (`/my-booking`, B98), for whoever proves the booking is theirs, by its signed link in the address or by
- *   their account.
- * - A group plan (`/plan/:id`): its address is the plan's link, which is what lets somebody vote on it
- *   (docs/features/group-planning.md); drawn with the visitor's own vote and follow switch.
+ * - My Booking (`/my-booking`, B98), for whoever proves the booking is theirs, by its signed link or by their account.
+ * - A group plan (`/plan/:id`), a split's page (`/split/:token`) and a booking's check-in QR page (`/checkin/:token`):
+ *   each address is the link's secret (docs/features/group-planning.md).
  * - The account's plans (`/my-plans`) and *Make it happen* (`/make-it-happen`), drawn with the signed-in account's own
  *   plans, saved searches and venue-demand consents.
  */
-export const PRIVATE_PAGE_SOURCES = ["/my-booking", "/plan/:id", "/my-plans", "/make-it-happen"] as const;
+export const PRIVATE_PAGE_SOURCES = ["/my-booking", "/plan/:id", "/split/:token", "/checkin/:token", "/my-plans", "/make-it-happen"] as const;
 
 export function privatePageHeaders(): { key: string; value: string }[] {
   return [

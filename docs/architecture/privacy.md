@@ -304,6 +304,7 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Sign-up requests, and the addresses sign-up emails went to (with each link's keyed hash) | until worked through (a request), 1 day (what was sent) | deleted ([signing up](authentication.md#signing-up)) |
 | Settled waiting-list entries | 90 days | deleted |
 | A saved Make It Happen request ([above](#make-it-happen-requests)) | until its latest start, or removed sooner | deleted |
+| A group plan, with its ballots (a key derived from a browser's cookie, never a person), fresh-poll totals, followers and its link to a booking ([below](#date-polls)) | a week after it is made, or until the day after its last date if later | deleted, with everything hanging off it |
 | A conversation between players, with its messages and read marks | 90 days after its game, team, group or fixture ended (`MESSAGE_RETENTION_DAYS`) | deleted ([below](#messages-between-players)) |
 | A report of a message between players in an ordinary (adults') conversation, with the copy of the conversation frozen with it | 365 days after it was dealt with (`MESSAGE_REPORT_RETENTION_DAYS`); open ones until dealt with | deleted |
 | A report in a **youth thread**, its case actions, and the safeguarding event store | **no period**: kept unless the install sets `SAFEGUARDING_EVIDENCE_RETENTION_DAYS` (closed cases only); the owner is prompted to decide about what is kept long ([below](#youth-messaging-evidence)) | not deleted by default |
@@ -1052,7 +1053,10 @@ migrations 0424 and 0426).
   email; it is not consent to marketing.
 - **Export:** in *Download my data* (`playIntents`).
 - **Erasure and retention:** deleted at its latest start (the outbox tick and
-  each save), by its owner at any time, and with the account.
+  each save), by its owner at any time, and with the account. Removing a
+  request or withdrawing it from venues' demand is never refused by a rate
+  limit; only saving and agreeing are counted
+  ([rate limiting](security.md#rate-limiting); `tests/play-intents.test.ts`).
 
 ### Ratings
 
@@ -1662,4 +1666,8 @@ redirects are private, no-store, no-referrer and not indexed.
   (the organiser's first name, the session, the share) only after the
   organiser turns it on.
 - **The organiser's export** has the plans they organise and the plans they
-  follow, without link tokens or anybody's ballot.
+  follow, without link tokens or anybody's ballot; closing the account deletes
+  the plans it organises and its follows (`tests/group-plans.test.ts`).
+- **Stopping** the emails, or taking the pay link off the plan, is never
+  refused by a rate limit; only turning them on is counted
+  ([rate limiting](security.md#rate-limiting)).

@@ -87,6 +87,24 @@ describe("a browser's report", () => {
     expect((await alerts()).map((a) => a.key)).toContain("errors:browser");
   });
 
+  it("keeps no link's secret from its path: a group plan's, a split's, a check-in's", async () => {
+    const plan = "0123456789abcdef0123456789abcdef0123";
+    await send({ name: "SyntaxError", message: "Unexpected end of plan", stack: "SyntaxError: x\n    at vote (https://x/_next/static/chunks/plan.js:1:2)", path: `/plan/${plan}` });
+    await onRequestError(boom("Split went away", "at split (/app/src/lib/splits.ts:9:1)"), { path: "/split/Ab3_dEf-GhIjKlMnOpQr4s", method: "GET" });
+    const kept = (await listErrors()).map((e) => e.path);
+    expect(kept).toContain("/plan/[token]");
+    expect(kept).toContain("/split/[token]");
+    // A link's secret with no digit in it is still a secret.
+    await send({ name: "TypeError", message: "Coach page failed", stack: "TypeError: z\n    at coach (https://x/_next/static/chunks/coach.js:1:2)", path: "/coach/AbCdEfGhIjKlMnOpQrStUvWx" });
+    expect((await listErrors()).map((e) => e.path)).toContain("/coach/[token]");
+    await onRequestError(boom("Feed went away", "at feed (/app/src/lib/match-feed.ts:3:1)"), { path: "/api/match-calendar/0f1e2d3c4b5a69788796a5b4c3d2e1f0.ics", method: "GET" });
+    expect((await listErrors()).map((e) => e.path)).toContain("/api/match-calendar/[token].ics");
+    expect(JSON.stringify(kept)).not.toContain(plan);
+    // A page's own words stay as they are.
+    await send({ name: "RangeError", message: "Bad venue page", stack: "RangeError: y\n    at fit (https://x/_next/static/chunks/fit.js:1:2)", path: "/for-venues/badminton-and-pickleball" });
+    expect((await listErrors()).map((e) => e.path)).toContain("/for-venues/badminton-and-pickleball");
+  });
+
   it("ignores what browsers report that is not ours, and needs a message", async () => {
     const before = (await listErrors()).length;
     expect((await send({ message: "Script error." })).status).toBe(204);

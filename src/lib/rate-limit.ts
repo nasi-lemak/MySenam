@@ -62,8 +62,20 @@ export const POLICIES = {
   official: { limit: 120, windowMs: 10 * MINUTE },
   /** Stops a script filling a venue's day with junk bookings. */
   booking: { limit: 20, windowMs: 60 * MINUTE },
+  /**
+   * A group plan's organiser (lib/group-plans.ts), per account and per kind of change (making plans; closing, a court,
+   * the booking, a restart, the pay link, following each counted apart): a few a day, not a script. Turning something
+   * off (following, the pay link) is never counted, so a person can always withdraw.
+   */
   planCreate: { limit: 10, windowMs: 60 * MINUTE },
+  /** Votes on a group plan, per address: a group's friends on one network, not a script stuffing a poll. */
   planVote: { limit: 30, windowMs: 10 * MINUTE },
+  /** Saving a Make It Happen request or agreeing to count it in venues' demand (lib/play-intents.ts), per account; removing one or withdrawing is never counted. */
+  playIntent: { limit: 10, windowMs: 60 * MINUTE },
+  /** A manager reading one day's empty hours (lib/court-fill.ts), per staff account: each read scans the venue's booking board. */
+  courtFillRead: { limit: 30, windowMs: 10 * MINUTE },
+  /** A manager approving a Fill My Empty Courts code, per staff account: each makes a promotion. */
+  courtFillApprove: { limit: 10, windowMs: 60 * MINUTE },
   /**
    * The venue's own staff booking at their venue, per staff account rather than per address (lib/booking-limit.ts, B139):
    * a busy counter's walk-ins, the walk-in sheet's tries and refusals, and a desk login shared through a shift, five a
