@@ -299,10 +299,13 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("mine.cancelFailed"));
-      setResult({ ...result, booking: data.booking });
+      setResult({ ...result, booking: data.booking,
+        counterRefund: data.counterRefund ?? null,
+        refunds: data.refundStatuses ?? [],
+      });
       setKept(data.kept ?? null);
       const lines = refundLines(t, data.refunds);
-      setRefunded(lines);
+      setRefunded(refundLines(t, (data.refunds ?? []).filter((r: { how: string }) => r.how === "counter" ? !data.counterRefund : r.how === "credit" || !data.refundStatuses?.length)));
       setJustCancelled(data.refunds ?? []);
       // What the booking now shows, said as one: cancelled, what was kept, what goes back (a refusal is an alert above).
       const kept = typeof data.kept === "number" && data.kept > 0 ? t(data.kept >= bk.totalPrice ? "u8.keptAll" : "mine.lateCancelDone", { kept: money(data.kept) }) : t("mine.cancelled");
@@ -515,8 +518,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 {line}
               </p>
             ))}
-          {!refunded.length &&
-            (result.refunds ?? []).map((r) => {
+          {(result.refunds ?? []).map((r) => {
               const line = refundStatusLine(t, r);
               return (
                 <p
@@ -528,7 +530,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               );
             })}
           {/* Paid at the counter: where that money stands, every time the booking is opened, from the venue's own records. */}
-          {!refunded.length && result.counterRefund && (
+          {result.counterRefund && (
             <CounterRefund t={t} status={result.counterRefund} venue={result.venue.name} contact={result.venue.contact} code={b.code} />
           )}
           {b.releasedUnpaid && (

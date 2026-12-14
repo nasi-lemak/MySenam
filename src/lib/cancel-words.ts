@@ -109,6 +109,7 @@ export function cancelledPaidLine(
   if (refunds.length > 0 || counter) {
     const owed = refunds.some((r) => !(r.owed <= 0 && r.refunded > 0)) || counter?.state === "owed" || counter?.state === "partly";
     if (owed) return t("mine.paidRefundOwed", { amount });
+    if (counter?.state === "unverified" || counter?.state === "reviewed") return t("mine.paidCancelled", { amount });
     if (refunds.length === 0 && counter?.state === "nothing") return t("mine.paidKept", { amount });
     return t("mine.paidRefunded", { amount });
   }

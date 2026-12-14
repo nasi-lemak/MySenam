@@ -2573,6 +2573,11 @@ export const MS: Record<Phrase, string> = {
   "refund.failed": "Penyedia pembayaran tidak dapat memulangkan {amount}. Pusat telah dimaklumkan dan akan memulangkannya semula; hubungi pusat jika tiada berita.",
   // Persistent counter-refund status (My Booking, the account) and a booking request stopped part-way (B150)
   "crf.owed.title": "Bayaran balik terhutang kepada anda: {amount}",
+  "crf.notReturned": "Tidak dipulangkan (rekod lama)",
+  "crf.unverified.title": "Bayaran balik kaunter belum disahkan",
+  "crf.unverified.status": "Pusat belum mengesahkan sama ada pembatalan lama ini dibayar balik. Hubungi pusat untuk menyemak. Ini bukan pengesahan bahawa wang masih terhutang.",
+  "crf.reviewed.title": "Bayaran balik lama telah disemak",
+  "crf.reviewed.status": "Pusat merekodkan jumlah yang dipulangkan dan yang tidak dipulangkan. Hubungi pusat jika perlu penjelasan.",
   "crf.owed.status": "Menunggu bayaran balik di kaunter. Pusat belum merekodkan bayaran balik ini sebagai telah dibayar. Hubungi pusat untuk mengatur pengambilannya.",
   "crf.partly.title": "Bayaran balik selesai sebahagiannya: {settled} dipulangkan, {amount} masih terhutang kepada anda",
   "crf.partly.status": "Menunggu bakinya di kaunter. Pusat belum merekodkannya sebagai telah dibayar. Hubungi pusat untuk mengatur pengambilannya.",

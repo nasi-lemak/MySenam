@@ -1,3 +1,4 @@
+import { counterRefundStatus } from "../src/lib/counter-refunds";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -366,6 +367,7 @@ describe("handed back now (B): a payout today, the note's day as it was", () => 
 describe("part earlier, part now, and what is left", () => {
   it("records both parts and a remainder with its reason; refuses a remainder without one, and more than the note", async () => {
     const l = await legacyCancel(flat, "cash");
+    expect((await counterRefundStatus([l.booking.id]))[0]).toMatchObject({ state: "unverified", owed: 0, refunded: 0 });
     const both = (over: Partial<HistoricalInput>) =>
       input(l.note.id, { finding: "earlier_and_now", earlier: { amount: 8, on: l.D, via: "cash" }, now: { amount: 7, via: "transfer" }, ...over });
     expect(await recordHistorical(both({}), manager)).toEqual({ ok: false, error: HISTORICAL_REFUSALS.remainder });
@@ -385,6 +387,9 @@ describe("part earlier, part now, and what is left", () => {
     expect(await till(l.D)).toEqual(beforeD);
     const record = (await historicalRecords([venueId])).find((r) => r.bookingCode === l.booking.code)!;
     expect(record).toMatchObject({ earlier: { amount: 8 }, now: { amount: 7, via: "transfer" }, remainder: 5 });
+    const customer = (await counterRefundStatus([l.booking.id]))[0];
+    expect(customer).toMatchObject({ state: "reviewed", refunded: 15, owed: 0, historicalNotReturned: 5 });
+    expect(JSON.stringify(customer)).not.toContain("broken racket");
   });
 });
 

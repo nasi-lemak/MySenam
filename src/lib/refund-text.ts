@@ -56,7 +56,12 @@ export function counterRefundWords(
     });
   if (s.credited > 0) rows.push({ label: t("crf.creditedRow", { venue }), value: t("crf.amountOn", { amount: money(s.credited), date: date(s.creditedOn) }) });
   if (s.owed > 0) rows.push({ label: t("crf.owedRow"), value: money(s.owed) });
+  if ((s.historicalNotReturned ?? 0) > 0) rows.push({ label: t("crf.notReturned"), value: money(s.historicalNotReturned!) });
   switch (s.state) {
+    case "unverified":
+      return { title: t("crf.unverified.title"), status: t("crf.unverified.status"), rows, owed: true };
+    case "reviewed":
+      return { title: t("crf.reviewed.title"), status: t("crf.reviewed.status"), rows, owed: true };
     case "owed":
       return { title: t("crf.owed.title", { amount: money(s.owed) }), status: t("crf.owed.status"), rows, owed: true };
     case "partly":

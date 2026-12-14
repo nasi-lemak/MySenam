@@ -1105,7 +1105,7 @@ export function settledWords(settled: Settled | null): { phrase: "p8a.msg.credit
  * the venue handed it back is not said. No date is promised for a counter refund: the venue's refund period is for money
  * paid online (lib/payments.ts `refundStatusFor`), and nothing configures one for the counter.
  */
-export type CounterRefundState = "owed" | "partly" | "refunded" | "credited" | "nothing";
+export type CounterRefundState = "owed" | "partly" | "refunded" | "credited" | "nothing" | "unverified" | "reviewed";
 
 export interface CounterRefundStatus {
   bookingId: number;
@@ -1126,6 +1126,7 @@ export interface CounterRefundStatus {
   via: PaidVia | null;
   /** The way it was handed back where the customer agreed to another than they paid by. */
   refundedVia: CounterMethod | null;
+  historicalNotReturned?: number;
   /** The credit notes written for it (the record of the cancellation, not of the refund), each with its signed link. */
   creditNotes: { number: string; url: string }[];
 }
@@ -1159,7 +1160,8 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
   const owedRows = (await db
     .prepare(
       `SELECT o.booking_id, o.amount::float AS amount, o.via, o.settled_at, o.outcome, o.settled_via,
-              o.historical_earlier_on::text AS earlier_on, COALESCE(o.historical_now_amount, 0)::float AS now_amount
+              o.historical_earlier_on::text AS earlier_on, COALESCE(o.historical_now_amount, 0)::float AS now_amount,
+              COALESCE(o.historical_remainder, 0)::float AS historical_remainder
          FROM counter_refunds_owed o WHERE o.booking_id IN (${marks}) AND ${notPlayers("o.addon_purchase_id")}`
     )
     .all(...ids)) as {
@@ -1171,6 +1173,7 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
     settled_via: CounterMethod | null;
     earlier_on: string | null;
     now_amount: number;
+    historical_remainder: number;
   }[];
   const payouts = (await db
     .prepare(`SELECT p.booking_id, p.amount::float AS amount, p.paid_out_at FROM counter_payouts p WHERE p.booking_id IN (${marks}) AND ${notPlayers("p.addon_purchase_id")}`)
@@ -1197,6 +1200,9 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
     )
     .all(...ids.flatMap((id) => [`booking:${id}`, `booking:${id}:%`]))) as { id: number; number: string; source: string }[];
 
+  const unreviewed = new Set(await (await import("./historical-counter-refunds")).unreviewedCancellationIds(
+    bookings.filter(b => b.status === "cancelled" && b.payment_status === "paid" && b.account_id === null && isCounter(b.paid_via)).map(b => Number(b.id))
+  ));
   const zones = new Map<number, string>();
   const day = async (venueId: number, at: string | Date | null) => {
     if (at === null) return null;
@@ -1243,8 +1249,11 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
     const paidAtCounter = roundMoney(ownCounter + sum(mine(extensions)) + sum(mine(extras)));
     const keptPercent = b.status === "cancelled" && b.late_cancelled === 1 ? (b.late_kept_percent ?? 0) : 0;
     const retained = keptPercent > 0 && ownCounter > 0 ? roundMoney(ownCounter * (await paidPartLeft(id)) * (keptPercent / 100)) : 0;
+    const historicalNotReturned = roundMoney(owed.reduce((total, row) => total + Number(row.historical_remainder), 0));
     let state: CounterRefundState;
-    if (stillOwed > 0) state = refunded + creditedSum > 0 ? "partly" : "owed";
+    if (unreviewed.has(id)) state = "unverified";
+    else if (stillOwed > 0) state = refunded + creditedSum > 0 ? "partly" : "owed";
+    else if (historicalNotReturned > 0) state = "reviewed";
     else if (refunded > 0) state = "refunded";
     else if (creditedSum > 0) state = "credited";
     else if (b.status === "cancelled" && retained > 0 && retained >= ownCounter - 0.005) state = "nothing";
@@ -1266,6 +1275,7 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
       creditedOn: creditedSum > 0 ? await day(b.venue_id, latest([...toCredit.map((o) => o.settled_at), ...credited.map((w) => w.created_at)], (x) => x)) : null,
       via: counterPaid ? b.paid_via : (owed[0]?.via ?? null),
       refundedVia: otherWay,
+      ...(historicalNotReturned > 0 ? { historicalNotReturned } : {}),
       creditNotes: notes
         .filter((n) => n.source === `booking:${id}` || n.source.startsWith(`booking:${id}:`))
         .map((n) => ({ number: n.number, url: receiptPath(documentRef(Number(n.id))) })),

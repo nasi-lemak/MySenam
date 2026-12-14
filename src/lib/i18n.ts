@@ -2632,6 +2632,11 @@ const EN = {
   "refund.failed": "The payment provider could not refund {amount}. The venue has been told and will refund it again; contact the venue if you do not hear.",
   // Persistent counter-refund status (My Booking, the account) and a booking request stopped part-way (B150)
   "crf.owed.title": "Refund owed to you: {amount}",
+  "crf.notReturned": "Not returned (historical record)",
+  "crf.unverified.title": "Counter refund not yet verified",
+  "crf.unverified.status": "The venue has not verified whether this older cancellation was refunded. Contact the venue to check. This is not confirmation that money is owed.",
+  "crf.reviewed.title": "Historical refund reviewed",
+  "crf.reviewed.status": "The venue recorded the amount returned and the amount not returned. Contact the venue if you need clarification.",
   "crf.owed.status": "Awaiting counter refund. The venue has not yet recorded this refund as paid. Contact the venue to arrange collection.",
   "crf.partly.title": "Refund partly settled: {settled} returned, {amount} still owed to you",
   "crf.partly.status": "Awaiting the rest at the counter. The venue has not yet recorded it as paid. Contact the venue to arrange collection.",
