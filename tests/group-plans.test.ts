@@ -17,6 +17,10 @@ import { POST as recover } from "../src/app/api/plans/[id]/recover/route";
 import { recoverGroupPlan } from "../src/lib/group-plan-recovery";
 import { GET as game } from "../src/app/api/plans/[id]/game/route";
 import { GET as payment } from "../src/app/api/plans/[id]/payment/route";
+import { GET as payShare, POST as togglePayShare } from "../src/app/api/plans/[id]/payment-share/route";
+import { groupPlanPaymentShare, groupPlanPaymentSharePath, setGroupPlanPaymentShare } from "../src/lib/group-plan-payment-share";
+import { splitBooking, closeSplit } from "../src/lib/splits";
+import { savePaymentSettings } from "../src/lib/payments";
 import { openGame } from "../src/lib/games";
 import { groupPlanGoogleCalendar, groupPlanIcs } from "../src/lib/group-plan-calendar";
 import { linkGroupBooking, standingGroupBooking } from "../src/lib/group-plan-booking";
@@ -332,6 +336,77 @@ describe("group date polls", () => {
     await pruneGroupPlans();
     expect(await getDb().prepare("SELECT plan_id FROM group_plan_poll_history WHERE plan_id = ?").get(id)).toBeUndefined();
   });
+  it("publishes only an explicitly opted-in live friends' split for the current recovery revision", async () => {
+    const organiser = await user(0);
+    const venue = await createVenue({ name: "Group payment arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Payment court", sport: "badminton", offPeakRate: 40, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const settings = await savePaymentSettings(venue.venue.id, {
+      provider: "billplz", apiKey: "api-key-1234", collectionId: "col123", xSignatureKey: "signature-key-123456789", sandbox: true, enabled: true,
+    });
+    if (!settings.ok) throw new Error(settings.error);
+    const values = input();
+    const created = await create(request("/api/plans", "POST", values, organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const path = `/api/plans/${id}/payment-share`;
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    const choice = { venueId: venue.venue.id, courtId: court.court.id, startMin: 1080 };
+    expect(await proposeGroupCourt(id, organiser.id, choice)).toBe(true);
+    const made = await createBooking({ courtId: court.court.id, date: values.dates[0], start: 1080, minutes: 60,
+      name: "Group organiser", phone: "0175550000", email: "group-planner-0@example.my", userId: organiser.id });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    const booking = made.booking;
+    // Arrange a standing linked booking, then model its unpaid, non-held state.
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid', hold_until = NULL WHERE id = ?").run(booking.id);
+    expect(await linkGroupBooking(id, organiser.id)).toBe(true);
+    await getDb().prepare("UPDATE bookings SET payment_status = 'unpaid' WHERE id = ?").run(booking.id);
+    const publicPlan = (await groupPlan(id, null))!;
+    const ownerPlan = (await groupPlan(id, organiser.id))!;
+    const enable = { enabled: true, revision: 0 };
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    expect((await togglePayShare(request(path, "POST", enable), context)).status).toBe(401);
+    expect((await togglePayShare(request(path, "POST", enable, organiser.cookie), context)).status).toBe(409);
+    const split = await splitBooking(booking.code, booking.phone, 4);
+    if (!split.ok) throw new Error(split.error);
+    expect(await groupPlanPaymentShare(publicPlan)).toEqual({ published: false, canEnable: false, canDisable: false });
+    expect(await groupPlanPaymentShare(ownerPlan)).toEqual({ published: false, canEnable: true, canDisable: false });
+    expect(await setGroupPlanPaymentShare(id, organiser.id + 100000, 0, true)).toBe(false);
+    expect(await setGroupPlanPaymentShare(id, organiser.id, 0, true, [])).toBe(false);
+    expect(await setGroupPlanPaymentShare(id, organiser.id, 1, true)).toBe(false);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    expect((await togglePayShare(request(path, "POST", enable, organiser.cookie), context)).status).toBe(200);
+    const view = await groupPlanPaymentShare(publicPlan);
+    expect(view).toEqual({ published: true, canEnable: false, canDisable: false });
+    for (const secret of [booking.code, booking.phone, split.split.token]) expect(JSON.stringify(view)).not.toContain(secret);
+    expect(await groupPlanPaymentSharePath(publicPlan, [])).toBeNull();
+    const link = await payShare(request(path, "GET"), context);
+    expect(link.status).toBe(303);
+    expect(link.headers.get("location")).toBe(`/split/${split.split.token}`);
+    expect(link.headers.get("cache-control")).toContain("no-store");
+    expect(link.headers.get("referrer-policy")).toBe("no-referrer");
+    expect((await togglePayShare(request(path, "POST", { enabled: false, revision: 0 }, organiser.cookie), context)).status).toBe(200);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    expect((await togglePayShare(request(path, "POST", enable, organiser.cookie), context)).status).toBe(200);
+    await closeSplit(split.split.id);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    const newSplit = await splitBooking(booking.code, booking.phone, 3);
+    if (!newSplit.ok) throw new Error(newSplit.error);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    expect((await togglePayShare(request(path, "POST", enable, organiser.cookie), context)).status).toBe(200);
+    expect(await groupPlanPaymentSharePath(publicPlan)).toBe(`/split/${newSplit.split.token}`);
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(booking.id);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    await getDb().prepare("UPDATE bookings SET payment_status = 'unpaid', status = 'cancelled' WHERE id = ?").run(booking.id);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+    expect(await recoverGroupPlan(id, organiser.id, 1, 0)).toBe(true);
+    expect(await getDb().prepare("SELECT plan_id FROM group_plan_payment_shares WHERE plan_id = ?").get(id)).toBeUndefined();
+    expect(await setGroupPlanPaymentShare(id, organiser.id, 0, true)).toBe(false);
+    expect((await payShare(request(path, "GET"), context)).status).toBe(404);
+  });
+
   it("exports a timezone-correct calendar without a raw link or injected calendar fields", () => {
     const details = { date: "2027-01-10", timeZone: "Asia/Kuala_Lumpur", venueName: "Arena, PJ",
       courtName: "Court; A", venueAddress: "Street\rATTENDEE:someone@example.com", startMin: 1080, endMin: 1140 };
